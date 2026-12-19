@@ -100,6 +100,7 @@ _CPYTHON_3_15_3 = (
 )
 _SOURCES.update(
     {
+        ("vendor_fix_unreleased", "CVE-2026-147483"): _CPYTHON_3_15_3 + r"/Lib/http/client\.py",
         ("backported_fix_present", "CVE-2026-103995"): _CPYTHON_3_15_3 + r"/Lib/http/client\.py",
         # The fix is in the C socket module; the Python front end proves the unmodified release.
         ("backported_fix_present", "CVE-2026-116566"): _CPYTHON_3_15_3 + r"/Lib/socket\.py",

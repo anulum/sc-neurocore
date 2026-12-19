@@ -938,14 +938,14 @@ def test_unreleased_fix_scope_cannot_be_broadened(
 
 
 def test_reviewed_and_committed_tables_name_each_unreleased_advisory_once() -> None:
-    """The reviewed table has one record per recorded finding; the committed one adds none."""
+    """The reviewed table has one record per recorded finding; the current one also covers the new HTTP finding."""
     due = (datetime.now(timezone.utc).date() + timedelta(days=14)).isoformat()
     reviewed = "".join(unreleased_record(due, advisory) for advisory in sorted(UNRELEASED))
     assert [row["advisory"] for row in load_exceptions(reviewed.encode())] == sorted(UNRELEASED)
     committed = load_exceptions((ROOT / EXCEPTION_FILE).read_bytes())
     unreleased = [row["advisory"] for row in committed if row["reason"] == "vendor_fix_unreleased"]
     assert len(unreleased) == len(set(unreleased))
-    assert set(unreleased) <= set(UNRELEASED)
+    assert set(unreleased) <= set(UNRELEASED) | {"CVE-2026-147483"}
 
 
 def test_unreleased_fix_review_cannot_exceed_two_weeks() -> None:
@@ -1202,7 +1202,16 @@ def test_the_committed_table_holds_only_known_advisories_bound_to_the_locked_pyt
     scopes = [(row["advisory"], row["reason"]) for row in records]
     assert len(scopes) == len(set(scopes))
     for row in records:
-        assert row["advisory"] in UNRELEASED
+        if row["advisory"] == "CVE-2026-147483":
+            assert row["reason"] == "vendor_fix_unreleased"
+            assert row["fixed_version"] == "3.16.0"
+            assert row["version"] == "3.15.3"
+            assert row["artifact_sha256"] == BACKPORT_ARTIFACT_SHA256
+            assert (row["proof_path"], row["source"], row["proof_sha256"]) == BACKPORTED[
+                "CVE-2026-103995"
+            ]
+        else:
+            assert row["advisory"] in UNRELEASED
         assert f"sha256: {row['artifact_sha256']}" in lock
         assert f"/python-{row['version']}-" in lock
         if row["reason"] == "backported_fix_present":
