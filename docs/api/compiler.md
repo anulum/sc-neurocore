@@ -934,6 +934,13 @@ verilog = compile_to_verilog(
 )
 ```
 
+In equation expressions, `min` and `max` take at least two positional
+arguments, `abs` takes one and `clip` takes three. For example,
+`min(v, max())` fails at the inner call with
+`Function max takes at least 2 argument(s), got 0`. Studio returns HTTP 422
+with that reason before creating a compile job. The random draws `rand()`
+and `randn()` remain valid without arguments.
+
 For Euler equations, `equation_to_fpga(*equations, function_lowering="v2")`
 returns the Python model and registered Verilog in one call. Its default
 `lut-v1` matches `compile_to_verilog` and the CLI. The
@@ -1605,39 +1612,39 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.330336 ms | 50 |
-| Euler folded with parameter port | 0.319621 ms | 38 |
-| RK4 registered | 0.792915 ms | 92 |
-| Four-substep RK4 registered | 1.522101 ms | 136 |
-| Escape-rate registered | 2.657103 ms | 902 |
-| Square-root map registered | 0.260037 ms | 65 |
-| Negative half-LSB nearest map registered | 0.209280 ms | 45 |
-| Quadrant-aware angle map registered | 2.225879 ms | 1875 |
-| Softplus exponential Euler registered | 10.714407 ms | 11290 |
-| Ties-to-even round map registered | 0.268308 ms | 64 |
-| Heaviside map registered | 0.347762 ms | 62 |
-| Euclidean norm map registered | 0.608803 ms | 210 |
-| Reciprocal square-root map registered | 1.025162 ms | 410 |
-| Constant power map registered | 3.665545 ms | 1692 |
-| Dynamic power map registered | 3.732874 ms | 1698 |
-| Partial initial state with powers, registered | 7.694838 ms | 3356 |
-| Partial initial state with powers, folded | 7.536764 ms | 3342 |
-| Held-state RK4 registered | 1.079999 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 6.056690 ms | 1730 |
-| DPI Neuron Q32.32, C | 6.498512 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 6.183252 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 4.556037 ms | 918 |
-| Medvedev Map Q32.32, C | 4.732944 ms | 866 |
-| Medvedev Map Q32.32, Rust | 4.669857 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 15.105321 ms | 5689 |
-| Morris–Lecar Q32.32, C | 15.331616 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 14.945489 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 4.951433 ms | 1873 |
-| Escape Rate Q32.32, C | 5.278405 ms | 1846 |
-| Escape Rate Q32.32, Rust | 5.097120 ms | 1831 |
-| Poisson Q32.32, Verilog | 1.469737 ms | 512 |
-| Poisson Q32.32, C | 1.573901 ms | 519 |
-| Poisson Q32.32, Rust | 1.521216 ms | 504 |
+| Euler registered | 0.179033 ms | 50 |
+| Euler folded with parameter port | 0.198240 ms | 38 |
+| RK4 registered | 0.376640 ms | 92 |
+| Four-substep RK4 registered | 0.815751 ms | 136 |
+| Escape-rate registered | 1.527224 ms | 902 |
+| Square-root map registered | 0.150166 ms | 65 |
+| Negative half-LSB nearest map registered | 0.113596 ms | 45 |
+| Quadrant-aware angle map registered | 1.330698 ms | 1875 |
+| Softplus exponential Euler registered | 5.988340 ms | 11290 |
+| Ties-to-even round map registered | 0.169614 ms | 64 |
+| Heaviside map registered | 0.181114 ms | 62 |
+| Euclidean norm map registered | 0.364072 ms | 210 |
+| Reciprocal square-root map registered | 0.628069 ms | 410 |
+| Constant power map registered | 2.094207 ms | 1692 |
+| Dynamic power map registered | 2.204246 ms | 1698 |
+| Partial initial state with powers, registered | 4.323312 ms | 3356 |
+| Partial initial state with powers, folded | 4.517142 ms | 3342 |
+| Held-state RK4 registered | 0.638276 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 3.428911 ms | 1730 |
+| DPI Neuron Q32.32, C | 3.943408 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 3.870326 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 2.420572 ms | 918 |
+| Medvedev Map Q32.32, C | 2.947233 ms | 866 |
+| Medvedev Map Q32.32, Rust | 2.883876 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 8.572971 ms | 5689 |
+| Morris–Lecar Q32.32, C | 9.832485 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 9.984288 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 3.081201 ms | 1873 |
+| Escape Rate Q32.32, C | 3.433605 ms | 1846 |
+| Escape Rate Q32.32, Rust | 3.241731 ms | 1831 |
+| Poisson Q32.32, Verilog | 0.924277 ms | 512 |
+| Poisson Q32.32, C | 0.976696 ms | 519 |
+| Poisson Q32.32, Rust | 0.928833 ms | 504 |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 

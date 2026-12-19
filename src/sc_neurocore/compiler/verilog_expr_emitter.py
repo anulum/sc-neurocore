@@ -448,8 +448,6 @@ class _VerilogExprEmitter(ast.NodeVisitor):
         if not isinstance(node.func, ast.Name):
             raise ValueError(f"Only named function calls supported, got {ast.dump(node.func)}")
         fname = node.func.id
-        if len(node.args) < 1:
-            raise ValueError(f"Function {fname} requires at least 1 argument")
         if fname not in expr_lut_tables.SUPPORTED_FUNCTIONS:
             raise RtlCompileRefusal(f"Unsupported function '{fname}' in Verilog compilation.")
         expr_lut_tables.check_call_arguments(fname, node)
@@ -721,7 +719,7 @@ def _word_terms(node: ast.AST) -> int:
         return max(_word_terms(node.body), _word_terms(node.orelse))
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
         if node.func.id in {"abs", "clip", "max", "min"}:
-            return max(_word_terms(arg) for arg in node.args)
+            return max((_word_terms(arg) for arg in node.args), default=1)
     return 1
 
 

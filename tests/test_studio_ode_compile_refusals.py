@@ -59,6 +59,11 @@ REFUSALS: list[tuple[dict[str, Any], str]] = [
         {"equations": ["dv/dt = frobnicate(v)"]},
         "Unsupported function 'frobnicate' in Verilog compilation.",
     ),
+    ({"equations": ["dv/dt = abs(v, 1)"]}, "Function abs takes exactly 1 argument(s), got 2"),
+    ({"equations": ["dv/dt = min()"]}, "Function min takes at least 2 argument(s), got 0"),
+    ({"equations": ["dv/dt = min(v, max())"]}, "Function max takes at least 2 argument(s), got 0"),
+    ({"threshold": "abs() > 0"}, "Function abs takes exactly 1 argument(s), got 0"),
+    ({"reset": "v = clip()"}, "Function clip takes exactly 3 argument(s), got 0"),
     ({"reset": "w = 0"}, "the reset assigns 'w', which is not a state of this neuron"),
 ]
 
@@ -196,9 +201,8 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
         ),
         ({"equations": ["dv/dt = v ** 9"]}, "Only integer powers 2-8"),
         ({"equations": ["dv/dt = v[0]"]}, "Unsupported AST node for Verilog: Subscript"),
-        ({"equations": ["dv/dt = abs(v, 1)"]}, "Function abs takes exactly 1 argument(s), got 2"),
     ],
-    ids=["zero-divisor", "unsupported-power", "subscript", "function-arity"],
+    ids=["zero-divisor", "unsupported-power", "subscript"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     tmp_path: Path, change: dict[str, Any], fault: str

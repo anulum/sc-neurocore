@@ -438,8 +438,6 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         fname = node.func.id
         if fname not in SUPPORTED_FUNCTIONS and fname not in {"abs", "clip", "max", "min"}:
             raise ValueError(f"Unsupported function '{fname}' in bit-exact compilation.")
-        if not node.args:
-            raise ValueError(f"Function {fname} requires at least 1 argument")
         expr_lut_tables.check_call_arguments(fname, node)
         if fname in expr_lut_tables.RANDOM_FUNCTIONS:
             return self._emit_random(fname, node)

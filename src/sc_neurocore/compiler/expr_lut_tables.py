@@ -32,6 +32,8 @@ import ast
 import math
 from collections.abc import Collection, Mapping
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from .function_units import FUNCTION_ARITY as UNIT_ARITY
 
 # Function names the expression grammar accepts. Backends must implement every
@@ -298,7 +300,7 @@ def check_call_arguments(fname: str, node: ast.Call, *, bound_names: Collection[
             if maximum is None
             else f"{minimum} to {maximum}"
         )
-        raise ValueError(f"Function {fname} takes {expected} argument(s), got {count}")
+        raise AuthoredRefusal(f"Function {fname} takes {expected} argument(s), got {count}")
 
 
 def lut_offset_width(data_width: int, min_q: int, left_shift: int = 0) -> int:

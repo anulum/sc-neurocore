@@ -995,7 +995,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261217T133506Z__adaptive_threshold_if.json",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261219T183117Z__adaptive_threshold_if.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -2070,7 +2070,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "AmariNeuralField__cosim__20261217T133513Z__amari_field.json",
+          "receipt": "AmariNeuralField__cosim__20261219T183119Z__amari_field.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -4265,7 +4265,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "BrunelWangNeuron__cosim__20261217T133520Z__brunel_wang.json",
+          "receipt": "BrunelWangNeuron__cosim__20261219T183116Z__brunel_wang.json",
           "changed_subjects": [],
           "problems": []
         },
@@ -22625,7 +22625,7 @@
           "declared": true,
           "status": "bound",
           "evidence_field": "silicon.cosim_evidence",
-          "receipt": "ResonateAndFireNeuron__cosim__20261217T133534Z__resonate_fire.json",
+          "receipt": "ResonateAndFireNeuron__cosim__20261219T183115Z__resonate_fire.json",
           "changed_subjects": [],
           "problems": []
         },

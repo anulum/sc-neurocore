@@ -186,8 +186,6 @@ class CExprEmitter(ast.NodeVisitor):
         fname = node.func.id
         if fname not in SUPPORTED_FUNCTIONS:
             raise ValueError(f"Unsupported function '{fname}' in C/C++ compilation.")
-        if not node.args:
-            raise ValueError(f"Function {fname} requires at least 1 argument")
         check_call_arguments(fname, node, bound_names={*self.state_vars, *self.param_map})
         if fname in RANDOM_FUNCTIONS:
             raise ValueError(

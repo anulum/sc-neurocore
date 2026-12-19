@@ -109,7 +109,9 @@ class TestFunctionCalls:
 
     def test_no_args_raises(self) -> None:
         """A call without arguments is refused."""
-        with pytest.raises(ValueError, match="requires at least 1 argument"):
+        with pytest.raises(
+            ValueError, match=r"^Function exp takes exactly 1 argument\(s\), got 0$"
+        ):
             _emit("exp()")
 
     def test_non_name_call_raises(self) -> None:

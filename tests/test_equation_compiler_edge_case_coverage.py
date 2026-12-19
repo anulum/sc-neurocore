@@ -248,7 +248,9 @@ class TestEdgeCaseCoverage:
             args=[],
             keywords=[],
         )
-        with pytest.raises(ValueError, match="requires at least 1 argument"):
+        with pytest.raises(
+            ValueError, match=r"^Function exp takes exactly 1 argument\(s\), got 0$"
+        ):
             emitter.visit_Call(node)
 
     def test_clip_single_arg_is_refused(self) -> None:

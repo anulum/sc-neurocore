@@ -822,6 +822,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio now rejects equation calls with the wrong argument count before creating a compile job.
+  For example, `min()` reports that it needs at least two arguments. The Verilog and C emitters
+  use the same argument counts for empty calls.
+
 - On a CPython build that links zlib-ng, such as CPython 3.14 on Windows, the Python waveform writer now writes
   Zstandard level-19 sections through the standard library's `compression.zstd` and asks the Rust writer for the
   same. zlib-ng writes different DEFLATE bytes at level 9 than the classic zlib the Rust writer uses, so the
