@@ -257,10 +257,10 @@ pins and seed 1. The three routed units all missed the 100 MHz target.
 
 | Operation | Implementation | LUT4 | Carry | Flip-flops | DSP | Result latency (edges) | Routed clock estimate (MHz) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| sin | CORDIC | 1,130 | 403 | 264 | 0 | 83 | 26.41 |
-| cos | CORDIC | 1,130 | 403 | 264 | 0 | 83 | 25.87 |
-| arctan | CORDIC | 782 | 180 | 113 | 0 | 38 | 25.10 |
-| atan2 | CORDIC | 871 | 214 | 117 | 0 | 38 | |
+| sin | CORDIC | 1,030 | 383 | 264 | 0 | 83 | 30.52 |
+| cos | CORDIC | 1,030 | 383 | 264 | 0 | 83 | 31.03 |
+| arctan | CORDIC | 715 | 180 | 113 | 0 | 38 | 29.95 |
+| atan2 | CORDIC | 806 | 214 | 117 | 0 | 38 | |
 | sin | lut-v1 | 345 | 13 | 0 | 0 | 0 | |
 | cos | lut-v1 | 353 | 13 | 0 | 0 | 0 | |
 | sin | v2 | 2,016 | 404 | 0 | 18 | 0 | |
@@ -273,6 +273,16 @@ provides, so its row reports mapping only. The combinational rows report
 mapped resources and have no clock. The `v2` angle cases require a longer
 synthesis allowance than the default 240 seconds. The `lut-v1` API supports
 sine and cosine among these four operations.
+
+The inverse gain is a signed constant with the accumulator's width. This
+avoids truncation of large coefficients in tools that limit unsized literals
+to 32 bits. The shifters use only the bits needed to select a micro-rotation. For Q8.8,
+the iteration index runs from 0 through 18, so the shifters need five bits
+even though the shared counter also handles a longer range reduction.
+Rotation mode combines phase rounding and sign correction in one addition.
+For a negative phase with whole magnitude `m` and rounding bit `r`,
+`~m + (1 - r)` gives `-(m + r)` at the accumulator width. The rounding
+decision still uses the original sign so that half-way cases round upward.
 
 With continuous readiness, the clocked unit can accept a new request
 once every result latency plus two edges. These estimates characterise

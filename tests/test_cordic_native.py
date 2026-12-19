@@ -113,8 +113,12 @@ def _build_and_read(tmp_path: Path, command: list[str], output: str) -> list[int
     return [int(line) for line in result.stdout.splitlines()]
 
 
+# The final micro-rotation crosses shifts 15 to 16 and 31 to 32.
 @pytest.mark.parametrize("function", ("sin", "cos", "arctan", "atan2"))
-@pytest.mark.parametrize("width,fraction", ((4, 3), (16, 8), (32, 0), (32, 29), (31, 30)))
+@pytest.mark.parametrize(
+    "width,fraction",
+    ((4, 3), (8, 5), (8, 6), (24, 21), (24, 22), (16, 8), (32, 0), (32, 29), (31, 30)),
+)
 def test_emitted_c_and_rust_match_the_public_integer_oracle(
     tmp_path: Path, function: str, width: int, fraction: int
 ) -> None:

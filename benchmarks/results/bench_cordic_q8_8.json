@@ -6,48 +6,48 @@
   "records": [
     {
       "cells": {
-        "SB_CARRY": 403,
+        "SB_CARRY": 383,
         "SB_DFF": 11,
         "SB_DFFE": 117,
         "SB_DFFESR": 111,
         "SB_DFFESS": 10,
         "SB_DFFSR": 15,
-        "SB_LUT4": 1130
+        "SB_LUT4": 1030
       },
       "flip_flops": 264,
       "latency_edges": 83,
       "lowering": "cordic",
-      "mapped_sha256": "90cd7095864f1c3877edb4c7263735895c7e8ced54f60c1e7501b3753906f99b",
+      "mapped_sha256": "0da5b3a2ec2d0840db8c2af8ffffa65f518820352a90e50a9adb0c233534b4bc",
       "operation": "sin",
       "route": {
-        "achieved_mhz": 26.408218383789062,
+        "achieved_mhz": 30.516645431518555,
         "meets_target": false,
-        "report_sha256": "57e8f2f6224c95d33a4f29efa796c1a43611e0b17ae5f0f50f35c777e8fd23e0"
+        "report_sha256": "eb7af69ec7676268e35c4004abd50133d3e9fb90fae8263638ea7904b2b6bd49"
       },
-      "rtl_sha256": "8be9e4c6a7ada008b939fa6a95966a09445e82f6bb47ad50c13863ed16bc3363",
+      "rtl_sha256": "876bf104b8c12786fe71d1f20f8a0a4e05315aeb16060fe1aaa74c7815c3b748",
       "status": "mapped"
     },
     {
       "cells": {
-        "SB_CARRY": 403,
+        "SB_CARRY": 383,
         "SB_DFF": 11,
         "SB_DFFE": 117,
         "SB_DFFESR": 111,
         "SB_DFFESS": 10,
         "SB_DFFSR": 15,
-        "SB_LUT4": 1130
+        "SB_LUT4": 1030
       },
       "flip_flops": 264,
       "latency_edges": 83,
       "lowering": "cordic",
-      "mapped_sha256": "6ad6e6cf0aaa22f8b42a74d22f5d0a223793d5b09f132b6350977f85af54af80",
+      "mapped_sha256": "6e3b541c1ec8b7e053b5a9482614ab812f6ebe0024d575fcbd1c2befbdbf604f",
       "operation": "cos",
       "route": {
-        "achieved_mhz": 25.865192413330078,
+        "achieved_mhz": 31.03084373474121,
         "meets_target": false,
-        "report_sha256": "f0ea0303d5d12a6f03679fa586946fc86685c3a5036678ae7ae5538968d69b5f"
+        "report_sha256": "4ef58f50244ae49d7c5a6d234123ed4431790edbd561bc70c773724c304b854a"
       },
-      "rtl_sha256": "0576a8df019645fcc678b34e1978ace723706803ccdd1afbc440c10788cc9a17",
+      "rtl_sha256": "33de619a502478db38b7de02f06e8477d516657a7284dba45c05d3e231a36786",
       "status": "mapped"
     },
     {
@@ -58,19 +58,19 @@
         "SB_DFFESR": 65,
         "SB_DFFESS": 1,
         "SB_DFFSR": 15,
-        "SB_LUT4": 782
+        "SB_LUT4": 715
       },
       "flip_flops": 113,
       "latency_edges": 38,
       "lowering": "cordic",
-      "mapped_sha256": "92dd370a0d0a7cd2f10a98d193ae4adc3b03f07a8799422841e5d0ef6d62d412",
+      "mapped_sha256": "14316aa7df35c930c8b1af52e954a3a26ee3e6bda700b4ea23b6ee7ce7ace8e6",
       "operation": "arctan",
       "route": {
-        "achieved_mhz": 25.101030349731445,
+        "achieved_mhz": 29.948190689086914,
         "meets_target": false,
-        "report_sha256": "bdaa7f0d68d64f3058457ad59af7a3d1fee92e43c6cff26a47c9e755b1525207"
+        "report_sha256": "f8153e4897c21c60b6e262167ff80dccb629cc25daca268873bf2fc4c2d95289"
       },
-      "rtl_sha256": "e1933e7c1423f0f8c6e14867dcd0aaafcd9953d07261595abb11017b184ccf45",
+      "rtl_sha256": "d977481cb339e9f2aee41e0efc4ce39eea7bdbc761aba620768d3c3cb9a432d8",
       "status": "mapped"
     },
     {
@@ -80,14 +80,14 @@
         "SB_DFFE": 49,
         "SB_DFFESR": 45,
         "SB_DFFSR": 15,
-        "SB_LUT4": 871
+        "SB_LUT4": 806
       },
       "flip_flops": 117,
       "latency_edges": 38,
       "lowering": "cordic",
-      "mapped_sha256": "6b948627a0e5792acbedaf65fe8380de6a29ba83112e7327e75423cffb7a717a",
+      "mapped_sha256": "6f9094bd8cea69bcbff58e5de705bc7ac8f2f19e64f80749696982df33e17a38",
       "operation": "atan2",
-      "rtl_sha256": "92d37aeec0a8e3bf55715c75098fc755c0e24311e8a94f204be74ba6a40675f1",
+      "rtl_sha256": "c2e98f8178613b1d334668d8e2ca905b3e1513f1ccbe382a67bdf0cfa804029f",
       "status": "mapped"
     },
     {
@@ -183,7 +183,7 @@
   "source_sha256": {
     "benchmarks/bench_cordic.py": "f0ae592fd84ce550bcb13db53f0b1855262497558ab82b55447a57a3d0dbe894",
     "src/sc_neurocore/compiler/cordic.py": "60369d25e31ec90b6395e3d8bdee2f486f78e870712b3e4c4366ee856da85034",
-    "src/sc_neurocore/compiler/cordic_verilog.py": "c235dabacd251109389bd99a8185e55759a99112d8b2bfc6326c081546d65a70",
+    "src/sc_neurocore/compiler/cordic_verilog.py": "63a6cf5f5002c9a86d63530540e745dea6c2a3fd4fc19bf5d04a24af575e204d",
     "src/sc_neurocore/compiler/expr_lut_tables.py": "a6bec9d3f39db14accb1e749f0575bb253e212afd1945267da36012f0d0dfb92",
     "src/sc_neurocore/compiler/function_unit_hardware.py": "010e885b6ce15aaa897b2dbc8656d93a0975342e61feb85e80cf949b236bd333",
     "src/sc_neurocore/compiler/function_unit_ir.py": "3d51211fc143d768b79817f523e9136c93ffc4683848926b3b436fd46f8ea173",

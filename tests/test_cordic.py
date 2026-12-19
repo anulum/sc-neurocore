@@ -155,6 +155,8 @@ endmodule
     (tmp_path / "unit.v").write_text(
         emit_cordic_verilog(function, data_width=width, fraction=fraction), encoding="utf-8"
     )
+    # Icarus accepts unsized gain literals that exceed the Verilog 32-bit limit.
+    subprocess.run(["verilator", "--lint-only", "unit.v"], cwd=tmp_path, check=True, timeout=60)
     (tmp_path / "tb.v").write_text(bench, encoding="utf-8")
     subprocess.run(
         ["iverilog", "-g2012", "-s", "tb", "-o", "sim", "unit.v", "tb.v"],
@@ -171,9 +173,23 @@ endmodule
     assert result.stdout.strip() == f"verified {len(transfers)} transactions"
 
 
+# The final micro-rotation crosses shifts 15 to 16 and 31 to 32.
 @pytest.mark.parametrize("function", ("sin", "cos", "arctan", "atan2"))
 @pytest.mark.parametrize(
-    "width,fraction", ((2, 1), (4, 3), (8, 4), (16, 8), (32, 0), (32, 29), (31, 30))
+    "width,fraction",
+    (
+        (2, 1),
+        (4, 3),
+        (8, 4),
+        (8, 5),
+        (8, 6),
+        (24, 21),
+        (24, 22),
+        (16, 8),
+        (32, 0),
+        (32, 29),
+        (31, 30),
+    ),
 )
 def test_clocked_unit_transacts_and_matches_integer_oracle(
     tmp_path: Path, function: str, width: int, fraction: int

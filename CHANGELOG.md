@@ -313,6 +313,14 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Clocked CORDIC units use narrower shift controls. Sine and cosine also
+  combine phase rounding and sign correction. On the iCE40 UP5K at Q8.8,
+  the routed estimates rose from 26.41 to 30.52 MHz for sine, 25.87 to
+  31.03 MHz for cosine and 25.10 to 29.95 MHz for arctangent. Transaction
+  latency is unchanged. All three remain below the 100 MHz target.
+  The generated gain constant now has an explicit width so Verilator also
+  accepts rotation units with more than 32 bits of internal precision.
+
 - Four Studio API modules (the validation error handler, adaptive precision, presets and the compiler routes) write
   their owner-licensed guard pragmas under named invariants and join the coverage union; the curated preset test
   also pins each action's endpoint to one the execute route can run.
