@@ -14,6 +14,7 @@ import ast
 from collections.abc import Iterator
 
 from ..neurons.equation_builder import EquationNeuron
+from ..refusals import AuthoredRefusal
 from .diffusion_noise import lower_diffusion_noise
 from .equation_state import lower_held_state
 from .expr_lut_tables import check_call_bindings
@@ -71,7 +72,7 @@ def _check_divisors(
                 continue
         elif native_denominator_range(divisor, q, fixed, changing) != (0, 0):
             continue
-        raise ValueError(
+        raise AuthoredRefusal(
             f"{where}: divisor {ast.unparse(divisor)!r} encodes zero in "
             f"Q{q.data_width - q.fraction}.{q.fraction}; "
             "use a nonzero divisor or a format that preserves it"
@@ -102,8 +103,9 @@ def prepare_neuron(
     Raises
     ------
     ValueError
-        If an authored call names a numeric binding or a divisor is proven
-        to encode zero in the requested emission format.
+        If an authored call names a numeric binding.
+    AuthoredRefusal
+        If a divisor is proven to encode zero in the requested emission format.
 
     Notes
     -----

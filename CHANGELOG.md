@@ -822,6 +822,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio rejects a divisor that the compiler proves will encode as zero before queuing
+  an equation compile. The response identifies the expression and fixed-point format.
+
 - Studio now rejects equation calls with the wrong argument count before creating a compile job.
   For example, `min()` reports that it needs at least two arguments. The Verilog and C emitters
   use the same argument counts for empty calls.

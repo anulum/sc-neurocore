@@ -10436,8 +10436,9 @@ EquationNeuron
 Raises
 ------
 ValueError
-    If an authored call names a numeric binding or a divisor is proven
-    to encode zero in the requested emission format.
+    If an authored call names a numeric binding.
+AuthoredRefusal
+    If a divisor is proven to encode zero in the requested emission format.
 
 Notes
 -----

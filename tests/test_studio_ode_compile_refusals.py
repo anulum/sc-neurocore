@@ -47,6 +47,21 @@ VALID: dict[str, Any] = {
 
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
+    (
+        {"equations": ["dv/dt = v / tau"], "params": {"tau": 0.0}},
+        "equation v: divisor 'tau' encodes zero in Q8.8; "
+        "use a nonzero divisor or a format that preserves it",
+    ),
+    (
+        {"threshold": "v / 0 > 1"},
+        "threshold: divisor '0' encodes zero in Q8.8; "
+        "use a nonzero divisor or a format that preserves it",
+    ),
+    (
+        {"reset": "v = v / gain", "params": {"gain": 0.001}},
+        "reset v: divisor 'gain' encodes zero in Q8.8; "
+        "use a nonzero divisor or a format that preserves it",
+    ),
     ({"reset": "v = -65 = (-v + 1) / 10"}, "Invalid equation syntax: '-65 = (-v + 1) / 10'"),
     ({"threshold": "v >"}, "Invalid equation syntax: 'v >'"),
     ({"equations": ["v = 1"]}, "Cannot parse equation: 'v = 1'. Expected 'd<var>/dt = <expr>'"),
@@ -195,14 +210,10 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
 @pytest.mark.parametrize(
     ("change", "fault"),
     [
-        (
-            {"equations": ["dv/dt = v / tau"], "params": {"tau": 0.0}},
-            "divisor 'tau' encodes zero in Q8.8",
-        ),
         ({"equations": ["dv/dt = v ** 9"]}, "Only integer powers 2-8"),
         ({"equations": ["dv/dt = v[0]"]}, "Unsupported AST node for Verilog: Subscript"),
     ],
-    ids=["zero-divisor", "unsupported-power", "subscript"],
+    ids=["unsupported-power", "subscript"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     tmp_path: Path, change: dict[str, Any], fault: str
@@ -243,9 +254,11 @@ def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     "request_body",
     [
         VALID,
+        {**VALID, "equations": ["dv/dt = v / 0.001"]},
+        {**VALID, "equations": ["dv/dt = v / v"]},
         {**VALID, "equations": ["dv/dt = -w; dw/dt = v"], "init": {"v": 0.0, "w": 0.0}},
     ],
-    ids=["one-ode", "semicolon-joined"],
+    ids=["one-ode", "reciprocal", "live-divisor", "semicolon-joined"],
 )
 def test_an_equation_compile_the_parser_accepts_still_runs(
     tmp_path: Path, request_body: dict[str, Any]

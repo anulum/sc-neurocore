@@ -24,6 +24,7 @@ from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from sc_neurocore.refusals import AuthoredRefusal
 from tests.test_function_lowering_atan2_cosim import _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
 from tests.test_native_equation_division import _native_rtl, _word_trace
@@ -141,10 +142,10 @@ def test_alpha_default_inhibitory_divisor_underflows(mode: str) -> None:
     model = UniversalNeuron.from_schema("alpha").to_equation_neuron()
     message = r"equation v: divisor .*tau_inh.*encodes zero in Q8\.8"
     for emit in (compile_to_verilog, compile_to_datapath):
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(AuthoredRefusal, match=message):
             emit(model, function_lowering=mode)
     for language in ("c", "rust"):
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(AuthoredRefusal, match=message):
             generate_bittrue_kernel_from_neuron(model, language=language, function_lowering=mode)
     with pytest.raises(ValueError, match="equation v: divisor .*tau_inh.*may encode zero"):
         compile_to_ir(model, function_lowering=mode)
