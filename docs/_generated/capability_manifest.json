@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5819
+    "test_files": 5820
   },
   "documentation": {
     "public_pages": [
@@ -3760,6 +3760,7 @@
       "tests/studio_identity_bootstrap_support.py",
       "tests/studio_identity_support.py",
       "tests/studio_integration_support.py",
+      "tests/studio_job_registration_limit.py",
       "tests/studio_job_tasks.py",
       "tests/studio_jobs_failure_tasks.py",
       "tests/studio_jobs_support.py",

@@ -2713,6 +2713,7 @@ jobs:
         shell: bash
         run: |
           COVERAGE_FILE=.coverage-studio-jobs python -m pytest \
+            -W error::ResourceWarning -W error::pytest.PytestUnraisableExceptionWarning \
             tests/test_studio_jobs*.py \
             tests/test_studio_scratch_job_root.py \
             tests/test_studio_training_config_storage.py \

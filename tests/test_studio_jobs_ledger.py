@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
+from contextlib import closing
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -28,14 +30,16 @@ from sc_neurocore.studio.platform.jobs_ledger_schema import (
 from sc_neurocore.studio.training_contract import resolve_training_config
 from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_models import (
+    StudioJobExecutionModel,
     StudioJobRejected,
 )
 
 UTC_CLOCK_START = datetime.fromisoformat("2026-09-06T00:00:00+00:00")
 
 
-def _ledger(root: Path, **kwargs: object) -> StudioJobLedger:
-    return StudioJobLedger(root=root, **kwargs)  # type: ignore[arg-type]
+def _ledger(root: Path, *, clock: Callable[[], datetime] | None = None) -> StudioJobLedger:
+    """Open the ledger with the real clock unless the test controls expiry."""
+    return StudioJobLedger(root=root, clock=clock)
 
 
 def _job_manager(root: Path) -> StudioJobManager:
@@ -46,25 +50,39 @@ def _job_manager(root: Path) -> StudioJobManager:
 
 
 def _admit(
-    ledger: StudioJobLedger, job_id: str = "sj_0000000000000001", **kwargs: object
+    ledger: StudioJobLedger,
+    job_id: str = "sj_0000000000000001",
+    *,
+    kind: str = "analysis",
+    actor: str = "alice",
+    workspace: str = "default",
+    request_id: str | None = None,
+    idempotency_key: str | None = None,
+    experiment_sha256: str | None = None,
+    admission: Mapping[str, object] | None = None,
+    execution_model: StudioJobExecutionModel = "thread",
+    training_config: Mapping[str, object] | None = None,
 ) -> StudioJobSubmission:
-    fields: dict[str, object] = {
-        "job_id": job_id,
-        "kind": "analysis",
-        "actor": "alice",
-        "workspace": "default",
-        "request_id": None,
-        "idempotency_key": None,
-        "experiment_sha256": None,
-        "admission": None,
-        "execution_model": "thread",
-    }
-    fields.update(kwargs)
-    return ledger.create(**fields)  # type: ignore[arg-type]
+    """Submit a job through the ledger's typed admission interface."""
+    return ledger.create(
+        job_id=job_id,
+        kind=kind,
+        actor=actor,
+        workspace=workspace,
+        request_id=request_id,
+        idempotency_key=idempotency_key,
+        experiment_sha256=experiment_sha256,
+        admission=admission,
+        execution_model=execution_model,
+        training_config=training_config,
+    )
 
 
 class TestSchema:
+    """Check ledger creation, upgrades and transaction history."""
+
     def test_a_new_ledger_records_its_schema_version(self, tmp_path: Path) -> None:
+        """Record the current schema identity at the expected path."""
         ledger = _ledger(tmp_path)
         rows = dict(ledger.connection().execute("SELECT key, value FROM schema_meta").fetchall())
         assert rows["schema_version"] == str(SCHEMA_VERSION)
@@ -72,6 +90,7 @@ class TestSchema:
         assert ledger.path.name == "job_ledger.sqlite3"
 
     def test_reopening_a_ledger_keeps_its_jobs(self, tmp_path: Path) -> None:
+        """Read the admitted job back through a new ledger connection."""
         first = _ledger(tmp_path)
         _admit(first)
         first.close()
@@ -82,7 +101,7 @@ class TestSchema:
         """A real prior schema opens without inventing historical configuration."""
         old_schema = SCHEMA_V1.replace("    training_config TEXT,\n", "")
         assert old_schema != SCHEMA_V1
-        with sqlite3.connect(tmp_path / LEDGER_FILENAME) as connection:
+        with closing(sqlite3.connect(tmp_path / LEDGER_FILENAME)) as connection, connection:
             connection.executescript(old_schema)
             connection.execute("INSERT INTO schema_meta VALUES ('schema_version','6')")
             connection.execute(
@@ -101,6 +120,7 @@ class TestSchema:
     def test_a_ledger_from_the_future_is_refused_rather_than_downgraded(
         self, tmp_path: Path
     ) -> None:
+        """Reject a future schema without rewriting its version."""
         ledger = _ledger(tmp_path)
         with ledger.transaction() as connection:
             connection.execute(
@@ -114,6 +134,7 @@ class TestSchema:
         assert "Upgrade the package" in str(refusal.value)
 
     def test_transitions_cannot_be_edited_or_erased(self, tmp_path: Path) -> None:
+        """Reject edits and deletions of committed transitions."""
         ledger = _ledger(tmp_path)
         _admit(ledger)
         connection = ledger.connection()
@@ -125,6 +146,8 @@ class TestSchema:
 
 
 class TestAdmission:
+    """Check durable admission and deduplication boundaries."""
+
     def test_training_snapshot_is_canonical_bounded_and_durable(self, tmp_path: Path) -> None:
         """Admission binds a resolved config and refuses oversized or wrong-kind values."""
         ledger = _ledger(tmp_path)
@@ -157,6 +180,7 @@ class TestAdmission:
             ledger.record(first.job_id)
 
     def test_admission_records_the_custody_fields(self, tmp_path: Path) -> None:
+        """Retain the owner, request details and supervisor lease."""
         ledger = _ledger(tmp_path)
 
         submission = _admit(
@@ -179,6 +203,7 @@ class TestAdmission:
         assert record.heartbeat_at_utc is not None
 
     def test_the_same_key_is_admitted_once(self, tmp_path: Path) -> None:
+        """Return the original job when its key is replayed."""
         ledger = _ledger(tmp_path)
         first = _admit(ledger, job_id="sj_0000000000000001", idempotency_key="key-1")
 
@@ -189,6 +214,7 @@ class TestAdmission:
         assert len(ledger.list_records()) == 1
 
     def test_the_same_key_in_another_workspace_is_a_different_job(self, tmp_path: Path) -> None:
+        """Scope duplicate detection to a single workspace."""
         ledger = _ledger(tmp_path)
         _admit(ledger, job_id="sj_0000000000000001", idempotency_key="key-1", workspace="a")
 
@@ -198,6 +224,7 @@ class TestAdmission:
         assert len(ledger.list_records()) == 2
 
     def test_a_job_without_a_key_is_never_deduplicated(self, tmp_path: Path) -> None:
+        """Keep both requests when neither supplies a key."""
         ledger = _ledger(tmp_path)
         _admit(ledger, job_id="sj_0000000000000001")
         _admit(ledger, job_id="sj_0000000000000002")
@@ -205,7 +232,10 @@ class TestAdmission:
 
 
 class TestIsolation:
+    """Limit job visibility to the requested actor and workspace."""
+
     def test_a_read_scoped_to_another_actor_finds_nothing(self, tmp_path: Path) -> None:
+        """Hide another actor’s job from direct reads and lists."""
         ledger = _ledger(tmp_path)
         _admit(ledger, actor="alice")
 
@@ -215,6 +245,7 @@ class TestIsolation:
         assert ledger.list_records(actor="bob") == ()
 
     def test_a_read_scoped_to_another_workspace_finds_nothing(self, tmp_path: Path) -> None:
+        """Keep jobs outside the requested workspace private."""
         ledger = _ledger(tmp_path)
         _admit(ledger, workspace="lab-a")
 
@@ -224,7 +255,10 @@ class TestIsolation:
 
 
 class TestPurge:
+    """Check deletion of jobs and their transition histories."""
+
     def test_only_a_terminal_job_can_be_purged(self, tmp_path: Path) -> None:
+        """Retain an active job and erase its history only after completion."""
         ledger = _ledger(tmp_path)
         _admit(ledger)
         ledger.transition("sj_0000000000000001", "running")

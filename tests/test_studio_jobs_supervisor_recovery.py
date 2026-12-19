@@ -16,10 +16,12 @@ finished.
 
 from __future__ import annotations
 
+from contextlib import suppress
 import json
 import os
 import signal
 import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -28,12 +30,64 @@ import pytest
 
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-
 from tests.test_studio_jobs_restart_recovery import _manager, _run_child
 
 
+def _exited(child: subprocess.Popen[str]) -> bool:
+    """Check for exit while retaining the leader PID until group cleanup."""
+    return os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+
+
+def _stop_group(child: subprocess.Popen[str]) -> None:
+    """Stop the private group before collecting its leader and close both readers."""
+    try:
+        if child.returncode is None:
+            with suppress(ProcessLookupError):
+                os.killpg(child.pid, signal.SIGKILL)
+    finally:
+        for stream in (child.stdout, child.stderr):
+            if stream is not None:
+                stream.close()
+        child.wait(timeout=10)
+
+
+def test_group_cleanup_outlives_the_leader() -> None:
+    """Collect a departed leader and stop the other member holding its output open."""
+    # Use a private group in this session so the test can reap both members.
+    with subprocess.Popen(
+        [sys.executable, "-c", "import sys; sys.stdin.read()"],
+        process_group=0,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    ) as leader:
+        assert leader.stdin and leader.stdout and leader.stderr
+        with open(f"/proc/self/fd/{leader.stdout.fileno()}", "wb") as writer:
+            member = subprocess.Popen(
+                [sys.executable, "-c", "import time; time.sleep(20)"],
+                process_group=leader.pid,
+                stdout=writer,
+            )
+        try:
+            leader.stdin.close()
+            deadline = time.monotonic() + 10
+            while not _exited(leader) and time.monotonic() < deadline:
+                time.sleep(0.01)
+            assert _exited(leader) and member.poll() is None
+            _stop_group(leader)
+            assert leader.returncode == 0
+            assert leader.stdout.closed and leader.stderr.closed
+            assert member.wait(timeout=5) == -signal.SIGKILL
+        finally:
+            if member.poll() is None:
+                member.kill()
+            member.wait(timeout=5)
+
+
 class TestSupervisorDeath:
+    """Recover a durable outcome across a real supervisor exit."""
+
     @pytest.mark.parametrize("purge", [False, True], ids=["completed", "purged"])
     def test_recovery_retains_a_job_settled_after_its_snapshot(
         self, tmp_path: Path, purge: bool
@@ -51,7 +105,7 @@ class TestSupervisorDeath:
             marker = root / "started.json"
             deadline = time.monotonic() + 10.0
             while not marker.exists() and time.monotonic() < deadline:
-                assert child.poll() is None
+                assert not _exited(child)
                 time.sleep(0.01)
             assert marker.exists()
             job_id = json.loads(marker.read_text())["job_id"]
@@ -102,13 +156,12 @@ class TestSupervisorDeath:
                     "completed",
                 ]
         finally:
-            if child.poll() is None:
-                os.killpg(os.getpgid(child.pid), signal.SIGKILL)
-                child.wait(timeout=5.0)
+            _stop_group(child)
 
     def test_a_killed_supervisor_leaves_an_interrupted_job_not_a_lost_one(
         self, tmp_path: Path
     ) -> None:
+        """Keep partial bytes without publishing a result after forced termination."""
         root = tmp_path / "jobs"
         child = _run_child(root, "abandon", wait=False)
         assert isinstance(child, subprocess.Popen)
@@ -116,15 +169,20 @@ class TestSupervisorDeath:
         try:
             deadline = time.monotonic() + 90
             while not started.is_file() and time.monotonic() < deadline:
-                if child.poll() is not None:  # pragma: no cover - child failure
-                    assert child.stderr is not None
-                    raise AssertionError(f"the child exited early: {child.stderr.read()}")
+                assert not _exited(child), "supervisor exited before starting its job"
                 time.sleep(0.05)
             assert started.is_file(), "the child never started its job"
             job_id = json.loads(started.read_text())["job_id"]
+            partial = root / job_id / "partial.bin"
+            while (
+                not partial.is_file() or partial.read_bytes() != b"written before the crash"
+            ) and time.monotonic() < deadline:
+                assert not _exited(child)
+                time.sleep(0.01)
+            assert partial.read_bytes() == b"written before the crash"
         finally:
-            os.killpg(os.getpgid(child.pid), signal.SIGKILL)
-            child.wait(timeout=60)
+            _stop_group(child)
+        assert child.returncode == -signal.SIGKILL
 
         # Restarting reconciles: the job is accounted for, not silently gone
         # and not silently finished.

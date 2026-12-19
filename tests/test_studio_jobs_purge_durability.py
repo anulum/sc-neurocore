@@ -9,6 +9,7 @@
 """Directory changes must be synchronized before dependent database commits."""
 
 import errno
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -88,12 +89,13 @@ def test_purge_syncs_namespace_before_deletion_and_journal_close(tmp_path: Path)
     the stage, while a separate connection reads the committed ledger.
     """
     result = run_child(
-        PURGE_PROLOGUE + "import sqlite3\n"
+        PURGE_PROLOGUE + "from contextlib import closing\n"
+        "import sqlite3\n"
         "job = finished_job('owned evidence')\n"
         "staged = root / ('.purge-' + job)\n"
         "phases, cleanup = [], []\n"
         "def committed():\n"
-        "    with sqlite3.connect(manager.ledger_path) as observer:\n"
+        "    with closing(sqlite3.connect(manager.ledger_path)) as observer, observer:\n"
         "        present = observer.execute('SELECT 1 FROM jobs WHERE job_id=?', (job,)).fetchone()\n"
         "        intent = observer.execute('SELECT state FROM job_purges WHERE job_id=?',\n"
         "            (job,)).fetchone()\n"
@@ -153,7 +155,7 @@ m.purge_terminal_record(sys.argv[2])
         timeout=5.0,
     )
     assert child.returncode == 71, child.stderr
-    with sqlite3.connect(manager.ledger_path) as observer:
+    with closing(sqlite3.connect(manager.ledger_path)) as observer, observer:
         assert observer.execute("SELECT state,inode FROM job_purges").fetchall() == [
             ("removed", inode)
         ]

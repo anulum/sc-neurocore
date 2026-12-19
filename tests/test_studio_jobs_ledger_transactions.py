@@ -8,6 +8,7 @@
 
 """Real SQLite commit refusals must release write locks and retain durable custody."""
 
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -41,14 +42,14 @@ def test_commit_refusal_rolls_back_and_releases_writer(tmp_path: Path) -> None:
         assert transaction.execute("SELECT COUNT(*) FROM commit_child").fetchone()[0] == 1
     assert not connection.in_transaction
     assert connection.execute("SELECT COUNT(*) FROM commit_child").fetchone()[0] == 0
-    with sqlite3.connect(ledger.path, timeout=0.2) as observer:
+    with closing(sqlite3.connect(ledger.path, timeout=0.2)) as observer, observer:
         observer.execute("BEGIN IMMEDIATE")
         assert observer.execute("SELECT COUNT(*) FROM commit_child").fetchone()[0] == 0
         observer.rollback()
     with ledger.transaction() as transaction:
         transaction.execute("INSERT INTO commit_parent VALUES(1)")
         transaction.execute("INSERT INTO commit_child VALUES(1)")
-    with sqlite3.connect(ledger.path, timeout=0.2) as observer:
+    with closing(sqlite3.connect(ledger.path, timeout=0.2)) as observer, observer:
         assert observer.execute("SELECT parent_id FROM commit_child").fetchall() == [(1,)]
     ledger.close()
 
@@ -71,7 +72,7 @@ def test_purge_cleanup_commit_refusal_retains_journal_without_writer_lock(tmp_pa
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"):
         manager.purge_terminal_record(job.job_id)
     assert not connection.in_transaction
-    with sqlite3.connect(manager.ledger_path, timeout=0.2) as observer:
+    with closing(sqlite3.connect(manager.ledger_path, timeout=0.2)) as observer, observer:
         observer.execute("BEGIN IMMEDIATE")
         assert observer.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
         assert observer.execute("SELECT state,inode FROM job_purges").fetchall() == [
@@ -122,7 +123,7 @@ def test_phase_commit_refusal_preserves_the_actual_cleanup_boundary(
         manager.purge_terminal_record(job.job_id)
     assert not connection.in_transaction
     prior_phase = "committed" if refused_phase == "cleanup_started" else "cleanup_started"
-    with sqlite3.connect(manager.ledger_path, timeout=0.2) as observer:
+    with closing(sqlite3.connect(manager.ledger_path, timeout=0.2)) as observer, observer:
         observer.execute("BEGIN IMMEDIATE")
         assert observer.execute("SELECT state,inode FROM job_purges").fetchall() == [
             (prior_phase, inode)

@@ -48,6 +48,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_reaper import ReapReport, reap_process_group
 from tests.studio_seccomp_support import Refusal, run_refused
+from tests.studio_job_registration_limit import REGISTRATION_LIMIT
 from tests.studio_reduced_interpreter import run_in_reduced_interpreter
 
 #: A process id no live process holds on this host during the test.
@@ -514,24 +515,16 @@ def _submit(
 class TestProcessSupervision:
     """Retain worker cleanup outcomes beside process-job failures and cancellation."""
 
-    def test_a_worker_whose_registration_cannot_start_is_reaped_and_failed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Record registration failure and any survivor reported after real reaping."""
-        manager = _manager(tmp_path / "jobs")
-        reports = _unreaped_after_reaping(monkeypatch)
-
-        def refuse(*_args: object) -> None:
-            raise RuntimeError("registration thread refused")
-
-        monkeypatch.setattr(jobs_process_protocol, "start_worker_registration", refuse)
-        job_id = _submit(manager, "process_sleep_task", {"seconds": 10.0})
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "failed"
-        assert record.error is not None
-        assert record.error.startswith("Studio worker could not start: registration thread refused")
-        assert "was not reaped" in record.error
-        assert len(reports) == 1
+    def test_a_worker_surviving_registration_failure_is_reported(self, tmp_path: Path) -> None:
+        """Verify that the failure names a survivor only when the worker remains alive."""
+        answer = run_in_reduced_interpreter(
+            Path(sys.executable), REGISTRATION_LIMIT, str(tmp_path / "jobs"), "restricted"
+        )
+        assert answer["status"] == "failed"
+        assert answer["alive"] is True
+        assert answer["error"].startswith("Studio worker could not start: can't start new thread")
+        assert "was not reaped" in answer["error"]
+        assert "1 process(es) may still be running" in answer["error"]
 
     def test_a_ledger_that_cannot_be_read_fails_the_job_and_stops_the_worker(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -946,19 +939,15 @@ class TestProcessStart:
         )
 
     def test_a_refused_registration_whose_worker_is_reaped_says_only_why(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
-        """Retain registration failure without falsely reporting a collected survivor."""
-        manager = _manager(tmp_path / "jobs")
-
-        def refuse(*_args: object) -> None:
-            raise RuntimeError("registration thread refused")
-
-        monkeypatch.setattr(jobs_process_protocol, "start_worker_registration", refuse)
-        job_id = _submit(manager, "process_sleep_task", {"seconds": 10.0})
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "failed"
-        assert record.error == "Studio worker could not start: registration thread refused"
+        """Verify that the failure names a survivor only when the worker remains alive."""
+        answer = run_in_reduced_interpreter(
+            Path(sys.executable), REGISTRATION_LIMIT, str(tmp_path / "jobs"), "allowed"
+        )
+        assert answer["status"] == "failed"
+        assert answer["alive"] is False
+        assert answer["error"] == "Studio worker could not start: can't start new thread"
 
 
 @pytest.mark.parametrize("read_error", [errno.EACCES, errno.EMFILE])

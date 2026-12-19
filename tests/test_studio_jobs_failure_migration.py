@@ -8,6 +8,7 @@
 
 """Upgrade actual SQLite ledgers without rewriting diagnostics or transition history."""
 
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -34,7 +35,7 @@ def test_v8_diagnostic_is_retained_without_public_promotion(tmp_path: Path) -> N
     ledger.transition(job_id, "failed", error=diagnostic)
     transitions = ledger.transitions(job_id)
     ledger.close()
-    with sqlite3.connect(tmp_path / "job_ledger.sqlite3") as connection:
+    with closing(sqlite3.connect(tmp_path / "job_ledger.sqlite3")) as connection, connection:
         connection.execute("ALTER TABLE jobs DROP COLUMN public_error")
         connection.execute("UPDATE schema_meta SET value='8' WHERE key='schema_version'")
         connection.execute(

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def test_purge_migration_preserves_old_custody_and_rolls_back(
     """A failure after journal creation leaves an exact old database dump and retry path."""
     path = tmp_path / LEDGER_FILENAME
     tables = ["jobs", "job_transitions"]
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         connection.execute("INSERT INTO schema_meta VALUES('schema_version',?)", (str(version),))
         connection.execute(
@@ -80,7 +81,7 @@ def test_purge_migration_preserves_old_custody_and_rolls_back(
     if interrupted:
         with pytest.raises(sqlite3.IntegrityError, match="schema version held for review"):
             StudioJobLedger(root=tmp_path)
-        with sqlite3.connect(path) as connection:
+        with closing(sqlite3.connect(path)) as connection, connection:
             assert list(connection.iterdump()) == dump
             connection.execute("DROP TRIGGER hold_schema_version")
     ledger = StudioJobLedger(root=tmp_path)
@@ -104,7 +105,7 @@ def test_purge_migration_preserves_old_custody_and_rolls_back(
 def test_phase_migration_preserves_unrecognised_schema_objects(tmp_path: Path, custom: str) -> None:
     """Refused automatic migration leaves custom custody logic and the old dump intact."""
     path = tmp_path / LEDGER_FILENAME
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         connection.execute("INSERT INTO schema_meta VALUES('schema_version','4')")
         jobs_admission_schema.migrate_admission(connection)
@@ -121,5 +122,5 @@ def test_phase_migration_preserves_unrecognised_schema_objects(tmp_path: Path, c
         before = list(connection.iterdump())
     with pytest.raises(sqlite3.IntegrityError, match="custom schema objects"):
         StudioJobLedger(root=tmp_path)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert list(connection.iterdump()) == before

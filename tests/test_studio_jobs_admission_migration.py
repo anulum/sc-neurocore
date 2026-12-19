@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import sqlite3
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def test_worker_migration_failure_retains_previous_schema(
     from sc_neurocore.studio.platform import jobs_admission_schema
 
     path = tmp_path / LEDGER_FILENAME
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         if prior_version == 2:
             jobs_admission_schema.migrate_admission(connection)
@@ -47,7 +48,7 @@ def test_worker_migration_failure_retains_previous_schema(
         before = connection.execute("SELECT name,sql FROM sqlite_master ORDER BY name").fetchall()
     with pytest.raises(sqlite3.IntegrityError, match="schema version held for review"):
         StudioJobLedger(root=tmp_path)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert (
             connection.execute("SELECT name,sql FROM sqlite_master ORDER BY name").fetchall()
             == before
@@ -70,7 +71,7 @@ def test_worker_identity_migration_preserves_existing_shared_capacity(tmp_path: 
     """A version-two root gains custody storage without fabricating worker evidence."""
     from sc_neurocore.studio.platform.jobs_admission_schema import migrate_admission
 
-    with sqlite3.connect(tmp_path / LEDGER_FILENAME) as connection:
+    with closing(sqlite3.connect(tmp_path / LEDGER_FILENAME)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         migrate_admission(connection)
         connection.execute("INSERT INTO schema_meta VALUES('schema_version','2')")
@@ -102,9 +103,8 @@ def test_worker_identity_migration_preserves_existing_shared_capacity(tmp_path: 
 
 def test_interrupted_migration_rolls_back_before_retry(tmp_path: Path) -> None:
     """A failed capacity migration leaves the old schema version and no half-tables."""
-
     path = tmp_path / LEDGER_FILENAME
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         connection.execute("INSERT INTO schema_meta VALUES ('schema_version','1')")
         # The capacity tables are created before the refused version bump.
@@ -114,7 +114,7 @@ def test_interrupted_migration_rolls_back_before_retry(tmp_path: Path) -> None:
         )
     with pytest.raises(sqlite3.IntegrityError, match="schema version held for review"):
         StudioJobLedger(root=tmp_path)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert (
             connection.execute(
                 "SELECT value FROM schema_meta WHERE key='schema_version'"
@@ -153,7 +153,7 @@ def test_migration_preserves_legacy_capacity_and_job_rows(
 ) -> None:
     """Migration retains live/unknown/unreaped capacity and never edits job evidence."""
     path = tmp_path / LEDGER_FILENAME
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA_V1)
         connection.execute("INSERT INTO schema_meta VALUES ('schema_version','1')")
         connection.execute("INSERT INTO schema_meta VALUES ('schema_name','studio.job-ledger.v1')")

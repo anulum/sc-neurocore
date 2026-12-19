@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5718
+expected_file_count = 5726
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -6679,6 +6679,38 @@ rationale = "HTTP-to-process scientific jobs, actual native round trip, artifact
 [[file]]
 path = "tests/test_studio_host_jobs_admission.py"
 rationale = "Verify real hosted job responses and capacity recovery while the job ledger has concurrent participants."
+
+[[file]]
+path = "tests/studio_job_registration_limit.py"
+rationale = "Verify real worker registration and process cleanup under a restricted thread budget."
+
+[[file]]
+path = "tests/test_studio_jobs_supervisor_recovery.py"
+rationale = "Exercise durable recovery after a supervisor dies and ensure both process streams close."
+
+[[file]]
+path = "tests/test_studio_jobs_admission_migration.py"
+rationale = "Check that migrating a Studio ledger preserves capacity and rolls back partial schema changes."
+
+[[file]]
+path = "tests/test_studio_jobs_ledger.py"
+rationale = "Exercise durable job admission, schema upgrades, workspace isolation and terminal job removal."
+
+[[file]]
+path = "tests/test_studio_jobs_ledger_transactions.py"
+rationale = "Check transaction visibility and writer lock release from independent SQLite connections."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_commit.py"
+rationale = "Observe the purge transaction from a second connection while the job manager removes its files."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_durability.py"
+rationale = "Check that a restart reconciles durable job removal with surviving files."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_migration.py"
+rationale = "Verify that purge schema upgrades preserve historical records and reject unknown objects."
 
 [[file]]
 path = "tests/test_studio_jobs_admission_replay.py"

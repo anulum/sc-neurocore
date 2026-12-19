@@ -10,6 +10,7 @@
 
 import json
 import os
+from contextlib import closing
 import sqlite3
 import time
 from pathlib import Path
@@ -83,7 +84,7 @@ def test_public_reader_retains_job_after_manifest_refusal(tmp_path: Path, fault:
         else:
             manifest = [artifact.to_public_dict() for artifact in record.artifacts]
             manifest[0]["size_bytes"] = -1
-            with sqlite3.connect(manager.ledger_path) as connection:
+            with closing(sqlite3.connect(manager.ledger_path)) as connection, connection:
                 connection.execute(
                     "UPDATE jobs SET artifacts=? WHERE job_id=?",
                     (json.dumps(manifest), record.job_id),

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -137,7 +138,7 @@ def test_v7_ledger_migration_preserves_legacy_configuration(tmp_path: Path) -> N
     config = _configuration(tmp_path / "legacy-recordings", count=2)
     encoded = json.dumps(config, sort_keys=True, separators=(",", ":"))
     assert len(encoded.encode()) <= 4096
-    with sqlite3.connect(root / LEDGER_FILENAME) as connection:
+    with closing(sqlite3.connect(root / LEDGER_FILENAME)) as connection, connection:
         connection.executescript(old_schema)
         connection.execute("INSERT INTO schema_meta VALUES ('schema_version','7')")
         connection.execute("INSERT INTO schema_meta VALUES ('schema_name','studio.job-ledger.v7')")

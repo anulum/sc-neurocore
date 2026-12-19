@@ -75,7 +75,8 @@ def test_purge_commit_error_preserves_actual_database_outcome(
     transaction body (left open).
     """
     result = run_child(
-        PURGE_PROLOGUE + "import sqlite3\n"
+        PURGE_PROLOGUE + "from contextlib import closing\n"
+        "import sqlite3\n"
         "job = finished_job('commit boundary evidence')\n"
         "before = manager.record(job)\n"
         "mode, phase = sys.argv[2], int(sys.argv[3])\n"
@@ -108,7 +109,7 @@ def test_purge_commit_error_preserves_actual_database_outcome(
         "    raised = str(refused)\n"
         "out = {'job': job, 'raised': raised,\n"
         "    'in_transaction': manager._ledger.connection().in_transaction}\n"
-        "with sqlite3.connect(manager.ledger_path, timeout=0.2) as observer:\n"
+        "with closing(sqlite3.connect(manager.ledger_path, timeout=0.2)) as observer, observer:\n"
         "    observer.execute('BEGIN IMMEDIATE')\n"
         "    out['intents'] = observer.execute('SELECT COUNT(*) FROM job_purges').fetchone()[0]\n"
         "    observer.rollback()\n"

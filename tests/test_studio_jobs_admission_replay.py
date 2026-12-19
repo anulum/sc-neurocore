@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 import sqlite3
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -542,7 +543,7 @@ def test_v5_migration_adds_replay_without_relabeling_existing_jobs(tmp_path: Pat
     ).record
     ledger.close()
     path = tmp_path / LEDGER_FILENAME
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("DROP TABLE storage_admission_replays")
         connection.execute("UPDATE schema_meta SET value='5' WHERE key='schema_version'")
         connection.execute(
