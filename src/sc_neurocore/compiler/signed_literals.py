@@ -135,3 +135,26 @@ def modulo_period(node: ast.expr, q: Q88) -> int:
     if code <= 0:
         raise AuthoredRefusal(f"Modulo divisor {period} underflows at fraction={q.fraction}")
     return code
+
+
+def scalar_literal(node: ast.Constant) -> float:
+    """Read a scalar literal without replacing an unsupported value with zero.
+
+    Parameters
+    ----------
+    node : ast.Constant
+        Literal used as a value or comparison operand.
+
+    Returns
+    -------
+    float
+        Numeric value before target encoding, with booleans mapped to zero or one.
+
+    Raises
+    ------
+    AuthoredRefusal
+        If the supplied literal has no real scalar representation.
+    """
+    if not isinstance(node.value, (int, float)):
+        raise AuthoredRefusal("Compiled equations require real numeric literals")
+    return float(node.value)

@@ -40,6 +40,7 @@ from .signed_literals import (
     floor_divisor,
     literal_reciprocal,
     modulo_period,
+    scalar_literal,
     signed_numeric_literal,
 )
 from .function_unit_ir import Program, emit_c
@@ -217,13 +218,8 @@ class _CFixedExprEmitter(ast.NodeVisitor):
     def visit_BoolOp(self, node: ast.BoolOp) -> str:
         """Emit ``and`` / ``or`` over comparisons, as the RTL does."""
         joiner = " && " if isinstance(node.op, ast.And) else " || "
-        parts = []
-        for value in node.values:
-            if not isinstance(value, (ast.Compare, ast.BoolOp)):
-                raise ValueError(
-                    "'and' / 'or' operands must be comparisons in bit-exact compilation"
-                )
-            parts.append(f"({self.visit(value)})")
+        expr_lut_tables.check_boolean_operands(node)
+        parts = [f"({self.visit(value)})" for value in node.values]
         return f"({joiner.join(parts)})"
 
     def _tern(self, cond: str, when_true: str, when_false: str) -> str:
@@ -361,7 +357,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
             return f"(-({operand}))"
         if isinstance(node.op, ast.UAdd):
             return operand
-        raise ValueError(f"Unsupported unary op: {type(node.op).__name__}")
+        raise expr_lut_tables.unsupported_node_error(node.op, "Unsupported unary op")
 
     def visit_Name(self, node: ast.Name) -> str:
         """Resolve a name to a wide read expression, recording free variables."""
@@ -385,7 +381,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
 
     def visit_Constant(self, node: ast.Constant) -> str:
         """Emit a numeric constant as its signed Q-format integer."""
-        val = float(node.value) if isinstance(node.value, (int, float)) else 0.0
+        val = scalar_literal(node)
         return self._wide(kernel_integer_literal(self._q_signed(val), self.lang))
 
     def visit_Compare(self, node: ast.Compare) -> str:
@@ -404,7 +400,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
             elif isinstance(op, ast.LtE):
                 results.append(f"({left} <= {right})")
             else:
-                raise ValueError(f"Unsupported comparison: {type(op).__name__}")
+                raise expr_lut_tables.unsupported_node_error(op, "Unsupported comparison")
             left = right
         return " && ".join(results)
 

@@ -18,6 +18,7 @@ from .signed_literals import (
     floor_divisor,
     literal_reciprocal,
     modulo_period,
+    scalar_literal,
     signed_numeric_literal,
 )
 from .function_unit_ir import Program, emit_verilog
@@ -342,7 +343,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
             return f"(-{operand})"
         if isinstance(node.op, ast.UAdd):
             return str(operand)
-        raise ValueError(f"Unsupported unary op: {type(node.op).__name__}")
+        raise expr_lut_tables.unsupported_node_error(node.op, "Unsupported unary op")
 
     def visit_Name(self, node: ast.Name) -> str:
         """Resolve a Python name to its Verilog equivalent."""
@@ -365,7 +366,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
 
     def visit_Constant(self, node: ast.Constant) -> str:
         """Encode a numeric constant as a Verilog signed literal in Q-format."""
-        val: float = float(node.value) if isinstance(node.value, (int, float)) else 0.0
+        val: float = scalar_literal(node)
         return str(self.q.encode_signed_literal(val))
 
     def visit_Compare(self, node: ast.Compare) -> str:
@@ -385,7 +386,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
             elif isinstance(op, ast.LtE):
                 results.append(f"({a} <= {b})")
             else:
-                raise ValueError(f"Unsupported comparison: {type(op).__name__}")
+                raise expr_lut_tables.unsupported_node_error(op, "Unsupported comparison")
             left = right
         return " && ".join(results)
 
@@ -409,11 +410,8 @@ class _VerilogExprEmitter(ast.NodeVisitor):
         ``and``/``or`` return an operand, which for numbers is not a truth value.
         """
         joiner = " && " if isinstance(node.op, ast.And) else " || "
-        parts = []
-        for value in node.values:
-            if not isinstance(value, (ast.Compare, ast.BoolOp)):
-                raise ValueError("'and' / 'or' operands must be comparisons in Verilog compilation")
-            parts.append(f"({self.visit(value)})")
+        expr_lut_tables.check_boolean_operands(node)
+        parts = [f"({self.visit(value)})" for value in node.values]
         return f"({joiner.join(parts)})"
 
     def visit_Call(self, node: ast.Call) -> str:

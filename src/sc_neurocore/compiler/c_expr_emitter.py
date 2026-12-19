@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import ast
 
-from .signed_literals import signed_numeric_literal
+from .signed_literals import scalar_literal, signed_numeric_literal
 
 from .expr_lut_tables import (
     NAMED_CONSTANTS,
@@ -139,7 +139,7 @@ class CExprEmitter(ast.NodeVisitor):
             return f"(-{operand})"
         if isinstance(node.op, ast.UAdd):
             return operand
-        raise ValueError(f"Unsupported unary op: {type(node.op).__name__}")
+        raise unsupported_node_error(node.op, "Unsupported unary op")
 
     def visit_Name(self, node: ast.Name) -> str:
         """Resolve a Python name to its C++ identifier, recording free variables."""
@@ -158,7 +158,7 @@ class CExprEmitter(ast.NodeVisitor):
 
     def visit_Constant(self, node: ast.Constant) -> str:
         """Emit a numeric constant cast to the fixed-point type."""
-        val = float(node.value) if isinstance(node.value, (int, float)) else 0.0
+        val = scalar_literal(node)
         return f"{self.fp_type}({val!r})"
 
     def visit_Compare(self, node: ast.Compare) -> str:
@@ -176,7 +176,7 @@ class CExprEmitter(ast.NodeVisitor):
             elif isinstance(op, ast.LtE):
                 results.append(f"({left} <= {right})")
             else:
-                raise ValueError(f"Unsupported comparison: {type(op).__name__}")
+                raise unsupported_node_error(op, "Unsupported comparison")
             left = right
         return " && ".join(results)
 

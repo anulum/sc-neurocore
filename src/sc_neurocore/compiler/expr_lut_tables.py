@@ -236,7 +236,7 @@ NAMED_CONSTANTS: dict[str, float] = {"pi": math.pi}
 
 
 def unsupported_node_error(node: ast.AST, context: str) -> ValueError:
-    """Distinguish unsupported scalar indexing from unhandled compiler nodes.
+    """Distinguish known scalar and predicate refusals from unhandled compiler nodes.
 
     Parameters
     ----------
@@ -248,13 +248,41 @@ def unsupported_node_error(node: ast.AST, context: str) -> ValueError:
     Returns
     -------
     ValueError
-        A caller-facing refusal for indexing or a backend fault otherwise.
+        A caller-facing refusal for a known expression or a backend fault otherwise.
     """
     if isinstance(node, ast.Subscript):
         return AuthoredRefusal(
             "Compiled equations use scalar values and cannot index or slice them"
         )
+    if isinstance(node, (ast.Eq, ast.NotEq)):
+        return AuthoredRefusal(
+            "Unsupported comparison: compiled comparisons require <, <=, > or >="
+        )
+    if isinstance(node, ast.Not):
+        return AuthoredRefusal("Unsupported unary op: 'not' cannot be compiled")
+    if isinstance(node, ast.BoolOp):
+        check_boolean_operands(node)
+        return AuthoredRefusal(f"{context}: 'and' and 'or' are not supported by this target")
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return AuthoredRefusal(f"{context}: compiled equations require scalar values")
     return ValueError(f"{context}: {type(node).__name__}")
+
+
+def check_boolean_operands(node: ast.BoolOp) -> None:
+    """Require conditions because Python returns an operand for numeric and/or.
+
+    Parameters
+    ----------
+    node : ast.BoolOp
+        Boolean operation whose nested operations are checked as they are lowered.
+
+    Raises
+    ------
+    AuthoredRefusal
+        If an operand could produce a number instead of a truth value.
+    """
+    if any(not isinstance(value, (ast.Compare, ast.BoolOp)) for value in node.values):
+        raise AuthoredRefusal("'and' / 'or' operands must be comparisons in compiled equations")
 
 
 def check_call_bindings(tree: ast.AST, bound_names: Collection[str]) -> None:

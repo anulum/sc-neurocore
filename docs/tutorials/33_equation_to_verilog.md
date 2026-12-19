@@ -210,6 +210,12 @@ not enable stochastic product rounding.
 | `clip(x, lo, hi)` | Two selects; exactly three arguments. |
 | `2 * pi * v` | `pi` is encoded as a literal unless a state variable or parameter is named `pi`. |
 
+Use ordered comparisons to describe intervals. For example, the RTL
+compiler accepts `0 < v < 1 or (v >= 2 and v <= 3)`. A numeric operand
+such as `v` in `v or 1` can propagate a non-Boolean value in Python.
+Studio rejects that expression, `==`, `!=`, `not`, lists, tuples and
+non-real scalar literals before creating an RTL job.
+
 Dynamic, non-finite, zero, negative, underflowed, or out-of-range modulo
 divisors fail compilation. For floor division, use a representable integer
 power of two such as `v // 4`. Studio rejects `v % v`, `v // 3` and
@@ -592,24 +598,24 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.236681 ms |
-| Euler folded with parameter port | 0.274817 ms |
-| RK4 registered | 0.561570 ms |
-| Four-substep RK4 registered | 1.180405 ms |
-| Escape-rate registered | 2.233614 ms |
-| Square-root map registered | 0.224866 ms |
-| Negative half-LSB nearest map registered | 0.148927 ms |
-| Quadrant-aware angle map registered | 2.102890 ms |
-| Softplus exponential Euler registered | 9.456628 ms |
-| DPI Neuron Q32.32, Verilog | 5.134284 ms |
-| Medvedev Map Q32.32, Verilog | 4.038244 ms |
-| Morris–Lecar Q32.32, Verilog | 12.962542 ms |
-| Escape Rate Q32.32, Verilog | 4.440847 ms |
-| Escape Rate Q32.32, C | 5.417870 ms |
-| Escape Rate Q32.32, Rust | 5.245154 ms |
-| Poisson Q32.32, Verilog | 1.366096 ms |
-| Poisson Q32.32, C | 1.607264 ms |
-| Poisson Q32.32, Rust | 1.615207 ms |
+| Euler registered | 0.288981 ms |
+| Euler folded with parameter port | 0.330081 ms |
+| RK4 registered | 0.651619 ms |
+| Four-substep RK4 registered | 1.347147 ms |
+| Escape-rate registered | 2.502109 ms |
+| Square-root map registered | 0.258830 ms |
+| Negative half-LSB nearest map registered | 0.175630 ms |
+| Quadrant-aware angle map registered | 2.437095 ms |
+| Softplus exponential Euler registered | 11.612487 ms |
+| DPI Neuron Q32.32, Verilog | 6.038465 ms |
+| Medvedev Map Q32.32, Verilog | 4.414930 ms |
+| Morris–Lecar Q32.32, Verilog | 15.266349 ms |
+| Escape Rate Q32.32, Verilog | 5.138442 ms |
+| Escape Rate Q32.32, C | 5.975520 ms |
+| Escape Rate Q32.32, Rust | 6.153911 ms |
+| Poisson Q32.32, Verilog | 1.557294 ms |
+| Poisson Q32.32, C | 1.819316 ms |
+| Poisson Q32.32, Rust | 1.815702 ms |
 
 The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
 and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records

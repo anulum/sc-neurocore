@@ -13,7 +13,7 @@ from __future__ import annotations
 import ast
 
 from ...refusals import AuthoredRefusal
-from ..signed_literals import literal_reciprocal, signed_numeric_literal
+from ..signed_literals import literal_reciprocal, scalar_literal, signed_numeric_literal
 import math
 from collections.abc import Mapping
 
@@ -117,7 +117,7 @@ class EquationExpressions:
             predicates = {ast.Lt: "lt", ast.LtE: "le", ast.Gt: "gt", ast.GtE: "ge"}
             for operation, other in zip(node.ops, node.comparators, strict=True):
                 if type(operation) not in predicates:
-                    raise ValueError("native equation comparisons require <, <=, > or >=")
+                    raise tables.unsupported_node_error(operation, "Unsupported comparison")
                 right = self.value(other, wide)
                 conditions.append(b.word_compare(predicates[type(operation)], left, right))
                 left = right
@@ -126,8 +126,7 @@ class EquationExpressions:
                 result = b.word_select(result, condition, result, "bool")
             return result
         if isinstance(node, ast.BoolOp):
-            if any(not isinstance(child, (ast.Compare, ast.BoolOp)) for child in node.values):
-                raise ValueError("'and' / 'or' operands must be comparisons in native equations")
+            tables.check_boolean_operands(node)
             result = self.condition(node.values[0])
             for child in node.values[1:]:
                 other_condition = self.condition(child)
@@ -183,8 +182,8 @@ class EquationExpressions:
             return b.word_select(
                 self.condition(node), a.constant(1 << q.fraction, width), a.constant(0, width), ty
             )
-        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
-            return a.literal(float(node.value), width)
+        if isinstance(node, ast.Constant):
+            return a.literal(scalar_literal(node), width)
         if isinstance(node, ast.Name):
             if node.id in self.bindings:
                 return b.word_resize(self.bindings[node.id], ty)
@@ -200,7 +199,9 @@ class EquationExpressions:
                 return operand
             if isinstance(node.op, ast.USub):
                 return b.word_unary("neg", operand, ty)
-            raise ValueError("native equations support only unary + and -")
+            raise tables.unsupported_node_error(
+                node.op, "native equations support only unary + and -"
+            )
         if isinstance(node, ast.IfExp):
             return b.word_select(
                 self.condition(node.test),

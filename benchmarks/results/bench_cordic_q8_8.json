@@ -184,12 +184,12 @@
     "benchmarks/bench_cordic.py": "f0ae592fd84ce550bcb13db53f0b1855262497558ab82b55447a57a3d0dbe894",
     "src/sc_neurocore/compiler/cordic.py": "60369d25e31ec90b6395e3d8bdee2f486f78e870712b3e4c4366ee856da85034",
     "src/sc_neurocore/compiler/cordic_verilog.py": "c235dabacd251109389bd99a8185e55759a99112d8b2bfc6326c081546d65a70",
-    "src/sc_neurocore/compiler/expr_lut_tables.py": "9ed0f0be008997bccee0afb5d324cd4024fb53efec5197bfcec96f425f5b2b09",
+    "src/sc_neurocore/compiler/expr_lut_tables.py": "a6bec9d3f39db14accb1e749f0575bb253e212afd1945267da36012f0d0dfb92",
     "src/sc_neurocore/compiler/function_unit_hardware.py": "010e885b6ce15aaa897b2dbc8656d93a0975342e61feb85e80cf949b236bd333",
     "src/sc_neurocore/compiler/function_unit_ir.py": "3d51211fc143d768b79817f523e9136c93ffc4683848926b3b436fd46f8ea173",
     "src/sc_neurocore/compiler/function_unit_programs.py": "571fbf546bd6de8179135f73acb81976235f0df30c20ee52715655832f4ad128",
     "src/sc_neurocore/compiler/function_units.py": "1a2e8cef36f25e21453cb92624cff5c3be87fba0672b19f751ca67f7485eb162",
-    "src/sc_neurocore/compiler/verilog_expr_emitter.py": "ec1d0205d2bc91437b0526688b0535d98f63f41eff40b66b21f6079e2177c27b"
+    "src/sc_neurocore/compiler/verilog_expr_emitter.py": "d2f8fdc2da9b0bad3e7345aac9aecdd83d915f80efc6d953e869e765bebf374f"
   },
   "tool_timeout_seconds": 1800,
   "yosys": "Yosys 0.70+post (git sha1 0c11ea098be065e585a90a06e7b7da49936cf231, Release, GNU /usr/bin/c++ 13.3.0)"

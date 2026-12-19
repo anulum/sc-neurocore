@@ -290,3 +290,46 @@ def test_signed_literal_division_matches_four_executable_targets(tmp_path: Path)
     native = _native_rtl(model, "signed_period", 16, 8, "v2")
     replay = _word_trace(native, model, "signed_period", current, 2, 16, 8, tmp_path)
     assert direct == kernel == rust == replay == [["0", "-512", "448", "-1664"]] * 2
+
+
+@pytest.mark.parametrize(
+    ("expression", "reason"),
+    [
+        ("v != 0", "Unsupported comparison"),
+        ("0 < v == 1", "Unsupported comparison"),
+        ("not (v > 0)", "Unsupported unary op"),
+        ("v or 1", "operands must be comparisons"),
+        ("v > 0 and v", "operands must be comparisons"),
+        ("v > 1j", "real numeric literals"),
+        ("-1j", "real numeric literals"),
+        ("None", "real numeric literals"),
+        ("[v]", "scalar values"),
+        ("(v, 1)", "scalar values"),
+    ],
+)
+def test_scalar_predicate_refusals_across_compilers(expression: str, reason: str) -> None:
+    """Refuse unsupported predicates and prevent silent literal replacement.
+
+    Parameters
+    ----------
+    expression : str
+        Right-hand side of the authored update.
+    reason : str
+        Common part of the diagnostic for each target.
+    """
+    neuron = EquationNeuron({"v": expression}, method="map")
+    for emit in (compile_to_verilog, compile_to_datapath, compile_to_ir):
+        with pytest.raises(AuthoredRefusal, match=reason):
+            emit(neuron)
+    with pytest.raises(AuthoredRefusal, match=reason):
+        emit_c_expr(expression, {"v"})
+    for language in ("c", "rust"):
+        with pytest.raises(AuthoredRefusal, match=reason):
+            generate_bittrue_kernel_from_neuron(neuron, language=language)
+
+
+def test_cpp_distinguishes_a_boolean_target_limit_from_numeric_operands() -> None:
+    """The C++ expression target accepts chained comparisons but lacks boolean joins."""
+    assert " && " in emit_c_expr("0 < v < 1", {"v"})[0]
+    with pytest.raises(AuthoredRefusal, match="not supported by this target"):
+        emit_c_expr("v > 0 and v < 1", {"v"})

@@ -822,6 +822,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Compiled equations refuse non-real scalar literals instead of silently
+  encoding zero. Studio reports unsupported comparisons, Boolean operands
+  and sequence expressions before queuing RTL.
+
 - Studio rejects invalid modulo periods, unsupported floor divisors and
   overflowing literal reciprocals before creating an RTL compile job.
 

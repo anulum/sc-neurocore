@@ -10755,7 +10755,7 @@ ValueError
     computed from it when the unit is built.
 
 ### Function `unsupported_node_error(node, context)`
-Distinguish unsupported scalar indexing from unhandled compiler nodes.
+Distinguish known scalar and predicate refusals from unhandled compiler nodes.
 
 Parameters
 ----------
@@ -10767,7 +10767,20 @@ context : str
 Returns
 -------
 ValueError
-    A caller-facing refusal for indexing or a backend fault otherwise.
+    A caller-facing refusal for a known expression or a backend fault otherwise.
+
+### Function `check_boolean_operands(node)`
+Require conditions because Python returns an operand for numeric and/or.
+
+Parameters
+----------
+node : ast.BoolOp
+    Boolean operation whose nested operations are checked as they are lowered.
+
+Raises
+------
+AuthoredRefusal
+    If an operand could produce a number instead of a truth value.
 
 ### Function `check_call_bindings(tree, bound_names)`
 Refuse authored function calls shadowed by numeric equation bindings.
@@ -18266,6 +18279,24 @@ Raises
 ------
 AuthoredRefusal
     If the operand is not a positive literal that fits the target.
+
+### Function `scalar_literal(node)`
+Read a scalar literal without replacing an unsupported value with zero.
+
+Parameters
+----------
+node : ast.Constant
+    Literal used as a value or comparison operand.
+
+Returns
+-------
+float
+    Numeric value before target encoding, with booleans mapped to zero or one.
+
+Raises
+------
+AuthoredRefusal
+    If the supplied literal has no real scalar representation.
 
 ---
 

@@ -47,6 +47,37 @@ VALID: dict[str, Any] = {
 
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
+    (
+        {"equations": ["dv/dt = v != v"]},
+        "Unsupported comparison: compiled comparisons require <, <=, > or >=",
+    ),
+    (
+        {"threshold": "v == 0"},
+        "Unsupported comparison: compiled comparisons require <, <=, > or >=",
+    ),
+    (
+        {"reset": "v = 0 < v != 1"},
+        "Unsupported comparison: compiled comparisons require <, <=, > or >=",
+    ),
+    (
+        {"equations": ["dv/dt = v and v"]},
+        "'and' / 'or' operands must be comparisons in compiled equations",
+    ),
+    (
+        {"threshold": "v > 1 or v"},
+        "'and' / 'or' operands must be comparisons in compiled equations",
+    ),
+    ({"reset": "v = not (v >= 0)"}, "Unsupported unary op: 'not' cannot be compiled"),
+    ({"threshold": "v > 1j"}, "Compiled equations require real numeric literals"),
+    ({"equations": ["dv/dt = None"]}, "Compiled equations require real numeric literals"),
+    (
+        {"equations": ["dv/dt = [v]"]},
+        "Unsupported AST node for Verilog: compiled equations require scalar values",
+    ),
+    (
+        {"reset": "v = (v, 0)"},
+        "Unsupported AST node for Verilog: compiled equations require scalar values",
+    ),
     ({"equations": ["dv/dt = v % v"]}, "Modulo divisor must be a positive numeric literal"),
     ({"threshold": "v % 0 > 0"}, "Modulo divisor must be a finite positive numeric literal"),
     ({"reset": "v = v % 0.001"}, "Modulo divisor 0.001 underflows at fraction=8"),
@@ -240,17 +271,17 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
     ("change", "error_type", "fault"),
     [
         (
-            {"equations": ["dv/dt = v and v"]},
+            {"equations": ["dv/dt = arctan(v)"]},
             ValueError,
-            "'and' / 'or' operands must be comparisons in Verilog compilation",
+            "Function 'arctan' needs function_lowering='v2'.",
         ),
         (
-            {"equations": ["dv/dt = v != v"]},
+            {"threshold": "softplus(v) > 1"},
             ValueError,
-            "Unsupported comparison: NotEq",
+            "Function 'softplus' needs function_lowering='v2'.",
         ),
     ],
-    ids=["non-comparison-operands", "unsupported-comparison"],
+    ids=["equation-lowering-mode", "threshold-lowering-mode"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     tmp_path: Path, change: dict[str, Any], error_type: type[Exception], fault: str
@@ -293,12 +324,20 @@ def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     "request_body",
     [
         VALID,
+        {**VALID, "threshold": "0 < v < 1 or (v >= 2 and v <= 3)"},
         {**VALID, "equations": ["dv/dt = (v % 2.5) // 2"]},
         {**VALID, "equations": ["dv/dt = v / 0.001"]},
         {**VALID, "equations": ["dv/dt = v / v"]},
         {**VALID, "equations": ["dv/dt = -w; dw/dt = v"], "init": {"v": 0.0, "w": 0.0}},
     ],
-    ids=["one-ode", "period-and-shift", "reciprocal", "live-divisor", "semicolon-joined"],
+    ids=[
+        "one-ode",
+        "nested-predicate",
+        "period-and-shift",
+        "reciprocal",
+        "live-divisor",
+        "semicolon-joined",
+    ],
 )
 def test_an_equation_compile_the_parser_accepts_still_runs(
     tmp_path: Path, request_body: dict[str, Any]
