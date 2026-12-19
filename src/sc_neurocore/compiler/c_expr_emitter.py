@@ -36,6 +36,7 @@ from .expr_lut_tables import (
     SUPPORTED_FUNCTIONS,
     check_call_arguments,
     classify_power,
+    unsupported_node_error,
 )
 
 # Transcendentals that map directly to a single hls_math / <cmath> function.
@@ -256,7 +257,7 @@ class CExprEmitter(ast.NodeVisitor):
 
     def generic_visit(self, node: ast.AST) -> str:
         """Raise for any unsupported AST node type."""
-        raise ValueError(f"Unsupported AST node for C/C++: {type(node).__name__}")
+        raise unsupported_node_error(node, "Unsupported AST node for C/C++")
 
 
 def emit_c_expr(

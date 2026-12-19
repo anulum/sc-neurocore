@@ -235,6 +235,28 @@ FUNCTION_ARITY: dict[str, tuple[int, int | None]] = {
 NAMED_CONSTANTS: dict[str, float] = {"pi": math.pi}
 
 
+def unsupported_node_error(node: ast.AST, context: str) -> ValueError:
+    """Distinguish unsupported scalar indexing from unhandled compiler nodes.
+
+    Parameters
+    ----------
+    node : ast.AST
+        Node rejected by the expression backend.
+    context : str
+        Backend diagnostic prefix for an unhandled node.
+
+    Returns
+    -------
+    ValueError
+        A caller-facing refusal for indexing or a backend fault otherwise.
+    """
+    if isinstance(node, ast.Subscript):
+        return AuthoredRefusal(
+            "Compiled equations use scalar values and cannot index or slice them"
+        )
+    return ValueError(f"{context}: {type(node).__name__}")
+
+
 def check_call_bindings(tree: ast.AST, bound_names: Collection[str]) -> None:
     """Refuse authored function calls shadowed by numeric equation bindings.
 
@@ -444,15 +466,17 @@ def classify_power(
     Raises
     ------
     ValueError
-        For an invalid lowering, Boolean/nonfinite literal, or an unsupported
-        legacy power. Near-root constants use the general v2 power path.
+        For an invalid lowering.
+    AuthoredRefusal
+        For a Boolean or nonfinite exponent or an unsupported legacy power.
+        Near-root constants use the general v2 power path.
     """
     if lowering not in ("lut-v1", "v2"):
         raise ValueError("power lowering must be lut-v1 or v2")
     if isinstance(exponent, ast.Constant):
         value = exponent.value
         if isinstance(value, bool):
-            raise ValueError("power exponent must be a real numeric literal")
+            raise AuthoredRefusal("power exponent must be a real numeric literal")
         if isinstance(value, (int, float)) and (
             value in (2, 3) or type(value) is int and 4 <= value <= 8
         ):
@@ -468,12 +492,14 @@ def classify_power(
     value = const_float(exponent, constants=constants if lowering == "v2" else None)
     if value is not None:
         if not math.isfinite(value):
-            raise ValueError("power exponent must be finite")
+            raise AuthoredRefusal("power exponent must be finite")
         for root, reference in (("sqrt", 0.5), ("cbrt", 1.0 / 3.0)):
             if value == reference or lowering == "lut-v1" and abs(value - reference) < 1e-6:
                 return root, value
     if lowering == "lut-v1":
-        raise ValueError("Only integer powers 2-8 and 1/2, 1/3 supported; other powers require v2")
+        raise AuthoredRefusal(
+            "Only integer powers 2-8 and 1/2, 1/3 supported; other powers require v2"
+        )
     return "power", value
 
 

@@ -3484,6 +3484,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",
@@ -3567,6 +3568,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py"
       ],
       "currency": "outdated",

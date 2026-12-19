@@ -48,6 +48,18 @@ VALID: dict[str, Any] = {
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
     (
+        {"equations": ["dv/dt = v ** 9"]},
+        "Only integer powers 2-8 and 1/2, 1/3 supported; other powers require v2",
+    ),
+    (
+        {"equations": ["dv/dt = v[0]"]},
+        "Compiled equations use scalar values and cannot index or slice them",
+    ),
+    (
+        {"reset": "v = v[1:2]"},
+        "Compiled equations use scalar values and cannot index or slice them",
+    ),
+    (
         {"equations": ["dv/dt = v / tau"], "params": {"tau": 0.0}},
         "equation v: divisor 'tau' encodes zero in Q8.8; "
         "use a nonzero divisor or a format that preserves it",
@@ -208,15 +220,23 @@ def test_the_compile_task_names_the_module_it_is_given() -> None:
 
 
 @pytest.mark.parametrize(
-    ("change", "fault"),
+    ("change", "error_type", "fault"),
     [
-        ({"equations": ["dv/dt = v ** 9"]}, "Only integer powers 2-8"),
-        ({"equations": ["dv/dt = v[0]"]}, "Unsupported AST node for Verilog: Subscript"),
+        (
+            {"equations": ["dv/dt = v % v"]},
+            ValueError,
+            "Modulo divisor must be a positive numeric literal",
+        ),
+        (
+            {"equations": ["dv/dt = v / 1e-320"]},
+            OverflowError,
+            "cannot convert Infinity to integer ratio",
+        ),
     ],
-    ids=["unsupported-power", "subscript"],
+    ids=["dynamic-modulo", "reciprocal-overflow"],
 )
 def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
-    tmp_path: Path, change: dict[str, Any], fault: str
+    tmp_path: Path, change: dict[str, Any], error_type: type[Exception], fault: str
 ) -> None:
     """A fault that is not written for the caller does not answer for the compiler.
 
@@ -224,7 +244,7 @@ def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
     route answers ``studio_job_failed`` and the ledger holds one failed compiler
     job. It must not reach the request boundary, which would answer it 422
     "Invalid input", as if the caller had sent it. Each request makes the real
-    compile raise a plain ``ValueError``, which the test first confirms is not
+    compile raise an exception, which the test first confirms is not
     an authored refusal.
 
     Parameters
@@ -233,11 +253,13 @@ def test_a_fault_that_is_not_an_authored_refusal_is_left_to_the_job(
         Test-owned jobs and audit location.
     change : dict[str, Any]
         What the request changes in the valid compile.
+    error_type : type[Exception]
+        Exception raised by the real compiler.
     fault : str
         Text of the plain fault the real compile raises.
     """
     request = {**VALID, **change}
-    with pytest.raises(ValueError, match=re.escape(fault)) as raised:
+    with pytest.raises(error_type, match=re.escape(fault)) as raised:
         compile_equation_payload(CompileRequest(**request).model_dump())
     assert not isinstance(raised.value, AuthoredRefusal)
     with studio_client(tmp_path) as client:

@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from sc_neurocore.compiler.c_expr_emitter import emit_c_expr
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
 from sc_neurocore.compiler.equation_compiler import compile_to_datapath, compile_to_verilog
 from sc_neurocore.compiler.equation_ir_compiler import compile_to_ir
@@ -225,3 +226,17 @@ def test_cosimulation_cannot_discard_unknown_voltage() -> None:
     model = EquationNeuron({"v": "1 / I"}, method="map")
     with pytest.raises(ValueError, match=r"invalid trace observation at line 1: '0 x'"):
         _traces(model, 0.0, 16, 8, 2)
+
+
+def test_indexing_is_a_caller_error_across_scalar_targets() -> None:
+    """All scalar compilers refuse indexing and slicing before emitting source."""
+    for expression in ("v[0]", "v[1:2]"):
+        model = EquationNeuron({"v": expression}, method="map")
+        for emit in (compile_to_verilog, compile_to_datapath, compile_to_ir):
+            with pytest.raises(AuthoredRefusal, match="cannot index or slice"):
+                emit(model)
+        with pytest.raises(AuthoredRefusal, match="cannot index or slice"):
+            emit_c_expr(expression, {"v"})
+        for language in ("c", "rust"):
+            with pytest.raises(AuthoredRefusal, match="cannot index or slice"):
+                generate_bittrue_kernel_from_neuron(model, language=language)

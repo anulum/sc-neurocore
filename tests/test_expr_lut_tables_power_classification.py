@@ -18,6 +18,7 @@ from sc_neurocore.compiler.c_expr_emitter import emit_c_expr
 from sc_neurocore.compiler.c_fixed_emitter import emit_c_fixed_expr
 from sc_neurocore.compiler.expr_lut_tables import classify_power
 from sc_neurocore.compiler.verilog_compiler_config import Q88
+from sc_neurocore.refusals import AuthoredRefusal
 
 
 @pytest.mark.parametrize(
@@ -56,8 +57,8 @@ def test_legacy_root_tolerance_and_shadowed_names_remain_explicit() -> None:
 @pytest.mark.parametrize("source", ["True", "1e309", "-1e309", "1e308*1e308"])
 def test_public_expression_compilers_refuse_invalid_literal_exponents(source: str) -> None:
     """No floating or fixed expression frontend silently admits Boolean or infinite powers."""
-    with pytest.raises(ValueError, match="exponent"):
+    with pytest.raises(AuthoredRefusal, match="exponent"):
         emit_c_expr(f"v**({source})", {"v"})
     for language in ("c", "rust"):
-        with pytest.raises(ValueError, match="exponent"):
+        with pytest.raises(AuthoredRefusal, match="exponent"):
             emit_c_fixed_expr(f"I**({source})", {}, {}, Q88(function_lowering="v2"), lang=language)

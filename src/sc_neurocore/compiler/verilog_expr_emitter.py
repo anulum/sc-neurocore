@@ -696,7 +696,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
 
     def generic_visit(self, node: ast.AST) -> str:
         """Raise an error for any unsupported AST node type."""
-        raise ValueError(f"Unsupported AST node for Verilog: {type(node).__name__}")
+        raise expr_lut_tables.unsupported_node_error(node, "Unsupported AST node for Verilog")
 
 
 _COLLAPSING = (ast.Mult, ast.Div, ast.Mod, ast.Pow, ast.FloorDiv)

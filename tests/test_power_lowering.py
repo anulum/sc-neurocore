@@ -21,6 +21,7 @@ from sc_neurocore.compiler.power_units import power_code
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.neurons.equation_builder import EquationNeuron
+from sc_neurocore.refusals import AuthoredRefusal
 from tests.bit_true_cosim_support import _q_input, _rows, _rust_main
 from tests.test_function_lowering_atan2_cosim import _run, _rust_trace
 from tests.test_function_lowering_v2_cosim import _traces
@@ -203,8 +204,8 @@ def test_direct_fixed_expression_preserves_large_integer_parity(tmp_path: Path) 
 @pytest.mark.parametrize("expression", ["I**-3", "I**1.5", "I**9", "I**I"])
 def test_legacy_default_keeps_general_power_refusals(expression: str) -> None:
     """General fixed-point powers require the explicit v2 opt-in on each public surface."""
-    with pytest.raises(ValueError, match="Only integer powers"):
+    with pytest.raises(AuthoredRefusal, match="Only integer powers"):
         compile_to_verilog(EquationNeuron({"v": expression}, method="map"))
     for language in ("c", "rust"):
-        with pytest.raises(ValueError, match="Only integer powers"):
+        with pytest.raises(AuthoredRefusal, match="Only integer powers"):
             emit_c_fixed_expr(expression, {}, {}, Q88(), lang=language)

@@ -822,6 +822,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio reports unsupported powers and indexing of scalar values before creating a compile job.
+  Compiled equation backends now give the same explanation for indexing and slicing.
+
 - Studio rejects a divisor that the compiler proves will encode as zero before queuing
   an equation compile. The response identifies the expression and fixed-point format.
 

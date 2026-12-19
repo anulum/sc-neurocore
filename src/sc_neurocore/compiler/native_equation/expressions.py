@@ -214,7 +214,7 @@ class EquationExpressions:
                 self._collapsed[node] = lower_call(node, a, self.value, self.externs)
             return b.word_resize(self._collapsed[node], ty)
         if not isinstance(node, ast.BinOp):
-            raise ValueError(f"unsupported native equation AST: {type(node).__name__}")
+            raise tables.unsupported_node_error(node, "unsupported native equation AST")
         if isinstance(node.op, (ast.Add, ast.Sub)):
             return b.word_binary(
                 "add" if isinstance(node.op, ast.Add) else "sub",

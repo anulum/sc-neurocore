@@ -579,7 +579,9 @@ class _CFixedExprEmitter(ast.NodeVisitor):
 
     def generic_visit(self, node: ast.AST) -> str:
         """Raise for any unsupported AST node type."""
-        raise ValueError(f"Unsupported AST node for bit-exact C/Rust: {type(node).__name__}")
+        raise expr_lut_tables.unsupported_node_error(
+            node, "Unsupported AST node for bit-exact C/Rust"
+        )
 
 
 def emit_c_fixed_expr(

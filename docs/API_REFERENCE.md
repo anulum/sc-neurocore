@@ -10754,6 +10754,21 @@ ValueError
     If the mean is not a compile-time constant: the unit's thresholds are
     computed from it when the unit is built.
 
+### Function `unsupported_node_error(node, context)`
+Distinguish unsupported scalar indexing from unhandled compiler nodes.
+
+Parameters
+----------
+node : ast.AST
+    Node rejected by the expression backend.
+context : str
+    Backend diagnostic prefix for an unhandled node.
+
+Returns
+-------
+ValueError
+    A caller-facing refusal for indexing or a backend fault otherwise.
+
 ### Function `check_call_bindings(tree, bound_names)`
 Refuse authored function calls shadowed by numeric equation bindings.
 
@@ -10879,8 +10894,10 @@ tuple of str and float or None
 Raises
 ------
 ValueError
-    For an invalid lowering, Boolean/nonfinite literal, or an unsupported
-    legacy power. Near-root constants use the general v2 power path.
+    For an invalid lowering.
+AuthoredRefusal
+    For a Boolean or nonfinite exponent or an unsupported legacy power.
+    Near-root constants use the general v2 power path.
 
 ### Function `symmetric_sample_points()`
 Return the 256 sample points over ``&#91;-16, 16)`` at 0.125 spacing.
