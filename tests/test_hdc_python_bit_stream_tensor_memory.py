@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 
@@ -54,7 +55,10 @@ if operation.startswith('growth_'):
     if pressure:
         constrain(2 * 1024 * 1024)
 elif operation == 'bundle_references':
-    sequence = RepeatedSequence(small, 100000, 100000, True)
+    # RLIMIT_AS only limits new mappings. A 100,000-pointer table can fit
+    # in heap space retained while growing the input vector. Request 8 MiB
+    # on the 64-bit runner after consuming the complete input sequence.
+    sequence = RepeatedSequence(small, 1048576, 1048576, True)
 else:
     word = (1 << 64) - 1 if operation == 'data_integers' else 1
     words = array('Q', [word]) * 262144
@@ -108,6 +112,8 @@ else:
 if not pressure:
     if operation == 'xor':
         assert result.length == tensor.length and result.popcount() == 0
+    elif operation == 'bundle_references':
+        assert result.length == 1 and result.data == [1]
     elif operation in ('bundle_one', 'bundle_three'):
         assert result.length == tensor.length and result.data == words.tolist()
     elif operation in ('data', 'data_python', 'data_integers'):
@@ -136,9 +142,15 @@ print(json.dumps(outcome), flush=True)
 )
 def test_real_process_memory_refusal_keeps_the_consumer_alive(operation: str, message: str) -> None:
     """Compare a real successful operation with its allocation refusal and retry."""
+    env = os.environ.copy()
+    if operation == "bundle_references":
+        # Bound glibc heap padding and use separate mappings for large growth
+        # allocations in both children, before the engine is imported.
+        env.update(MALLOC_TOP_PAD_="0", MALLOC_MMAP_THRESHOLD_="65536")
     for mode in ("control", "pressure"):
         completed = subprocess.run(
             [sys.executable, "-I", "-B", "-c", MEMORY_CONSUMER, operation, mode],
+            env=env,
             capture_output=True,
             text=True,
             timeout=30,
@@ -154,6 +166,6 @@ def test_real_process_memory_refusal_keeps_the_consumer_alive(operation: str, me
             if operation.startswith("growth_"):
                 assert 1 < outcome["sequence_calls"] < 1048577
             elif operation == "bundle_references":
-                assert outcome["sequence_calls"] == 100001
+                assert outcome["sequence_calls"] == 1048577
             else:
                 assert outcome["state_verified"] is True
