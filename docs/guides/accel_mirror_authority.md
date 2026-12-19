@@ -152,3 +152,20 @@ When fixing behaviour:
 
 Do not reverse that order. Updating a mirror first creates drift and false
 confidence.
+
+A Python edit can change the fraction of matching lines even when the
+Julia and Mojo files stay untouched. Refresh both inventories before
+generating the combined triage, which reads their saved results. From
+the repository root with Julia available, run the following commands
+in order.
+
+```bash
+python -m tools.julia_lane_inventory --write &&
+python -m tools.mojo_lane_inventory --write &&
+python -m tools.accel_stub_triage --write
+```
+
+Review the three JSON diffs together. Verify the checked-in data without
+rewriting it by running the same commands with `--check` in place of
+`--write`. A matching line count measures source overlap. Backend parity
+still requires separate tests.

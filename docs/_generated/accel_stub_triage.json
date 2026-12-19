@@ -9384,7 +9384,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/waveform_codec.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "146/222",
+          "verbatim_line_share": "141/222",
           "loaders": [],
           "named_by": [
             "tests/test_waveform_codec_polyglot_contracts.py"
@@ -9395,7 +9395,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/spike_codec/waveform_codec.jl",
           "rule": "header",
-          "verbatim_line_share": "84/256",
+          "verbatim_line_share": "78/256",
           "loaders": [],
           "named_by": [
             "tests/test_waveform_codec_polyglot_contracts.py"
