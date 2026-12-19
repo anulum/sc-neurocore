@@ -8,8 +8,7 @@
 
 """Exercise Studio job fault paths through real workers, ledgers, and directories.
 
-Host-wide failures such as refused thread creation or an unreaped process group
-need a controlled boundary injection. Purge races instead create real conflicting
+Worker tests use isolated interpreter policies and real process limits. Purge races instead create real conflicting
 filesystem entries at the point where the job manager observes them.
 """
 
@@ -34,7 +33,6 @@ import pytest
 from sc_neurocore.studio.platform import (
     jobs_ledger_supervisor,
     jobs_manager_thread,
-    jobs_process_protocol,
     jobs_process_state,
     jobs_purge_paths,
     jobs_purge_recovery,
@@ -46,7 +44,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_is_alive,
 )
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
-from sc_neurocore.studio.platform.jobs_reaper import ReapReport, reap_process_group
+from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
 from tests.studio_seccomp_support import Refusal, run_refused
 from tests.studio_job_registration_limit import REGISTRATION_LIMIT
 from tests.studio_reduced_interpreter import run_in_reduced_interpreter
@@ -476,26 +474,16 @@ class TestThreadStartRefused:
 # ── process-backed jobs ──────────────────────────────────────────────
 
 
-def _unreaped_after_reaping(
-    monkeypatch: pytest.MonkeyPatch,
-) -> list[ReapReport]:
-    """Reap for real, then report the group as surviving, as a stuck descendant would."""
-    reports: list[ReapReport] = []
-
-    def reap(process: subprocess.Popen[bytes], **options: Any) -> ReapReport:
-        real = reap_process_group(process, **options)
-        report = ReapReport(
-            outcome="unreaped",
-            group_id=real.group_id,
-            returncode=real.returncode,
-            duration_seconds=real.duration_seconds,
-            survivors=(process.pid,),
-        )
-        reports.append(report)
-        return report
-
-    monkeypatch.setattr(jobs_process_protocol, "reap_process_group", reap)
-    return reports
+def _observe_group(root: Path, scenario: str, restricted: bool) -> dict[str, Any]:
+    """Read the terminal outcome after the isolated supervisor verifies process custody."""
+    return run_in_reduced_interpreter(
+        Path(sys.executable),
+        "import sys; from pathlib import Path; from tests.studio_job_survivors import observe; "
+        "observe(Path(sys.argv[1]), sys.argv[2], sys.argv[3] == 'restricted')",
+        str(root),
+        scenario,
+        "restricted" if restricted else "allowed",
+    )
 
 
 def _submit(
@@ -526,74 +514,56 @@ class TestProcessSupervision:
         assert "was not reaped" in answer["error"]
         assert "1 process(es) may still be running" in answer["error"]
 
+    @pytest.mark.parametrize("restricted", [True, False])
     def test_a_ledger_that_cannot_be_read_fails_the_job_and_stops_the_worker(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, restricted: bool
     ) -> None:
-        """Stop work after ledger observation fails and retain any reported survivor."""
-        manager = _manager(tmp_path / "jobs")
-        reports = _unreaped_after_reaping(monkeypatch)
-        job_id = _submit(manager, "process_sleep_task", {"seconds": 10.0})
-        deadline = time.monotonic() + 30.0
-        while manager.record(job_id).status != "running":
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        real_record = manager._ledger.record
+        """Preserve the actual SQLite interruption and the worker cleanup result."""
+        record = _observe_group(tmp_path / "jobs", "ledger", restricted)
+        assert record["status"] == "failed"
+        assert record["error"].startswith("Studio cancellation observation failed: interrupted. ")
+        assert ("was not reaped" if restricted else "Worker reaped.") in record["error"]
 
-        def unreadable(requested: str) -> Any:
-            if requested == job_id and threading.current_thread() is not threading.main_thread():
-                raise sqlite3.OperationalError("disk I/O error")
-            return real_record(requested)
-
-        monkeypatch.setattr(manager._ledger, "record", unreadable)
-        assert manager._done_events[job_id].wait(30.0)
-        monkeypatch.setattr(manager._ledger, "record", real_record)
-        record = manager.record(job_id)
-        assert record.status == "failed"
-        assert record.error is not None
-        assert record.error.startswith("Studio cancellation observation failed: disk I/O error.")
-        assert "was not reaped" in record.error
-        assert reports
-
+    @pytest.mark.parametrize("restricted", [True, False])
     def test_a_cancelled_worker_that_survives_is_reported(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, restricted: bool
     ) -> None:
-        """Keep cancellation terminal while disclosing that worker cleanup was incomplete."""
-        manager = _manager(tmp_path / "jobs")
-        _unreaped_after_reaping(monkeypatch)
-        job_id = _submit(manager, "process_sleep_task", {"seconds": 10.0})
-        deadline = time.monotonic() + 30.0
-        while manager.record(job_id).status != "running":
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
-        manager.cancel(job_id)
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "cancelled"
-        assert record.error is not None and "was not reaped" in record.error
+        """Keep cancellation terminal while disclosing incomplete cleanup."""
+        record = _observe_group(tmp_path / "jobs", "cancel", restricted)
+        assert record["status"] == "cancelled"
+        if restricted:
+            assert "was not reaped" in record["error"]
+        else:
+            assert record["error"] is None
 
+    @pytest.mark.parametrize("restricted", [True, False])
     def test_a_timed_out_worker_that_survives_is_reported(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, restricted: bool
     ) -> None:
-        """Keep the timeout reason together with its unreaped process-group report."""
-        manager = _manager(tmp_path / "jobs")
-        _unreaped_after_reaping(monkeypatch)
-        job_id = _submit(manager, "process_sleep_task", {"seconds": 10.0}, timeout_seconds=1.0)
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "timed_out"
-        assert record.error is not None
-        assert record.error.startswith("Studio job exceeded its timeout. The worker process group")
+        """Retain the timeout reason and report only actual survivors."""
+        record = _observe_group(tmp_path / "jobs", "timeout", restricted)
+        assert record["status"] == "timed_out"
+        if restricted:
+            assert record["error"].startswith(
+                "Studio job exceeded its timeout. The worker process group was not reaped"
+            )
+        else:
+            assert record["error"] == "Studio job exceeded its timeout."
 
+    @pytest.mark.parametrize("restricted", [True, False])
     def test_a_finished_worker_whose_group_survives_is_failed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, restricted: bool
     ) -> None:
-        """Refuse successful completion when the worker's process group remains unreaped."""
-        manager = _manager(tmp_path / "jobs")
-        _unreaped_after_reaping(monkeypatch)
-        job_id = _submit(manager, "process_echo_task", {"model": "lif"})
-        record = manager.wait(job_id, timeout_seconds=30.0)
-        assert record.status == "failed"
-        assert record.error is not None and record.error.startswith(
-            "The worker process group was not reaped"
-        )
+        """Accept a successful worker result only once its descendant is gone."""
+        record = _observe_group(tmp_path / "jobs", "finish", restricted)
+        if restricted:
+            assert record["status"] == "failed"
+            assert record["error"].startswith("The worker process group was not reaped")
+            assert record["result"] is None
+        else:
+            assert record["status"] == "completed"
+            assert record["result"] == {"answer": 42}
+            assert record["error"] is None
 
     def test_a_process_supervisor_that_cannot_start_fails_the_job(self, tmp_path: Path) -> None:
         """Persist failed process-supervisor startup and release its completion waiter.

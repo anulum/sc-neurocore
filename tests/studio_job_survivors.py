@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Studio job process group observation
+
+"""Run one supervisor per interpreter so signal restrictions cannot escape a test."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from contextlib import suppress
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import threading
+import time
+from types import FrameType
+
+from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.storage_worker_tree import become_child_subreaper
+
+
+def workload(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, object]:
+    """Publish the PID that must remain observable until the supervisor signals its group."""
+    pid = os.getpid()
+    if payload["finish"]:
+        pid = os.posix_spawn(
+            sys.executable, [sys.executable, "-c", "import time; time.sleep(90)"], os.environ
+        )
+    pending = context.recording_output_path("worker.pid.pending")
+    pending.write_text(str(pid), encoding="ascii")
+    pending.replace(context.recording_output_path("worker.pid"))
+    if not payload["finish"]:
+        time.sleep(90)
+    return {"answer": 42}
+
+
+def _live_members(group: int) -> set[int]:
+    """Read Linux process state independently of the supervisor's survivor count."""
+    members: set[int] = set()
+    for entry in Path("/proc").iterdir():
+        if not entry.name.isdecimal():
+            continue
+        try:
+            if os.getpgid(int(entry.name)) != group:
+                continue
+            fields = (entry / "stat").read_bytes().rsplit(b") ", 1)[1].split()
+        except (ProcessLookupError, FileNotFoundError):
+            continue
+        if int(fields[2]) == group and fields[0] not in {b"Z", b"X"}:
+            members.add(int(entry.name))
+    return members
+
+
+def _collect(worker: subprocess.Popen[bytes]) -> None:
+    """Stop the owned group and collect the worker, guard and adopted descendants."""
+    group = worker.pid
+    # Keep cleanup independent of procfs. An unreaped child reserves the
+    # group ID even when the direct worker has exited and left a descendant.
+    with suppress(ChildProcessError, ProcessLookupError):
+        os.waitid(os.P_PGID, group, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+        os.killpg(group, signal.SIGKILL)
+    worker.wait(timeout=10)
+    deadline = time.monotonic() + 10
+    while True:
+        try:
+            pid, _ = os.waitpid(-group, os.WNOHANG)
+        except ChildProcessError:
+            break
+        if not pid:
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+    assert not _live_members(group)
+
+
+def observe(root: Path, scenario: str, restricted: bool) -> None:
+    """Compare a durable job result with actual worker liveness in a disposable supervisor."""
+    become_child_subreaper()
+    manager = StudioJobManager(
+        root=root, allowed_kinds=frozenset({"compiler"}), default_timeout_seconds=45.0
+    )
+    workers: list[subprocess.Popen[bytes]] = []
+    denied: list[int] = []
+    interrupted = False
+
+    def signal_policy(event: str, args: tuple[object, ...]) -> None:
+        """Restrict group delivery in this interpreter while allowing existence probes."""
+        if restricted and event == "os.killpg" and args[1]:
+            assert workers and args[0] == workers[0].pid
+            assert isinstance(args[1], int)
+            denied.append(args[1])
+            raise PermissionError("interpreter policy forbids group signals")
+
+    def interrupt_read() -> int:
+        """Interrupt just the first SQLite operation so the failure can still be committed."""
+        nonlocal interrupted
+        if interrupted:
+            return 0
+        interrupted = True
+        return 1
+
+    def observe_launch(frame: FrameType, event: str, value: object) -> None:
+        """Retain the actual child and bind the query budget to the supervisor thread."""
+        if event == "return" and frame.f_code is subprocess.Popen.__init__.__code__:
+            child = frame.f_locals["self"]
+            assert os.getpgid(child.pid) == child.pid
+            workers.append(child)
+            # Only this supervisor thread should observe the subsequent ledger read.
+            threading.setprofile(None)
+            if scenario != "ledger":
+                sys.setprofile(None)
+        if workers and event == "call" and frame.f_code is StudioJobLedger.record.__code__:
+            if (root / frame.f_locals["job_id"] / "worker.pid").is_file():
+                sys.setprofile(None)
+                manager._ledger.connection().set_progress_handler(interrupt_read, 1)
+
+    sys.addaudithook(signal_policy)
+    threading.setprofile(observe_launch)
+    try:
+        job = manager.submit_process_task(
+            kind="compiler",
+            owner="operator",
+            request_id=None,
+            task_path="tests.studio_job_survivors:workload",
+            payload={"finish": scenario == "finish"},
+            timeout_seconds=8.0 if scenario == "timeout" else 45.0,
+        )
+        marker = root / job.job_id / "worker.pid"
+        deadline = time.monotonic() + 30
+        while not marker.exists():
+            assert time.monotonic() < deadline, manager.record(job.job_id)
+            time.sleep(0.02)
+        pid = int(marker.read_text(encoding="ascii"))
+        if scenario == "cancel":
+            manager.cancel(job.job_id)
+        result = manager.wait(job.job_id, timeout_seconds=35.0)
+        (worker,) = workers
+        assert (worker.pid != pid) == (scenario == "finish")
+        if scenario == "finish":
+            assert worker.returncode == 0
+        assert interrupted == (scenario == "ledger")
+        assert denied == ([signal.SIGTERM, signal.SIGKILL] if restricted else [])
+        assert manager.unreaped_workers == ((job.job_id,) if restricted else ())
+        remaining = _live_members(worker.pid)
+        if restricted:
+            assert pid in remaining
+            os.kill(pid, 0)
+            assert (
+                result.error
+                and f"{len(remaining)} process(es) may still be running" in result.error
+            )
+        else:
+            assert not remaining
+        ledger = StudioJobLedger(root=root)
+        try:
+            persisted = ledger.record(job.job_id)
+            assert persisted == result
+        finally:
+            ledger.close()
+        print(json.dumps(dict(status=result.status, error=result.error, result=result.result)))
+    finally:
+        restricted = False
+        threading.setprofile(None)
+        try:
+            for worker in workers:
+                _collect(worker)
+        finally:
+            manager.close()

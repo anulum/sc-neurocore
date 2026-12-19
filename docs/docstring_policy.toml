@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5726
+expected_file_count = 5727
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -6679,6 +6679,10 @@ rationale = "HTTP-to-process scientific jobs, actual native round trip, artifact
 [[file]]
 path = "tests/test_studio_host_jobs_admission.py"
 rationale = "Verify real hosted job responses and capacity recovery while the job ledger has concurrent participants."
+
+[[file]]
+path = "tests/studio_job_survivors.py"
+rationale = "Compare durable process job outcomes with live worker groups under both signal policies."
 
 [[file]]
 path = "tests/studio_job_registration_limit.py"
