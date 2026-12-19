@@ -106,9 +106,13 @@ def _terminate_process(process: subprocess.Popen[bytes]) -> None:
 
 def _unreaped_error(report: ReapReport) -> str:
     """Describe a worker group that survived its reap, so nobody assumes it did not."""
+    detail = (
+        f"{len(report.survivors)} process(es) may still be running."
+        if report.survivors
+        else "the survivor count is unknown."
+    )
     return authored_job_error(
-        f"The worker process group was not reaped after "
-        f"{report.duration_seconds:.1f}s; {len(report.survivors)} process(es) may still be running."
+        f"The worker process group was not reaped after {report.duration_seconds:.1f}s; {detail}"
     )
 
 

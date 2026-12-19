@@ -43,7 +43,7 @@ class ReapReport:
     outcome : {"exited", "terminated", "killed", "unreaped"}
         ``exited`` when the worker had already finished, ``terminated`` when it
         stopped on SIGTERM, ``killed`` when SIGKILL was needed, and
-        ``unreaped`` when the group was still there afterwards.
+        ``unreaped`` when cleanup could not be confirmed.
     group_id : int or None
         The process group signalled, when one could be resolved.
     returncode : int or None
@@ -51,8 +51,8 @@ class ReapReport:
     duration_seconds : float
         Wall-clock time the reap took.
     survivors : tuple of int
-        Process ids still alive in the group when the reap gave up. Empty
-        unless ``outcome`` is ``unreaped``.
+        Possible survivors include members with unreadable thread state.
+        An empty tuple on an unreaped group means the count is unknown.
     """
 
     outcome: ReapOutcome
@@ -67,14 +67,14 @@ class ReapReport:
         return self.outcome != "unreaped"
 
     def to_public_dict(self) -> dict[str, object]:
-        """Return a path-free JSON representation of this reap."""
+        """Count possible survivors, using null when the group could not be assessed."""
         return {
             "duration_seconds": round(self.duration_seconds, 3),
             "group_id": self.group_id,
             "outcome": self.outcome,
             "reaped": self.reaped,
             "returncode": self.returncode,
-            "survivor_count": len(self.survivors),
+            "survivor_count": len(self.survivors) if self.reaped or self.survivors else None,
         }
 
 
@@ -213,12 +213,17 @@ def reap_process_group(
         )
 
     _collect(process)
+    try:
+        survivors = group_survivors(group_id)
+    except OSError:
+        # A failed final census must not unwind the supervisor's terminal update.
+        survivors = ()
     return ReapReport(
         outcome="unreaped",
         group_id=group_id,
         returncode=process.returncode,
         duration_seconds=time.monotonic() - started,
-        survivors=group_survivors(group_id),
+        survivors=survivors,
     )
 
 

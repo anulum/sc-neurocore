@@ -822,6 +822,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio retains an unconfirmed worker cleanup when Linux process inspection
+  fails, including when the supervisor runs out of file descriptors. The
+  cleanup report counts possible survivors, including members with unreadable
+  thread state. It uses `null` for an unknown count and zero for confirmed cleanup.
+
 - Studio now names functions that require `v2` and returns HTTP 422 before
   queuing an ODE compile. Registered and folded RTL, native IR and bit-true
   C and Rust report the same requirement.

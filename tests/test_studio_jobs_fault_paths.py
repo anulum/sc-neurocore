@@ -26,6 +26,7 @@ import threading
 import time
 import types
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 import pytest
@@ -228,34 +229,49 @@ class TestSupervisorLiveness:
 # ── process groups ───────────────────────────────────────────────────
 
 
-def test_a_group_this_identity_may_not_signal_is_not_gone(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Retain a process group when the caller lacks permission for its signal probe."""
+def _reap_observation(mode: str) -> dict[str, Any]:
+    """Run the group test in a fresh interpreter so its policy ends with the test."""
+    return run_in_reduced_interpreter(
+        Path(sys.executable),
+        "import sys; from tests.studio_job_survivors import observe_reap; observe_reap(sys.argv[1])",
+        mode,
+    )
 
-    def killpg(group: int, number: int) -> None:
-        raise PermissionError("operation not permitted")
 
-    monkeypatch.setattr(os, "killpg", killpg)
-    assert jobs_process_state.group_is_gone(12345) is False
+def test_a_denied_group_probe_does_not_prove_exit() -> None:
+    """Keep a real worker visible when the supervisor cannot send a signal probe."""
+    assert _reap_observation("probe") == {"gone": False}
 
 
-def test_a_process_that_exits_after_the_listing_is_not_a_survivor(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A /proc listing can name a process that exits before it is probed.
+def test_a_process_that_exits_after_the_listing_is_not_a_survivor() -> None:
+    """Collect a real process after enumeration and before its group ID is queried."""
+    with subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
+    ) as worker:
+        previous = sys.getprofile()
 
-    That exit happens between two system calls, so the listing is made stale
-    instead: it names a process that no longer exists, and the real
-    ``getpgid`` then refuses it exactly as it does after such an exit.
-    """
-    absent = _absent_pid()
-    real_listdir = os.listdir
+        def depart(frame: FrameType, event: str, function: object) -> None:
+            """Wait for the actual directory read to return before collecting the child."""
+            if (
+                event == "c_return"
+                and function is os.listdir
+                and frame.f_code is jobs_process_state.group_survivors.__code__
+            ):
+                sys.setprofile(previous)
+                worker.terminate()
+                worker.wait(timeout=5)
 
-    def stale_listing(path: str) -> list[str]:
-        entries = real_listdir(path)
-        return [str(absent), *entries] if path == "/proc" else entries
-
-    monkeypatch.setattr(os, "listdir", stale_listing)
-    assert jobs_process_state.group_survivors(absent) == ()
+        try:
+            assert jobs_process_state.group_survivors(worker.pid) == (worker.pid,)
+            sys.setprofile(depart)
+            remaining = jobs_process_state.group_survivors(worker.pid)
+            assert worker.returncode == -signal.SIGTERM
+            assert remaining == ()
+        finally:
+            sys.setprofile(previous)
+            if worker.poll() is None:
+                worker.kill()
+            worker.wait(timeout=5)
 
 
 class TestWorkerGroupStopped:
@@ -1008,24 +1024,31 @@ def test_a_restored_directory_with_another_identity_leaves_the_intent_pending(
     assert (tmp_path / f"{job_id}-displaced" / "proof.txt").exists()
 
 
-def test_a_group_that_outlives_sigkill_is_reported_unreaped(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A member stuck in the kernel keeps its group; SIGKILL cannot make it leave."""
-    worker = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
-    )
-    try:
-        monkeypatch.setattr(jobs_reaper, "group_is_gone", lambda _group: False)
-        report = reap_process_group(
-            worker,
-            owned_group_id=worker.pid,
-            terminate_grace_seconds=0.05,
-            kill_grace_seconds=0.05,
-        )
-        assert report.outcome == "unreaped"
-        assert report.group_id == worker.pid
-    finally:
-        if worker.poll() is None:
-            worker.kill()
-        worker.wait(timeout=10)
+@pytest.mark.parametrize("mode", ["denied", "allowed", "exhausted"])
+def test_refused_group_signals_retain_only_observed_survivors(mode: str) -> None:
+    """Distinguish a verified exit, a visible survivor and an unavailable process census."""
+    answer = _reap_observation(mode)
+    report = answer["report"]
+    if mode == "allowed":
+        assert answer["signals"] == [signal.SIGTERM]
+        assert report["outcome"] == "terminated" and report["reaped"] is True
+        assert report["returncode"] == -signal.SIGTERM
+        assert report["survivor_count"] == 0 and answer["observed"] == []
+    else:
+        assert answer["signals"] == [signal.SIGTERM, signal.SIGKILL]
+        assert report["outcome"] == "unreaped" and report["reaped"] is False
+        assert report["returncode"] is None
+        if mode == "denied":
+            assert answer["observed"] == [answer["pid"]]
+            assert report["survivor_count"] == 1
+        else:
+            assert answer["observed"] == []
+            assert report["survivor_count"] is None
+
+
+def test_unavailable_group_census_does_not_claim_zero_survivors(tmp_path: Path) -> None:
+    """Report uncertainty in the durable cancellation result when inspection is denied."""
+    record = _observe_group(tmp_path / "jobs", "hidden", True)
+    assert record["status"] == "cancelled"
+    assert "was not reaped" in record["error"]
+    assert "survivor count is unknown" in record["error"]

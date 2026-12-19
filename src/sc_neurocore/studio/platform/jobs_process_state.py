@@ -55,7 +55,11 @@ def process_exited(pid: int) -> bool:
 
 
 def group_survivors(group_id: int) -> tuple[int, ...]:
-    """Return the process ids still running in one group, zombies excluded."""
+    """Return group members whose exit could not be confirmed.
+
+    Include members with unreadable thread state as possible survivors.
+    Ignore departed PIDs but propagate failures to enumerate group membership.
+    """
     survivors: list[int] = []
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
@@ -64,7 +68,7 @@ def group_survivors(group_id: int) -> tuple[int, ...]:
         try:
             if os.getpgid(pid) != group_id:
                 continue
-        except (ProcessLookupError, PermissionError, OSError):
+        except ProcessLookupError:
             continue
         if not process_exited(pid):
             survivors.append(pid)
@@ -82,4 +86,8 @@ def group_is_gone(group_id: int) -> bool:
         return False
     # The group still exists as far as the kernel is concerned; that is only
     # meaningful if something in it is actually running.
-    return not group_survivors(group_id)
+    try:
+        return not group_survivors(group_id)
+    except OSError:
+        # For example, descriptor exhaustion prevents opening /proc.
+        return False

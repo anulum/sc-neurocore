@@ -59142,7 +59142,10 @@ bool
     read, including descriptor exhaustion and permission refusals.
 
 ### Function `group_survivors(group_id)`
-Return the process ids still running in one group, zombies excluded.
+Return group members whose exit could not be confirmed.
+
+Include members with unreadable thread state as possible survivors.
+Ignore departed PIDs but propagate failures to enumerate group membership.
 
 ### Function `group_is_gone(group_id)`
 Return whether nothing in the group is still running.
@@ -59205,7 +59208,7 @@ Attributes
 outcome : {"exited", "terminated", "killed", "unreaped"}
     ``exited`` when the worker had already finished, ``terminated`` when it
     stopped on SIGTERM, ``killed`` when SIGKILL was needed, and
-    ``unreaped`` when the group was still there afterwards.
+    ``unreaped`` when cleanup could not be confirmed.
 group_id : int or None
     The process group signalled, when one could be resolved.
 returncode : int or None
@@ -59213,13 +59216,13 @@ returncode : int or None
 duration_seconds : float
     Wall-clock time the reap took.
 survivors : tuple of int
-    Process ids still alive in the group when the reap gave up. Empty
-    unless ``outcome`` is ``unreaped``.
+    Possible survivors include members with unreadable thread state.
+    An empty tuple on an unreaped group means the count is unknown.
 
 - **reaped**()
   - Return whether the scoped worker cleanup was verified complete.
 - **to_public_dict**()
-  - Return a path-free JSON representation of this reap.
+  - Count possible survivors, using null when the group could not be assessed.
 
 ### Function `process_group_of(process)`
 Return the worker's process group, or ``None`` when it has none.

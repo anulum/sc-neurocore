@@ -92,6 +92,8 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
 
     def signal_policy(event: str, args: tuple[object, ...]) -> None:
         """Restrict group delivery in this interpreter while allowing existence probes."""
+        if restricted and scenario == "hidden" and event == "os.listdir" and args == ("/proc",):
+            raise PermissionError("interpreter denies process enumeration")
         if restricted and event == "os.killpg" and args[1]:
             assert workers and args[0] == workers[0].pid
             assert isinstance(args[1], int)
@@ -138,7 +140,7 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
             assert time.monotonic() < deadline, manager.record(job.job_id)
             time.sleep(0.02)
         pid = int(marker.read_text(encoding="ascii"))
-        if scenario == "cancel":
+        if scenario in {"cancel", "hidden"}:
             manager.cancel(job.job_id)
         result = manager.wait(job.job_id, timeout_seconds=35.0)
         (worker,) = workers
@@ -152,10 +154,11 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
         if restricted:
             assert pid in remaining
             os.kill(pid, 0)
-            assert (
-                result.error
-                and f"{len(remaining)} process(es) may still be running" in result.error
-            )
+            if scenario != "hidden":
+                assert (
+                    result.error
+                    and f"{len(remaining)} process(es) may still be running" in result.error
+                )
         else:
             assert not remaining
         ledger = StudioJobLedger(root=root)
@@ -173,3 +176,67 @@ def observe(root: Path, scenario: str, restricted: bool) -> None:
                 _collect(worker)
         finally:
             manager.close()
+
+
+def observe_reap(mode: str) -> None:
+    """Check one isolated group with actual signal delivery, denial or descriptor exhaustion."""
+    import resource
+
+    from sc_neurocore.studio.platform.jobs_process_state import group_is_gone
+    from sc_neurocore.studio.platform.jobs_reaper import reap_process_group
+
+    worker = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"], start_new_session=True
+    )
+    group = worker.pid
+    attempts: list[int] = []
+    limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+    active = True
+
+    def policy(event: str, args: tuple[object, ...]) -> None:
+        """Log signals for this worker alone and enforce the selected interpreter policy."""
+        if active and event == "os.killpg":
+            assert args[0] == group and isinstance(args[1], int)
+            attempts.append(args[1])
+            if mode == "probe" or (mode != "allowed" and args[1]):
+                raise PermissionError("interpreter prohibits this group signal")
+
+    try:
+        assert group == os.getpgid(group) != os.getpgrp()
+        assert _live_members(group) == {group}
+        sys.addaudithook(policy)
+        if mode == "probe":
+            gone = group_is_gone(group)
+            assert attempts == [0] and worker.poll() is None
+            print(json.dumps({"gone": gone}))
+            return
+        if mode == "exhausted":
+            resource.setrlimit(resource.RLIMIT_NOFILE, (0, limits[1]))
+        try:
+            report = reap_process_group(
+                worker,
+                owned_group_id=group,
+                terminate_grace_seconds=2.0 if mode == "allowed" else 0.05,
+                kill_grace_seconds=0.1,
+            )
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, limits)
+        assert report.group_id == group
+        if mode == "allowed":
+            assert worker.returncode == -signal.SIGTERM
+            assert not _live_members(group)
+        else:
+            assert worker.poll() is None and _live_members(group) == {group}
+        print(
+            json.dumps(
+                {
+                    "pid": group,
+                    "report": report.to_public_dict(),
+                    "observed": report.survivors,
+                    "signals": [n for n in attempts if n],
+                }
+            )
+        )
+    finally:
+        active = False
+        _collect(worker)
