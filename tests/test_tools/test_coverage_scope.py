@@ -197,7 +197,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     scope = read_scope(ROOT)
     matcher = GlobMatcher([portable(row.pattern) for row in scope.omissions], "omit")
     studio = ROOT / "src/sc_neurocore/studio"
-    retained = studio / "app.py"
+    retained = ROOT / "src/sc_neurocore/neurons/models/hindmarsh_rose.py"
     assert retained.is_file() and matcher.match(str(retained))
     for source in (
         "model_run_contract.py",
@@ -232,6 +232,8 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "platform/storage_spike_log_worker_configuration.py",
         "platform/storage_worker_spawn.py",
         "recording_job.py",
+        # Measured since the omit contraction of 2026-12-18.
+        "app.py",
     ):
         measured = studio / source
         assert measured.is_file() and not matcher.match(str(measured))

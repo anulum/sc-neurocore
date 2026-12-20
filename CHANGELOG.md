@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage union measures a hundred more Studio modules (package top level, API and platform) that eighty-nine
+  omit rules had left out; four modules still below full coverage are pinned until their tests reach them.
+
 - The coverage union measures the Studio desktop package init, its configuration and its paths, and the empty Julia
   Studio package init; the desktop glob gives way to pins of the ten desktop modules still left out.
 
