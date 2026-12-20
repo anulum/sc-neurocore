@@ -60,6 +60,8 @@ def _compact_reduction(wide_pi: int) -> str:
   localparam signed [WIDE_WIDTH-1:0] WIDE_PI = 29'sd{pi};
   localparam [WIDE_WIDTH-1:0] PERIOD = 29'd{2 * pi};
   reg saved;
+  reg [10:0] angle_high;
+  reg [9:0] angle_low;
   reg signed [ACC_WIDTH-1:0] sx, sy;
   reg [14:0] partial_diff;
   reg fold;
@@ -145,6 +147,25 @@ def _rotation(
         reduce_phase = _SERIAL_STEPS
         dx, dy = "shift_x", "shift_y"
         result = f"opposite_quadrant ? -{source} : {source}"
+    # Quadrant reduction bounds z by 411775 in Q8.8. Every subsequent
+    # micro-rotation moves toward zero by at most 205887 units.
+    if compact:
+        # (HALF_PI + 0.5) * 128. A negative half tie rounds toward zero.
+        decision = """          opposite_quadrant <= phase_magnitude > 29'd52707264 ||
+              (phase_magnitude == 29'd52707264 && !phase_negative);
+"""
+        quadrant = """          if (!opposite_quadrant) z <= phase[19:0];
+          else if (phase_negative) z <= phase[19:0] + PI[19:0];
+          else z <= phase[19:0] - PI[19:0];"""
+        subtract = "{z[19:9] - angle_high - {10'd0, angle_low[9]}, angle_low[8:0]}"
+        add = "{z[19:9] + angle_high + {10'd0, angle_low[9]}, angle_low[8:0]}"
+    else:
+        decision = ""
+        quadrant = """          opposite_quadrant <= phase > HALF_PI || phase < -HALF_PI;
+          if (phase > HALF_PI) z <= phase - PI;
+          else if (phase < -HALF_PI) z <= phase + PI;
+          else z <= phase;"""
+        subtract, add = "z - micro_angle", "z + micro_angle"
     return _Mode(
         declarations=declarations
         + f"""\
@@ -170,15 +191,12 @@ def _rotation(
         end
         PHASE_ROUND: begin
           phase <= rounded_phase;
-          state <= QUADRANT;
+{decision}          state <= QUADRANT;
         end
         QUADRANT: begin
           x <= {width}'sd{gain};
           y <= 0;
-          opposite_quadrant <= phase > HALF_PI || phase < -HALF_PI;
-          if (phase > HALF_PI) z <= phase - PI;
-          else if (phase < -HALF_PI) z <= phase + PI;
-          else z <= phase;
+{quadrant}
           state <= ITERATE;
         end
 """,
@@ -187,11 +205,11 @@ def _rotation(
           if (z >= 0) begin
             x <= x - {dy};
             y <= y + {dx};
-            z <= z - micro_angle;
+            z <= {subtract};
           end else begin
             x <= x + {dy};
             y <= y - {dx};
-            z <= z + micro_angle;
+            z <= {add};
           end
 """,
     )

@@ -9381,6 +9381,19 @@ timeout : float
 
 ---
 
+## Module `compiler._cordic_pair_stages`
+
+### Function `phase_rom(intercept)`
+Fold the first two rotations into 512 half-radian segments.
+
+### Function `split_rotation(i)`
+Align direction, quadrant and residual with the two-step coordinate add.
+
+### Function `round_outputs(split)`
+Round both axes with the same sign and tie handling.
+
+---
+
 ## Module `compiler._ir_equivalence_models`
 
 ### Function `q816_word(value)`
@@ -10149,9 +10162,49 @@ ValueError
 
 ---
 
+## Module `compiler.cordic_pair`
+
+### Class `PairRoute`
+Describe one routed implementation at its intended operating clock.
+
+Use a positive clock_hz supported by this implementation and a positive
+logic_cells count from the same place and route run. The profile must
+match the emitter that generated the design.
+
+- **__post_init__**()
+  - Reject unknown implementations and invalid physical measurements.
+
+### Function `pair_transfer_cycles(profile)`
+Return intervals from input acceptance to output transfer without stalls.
+
+All profiles accept a new angle every cycle. The output register becomes
+valid one interval before transfer. Unknown profile names raise ValueError.
+
+### Function `select_pair_route(routes, *, pairs, downstream_cycles, max_logic_cells, min_pairs_per_second, max_first_ns)`
+Return the fastest feasible route for a continuous burst of angle codes.
+
+Each route accepts one angle per cycle. The first transfer includes the
+common downstream pipeline delay. The rate limit applies to steady state.
+All counts are positive integers except downstream_cycles, which may be
+zero. Equal burst times favour fewer cells, then shorter cycle latency.
+Pass the returned profile to emit_cordic_pair_verilog. An empty or
+infeasible set of routes raises ValueError.
+
+### Function `emit_cordic_pair_verilog(profile)`
+Emit Verilog for simultaneous signed Q8.8 sine and cosine.
+
+The top name is cordic_pair_ followed by compact, throughput or deep.
+Deep uses a 512-row ROM and split adds. Its first transfer occurs after
+60 cycles without stalls, excluding downstream registers. Assert rst on
+a rising edge before use. Input argument0 is a signed 16-bit radian code.
+The outputs sine and cosine share out_valid and out_ready. Reset discards
+pending transactions. Unknown profile names raise ValueError.
+
+---
+
 ## Module `compiler.cordic_verilog`
 
-### Function `emit_cordic_verilog(function, *, data_width, fraction)`
+### Function `emit_cordic_verilog(function, *, data_width, fraction, pipelined)`
 Emit a clocked ``cordic_unit`` for one circular function.
 
 Parameters
@@ -10162,21 +10215,27 @@ function : str
 data_width, fraction : int, optional
     Signed input and output geometry, as for standalone function units.
 
+pipelined : bool, optional
+    Overlap reduction and rotation for Q8.8 sine or cosine. Accept up
+    to two requests in order, one every 44 clocks without stalls.
+    The default serial unit accepts one request at a time.
+
 Returns
 -------
 str
     Synthesisable Verilog. A rising edge with in_valid and in_ready
     accepts one transaction. The synchronous active-high rst aborts
-    any current transaction. The result stays stable while out_valid
+    all pending transactions. The result stays stable while out_valid
     is asserted until a rising edge with out_ready consumes it.
-    See :func:`cordic_latency` for the exact latency in edges.
+    See :func:`cordic_latency` for the latency in edges without backpressure.
+    Backpressure can delay the second result in the pipeline.
 
 Raises
 ------
 TypeError
-    If the operation or geometry has the wrong type.
+    If the operation, geometry or pipeline flag has the wrong type.
 ValueError
-    If the operation or geometry is unsupported.
+    If the operation, geometry or selected schedule is unsupported.
 
 ---
 

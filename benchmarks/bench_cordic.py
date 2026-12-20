@@ -40,6 +40,7 @@ _SOURCE_PATHS = (
     "benchmarks/bench_cordic.py",
     "src/sc_neurocore/compiler/cordic.py",
     "src/sc_neurocore/compiler/cordic_verilog.py",
+    "src/sc_neurocore/compiler/cordic_pipeline.py",
     "src/sc_neurocore/compiler/cordic_rotation.py",
     "src/sc_neurocore/compiler/function_unit_hardware.py",
     "src/sc_neurocore/compiler/function_unit_ir.py",
@@ -73,6 +74,16 @@ def _designs() -> list[_Design]:
         )
         for operation in _OPERATIONS
     ]
+    designs.extend(
+        _Design(
+            "cordic-pipelined",
+            operation,
+            "cordic_unit",
+            emit_cordic_verilog(operation, data_width=_WIDTH, fraction=_FRACTION, pipelined=True),
+            cordic_latency(operation, data_width=_WIDTH, fraction=_FRACTION),
+        )
+        for operation in ("sin", "cos")
+    )
     for lowering in ("lut-v1", "v2"):
         supported = function_unit_functions(lowering)
         designs.extend(
@@ -191,8 +202,12 @@ def _measure(design: _Design, root: Path, args: argparse.Namespace) -> dict[str,
     result.update(status="mapped", mapped_sha256=hashlib.sha256(raw).hexdigest())
     result["cells"] = dict(sorted(cells.items()))
     result["flip_flops"] = sum(count for name, count in cells.items() if name.startswith("SB_DFF"))
-    if design.lowering == "cordic" and design.operation != "atan2":
+    if design.lowering in ("cordic", "cordic-pipelined") and design.operation != "atan2":
         result["route"] = _route(directory, args.nextpnr, args.timeout)
+        if design.operation in ("sin", "cos"):
+            result["initiation_interval_edges"] = (
+                44 if design.lowering == "cordic-pipelined" else 85
+            )
     return result
 
 

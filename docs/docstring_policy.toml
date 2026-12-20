@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5744
+expected_file_count = 5748
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -7161,6 +7161,18 @@ path = "src/sc_neurocore/compiler/cordic_native.py"
 rationale = "Portable C11 and Rust source generation mirrors the signed circular reference."
 
 [[file]]
+path = "src/sc_neurocore/compiler/cordic_pair.py"
+rationale = "Paired sine and cosine emission and route selection share a transfer latency contract."
+
+[[file]]
+path = "src/sc_neurocore/compiler/_cordic_pair_stages.py"
+rationale = "Phase decoding, split addition and rounding preserve signed Q8.8 behavior."
+
+[[file]]
+path = "src/sc_neurocore/compiler/cordic_pipeline.py"
+rationale = "The pipelined circular unit must keep range reduction and rotation synchronized."
+
+[[file]]
 path = "src/sc_neurocore/compiler/cordic_rotation.py"
 rationale = "Rotation logic selects serial or split range reduction under a fixed latency contract."
 
@@ -7175,6 +7187,10 @@ rationale = "The emitted synchronous RTL defines input acceptance, iteration, ou
 [[file]]
 path = "tests/test_cordic.py"
 rationale = "Independent numerical checks span supported formats and actual Icarus transactions check parity and timing."
+
+[[file]]
+path = "tests/test_cordic_pair.py"
+rationale = "Paired RTL simulation checks every angle code as well as stalls and reset behavior."
 
 [[file]]
 path = "tests/test_cordic_native.py"
