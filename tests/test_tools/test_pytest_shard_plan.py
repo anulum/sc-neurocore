@@ -67,8 +67,8 @@ def plan(tmp_path: Path) -> Path:
     return output
 
 
-def test_live_plan_covers_each_lane_once_and_refuses_matrix_drift(plan: Path) -> None:
-    """Shards consume complete module memberships and refuse a wrong matrix count."""
+def test_live_plan_covers_each_lane_once(plan: Path) -> None:
+    """Each matrix lane consumes its complete discovery exactly once."""
     for lane, options in (("3.11", ("--no-cov",)), ("3.12", ())):
         selections = []
         for index in range(1, 9):
@@ -77,7 +77,12 @@ def test_live_plan_covers_each_lane_once_and_refuses_matrix_drift(plan: Path) ->
             assert result.stdout.endswith(b"\0")
             selections.extend(result.stdout[:-1].split(b"\0"))
         assert sorted(selections) == sorted(_discover(*options)[:-1].split(b"\0"))
-    wrong = _command("select", f"--plan={plan}", "--lane=3.12", "--shard=1/7")
+
+
+@pytest.mark.parametrize("address", ["1/7", "0/8", "9/8"])
+def test_select_refuses_invalid_matrix_address(plan: Path, address: str) -> None:
+    """Reject count drift and both out-of-range indices without emitting modules."""
+    wrong = _command("select", f"--plan={plan}", "--lane=3.12", f"--shard={address}")
     assert wrong.returncode == 2
     assert b"disagrees with the plan" in wrong.stderr
     assert not wrong.stdout
@@ -97,10 +102,10 @@ def _verify(
     )
 
 
-def test_verification_refuses_missing_and_incomplete_runner_receipts(
+def test_verification_refuses_missing_extra_and_incomplete_runner_receipts(
     plan: Path, tmp_path: Path
 ) -> None:
-    """The recording job refuses when a runner omits part of its planned work."""
+    """Require exactly the planned artifacts and complete receipts in each."""
     reports = tmp_path / "reports"
     reports.mkdir()
     omitted = _verify(plan, reports)
@@ -113,6 +118,16 @@ def test_verification_refuses_missing_and_incomplete_runner_receipts(
             last = directory / "shard-executed.nul"
             last.write_bytes(b"\0".join(name.encode() for name in modules) + b"\0")
     assert _verify(plan, reports).returncode == 0
+    extra = reports / "test-results-py3.12-shard9"
+    extra.mkdir()
+    receipt = extra / "shard-executed.nul"
+    receipt.write_bytes(last.read_bytes())
+    unexpected = _verify(plan, reports)
+    assert unexpected.returncode == 2
+    assert b"Missing [], extra ['test-results-py3.12-shard9']" in unexpected.stderr
+    receipt.unlink()
+    extra.rmdir()
+
     last.write_bytes(last.read_bytes().split(b"\0", 1)[1])
     incomplete = _verify(plan, reports)
     assert incomplete.returncode == 2 and b"Executed test modules disagree" in incomplete.stderr
