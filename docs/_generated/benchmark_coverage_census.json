@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 45,
-    "outdated": 130,
+    "current": 35,
+    "outdated": 140,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2456,7 +2456,10 @@
   },
   "uncited_bound_records": [
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "address_event_backends.json"
     },
     {
@@ -2627,19 +2630,31 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_windows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_file_workflows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "codec_file_workflows_windows.json"
     },
     {
@@ -2747,11 +2762,17 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "installed_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "installed_codec_windows.json"
     },
     {
@@ -3819,15 +3840,24 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_windows.json"
     },
     {

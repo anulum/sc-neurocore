@@ -313,6 +313,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage union measures the Studio desktop package init, its configuration and its paths, and the empty Julia
+  Studio package init; the desktop glob gives way to pins of the ten desktop modules still left out.
+
 - Python CI now shares one duration-balanced shard plan per run and verifies
   every shard against independent test discovery and its execution records.
   Only successful main runs publish new timing history.
