@@ -12,6 +12,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, expect, it, vi } from "vitest";
 import App from "../src/App";
+import { validateAnalysisJobResult } from "../src/analysisJobValidation";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
 
@@ -114,6 +115,13 @@ it("counts each kind of point the service found in a live sweep and keeps the na
     // stop here if the live classification no longer gives them.
     const bif = get().bifResult;
     if (!bif) throw new Error("The sweep did not reach the plot.");
+    expect(bif.param_values.length).toBeGreaterThanOrEqual(5);
+    expect(bif.param_values.every(Number.isFinite)).toBe(true);
+    expect(validateAnalysisJobResult(bif, "bifurcation").ok).toBe(true);
+    const emptied = { ...bif, param_values: [], attractors: [], attractor_kinds: [] };
+    expect(validateAnalysisJobResult(emptied, "bifurcation"))
+      .toEqual({ ok: false, error: "bifurcation_param_values_invalid" });
+    expect(get().bifResult).toBe(bif);
     const kinds = bif.attractor_kinds ?? [];
     expect(kinds).toHaveLength(bif.param_values.length);
     const fixed = kinds.filter(kind => kind === "fixed_point").length;

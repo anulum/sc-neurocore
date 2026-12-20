@@ -13,6 +13,8 @@ import { get as httpGet } from "node:http";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, expect, it, vi } from "vitest";
 import App from "../src/App";
+import { createAnalysisJobSession } from "../src/analysisJob";
+import { fetchStudioJobAtStatusRoute, submitAnalysisJob, type AnalysisJobRequestBody } from "../src/api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
 
@@ -361,6 +363,161 @@ it("shows a job that finished before its first status read and reads it only onc
     await idle(1_500);
     expect(polls(bench.requests)).toEqual([`GET /api/studio/jobs/${job.job_id} 200`]);
   } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+const liveApi = { submit: submitAnalysisJob, fetchJob: fetchStudioJobAtStatusRoute };
+const curve: AnalysisJobRequestBody = {
+  analysis: "fi_curve",
+  payload: { model_name: "AdExNeuron", dt: 0.1, duration: 20, i_min: 0, i_max: 50, i_steps: 3 },
+};
+
+it("does not enqueue work when the submitting notification closes the session", async () => {
+  const bench = await openWorkbench();
+  try {
+    const session = createAnalysisJobSession({ api: liveApi, onChange: () => { session.dispose(); } });
+    await session.startJob(curve);
+    expect(await serviceJobs(bench.server.origin)).toEqual([]);
+    expect(bench.requests.some(row => row.startsWith("POST /api/analysis/jobs "))).toBe(false);
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("does not start a status read when the receipt notification closes the session", async () => {
+  const bench = await openWorkbench();
+  try {
+    const session = createAnalysisJobSession({
+      api: liveApi,
+      onChange: state => { if (state.jobId !== null) session.dispose(); },
+    });
+    await session.startJob(curve);
+    const jobs = await serviceJobs(bench.server.origin);
+    expect(jobs).toHaveLength(1);
+    expect(session.getState().jobId).toBe(jobs[0]?.job_id);
+    expect(polls(bench.requests)).toEqual([]);
+  } finally {
+    await bench.close();
+  }
+}, 110_000);
+
+it("publishes nothing from a first status read answered after the session is disposed", async () => {
+  const bench = await openWorkbench();
+  const published: string[] = [];
+  const session = createAnalysisJobSession({ api: liveApi, onChange: (state) => { published.push(state.phase); } });
+  try {
+    const firstRead = bench.hold("GET", pollPath, 1);
+    const run = session.startJob(curve);
+    await firstRead.reached;
+    const prior = session.getState();
+    const count = published.length;
+    session.dispose();
+    firstRead.release();
+    await run;
+    await idle(1_500);
+    expect(session.getState()).toBe(prior);
+    expect(published).toHaveLength(count);
+    expect(polls(bench.requests)).toHaveLength(1);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
+it("ignores a real payload refusal delivered after disposal", async () => {
+  const bench = await openWorkbench();
+  const session = createAnalysisJobSession({ api: liveApi });
+  try {
+    const refused = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
+    const run = session.startJob({ analysis: "fi_curve", payload: { ...curve.payload, i_steps: -1 } });
+    await refused.reached;
+    expect(bench.requests).toContain("POST /api/analysis/jobs 422");
+    const prior = session.getState();
+    session.dispose();
+    refused.release();
+    await run;
+    expect(session.getState()).toBe(prior);
+    expect(await serviceJobs(bench.server.origin)).toEqual([]);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
+it("cancels further reads when the first running update closes the session", async () => {
+  const bench = await openWorkbench();
+  const received: string[] = [];
+  const session = createAnalysisJobSession({
+    api: liveApi,
+    onChange: state => {
+      received.push(state.phase);
+      if (received.length === 3) session.dispose();
+    },
+  });
+  try {
+    await session.startJob(curve);
+    expect(received[2]).toMatch(/^(pending|running)$/);
+    await idle(1_500);
+    expect(polls(bench.requests)).toHaveLength(1);
+    expect(received).toHaveLength(3);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
+it("ignores a failed status read after the workbench closes", async () => {
+  const bench = await openWorkbench();
+  const entered = signal();
+  const release = signal();
+  const settings = dom.happyDOM.settings.fetch;
+  settings.interceptor = {
+    ...settings.interceptor,
+    beforeAsyncRequest: async ({ request }) => {
+      if (pollPath.test(new URL(request.url).pathname)) {
+        entered.settle();
+        await release.promise;
+      }
+    },
+  };
+  try {
+    act(() => { bench.submit().click(); });
+    await entered.promise;
+    bench.unmount();
+    await bench.stopService();
+    release.settle();
+    await idle(1_500);
+    expect(bench.requests).toContain("POST /api/analysis/jobs 200");
+    expect(polls(bench.requests)).toEqual([]);
+    expect(get().fiResult).toBeNull();
+    expect(get().error).toBeNull();
+  } finally {
+    release.settle();
+    await bench.close();
+  }
+}, 110_000);
+
+it("keeps an abort reason private when a caller cancels before sending an analysis", async () => {
+  const bench = await openWorkbench();
+  const controller = new AbortController();
+  const session = createAnalysisJobSession({
+    api: {
+      ...liveApi,
+      submit: async request => {
+        controller.signal.throwIfAborted();
+        return submitAnalysisJob(request);
+      },
+    },
+  });
+  try {
+    controller.abort("private operator note");
+    await session.startJob(curve);
+    expect(session.getState()).toMatchObject({ phase: "failed", error: "analysis_submit_failed" });
+    expect(await serviceJobs(bench.server.origin)).toEqual([]);
+    expect(polls(bench.requests)).toEqual([]);
+  } finally {
+    session.dispose();
     await bench.close();
   }
 }, 110_000);

@@ -17,6 +17,7 @@ import {
     type ModelBehavior,
     type ModelFacets,
     type ModelScanMetadata,
+    type ModelSummary,
 } from "../api/client";
 import { useModelScanJob } from "../useModelScanJob";
 import { markRender } from "../renderTiming";
@@ -131,13 +132,31 @@ export function filterAndGroupModels<T extends { name: string; category: string 
     filters: ModelGroupFilters,
 ): Record<string, T[]> {
     const { matched, patternFilter, behaviors } = filters;
-    const groups: Record<string, T[]> = {};
+    const groups: Record<string, T[]> = Object.create(null) as Record<string, T[]>;
     for (const m of models) {
         if (matched !== null && !matched.has(m.name)) continue;
         if (patternFilter && behaviors[m.name]?.pattern !== patternFilter) continue;
         (groups[m.category] ??= []).push(m);
     }
     return groups;
+}
+
+/**
+ * The option that keeps a selected family the catalogue facets no longer list.
+ *
+ * A family name is compared as an own key, so a name that is also an inherited
+ * object property is still kept.
+ *
+ * @param familyCounts - The facet counts the service last answered, by family.
+ * @param familyFilter - The selected family, or `""` for every family.
+ * @param counted - Whether the service has answered a catalogue query at all.
+ * @returns The retained option's label, or `null` when none is needed.
+ */
+export function retainedFamilyLabel(
+    familyCounts: Record<string, number>, familyFilter: string, counted: boolean,
+): string | null {
+    if (familyFilter === "" || Object.hasOwn(familyCounts, familyFilter)) return null;
+    return `${familyFilter} (${counted ? "0" : "count unavailable"})`;
 }
 
 /** The proven-readiness filters the panel offers, as catalogue query fields. */
@@ -299,15 +318,9 @@ export default function ModelBrowser() {
         setModelFilter,
     } = useStudioStore();
 
-    // Unique across the whole catalogue, not the filtered list, so a label
-    // does not change as the filter narrows the rows around it.
-    const labels = useMemo(() => shortModelLabels(models.map((m) => m.name)), [models]);
-    // Prefix of each row's name, state and contract ids, unique to this list.
-    const rowIdBase = useId();
     const modelScan = useModelScanJob();
     const behaviors = modelScan.state.behaviors;
     const scanMetadata = modelScan.state.scanMetadata;
-    const [patternFilter, setPatternFilter] = useState<string>("");
     const [facets, setFacets] = useState<ModelFacets | null>(null);
     const [familyFilter, setFamilyFilter] = useState<string>("");
     const [behaviorFilter, setBehaviorFilter] = useState<string>("");
@@ -353,18 +366,8 @@ export default function ModelBrowser() {
     }, [modelFilter, familyFilter, behaviorFilter, readiness]);
 
     const matched = useMemo(() => (query === null ? null : new Set(query.models)), [query]);
-    const grouped = useMemo(
-        () => filterAndGroupModels(models, { matched, patternFilter, behaviors }),
-        [models, matched, patternFilter, behaviors],
-    );
-
-    const totalFiltered = Object.values(grouped).reduce(
-        (s, g) => s + g.length,
-        0,
-    );
-    const patterns = [
-        ...new Set(Object.values(behaviors).map((b) => b.pattern)),
-    ].sort();
+    const familyCounts = query?.facets.family ?? {};
+    const retainedFamily = retainedFamilyLabel(familyCounts, familyFilter, query !== null);
 
     return (
         <div>
@@ -393,12 +396,8 @@ export default function ModelBrowser() {
                 <button
                     type="button"
                     data-testid="model-scan-job-button"
-                    onClick={() => {
-                        if (modelScan.canSubmit) {
-                            modelScan.startScan();
-                        }
-                    }}
-                    disabled={modelScan.busy}
+                    onClick={modelScan.startScan}
+                    disabled={!modelScan.canSubmit}
                     aria-busy={modelScan.busy}
                     style={{
                         fontSize: "var(--fs-meta)",
@@ -471,14 +470,12 @@ export default function ModelBrowser() {
                 }}
             >
                 <option value="">All families</option>
-                {facetEntries(query?.facets.family ?? {}).map(([family, count]) => (
+                {facetEntries(familyCounts).map(([family, count]) => (
                     <option key={family} value={family}>
                         {family} ({count})
                     </option>
                 ))}
-                {familyFilter !== "" && !(familyFilter in (query?.facets.family ?? {})) && (
-                    <option value={familyFilter}>{familyFilter} (0)</option>
-                )}
+                {retainedFamily !== null && <option value={familyFilter}>{retainedFamily}</option>}
             </select>
 
             {query !== null && Object.keys(query.facets.behavior).length > 0 && (
@@ -572,6 +569,58 @@ export default function ModelBrowser() {
                 </div>
             )}
 
+            <CatalogueResults
+                models={models}
+                matched={matched}
+                behaviors={behaviors}
+                scanMetadata={scanMetadata}
+                selectedModelName={selectedModelName}
+                selectModel={selectModel}
+            />
+        </div>
+    );
+}
+
+/** The current catalogue and scan with the selection owned by the workbench. */
+interface CatalogueResultsProps {
+    models: ModelSummary[];
+    matched: ReadonlySet<string> | null;
+    behaviors: Record<string, ModelBehavior>;
+    scanMetadata: ModelScanMetadata | null;
+    selectedModelName: string;
+    selectModel: (name: string) => Promise<void>;
+}
+
+/**
+ * Render the matching rows and filter them by the measured firing pattern.
+ *
+ * @param props - Catalogue entries, scan evidence and model selection.
+ * @returns The pattern controls, evidence, rows and visible count.
+ */
+export function CatalogueResults({
+    models, matched, behaviors, scanMetadata, selectedModelName, selectModel,
+}: CatalogueResultsProps) {
+    const [patternFilter, setPatternFilter] = useState<string>("");
+    // Unique across the whole catalogue, not the filtered list, so a label
+    // does not change as the filter narrows the rows around it.
+    const labels = useMemo(() => shortModelLabels(models.map((m) => m.name)), [models]);
+    // Prefix of each row's name, state and contract ids, unique to this list.
+    const rowIdBase = useId();
+    const grouped = useMemo(
+        () => filterAndGroupModels(models, { matched, patternFilter, behaviors }),
+        [models, matched, patternFilter, behaviors],
+    );
+
+    const totalFiltered = Object.values(grouped).reduce(
+        (s, g) => s + g.length,
+        0,
+    );
+    const patterns = [
+        ...new Set(Object.values(behaviors).map((b) => b.pattern)),
+    ].sort();
+
+    return (
+        <>
             {patterns.length > 0 && (
                 <div
                     role="group"
@@ -698,7 +747,7 @@ export default function ModelBrowser() {
                                                 onClick={() => { void selectModel(m.name); }}
                                             >
                                                 <span style={MODEL_ROW_NAME}>
-                                                    <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{labels.get(m.name) ?? m.name}</span>
+                                                    <span id={`${rowId}-name`} style={MODEL_ROW_NAME_TEXT}>{labels.get(m.name)}</span>
                                                     {showsState && (
                                                         <>
                                                             {" "}
@@ -882,6 +931,6 @@ export default function ModelBrowser() {
                 {Object.keys(behaviors).length > 0 &&
                     ` · ${Object.values(behaviors).filter((b) => b.pattern === "tonic").length} tonic · ${Object.values(behaviors).filter((b) => b.pattern === "bursting").length} bursting · ${Object.values(behaviors).filter((b) => b.pattern === "silent").length} silent`}
             </div>
-        </div>
+        </>
     );
 }

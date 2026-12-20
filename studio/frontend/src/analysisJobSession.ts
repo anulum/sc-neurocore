@@ -32,7 +32,9 @@ import type {
 import {
   canSubmitAnalysisJob,
   initialAnalysisJobState,
+  isAnalysisJobBusy,
   reduceAnalysisJob,
+  type AnalysisJobEvent,
   type AnalysisJobViewState,
 } from "./analysisJob";
 
@@ -84,28 +86,13 @@ export function createAnalysisJobSession(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let generation = 0;
 
-  // `disposed` and `state` are read back through these two functions rather
-  // than directly. Both are reassigned from outside the awaiting code -- by
-  // `dispose`, and by every `apply` -- so a direct read is narrowed by the
-  // checker to whatever it was before the `await`, and the guards that follow
-  // an await look dead when they are the only thing keeping a disposed session
-  // from publishing. A call returning a declared type is not narrowed, which
-  // is what makes those guards readable as the live code they are.
-  const isDisposed = (): boolean => disposed;
-  const readState = (): AnalysisJobViewState => state;
-
-  const publish = (next: AnalysisJobViewState) => {
+  // An observer can dispose this session or start the next job synchronously.
+  // Return the state produced by this event, even if the observer replaced it.
+  const apply = (event: AnalysisJobEvent) => {
+    const next = reduceAnalysisJob(state, event);
     state = next;
-    options.onChange?.(state);
-  };
-
-  const apply = (
-    event: Parameters<typeof reduceAnalysisJob>[1],
-  ) => {
-    if (isDisposed()) {
-      return;
-    }
-    publish(reduceAnalysisJob(readState(), event));
+    options.onChange?.(next);
+    return next;
   };
 
   const stopPolling = () => {
@@ -115,36 +102,27 @@ export function createAnalysisJobSession(
     }
   };
 
-  const schedulePoll = (gen: number, statusRoute: string) => {
-    stopPolling();
-    timer = setTimeoutFn(() => {
-      void (async () => {
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        try {
-          const record = await options.api.fetchJob(statusRoute);
-          if (isDisposed() || gen !== generation) {
-            return;
-          }
-          apply({ type: "poll", record });
-          const polled = readState();
-          if (polled.phase === "pending" || polled.phase === "running" || polled.phase === "unknown") {
-            schedulePoll(gen, statusRoute);
-          } else {
-            stopPolling();
-          }
-        } catch (error: unknown) {
-          if (isDisposed() || gen !== generation) {
-            return;
-          }
-          const message =
-            error instanceof Error ? error.message : "analysis_poll_failed";
-          apply({ type: "poll_failed", message });
-          stopPolling();
-        }
-      })();
-    }, pollIntervalMs);
+  const message = (error: unknown, fallback: string) =>
+    error instanceof Error ? error.message : fallback;
+
+  // Both the first read and every scheduled read cross the same two boundaries.
+  // Disposal advances the generation, including during a synchronous notification.
+  const poll = async (gen: number, route: string): Promise<void> => {
+    if (gen !== generation) return;
+    let event: AnalysisJobEvent;
+    try {
+      event = { type: "poll", record: await options.api.fetchJob(route) };
+    } catch (error: unknown) {
+      event = { type: "poll_failed", message: message(error, "analysis_poll_failed") };
+    }
+    if (gen !== generation) return;
+    const next = apply(event);
+    if (isAnalysisJobBusy(next.phase) && gen === generation) {
+      timer = setTimeoutFn(() => {
+        timer = null;
+        void poll(gen, route);
+      }, pollIntervalMs);
+    }
   };
 
   return {
@@ -153,57 +131,25 @@ export function createAnalysisJobSession(
       generation += 1;
       stopPolling();
     },
-    getState: readState,
+    getState: () => state,
     startJob: async (request) => {
-      if (isDisposed() || !canSubmitAnalysisJob(readState())) {
-        return;
-      }
-      generation += 1;
-      const gen = generation;
+      if (disposed || !canSubmitAnalysisJob(state)) return;
+      const gen = ++generation;
       stopPolling();
       apply({ type: "submit_started", analysis: request.analysis });
+      if (gen !== generation) return;
+
+      let event: AnalysisJobEvent;
       try {
-        const receipt = await options.api.submit(request);
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        apply({ type: "submit_succeeded", receipt });
-        const submitted = readState();
-        if (submitted.phase === "pending" || submitted.phase === "running") {
-          const route = submitted.statusRoute;
-          if (route !== null) {
-            try {
-              const record = await options.api.fetchJob(route);
-              if (isDisposed() || gen !== generation) {
-                return;
-              }
-              apply({ type: "poll", record });
-              const afterFirstPoll = readState();
-              if (
-                afterFirstPoll.phase === "pending"
-                || afterFirstPoll.phase === "running"
-                || afterFirstPoll.phase === "unknown"
-              ) {
-                schedulePoll(gen, route);
-              }
-            } catch (error: unknown) {
-              if (isDisposed() || gen !== generation) {
-                return;
-              }
-              const message =
-                error instanceof Error ? error.message : "analysis_poll_failed";
-              apply({ type: "poll_failed", message });
-            }
-          }
-        }
+        event = { type: "submit_succeeded", receipt: await options.api.submit(request) };
       } catch (error: unknown) {
-        if (isDisposed() || gen !== generation) {
-          return;
-        }
-        const message =
-          error instanceof Error ? error.message : "analysis_submit_failed";
-        apply({ type: "submit_failed", message });
+        event = { type: "submit_failed", message: message(error, "analysis_submit_failed") };
       }
+      if (gen !== generation) return;
+      // Only a validated receipt supplies a route. A refusal or malformed
+      // receipt clears it, so neither can revive an earlier job.
+      const { statusRoute } = apply(event);
+      if (statusRoute !== null) await poll(gen, statusRoute);
     },
   };
 }

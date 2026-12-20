@@ -13,6 +13,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, expect, it, vi } from "vitest";
 import App from "../src/App";
+import { fetchModels, submitModelScanJob, fetchStudioJobAtStatusRoute } from "../src/api/client";
+import { validateModelScanJobResult } from "../src/modelScanJobValidation";
+import ModelBrowser, { CatalogueResults, filterAndGroupModels, retainedFamilyLabel } from "../src/components/ModelBrowser";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import { useStudioStore } from "../src/stores/studio";
 
@@ -53,6 +56,7 @@ async function serviceMatches(origin: string, params: Record<string, string>): P
 
 it("narrows the catalogue exactly as the service answers and opens the chosen model", async () => {
   const server = await startCandidateTestServer();
+  let stopped = false;
   const dom = window as unknown as Window;
   const get = useStudioStore.getState;
   const initial = get();
@@ -118,6 +122,12 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     expect(mapped.length).toBeLessThan(everything.length);
     expect(mapped).toHaveLength(Number(/\((\d+)\)/.exec(choice.textContent)?.[1]));
     expect(shown()).toEqual(mapped);
+    await type("nonexistent-catalogue-entry-999999");
+    expect(shown()).toEqual([]);
+    expect(family.value).toBe("Map-based");
+    expect(family.selectedOptions[0]?.textContent).toBe("Map-based (0)");
+    await type("");
+    expect(shown()).toEqual(mapped);
     act(() => {
       family.value = "";
       family.dispatchEvent(new Event("change", { bubbles: true }));
@@ -179,6 +189,20 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     }, { timeout: 20_000, interval: 100 }).toBe("AdExNeuron");
     expect(get().selectedModelName).toBe("AdExNeuron");
     expect(row()?.getAttribute("aria-current")).toBe("true");
+
+    // A failed query has no count. Never present it as a measured zero.
+    act(() => {
+      family.value = "Map-based";
+      family.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    await server.stop();
+    stopped = true;
+    await type("AdEx");
+    expect(host.textContent).toContain("Catalogue query failed");
+    expect(family.value).toBe("Map-based");
+    expect(family.selectedOptions[0]?.textContent).toBe("Map-based (count unavailable)");
+    expect(shown()).toEqual(everything);
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     settings.requestHeaders = originalHeaders;
@@ -186,6 +210,138 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     host.remove();
     useStudioStore.setState(initial, true);
     vi.unstubAllGlobals();
-    await server.stop();
+    if (!stopped) await server.stop();
   }
 }, 110_000);
+
+it("groups a family whose name is also an inherited property", () => {
+  const model = { name: "AdExNeuron", category: "constructor" };
+  const groups = filterAndGroupModels([model], { matched: null, patternFilter: "", behaviors: {} });
+  expect(Object.entries(groups)).toEqual([["constructor", [model]]]);
+});
+
+it("keeps a selected family whose name is also an inherited property", () => {
+  expect(retainedFamilyLabel({}, "constructor", true)).toBe("constructor (0)");
+  expect(retainedFamilyLabel({}, "constructor", false)).toBe("constructor (count unavailable)");
+  expect(retainedFamilyLabel({ point: 3 }, "point", true)).toBeNull();
+  expect(retainedFamilyLabel({ point: 3 }, "", true)).toBeNull();
+});
+
+it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern filterable", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const initial = useStudioStore.getState();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    const catalogue = await fetchModels();
+    const receipt = await submitModelScanJob();
+    const read = () => fetchStudioJobAtStatusRoute(receipt.status_route);
+    await expect.poll(async () => (await read()).status, { timeout: 110_000, interval: 250 }).toBe("completed");
+    const scan = validateModelScanJobResult((await read()).result);
+    if (!scan.ok) throw new Error(scan.error);
+    const entry = catalogue.find(item => item.name === "AdExNeuron");
+    const measurement = scan.value.models.find(item => item.name === "AdExNeuron");
+    const other = catalogue.find(item => item.name !== "AdExNeuron");
+    if (!entry || !measurement || !other) throw new Error("Incomplete live catalogue or scan");
+
+    // A damaged copy of a live descriptor and new classifications from a newer service.
+    const invalid = { ...entry, description: "", metadata_state: "invalid" as const,
+      metadata_error: "Unreadable descriptor", maturity: "unclassified", behavior_tags: ["unclassified"] };
+    const behaviors = { [entry.name]: { ...measurement, pattern: "unclassified" } };
+    act(() => {
+      root.render(<CatalogueResults models={[invalid, other]} matched={null} behaviors={behaviors}
+        scanMetadata={scan.value.scan_metadata} selectedModelName={entry.name} selectModel={initial.selectModel} />);
+    });
+    const row = host.querySelector<HTMLButtonElement>('button[title="AdExNeuron"]');
+    const pattern = Array.from(host.querySelectorAll("button")).find(item => item.textContent === "unclassified");
+    if (!row || !pattern) throw new Error("Missing model or pattern");
+    expect(row.textContent).toContain("[invalid]");
+    expect(row.querySelector('[title="Unreadable descriptor"]')).not.toBeNull();
+    expect(host.querySelector('[title="maturity: unclassified"]')?.getAttribute("style")).toContain("--bg-tertiary");
+    expect(host.querySelector('[title="measured behaviour: unclassified"] span')?.getAttribute("style")).toContain("--bg-tertiary");
+    expect(pattern.getAttribute("style")).toContain("--text-muted");
+    expect(host.querySelectorAll(".model-row-select")).toHaveLength(2);
+    act(() => { pattern.click(); });
+    expect(pattern.getAttribute("aria-pressed")).toBe("true");
+    expect(pattern.getAttribute("style")).toContain("--accent");
+    expect(Array.from(host.querySelectorAll(".model-row-select")).map(item => item.getAttribute("title")))
+      .toEqual([entry.name]);
+    expect(host.textContent).toContain("1/2 models");
+  } finally {
+    act(() => { root.unmount(); });
+    host.remove();
+    settings.requestHeaders = headers;
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 150_000);
+
+it("keeps the newest search when older requests finish late or lose the service", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const interceptor = settings.interceptor;
+  const initial = useStudioStore.getState();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let stopped = false;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const held = new Set<string>();
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    settings.interceptor = {
+      beforeAsyncRequest: async ({ request }) => {
+        const url = new URL(request.url);
+        if (url.pathname === "/api/models/facets" || url.searchParams.get("text") === "Izhikevich") {
+          held.add(url.pathname);
+          await gate;
+        }
+      },
+      afterAsyncResponse: async ({ request }) => {
+        const url = new URL(request.url);
+        if (url.pathname === "/api/models/query" && !url.search) {
+          held.add("initial reply");
+          await gate;
+        }
+      },
+    };
+    const expected = await serviceMatches(server.origin, { text: "AdEx" });
+    expect(expected.length).toBeGreaterThan(0);
+    act(() => { root.render(<ModelBrowser />); });
+    await expect.poll(() => held.has("initial reply"), { timeout: 15_000 }).toBe(true);
+    act(() => { initial.setModelFilter("Izhikevich"); });
+    await expect.poll(() => held.size, { timeout: 15_000 }).toBe(3);
+    act(() => { initial.setModelFilter("AdEx"); });
+    const names = () => Array.from(host.querySelectorAll("button.model-row-select"))
+      .map(button => button.getAttribute("title")?.split(": ")[0]).sort();
+    await expect.poll(names, { timeout: 20_000 }).toEqual(expected);
+    await server.stop();
+    stopped = true;
+    await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
+    expect(names()).toEqual(expected);
+    expect(host.textContent).not.toContain("Catalogue query failed");
+  } finally {
+    release();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.interceptor = interceptor;
+    settings.requestHeaders = headers;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    if (!stopped) await server.stop();
+  }
+}, 90_000);

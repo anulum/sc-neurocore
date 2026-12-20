@@ -9,6 +9,7 @@
 
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { CharacterizeResponse, CompareResponse, FICurveResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "./api/types";
+import { readFreqResponse } from "./analysisResponseReader";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { describeView, type ViewResults } from "./viewDescriptions";
 
@@ -60,7 +61,23 @@ it("describes the frequencies and phase reference from the actual drive sweep", 
   const result = await measure<FreqResponse>("freq-response", {
     model_name: "AdExNeuron", freq_min: 10, freq_max: 100, n_freqs: 3, bias: 12, depth: 0.4,
   });
-  const description = describeView("freq", { ...views, freqResult: result }, false);
+  const description = describeView("freq", { ...views, freqResult: readFreqResponse(result) }, false);
+  const measured = result.gain.findIndex(value => value !== null);
+  expect(measured).toBeGreaterThanOrEqual(0);
+  expect(description?.sentence).toContain("Mean rate");
+  const originalRate = result.rates[measured];
+  expect(originalRate).toBeGreaterThanOrEqual(0);
+  for (const invalid of [null, -1, Number.NaN]) {
+    const rates = result.rates.slice();
+    rates[measured] = invalid;
+    expect(() => readFreqResponse({ ...result, rates })).toThrow(/gain without a valid mean rate/);
+  }
+  for (const invalid of [-1, Number.POSITIVE_INFINITY]) {
+    const gain = result.gain.slice();
+    gain[measured] = invalid;
+    expect(() => readFreqResponse({ ...result, gain })).toThrow(/invalid gain/);
+  }
+  expect(result.rates[measured]).toBe(originalRate);
   expect(description?.sentence).toContain("I = 12 · (1 + 0.4 · sin 2πft) from 10 to 100 Hz in 3 points");
   expect(description?.table.rows.map(row => Number(row[0]))).toEqual([10, expect.closeTo(Math.sqrt(1000), 1), 100]);
   expect(description?.table.caption).toContain("Phase reference");

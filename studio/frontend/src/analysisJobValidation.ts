@@ -233,8 +233,8 @@ function parseBifurcation(
     body.param_values,
     "bifurcation_param_values_invalid",
   );
-  if (!paramValues.ok) {
-    return paramValues;
+  if (!paramValues.ok || paramValues.value.length === 0) {
+    return { ok: false, error: "bifurcation_param_values_invalid" };
   }
   if (!Array.isArray(body.attractors)) {
     return { ok: false, error: "bifurcation_attractors_invalid" };

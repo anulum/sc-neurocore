@@ -121,6 +121,35 @@ export function readCompareResponse(response: DecodedCompareResponse): CompareRe
 }
 
 /**
+ * Read one gain and its associated mean rate over the same whole cycles.
+ *
+ * @param response - A frequency sweep with aligned point lists.
+ * @param index - The drive frequency's index.
+ * @returns Both measurements, or null for an unmeasured frequency.
+ * @throws {AnalysisResponseRefusal} When a reported gain or its rate is invalid.
+ */
+export function readFrequencyMeasurement(
+  response: FreqResponse, index: number,
+): { gain: number; rate: number } | null {
+  const gain = at(response.gain, index);
+  if (gain === null) return null;
+  if (!Number.isFinite(gain) || gain < 0) {
+    throw new AnalysisResponseRefusal(
+      "frequency_response_gain_invalid",
+      "The service sent an invalid gain. The previous result is kept.",
+    );
+  }
+  const rate = at(response.rates, index);
+  if (rate === null || !Number.isFinite(rate) || rate < 0) {
+    throw new AnalysisResponseRefusal(
+      "frequency_response_rate_invalid",
+      "The service sent a gain without a valid mean rate. The previous result is kept.",
+    );
+  }
+  return { gain, rate };
+}
+
+/**
  * Read a frequency response before the store takes it.
  *
  * At least three finite, positive frequencies, in non-decreasing order (equal
@@ -149,6 +178,9 @@ export function readFreqResponse(response: FreqResponse): FreqResponse {
         `The service sent ${list} without one value per frequency; the previous result is kept.`,
       );
     }
+  }
+  for (let index = 0; index < frequencies.length; index += 1) {
+    readFrequencyMeasurement(response, index);
   }
   return response;
 }

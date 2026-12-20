@@ -48,6 +48,7 @@ import {
 } from "./characterisationPresentation";
 import { saturatedPopulations, saturationWarning } from "./networkSaturation";
 import { at } from "./arrayAt";
+import { readFrequencyMeasurement } from "./analysisResponseReader";
 import { heatmapMeasurements, heatmapRate } from "./heatmapMeasurements";
 import { fiDomain, formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
@@ -181,7 +182,9 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
       : kind === "extrema" ? "extrema" : "not classified";
     return [r(value), label, String(extrema.length), r(span?.min ?? null), r(span?.max ?? null)];
   });
-  const span = extent(bif.param_values);
+  // The job reader requires a nonempty sweep of finite parameter values.
+  const low = Math.min(...bif.param_values);
+  const high = Math.max(...bif.param_values);
   const variable = bif.variable ?? "the first state";
   const parts = [
     tally.fixed > 0 ? `${count(tally.fixed, "point")} ${tally.fixed === 1 ? "settles" : "settle"} to a fixed point` : "",
@@ -192,7 +195,7 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
   ].filter((part) => part !== "");
   return {
     sentence: `Extrema of ${variable} swept over ${bif.param_name}` +
-      (span === null ? "" : ` from ${r(span.min)} to ${r(span.max)}`) +
+      ` from ${r(low)} to ${r(high)}` +
       ` in ${count(points, "point")}${bif.protocol ? ` under a ${bif.protocol} drive` : ""}: ` +
       `${parts.length > 0 ? parts.join("; ") : "no point was classified"}. ` +
       "This is a sampled sweep, not a numerical continuation.",
@@ -294,10 +297,10 @@ export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
  */
 export function describeFrequency(freq: FreqResponse): ViewDescription {
   const n = freq.frequencies_hz.length;
-  const measured: { index: number; gain: number }[] = [];
+  const measured: { index: number; gain: number; rate: number }[] = [];
   for (let i = 0; i < n; i += 1) {
-    const gain = freq.gain[i];
-    if (gain !== null && gain !== undefined) measured.push({ index: i, gain });
+    const point = readFrequencyMeasurement(freq, i);
+    if (point !== null) measured.push({ index: i, ...point });
   }
   // The answer was read before it got here: at least three finite frequencies in non-decreasing order.
   const drive = `Frequency response to I = ${r(freq.bias)} · (1 + ${r(freq.depth)} · sin 2πft)` +
@@ -311,12 +314,11 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
     const lo = measured.reduce((best, point) => (point.gain < best.gain ? point : best));
     const lags = extent(measured.map(({ index }) => freq.phase_lag_deg[index])
       .filter((v): v is number => v !== null && v !== undefined));
-    const rates = extent(measured.map(({ index }) => freq.rates[index])
-      .filter((v): v is number => v !== null && v !== undefined));
+    const rates = measured.map(point => point.rate);
     sentence = `${drive}. Gain highest ${r(hi.gain)} Hz per unit at ${r(at(freq.frequencies_hz, hi.index))} Hz, ` +
       `lowest ${r(lo.gain)} at ${r(at(freq.frequencies_hz, lo.index))} Hz` +
       (lags === null ? "" : `. Phase lag relative to the ${frequencyPhaseLabel(freq)} is ${r(lags.min)}° to ${r(lags.max)}°`) +
-      (rates === null ? "" : `. Mean rate ${r(rates.min)} to ${r(rates.max)} Hz`) + ".";
+      `. Mean rate ${r(Math.min(...rates))} to ${r(Math.max(...rates))} Hz.`;
   }
   const cell = (value: number | null | undefined) => (value === null || value === undefined ? "—" : r(value));
   return {

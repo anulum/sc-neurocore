@@ -884,6 +884,18 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   the reason through `StudioJobManager.process_reservation_hold(job_id)`
   without triggering recovery.
 
+- The model browser keeps the chosen family visible when a catalogue query
+  fails and distinguishes an unavailable count from zero matches. Family
+  names such as `constructor` no longer interrupt grouping.
+
+- Closing an analysis session during a state notification now prevents the
+  workbench from queuing a job or requesting another status after closure.
+  A failed request that finishes after closure leaves the last state intact.
+
+- Studio rejects empty bifurcation sweeps and frequency gains without a valid
+  mean firing rate before displaying the analysis. Accessible descriptions
+  report the parameter and rate ranges for accepted measurements.
+
 - Studio now waits for the kernel to confirm that a worker group is gone
   before releasing its slot during recovery. A live replacement could escape
   a process listing. An unreaped zombie now holds the slot until reaped.

@@ -60,10 +60,8 @@
       "todo": "Start each visible analysis operation with its relevant configuration and verify the backend receives the selected parameters."
     },
     "src/analysisJobSession.ts": {
-      "statements": 93.5,
-      "branches": 81.25,
-      "reason": "The default frontend cohort leaves 5 statements and 12 branches unexercised. Unreachable through the module's own structure: the closed check inside apply (every call to apply follows a check of the closed state and the generation with no wait in between) and the timer callback guard (closing and every new start clear the pending timer in the same step that changes that state, and no caller replaces the platform timers). Unreachable through every caller: the session's own poll interval default (the hook and the attached binding both pass an interval). Reachable and not yet tested: a close that lands while the submission or a status read is failing with a real refused response, a receipt whose job is already finished or names no status route, and the message fallback for a thrown value that is not an Error.",
-      "todo": "Hold a real refused response from the service and close the workbench before it is delivered; establish whether the service can answer a submission with a finished job or without a status route; then decide with the lead whether the structural guards stay or go in a reviewed session change."
+      "statements": 100,
+      "branches": 100
     },
     "src/analysisJobValidation.ts": {
       "statements": 100,
@@ -407,9 +405,7 @@
     },
     "src/components/ModelBrowser.tsx": {
       "statements": 100,
-      "branches": 91.72,
-      "reason": "The default frontend cohort leaves 0 statements and 11 branches unexercised. Reachable and not yet tested: colour fallbacks for a behaviour, maturity or pattern without a palette entry (every pattern the live scan finds has one); a model with invalid metadata or without a description; and a family filter the facets no longer list. Unreachable through the render: the scan control's refused click (the button is disabled exactly when a scan cannot start) and the short-label fallback (a label is built for every catalogue model the rows are drawn from).",
-      "todo": "Reach the remaining display fallbacks with real catalogue entries."
+      "branches": 100
     },
     "src/components/ModelCapabilities.tsx": {
       "statements": 100,
@@ -1247,9 +1243,7 @@
     },
     "src/viewDescriptions.ts": {
       "statements": 100,
-      "branches": 98.88,
-      "reason": "The default frontend cohort leaves 2 branches unexercised: the bifurcation span when no swept value is finite (line 195; bifurcation answers come through the analysis job, not the synchronous readers) and the mean-rate clause when no measured point has a rate (line 319; needs a service contract that a measured gain has a rate).",
-      "todo": "Confirm with the backend that a bifurcation sweep always has a finite swept value and that every point with a gain has a rate, then read them in the job and frequency readers and retire both branches."
+      "branches": 100
     },
     "src/viewEmptyState.ts": {
       "statements": 100,
