@@ -10,7 +10,7 @@
     "base_version": "4.3.0",
     "requires_python": ">=3.14",
     "base_wheel": "sc_neurocore-4.3.0-py3-none-any.whl",
-    "base_sha256": "c6fdd1f6ef365c08a8e5120adb9bf55b26ed6adcae81973efba6da39bd39f154",
+    "base_sha256": "53717a943374022bcc0fd04990ebc742a616b975d32107ea02420beafc7ba98a",
     "base_modules": {
       "sc_neurocore": {
         "member": "sc_neurocore/__init__.py",
@@ -42,7 +42,7 @@
       },
       "sc_neurocore.spike_codec.spike_events": {
         "member": "sc_neurocore/spike_codec/spike_events.py",
-        "sha256": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98"
+        "sha256": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101"
       },
       "sc_neurocore.spike_codec.streaming_codec": {
         "member": "sc_neurocore/spike_codec/streaming_codec.py",
@@ -54,21 +54,21 @@
       },
       "sc_neurocore.spike_codec.waveform_stream": {
         "member": "sc_neurocore/spike_codec/waveform_stream.py",
-        "sha256": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3"
+        "sha256": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d"
       }
     },
     "engine": {
       "version": "4.3.0",
       "requires_python": ">=3.14",
       "wheel": "sc_neurocore_engine-4.3.0-cp314-cp314-win_amd64.whl",
-      "sha256": "6d7d8fd3fb2587c81f61cfd301dc39dd8c4e9bec75231bcd48179548ff2d0d86",
+      "sha256": "10a2bbbf59ff372228730b6e8cd9621e7488fb59e97e48861de59ab7e151700d",
       "facade": {
         "member": "sc_neurocore_engine/__init__.py",
         "sha256": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
       },
       "binding": {
         "member": "sc_neurocore_engine/sc_neurocore_engine.cp314-win_amd64.pyd",
-        "sha256": "9dc8e4c7956cf5f51bd5be52a667ac88ec8785b68c3dce6be51d755e3c59ee95"
+        "sha256": "0a1c71c4b5945e086c2b53259d785c0e011b841a08344fc0e9b01ddb3036c103"
       }
     }
   },
@@ -90,22 +90,22 @@
       "packet_sha256": "e537d0942af3e77db7e785c5e1542e070aa34b9855b035cd45b40fdd117b4e84",
       "roundtrip_ns": {
         "python": [
-          357200,
-          334100,
-          324000,
-          329500,
-          322300,
-          336600,
-          321300
+          343300,
+          327300,
+          324500,
+          331900,
+          354600,
+          379900,
+          379000
         ],
         "rust": [
-          103000,
-          92300,
-          100100,
-          92800,
-          98100,
-          90300,
-          98100
+          100000,
+          90400,
+          100400,
+          92200,
+          109700,
+          101300,
+          121300
         ]
       }
     },
@@ -126,22 +126,22 @@
       "packet_sha256": "5668d67cba41415e14eff4beee65ecfb56702529fd863aa46e276ba1e74f42dd",
       "roundtrip_ns": {
         "python": [
-          295600,
-          290600,
-          285700,
-          287600,
-          283400,
-          285300,
-          293900
+          302000,
+          289900,
+          286100,
+          284800,
+          313100,
+          287500,
+          283700
         ],
         "rust": [
-          83200,
-          65800,
-          69700,
-          64800,
-          68100,
-          64000,
-          69100
+          72500,
+          66100,
+          69500,
+          65100,
+          70100,
+          64400,
+          68300
         ]
       }
     },
@@ -162,22 +162,22 @@
       "packet_sha256": "e537d0942af3e77db7e785c5e1542e070aa34b9855b035cd45b40fdd117b4e84",
       "roundtrip_ns": {
         "python": [
-          326200,
-          333700,
-          323000,
-          324600,
-          322300,
-          323300,
-          329800
+          325500,
+          319400,
+          317000,
+          320600,
+          341900,
+          351100,
+          324900
         ],
         "rust": [
-          97400,
-          89600,
-          96900,
+          96800,
+          88800,
+          96100,
           89400,
-          98800,
-          88500,
-          97100
+          97700,
+          88800,
+          101300
         ]
       }
     },
@@ -198,22 +198,22 @@
       "packet_sha256": "015453831ee588fc167c59b4e41a9f38a705c1203686f11cda93e7663db48d19",
       "roundtrip_ns": {
         "python": [
-          637800,
-          649900,
-          646400,
-          628500,
-          626000,
-          626000,
-          622400
+          726700,
+          732500,
+          630800,
+          640600,
+          619100,
+          645500,
+          622000
         ],
         "rust": [
-          140300,
-          128500,
-          140700,
-          128900,
-          148300,
-          129200,
-          137900
+          156200,
+          130300,
+          150600,
+          166800,
+          138600,
+          127900,
+          139600
         ]
       }
     },
@@ -234,22 +234,22 @@
       "packet_sha256": "1d02c03c8a7d8de7a38d1fd1764da0077dfd1a05c812f458777d139289f6fe3c",
       "roundtrip_ns": {
         "python": [
-          375600,
-          372900,
-          380200,
-          372700,
-          369400,
-          368500,
-          367600
+          378000,
+          379200,
+          368200,
+          491900,
+          436600,
+          419500,
+          369500
         ],
         "rust": [
-          100000,
-          90900,
-          99500,
-          91500,
-          98600,
-          90700,
-          109000
+          103800,
+          93500,
+          124900,
+          107600,
+          129700,
+          104800,
+          104800
         ]
       }
     },
@@ -270,22 +270,22 @@
       "packet_sha256": "3b05b4ead668f5e3b99ae31042215ba69047e3f894359a0a8ffdebdaa921a58d",
       "roundtrip_ns": {
         "python": [
-          323400,
-          317000,
-          325900,
-          317200,
-          318500,
-          317400,
-          314500
+          325300,
+          318000,
+          357200,
+          322000,
+          318300,
+          316600,
+          315200
         ],
         "rust": [
-          71300,
+          71600,
+          66200,
+          82200,
+          66700,
+          71100,
           65900,
-          70800,
-          64900,
-          70800,
-          65500,
-          69200
+          69900
         ]
       }
     },
@@ -306,22 +306,22 @@
       "packet_sha256": "1d02c03c8a7d8de7a38d1fd1764da0077dfd1a05c812f458777d139289f6fe3c",
       "roundtrip_ns": {
         "python": [
-          374300,
-          370900,
-          377700,
-          369900,
-          404400,
-          376700,
-          381300
+          373900,
+          368000,
+          501100,
+          405500,
+          382400,
+          447900,
+          530700
         ],
         "rust": [
           99800,
-          90600,
-          99100,
-          91200,
-          106200,
-          92300,
-          99900
+          91100,
+          112100,
+          94500,
+          109100,
+          100500,
+          122400
         ]
       }
     },
@@ -342,22 +342,22 @@
       "packet_sha256": "4af57bf513a8114530a7956d75b81c988536bda6a7d9fa1746e9657cb4acf6db",
       "roundtrip_ns": {
         "python": [
-          592800,
-          577900,
-          576900,
-          576500,
-          575400,
-          588000,
-          575800
+          595500,
+          571700,
+          596600,
+          569400,
+          567900,
+          575600,
+          566600
         ],
         "rust": [
-          131700,
-          120800,
-          141700,
-          124600,
-          129700,
-          120900,
-          130100
+          134400,
+          123300,
+          132800,
+          123200,
+          131500,
+          144900,
+          131500
         ]
       }
     },
@@ -378,22 +378,22 @@
       "packet_sha256": "e9f882b6fb6589d4a289271b7ed67512c49a2bcbc3b7b61e699f145aa2c324af",
       "roundtrip_ns": {
         "python": [
-          9961400,
-          10193200,
-          10157400,
-          10135800,
-          10246600,
-          12288000,
-          11734800
+          10487600,
+          10408100,
+          10394600,
+          11633200,
+          10215800,
+          10346900,
+          10249800
         ],
         "rust": [
-          211600,
-          162200,
-          232100,
-          163400,
-          200600,
-          158600,
-          245400
+          291800,
+          176200,
+          345700,
+          255500,
+          194600,
+          158900,
+          202500
         ]
       }
     },
@@ -414,22 +414,22 @@
       "packet_sha256": "59b5581aedbab85c71bc3b4e5fe4c43f5a2a2746e55f4e934178a7f53ed71c76",
       "roundtrip_ns": {
         "python": [
-          2911200,
-          3151700,
-          2791200,
-          2795300,
-          3016000,
-          2822100,
-          2820900
+          2824400,
+          3172900,
+          2828200,
+          2853000,
+          3324500,
+          2824600,
+          2795700
         ],
         "rust": [
-          242500,
-          241500,
-          233700,
-          208900,
-          338600,
-          211400,
-          228200
+          245100,
+          208100,
+          238300,
+          207600,
+          242700,
+          204700,
+          307600
         ]
       }
     },
@@ -450,22 +450,22 @@
       "packet_sha256": "3d6f43aff5ce896170b5191617e0f6209c23e982e18aa688d739e066cb726a6a",
       "roundtrip_ns": {
         "python": [
-          14490200,
-          16571400,
-          14555300,
-          14521800,
-          14704300,
-          15457500,
-          15815100
+          15080600,
+          15128200,
+          18457600,
+          14882600,
+          15321300,
+          15163200,
+          14960800
         ],
         "rust": [
-          208300,
-          170100,
-          216900,
-          171200,
-          222300,
-          173000,
-          201800
+          228700,
+          193900,
+          233500,
+          172200,
+          229100,
+          169500,
+          227400
         ]
       }
     },
@@ -486,22 +486,22 @@
       "packet_sha256": "02f300872a3a6ec30c26e0c8547a800ba5aaab86dff010c00487594ac060e59c",
       "roundtrip_ns": {
         "python": [
-          3843500,
-          4131600,
-          4102400,
-          4179100,
-          4345200,
-          4033200,
-          4243500
+          3972100,
+          4264100,
+          4021700,
+          4325300,
+          3909900,
+          4347900,
+          4122600
         ],
         "rust": [
-          223500,
-          309700,
-          262400,
-          203700,
-          243400,
-          206300,
-          241500
+          255500,
+          275400,
+          260200,
+          237600,
+          242100,
+          212500,
+          246000
         ]
       }
     },
@@ -522,22 +522,22 @@
       "packet_sha256": "f8ebef4aa0d2d0a793b8b8926eef64e0b4afa4a87b954f3f92e48d8fcf36633a",
       "roundtrip_ns": {
         "python": [
-          6190300,
-          6105200,
-          6071200,
-          6183200,
-          6047500,
-          6326700,
-          6044300
+          6087800,
+          6378200,
+          6169100,
+          6149500,
+          6435000,
+          6510100,
+          6337900
         ],
         "rust": [
-          279200,
-          290900,
-          282800,
-          286300,
-          294900,
-          274700,
-          296600
+          311000,
+          298000,
+          303300,
+          262000,
+          317100,
+          266900,
+          367700
         ]
       }
     },
@@ -558,22 +558,22 @@
       "packet_sha256": "b8f64bce2e8167931a90ca69d40fc8e511b14acdf24b8b13be327f80a8f0a388",
       "roundtrip_ns": {
         "python": [
-          1892100,
-          1879200,
-          1963300,
-          1849200,
-          1878200,
-          1888900,
-          1834800
+          1868700,
+          1998400,
+          2206800,
+          1930400,
+          1908900,
+          1930300,
+          2187500
         ],
         "rust": [
-          251000,
-          235000,
-          296700,
-          238600,
-          260000,
-          233800,
-          254000
+          251400,
+          232500,
+          279400,
+          234300,
+          248000,
+          232100,
+          313700
         ]
       }
     },
@@ -594,22 +594,22 @@
       "packet_sha256": "a2d301cce56ff1dd4595b2a7d0045f3e8e5366c2f4301c60ac6116bcefa0179f",
       "roundtrip_ns": {
         "python": [
-          57347700,
-          57088800,
-          61276300,
-          57091100,
-          57010700,
-          57428700,
-          57281500
+          69611300,
+          58087900,
+          58569200,
+          85942300,
+          73474300,
+          58203000,
+          57553100
         ],
         "rust": [
-          45176800,
-          45149000,
-          46925200,
-          45343500,
-          45235500,
-          46892600,
-          45006200
+          48499800,
+          48069300,
+          48258200,
+          47478900,
+          47160600,
+          45959900,
+          47317400
         ]
       }
     },
@@ -630,22 +630,22 @@
       "packet_sha256": "eb619e4b325b15b31e954ab3803273429e187b5240f1451a54c567c83729fd37",
       "roundtrip_ns": {
         "python": [
-          14865800,
-          14976000,
-          14983800,
-          14927500,
-          14814000,
-          14836700,
-          14948500
+          14952600,
+          15182900,
+          15139900,
+          15179100,
+          15212800,
+          15098900,
+          15204100
         ],
         "rust": [
-          11887900,
-          11742800,
-          11597600,
-          11675000,
-          11654700,
-          11476400,
-          11780900
+          12241600,
+          11919400,
+          12002000,
+          11796600,
+          12389100,
+          11822500,
+          11976500
         ]
       }
     },
@@ -666,22 +666,22 @@
       "packet_sha256": "6605f051f976bc7ca92863ed90b0d421a522dc267365e89e32c28cac4998afd0",
       "roundtrip_ns": {
         "python": [
-          3120400,
-          1710500,
-          1685000,
-          1687100,
-          1682200,
-          1685800,
-          1690300
+          1913800,
+          1732200,
+          1810700,
+          1973700,
+          1727500,
+          1733900,
+          1693400
         ],
         "rust": [
-          101900,
-          83300,
-          87600,
-          80500,
-          88000,
-          81000,
-          87300
+          106800,
+          82800,
+          172200,
+          149800,
+          97700,
+          80300,
+          89300
         ]
       }
     },
@@ -702,22 +702,22 @@
       "packet_sha256": "5bdf4fbdd4c84fe1c5f3889aed59cb2d4c20759aea95618988117433d16e443b",
       "roundtrip_ns": {
         "python": [
-          1350000,
-          1345100,
-          1335900,
-          1348600,
-          1315100,
-          1341000,
-          1339700
+          1350400,
+          1354500,
+          1313600,
+          1371700,
+          1480600,
+          1352600,
+          1336700
         ],
         "rust": [
-          286100,
-          276700,
-          286000,
-          276300,
-          283400,
-          285000,
-          284800
+          283100,
+          271100,
+          280100,
+          281900,
+          296300,
+          274000,
+          279300
         ]
       }
     },
@@ -738,22 +738,22 @@
       "packet_sha256": "f1a7f91fa308f5e73fa640b5342cfec2520e61bd19b6de8aac24646e1c8125cf",
       "roundtrip_ns": {
         "python": [
-          486400,
-          478100,
-          600300,
-          479600,
-          472800,
-          483200,
-          472100
+          481100,
+          845800,
+          663500,
+          492500,
+          484800,
+          545400,
+          535900
         ],
         "rust": [
-          75200,
-          67900,
-          80100,
-          69800,
+          74400,
+          67000,
+          84400,
           71600,
-          66100,
-          71300
+          84600,
+          68400,
+          86500
         ]
       }
     },
@@ -774,22 +774,22 @@
       "packet_sha256": "607468413ccdd41372becbecccb1c39cf96ea3a46620d53ae6b3c722e8a159fb",
       "roundtrip_ns": {
         "python": [
-          479600,
-          473500,
-          471800,
-          481700,
-          473200,
-          471700,
-          467000
+          476300,
+          471200,
+          470100,
+          479200,
+          466600,
+          465500,
+          464100
         ],
         "rust": [
-          75200,
-          68600,
-          72300,
-          69400,
-          72400,
-          66600,
-          71100
+          73300,
+          66800,
+          70900,
+          67800,
+          70800,
+          65900,
+          70400
         ]
       }
     },
@@ -810,22 +810,22 @@
       "packet_sha256": "ad8eaea3149d739f68a0643e123256a56bd1bdd143c30e8349843adf260b80b0",
       "roundtrip_ns": {
         "python": [
-          21076900,
-          20891300,
-          20730900,
-          20764900,
-          20746100,
-          20762700,
-          20700700
+          21039800,
+          21224900,
+          21224200,
+          21264800,
+          21247500,
+          21492300,
+          21522200
         ],
         "rust": [
-          1006400,
-          931300,
-          978500,
-          933400,
-          982100,
-          1003200,
-          971600
+          1050300,
+          941100,
+          1068800,
+          1001900,
+          1038800,
+          1005500,
+          1065200
         ]
       }
     },
@@ -846,22 +846,22 @@
       "packet_sha256": "e0ba1c6c2bb1a9b7658c6f0a72f9a7ac28a224f38bb9925706e1a3e48a36f671",
       "roundtrip_ns": {
         "python": [
-          21120400,
-          20789800,
-          20820200,
-          20979100,
-          20859300,
-          20793600,
-          21084000
+          21063500,
+          21779600,
+          21530900,
+          21133300,
+          21334700,
+          21457900,
+          21345100
         ],
         "rust": [
-          1338300,
-          1257200,
-          1327300,
-          1285900,
-          1328200,
-          1231200,
-          1353500
+          1313200,
+          1246600,
+          1325500,
+          1230200,
+          1377300,
+          1318100,
+          1309100
         ]
       }
     },
@@ -882,22 +882,22 @@
       "packet_sha256": "4c13c69d0e46fb724ed662445858d28f62af8f3ce7b09f336c93ef41bef86557",
       "roundtrip_ns": {
         "python": [
-          94461300,
-          95074200,
-          93916900,
-          93119800,
-          93355200,
-          94567900,
-          96787100
+          95069100,
+          95984000,
+          95507000,
+          95343400,
+          95014700,
+          96542800,
+          104260200
         ],
         "rust": [
-          3119000,
-          3041200,
-          3015400,
-          2948900,
-          3022100,
-          3026900,
-          3006600
+          3021400,
+          3156800,
+          2901700,
+          2843500,
+          3033700,
+          2872400,
+          3000700
         ]
       }
     },
@@ -918,22 +918,22 @@
       "packet_sha256": "30fb5013a4eb5b1fdf1b50227824c2d742852f27e17654a93b14a9c7073be148",
       "roundtrip_ns": {
         "python": [
-          2104788200,
-          2082427200,
-          2094197500,
-          2090165400,
-          2078236200,
-          2060937900,
-          2066710900
+          2130503600,
+          2161735300,
+          2103337900,
+          2103358000,
+          2083469900,
+          2088779600,
+          2084521500
         ],
         "rust": [
-          11044500,
-          11352800,
-          12182700,
-          12148400,
-          10897900,
-          11344300,
-          10968700
+          13198700,
+          14240400,
+          11081500,
+          11109100,
+          11014500,
+          10685100,
+          10725300
         ]
       }
     },
@@ -954,22 +954,22 @@
       "packet_sha256": "460975f01b2a462e244d128ff66ef0aff41f34a6671029a6983c8f67a83a9e9b",
       "roundtrip_ns": {
         "python": [
-          173572000,
-          168338000,
-          174459800,
-          171307000,
-          170380500,
-          173274900,
-          173516700
+          148692600,
+          139724600,
+          139057500,
+          137110600,
+          136649000,
+          139907000,
+          137278000
         ],
         "rust": [
-          20979600,
-          20748300,
-          22444800,
-          21717600,
-          22566600,
-          22079100,
-          24527700
+          19750700,
+          20287300,
+          21476500,
+          23235000,
+          21189800,
+          20792600,
+          21664400
         ]
       }
     },
@@ -990,22 +990,22 @@
       "packet_sha256": "c9a7628600f24d2a791c8bb6c3e1f87da4ded110fe111f5b3cb91b6eb706d66a",
       "roundtrip_ns": {
         "python": [
-          3518622500,
-          3514037700,
-          3535777600,
-          3511118800,
-          3574440900,
-          3515599300,
-          3521555000
+          3371671900,
+          3361637200,
+          3363097300,
+          3371408000,
+          3494006900,
+          3411052600,
+          3352802700
         ],
         "rust": [
-          39758300,
-          38409700,
-          38966800,
-          38363200,
-          39223700,
-          37956600,
-          38666100
+          37693000,
+          36986500,
+          37629100,
+          37313900,
+          38009600,
+          37453800,
+          36780300
         ]
       }
     },
@@ -1026,22 +1026,22 @@
       "packet_sha256": "93fd5b96f9e56526181ef2313d943122e823e1b7f5c3744eb9c8dfdf78f408ab",
       "roundtrip_ns": {
         "python": [
-          186348800,
-          188519400,
-          187781400,
-          188078400,
-          186858800,
-          186550100,
-          188793800
+          183186100,
+          181606900,
+          181797600,
+          187775600,
+          183706000,
+          225697800,
+          189947900
         ],
         "rust": [
-          2678300,
-          2619200,
-          2677500,
-          2756800,
-          2663100,
-          2605900,
-          2743100
+          2580000,
+          2539000,
+          2744900,
+          2551900,
+          2665200,
+          2622800,
+          2665500
         ]
       }
     },
@@ -1062,27 +1062,27 @@
       "packet_sha256": "61b77f6e052a72785e58c1d1397340ca5ca32e0db9e4b4d850199d06779da5f7",
       "roundtrip_ns": {
         "python": [
-          209282900,
-          190294700,
-          190020500,
-          193392100,
-          188601100,
-          191749500,
-          189760100
+          272789800,
+          194441800,
+          208464800,
+          193982200,
+          191601400,
+          194043900,
+          194403800
         ],
         "rust": [
-          2798600,
-          2693900,
-          2940700,
-          2937900,
-          2797000,
-          2793300,
-          2790700
+          2790900,
+          2681100,
+          2792100,
+          3080900,
+          2860600,
+          3027200,
+          2783800
         ]
       }
     }
   ],
-  "recorded_at_utc": "2026-12-19T18:38:10.824148+00:00",
+  "recorded_at_utc": "2026-12-20T07:53:13.756775+00:00",
   "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
   "logical_cpus": 12,
   "cpu_affinity": null,
@@ -1098,13 +1098,13 @@
   "zstandard": null,
   "pywavelets": null,
   "source_hashes": {
-    "bridge/pyproject.toml": "898f4c3ab709a176eea203955ec3e70c21987208381c99380d4d0e06e80ea86d",
-    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "Cargo.lock": "e2711b5761f8cc481435a9ae4c600418853b1e34f5dd6a13418c507ba4ff8d4f",
     "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
+    "bridge/pyproject.toml": "898f4c3ab709a176eea203955ec3e70c21987208381c99380d4d0e06e80ea86d",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/Cargo.toml": "ec16a63d77011d2e1538e0e155cb3139a50e89517e6fbbd7016bfcb9aa75d24d",
-    "engine/src/address_events/bindings.rs": "cf3be9589de974893d0d4768396324fce153518c8b3360d796381e5f34712e3f",
     "engine/src/address_events.rs": "1b9f27e8c643d3bf911bf40a67460c9f7421ab4433ed56121b3572240eb7fc95",
+    "engine/src/address_events/bindings.rs": "cf3be9589de974893d0d4768396324fce153518c8b3360d796381e5f34712e3f",
     "engine/src/analysis/waveform.rs": "67c740e38cca69a2f22ee69133905f0e38107ad90ca904136a54266e0d829fc0",
     "engine/src/bindings/delta.rs": "7f91a953728c110b3d2d3d800c8611d41fafb2a30c318be8682f2506dda54eab",
     "engine/src/bindings/isi.rs": "4fe2705cdf8e8e04d75bee0b1a68bfd1e6a853ae56dad225013357d07b0632ab",
@@ -1114,9 +1114,9 @@
     "engine/src/bindings/waveform_container.rs": "6012a72bef066fe0fb06f13ab5849308e097c13b77d0a41bcdb00dc088a489e5",
     "engine/src/bindings/waveform_stream.rs": "c09b1e61903fc36e807d17c92ba0106dcfe21190bb123f5d9ef7e8ed330c919f",
     "engine/src/codecs/delta.rs": "2b5b59d6fdc7850d516fed61764da5322a1c6a3cbb91663cffa9d4876987a48b",
+    "engine/src/codecs/isi.rs": "c75fcc320ce7e64ef9381320fe8ac0022d6daa91137ec8e6e8fd1c9215f128f8",
     "engine/src/codecs/isi/framing.rs": "de9e8fd70ae92685f2a2686ee1fdd45a4ccf53a2a6b9b8a0f4ee8e95b0a72e4f",
     "engine/src/codecs/isi/huffman.rs": "7a557f9dc5593629c21e747a6c094eef1bb8108e344c0813617d76065b2562b3",
-    "engine/src/codecs/isi.rs": "c75fcc320ce7e64ef9381320fe8ac0022d6daa91137ec8e6e8fd1c9215f128f8",
     "engine/src/codecs/mod.rs": "5598ca16105888646b4d87bec727053fccc14f51ed536da0ce91226e3d3723bc",
     "engine/src/codecs/waveform_container/background.rs": "6d606ce17f5a4467b04ccae6ac67441e96d24f979d0a875bf642578ad9265e49",
     "engine/src/codecs/waveform_container/compression.rs": "e2edc5c6577330ef94472a5e668a1e4719d6442e859c56dacfdfff5aa196fec1",
@@ -1124,15 +1124,15 @@
     "engine/src/codecs/waveform_container/snippets.rs": "b2058b799c8f7efb494ffe0d847a9f5753d1b842004051beca9199ba7288e44a",
     "engine/src/codecs/waveform_container/wavelet.rs": "315c82803df22ea5c48694b15277367f0156d656774100c3e3003721febe2dae",
     "engine/src/codecs/waveform_container/wire.rs": "05986441f288da9ad28b0b85da9b1d170f24af8f2d243ffc91e18563eb2247d1",
+    "engine/src/predictive_coding.rs": "a7ea4dd3184dd239098e0a002812c55b54fc8bd85e9c511390e76ce30baa84d9",
     "engine/src/predictive_coding/context.rs": "2e9b5d60790b5a3e1291e6c0fd80452aa502d0eca6101319ae8755b58a4abca1",
     "engine/src/predictive_coding/world_model.rs": "2b3d2a255fc521c33978bb6d7aeb830c0eb9f6faca57a026624db20c71a05cc4",
-    "engine/src/predictive_coding.rs": "a7ea4dd3184dd239098e0a002812c55b54fc8bd85e9c511390e76ce30baa84d9",
+    "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
     "engine/src/raster_stream/bindings.rs": "d44b0b017b46930f73b5f42c84d606b36a76197895e9afa252b1b1565ddeb1f9",
     "engine/src/raster_stream/frame.rs": "1f8a502b8c7eeec821d82fb4f9664d871bdcfd76b3041a2d382b8d393e91d842",
-    "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
-    "engine/src/spike_events.rs": "cc2987dd6d84c1277f68c5dadf5abb56c01285cd943d44073204ee524d7a2891",
+    "engine/src/spike_events.rs": "1ff064546556c2abc35946a90fd0e9414b9d1cff5cec14992165221457bd036e",
     "engine/src/waveform_codec.rs": "5f2e9da2fc4c17c2bf7ba45fadc50742c3ef831fbd46c1ce4ccb1bac4f9257d0",
-    "engine/src/waveform_stream.rs": "51180d3ad77eec13f879a63454ca309afa30e9336522034fff011f4d342c84f0",
+    "engine/src/waveform_stream.rs": "3301cf8d9a600471226f2b85c58142855cb2049619ec0dcd92ba5968c1c32622",
     "engine/src/waveform_stream_gpu.rs": "49f1bc2f0a83ec5f48215d051dc64f8b5a6b26bc16a81f21b8bf198dbbe7444d",
     "pyproject.toml": "fbd92a17ebe4590b54daba1a1ebab4af28438f79ea5fa0342755bd351e3d4aed",
     "src/sc_neurocore/spike_codec/__init__.py": "89f2003dbad556a0eec73a6dab0181b7408d42add72c94f643a9d01fda3f1adb",
@@ -1152,11 +1152,11 @@
     "src/sc_neurocore/spike_codec/predictive_codec.py": "a53568851c9b7b36c94429661f2d3ab0dd3f85f680f6f206ebbce76b33242d95",
     "src/sc_neurocore/spike_codec/raster_frame.py": "3dfdfc69692eea6c7859909266df7a8e3d8a4b718fa991c85b7419ee1b3905f0",
     "src/sc_neurocore/spike_codec/registry.py": "84aab7e28bc8eed2496ede664a05c218f9a0695231419ea14305a17854472a8c",
-    "src/sc_neurocore/spike_codec/spike_events.py": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98",
+    "src/sc_neurocore/spike_codec/spike_events.py": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101",
     "src/sc_neurocore/spike_codec/streaming_codec.py": "63a90368f3d5af907f2074df98f6b9512b9d4d6c86cefc0e36708f1b0bb1048d",
     "src/sc_neurocore/spike_codec/waveform_codec.py": "b560d1e87b4d3ac1b7624379db67ca590d82269150b6d2fafc538153d36af99c",
     "src/sc_neurocore/spike_codec/waveform_compression.py": "82f1294730c492f2db67fd40b355c3ea085e445a37f4890777ba7d7444563e7c",
-    "src/sc_neurocore/spike_codec/waveform_stream.py": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3",
+    "src/sc_neurocore/spike_codec/waveform_stream.py": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d",
     "src/sc_neurocore/spike_codec/wire_fields.py": "996716429d3adb9f238c455b15df41e3e9551fb8c3149c9adda06468e6317d49",
     "tools/installed_codec_acceptance.py": "1b86f9c2bb26161833e0d9e3a8d964ecbf62ea2d9ba2c47b11257e098147450a",
     "tools/installed_codec_cases.py": "7d960ba25ea76a74841b29ec0b9230d93395aae832c9e94db396a03b68db4588"
@@ -1170,6 +1170,30 @@
     "logical_processors": 12,
     "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
     "processor_affinity_mask": 16,
-    "peak_rss_collected": false
+    "peak_rss_collected": false,
+    "observation": {
+      "sampling": "Before and after the run. Up to twelve active processes by CPU seconds over a window of at least two seconds. No continuous isolation.",
+      "before": {
+        "utc": "2026-12-20T07:52:13.3025694Z",
+        "system_load_percent": 7,
+        "power_plan": "Razer Cortex Power Plan",
+        "sampled_process_cpu_seconds_by_group": {
+          "browser": 1.34375,
+          "system services": 0.765625,
+          "shell and network": 0.15625,
+          "device services": 0.03125
+        }
+      },
+      "after": {
+        "utc": "2026-12-20T07:53:17.2195683Z",
+        "system_load_percent": 5,
+        "power_plan": "Razer Cortex Power Plan",
+        "sampled_process_cpu_seconds_by_group": {
+          "browser": 0.859375,
+          "system services": 0.4375,
+          "shell and network": 0.125
+        }
+      }
+    }
   }
 }

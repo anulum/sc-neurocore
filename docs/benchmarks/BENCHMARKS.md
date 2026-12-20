@@ -874,7 +874,9 @@ all 2,264 SHD recordings with the same installed Python and Rust wheels.
 The launcher assigned one logical processor per worker. Numerical
 libraries and Rayon each used one thread. Workers could share physical
 resources and finished at different times. Compare backends within a row.
-The earlier Linux run used a different load profile.
+The earlier Linux run used a different load profile. System load was 2%
+before the workers started and 3% after they exited. These samples do
+not measure peak utilization during the run.
 
 Times are medians of the summed resident calls across the entire input.
 Round trips were timed separately. Speedups use the median of paired
@@ -886,18 +888,18 @@ backend on each representative input. Windows peak RSS was unavailable.
 
 | Input | Entropy | Precision | Logical CPU | Python encode / decode / round trip (ms) | Rust encode / decode / round trip (ms) | Paired speedup |
 |---|---|---:|---:|---:|---:|---:|
-| SHD | auto | 1 | 0 | 19627.631 / 20018.334 / 39616.330 | 1479.910 / 212.568 / 1597.622 | 24.75× |
-| SHD | auto | 5 | 2 | 16597.310 / 19590.335 / 36122.133 | 1490.582 / 169.188 / 1565.638 | 23.08× |
-| SHD | huffman | 1 | 4 | 16772.953 / 37063.607 / 53812.451 | 2708.642 / 2734.727 / 5333.147 | 10.08× |
-| SHD | huffman | 5 | 6 | 13625.013 / 27337.920 / 41066.424 | 2641.447 / 1756.469 / 4317.298 | 9.49× |
-| SHD | varint | 1 | 8 | 19292.108 / 19887.500 / 39140.839 | 1482.280 / 211.907 / 1594.266 | 24.55× |
-| SHD | varint | 5 | 10 | 16556.202 / 19052.394 / 35508.363 | 1486.351 / 172.546 / 1562.163 | 22.73× |
-| Synthetic | auto | 1 | 0 | 13.655 / 34.247 / 47.964 | 2.576 / 2.611 / 5.020 | 9.56× |
-| Synthetic | auto | 5 | 2 | 8.398 / 14.101 / 22.414 | 1.794 / 0.824 / 2.482 | 9.07× |
-| Synthetic | huffman | 1 | 4 | 15.234 / 43.639 / 58.835 | 2.962 / 3.610 / 6.537 | 9.06× |
-| Synthetic | huffman | 5 | 6 | 8.073 / 19.558 / 27.663 | 2.124 / 1.553 / 3.535 | 7.84× |
-| Synthetic | varint | 1 | 8 | 16.755 / 19.903 / 36.685 | 0.986 / 0.201 / 1.111 | 32.96× |
-| Synthetic | varint | 5 | 10 | 10.952 / 12.902 / 23.804 | 1.017 / 0.118 / 1.082 | 22.32× |
+| SHD | auto | 1 | 0 | 20033.362 / 20970.709 / 40957.230 | 1365.977 / 219.692 / 1497.096 | 27.43× |
+| SHD | auto | 5 | 2 | 17134.311 / 19858.507 / 37093.455 | 1381.019 / 175.709 / 1446.536 | 25.60× |
+| SHD | huffman | 1 | 4 | 16867.477 / 37362.988 / 54157.650 | 2509.638 / 2860.950 / 5278.024 | 10.28× |
+| SHD | huffman | 5 | 6 | 13904.105 / 27769.822 / 41637.433 | 2471.756 / 1866.701 / 4252.475 | 9.76× |
+| SHD | varint | 1 | 8 | 19900.821 / 20497.841 / 40325.462 | 1340.886 / 213.676 / 1455.854 | 27.60× |
+| SHD | varint | 5 | 10 | 17150.132 / 19495.738 / 36793.666 | 1353.971 / 173.108 / 1430.593 | 25.78× |
+| Synthetic | auto | 1 | 0 | 14.605 / 35.866 / 50.570 | 2.456 / 2.686 / 5.118 | 9.81× |
+| Synthetic | auto | 5 | 2 | 8.470 / 14.184 / 22.649 | 1.700 / 0.852 / 2.454 | 9.28× |
+| Synthetic | huffman | 1 | 4 | 15.234 / 43.924 / 59.389 | 2.794 / 3.680 / 6.449 | 9.34× |
+| Synthetic | huffman | 5 | 6 | 8.404 / 19.933 / 28.114 | 2.000 / 1.596 / 3.529 | 8.02× |
+| Synthetic | varint | 1 | 8 | 16.910 / 19.943 / 36.579 | 0.927 / 0.223 / 1.058 | 34.85× |
+| Synthetic | varint | 5 | 10 | 10.897 / 12.957 / 23.964 | 0.950 / 0.129 / 1.015 | 23.77× |
 
 All 13,584 recorded and 24 synthetic cases matched across both backends
 for packet bytes and cross-decoding. Direct grouping of the original SHD
@@ -1130,15 +1132,20 @@ record also includes its Windows packet parity evidence.
 
 ## Linux codec measurement conditions
 
-On 19 December 2026 an Intel Core i5-11600K workstation ran Linux
+On 20 December 2026 an Intel Core i5-11600K workstation ran Linux
 7.0.0-44-generic with CPython 3.14.11, NumPy 2.5.4 and SciPy 1.18.1.
 The Python and Rust columns use the same installed entry points with
 the selected backend. Each numerical library and Rayon used one thread.
-The processes used logical CPU 4 except for the cold file workflows
-on CPU 2. Another set of file trials ran on CPU 4 during part of that run.
-The host was shared. Compare medians within a row. The MSI tables below
-use different hardware and cannot establish a change in performance
-between releases.
+The installed API, command, event and container runs used logical CPU 4.
+The file workflows used CPU 2 and the GPU streaming test used CPU 5.
+These runs overlapped on a busy 12-thread host with the powersave governor.
+The one-minute load average was 55.22 before the CLI run and 47.26
+after it. Each record includes load and process samples at the run
+boundaries. Scheduling delays contribute to elapsed times. Use these
+results for comparisons within a row. They cannot establish a speed
+change between releases or predict latency on an idle host.
+
+The address-event and UDP measurements below remain from 19 December.
 
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md#recording-codec-command-line)
 cover installation, input files and the individual benchmark scripts.
@@ -1156,26 +1163,26 @@ and EEG full. Reconstruction quality agreed in all three cases.
 
 | Profile, input and mode | Python ms | Rust ms |
 |---|---:|---:|
-| Base, challenge recording, spike | 32.54287 | 1.20959 |
-| Base, challenge recording, waveform | 33.05853 | 1.52129 |
-| Base, challenge recording, full | 115.81695 | 2.67465 |
-| Base, challenge recording, lossless | 2307.76393 | 13.20751 |
-| Base, challenge recording, lossless_rice | 163.14144 | 16.19454 |
-| Base, simultaneous EEG, spike | 140.80889 | 6.74807 |
-| Base, simultaneous EEG, waveform | 160.06651 | 8.03594 |
-| Base, simultaneous EEG, full | 232.12361 | 44.83134 |
-| Base, simultaneous EEG, lossless | 16751.92211 | 83.15426 |
-| Base, simultaneous EEG, lossless_rice | 536.19289 | 103.87936 |
-| Extras, challenge recording, spike | 29.70276 | 1.13067 |
-| Extras, challenge recording, waveform | 29.42231 | 1.32448 |
-| Extras, challenge recording, full | 93.18192 | 3.95417 |
-| Extras, challenge recording, lossless | 2249.95708 | 11.99295 |
-| Extras, challenge recording, lossless_rice | 211.30324 | 16.48678 |
-| Extras, simultaneous EEG, spike | 141.54094 | 6.40792 |
-| Extras, simultaneous EEG, waveform | 147.41369 | 8.79375 |
-| Extras, simultaneous EEG, full | 237.81728 | 32.35830 |
-| Extras, simultaneous EEG, lossless | 13996.01617 | 86.12102 |
-| Extras, simultaneous EEG, lossless_rice | 914.72292 | 201.40615 |
+| Base, challenge recording, spike | 87.50171 | 2.62051 |
+| Base, challenge recording, waveform | 38.33417 | 1.89979 |
+| Base, challenge recording, full | 279.94331 | 2.92897 |
+| Base, challenge recording, lossless | 5478.13548 | 20.65423 |
+| Base, challenge recording, lossless_rice | 857.70392 | 23.09921 |
+| Base, simultaneous EEG, spike | 423.58967 | 10.21598 |
+| Base, simultaneous EEG, waveform | 550.75456 | 21.33675 |
+| Base, simultaneous EEG, full | 386.21959 | 57.96348 |
+| Base, simultaneous EEG, lossless | 44814.41309 | 146.68673 |
+| Base, simultaneous EEG, lossless_rice | 2522.86929 | 349.46647 |
+| Extras, challenge recording, spike | 42.72542 | 1.25149 |
+| Extras, challenge recording, waveform | 57.59157 | 2.89518 |
+| Extras, challenge recording, full | 654.95841 | 6.60548 |
+| Extras, challenge recording, lossless | 7481.09111 | 34.28465 |
+| Extras, challenge recording, lossless_rice | 2031.73876 | 21.39375 |
+| Extras, simultaneous EEG, spike | 631.80832 | 23.45259 |
+| Extras, simultaneous EEG, waveform | 737.24879 | 12.45180 |
+| Extras, simultaneous EEG, full | 705.58302 | 86.42542 |
+| Extras, simultaneous EEG, lossless | 40716.56730 | 178.10963 |
+| Extras, simultaneous EEG, lossless_rice | 1267.64927 | 198.21631 |
 
 ### Earlier MSI Linux measurements
 
@@ -1244,32 +1251,33 @@ the same two wheels on an Intel Core i7-8750H with 31.84 GiB visible RAM.
 Each cell gives the median total time for construction, encoding and
 decoding over five paired trials, alternating which backend ran first.
 The launcher selected logical CPU 8 with one numerical and one Rayon
-thread. Codec commands ran concurrently on logical CPU 4. Use these timings as
+thread. Both profiles ran separately from the CLI. Host load fell from 8% to
+5% across the base run and from 5% to 2% across the extras run. Use these timings as
 observations on this machine. The Linux measurements above used a
 different operating system, runtime and CPU load.
 
 | Profile | Recording | Mode | Python (ms) | Rust (ms) | Packet bytes | RMSE (ADC units) |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| Base | Mono | `spike` | 22.98 | 1.44 | 45 | — |
-| Base | Mono | `waveform` | 22.51 | 1.91 | 63 | 2,107.79 |
-| Base | Mono | `full` | 101.47 | 3.60 | 3,264 | 333.18 |
-| Base | Mono | `lossless` | 2,189.11 | 11.23 | 53,481 | 0.00 |
-| Base | Mono | `lossless_rice` | 160.22 | 23.27 | 56,453 | 0.00 |
-| Base | 64-channel EEG | `spike` | 159.65 | 7.22 | 347 | — |
-| Base | 64-channel EEG | `waveform` | 186.42 | 9.71 | 3,711 | 54.18 |
-| Base | 64-channel EEG | `full` | 228.41 | 27.75 | 14,934 | 36.01 |
-| Base | 64-channel EEG | `lossless` | 14,574.30 | 67.75 | 476,169 | 0.00 |
-| Base | 64-channel EEG | `lossless_rice` | 796.15 | 118.02 | 489,725 | 0.00 |
-| Extras | Mono | `spike` | 21.42 | 1.34 | 45 | — |
-| Extras | Mono | `waveform` | 21.51 | 1.48 | 63 | 2,107.79 |
-| Extras | Mono | `full` | 93.86 | 3.17 | 3,264 | 333.18 |
-| Extras | Mono | `lossless` | 2,069.78 | 10.74 | 53,481 | 0.00 |
-| Extras | Mono | `lossless_rice` | 131.45 | 21.70 | 56,453 | 0.00 |
-| Extras | 64-channel EEG | `spike` | 151.12 | 6.92 | 347 | — |
-| Extras | 64-channel EEG | `waveform` | 156.30 | 8.79 | 3,711 | 54.18 |
-| Extras | 64-channel EEG | `full` | 184.53 | 28.39 | 14,812 | 36.34 |
-| Extras | 64-channel EEG | `lossless` | 14,687.20 | 69.76 | 476,169 | 0.00 |
-| Extras | 64-channel EEG | `lossless_rice` | 913.03 | 120.64 | 489,725 | 0.00 |
+| Base | Mono | `spike` | 22.21 | 1.56 | 45 | — |
+| Base | Mono | `waveform` | 21.63 | 1.69 | 63 | 2,107.79 |
+| Base | Mono | `full` | 94.96 | 3.43 | 3,264 | 333.18 |
+| Base | Mono | `lossless` | 2,185.29 | 11.15 | 53,481 | 0.00 |
+| Base | Mono | `lossless_rice` | 147.49 | 21.80 | 56,453 | 0.00 |
+| Base | 64-channel EEG | `spike` | 183.83 | 7.55 | 347 | — |
+| Base | 64-channel EEG | `waveform` | 186.37 | 9.77 | 3,711 | 54.18 |
+| Base | 64-channel EEG | `full` | 217.90 | 27.13 | 14,934 | 36.01 |
+| Base | 64-channel EEG | `lossless` | 15,412.55 | 73.32 | 476,169 | 0.00 |
+| Base | 64-channel EEG | `lossless_rice` | 836.75 | 116.61 | 489,725 | 0.00 |
+| Extras | Mono | `spike` | 21.21 | 1.30 | 45 | — |
+| Extras | Mono | `waveform` | 21.43 | 1.39 | 63 | 2,107.79 |
+| Extras | Mono | `full` | 91.43 | 3.12 | 3,264 | 333.18 |
+| Extras | Mono | `lossless` | 2,075.04 | 10.91 | 53,481 | 0.00 |
+| Extras | Mono | `lossless_rice` | 130.10 | 20.77 | 56,453 | 0.00 |
+| Extras | 64-channel EEG | `spike` | 175.98 | 7.23 | 347 | — |
+| Extras | 64-channel EEG | `waveform` | 168.24 | 8.66 | 3,711 | 54.18 |
+| Extras | 64-channel EEG | `full` | 188.47 | 28.25 | 14,812 | 36.34 |
+| Extras | 64-channel EEG | `lossless` | 14,314.40 | 67.16 | 476,169 | 0.00 |
+| Extras | 64-channel EEG | `lossless_rice` | 768.48 | 112.53 | 489,725 | 0.00 |
 
 Python and Rust produced identical packets within each profile and
 decoded each other's output. The base EEG full packet used 14,934 bytes
@@ -1297,13 +1305,17 @@ Input parsing and verification run outside the measured interval.
 
 | Host and physical adapter | Channels / groups | Window rows | Python CPU (ms) | Rust CPU (ms) | GPU encode + Rust CPU decode (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| MSI Linux · GeForce GTX 1060 | 1 / 1 | 17 | 287.95 | 4.44 | 313.47 |
-| MSI Linux · GeForce GTX 1060 | 8 / 3 | 173 | 1,899.33 | 11.31 | — |
-| MSI Linux · GeForce GTX 1060 | 8 / 8 | 173 | 2,139.20 | 16.00 | 414.58 |
-| MSI Linux · GeForce GTX 1060 | 64 / 64 | 173 | 16,851.11 | 123.40 | 1,223.71 |
+| Linux workstation · GeForce GTX 1070 Ti | 1 / 1 | 17 | 681.55 | 8.68 | 2,842.50 |
+| Linux workstation · GeForce GTX 1070 Ti | 8 / 3 | 173 | 4,574.36 | 29.82 | — |
+| Linux workstation · GeForce GTX 1070 Ti | 8 / 8 | 173 | 4,683.83 | 36.96 | 1,160.37 |
+| Linux workstation · GeForce GTX 1070 Ti | 64 / 64 | 173 | 47,742.81 | 607.85 | 2,327.06 |
 
-- **MSI Linux · GeForce GTX 1060** used Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz, 31.18 GiB visible RAM, Linux `7.0.0-44-generic`, CPython 3.12.16, NumPy 2.5.4 and NVIDIA 580.196.11. The isolated physical core used logical CPUs 4 / 10. Unrelated work averaged 1.2% of one logical CPU over the run.
-- The Radeon RX 6600 XT passed the installed tests. Host CPU load prevented an isolated timing run. The table reports measured latency on the GeForce GTX 1060 under Linux.
+The [workstation](#linux-codec-measurement-conditions) used an NVIDIA
+GeForce GTX 1070 Ti with 8 GiB of device memory and driver 580.196.07.
+The CPU worker shared a physical core with logical CPU 11. The host
+load average was 59.13 when the test began. Rust on the CPU took less
+time than the GPU path in all three eligible cases. This comparison
+includes setup and transfer costs.
 
 The profile used installed wheels and a Rust 1.100.1 release
 build with the GPU feature enabled. The GPU encoder uses one group per
@@ -1312,7 +1324,7 @@ The result includes setup, encode and decode totals for every repetition,
 dispersion, device and source identities, and peak worker memory.
 
 [Linux measurements and provenance](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/waveform_stream_backends.json).
-[Previous MSI Linux measurements](https://github.com/anulum/sc-neurocore/blob/18aa7a99a355018b7914ed109419bf5a2eac9e20/benchmarks/results/waveform_stream_backends.json).
+[Previous MSI Linux measurements](https://github.com/anulum/sc-neurocore/blob/7e6894932fa04713a93e6c9f7c3b7a25020a27ce/benchmarks/results/waveform_stream_backends.json).
 [Historical Radeon, GeForce and Windows measurements](https://github.com/anulum/sc-neurocore/blob/e604a528bd3783858bb0ac1fd1a031d1def4a2da/benchmarks/results/waveform_stream_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 
@@ -1606,34 +1618,34 @@ includes Python entry-point overhead. The record lists native scope by case.
 
 | Codec, variant and workload | Python ms | Rust ms |
 |---|---:|---:|
-| isi/lossless/auto | 0.41319 | 0.10584 |
-| isi/lossless/varint | 0.21895 | 0.06674 |
-| isi/lossless/huffman | 0.23177 | 0.07005 |
-| delta/lossless/lossless | 0.56241 | 0.12549 |
-| isi/lossy/auto | 0.26190 | 0.07058 |
-| isi/lossy/varint | 0.32676 | 0.07468 |
-| isi/lossy/huffman | 0.27248 | 0.08164 |
-| delta/lossy/lossy | 0.44359 | 0.10342 |
-| predictive/ema/lossless | 16.00364 | 0.29146 |
-| predictive/ema/lossy | 3.20731 | 0.21993 |
-| predictive/lfsr/lossless | 11.78637 | 0.19143 |
-| predictive/lfsr/lossy | 3.27973 | 0.21784 |
-| predictive/context/lossless | 4.84377 | 0.32961 |
-| predictive/context/lossy | 1.45499 | 0.21492 |
-| predictive/world_model/lossless | 46.04496 | 36.17069 |
-| predictive/world_model/lossy | 14.07853 | 10.62803 |
-| streaming/lossless/container | 1.27436 | 0.07200 |
-| streaming/lossless/frames | 0.95119 | 0.27122 |
-| aer/lossless/events | 0.36520 | 0.04854 |
-| aer/lossless/silences | 0.37429 | 0.06258 |
-| waveform/spike/spike | 33.18416 | 1.21608 |
-| waveform/waveform/waveform | 28.09746 | 1.13142 |
-| waveform/full/full | 92.13329 | 2.03655 |
-| waveform/lossless/lossless | 1584.50441 | 8.51942 |
-| waveform/lossless_rice/lossless_rice | 261.90153 | 21.29796 |
-| lossless_stream/lossless/partial tail | 2960.43246 | 36.32737 |
-| spike_events/bin/bin | 127.59477 | 2.11070 |
-| spike_events/sample/sample | 132.62336 | 2.14989 |
+| isi/lossless/auto | 0.43457 | 0.14484 |
+| isi/lossless/varint | 0.36775 | 0.08539 |
+| isi/lossless/huffman | 0.43436 | 0.13561 |
+| delta/lossless/lossless | 0.94489 | 0.23368 |
+| isi/lossy/auto | 0.48124 | 0.15178 |
+| isi/lossy/varint | 0.40118 | 0.08145 |
+| isi/lossy/huffman | 0.43759 | 0.13465 |
+| delta/lossy/lossy | 0.76273 | 0.14329 |
+| predictive/ema/lossless | 16.55062 | 0.38743 |
+| predictive/ema/lossy | 3.99526 | 0.45182 |
+| predictive/lfsr/lossless | 19.00878 | 0.30275 |
+| predictive/lfsr/lossy | 5.11322 | 0.41858 |
+| predictive/context/lossless | 9.21026 | 0.52902 |
+| predictive/context/lossy | 4.00292 | 0.47850 |
+| predictive/world_model/lossless | 147.41436 | 126.29505 |
+| predictive/world_model/lossy | 26.21155 | 24.67521 |
+| streaming/lossless/container | 2.36999 | 0.16035 |
+| streaming/lossless/frames | 1.96443 | 0.42749 |
+| aer/lossless/events | 0.81986 | 0.10463 |
+| aer/lossless/silences | 0.81397 | 0.11889 |
+| waveform/spike/spike | 73.98976 | 1.30197 |
+| waveform/waveform/waveform | 29.35589 | 1.47272 |
+| waveform/full/full | 321.37442 | 3.11521 |
+| waveform/lossless/lossless | 5227.84949 | 28.64301 |
+| waveform/lossless_rice/lossless_rice | 1231.18279 | 36.30484 |
+| lossless_stream/lossless/partial tail | 9650.71866 | 101.65262 |
+| spike_events/bin/bin | 291.12966 | 4.31320 |
+| spike_events/sample/sample | 439.69306 | 3.86535 |
 
 ### Earlier MSI Linux measurements
 
@@ -1704,8 +1716,10 @@ processors, 31.1 GiB visible memory) under Windows 11 Home build 26300.
 CPython 3.14.10 and the matching Rust extension used logical CPU 4.
 Each numerical library and Rayon used one thread. The environment
 contained neither the optional Zstandard package nor PyWavelets.
-The installed tests and waveform measurements shared the host during
-part of the run. The waveform measurements used logical CPU 8.
+The API, waveform and CLI runs were sequential. Waveform measurements
+used logical CPU 8. The active Windows power plan was Razer Cortex.
+Other applications remained active. Host load was 7% before the API
+run and 5% after it. Both CLI samples showed 5% load.
 All times below are medians. Compare backends within each workload.
 
 ### Installed round trips
@@ -1717,34 +1731,34 @@ A ratio above one means the Rust path took less time.
 
 | Installed workload | Python ms | Rust ms | Python / Rust |
 |---|---:|---:|---:|
-| isi/lossless/auto | 0.3295 | 0.0981 | 3.36 |
-| isi/lossless/varint | 0.2876 | 0.0681 | 4.22 |
-| isi/lossless/huffman | 0.3246 | 0.0969 | 3.35 |
-| delta/lossless/lossless | 0.6285 | 0.1379 | 4.56 |
-| isi/lossy/auto | 0.3727 | 0.0986 | 3.78 |
-| isi/lossy/varint | 0.3174 | 0.0692 | 4.59 |
-| isi/lossy/huffman | 0.3767 | 0.0991 | 3.80 |
-| delta/lossy/lossy | 0.5769 | 0.1297 | 4.45 |
-| predictive/ema/lossless | 10.1932 | 0.2006 | 50.81 |
-| predictive/ema/lossy | 2.8221 | 0.2337 | 12.08 |
-| predictive/lfsr/lossless | 14.7043 | 0.2018 | 72.87 |
-| predictive/lfsr/lossy | 4.1316 | 0.2415 | 17.11 |
-| predictive/context/lossless | 6.1052 | 0.2863 | 21.32 |
-| predictive/context/lossy | 1.8792 | 0.2510 | 7.49 |
-| predictive/world_model/lossless | 57.2815 | 45.2355 | 1.27 |
-| predictive/world_model/lossy | 14.9275 | 11.6750 | 1.28 |
-| streaming/lossless/container | 1.6871 | 0.0873 | 19.33 |
-| streaming/lossless/frames | 1.3410 | 0.2848 | 4.71 |
-| aer/lossless/events | 0.4796 | 0.0713 | 6.73 |
-| aer/lossless/silences | 0.4732 | 0.0711 | 6.66 |
-| waveform/spike/spike | 20.7627 | 0.9785 | 21.22 |
-| waveform/waveform/waveform | 20.8593 | 1.3273 | 15.72 |
-| waveform/full/full | 94.4613 | 3.0221 | 31.26 |
-| waveform/lossless/lossless | 2082.4272 | 11.3443 | 183.57 |
-| waveform/lossless_rice/lossless_rice | 173.2749 | 22.0791 | 7.85 |
-| lossless_stream/lossless/partial tail | 3518.6225 | 38.6661 | 91.00 |
-| spike_events/bin/bin | 187.7814 | 2.6775 | 70.13 |
-| spike_events/sample/sample | 190.2947 | 2.7970 | 68.04 |
+| isi/lossless/auto | 0.3433 | 0.1004 | 3.42 |
+| isi/lossless/varint | 0.2875 | 0.0683 | 4.21 |
+| isi/lossless/huffman | 0.3249 | 0.0961 | 3.38 |
+| delta/lossless/lossless | 0.6406 | 0.1396 | 4.59 |
+| isi/lossy/auto | 0.3792 | 0.1048 | 3.62 |
+| isi/lossy/varint | 0.3183 | 0.0699 | 4.55 |
+| isi/lossy/huffman | 0.4055 | 0.1005 | 4.03 |
+| delta/lossy/lossy | 0.5717 | 0.1315 | 4.35 |
+| predictive/ema/lossless | 10.3946 | 0.2025 | 51.33 |
+| predictive/ema/lossy | 2.8282 | 0.2383 | 11.87 |
+| predictive/lfsr/lossless | 15.1282 | 0.2274 | 66.53 |
+| predictive/lfsr/lossy | 4.1226 | 0.2460 | 16.76 |
+| predictive/context/lossless | 6.3379 | 0.3033 | 20.90 |
+| predictive/context/lossy | 1.9304 | 0.2480 | 7.78 |
+| predictive/world_model/lossless | 58.5692 | 47.4789 | 1.23 |
+| predictive/world_model/lossy | 15.1791 | 11.9765 | 1.27 |
+| streaming/lossless/container | 1.7339 | 0.0977 | 17.75 |
+| streaming/lossless/frames | 1.3526 | 0.2801 | 4.83 |
+| aer/lossless/events | 0.5359 | 0.0744 | 7.20 |
+| aer/lossless/silences | 0.4701 | 0.0704 | 6.68 |
+| waveform/spike/spike | 21.2475 | 1.0388 | 20.45 |
+| waveform/waveform/waveform | 21.3451 | 1.3132 | 16.25 |
+| waveform/full/full | 95.5070 | 3.0007 | 31.83 |
+| waveform/lossless/lossless | 2103.3379 | 11.0815 | 189.81 |
+| waveform/lossless_rice/lossless_rice | 139.0575 | 21.1898 | 6.56 |
+| lossless_stream/lossless/partial tail | 3371.4080 | 37.4538 | 90.02 |
+| spike_events/bin/bin | 183.7060 | 2.6228 | 70.04 |
+| spike_events/sample/sample | 194.4038 | 2.7921 | 69.63 |
 
 ### Command and file timings
 
@@ -1754,44 +1768,47 @@ The last two include two fresh processes, framed file creation, verified
 decoding and NPZ export with normal filesystem caching. Each backend ran
 five times per input. The [file record](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows_windows.json)
 contains elapsed times. Peak RSS was unavailable on Windows.
-During part of the file benchmark a separate verification run used CPU 8.
+Host load was 0% at the first file workflow sample and 14% at the last.
+The median of the 28 Python to Rust file time ratios was 1.008. Rust
+took less time in 20 cases. The median API ratio was 7.493. The two
+tests cover different operations and inputs.
 
 | Input and codec | Python codec ms | Rust codec ms | Python file ms | Rust file ms |
 |---|---:|---:|---:|---:|
-| aer/lossless | 0.45770 | 0.03510 | 1383.22710 | 1381.11340 |
-| delta/lossless | 0.67510 | 0.10850 | 1424.20530 | 1422.49020 |
-| delta/lossy | 0.71210 | 0.10890 | 1423.53490 | 1420.75960 |
-| isi/lossless | 0.31110 | 0.05650 | 1423.19970 | 1419.27660 |
-| isi/lossy | 0.31650 | 0.06270 | 1420.87570 | 1420.82350 |
-| lossless_stream/lossless | 5285.20880 | 27.37680 | 6695.78720 | 1463.78640 |
-| predictive/ema | 9.84270 | 0.16980 | 1435.91540 | 1426.58820 |
-| predictive/lfsr | 14.43850 | 0.16900 | 1440.40130 | 1415.97960 |
-| predictive/context | 6.15060 | 0.24710 | 1426.50690 | 1423.02100 |
-| predictive/world_model | 57.29930 | 44.51090 | 1504.26000 | 1493.69410 |
-| spike_events/bin | 307.62110 | 2.87870 | 1702.23060 | 1394.70750 |
-| spike_events/sample | 305.36070 | 2.78970 | 1715.12000 | 1425.23930 |
-| streaming/lossless | 3.18910 | 0.06130 | 1403.59390 | 1411.72440 |
-| waveform/full | 87.62740 | 7.81340 | 1599.20050 | 1465.30070 |
-| waveform/waveform | 42.70370 | 4.17560 | 1534.65670 | 1452.37200 |
-| waveform/spike | 42.53590 | 1.76650 | 1529.66420 | 1449.95810 |
-| waveform/lossless | 5671.73100 | 45.17960 | 7422.58520 | 1501.26660 |
-| waveform/lossless_rice | 323.27890 | 38.23880 | 1874.40920 | 1500.29950 |
-| RLE aer/lossless | 0.45470 | 0.05910 | 1439.36110 | 1438.01210 |
-| RLE delta/lossless | 0.67660 | 0.11980 | 1448.69690 | 1450.71380 |
-| RLE delta/lossy | 0.67500 | 0.12350 | 1429.50850 | 1445.59520 |
-| RLE isi/lossless | 0.30510 | 0.06010 | 1424.82970 | 1440.89380 |
-| RLE isi/lossy | 0.29950 | 0.06740 | 1378.46210 | 1368.90420 |
-| RLE predictive/ema | 9.69630 | 0.15780 | 1396.68690 | 1359.77080 |
-| RLE predictive/lfsr | 14.42040 | 0.15230 | 1377.10570 | 1375.64290 |
-| RLE predictive/context | 6.15870 | 0.24640 | 1367.40210 | 1363.17620 |
-| RLE predictive/world_model | 56.99860 | 43.92930 | 1454.01640 | 1445.66920 |
-| RLE streaming/lossless | 3.08750 | 0.05460 | 1366.09390 | 1374.50570 |
+| aer/lossless | 0.46460 | 0.04450 | 982.32510 | 991.30450 |
+| delta/lossless | 0.69680 | 0.10900 | 980.40260 | 973.84340 |
+| delta/lossy | 0.68890 | 0.10620 | 976.09730 | 975.63200 |
+| isi/lossless | 0.30680 | 0.06060 | 975.46420 | 980.71580 |
+| isi/lossy | 0.31200 | 0.05990 | 978.29910 | 985.15030 |
+| lossless_stream/lossless | 5045.39280 | 27.61540 | 6069.99910 | 1017.02930 |
+| predictive/ema | 9.64050 | 0.15520 | 989.82290 | 980.90660 |
+| predictive/lfsr | 14.20300 | 0.15520 | 1002.16190 | 972.77090 |
+| predictive/context | 6.07240 | 0.24070 | 985.53260 | 989.44340 |
+| predictive/world_model | 55.07270 | 43.88730 | 1061.79360 | 1046.74690 |
+| spike_events/bin | 302.33590 | 2.75760 | 1294.47360 | 983.96720 |
+| spike_events/sample | 301.08640 | 2.77390 | 1296.66150 | 996.89190 |
+| streaming/lossless | 3.07710 | 0.05910 | 972.95620 | 971.20620 |
+| waveform/full | 84.61650 | 7.64120 | 1116.45610 | 989.60190 |
+| waveform/waveform | 42.70450 | 4.01900 | 1079.70250 | 987.24690 |
+| waveform/spike | 41.55880 | 1.71840 | 1080.12150 | 983.96220 |
+| waveform/lossless | 5681.34450 | 41.87990 | 6695.62550 | 1036.31310 |
+| waveform/lossless_rice | 299.36840 | 36.62420 | 1382.09270 | 1029.55450 |
+| RLE aer/lossless | 0.46480 | 0.06090 | 980.34170 | 978.13180 |
+| RLE delta/lossless | 0.68800 | 0.11630 | 975.21300 | 972.14240 |
+| RLE delta/lossy | 0.70520 | 0.12000 | 973.42640 | 975.73350 |
+| RLE isi/lossless | 0.31370 | 0.06500 | 978.44790 | 976.40640 |
+| RLE isi/lossy | 0.31750 | 0.06220 | 975.11510 | 978.13070 |
+| RLE predictive/ema | 9.34560 | 0.12550 | 975.64000 | 977.80530 |
+| RLE predictive/lfsr | 14.17830 | 0.15560 | 994.75140 | 982.88440 |
+| RLE predictive/context | 6.11640 | 0.23040 | 980.88300 | 969.42470 |
+| RLE predictive/world_model | 55.79680 | 43.33830 | 1059.92400 | 1049.51120 |
+| RLE streaming/lossless | 3.00910 | 0.05380 | 975.98270 | 976.09760 |
 
 The seeded simulation uses the same five repetitions per backend.
 
 | Simulation | Python ms | Rust ms | Python / Rust |
 |---|---:|---:|---:|
-| Export, verify and decode | 68.7881 | 38.3532 | 1.79 |
+| Export, verify and decode | 68.1654 | 38.1779 | 1.79 |
 
 The full and waveform modes compress background sections with the
 standard library Zstandard implementation on this interpreter. Their
@@ -1810,35 +1827,35 @@ workflow including file operations.
 
 | Codec and variant | Python ms | Rust ms |
 |---|---:|---:|
-| aer/lossless | 0.37846 | 0.02915 |
-| delta/lossless | 0.49882 | 0.07979 |
-| delta/lossy | 0.51156 | 0.09465 |
-| isi/lossless | 0.20327 | 0.04770 |
-| isi/lossy | 0.41830 | 0.08938 |
-| lossless_stream/lossless | 3914.11400 | 29.78914 |
-| predictive/ema | 9.19445 | 0.14885 |
-| predictive/lfsr | 12.05482 | 0.15348 |
-| predictive/context | 5.48579 | 0.24966 |
-| predictive/world_model | 42.75564 | 31.24857 |
-| spike_events/bin | 212.36324 | 2.21348 |
-| spike_events/sample | 217.40552 | 2.32078 |
-| streaming/lossless | 1.64058 | 0.04946 |
-| waveform/full | 69.72285 | 3.90234 |
-| waveform/waveform | 71.64400 | 3.76103 |
-| waveform/spike | 40.21374 | 1.48424 |
-| waveform/lossless | 4491.43520 | 39.31797 |
-| waveform/lossless_rice | 235.65206 | 37.31015 |
-| RLE aer/lossless | 0.33942 | 0.04561 |
-| RLE delta/lossless | 0.70744 | 0.12889 |
-| RLE delta/lossy | 0.71419 | 0.11812 |
-| RLE isi/lossless | 0.25424 | 0.05615 |
-| RLE isi/lossy | 0.21745 | 0.04635 |
-| RLE predictive/ema | 7.68044 | 0.14330 |
-| RLE predictive/lfsr | 19.44195 | 0.20724 |
-| RLE predictive/context | 6.29380 | 0.36933 |
-| RLE predictive/world_model | 46.02112 | 34.83578 |
-| RLE streaming/lossless | 1.74482 | 0.06735 |
-| Simulation export, verify and decode | 340.56330 | 286.66811 |
+| aer/lossless | 2.99106 | 0.07878 |
+| delta/lossless | 0.97727 | 0.26394 |
+| delta/lossy | 1.15678 | 0.19604 |
+| isi/lossless | 0.67902 | 0.14854 |
+| isi/lossy | 0.58455 | 0.13627 |
+| lossless_stream/lossless | 20782.20432 | 77.45735 |
+| predictive/ema | 64.41472 | 3.58425 |
+| predictive/lfsr | 42.41636 | 0.30633 |
+| predictive/context | 14.69879 | 0.42254 |
+| predictive/world_model | 112.85262 | 74.04781 |
+| spike_events/bin | 545.20538 | 7.76437 |
+| spike_events/sample | 620.05783 | 3.54853 |
+| streaming/lossless | 5.63000 | 0.13994 |
+| waveform/full | 177.86485 | 9.04520 |
+| waveform/waveform | 82.89757 | 4.44149 |
+| waveform/spike | 121.75646 | 2.17311 |
+| waveform/lossless | 18239.30981 | 137.42768 |
+| waveform/lossless_rice | 980.39600 | 114.38453 |
+| RLE aer/lossless | 21.24536 | 0.13373 |
+| RLE delta/lossless | 3.05790 | 0.27478 |
+| RLE delta/lossy | 1.14707 | 0.28640 |
+| RLE isi/lossless | 0.76902 | 0.17194 |
+| RLE isi/lossy | 0.57603 | 0.13586 |
+| RLE predictive/ema | 73.92433 | 0.28484 |
+| RLE predictive/lfsr | 41.98255 | 0.39325 |
+| RLE predictive/context | 14.47333 | 0.43824 |
+| RLE predictive/world_model | 242.07993 | 78.88395 |
+| RLE streaming/lossless | 4.08208 | 0.09536 |
+| Simulation export, verify and decode | 223.73796 | 135.10716 |
 
 ### Earlier MSI Linux measurements
 
@@ -2017,40 +2034,49 @@ which these counters cannot measure.
 On the [Linux workstation](#linux-codec-measurement-conditions), each pair
 starts separate encoder and decoder processes and includes file publication
 and NPZ export. The table reports medians of five pairs per backend.
-The Linux and Windows runs used the same CLI reference and wheel for the
-Python package, with a platform-specific native extension.
+The Linux and Windows file runs used the same CLI reference. The two
+Python wheels had identical package files. Only metadata line endings
+and the corresponding wheel records differed. The native extension
+was built separately for each platform.
+
+Rust took less time in 15 of the 28 Linux file workflows. The median
+of the 28 ratios of Python to Rust median times was 1.043, compared
+with 8.604 for the installed API. The API and file tests use different
+workloads. All 28 decoded exports matched Windows byte for byte.
+The full waveform case produced different frame sizes with zlib on
+Linux and Zstandard on Windows.
 [Linux samples and source digests](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/codec_file_workflows.json).
 
 | Codec and variant | Python ms | Rust ms |
 |---|---:|---:|
-| aer/lossless | 1048.33137 | 1076.02721 |
-| delta/lossless | 1126.92541 | 1193.40603 |
-| delta/lossy | 1312.30454 | 1128.97163 |
-| isi/lossless | 1200.72583 | 1103.39774 |
-| isi/lossy | 1323.16665 | 1396.29543 |
-| lossless_stream/lossless | 5628.04664 | 1235.74358 |
-| predictive/ema | 1273.51704 | 1140.96782 |
-| predictive/lfsr | 1692.55429 | 1522.80122 |
-| predictive/context | 1200.40161 | 1256.68126 |
-| predictive/world_model | 1131.33837 | 1158.69748 |
-| spike_events/bin | 1572.47258 | 1254.42176 |
-| spike_events/sample | 1461.81937 | 1308.17844 |
-| streaming/lossless | 1328.53834 | 1443.77267 |
-| waveform/full | 1561.86154 | 1302.36974 |
-| waveform/waveform | 1256.32842 | 1095.52804 |
-| waveform/spike | 1282.30021 | 1047.76710 |
-| waveform/lossless | 5505.12004 | 1005.94747 |
-| waveform/lossless_rice | 1496.73998 | 1304.71051 |
-| RLE aer/lossless | 1188.71305 | 1119.32100 |
-| RLE delta/lossless | 1247.21391 | 1166.66687 |
-| RLE delta/lossy | 1240.04230 | 1160.42997 |
-| RLE isi/lossless | 1967.75013 | 1739.00037 |
-| RLE isi/lossy | 1500.28632 | 1421.86468 |
-| RLE predictive/ema | 1053.10914 | 1256.47806 |
-| RLE predictive/lfsr | 918.65891 | 931.57809 |
-| RLE predictive/context | 962.69115 | 1048.21205 |
-| RLE predictive/world_model | 899.62001 | 1455.55166 |
-| RLE streaming/lossless | 1368.82587 | 1239.18277 |
+| aer/lossless | 4438.31226 | 5384.60625 |
+| delta/lossless | 3878.47160 | 3751.97598 |
+| delta/lossy | 5976.58199 | 5538.48099 |
+| isi/lossless | 11494.45332 | 8615.63715 |
+| isi/lossy | 8529.27498 | 8622.23399 |
+| lossless_stream/lossless | 33193.85279 | 4595.46622 |
+| predictive/ema | 7792.44227 | 6524.77167 |
+| predictive/lfsr | 4350.10620 | 6061.21451 |
+| predictive/context | 5891.60103 | 5602.37206 |
+| predictive/world_model | 4009.82416 | 2983.70321 |
+| spike_events/bin | 5038.66176 | 7358.44118 |
+| spike_events/sample | 5673.12718 | 7643.65347 |
+| streaming/lossless | 3981.28689 | 3607.89221 |
+| waveform/full | 5309.90206 | 4771.06348 |
+| waveform/waveform | 3861.44842 | 4935.54989 |
+| waveform/spike | 4147.22662 | 5482.88610 |
+| waveform/lossless | 24072.81141 | 5940.92336 |
+| waveform/lossless_rice | 5052.92705 | 4216.88198 |
+| RLE aer/lossless | 3984.57683 | 2547.44991 |
+| RLE delta/lossless | 3595.21169 | 3418.04988 |
+| RLE delta/lossy | 2492.16755 | 3025.02637 |
+| RLE isi/lossless | 4844.70625 | 2903.91189 |
+| RLE isi/lossy | 2770.83651 | 2839.96554 |
+| RLE predictive/ema | 2621.96371 | 3365.90547 |
+| RLE predictive/lfsr | 2066.27132 | 2328.32719 |
+| RLE predictive/context | 3105.00276 | 3114.76358 |
+| RLE predictive/world_model | 2658.52910 | 2184.85005 |
+| RLE streaming/lossless | 2912.38321 | 3138.12911 |
 
 ### Earlier MSI Linux measurements
 
@@ -2278,7 +2304,7 @@ taskset -c 4 python benchmarks/bench_waveform_stream_backends.py "$EDF" \
   --repetitions 7 --output waves.json
 ```
 
-### Earlier Linux event measurements
+### Installed event measurements under load
 
 These medians cover seven alternating pairs per recording and layout
 on the [Linux workstation](#linux-codec-measurement-conditions).
@@ -2287,10 +2313,10 @@ The packet digests match the earlier MSI Linux run for all four inputs.
 
 | Input and timing | Python ms | Rust ms |
 |---|---:|---:|
-| mono challenge, bin | 142.91841 | 2.39648 |
-| mono challenge, sample | 226.17429 | 3.11599 |
-| 64-channel EEG, bin | 1426.91609 | 29.50462 |
-| 64-channel EEG, sample | 1339.59208 | 44.71431 |
+| mono challenge, bin | 379.88146 | 4.04452 |
+| mono challenge, sample | 403.18184 | 3.45901 |
+| 64-channel EEG, bin | 3276.03443 | 48.16827 |
+| 64-channel EEG, sample | 4566.52928 | 140.76045 |
 
 ### Earlier MSI Linux measurements
 

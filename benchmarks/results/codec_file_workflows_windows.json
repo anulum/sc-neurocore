@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "started_utc": "2026-12-19T19:33:20.827056+00:00",
-  "finished_utc": "2026-12-19T19:41:04.877166+00:00",
+  "started_utc": "2026-12-20T08:40:28.376332+00:00",
+  "finished_utc": "2026-12-20T08:46:07.609706+00:00",
   "scope": "fresh console process per stage, normal filesystem cache, atomic file publication",
   "repetitions": 5,
   "host": {
@@ -23,13 +23,18 @@
     }
   },
   "source_sha256": {
-    "bridge/pyproject.toml": "898f4c3ab709a176eea203955ec3e70c21987208381c99380d4d0e06e80ea86d",
-    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "Cargo.lock": "e2711b5761f8cc481435a9ae4c600418853b1e34f5dd6a13418c507ba4ff8d4f",
     "Cargo.toml": "7d28e2c778189f4e90d13c7665199e08f630dbff00f79f3dad9fe7b4f3266827",
+    "benchmarks/bench_codec_cli.py": "c9295f075600b601f57ae7e32aca8f9ee5aa3d0a3624197653835af9e6c21cf0",
+    "benchmarks/bench_codec_file_workflows.py": "918bc7c5d7d1d5c9994ff720b83d5ca47bd4655f8da23c760466a505351637cb",
+    "benchmarks/codec_file_workflow.py": "6b21d33b4e070aff39f9fa6e38357785efec164416003cc68012bfe9b0874ed2",
+    "benchmarks/fixtures/codec_cli_pcm16.wav": "b69158e44515c595a3167f215807b0156ca98fc173bda0020c6e8fe213452d72",
+    "benchmarks/results/codec_cli_backends.json": "5c64ead009793c550241cb2db1de87f156144e37146b30209ac00e0e6e8c04db",
+    "bridge/pyproject.toml": "898f4c3ab709a176eea203955ec3e70c21987208381c99380d4d0e06e80ea86d",
+    "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/Cargo.toml": "ec16a63d77011d2e1538e0e155cb3139a50e89517e6fbbd7016bfcb9aa75d24d",
-    "engine/src/address_events/bindings.rs": "cf3be9589de974893d0d4768396324fce153518c8b3360d796381e5f34712e3f",
     "engine/src/address_events.rs": "1b9f27e8c643d3bf911bf40a67460c9f7421ab4433ed56121b3572240eb7fc95",
+    "engine/src/address_events/bindings.rs": "cf3be9589de974893d0d4768396324fce153518c8b3360d796381e5f34712e3f",
     "engine/src/analysis/waveform.rs": "67c740e38cca69a2f22ee69133905f0e38107ad90ca904136a54266e0d829fc0",
     "engine/src/bindings/delta.rs": "7f91a953728c110b3d2d3d800c8611d41fafb2a30c318be8682f2506dda54eab",
     "engine/src/bindings/isi.rs": "4fe2705cdf8e8e04d75bee0b1a68bfd1e6a853ae56dad225013357d07b0632ab",
@@ -39,9 +44,9 @@
     "engine/src/bindings/waveform_container.rs": "6012a72bef066fe0fb06f13ab5849308e097c13b77d0a41bcdb00dc088a489e5",
     "engine/src/bindings/waveform_stream.rs": "c09b1e61903fc36e807d17c92ba0106dcfe21190bb123f5d9ef7e8ed330c919f",
     "engine/src/codecs/delta.rs": "2b5b59d6fdc7850d516fed61764da5322a1c6a3cbb91663cffa9d4876987a48b",
+    "engine/src/codecs/isi.rs": "c75fcc320ce7e64ef9381320fe8ac0022d6daa91137ec8e6e8fd1c9215f128f8",
     "engine/src/codecs/isi/framing.rs": "de9e8fd70ae92685f2a2686ee1fdd45a4ccf53a2a6b9b8a0f4ee8e95b0a72e4f",
     "engine/src/codecs/isi/huffman.rs": "7a557f9dc5593629c21e747a6c094eef1bb8108e344c0813617d76065b2562b3",
-    "engine/src/codecs/isi.rs": "c75fcc320ce7e64ef9381320fe8ac0022d6daa91137ec8e6e8fd1c9215f128f8",
     "engine/src/codecs/mod.rs": "5598ca16105888646b4d87bec727053fccc14f51ed536da0ce91226e3d3723bc",
     "engine/src/codecs/waveform_container/background.rs": "6d606ce17f5a4467b04ccae6ac67441e96d24f979d0a875bf642578ad9265e49",
     "engine/src/codecs/waveform_container/compression.rs": "e2edc5c6577330ef94472a5e668a1e4719d6442e859c56dacfdfff5aa196fec1",
@@ -49,17 +54,23 @@
     "engine/src/codecs/waveform_container/snippets.rs": "b2058b799c8f7efb494ffe0d847a9f5753d1b842004051beca9199ba7288e44a",
     "engine/src/codecs/waveform_container/wavelet.rs": "315c82803df22ea5c48694b15277367f0156d656774100c3e3003721febe2dae",
     "engine/src/codecs/waveform_container/wire.rs": "05986441f288da9ad28b0b85da9b1d170f24af8f2d243ffc91e18563eb2247d1",
+    "engine/src/predictive_coding.rs": "a7ea4dd3184dd239098e0a002812c55b54fc8bd85e9c511390e76ce30baa84d9",
     "engine/src/predictive_coding/context.rs": "2e9b5d60790b5a3e1291e6c0fd80452aa502d0eca6101319ae8755b58a4abca1",
     "engine/src/predictive_coding/world_model.rs": "2b3d2a255fc521c33978bb6d7aeb830c0eb9f6faca57a026624db20c71a05cc4",
-    "engine/src/predictive_coding.rs": "a7ea4dd3184dd239098e0a002812c55b54fc8bd85e9c511390e76ce30baa84d9",
+    "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
     "engine/src/raster_stream/bindings.rs": "d44b0b017b46930f73b5f42c84d606b36a76197895e9afa252b1b1565ddeb1f9",
     "engine/src/raster_stream/frame.rs": "1f8a502b8c7eeec821d82fb4f9664d871bdcfd76b3041a2d382b8d393e91d842",
-    "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
-    "engine/src/spike_events.rs": "cc2987dd6d84c1277f68c5dadf5abb56c01285cd943d44073204ee524d7a2891",
+    "engine/src/spike_events.rs": "1ff064546556c2abc35946a90fd0e9414b9d1cff5cec14992165221457bd036e",
     "engine/src/waveform_codec.rs": "5f2e9da2fc4c17c2bf7ba45fadc50742c3ef831fbd46c1ce4ccb1bac4f9257d0",
-    "engine/src/waveform_stream.rs": "51180d3ad77eec13f879a63454ca309afa30e9336522034fff011f4d342c84f0",
+    "engine/src/waveform_stream.rs": "3301cf8d9a600471226f2b85c58142855cb2049619ec0dcd92ba5968c1c32622",
     "engine/src/waveform_stream_gpu.rs": "49f1bc2f0a83ec5f48215d051dc64f8b5a6b26bc16a81f21b8bf198dbbe7444d",
     "pyproject.toml": "fbd92a17ebe4590b54daba1a1ebab4af28438f79ea5fa0342755bd351e3d4aed",
+    "src/sc_neurocore/cli/codec/file.py": "58db59fd86495f65dd7176ed9733de30e9d827872c83b1a71445a01c9a1c5e5c",
+    "src/sc_neurocore/cli/codec/legacy_rle.py": "b857690c94dbc0072006ee7102afa4c3a877fc38e0a0933c78310b0cb14c3ca9",
+    "src/sc_neurocore/cli/codec/recording.py": "f130a9c58f8c9d0dbdbf0d6d45486c57c89f55fc568ab084a5b5b2ddcccc75ec",
+    "src/sc_neurocore/cli/codec/routes.py": "2aefee4b99f456742692891b9832dcfefbaec1e3c3a2ec519f6124ba2a765b80",
+    "src/sc_neurocore/cli/codec/samples.py": "d39f17514cef8f173b0a896c983ae52784e607227ce9904071a7e8b33e25b8b9",
+    "src/sc_neurocore/cli/commands/codec.py": "f973843672efbfade44c470ab4e9c2f3455095d4690422264e1b00ab6691ef3b",
     "src/sc_neurocore/spike_codec/__init__.py": "89f2003dbad556a0eec73a6dab0181b7408d42add72c94f643a9d01fda3f1adb",
     "src/sc_neurocore/spike_codec/_catalogue_data.py": "238b073c1ef27b643ceaa590dd4fbe971a30985bde30f4a9dea10f53e0fb7c3a",
     "src/sc_neurocore/spike_codec/_predictive_kernels.py": "e63040ec0b30ed8263f1a804355811dd1c5dc131b6e31bc9a8747b629178d8cc",
@@ -77,31 +88,20 @@
     "src/sc_neurocore/spike_codec/predictive_codec.py": "a53568851c9b7b36c94429661f2d3ab0dd3f85f680f6f206ebbce76b33242d95",
     "src/sc_neurocore/spike_codec/raster_frame.py": "3dfdfc69692eea6c7859909266df7a8e3d8a4b718fa991c85b7419ee1b3905f0",
     "src/sc_neurocore/spike_codec/registry.py": "84aab7e28bc8eed2496ede664a05c218f9a0695231419ea14305a17854472a8c",
-    "src/sc_neurocore/spike_codec/spike_events.py": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98",
+    "src/sc_neurocore/spike_codec/spike_events.py": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101",
     "src/sc_neurocore/spike_codec/streaming_codec.py": "63a90368f3d5af907f2074df98f6b9512b9d4d6c86cefc0e36708f1b0bb1048d",
     "src/sc_neurocore/spike_codec/waveform_codec.py": "b560d1e87b4d3ac1b7624379db67ca590d82269150b6d2fafc538153d36af99c",
     "src/sc_neurocore/spike_codec/waveform_compression.py": "82f1294730c492f2db67fd40b355c3ea085e445a37f4890777ba7d7444563e7c",
-    "src/sc_neurocore/spike_codec/waveform_stream.py": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3",
+    "src/sc_neurocore/spike_codec/waveform_stream.py": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d",
     "src/sc_neurocore/spike_codec/wire_fields.py": "996716429d3adb9f238c455b15df41e3e9551fb8c3149c9adda06468e6317d49",
     "tools/installed_codec_acceptance.py": "1b86f9c2bb26161833e0d9e3a8d964ecbf62ea2d9ba2c47b11257e098147450a",
-    "tools/installed_codec_cases.py": "7d960ba25ea76a74841b29ec0b9230d93395aae832c9e94db396a03b68db4588",
-    "benchmarks/bench_codec_cli.py": "c9295f075600b601f57ae7e32aca8f9ee5aa3d0a3624197653835af9e6c21cf0",
-    "benchmarks/bench_codec_file_workflows.py": "918bc7c5d7d1d5c9994ff720b83d5ca47bd4655f8da23c760466a505351637cb",
-    "benchmarks/codec_file_workflow.py": "6b21d33b4e070aff39f9fa6e38357785efec164416003cc68012bfe9b0874ed2",
-    "benchmarks/fixtures/codec_cli_pcm16.wav": "b69158e44515c595a3167f215807b0156ca98fc173bda0020c6e8fe213452d72",
-    "benchmarks/results/codec_cli_backends.json": "2381018486223fde896c8d9bfa89d961a08750f893bd4987ad02887d2aca9295",
-    "src/sc_neurocore/cli/commands/codec.py": "f973843672efbfade44c470ab4e9c2f3455095d4690422264e1b00ab6691ef3b",
-    "src/sc_neurocore/cli/codec/file.py": "58db59fd86495f65dd7176ed9733de30e9d827872c83b1a71445a01c9a1c5e5c",
-    "src/sc_neurocore/cli/codec/recording.py": "f130a9c58f8c9d0dbdbf0d6d45486c57c89f55fc568ab084a5b5b2ddcccc75ec",
-    "src/sc_neurocore/cli/codec/routes.py": "2aefee4b99f456742692891b9832dcfefbaec1e3c3a2ec519f6124ba2a765b80",
-    "src/sc_neurocore/cli/codec/samples.py": "d39f17514cef8f173b0a896c983ae52784e607227ce9904071a7e8b33e25b8b9",
-    "src/sc_neurocore/cli/codec/legacy_rle.py": "b857690c94dbc0072006ee7102afa4c3a877fc38e0a0933c78310b0cb14c3ca9"
+    "tools/installed_codec_cases.py": "7d960ba25ea76a74841b29ec0b9230d93395aae832c9e94db396a03b68db4588"
   },
   "installation": {
     "base_version": "4.3.0",
     "requires_python": ">=3.14",
     "base_wheel": "sc_neurocore-4.3.0-py3-none-any.whl",
-    "base_sha256": "677ff9a9d3799a86c27475ec2147a1205cee641fd41ac3438d5dcce79518bfe3",
+    "base_sha256": "53717a943374022bcc0fd04990ebc742a616b975d32107ea02420beafc7ba98a",
     "base_modules": {
       "sc_neurocore": {
         "member": "sc_neurocore/__init__.py",
@@ -133,7 +133,7 @@
       },
       "sc_neurocore.spike_codec.spike_events": {
         "member": "sc_neurocore/spike_codec/spike_events.py",
-        "sha256": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98"
+        "sha256": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101"
       },
       "sc_neurocore.spike_codec.streaming_codec": {
         "member": "sc_neurocore/spike_codec/streaming_codec.py",
@@ -145,25 +145,25 @@
       },
       "sc_neurocore.spike_codec.waveform_stream": {
         "member": "sc_neurocore/spike_codec/waveform_stream.py",
-        "sha256": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3"
+        "sha256": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d"
       }
     },
     "engine": {
       "version": "4.3.0",
       "requires_python": ">=3.14",
       "wheel": "sc_neurocore_engine-4.3.0-cp314-cp314-win_amd64.whl",
-      "sha256": "6d7d8fd3fb2587c81f61cfd301dc39dd8c4e9bec75231bcd48179548ff2d0d86",
+      "sha256": "10a2bbbf59ff372228730b6e8cd9621e7488fb59e97e48861de59ab7e151700d",
       "facade": {
         "member": "sc_neurocore_engine/__init__.py",
         "sha256": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
       },
       "binding": {
         "member": "sc_neurocore_engine/sc_neurocore_engine.cp314-win_amd64.pyd",
-        "sha256": "9dc8e4c7956cf5f51bd5be52a667ac88ec8785b68c3dce6be51d755e3c59ee95"
+        "sha256": "0a1c71c4b5945e086c2b53259d785c0e011b841a08344fc0e9b01ddb3036c103"
       }
     }
   },
-  "console_sha256": "ca714beb0fbf9ba65dcf806246d33ecfc4240197913c1e14c3520f4b27fb78bb",
+  "console_sha256": "8b03b427523c3666c7b9b8283266ef262507d919c205a495ce379b13dc447bbe",
   "cli_module": {
     "member": "sc_neurocore/cli/commands/codec.py",
     "sha256": "f973843672efbfade44c470ab4e9c2f3455095d4690422264e1b00ab6691ef3b"
@@ -196,131 +196,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 709088200,
+            "wall_ns": 506684200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714392100,
+            "wall_ns": 534112900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423480300
+          "roundtrip_ns": 1040797100
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 705458800,
+            "wall_ns": 489069300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 687054800,
+            "wall_ns": 503300900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1392513600
+          "roundtrip_ns": 992370200
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 692648600,
+            "wall_ns": 495798800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 687747000,
+            "wall_ns": 512350300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1380395600
+          "roundtrip_ns": 1008149100
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 700539100,
+            "wall_ns": 485874400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 699274300,
+            "wall_ns": 496450700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1399813400
+          "roundtrip_ns": 982325100
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 679360100,
+            "wall_ns": 482193000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 701968700,
+            "wall_ns": 492525600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1381328800
+          "roundtrip_ns": 974718600
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 697550100,
+            "wall_ns": 482995600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 696177400,
+            "wall_ns": 482098200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1393727500
+          "roundtrip_ns": 965093800
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 694542900,
+            "wall_ns": 490387600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 686570500,
+            "wall_ns": 480248600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1381113400
+          "roundtrip_ns": 970636200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 692399100,
+            "wall_ns": 497922100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 690828000,
+            "wall_ns": 481851500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1383227100
+          "roundtrip_ns": 979773600
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 693867900,
+            "wall_ns": 507680800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688584000,
+            "wall_ns": 486155400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1382451900
+          "roundtrip_ns": 993836200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 682985200,
+            "wall_ns": 502456800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688835400,
+            "wall_ns": 488847700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1371820600
+          "roundtrip_ns": 991304500
         }
       ]
     },
@@ -349,131 +349,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 686367200,
+            "wall_ns": 497810800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 698972800,
+            "wall_ns": 492414100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1385340000
+          "roundtrip_ns": 990224900
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 716693500,
+            "wall_ns": 485791900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 709424100,
+            "wall_ns": 487414600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1426117600
+          "roundtrip_ns": 973206500
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 705517800,
+            "wall_ns": 475660800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714586900,
+            "wall_ns": 498182600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420104700
+          "roundtrip_ns": 973843400
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 715725600,
+            "wall_ns": 483528700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 705985800,
+            "wall_ns": 484509400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421711400
+          "roundtrip_ns": 968038100
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 713261700,
+            "wall_ns": 493606500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710943600,
+            "wall_ns": 482835900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424205300
+          "roundtrip_ns": 976442400
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 710538400,
+            "wall_ns": 483296600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711951800,
+            "wall_ns": 477960500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1422490200
+          "roundtrip_ns": 961257100
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 708673300,
+            "wall_ns": 497733300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 726545800,
+            "wall_ns": 487268000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1435219100
+          "roundtrip_ns": 985001300
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 715796100,
+            "wall_ns": 501398100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712632900,
+            "wall_ns": 488299300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1428429000
+          "roundtrip_ns": 989697400
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 712771400,
+            "wall_ns": 491222300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714642500,
+            "wall_ns": 489180300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1427413900
+          "roundtrip_ns": 980402600
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 704173800,
+            "wall_ns": 490019800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716979300,
+            "wall_ns": 485564900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421153100
+          "roundtrip_ns": 975584700
         }
       ]
     },
@@ -502,131 +502,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 723332800,
+            "wall_ns": 487148900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 699655300,
+            "wall_ns": 488948400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1422988100
+          "roundtrip_ns": 976097300
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 712704800,
+            "wall_ns": 490583700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 700740400,
+            "wall_ns": 485048300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1413445200
+          "roundtrip_ns": 975632000
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 710604900,
+            "wall_ns": 483226800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710154700,
+            "wall_ns": 477395700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420759600
+          "roundtrip_ns": 960622500
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 710271600,
+            "wall_ns": 491748300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713263300,
+            "wall_ns": 479928400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423534900
+          "roundtrip_ns": 971676700
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 746892600,
+            "wall_ns": 500506600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712372400,
+            "wall_ns": 490070700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1459265000
+          "roundtrip_ns": 990577300
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 712048300,
+            "wall_ns": 509904900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719422600,
+            "wall_ns": 480330700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1431470900
+          "roundtrip_ns": 990235600
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 700345000,
+            "wall_ns": 497742000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713850500,
+            "wall_ns": 491505000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1414195500
+          "roundtrip_ns": 989247000
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 713062600,
+            "wall_ns": 483726100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716135200,
+            "wall_ns": 492007700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1429197800
+          "roundtrip_ns": 975733800
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 709742000,
+            "wall_ns": 482662200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707044200,
+            "wall_ns": 494849600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1416786200
+          "roundtrip_ns": 977511800
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 711141500,
+            "wall_ns": 481913900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711293400,
+            "wall_ns": 490328900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1422434900
+          "roundtrip_ns": 972242800
         }
       ]
     },
@@ -655,131 +655,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 706782200,
+            "wall_ns": 483125000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717047800,
+            "wall_ns": 476856300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423830000
+          "roundtrip_ns": 959981300
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 714764800,
+            "wall_ns": 500993700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704511800,
+            "wall_ns": 483555700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1419276600
+          "roundtrip_ns": 984549400
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 713174700,
+            "wall_ns": 503971700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707045400,
+            "wall_ns": 476744100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420220100
+          "roundtrip_ns": 980715800
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 709189300,
+            "wall_ns": 491612500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714010400,
+            "wall_ns": 474219100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423199700
+          "roundtrip_ns": 965831600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 708037100,
+            "wall_ns": 485144900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712334100,
+            "wall_ns": 490856900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420371200
+          "roundtrip_ns": 976001800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 715908000,
+            "wall_ns": 475050700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 699287900,
+            "wall_ns": 485626500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1415195900
+          "roundtrip_ns": 960677200
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 711385500,
+            "wall_ns": 471763300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 739917500,
+            "wall_ns": 487268300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1451303000
+          "roundtrip_ns": 959031600
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 712275800,
+            "wall_ns": 481160900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712488900,
+            "wall_ns": 494903700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424764700
+          "roundtrip_ns": 976064600
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 708074200,
+            "wall_ns": 489828300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 709344200,
+            "wall_ns": 485635900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1417418400
+          "roundtrip_ns": 975464200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 716923100,
+            "wall_ns": 501287300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 698979000,
+            "wall_ns": 479597100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1415902100
+          "roundtrip_ns": 980884400
         }
       ]
     },
@@ -808,131 +808,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 709390800,
+            "wall_ns": 503774300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711965500,
+            "wall_ns": 489033300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421356300
+          "roundtrip_ns": 992807600
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 706465100,
+            "wall_ns": 501435300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713399800,
+            "wall_ns": 489218600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1419864900
+          "roundtrip_ns": 990653900
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 719703000,
+            "wall_ns": 496536900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 701120500,
+            "wall_ns": 476267100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420823500
+          "roundtrip_ns": 972804000
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 712065800,
+            "wall_ns": 483168600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 708809900,
+            "wall_ns": 496134500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420875700
+          "roundtrip_ns": 979303100
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 714870400,
+            "wall_ns": 488313200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 718245100,
+            "wall_ns": 489985900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1433115500
+          "roundtrip_ns": 978299100
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 709252000,
+            "wall_ns": 482982100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 718748100,
+            "wall_ns": 502168200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1428000100
+          "roundtrip_ns": 985150300
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 726419100,
+            "wall_ns": 483153300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 727646100,
+            "wall_ns": 491530700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1454065200
+          "roundtrip_ns": 974684000
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 707342300,
+            "wall_ns": 487755900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 709670800,
+            "wall_ns": 480602900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1417013100
+          "roundtrip_ns": 968358800
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 708032100,
+            "wall_ns": 489092300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 709379300,
+            "wall_ns": 484694900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1417411400
+          "roundtrip_ns": 973787200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 712758400,
+            "wall_ns": 520265000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707903400,
+            "wall_ns": 491817000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1420661800
+          "roundtrip_ns": 1012082000
         }
       ]
     },
@@ -961,131 +961,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 3444706400,
+            "wall_ns": 3137974500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3229607600,
+            "wall_ns": 2962419800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 6674314000
+          "roundtrip_ns": 6100394300
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 733089000,
+            "wall_ns": 501025700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 728853300,
+            "wall_ns": 516003600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1461942300
+          "roundtrip_ns": 1017029300
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 740181900,
+            "wall_ns": 501955500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 735008200,
+            "wall_ns": 517672700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1475190100
+          "roundtrip_ns": 1019628200
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 3420406400,
+            "wall_ns": 3103756500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3262181300,
+            "wall_ns": 2946636500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 6682587700
+          "roundtrip_ns": 6050393000
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 3415464300,
+            "wall_ns": 3128383400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3280322900,
+            "wall_ns": 2995202700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 6695787200
+          "roundtrip_ns": 6123586100
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 724586900,
+            "wall_ns": 497897500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 731316600,
+            "wall_ns": 505587400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1455903500
+          "roundtrip_ns": 1003484900
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 731420500,
+            "wall_ns": 508576800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 732365900,
+            "wall_ns": 498379500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1463786400
+          "roundtrip_ns": 1006956300
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 3462921200,
+            "wall_ns": 3118004400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3242859400,
+            "wall_ns": 2935069300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 6705780600
+          "roundtrip_ns": 6053073700
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 3472376100,
+            "wall_ns": 3123855100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3258143300,
+            "wall_ns": 2946144000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 6730519400
+          "roundtrip_ns": 6069999100
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 738409500,
+            "wall_ns": 518501900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 734408300,
+            "wall_ns": 510401200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1472817800
+          "roundtrip_ns": 1028903100
         }
       ]
     },
@@ -1114,131 +1114,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 708825000,
+            "wall_ns": 500847900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714831500,
+            "wall_ns": 486039400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423656500
+          "roundtrip_ns": 986887300
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 715429900,
+            "wall_ns": 495047900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 708703400,
+            "wall_ns": 488317400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424133300
+          "roundtrip_ns": 983365300
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 715519500,
+            "wall_ns": 496066500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714806400,
+            "wall_ns": 490263200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1430325900
+          "roundtrip_ns": 986329700
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 710853800,
+            "wall_ns": 495058200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721888900,
+            "wall_ns": 502490500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1432742700
+          "roundtrip_ns": 997548700
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 720375600,
+            "wall_ns": 492896800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 715539800,
+            "wall_ns": 501476600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1435915400
+          "roundtrip_ns": 994373400
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 713876600,
+            "wall_ns": 486345400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 708086300,
+            "wall_ns": 494561200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421962900
+          "roundtrip_ns": 980906600
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 715384900,
+            "wall_ns": 489643900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711203300,
+            "wall_ns": 490927000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1426588200
+          "roundtrip_ns": 980570900
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 716103100,
+            "wall_ns": 489431700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 722662000,
+            "wall_ns": 479024300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1438765100
+          "roundtrip_ns": 968456000
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 722576900,
+            "wall_ns": 499100300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 715424600,
+            "wall_ns": 490722600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1438001500
+          "roundtrip_ns": 989822900
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 720923900,
+            "wall_ns": 491663200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710405500,
+            "wall_ns": 480386400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1431329400
+          "roundtrip_ns": 972049600
         }
       ]
     },
@@ -1267,131 +1267,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 721407400,
+            "wall_ns": 518032900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719394800,
+            "wall_ns": 486071700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1440802200
+          "roundtrip_ns": 1004104600
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 706342200,
+            "wall_ns": 494588800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704877000,
+            "wall_ns": 486015400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1411219200
+          "roundtrip_ns": 980604200
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 711058600,
+            "wall_ns": 481122000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704921000,
+            "wall_ns": 491648900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1415979600
+          "roundtrip_ns": 972770900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 720921500,
+            "wall_ns": 500192100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 735809700,
+            "wall_ns": 488593200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1456731200
+          "roundtrip_ns": 988785300
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 713866800,
+            "wall_ns": 484323900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717389800,
+            "wall_ns": 492707300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1431256600
+          "roundtrip_ns": 977031200
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 711947500,
+            "wall_ns": 475372200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 702387800,
+            "wall_ns": 486156900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1414335300
+          "roundtrip_ns": 961529100
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 711511200,
+            "wall_ns": 481593800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712487500,
+            "wall_ns": 480835500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423998700
+          "roundtrip_ns": 962429300
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 725759000,
+            "wall_ns": 513398700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714642300,
+            "wall_ns": 488763200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1440401300
+          "roundtrip_ns": 1002161900
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 704628800,
+            "wall_ns": 496384900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720380300,
+            "wall_ns": 506631100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1425009100
+          "roundtrip_ns": 1003016000
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 712851800,
+            "wall_ns": 499572400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 705248900,
+            "wall_ns": 485807600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1418100700
+          "roundtrip_ns": 985380000
         }
       ]
     },
@@ -1420,131 +1420,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 737300800,
+            "wall_ns": 496862400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 724980900,
+            "wall_ns": 488670200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1462281700
+          "roundtrip_ns": 985532600
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 708269000,
+            "wall_ns": 477350500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720957600,
+            "wall_ns": 489400100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1429226600
+          "roundtrip_ns": 966750600
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 716768600,
+            "wall_ns": 486157200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 706252400,
+            "wall_ns": 510905300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423021000
+          "roundtrip_ns": 997062500
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 712747100,
+            "wall_ns": 481134300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 708592500,
+            "wall_ns": 501906900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421339600
+          "roundtrip_ns": 983041200
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 716613000,
+            "wall_ns": 500490700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716765400,
+            "wall_ns": 491873500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1433378400
+          "roundtrip_ns": 992364200
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 711359200,
+            "wall_ns": 531348700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710349800,
+            "wall_ns": 479309900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1421709000
+          "roundtrip_ns": 1010658600
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 711916600,
+            "wall_ns": 510131300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 701136600,
+            "wall_ns": 479312100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1413053200
+          "roundtrip_ns": 989443400
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 713240500,
+            "wall_ns": 500835800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713266400,
+            "wall_ns": 479349800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1426506900
+          "roundtrip_ns": 980185600
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 712825800,
+            "wall_ns": 517266600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711495500,
+            "wall_ns": 479421000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424321300
+          "roundtrip_ns": 996687600
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 709316100,
+            "wall_ns": 479879300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714026000,
+            "wall_ns": 500326100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1423342100
+          "roundtrip_ns": 980205400
         }
       ]
     },
@@ -1573,131 +1573,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 759870200,
+            "wall_ns": 536853300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 744389800,
+            "wall_ns": 524940300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1504260000
+          "roundtrip_ns": 1061793600
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 753894600,
+            "wall_ns": 515560000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 743631600,
+            "wall_ns": 523730600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1497526200
+          "roundtrip_ns": 1039290600
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 744962800,
+            "wall_ns": 515996500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 758078200,
+            "wall_ns": 528210300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1503041000
+          "roundtrip_ns": 1044206800
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 754195100,
+            "wall_ns": 528208800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 748417300,
+            "wall_ns": 537998700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1502612400
+          "roundtrip_ns": 1066207500
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 755763900,
+            "wall_ns": 528096200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 757156400,
+            "wall_ns": 566696700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1512920300
+          "roundtrip_ns": 1094792900
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 747386000,
+            "wall_ns": 522854200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 746308100,
+            "wall_ns": 536134300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1493694100
+          "roundtrip_ns": 1058988500
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 746519700,
+            "wall_ns": 528506800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 740873600,
+            "wall_ns": 523187400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1487393300
+          "roundtrip_ns": 1051694200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 755790900,
+            "wall_ns": 526670200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 748655200,
+            "wall_ns": 529061100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1504446100
+          "roundtrip_ns": 1055731300
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 750303400,
+            "wall_ns": 530849100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 752775800,
+            "wall_ns": 528652800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1503079200
+          "roundtrip_ns": 1059501900
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 732258200,
+            "wall_ns": 523002900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710116600,
+            "wall_ns": 523744000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1442374800
+          "roundtrip_ns": 1046746900
         }
       ]
     },
@@ -1726,131 +1726,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 983253400,
+            "wall_ns": 798817600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704453000,
+            "wall_ns": 512078800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1687706400
+          "roundtrip_ns": 1310896400
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 710229500,
+            "wall_ns": 497874400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 696761400,
+            "wall_ns": 516363900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1406990900
+          "roundtrip_ns": 1014238300
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 696946300,
+            "wall_ns": 491965400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 697664700,
+            "wall_ns": 502170500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1394611000
+          "roundtrip_ns": 994135900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 986401800,
+            "wall_ns": 785933600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719820800,
+            "wall_ns": 508540000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1706222600
+          "roundtrip_ns": 1294473600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 1013769900,
+            "wall_ns": 784954000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 739736400,
+            "wall_ns": 512296700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1753506300
+          "roundtrip_ns": 1297250700
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 700882100,
+            "wall_ns": 483870700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 724481600,
+            "wall_ns": 500096500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1425363700
+          "roundtrip_ns": 983967200
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 692364400,
+            "wall_ns": 481988900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 693954900,
+            "wall_ns": 496945200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1386319300
+          "roundtrip_ns": 978934100
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 988174600,
+            "wall_ns": 776943500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 705074700,
+            "wall_ns": 501630400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1693249300
+          "roundtrip_ns": 1278573900
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1005656600,
+            "wall_ns": 774778400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 696574000,
+            "wall_ns": 499815800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1702230600
+          "roundtrip_ns": 1274594200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 698414600,
+            "wall_ns": 479354400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 696292900,
+            "wall_ns": 497198900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1394707500
+          "roundtrip_ns": 976553300
         }
       ]
     },
@@ -1879,131 +1879,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1003065700,
+            "wall_ns": 775133400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710334000,
+            "wall_ns": 504146400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1713399700
+          "roundtrip_ns": 1279279800
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 692613200,
+            "wall_ns": 484131100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688838600,
+            "wall_ns": 504879100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1381451800
+          "roundtrip_ns": 989010200
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 686841100,
+            "wall_ns": 487100700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 696835700,
+            "wall_ns": 509872200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1383676800
+          "roundtrip_ns": 996972900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1021517800,
+            "wall_ns": 786862100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 700643500,
+            "wall_ns": 509799400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1722161300
+          "roundtrip_ns": 1296661500
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 997934700,
+            "wall_ns": 789758400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 700013500,
+            "wall_ns": 499559400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1697948200
+          "roundtrip_ns": 1289317800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 711198100,
+            "wall_ns": 482187200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 724087500,
+            "wall_ns": 514704700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1435285600
+          "roundtrip_ns": 996891900
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 708128400,
+            "wall_ns": 489860300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 731117600,
+            "wall_ns": 510740900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1439246000
+          "roundtrip_ns": 1000601200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 1011291300,
+            "wall_ns": 801188900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 725969600,
+            "wall_ns": 505576800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1737260900
+          "roundtrip_ns": 1306765700
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1005067500,
+            "wall_ns": 803502700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710052500,
+            "wall_ns": 497996600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1715120000
+          "roundtrip_ns": 1301499300
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 717717600,
+            "wall_ns": 493189100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707521700,
+            "wall_ns": 493731500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1425239300
+          "roundtrip_ns": 986920600
         }
       ]
     },
@@ -2032,131 +2032,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 701638600,
+            "wall_ns": 497998700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 701955300,
+            "wall_ns": 479526000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1403593900
+          "roundtrip_ns": 977524700
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 696227300,
+            "wall_ns": 478274700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716085600,
+            "wall_ns": 487681000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1412312900
+          "roundtrip_ns": 965955700
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 728044200,
+            "wall_ns": 476402400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 683680200,
+            "wall_ns": 492326900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1411724400
+          "roundtrip_ns": 968729300
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 704889500,
+            "wall_ns": 491440800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 690692600,
+            "wall_ns": 494241200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1395582100
+          "roundtrip_ns": 985682000
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 684311900,
+            "wall_ns": 480428600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717379000,
+            "wall_ns": 483740400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1401690900
+          "roundtrip_ns": 964169000
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 689938500,
+            "wall_ns": 491939900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 691726700,
+            "wall_ns": 479266300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1381665200
+          "roundtrip_ns": 971206200
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 691082700,
+            "wall_ns": 493141100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 677179900,
+            "wall_ns": 480826900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1368262600
+          "roundtrip_ns": 973968000
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 717804600,
+            "wall_ns": 492331800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719194600,
+            "wall_ns": 480624400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1436999200
+          "roundtrip_ns": 972956200
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 712375200,
+            "wall_ns": 485024400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719652100,
+            "wall_ns": 480741800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1432027300
+          "roundtrip_ns": 965766200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 716428800,
+            "wall_ns": 479202300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720430800,
+            "wall_ns": 526422900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1436859600
+          "roundtrip_ns": 1005625200
         }
       ]
     },
@@ -2185,131 +2185,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 853724700,
+            "wall_ns": 622642800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 742019200,
+            "wall_ns": 524074300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1595743900
+          "roundtrip_ns": 1146717100
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 721639900,
+            "wall_ns": 493224800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 729043200,
+            "wall_ns": 503564700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450683100
+          "roundtrip_ns": 996789500
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 746713700,
+            "wall_ns": 506934100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 734549900,
+            "wall_ns": 512628200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1481263600
+          "roundtrip_ns": 1019562300
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 863803900,
+            "wall_ns": 612597800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 760763700,
+            "wall_ns": 505539900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1624567600
+          "roundtrip_ns": 1118137700
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 854632100,
+            "wall_ns": 606598900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 750749500,
+            "wall_ns": 509857200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1605381600
+          "roundtrip_ns": 1116456100
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 736901100,
+            "wall_ns": 488603800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 728399600,
+            "wall_ns": 500998100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1465300700
+          "roundtrip_ns": 989601900
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 732911300,
+            "wall_ns": 491125600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 740994100,
+            "wall_ns": 495206500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1473905400
+          "roundtrip_ns": 986332100
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 852394000,
+            "wall_ns": 604694700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 746806500,
+            "wall_ns": 504089800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1599200500
+          "roundtrip_ns": 1108784500
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 854176900,
+            "wall_ns": 605233500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 731198600,
+            "wall_ns": 506893700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1585375500
+          "roundtrip_ns": 1112127200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 722952200,
+            "wall_ns": 494439600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 733040200,
+            "wall_ns": 483985500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1455992400
+          "roundtrip_ns": 978425100
         }
       ]
     },
@@ -2338,131 +2338,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 811477200,
+            "wall_ns": 596948700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 723179500,
+            "wall_ns": 487830600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1534656700
+          "roundtrip_ns": 1084779300
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 723149100,
+            "wall_ns": 502370800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 727719100,
+            "wall_ns": 487961600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450868200
+          "roundtrip_ns": 990332400
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 729899600,
+            "wall_ns": 491937100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 731497600,
+            "wall_ns": 495309800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1461397200
+          "roundtrip_ns": 987246900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 821828700,
+            "wall_ns": 580764900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 728027000,
+            "wall_ns": 495117700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1549855700
+          "roundtrip_ns": 1075882600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 815197800,
+            "wall_ns": 591986800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 733086200,
+            "wall_ns": 501297800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1548284000
+          "roundtrip_ns": 1093284600
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 722635500,
+            "wall_ns": 493439800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 729736500,
+            "wall_ns": 500713400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1452372000
+          "roundtrip_ns": 994153200
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 723175500,
+            "wall_ns": 485245300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 718142300,
+            "wall_ns": 495682400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1441317800
+          "roundtrip_ns": 980927700
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 809609400,
+            "wall_ns": 568558400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 722851400,
+            "wall_ns": 511144100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1532460800
+          "roundtrip_ns": 1079702500
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 797384000,
+            "wall_ns": 565211300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 730677300,
+            "wall_ns": 500076000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1528061300
+          "roundtrip_ns": 1065287300
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 760812500,
+            "wall_ns": 478233500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 736662900,
+            "wall_ns": 504120800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1497475400
+          "roundtrip_ns": 982354300
         }
       ]
     },
@@ -2491,131 +2491,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 803609000,
+            "wall_ns": 581555800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 722486300,
+            "wall_ns": 502777300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1526095300
+          "roundtrip_ns": 1084333100
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 707249600,
+            "wall_ns": 491084800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717456700,
+            "wall_ns": 510975200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424706300
+          "roundtrip_ns": 1002060000
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 729926600,
+            "wall_ns": 475313400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720031500,
+            "wall_ns": 504392600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1449958100
+          "roundtrip_ns": 979706000
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 811714100,
+            "wall_ns": 575598400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 722112400,
+            "wall_ns": 496719800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1533826500
+          "roundtrip_ns": 1072318200
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 803495100,
+            "wall_ns": 576373600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721502600,
+            "wall_ns": 482721200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1524997700
+          "roundtrip_ns": 1059094800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 717846600,
+            "wall_ns": 485042000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717688000,
+            "wall_ns": 486213500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1435534600
+          "roundtrip_ns": 971255500
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 722605600,
+            "wall_ns": 491351300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 729705900,
+            "wall_ns": 492610900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1452311500
+          "roundtrip_ns": 983962200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 804099400,
+            "wall_ns": 583923300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 725564800,
+            "wall_ns": 496440800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1529664200
+          "roundtrip_ns": 1080364100
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 806644200,
+            "wall_ns": 584193000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 727474900,
+            "wall_ns": 495928500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1534119100
+          "roundtrip_ns": 1080121500
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 732559300,
+            "wall_ns": 501572700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 741507700,
+            "wall_ns": 495764500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1474067000
+          "roundtrip_ns": 997337200
         }
       ]
     },
@@ -2644,131 +2644,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 3891089200,
+            "wall_ns": 3509872100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3558717200,
+            "wall_ns": 3181567800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 7449806400
+          "roundtrip_ns": 6691439900
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 757657000,
+            "wall_ns": 525554200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 746876700,
+            "wall_ns": 510758900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1504533700
+          "roundtrip_ns": 1036313100
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 738974600,
+            "wall_ns": 522057400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 750139200,
+            "wall_ns": 511213000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1489113800
+          "roundtrip_ns": 1033270400
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 3805835900,
+            "wall_ns": 3493658100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3558617900,
+            "wall_ns": 3182151500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 7364453800
+          "roundtrip_ns": 6675809600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 3839814900,
+            "wall_ns": 3532238000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3582770300,
+            "wall_ns": 3216391800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 7422585200
+          "roundtrip_ns": 6748629800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 749720400,
+            "wall_ns": 524137100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 751546200,
+            "wall_ns": 535827100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1501266600
+          "roundtrip_ns": 1059964200
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 743107500,
+            "wall_ns": 540437000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 746874300,
+            "wall_ns": 550824300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1489981800
+          "roundtrip_ns": 1091261300
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 3808767300,
+            "wall_ns": 3436209000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3586422900,
+            "wall_ns": 3292662000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 7395190200
+          "roundtrip_ns": 6728871000
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 3869002000,
+            "wall_ns": 3475937800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 3566279700,
+            "wall_ns": 3219687700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 7435281700
+          "roundtrip_ns": 6695625500
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 758429000,
+            "wall_ns": 524045000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 754773600,
+            "wall_ns": 511031100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1513202600
+          "roundtrip_ns": 1035076100
         }
       ]
     },
@@ -2797,131 +2797,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1106270200,
+            "wall_ns": 848098300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 768139000,
+            "wall_ns": 537934400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1874409200
+          "roundtrip_ns": 1386032700
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 763797100,
+            "wall_ns": 531823500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 736502400,
+            "wall_ns": 497731000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1500299500
+          "roundtrip_ns": 1029554500
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 760516100,
+            "wall_ns": 522094600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 739152100,
+            "wall_ns": 502050600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1499668200
+          "roundtrip_ns": 1024145200
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1105024000,
+            "wall_ns": 846839300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 777607300,
+            "wall_ns": 541072800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1882631300
+          "roundtrip_ns": 1387912100
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 1095258500,
+            "wall_ns": 842803700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 763427900,
+            "wall_ns": 539289000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1858686400
+          "roundtrip_ns": 1382092700
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 763612500,
+            "wall_ns": 526091700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 837207200,
+            "wall_ns": 516781000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1600819700
+          "roundtrip_ns": 1042872700
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 772497000,
+            "wall_ns": 523233400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 725003400,
+            "wall_ns": 508058800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1497500400
+          "roundtrip_ns": 1031292200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 1083580000,
+            "wall_ns": 825522100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 776853500,
+            "wall_ns": 541089800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1860433500
+          "roundtrip_ns": 1366611900
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1104182500,
+            "wall_ns": 838648000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 771785600,
+            "wall_ns": 541989100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1875968100
+          "roundtrip_ns": 1380637100
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 763674200,
+            "wall_ns": 524711000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 754852400,
+            "wall_ns": 496168900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1518526600
+          "roundtrip_ns": 1020879900
         }
       ]
     },
@@ -2950,131 +2950,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 731732000,
+            "wall_ns": 485917500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 736661500,
+            "wall_ns": 492073100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1468393500
+          "roundtrip_ns": 977990600
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 746414200,
+            "wall_ns": 488274600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 722076000,
+            "wall_ns": 489857200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1468490200
+          "roundtrip_ns": 978131800
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 720660600,
+            "wall_ns": 489655800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717752300,
+            "wall_ns": 497727400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1438412900
+          "roundtrip_ns": 987383200
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 716836500,
+            "wall_ns": 482740500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 732449300,
+            "wall_ns": 502995900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1449285800
+          "roundtrip_ns": 985736400
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 728899200,
+            "wall_ns": 481610000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 710461900,
+            "wall_ns": 474025900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1439361100
+          "roundtrip_ns": 955635900
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 718306000,
+            "wall_ns": 487968100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719706100,
+            "wall_ns": 473657800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1438012100
+          "roundtrip_ns": 961625900
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 710852000,
+            "wall_ns": 495316100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721992500,
+            "wall_ns": 479749800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1432844500
+          "roundtrip_ns": 975065900
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 727849300,
+            "wall_ns": 502984700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704078600,
+            "wall_ns": 477357000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1431927900
+          "roundtrip_ns": 980341700
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 719628500,
+            "wall_ns": 497713800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717078100,
+            "wall_ns": 498631500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1436706600
+          "roundtrip_ns": 996345300
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 721253100,
+            "wall_ns": 492597200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716342500,
+            "wall_ns": 491850500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1437595600
+          "roundtrip_ns": 984447700
         }
       ]
     },
@@ -3103,131 +3103,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 715442900,
+            "wall_ns": 483005600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 733254000,
+            "wall_ns": 487630900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1448696900
+          "roundtrip_ns": 970636500
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 732202200,
+            "wall_ns": 483948600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721472200,
+            "wall_ns": 496185400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1453674400
+          "roundtrip_ns": 980134000
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 724389000,
+            "wall_ns": 485545000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 726324800,
+            "wall_ns": 481636600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450713800
+          "roundtrip_ns": 967181600
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 717968700,
+            "wall_ns": 489426600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 732806100,
+            "wall_ns": 480459000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450774800
+          "roundtrip_ns": 969885600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 732703000,
+            "wall_ns": 492194600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719832400,
+            "wall_ns": 483018400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1452535400
+          "roundtrip_ns": 975213000
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 726008100,
+            "wall_ns": 495071800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 727204000,
+            "wall_ns": 481283600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1453212100
+          "roundtrip_ns": 976355400
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 725389100,
+            "wall_ns": 483076600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 718857600,
+            "wall_ns": 486624300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1444246700
+          "roundtrip_ns": 969700900
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 716147400,
+            "wall_ns": 479952000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721547200,
+            "wall_ns": 501058100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1437694600
+          "roundtrip_ns": 981010100
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 719875600,
+            "wall_ns": 486941900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 704958900,
+            "wall_ns": 500665300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424834500
+          "roundtrip_ns": 987607200
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 727463200,
+            "wall_ns": 483590000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714590800,
+            "wall_ns": 488552400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1442054000
+          "roundtrip_ns": 972142400
         }
       ]
     },
@@ -3256,131 +3256,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 712688500,
+            "wall_ns": 478623200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714979400,
+            "wall_ns": 489045000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1427667900
+          "roundtrip_ns": 967668200
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 722791500,
+            "wall_ns": 490673700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 721797500,
+            "wall_ns": 508215700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1444589000
+          "roundtrip_ns": 998889400
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 725127000,
+            "wall_ns": 488266900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720468200,
+            "wall_ns": 478317800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1445595200
+          "roundtrip_ns": 966584700
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 714042800,
+            "wall_ns": 500895100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 711438200,
+            "wall_ns": 472531300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1425481000
+          "roundtrip_ns": 973426400
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 715795800,
+            "wall_ns": 497487100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713712700,
+            "wall_ns": 474647700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1429508500
+          "roundtrip_ns": 972134800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 727718600,
+            "wall_ns": 476922700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 720600100,
+            "wall_ns": 498810800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1448318700
+          "roundtrip_ns": 975733500
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 719475700,
+            "wall_ns": 485444400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 713290200,
+            "wall_ns": 512169100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1432765900
+          "roundtrip_ns": 997613500
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 713642200,
+            "wall_ns": 481795300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 723554600,
+            "wall_ns": 497498500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1437196800
+          "roundtrip_ns": 979293800
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 724951600,
+            "wall_ns": 489533600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 719853500,
+            "wall_ns": 490113100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1444805100
+          "roundtrip_ns": 979646700
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 725014400,
+            "wall_ns": 485754200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 725768300,
+            "wall_ns": 482088400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450782700
+          "roundtrip_ns": 967842600
         }
       ]
     },
@@ -3409,131 +3409,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 715705400,
+            "wall_ns": 506623200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 760838100,
+            "wall_ns": 483142500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1476543500
+          "roundtrip_ns": 989765700
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 722781800,
+            "wall_ns": 496264200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 718112000,
+            "wall_ns": 483502300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1440893800
+          "roundtrip_ns": 979766500
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 725958100,
+            "wall_ns": 498946500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 732778100,
+            "wall_ns": 477459900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1458736200
+          "roundtrip_ns": 976406400
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 725209900,
+            "wall_ns": 494408500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717554100,
+            "wall_ns": 487774100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1442764000
+          "roundtrip_ns": 982182600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 708367500,
+            "wall_ns": 480064200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 716462200,
+            "wall_ns": 489325800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424829700
+          "roundtrip_ns": 969390000
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 722987500,
+            "wall_ns": 484018700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 737694900,
+            "wall_ns": 499319700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1460682400
+          "roundtrip_ns": 983338400
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 690507600,
+            "wall_ns": 474206600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 697713800,
+            "wall_ns": 491700200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1388221400
+          "roundtrip_ns": 965906800
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 667826000,
+            "wall_ns": 483178100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 683748100,
+            "wall_ns": 472780600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1351574100
+          "roundtrip_ns": 955958700
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 677033300,
+            "wall_ns": 497225300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 677903300,
+            "wall_ns": 481222600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1354936600
+          "roundtrip_ns": 978447900
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 706243000,
+            "wall_ns": 488983100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 673361700,
+            "wall_ns": 475068200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1379604700
+          "roundtrip_ns": 964051300
         }
       ]
     },
@@ -3562,131 +3562,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 708710400,
+            "wall_ns": 499959000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 741507300,
+            "wall_ns": 479163900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450217700
+          "roundtrip_ns": 979122900
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 707091700,
+            "wall_ns": 498345300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 695990000,
+            "wall_ns": 491522300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1403081700
+          "roundtrip_ns": 989867600
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 684993100,
+            "wall_ns": 490064000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 683911100,
+            "wall_ns": 488066700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1368904200
+          "roundtrip_ns": 978130700
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 708200000,
+            "wall_ns": 484800100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 677747400,
+            "wall_ns": 481669500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1385947400
+          "roundtrip_ns": 966469600
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 689525300,
+            "wall_ns": 485316500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688936800,
+            "wall_ns": 489798600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1378462100
+          "roundtrip_ns": 975115100
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 678487700,
+            "wall_ns": 485717400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 691402400,
+            "wall_ns": 483539900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1369890100
+          "roundtrip_ns": 969257300
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 676266000,
+            "wall_ns": 488131200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688232800,
+            "wall_ns": 471272000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1364498800
+          "roundtrip_ns": 959403200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 687800400,
+            "wall_ns": 495161000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 666361700,
+            "wall_ns": 476673800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1354162100
+          "roundtrip_ns": 971834800
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 688941700,
+            "wall_ns": 498703500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 673620700,
+            "wall_ns": 488697200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1362562400
+          "roundtrip_ns": 987400700
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 679842500,
+            "wall_ns": 496770600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 676791600,
+            "wall_ns": 489116900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1356634100
+          "roundtrip_ns": 985887500
         }
       ]
     },
@@ -3715,131 +3715,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 695221700,
+            "wall_ns": 509350600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 694533200,
+            "wall_ns": 487603300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1389754900
+          "roundtrip_ns": 996953900
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 694077400,
+            "wall_ns": 484636200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 684968300,
+            "wall_ns": 489418300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1379045700
+          "roundtrip_ns": 974054500
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 689374600,
+            "wall_ns": 484125300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 670396200,
+            "wall_ns": 494410900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1359770800
+          "roundtrip_ns": 978536200
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 695188100,
+            "wall_ns": 480627000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 702918000,
+            "wall_ns": 495013000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1398106100
+          "roundtrip_ns": 975640000
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 676895600,
+            "wall_ns": 490083900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 685137400,
+            "wall_ns": 481027000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1362033000
+          "roundtrip_ns": 971110900
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 677338700,
+            "wall_ns": 495073100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 677003900,
+            "wall_ns": 482732200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1354342600
+          "roundtrip_ns": 977805300
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 684263900,
+            "wall_ns": 534208400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 681180800,
+            "wall_ns": 480116000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1365444700
+          "roundtrip_ns": 1014324400
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 693821700,
+            "wall_ns": 494148700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707755300,
+            "wall_ns": 479896000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1401577000
+          "roundtrip_ns": 974044700
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 690492300,
+            "wall_ns": 489170100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 706194600,
+            "wall_ns": 492497800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1396686900
+          "roundtrip_ns": 981667900
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 676795000,
+            "wall_ns": 478288800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 680654700,
+            "wall_ns": 494381600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1357449700
+          "roundtrip_ns": 972670400
         }
       ]
     },
@@ -3868,131 +3868,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 696375500,
+            "wall_ns": 486012100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 680730200,
+            "wall_ns": 508818300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1377105700
+          "roundtrip_ns": 994830400
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 689669700,
+            "wall_ns": 487354800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 682693500,
+            "wall_ns": 495529600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1372363200
+          "roundtrip_ns": 982884400
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 681691600,
+            "wall_ns": 476226100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 681267000,
+            "wall_ns": 477918800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1362958600
+          "roundtrip_ns": 954144900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 682680900,
+            "wall_ns": 492444400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 692087100,
+            "wall_ns": 487128400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1374768000
+          "roundtrip_ns": 979572800
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 695846600,
+            "wall_ns": 501574800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 678542300,
+            "wall_ns": 484905000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1374388900
+          "roundtrip_ns": 986479800
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 714946200,
+            "wall_ns": 497333600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 700880100,
+            "wall_ns": 479996100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1415826300
+          "roundtrip_ns": 977329700
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 686258100,
+            "wall_ns": 500747000,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 689384800,
+            "wall_ns": 483818700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1375642900
+          "roundtrip_ns": 984565700
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 717949000,
+            "wall_ns": 491650200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 729354300,
+            "wall_ns": 503101200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1447303300
+          "roundtrip_ns": 994751400
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 724645900,
+            "wall_ns": 497704100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 729209800,
+            "wall_ns": 503615600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1453855700
+          "roundtrip_ns": 1001319700
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 707784400,
+            "wall_ns": 486210600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 698269900,
+            "wall_ns": 522983100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1406054300
+          "roundtrip_ns": 1009193700
         }
       ]
     },
@@ -4021,131 +4021,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 681804500,
+            "wall_ns": 483039900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 685269100,
+            "wall_ns": 507881000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1367073600
+          "roundtrip_ns": 990920900
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 687215400,
+            "wall_ns": 490678700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 680112700,
+            "wall_ns": 483148600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1367328100
+          "roundtrip_ns": 973827300
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 685584800,
+            "wall_ns": 486483700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 686604200,
+            "wall_ns": 491081700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1372189000
+          "roundtrip_ns": 977565400
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 687676000,
+            "wall_ns": 503055100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 687589300,
+            "wall_ns": 479707900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1375265300
+          "roundtrip_ns": 982763000
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 675366500,
+            "wall_ns": 498758600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688661500,
+            "wall_ns": 474775700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1364028000
+          "roundtrip_ns": 973534300
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 670300000,
+            "wall_ns": 485567800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 688383400,
+            "wall_ns": 477461000,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1358683400
+          "roundtrip_ns": 963028800
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 689514400,
+            "wall_ns": 475553600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 673661800,
+            "wall_ns": 485813800,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1363176200
+          "roundtrip_ns": 961367400
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 693079400,
+            "wall_ns": 481306600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 689655700,
+            "wall_ns": 499576400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1382735100
+          "roundtrip_ns": 980883000
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 679451100,
+            "wall_ns": 480123600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 687951000,
+            "wall_ns": 496883300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1367402100
+          "roundtrip_ns": 977006900
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 673961900,
+            "wall_ns": 484021300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 684152500,
+            "wall_ns": 485403400,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1358114400
+          "roundtrip_ns": 969424700
         }
       ]
     },
@@ -4174,131 +4174,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 733042900,
+            "wall_ns": 541884700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717947600,
+            "wall_ns": 517186500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1450990500
+          "roundtrip_ns": 1059071200
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 731251900,
+            "wall_ns": 536981300,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714417300,
+            "wall_ns": 519297900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1445669200
+          "roundtrip_ns": 1056279200
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 709900000,
+            "wall_ns": 526306800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 732254400,
+            "wall_ns": 517976100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1442154400
+          "roundtrip_ns": 1044282900
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 728106000,
+            "wall_ns": 540212500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 707919500,
+            "wall_ns": 522969700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1436025500
+          "roundtrip_ns": 1063182200
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 732031500,
+            "wall_ns": 538918900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 736354000,
+            "wall_ns": 521005100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1468385500
+          "roundtrip_ns": 1059924000
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 727555300,
+            "wall_ns": 532072600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 730427000,
+            "wall_ns": 524453300,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1457982300
+          "roundtrip_ns": 1056525900
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 743493500,
+            "wall_ns": 530620700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 714284400,
+            "wall_ns": 518890500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1457777900
+          "roundtrip_ns": 1049511200
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 737285800,
+            "wall_ns": 546621200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 717223000,
+            "wall_ns": 531704900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1454508800
+          "roundtrip_ns": 1078326100
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 727903400,
+            "wall_ns": 529576700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 726113000,
+            "wall_ns": 520876700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1454016400
+          "roundtrip_ns": 1050453400
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 708501300,
+            "wall_ns": 521072400,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 715685400,
+            "wall_ns": 517083600,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1424186700
+          "roundtrip_ns": 1038156000
         }
       ]
     },
@@ -4327,131 +4327,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 691211400,
+            "wall_ns": 482191200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 671832600,
+            "wall_ns": 493791500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1363044000
+          "roundtrip_ns": 975982700
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 692645500,
+            "wall_ns": 481916200,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 685405700,
+            "wall_ns": 494268900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1378051200
+          "roundtrip_ns": 976185100
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 676085500,
+            "wall_ns": 481516500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 685939800,
+            "wall_ns": 494581100,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1362025300
+          "roundtrip_ns": 976097600
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 675629100,
+            "wall_ns": 480354600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 686803500,
+            "wall_ns": 493087500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1362432600
+          "roundtrip_ns": 973442100
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 705655000,
+            "wall_ns": 498725700,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 687728700,
+            "wall_ns": 483591500,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1393383700
+          "roundtrip_ns": 982317200
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 685938800,
+            "wall_ns": 496331500,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 686569900,
+            "wall_ns": 482159200,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1372508700
+          "roundtrip_ns": 978490700
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 683673800,
+            "wall_ns": 499724600,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 712317900,
+            "wall_ns": 476309700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1395991700
+          "roundtrip_ns": 976034300
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 689311900,
+            "wall_ns": 498550800,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 697622600,
+            "wall_ns": 484351700,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1386934500
+          "roundtrip_ns": 982902500
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 687246600,
+            "wall_ns": 476625100,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 678847300,
+            "wall_ns": 495569900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1366093900
+          "roundtrip_ns": 972195000
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 697155300,
+            "wall_ns": 478462900,
             "peak_rss_kib": null
           },
           "decode": {
-            "wall_ns": 677350400,
+            "wall_ns": 483393900,
             "peak_rss_kib": null
           },
-          "roundtrip_ns": 1374505700
+          "roundtrip_ns": 961856800
         }
       ]
     }
@@ -4464,6 +4464,30 @@
     "logical_processors": 12,
     "processor": "Intel(R) Core(TM) i7-8750H CPU @ 2.20GHz",
     "processor_affinity_mask": 16,
-    "peak_rss_collected": false
+    "peak_rss_collected": false,
+    "observation": {
+      "sampling": "Before and after the run. Up to twelve active processes by CPU seconds over a window of at least two seconds. No continuous isolation.",
+      "before": {
+        "utc": "2026-12-20T08:40:26.1030472Z",
+        "system_load_percent": 0,
+        "power_plan": "Razer Cortex Power Plan",
+        "sampled_process_cpu_seconds_by_group": {
+          "system services": 0.453125,
+          "shell and network": 0.109375,
+          "device services": 0.03125
+        }
+      },
+      "after": {
+        "utc": "2026-12-20T08:46:10.8872279Z",
+        "system_load_percent": 14,
+        "power_plan": "Razer Cortex Power Plan",
+        "sampled_process_cpu_seconds_by_group": {
+          "system services": 0.53125,
+          "shell and network": 0.0625,
+          "other applications": 0.046875,
+          "browser": 0.015625
+        }
+      }
+    }
   }
 }

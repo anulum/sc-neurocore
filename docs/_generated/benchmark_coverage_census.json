@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 30,
-    "outdated": 145,
+    "current": 41,
+    "outdated": 134,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2627,43 +2627,19 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_backends.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_cli_windows.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_file_workflows.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "codec_file_workflows_windows.json"
     },
     {
@@ -2778,23 +2754,11 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_backends.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "installed_codec_windows.json"
     },
     {
@@ -2808,10 +2772,7 @@
       "name": "isi_codec_backends.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "isi_codec_windows.json"
     },
     {
@@ -3885,27 +3846,15 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "changed": [
-        "engine/src/spike_events.rs",
-        "engine/src/waveform_stream.rs",
-        "src/sc_neurocore/spike_codec/spike_events.py",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "changed": [
-        "engine/src/waveform_stream.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_container_backends.json"
     },
     {
-      "changed": [
-        "engine/src/waveform_stream.rs"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_container_windows.json"
     },
     {
@@ -3913,18 +3862,7 @@
       "name": "waveform_lossless_files.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "engine/src/waveform_stream.rs",
-        "requirements/build.txt",
-        "requirements/hub.txt",
-        "requirements/maturin.txt",
-        "requirements/runtime.txt",
-        "src/sc_neurocore/spike_codec/waveform_stream.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "waveform_stream_backends.json"
     }
   ],

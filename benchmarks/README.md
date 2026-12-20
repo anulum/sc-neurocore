@@ -340,8 +340,8 @@ export RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 BLIS_NUM_THREADS=1
 export VECLIB_MAXIMUM_THREADS=1
 
-cpu=4
-adapter='GeForce GTX 1060'
+cpu=5
+adapter='GeForce GTX 1070 Ti'
 driver='NVIDIA 580.196.07'
 SC_GPU_ADAPTER="$adapter" taskset -c "$cpu" \
     python benchmarks/bench_waveform_stream_backends.py S001R01.edf \

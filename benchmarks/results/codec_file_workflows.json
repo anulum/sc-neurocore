@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "started_utc": "2026-12-19T19:33:18.475863+00:00",
-  "finished_utc": "2026-12-19T19:40:10.389656+00:00",
+  "started_utc": "2026-12-20T08:42:22.025819+00:00",
+  "finished_utc": "2026-12-20T09:09:45.624234+00:00",
   "scope": "fresh console process per stage, normal filesystem cache, atomic file publication",
   "repetitions": 5,
   "host": {
@@ -31,7 +31,7 @@
     "benchmarks/bench_codec_file_workflows.py": "918bc7c5d7d1d5c9994ff720b83d5ca47bd4655f8da23c760466a505351637cb",
     "benchmarks/codec_file_workflow.py": "6b21d33b4e070aff39f9fa6e38357785efec164416003cc68012bfe9b0874ed2",
     "benchmarks/fixtures/codec_cli_pcm16.wav": "b69158e44515c595a3167f215807b0156ca98fc173bda0020c6e8fe213452d72",
-    "benchmarks/results/codec_cli_backends.json": "2381018486223fde896c8d9bfa89d961a08750f893bd4987ad02887d2aca9295",
+    "benchmarks/results/codec_cli_backends.json": "5c64ead009793c550241cb2db1de87f156144e37146b30209ac00e0e6e8c04db",
     "bridge/pyproject.toml": "898f4c3ab709a176eea203955ec3e70c21987208381c99380d4d0e06e80ea86d",
     "bridge/sc_neurocore_engine/__init__.py": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88",
     "engine/Cargo.toml": "ec16a63d77011d2e1538e0e155cb3139a50e89517e6fbbd7016bfcb9aa75d24d",
@@ -62,9 +62,9 @@
     "engine/src/raster_stream.rs": "5ba893340bcafa8c6e8a493dc6a3f1cc0257b3d0eb0ad309ab04900b3d6c6b02",
     "engine/src/raster_stream/bindings.rs": "d44b0b017b46930f73b5f42c84d606b36a76197895e9afa252b1b1565ddeb1f9",
     "engine/src/raster_stream/frame.rs": "1f8a502b8c7eeec821d82fb4f9664d871bdcfd76b3041a2d382b8d393e91d842",
-    "engine/src/spike_events.rs": "cc2987dd6d84c1277f68c5dadf5abb56c01285cd943d44073204ee524d7a2891",
+    "engine/src/spike_events.rs": "1ff064546556c2abc35946a90fd0e9414b9d1cff5cec14992165221457bd036e",
     "engine/src/waveform_codec.rs": "5f2e9da2fc4c17c2bf7ba45fadc50742c3ef831fbd46c1ce4ccb1bac4f9257d0",
-    "engine/src/waveform_stream.rs": "51180d3ad77eec13f879a63454ca309afa30e9336522034fff011f4d342c84f0",
+    "engine/src/waveform_stream.rs": "3301cf8d9a600471226f2b85c58142855cb2049619ec0dcd92ba5968c1c32622",
     "engine/src/waveform_stream_gpu.rs": "49f1bc2f0a83ec5f48215d051dc64f8b5a6b26bc16a81f21b8bf198dbbe7444d",
     "pyproject.toml": "fbd92a17ebe4590b54daba1a1ebab4af28438f79ea5fa0342755bd351e3d4aed",
     "src/sc_neurocore/cli/codec/file.py": "58db59fd86495f65dd7176ed9733de30e9d827872c83b1a71445a01c9a1c5e5c",
@@ -90,11 +90,11 @@
     "src/sc_neurocore/spike_codec/predictive_codec.py": "a53568851c9b7b36c94429661f2d3ab0dd3f85f680f6f206ebbce76b33242d95",
     "src/sc_neurocore/spike_codec/raster_frame.py": "3dfdfc69692eea6c7859909266df7a8e3d8a4b718fa991c85b7419ee1b3905f0",
     "src/sc_neurocore/spike_codec/registry.py": "84aab7e28bc8eed2496ede664a05c218f9a0695231419ea14305a17854472a8c",
-    "src/sc_neurocore/spike_codec/spike_events.py": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98",
+    "src/sc_neurocore/spike_codec/spike_events.py": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101",
     "src/sc_neurocore/spike_codec/streaming_codec.py": "63a90368f3d5af907f2074df98f6b9512b9d4d6c86cefc0e36708f1b0bb1048d",
     "src/sc_neurocore/spike_codec/waveform_codec.py": "b560d1e87b4d3ac1b7624379db67ca590d82269150b6d2fafc538153d36af99c",
     "src/sc_neurocore/spike_codec/waveform_compression.py": "82f1294730c492f2db67fd40b355c3ea085e445a37f4890777ba7d7444563e7c",
-    "src/sc_neurocore/spike_codec/waveform_stream.py": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3",
+    "src/sc_neurocore/spike_codec/waveform_stream.py": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d",
     "src/sc_neurocore/spike_codec/wire_fields.py": "996716429d3adb9f238c455b15df41e3e9551fb8c3149c9adda06468e6317d49",
     "tools/installed_codec_acceptance.py": "1b86f9c2bb26161833e0d9e3a8d964ecbf62ea2d9ba2c47b11257e098147450a",
     "tools/installed_codec_cases.py": "7d960ba25ea76a74841b29ec0b9230d93395aae832c9e94db396a03b68db4588"
@@ -103,7 +103,7 @@
     "base_version": "4.3.0",
     "requires_python": ">=3.14",
     "base_wheel": "sc_neurocore-4.3.0-py3-none-any.whl",
-    "base_sha256": "677ff9a9d3799a86c27475ec2147a1205cee641fd41ac3438d5dcce79518bfe3",
+    "base_sha256": "63ba856b52ebd5246b00ad8ba0ba2aaeec9c9debe963a0faa7918cc9f467581b",
     "base_modules": {
       "sc_neurocore": {
         "member": "sc_neurocore/__init__.py",
@@ -135,7 +135,7 @@
       },
       "sc_neurocore.spike_codec.spike_events": {
         "member": "sc_neurocore/spike_codec/spike_events.py",
-        "sha256": "8dcf83f38e3a9fe08246ec81ddaccc0221ccc463cf9c3286824e5268b47cbc98"
+        "sha256": "3919dd3f0bae48b4a7a5b0ddfed780a5f0a10e60a88f2318529740e09aa4b101"
       },
       "sc_neurocore.spike_codec.streaming_codec": {
         "member": "sc_neurocore/spike_codec/streaming_codec.py",
@@ -147,25 +147,25 @@
       },
       "sc_neurocore.spike_codec.waveform_stream": {
         "member": "sc_neurocore/spike_codec/waveform_stream.py",
-        "sha256": "02addb8f9737e14d4e2ed20cff5a92c08917c85462ac53bd8e9f75ad624b54d3"
+        "sha256": "3a71a2ab4514c248632319c90a03605f61d8047eef9fac49bb52763ffc4b4e0d"
       }
     },
     "engine": {
       "version": "4.3.0",
       "requires_python": ">=3.14",
       "wheel": "sc_neurocore_engine-4.3.0-cp314-cp314-manylinux_2_39_x86_64.whl",
-      "sha256": "70d62975600d746a86ff5c7e6a63e5ead196dc4f72870b2aec4a64d006de5242",
+      "sha256": "9767db2e691da6260932d291f6160cb67580d904c8f086cea5affa435e1648b3",
       "facade": {
         "member": "sc_neurocore_engine/__init__.py",
         "sha256": "6e8cf4262dbb03c44a8826d3c6bad118efab5a1fc134a31ea45ec129051e5a88"
       },
       "binding": {
         "member": "sc_neurocore_engine/sc_neurocore_engine.cpython-314-x86_64-linux-gnu.so",
-        "sha256": "bc84401c18150a093f2b761db7e5386bf75ed36ea4e6871f57cd3516a959bd89"
+        "sha256": "25940c1a69d381d833c602924f3d5f092a8a6bf659ccc9fc6c89909e58b843c7"
       }
     }
   },
-  "console_sha256": "6c2d22a71fbcd1ac051439a8d10d4aa63c44d6ebc11140ed2b5f133f9a700921",
+  "console_sha256": "833018a218ccab2f62e38ac626d007146659276d49622e38e0dded3c232c941e",
   "cli_module": {
     "member": "sc_neurocore/cli/commands/codec.py",
     "sha256": "f973843672efbfade44c470ab4e9c2f3455095d4690422264e1b00ab6691ef3b"
@@ -198,131 +198,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 471987057,
-            "peak_rss_kib": 74504
+            "wall_ns": 3930990740,
+            "peak_rss_kib": 65844
           },
           "decode": {
-            "wall_ns": 498247211,
-            "peak_rss_kib": 73016
+            "wall_ns": 4983863961,
+            "peak_rss_kib": 65628
           },
-          "roundtrip_ns": 970234268
+          "roundtrip_ns": 8914854701
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 479104048,
-            "peak_rss_kib": 74432
+            "wall_ns": 2736995666,
+            "peak_rss_kib": 64908
           },
           "decode": {
-            "wall_ns": 478710389,
-            "peak_rss_kib": 73924
+            "wall_ns": 2511202645,
+            "peak_rss_kib": 65484
           },
-          "roundtrip_ns": 957814437
+          "roundtrip_ns": 5248198311
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 490212887,
-            "peak_rss_kib": 74512
+            "wall_ns": 5444457766,
+            "peak_rss_kib": 64928
           },
           "decode": {
-            "wall_ns": 451279206,
-            "peak_rss_kib": 73912
+            "wall_ns": 3921934243,
+            "peak_rss_kib": 65516
           },
-          "roundtrip_ns": 941492093
+          "roundtrip_ns": 9366392009
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 448958625,
-            "peak_rss_kib": 74632
+            "wall_ns": 1995570813,
+            "peak_rss_kib": 65856
           },
           "decode": {
-            "wall_ns": 493887014,
-            "peak_rss_kib": 73156
+            "wall_ns": 2442741446,
+            "peak_rss_kib": 65520
           },
-          "roundtrip_ns": 942845639
+          "roundtrip_ns": 4438312259
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 561295529,
-            "peak_rss_kib": 74592
+            "wall_ns": 1010826477,
+            "peak_rss_kib": 65884
           },
           "decode": {
-            "wall_ns": 560221388,
-            "peak_rss_kib": 73040
+            "wall_ns": 3340533970,
+            "peak_rss_kib": 65504
           },
-          "roundtrip_ns": 1121516917
+          "roundtrip_ns": 4351360447
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 525381773,
-            "peak_rss_kib": 74496
+            "wall_ns": 5519013203,
+            "peak_rss_kib": 64824
           },
           "decode": {
-            "wall_ns": 550645432,
-            "peak_rss_kib": 73788
+            "wall_ns": 6754857564,
+            "peak_rss_kib": 65488
           },
-          "roundtrip_ns": 1076027205
+          "roundtrip_ns": 12273870767
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 527167946,
-            "peak_rss_kib": 74424
+            "wall_ns": 2930366046,
+            "peak_rss_kib": 64840
           },
           "decode": {
-            "wall_ns": 567456030,
-            "peak_rss_kib": 73764
+            "wall_ns": 2454240203,
+            "peak_rss_kib": 65524
           },
-          "roundtrip_ns": 1094623976
+          "roundtrip_ns": 5384606249
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 507586810,
-            "peak_rss_kib": 74628
+            "wall_ns": 2429609907,
+            "peak_rss_kib": 65780
           },
           "decode": {
-            "wall_ns": 540744557,
-            "peak_rss_kib": 73092
+            "wall_ns": 1814208062,
+            "peak_rss_kib": 65676
           },
-          "roundtrip_ns": 1048331367
+          "roundtrip_ns": 4243817969
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 728351673,
-            "peak_rss_kib": 74444
+            "wall_ns": 1559385561,
+            "peak_rss_kib": 65940
           },
           "decode": {
-            "wall_ns": 834381202,
-            "peak_rss_kib": 72916
+            "wall_ns": 3535019656,
+            "peak_rss_kib": 65656
           },
-          "roundtrip_ns": 1562732875
+          "roundtrip_ns": 5094405217
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1219343507,
-            "peak_rss_kib": 73692
+            "wall_ns": 2254112430,
+            "peak_rss_kib": 64916
           },
           "decode": {
-            "wall_ns": 895698972,
-            "peak_rss_kib": 70804
+            "wall_ns": 1909820943,
+            "peak_rss_kib": 65400
           },
-          "roundtrip_ns": 2115042479
+          "roundtrip_ns": 4163933373
         }
       ]
     },
@@ -351,131 +351,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 508991110,
-            "peak_rss_kib": 71864
+            "wall_ns": 2067787845,
+            "peak_rss_kib": 65928
           },
           "decode": {
-            "wall_ns": 617934301,
-            "peak_rss_kib": 69812
+            "wall_ns": 1482871794,
+            "peak_rss_kib": 65624
           },
-          "roundtrip_ns": 1126925411
+          "roundtrip_ns": 3550659639
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 570939964,
-            "peak_rss_kib": 72080
+            "wall_ns": 2162354096,
+            "peak_rss_kib": 65504
           },
           "decode": {
-            "wall_ns": 644523044,
-            "peak_rss_kib": 71336
+            "wall_ns": 2007496867,
+            "peak_rss_kib": 65848
           },
-          "roundtrip_ns": 1215463008
+          "roundtrip_ns": 4169850963
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 573703810,
-            "peak_rss_kib": 71972
+            "wall_ns": 1609829867,
+            "peak_rss_kib": 65544
           },
           "decode": {
-            "wall_ns": 643689840,
-            "peak_rss_kib": 71184
+            "wall_ns": 1432278322,
+            "peak_rss_kib": 65812
           },
-          "roundtrip_ns": 1217393650
+          "roundtrip_ns": 3042108189
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 618026583,
-            "peak_rss_kib": 71852
+            "wall_ns": 1295899177,
+            "peak_rss_kib": 66104
           },
           "decode": {
-            "wall_ns": 654020190,
-            "peak_rss_kib": 69880
+            "wall_ns": 1238659719,
+            "peak_rss_kib": 65596
           },
-          "roundtrip_ns": 1272046773
+          "roundtrip_ns": 2534558896
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 554068460,
-            "peak_rss_kib": 71968
+            "wall_ns": 1812587215,
+            "peak_rss_kib": 66008
           },
           "decode": {
-            "wall_ns": 568692733,
-            "peak_rss_kib": 69708
+            "wall_ns": 2065884384,
+            "peak_rss_kib": 65572
           },
-          "roundtrip_ns": 1122761193
+          "roundtrip_ns": 3878471599
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 510100330,
-            "peak_rss_kib": 71920
+            "wall_ns": 1863918431,
+            "peak_rss_kib": 65392
           },
           "decode": {
-            "wall_ns": 635861706,
-            "peak_rss_kib": 71188
+            "wall_ns": 1679462602,
+            "peak_rss_kib": 65804
           },
-          "roundtrip_ns": 1145962036
+          "roundtrip_ns": 3543381033
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 535686785,
-            "peak_rss_kib": 71996
+            "wall_ns": 1960682172,
+            "peak_rss_kib": 65472
           },
           "decode": {
-            "wall_ns": 495175656,
-            "peak_rss_kib": 71196
+            "wall_ns": 3363275575,
+            "peak_rss_kib": 65904
           },
-          "roundtrip_ns": 1030862441
+          "roundtrip_ns": 5323957747
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 527524197,
-            "peak_rss_kib": 71980
+            "wall_ns": 3437253552,
+            "peak_rss_kib": 66044
           },
           "decode": {
-            "wall_ns": 638610284,
-            "peak_rss_kib": 69704
+            "wall_ns": 4874427898,
+            "peak_rss_kib": 65612
           },
-          "roundtrip_ns": 1166134481
+          "roundtrip_ns": 8311681450
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 474418561,
-            "peak_rss_kib": 71800
+            "wall_ns": 5643681312,
+            "peak_rss_kib": 66060
           },
           "decode": {
-            "wall_ns": 515703048,
-            "peak_rss_kib": 69700
+            "wall_ns": 3905402858,
+            "peak_rss_kib": 65572
           },
-          "roundtrip_ns": 990121609
+          "roundtrip_ns": 9549084170
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 548601779,
-            "peak_rss_kib": 71996
+            "wall_ns": 2046001149,
+            "peak_rss_kib": 65708
           },
           "decode": {
-            "wall_ns": 644804249,
-            "peak_rss_kib": 71132
+            "wall_ns": 1705974830,
+            "peak_rss_kib": 66056
           },
-          "roundtrip_ns": 1193406028
+          "roundtrip_ns": 3751975979
         }
       ]
     },
@@ -504,131 +504,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 704945013,
-            "peak_rss_kib": 71528
+            "wall_ns": 1739819456,
+            "peak_rss_kib": 65468
           },
           "decode": {
-            "wall_ns": 607359525,
-            "peak_rss_kib": 68188
+            "wall_ns": 2340243079,
+            "peak_rss_kib": 65716
           },
-          "roundtrip_ns": 1312304538
+          "roundtrip_ns": 4080062535
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 581537593,
-            "peak_rss_kib": 71152
+            "wall_ns": 3409525328,
+            "peak_rss_kib": 66128
           },
           "decode": {
-            "wall_ns": 547434036,
-            "peak_rss_kib": 70936
+            "wall_ns": 8080879731,
+            "peak_rss_kib": 66100
           },
-          "roundtrip_ns": 1128971629
+          "roundtrip_ns": 11490405059
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 552175341,
-            "peak_rss_kib": 71016
+            "wall_ns": 7069115342,
+            "peak_rss_kib": 66052
           },
           "decode": {
-            "wall_ns": 461330048,
-            "peak_rss_kib": 70888
+            "wall_ns": 6466217100,
+            "peak_rss_kib": 66008
           },
-          "roundtrip_ns": 1013505389
+          "roundtrip_ns": 13535332442
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 494685240,
-            "peak_rss_kib": 71148
+            "wall_ns": 3459536109,
+            "peak_rss_kib": 65724
           },
           "decode": {
-            "wall_ns": 448351061,
-            "peak_rss_kib": 69556
+            "wall_ns": 2986142384,
+            "peak_rss_kib": 65568
           },
-          "roundtrip_ns": 943036301
+          "roundtrip_ns": 6445678493
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 489345832,
-            "peak_rss_kib": 71244
+            "wall_ns": 2976627453,
+            "peak_rss_kib": 65648
           },
           "decode": {
-            "wall_ns": 531463219,
-            "peak_rss_kib": 69600
+            "wall_ns": 2075148568,
+            "peak_rss_kib": 65560
           },
-          "roundtrip_ns": 1020809051
+          "roundtrip_ns": 5051776021
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 483856613,
-            "peak_rss_kib": 71064
+            "wall_ns": 2541822908,
+            "peak_rss_kib": 66052
           },
           "decode": {
-            "wall_ns": 518381284,
-            "peak_rss_kib": 70924
+            "wall_ns": 2996658077,
+            "peak_rss_kib": 66080
           },
-          "roundtrip_ns": 1002237897
+          "roundtrip_ns": 5538480985
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 601251226,
-            "peak_rss_kib": 71056
+            "wall_ns": 1166908188,
+            "peak_rss_kib": 66068
           },
           "decode": {
-            "wall_ns": 946621231,
-            "peak_rss_kib": 70684
+            "wall_ns": 2611075414,
+            "peak_rss_kib": 66092
           },
-          "roundtrip_ns": 1547872457
+          "roundtrip_ns": 3777983602
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 758092017,
-            "peak_rss_kib": 70876
+            "wall_ns": 2514342025,
+            "peak_rss_kib": 65700
           },
           "decode": {
-            "wall_ns": 566709493,
-            "peak_rss_kib": 69336
+            "wall_ns": 3916219665,
+            "peak_rss_kib": 65652
           },
-          "roundtrip_ns": 1324801510
+          "roundtrip_ns": 6430561690
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 737244749,
-            "peak_rss_kib": 70876
+            "wall_ns": 3805296930,
+            "peak_rss_kib": 65704
           },
           "decode": {
-            "wall_ns": 692584722,
-            "peak_rss_kib": 69280
+            "wall_ns": 2171285063,
+            "peak_rss_kib": 65616
           },
-          "roundtrip_ns": 1429829471
+          "roundtrip_ns": 5976581993
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 650859244,
-            "peak_rss_kib": 70720
+            "wall_ns": 1445428205,
+            "peak_rss_kib": 66116
           },
           "decode": {
-            "wall_ns": 559572872,
-            "peak_rss_kib": 70600
+            "wall_ns": 2120639506,
+            "peak_rss_kib": 66036
           },
-          "roundtrip_ns": 1210432116
+          "roundtrip_ns": 3566067711
         }
       ]
     },
@@ -657,131 +657,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 564338937,
-            "peak_rss_kib": 70396
+            "wall_ns": 4470686893,
+            "peak_rss_kib": 65740
           },
           "decode": {
-            "wall_ns": 593283621,
-            "peak_rss_kib": 69052
+            "wall_ns": 1747421435,
+            "peak_rss_kib": 65472
           },
-          "roundtrip_ns": 1157622558
+          "roundtrip_ns": 6218108328
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 663519803,
-            "peak_rss_kib": 71208
+            "wall_ns": 5275500495,
+            "peak_rss_kib": 65400
           },
           "decode": {
-            "wall_ns": 580618288,
-            "peak_rss_kib": 70564
+            "wall_ns": 5738167132,
+            "peak_rss_kib": 66048
           },
-          "roundtrip_ns": 1244138091
+          "roundtrip_ns": 11013667627
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 521508100,
-            "peak_rss_kib": 71236
+            "wall_ns": 5427834919,
+            "peak_rss_kib": 65512
           },
           "decode": {
-            "wall_ns": 578970674,
-            "peak_rss_kib": 70648
+            "wall_ns": 7205831240,
+            "peak_rss_kib": 66048
           },
-          "roundtrip_ns": 1100478774
+          "roundtrip_ns": 12633666159
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 686238549,
-            "peak_rss_kib": 70384
+            "wall_ns": 15252201745,
+            "peak_rss_kib": 65736
           },
           "decode": {
-            "wall_ns": 568604853,
-            "peak_rss_kib": 69180
+            "wall_ns": 4338866133,
+            "peak_rss_kib": 65416
           },
-          "roundtrip_ns": 1254843402
+          "roundtrip_ns": 19591067878
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 569005955,
-            "peak_rss_kib": 70396
+            "wall_ns": 3888689285,
+            "peak_rss_kib": 65824
           },
           "decode": {
-            "wall_ns": 596768802,
-            "peak_rss_kib": 69248
+            "wall_ns": 6665726676,
+            "peak_rss_kib": 65504
           },
-          "roundtrip_ns": 1165774757
+          "roundtrip_ns": 10554415961
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 855639409,
-            "peak_rss_kib": 71176
+            "wall_ns": 2242267401,
+            "peak_rss_kib": 65324
           },
           "decode": {
-            "wall_ns": 558617235,
-            "peak_rss_kib": 70624
+            "wall_ns": 4136418705,
+            "peak_rss_kib": 66016
           },
-          "roundtrip_ns": 1414256644
+          "roundtrip_ns": 6378686106
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 545460595,
-            "peak_rss_kib": 71268
+            "wall_ns": 4998041392,
+            "peak_rss_kib": 65372
           },
           "decode": {
-            "wall_ns": 557937142,
-            "peak_rss_kib": 70600
+            "wall_ns": 3617595760,
+            "peak_rss_kib": 66072
           },
-          "roundtrip_ns": 1103397737
+          "roundtrip_ns": 8615637152
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 581978315,
-            "peak_rss_kib": 70440
+            "wall_ns": 10872226910,
+            "peak_rss_kib": 65672
           },
           "decode": {
-            "wall_ns": 618747512,
-            "peak_rss_kib": 69088
+            "wall_ns": 8630804016,
+            "peak_rss_kib": 65596
           },
-          "roundtrip_ns": 1200725827
+          "roundtrip_ns": 19503030926
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 711359017,
-            "peak_rss_kib": 70400
+            "wall_ns": 9395751261,
+            "peak_rss_kib": 65652
           },
           "decode": {
-            "wall_ns": 590403081,
-            "peak_rss_kib": 69072
+            "wall_ns": 2098702058,
+            "peak_rss_kib": 65648
           },
-          "roundtrip_ns": 1301762098
+          "roundtrip_ns": 11494453319
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 489426672,
-            "peak_rss_kib": 71168
+            "wall_ns": 2496507138,
+            "peak_rss_kib": 65436
           },
           "decode": {
-            "wall_ns": 505085465,
-            "peak_rss_kib": 70596
+            "wall_ns": 1753073772,
+            "peak_rss_kib": 66064
           },
-          "roundtrip_ns": 994512137
+          "roundtrip_ns": 4249580910
         }
       ]
     },
@@ -810,131 +810,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 627660093,
-            "peak_rss_kib": 70068
+            "wall_ns": 6939630547,
+            "peak_rss_kib": 65216
           },
           "decode": {
-            "wall_ns": 695506552,
-            "peak_rss_kib": 69136
+            "wall_ns": 2905748643,
+            "peak_rss_kib": 65464
           },
-          "roundtrip_ns": 1323166645
+          "roundtrip_ns": 9845379190
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 767034787,
-            "peak_rss_kib": 70480
+            "wall_ns": 2495617324,
+            "peak_rss_kib": 65784
           },
           "decode": {
-            "wall_ns": 755099280,
-            "peak_rss_kib": 70560
+            "wall_ns": 2082497443,
+            "peak_rss_kib": 65956
           },
-          "roundtrip_ns": 1522134067
+          "roundtrip_ns": 4578114767
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 812417771,
-            "peak_rss_kib": 70648
+            "wall_ns": 3725607278,
+            "peak_rss_kib": 65832
           },
           "decode": {
-            "wall_ns": 536603181,
-            "peak_rss_kib": 70672
+            "wall_ns": 4896626707,
+            "peak_rss_kib": 65964
           },
-          "roundtrip_ns": 1349020952
+          "roundtrip_ns": 8622233985
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 596272832,
-            "peak_rss_kib": 69992
+            "wall_ns": 4670681334,
+            "peak_rss_kib": 65324
           },
           "decode": {
-            "wall_ns": 618789958,
-            "peak_rss_kib": 69248
+            "wall_ns": 3223281310,
+            "peak_rss_kib": 65508
           },
-          "roundtrip_ns": 1215062790
+          "roundtrip_ns": 7893962644
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 597975000,
-            "peak_rss_kib": 69984
+            "wall_ns": 1408203027,
+            "peak_rss_kib": 65424
           },
           "decode": {
-            "wall_ns": 631800386,
-            "peak_rss_kib": 69060
+            "wall_ns": 2696329806,
+            "peak_rss_kib": 65580
           },
-          "roundtrip_ns": 1229775386
+          "roundtrip_ns": 4104532833
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 686804944,
-            "peak_rss_kib": 70464
+            "wall_ns": 1452530329,
+            "peak_rss_kib": 65788
           },
           "decode": {
-            "wall_ns": 627801013,
-            "peak_rss_kib": 70760
+            "wall_ns": 5519134430,
+            "peak_rss_kib": 66080
           },
-          "roundtrip_ns": 1314605957
+          "roundtrip_ns": 6971664759
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 727681708,
-            "peak_rss_kib": 70556
+            "wall_ns": 9096462088,
+            "peak_rss_kib": 65872
           },
           "decode": {
-            "wall_ns": 729190107,
-            "peak_rss_kib": 70616
+            "wall_ns": 3747736685,
+            "peak_rss_kib": 65992
           },
-          "roundtrip_ns": 1456871815
+          "roundtrip_ns": 12844198773
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 685314242,
-            "peak_rss_kib": 69952
+            "wall_ns": 7524582779,
+            "peak_rss_kib": 64396
           },
           "decode": {
-            "wall_ns": 684727472,
-            "peak_rss_kib": 69268
+            "wall_ns": 6349998085,
+            "peak_rss_kib": 64656
           },
-          "roundtrip_ns": 1370041714
+          "roundtrip_ns": 13874580864
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 756840050,
-            "peak_rss_kib": 70024
+            "wall_ns": 2036642853,
+            "peak_rss_kib": 64256
           },
           "decode": {
-            "wall_ns": 743702335,
-            "peak_rss_kib": 69272
+            "wall_ns": 6492632130,
+            "peak_rss_kib": 64572
           },
-          "roundtrip_ns": 1500542385
+          "roundtrip_ns": 8529274983
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 664655766,
-            "peak_rss_kib": 70424
+            "wall_ns": 5265265423,
+            "peak_rss_kib": 64904
           },
           "decode": {
-            "wall_ns": 731639663,
-            "peak_rss_kib": 70680
+            "wall_ns": 3758362615,
+            "peak_rss_kib": 64812
           },
-          "roundtrip_ns": 1396295429
+          "roundtrip_ns": 9023628038
         }
       ]
     },
@@ -963,131 +963,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 3033950340,
-            "peak_rss_kib": 77968
+            "wall_ns": 9238556018,
+            "peak_rss_kib": 72340
           },
           "decode": {
-            "wall_ns": 2498776921,
-            "peak_rss_kib": 77004
+            "wall_ns": 9994108761,
+            "peak_rss_kib": 71744
           },
-          "roundtrip_ns": 5532727261
+          "roundtrip_ns": 19232664779
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 583138109,
-            "peak_rss_kib": 71348
+            "wall_ns": 1654170731,
+            "peak_rss_kib": 65220
           },
           "decode": {
-            "wall_ns": 493940340,
-            "peak_rss_kib": 70680
+            "wall_ns": 2353713853,
+            "peak_rss_kib": 65256
           },
-          "roundtrip_ns": 1077078449
+          "roundtrip_ns": 4007884584
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 605844619,
-            "peak_rss_kib": 71396
+            "wall_ns": 1831278537,
+            "peak_rss_kib": 65252
           },
           "decode": {
-            "wall_ns": 532604895,
-            "peak_rss_kib": 70776
+            "wall_ns": 2764187685,
+            "peak_rss_kib": 65212
           },
-          "roundtrip_ns": 1138449514
+          "roundtrip_ns": 4595466222
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 2263260057,
-            "peak_rss_kib": 77992
+            "wall_ns": 14443552953,
+            "peak_rss_kib": 72264
           },
           "decode": {
-            "wall_ns": 2155998301,
-            "peak_rss_kib": 76656
+            "wall_ns": 7114879437,
+            "peak_rss_kib": 71684
           },
-          "roundtrip_ns": 4419258358
+          "roundtrip_ns": 21558432390
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 2575148862,
-            "peak_rss_kib": 77944
+            "wall_ns": 19729345941,
+            "peak_rss_kib": 72284
           },
           "decode": {
-            "wall_ns": 3092878764,
-            "peak_rss_kib": 76664
+            "wall_ns": 20563585672,
+            "peak_rss_kib": 72640
           },
-          "roundtrip_ns": 5668027626
+          "roundtrip_ns": 40292931613
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 620706682,
-            "peak_rss_kib": 71260
+            "wall_ns": 6962483035,
+            "peak_rss_kib": 66208
           },
           "decode": {
-            "wall_ns": 615036900,
-            "peak_rss_kib": 70832
+            "wall_ns": 2951416384,
+            "peak_rss_kib": 66348
           },
-          "roundtrip_ns": 1235743582
+          "roundtrip_ns": 9913899419
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 600243091,
-            "peak_rss_kib": 71340
+            "wall_ns": 2079830165,
+            "peak_rss_kib": 66208
           },
           "decode": {
-            "wall_ns": 748937871,
-            "peak_rss_kib": 70728
+            "wall_ns": 2004362435,
+            "peak_rss_kib": 66200
           },
-          "roundtrip_ns": 1349180962
+          "roundtrip_ns": 4084192600
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 3762196087,
-            "peak_rss_kib": 77936
+            "wall_ns": 14445226552,
+            "peak_rss_kib": 73152
           },
           "decode": {
-            "wall_ns": 2457997912,
-            "peak_rss_kib": 76876
+            "wall_ns": 18748626234,
+            "peak_rss_kib": 72592
           },
-          "roundtrip_ns": 6220193999
+          "roundtrip_ns": 33193852786
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 2554299898,
-            "peak_rss_kib": 77968
+            "wall_ns": 21999651420,
+            "peak_rss_kib": 73292
           },
           "decode": {
-            "wall_ns": 3073746740,
-            "peak_rss_kib": 76976
+            "wall_ns": 16626435971,
+            "peak_rss_kib": 72576
           },
-          "roundtrip_ns": 5628046638
+          "roundtrip_ns": 38626087391
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 846620116,
-            "peak_rss_kib": 71240
+            "wall_ns": 7358862398,
+            "peak_rss_kib": 66312
           },
           "decode": {
-            "wall_ns": 663286910,
-            "peak_rss_kib": 70688
+            "wall_ns": 3495928234,
+            "peak_rss_kib": 66324
           },
-          "roundtrip_ns": 1509907026
+          "roundtrip_ns": 10854790632
         }
       ]
     },
@@ -1116,131 +1116,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1170634470,
-            "peak_rss_kib": 70988
+            "wall_ns": 6769887387,
+            "peak_rss_kib": 66164
           },
           "decode": {
-            "wall_ns": 1184021477,
-            "peak_rss_kib": 69964
+            "wall_ns": 3054480952,
+            "peak_rss_kib": 65652
           },
-          "roundtrip_ns": 2354655947
+          "roundtrip_ns": 9824368339
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 471904718,
-            "peak_rss_kib": 71192
+            "wall_ns": 3098005250,
+            "peak_rss_kib": 66528
           },
           "decode": {
-            "wall_ns": 468885594,
-            "peak_rss_kib": 70776
+            "wall_ns": 2280014814,
+            "peak_rss_kib": 65980
           },
-          "roundtrip_ns": 940790312
+          "roundtrip_ns": 5378020064
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 497773243,
-            "peak_rss_kib": 71172
+            "wall_ns": 2263946317,
+            "peak_rss_kib": 66484
           },
           "decode": {
-            "wall_ns": 492584543,
-            "peak_rss_kib": 70752
+            "wall_ns": 1395691621,
+            "peak_rss_kib": 66020
           },
-          "roundtrip_ns": 990357786
+          "roundtrip_ns": 3659637938
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 643568014,
-            "peak_rss_kib": 70888
+            "wall_ns": 1457014007,
+            "peak_rss_kib": 66136
           },
           "decode": {
-            "wall_ns": 611166786,
-            "peak_rss_kib": 69900
+            "wall_ns": 2730467801,
+            "peak_rss_kib": 65740
           },
-          "roundtrip_ns": 1254734800
+          "roundtrip_ns": 4187481808
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 690099081,
-            "peak_rss_kib": 70784
+            "wall_ns": 2274457351,
+            "peak_rss_kib": 65956
           },
           "decode": {
-            "wall_ns": 583417959,
-            "peak_rss_kib": 69976
+            "wall_ns": 2829821089,
+            "peak_rss_kib": 65740
           },
-          "roundtrip_ns": 1273517040
+          "roundtrip_ns": 5104278440
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 605668036,
-            "peak_rss_kib": 71220
+            "wall_ns": 2561752705,
+            "peak_rss_kib": 66408
           },
           "decode": {
-            "wall_ns": 550752244,
-            "peak_rss_kib": 70760
+            "wall_ns": 7236738794,
+            "peak_rss_kib": 66012
           },
-          "roundtrip_ns": 1156420280
+          "roundtrip_ns": 9798491499
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 578545507,
-            "peak_rss_kib": 71236
+            "wall_ns": 2390643430,
+            "peak_rss_kib": 66424
           },
           "decode": {
-            "wall_ns": 562422311,
-            "peak_rss_kib": 70796
+            "wall_ns": 5568873924,
+            "peak_rss_kib": 66084
           },
-          "roundtrip_ns": 1140967818
+          "roundtrip_ns": 7959517354
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 536832456,
-            "peak_rss_kib": 70856
+            "wall_ns": 4996646633,
+            "peak_rss_kib": 66084
           },
           "decode": {
-            "wall_ns": 568101385,
-            "peak_rss_kib": 69916
+            "wall_ns": 6778259501,
+            "peak_rss_kib": 65852
           },
-          "roundtrip_ns": 1104933841
+          "roundtrip_ns": 11774906134
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 688129515,
-            "peak_rss_kib": 70976
+            "wall_ns": 5614325332,
+            "peak_rss_kib": 66076
           },
           "decode": {
-            "wall_ns": 852949426,
-            "peak_rss_kib": 69920
+            "wall_ns": 2178116937,
+            "peak_rss_kib": 65808
           },
-          "roundtrip_ns": 1541078941
+          "roundtrip_ns": 7792442269
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1070770808,
-            "peak_rss_kib": 71244
+            "wall_ns": 4689619270,
+            "peak_rss_kib": 66492
           },
           "decode": {
-            "wall_ns": 892663048,
-            "peak_rss_kib": 70780
+            "wall_ns": 1835152401,
+            "peak_rss_kib": 66024
           },
-          "roundtrip_ns": 1963433856
+          "roundtrip_ns": 6524771671
         }
       ]
     },
@@ -1269,131 +1269,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1161227912,
-            "peak_rss_kib": 70468
+            "wall_ns": 2532669545,
+            "peak_rss_kib": 66016
           },
           "decode": {
-            "wall_ns": 1484117415,
-            "peak_rss_kib": 69372
+            "wall_ns": 3031020164,
+            "peak_rss_kib": 65756
           },
-          "roundtrip_ns": 2645345327
+          "roundtrip_ns": 5563689709
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 744941098,
-            "peak_rss_kib": 71228
+            "wall_ns": 1738971186,
+            "peak_rss_kib": 66428
           },
           "decode": {
-            "wall_ns": 764760977,
-            "peak_rss_kib": 70680
+            "wall_ns": 1435233644,
+            "peak_rss_kib": 66108
           },
-          "roundtrip_ns": 1509702075
+          "roundtrip_ns": 3174204830
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 838847415,
-            "peak_rss_kib": 71172
+            "wall_ns": 4098197072,
+            "peak_rss_kib": 66496
           },
           "decode": {
-            "wall_ns": 683953803,
-            "peak_rss_kib": 70812
+            "wall_ns": 2005496385,
+            "peak_rss_kib": 66012
           },
-          "roundtrip_ns": 1522801218
+          "roundtrip_ns": 6103693457
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1691803434,
-            "peak_rss_kib": 70436
+            "wall_ns": 1112752030,
+            "peak_rss_kib": 66112
           },
           "decode": {
-            "wall_ns": 906017398,
-            "peak_rss_kib": 69424
+            "wall_ns": 1380029012,
+            "peak_rss_kib": 65712
           },
-          "roundtrip_ns": 2597820832
+          "roundtrip_ns": 2492781042
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 962927418,
-            "peak_rss_kib": 70424
+            "wall_ns": 1326438439,
+            "peak_rss_kib": 66080
           },
           "decode": {
-            "wall_ns": 729626876,
-            "peak_rss_kib": 69308
+            "wall_ns": 1638962512,
+            "peak_rss_kib": 65856
           },
-          "roundtrip_ns": 1692554294
+          "roundtrip_ns": 2965400951
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 938768448,
-            "peak_rss_kib": 71140
+            "wall_ns": 4088323154,
+            "peak_rss_kib": 66292
           },
           "decode": {
-            "wall_ns": 1166341966,
-            "peak_rss_kib": 70736
+            "wall_ns": 3786108578,
+            "peak_rss_kib": 65992
           },
-          "roundtrip_ns": 2105110414
+          "roundtrip_ns": 7874431732
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 1114077468,
-            "peak_rss_kib": 71276
+            "wall_ns": 2292386427,
+            "peak_rss_kib": 66424
           },
           "decode": {
-            "wall_ns": 1069067313,
-            "peak_rss_kib": 70788
+            "wall_ns": 1940610445,
+            "peak_rss_kib": 66032
           },
-          "roundtrip_ns": 2183144781
+          "roundtrip_ns": 4232996872
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 606505462,
-            "peak_rss_kib": 70468
+            "wall_ns": 4658813988,
+            "peak_rss_kib": 65964
           },
           "decode": {
-            "wall_ns": 638491130,
-            "peak_rss_kib": 69296
+            "wall_ns": 2709942604,
+            "peak_rss_kib": 65860
           },
-          "roundtrip_ns": 1244996592
+          "roundtrip_ns": 7368756592
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 652661392,
-            "peak_rss_kib": 70548
+            "wall_ns": 2633306314,
+            "peak_rss_kib": 65996
           },
           "decode": {
-            "wall_ns": 509989570,
-            "peak_rss_kib": 69364
+            "wall_ns": 1716799890,
+            "peak_rss_kib": 65652
           },
-          "roundtrip_ns": 1162650962
+          "roundtrip_ns": 4350106204
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 647581561,
-            "peak_rss_kib": 71256
+            "wall_ns": 3297863798,
+            "peak_rss_kib": 66364
           },
           "decode": {
-            "wall_ns": 630635448,
-            "peak_rss_kib": 70796
+            "wall_ns": 2763350716,
+            "peak_rss_kib": 66012
           },
-          "roundtrip_ns": 1278217009
+          "roundtrip_ns": 6061214514
         }
       ]
     },
@@ -1422,131 +1422,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 551191479,
-            "peak_rss_kib": 70660
+            "wall_ns": 4302927111,
+            "peak_rss_kib": 65908
           },
           "decode": {
-            "wall_ns": 672571785,
-            "peak_rss_kib": 69288
+            "wall_ns": 4530033046,
+            "peak_rss_kib": 65540
           },
-          "roundtrip_ns": 1223763264
+          "roundtrip_ns": 8832960157
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1145239614,
-            "peak_rss_kib": 71100
+            "wall_ns": 2001028391,
+            "peak_rss_kib": 66512
           },
           "decode": {
-            "wall_ns": 576704275,
-            "peak_rss_kib": 70888
+            "wall_ns": 3290570503,
+            "peak_rss_kib": 66232
           },
-          "roundtrip_ns": 1721943889
+          "roundtrip_ns": 5291598894
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 636910611,
-            "peak_rss_kib": 71124
+            "wall_ns": 1671296553,
+            "peak_rss_kib": 66544
           },
           "decode": {
-            "wall_ns": 619770651,
-            "peak_rss_kib": 70692
+            "wall_ns": 3358110330,
+            "peak_rss_kib": 66184
           },
-          "roundtrip_ns": 1256681262
+          "roundtrip_ns": 5029406883
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 580639734,
-            "peak_rss_kib": 70612
+            "wall_ns": 5448156690,
+            "peak_rss_kib": 65848
           },
           "decode": {
-            "wall_ns": 587611168,
-            "peak_rss_kib": 69136
+            "wall_ns": 1700261161,
+            "peak_rss_kib": 65680
           },
-          "roundtrip_ns": 1168250902
+          "roundtrip_ns": 7148417851
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 637692206,
-            "peak_rss_kib": 70700
+            "wall_ns": 1438117710,
+            "peak_rss_kib": 65780
           },
           "decode": {
-            "wall_ns": 705188024,
-            "peak_rss_kib": 69220
+            "wall_ns": 1870139137,
+            "peak_rss_kib": 65496
           },
-          "roundtrip_ns": 1342880230
+          "roundtrip_ns": 3308256847
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 839151071,
-            "peak_rss_kib": 71192
+            "wall_ns": 1641186507,
+            "peak_rss_kib": 66488
           },
           "decode": {
-            "wall_ns": 617749724,
-            "peak_rss_kib": 70668
+            "wall_ns": 4439454843,
+            "peak_rss_kib": 66008
           },
-          "roundtrip_ns": 1456900795
+          "roundtrip_ns": 6080641350
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 517990083,
-            "peak_rss_kib": 71284
+            "wall_ns": 6235465773,
+            "peak_rss_kib": 66612
           },
           "decode": {
-            "wall_ns": 437233740,
-            "peak_rss_kib": 70756
+            "wall_ns": 2144613624,
+            "peak_rss_kib": 66224
           },
-          "roundtrip_ns": 955223823
+          "roundtrip_ns": 8380079397
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 587301787,
-            "peak_rss_kib": 70580
+            "wall_ns": 2661631809,
+            "peak_rss_kib": 65740
           },
           "decode": {
-            "wall_ns": 613099818,
-            "peak_rss_kib": 69292
+            "wall_ns": 3229969225,
+            "peak_rss_kib": 65456
           },
-          "roundtrip_ns": 1200401605
+          "roundtrip_ns": 5891601034
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 516931622,
-            "peak_rss_kib": 70600
+            "wall_ns": 1814046621,
+            "peak_rss_kib": 65820
           },
           "decode": {
-            "wall_ns": 493845704,
-            "peak_rss_kib": 69108
+            "wall_ns": 1700417650,
+            "peak_rss_kib": 65724
           },
-          "roundtrip_ns": 1010777326
+          "roundtrip_ns": 3514464271
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 594628542,
-            "peak_rss_kib": 71300
+            "wall_ns": 2885763908,
+            "peak_rss_kib": 66472
           },
           "decode": {
-            "wall_ns": 501930134,
-            "peak_rss_kib": 70824
+            "wall_ns": 2716608152,
+            "peak_rss_kib": 66144
           },
-          "roundtrip_ns": 1096558676
+          "roundtrip_ns": 5602372060
         }
       ]
     },
@@ -1575,131 +1575,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 511949420,
-            "peak_rss_kib": 73876
+            "wall_ns": 2800776496,
+            "peak_rss_kib": 68740
           },
           "decode": {
-            "wall_ns": 807048884,
-            "peak_rss_kib": 72848
+            "wall_ns": 1209047663,
+            "peak_rss_kib": 68492
           },
-          "roundtrip_ns": 1318998304
+          "roundtrip_ns": 4009824159
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 473328124,
-            "peak_rss_kib": 74840
+            "wall_ns": 1127991547,
+            "peak_rss_kib": 69872
           },
           "decode": {
-            "wall_ns": 461992635,
-            "peak_rss_kib": 74340
+            "wall_ns": 1810776861,
+            "peak_rss_kib": 69156
           },
-          "roundtrip_ns": 935320759
+          "roundtrip_ns": 2938768408
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 514981460,
-            "peak_rss_kib": 74600
+            "wall_ns": 1434518974,
+            "peak_rss_kib": 69732
           },
           "decode": {
-            "wall_ns": 505144752,
-            "peak_rss_kib": 74368
+            "wall_ns": 1477709111,
+            "peak_rss_kib": 69092
           },
-          "roundtrip_ns": 1020126212
+          "roundtrip_ns": 2912228085
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 684479296,
-            "peak_rss_kib": 73728
+            "wall_ns": 1196404001,
+            "peak_rss_kib": 68804
           },
           "decode": {
-            "wall_ns": 586040823,
-            "peak_rss_kib": 72736
+            "wall_ns": 2160019466,
+            "peak_rss_kib": 68608
           },
-          "roundtrip_ns": 1270520119
+          "roundtrip_ns": 3356423467
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 547528402,
-            "peak_rss_kib": 73884
+            "wall_ns": 4295728602,
+            "peak_rss_kib": 68868
           },
           "decode": {
-            "wall_ns": 567829337,
-            "peak_rss_kib": 72716
+            "wall_ns": 1344235268,
+            "peak_rss_kib": 68556
           },
-          "roundtrip_ns": 1115357739
+          "roundtrip_ns": 5639963870
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 563786963,
-            "peak_rss_kib": 74544
+            "wall_ns": 1616675092,
+            "peak_rss_kib": 69828
           },
           "decode": {
-            "wall_ns": 1099643245,
-            "peak_rss_kib": 74592
+            "wall_ns": 1976281552,
+            "peak_rss_kib": 69228
           },
-          "roundtrip_ns": 1663430208
+          "roundtrip_ns": 3592956644
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 620015418,
-            "peak_rss_kib": 74720
+            "wall_ns": 1534631580,
+            "peak_rss_kib": 69816
           },
           "decode": {
-            "wall_ns": 538682062,
-            "peak_rss_kib": 74460
+            "wall_ns": 1531930985,
+            "peak_rss_kib": 69056
           },
-          "roundtrip_ns": 1158697480
+          "roundtrip_ns": 3066562565
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 585610483,
-            "peak_rss_kib": 73732
+            "wall_ns": 1075277363,
+            "peak_rss_kib": 68840
           },
           "decode": {
-            "wall_ns": 545727884,
-            "peak_rss_kib": 72712
+            "wall_ns": 1245614675,
+            "peak_rss_kib": 68512
           },
-          "roundtrip_ns": 1131338367
+          "roundtrip_ns": 2320892038
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 520360472,
-            "peak_rss_kib": 73900
+            "wall_ns": 1987611495,
+            "peak_rss_kib": 68820
           },
           "decode": {
-            "wall_ns": 472781255,
-            "peak_rss_kib": 72772
+            "wall_ns": 2643140716,
+            "peak_rss_kib": 68564
           },
-          "roundtrip_ns": 993141727
+          "roundtrip_ns": 4630752211
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 641813537,
-            "peak_rss_kib": 74680
+            "wall_ns": 1582950957,
+            "peak_rss_kib": 69828
           },
           "decode": {
-            "wall_ns": 678625447,
-            "peak_rss_kib": 74380
+            "wall_ns": 1400752251,
+            "peak_rss_kib": 69416
           },
-          "roundtrip_ns": 1320438984
+          "roundtrip_ns": 2983703208
         }
       ]
     },
@@ -1728,131 +1728,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 857649757,
-            "peak_rss_kib": 71044
+            "wall_ns": 2029175207,
+            "peak_rss_kib": 66020
           },
           "decode": {
-            "wall_ns": 715936531,
-            "peak_rss_kib": 69096
+            "wall_ns": 2918563799,
+            "peak_rss_kib": 65596
           },
-          "roundtrip_ns": 1573586288
+          "roundtrip_ns": 4947739006
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 662603420,
-            "peak_rss_kib": 71180
+            "wall_ns": 2041866111,
+            "peak_rss_kib": 66136
           },
           "decode": {
-            "wall_ns": 871555631,
-            "peak_rss_kib": 70600
+            "wall_ns": 2186845594,
+            "peak_rss_kib": 65808
           },
-          "roundtrip_ns": 1534159051
+          "roundtrip_ns": 4228711705
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1085986360,
-            "peak_rss_kib": 71228
+            "wall_ns": 2784413639,
+            "peak_rss_kib": 66156
           },
           "decode": {
-            "wall_ns": 591073237,
-            "peak_rss_kib": 70684
+            "wall_ns": 4574027545,
+            "peak_rss_kib": 65872
           },
-          "roundtrip_ns": 1677059597
+          "roundtrip_ns": 7358441184
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 819890672,
-            "peak_rss_kib": 70976
+            "wall_ns": 2772711343,
+            "peak_rss_kib": 65984
           },
           "decode": {
-            "wall_ns": 548878242,
-            "peak_rss_kib": 69060
+            "wall_ns": 3290370606,
+            "peak_rss_kib": 65520
           },
-          "roundtrip_ns": 1368768914
+          "roundtrip_ns": 6063081949
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 875100820,
-            "peak_rss_kib": 70984
+            "wall_ns": 9651107528,
+            "peak_rss_kib": 57848
           },
           "decode": {
-            "wall_ns": 697371765,
-            "peak_rss_kib": 69096
+            "wall_ns": 3947219391,
+            "peak_rss_kib": 57360
           },
-          "roundtrip_ns": 1572472585
+          "roundtrip_ns": 13598326919
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 572396557,
-            "peak_rss_kib": 71188
+            "wall_ns": 2083577933,
+            "peak_rss_kib": 57708
           },
           "decode": {
-            "wall_ns": 639654943,
-            "peak_rss_kib": 70612
+            "wall_ns": 2269775204,
+            "peak_rss_kib": 57828
           },
-          "roundtrip_ns": 1212051500
+          "roundtrip_ns": 4353353137
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 673655294,
-            "peak_rss_kib": 71252
+            "wall_ns": 6974963868,
+            "peak_rss_kib": 57992
           },
           "decode": {
-            "wall_ns": 580766470,
-            "peak_rss_kib": 70544
+            "wall_ns": 3194218847,
+            "peak_rss_kib": 57884
           },
-          "roundtrip_ns": 1254421764
+          "roundtrip_ns": 10169182715
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 779056163,
-            "peak_rss_kib": 71020
+            "wall_ns": 3041724368,
+            "peak_rss_kib": 58068
           },
           "decode": {
-            "wall_ns": 819221540,
-            "peak_rss_kib": 69100
+            "wall_ns": 1996937397,
+            "peak_rss_kib": 57664
           },
-          "roundtrip_ns": 1598277703
+          "roundtrip_ns": 5038661765
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 781886061,
-            "peak_rss_kib": 71012
+            "wall_ns": 2397094303,
+            "peak_rss_kib": 57984
           },
           "decode": {
-            "wall_ns": 604311419,
-            "peak_rss_kib": 69084
+            "wall_ns": 2501118048,
+            "peak_rss_kib": 57652
           },
-          "roundtrip_ns": 1386197480
+          "roundtrip_ns": 4898212351
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 598775698,
-            "peak_rss_kib": 71092
+            "wall_ns": 4354485798,
+            "peak_rss_kib": 57932
           },
           "decode": {
-            "wall_ns": 578784445,
-            "peak_rss_kib": 70776
+            "wall_ns": 3063305404,
+            "peak_rss_kib": 57720
           },
-          "roundtrip_ns": 1177560143
+          "roundtrip_ns": 7417791202
         }
       ]
     },
@@ -1881,131 +1881,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 990078681,
-            "peak_rss_kib": 70648
+            "wall_ns": 4108960744,
+            "peak_rss_kib": 58260
           },
           "decode": {
-            "wall_ns": 998636843,
-            "peak_rss_kib": 69104
+            "wall_ns": 1482160089,
+            "peak_rss_kib": 57668
           },
-          "roundtrip_ns": 1988715524
+          "roundtrip_ns": 5591120833
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1194773440,
-            "peak_rss_kib": 71128
+            "wall_ns": 2517767335,
+            "peak_rss_kib": 58256
           },
           "decode": {
-            "wall_ns": 627539171,
-            "peak_rss_kib": 70736
+            "wall_ns": 2010087128,
+            "peak_rss_kib": 57732
           },
-          "roundtrip_ns": 1822312611
+          "roundtrip_ns": 4527854463
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 912978548,
-            "peak_rss_kib": 71328
+            "wall_ns": 4695880002,
+            "peak_rss_kib": 58124
           },
           "decode": {
-            "wall_ns": 745910764,
-            "peak_rss_kib": 70620
+            "wall_ns": 2973830003,
+            "peak_rss_kib": 57744
           },
-          "roundtrip_ns": 1658889312
+          "roundtrip_ns": 7669710005
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1155958329,
-            "peak_rss_kib": 70612
+            "wall_ns": 2212594330,
+            "peak_rss_kib": 58344
           },
           "decode": {
-            "wall_ns": 752451936,
-            "peak_rss_kib": 69104
+            "wall_ns": 1728319315,
+            "peak_rss_kib": 57592
           },
-          "roundtrip_ns": 1908410265
+          "roundtrip_ns": 3940913645
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 735911230,
-            "peak_rss_kib": 70612
+            "wall_ns": 3540650683,
+            "peak_rss_kib": 58252
           },
           "decode": {
-            "wall_ns": 504289331,
-            "peak_rss_kib": 69200
+            "wall_ns": 2464472118,
+            "peak_rss_kib": 57736
           },
-          "roundtrip_ns": 1240200561
+          "roundtrip_ns": 6005122801
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 531038526,
-            "peak_rss_kib": 71276
+            "wall_ns": 5072455601,
+            "peak_rss_kib": 58244
           },
           "decode": {
-            "wall_ns": 537018998,
-            "peak_rss_kib": 70648
+            "wall_ns": 2571197872,
+            "peak_rss_kib": 57920
           },
-          "roundtrip_ns": 1068057524
+          "roundtrip_ns": 7643653473
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 631988258,
-            "peak_rss_kib": 71256
+            "wall_ns": 1785190178,
+            "peak_rss_kib": 58224
           },
           "decode": {
-            "wall_ns": 676190185,
-            "peak_rss_kib": 70616
+            "wall_ns": 2849545790,
+            "peak_rss_kib": 57828
           },
-          "roundtrip_ns": 1308178443
+          "roundtrip_ns": 4634735968
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 863002507,
-            "peak_rss_kib": 70548
+            "wall_ns": 3782903666,
+            "peak_rss_kib": 58300
           },
           "decode": {
-            "wall_ns": 598816860,
-            "peak_rss_kib": 69012
+            "wall_ns": 1890223515,
+            "peak_rss_kib": 57704
           },
-          "roundtrip_ns": 1461819367
+          "roundtrip_ns": 5673127181
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 824571100,
-            "peak_rss_kib": 70580
+            "wall_ns": 3417650309,
+            "peak_rss_kib": 58224
           },
           "decode": {
-            "wall_ns": 557993998,
-            "peak_rss_kib": 69100
+            "wall_ns": 2952737406,
+            "peak_rss_kib": 57632
           },
-          "roundtrip_ns": 1382565098
+          "roundtrip_ns": 6370387715
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 617819261,
-            "peak_rss_kib": 71208
+            "wall_ns": 7680087398,
+            "peak_rss_kib": 58208
           },
           "decode": {
-            "wall_ns": 557530147,
-            "peak_rss_kib": 70736
+            "wall_ns": 3493081501,
+            "peak_rss_kib": 57884
           },
-          "roundtrip_ns": 1175349408
+          "roundtrip_ns": 11173168899
         }
       ]
     },
@@ -2034,131 +2034,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 588800717,
-            "peak_rss_kib": 70776
+            "wall_ns": 6486447135,
+            "peak_rss_kib": 57388
           },
           "decode": {
-            "wall_ns": 698545432,
-            "peak_rss_kib": 69444
+            "wall_ns": 2673092763,
+            "peak_rss_kib": 58040
           },
-          "roundtrip_ns": 1287346149
+          "roundtrip_ns": 9159539898
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 666162633,
-            "peak_rss_kib": 70788
+            "wall_ns": 8495854341,
+            "peak_rss_kib": 57652
           },
           "decode": {
-            "wall_ns": 695569889,
-            "peak_rss_kib": 70380
+            "wall_ns": 1659769341,
+            "peak_rss_kib": 57428
           },
-          "roundtrip_ns": 1361732522
+          "roundtrip_ns": 10155623682
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 692168457,
-            "peak_rss_kib": 70856
+            "wall_ns": 1263159889,
+            "peak_rss_kib": 57744
           },
           "decode": {
-            "wall_ns": 751604217,
-            "peak_rss_kib": 70184
+            "wall_ns": 1476769029,
+            "peak_rss_kib": 57604
           },
-          "roundtrip_ns": 1443772674
+          "roundtrip_ns": 2739928918
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1350822755,
-            "peak_rss_kib": 70792
+            "wall_ns": 2855090454,
+            "peak_rss_kib": 57412
           },
           "decode": {
-            "wall_ns": 720548392,
-            "peak_rss_kib": 69440
+            "wall_ns": 1126196435,
+            "peak_rss_kib": 57916
           },
-          "roundtrip_ns": 2071371147
+          "roundtrip_ns": 3981286889
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 695657181,
-            "peak_rss_kib": 70824
+            "wall_ns": 1577259283,
+            "peak_rss_kib": 57408
           },
           "decode": {
-            "wall_ns": 632881159,
-            "peak_rss_kib": 69472
+            "wall_ns": 1825837703,
+            "peak_rss_kib": 57720
           },
-          "roundtrip_ns": 1328538340
+          "roundtrip_ns": 3403096986
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 786625604,
-            "peak_rss_kib": 70756
+            "wall_ns": 1995573074,
+            "peak_rss_kib": 57728
           },
           "decode": {
-            "wall_ns": 776689706,
-            "peak_rss_kib": 70372
+            "wall_ns": 1217206154,
+            "peak_rss_kib": 57500
           },
-          "roundtrip_ns": 1563315310
+          "roundtrip_ns": 3212779228
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 806279539,
-            "peak_rss_kib": 70728
+            "wall_ns": 1592581238,
+            "peak_rss_kib": 57776
           },
           "decode": {
-            "wall_ns": 625861672,
-            "peak_rss_kib": 70212
+            "wall_ns": 2015310971,
+            "peak_rss_kib": 57548
           },
-          "roundtrip_ns": 1432141211
+          "roundtrip_ns": 3607892209
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 557061447,
-            "peak_rss_kib": 70756
+            "wall_ns": 1624942784,
+            "peak_rss_kib": 57348
           },
           "decode": {
-            "wall_ns": 972722886,
-            "peak_rss_kib": 69448
+            "wall_ns": 2272426094,
+            "peak_rss_kib": 57924
           },
-          "roundtrip_ns": 1529784333
+          "roundtrip_ns": 3897368878
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 585994177,
-            "peak_rss_kib": 70820
+            "wall_ns": 4428289713,
+            "peak_rss_kib": 57524
           },
           "decode": {
-            "wall_ns": 670753990,
-            "peak_rss_kib": 69596
+            "wall_ns": 2564560706,
+            "peak_rss_kib": 57916
           },
-          "roundtrip_ns": 1256748167
+          "roundtrip_ns": 6992850419
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 695916827,
-            "peak_rss_kib": 70836
+            "wall_ns": 3022364140,
+            "peak_rss_kib": 57580
           },
           "decode": {
-            "wall_ns": 766292275,
-            "peak_rss_kib": 70168
+            "wall_ns": 2790071749,
+            "peak_rss_kib": 57528
           },
-          "roundtrip_ns": 1462209102
+          "roundtrip_ns": 5812435889
         }
       ]
     },
@@ -2187,131 +2187,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 831605766,
-            "peak_rss_kib": 80144
+            "wall_ns": 3535139603,
+            "peak_rss_kib": 67280
           },
           "decode": {
-            "wall_ns": 773388570,
-            "peak_rss_kib": 70024
+            "wall_ns": 1583634040,
+            "peak_rss_kib": 58080
           },
-          "roundtrip_ns": 1604994336
+          "roundtrip_ns": 5118773643
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 745716141,
-            "peak_rss_kib": 70920
+            "wall_ns": 3820391958,
+            "peak_rss_kib": 58380
           },
           "decode": {
-            "wall_ns": 894151220,
-            "peak_rss_kib": 70452
+            "wall_ns": 1845523140,
+            "peak_rss_kib": 58032
           },
-          "roundtrip_ns": 1639867361
+          "roundtrip_ns": 5665915098
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 779897865,
-            "peak_rss_kib": 70872
+            "wall_ns": 3535151548,
+            "peak_rss_kib": 58540
           },
           "decode": {
-            "wall_ns": 669498735,
-            "peak_rss_kib": 70488
+            "wall_ns": 1513017988,
+            "peak_rss_kib": 58164
           },
-          "roundtrip_ns": 1449396600
+          "roundtrip_ns": 5048169536
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 817811250,
-            "peak_rss_kib": 80220
+            "wall_ns": 1884511091,
+            "peak_rss_kib": 67664
           },
           "decode": {
-            "wall_ns": 744050294,
-            "peak_rss_kib": 70060
+            "wall_ns": 4505494989,
+            "peak_rss_kib": 58400
           },
-          "roundtrip_ns": 1561861544
+          "roundtrip_ns": 6390006080
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 979039946,
-            "peak_rss_kib": 80252
+            "wall_ns": 1553961408,
+            "peak_rss_kib": 67820
           },
           "decode": {
-            "wall_ns": 603151218,
-            "peak_rss_kib": 69896
+            "wall_ns": 1749871487,
+            "peak_rss_kib": 58372
           },
-          "roundtrip_ns": 1582191164
+          "roundtrip_ns": 3303832895
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 558824002,
-            "peak_rss_kib": 70920
+            "wall_ns": 2045363162,
+            "peak_rss_kib": 58404
           },
           "decode": {
-            "wall_ns": 602466022,
-            "peak_rss_kib": 70496
+            "wall_ns": 1383555942,
+            "peak_rss_kib": 58116
           },
-          "roundtrip_ns": 1161290024
+          "roundtrip_ns": 3428919104
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 487741178,
-            "peak_rss_kib": 70936
+            "wall_ns": 1821842311,
+            "peak_rss_kib": 58592
           },
           "decode": {
-            "wall_ns": 527117716,
-            "peak_rss_kib": 70508
+            "wall_ns": 1902255061,
+            "peak_rss_kib": 58140
           },
-          "roundtrip_ns": 1014858894
+          "roundtrip_ns": 3724097372
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 564885936,
-            "peak_rss_kib": 80340
+            "wall_ns": 6986533415,
+            "peak_rss_kib": 67856
           },
           "decode": {
-            "wall_ns": 939204201,
-            "peak_rss_kib": 69972
+            "wall_ns": 2906770352,
+            "peak_rss_kib": 58296
           },
-          "roundtrip_ns": 1504090137
+          "roundtrip_ns": 9893303767
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 643521113,
-            "peak_rss_kib": 80320
+            "wall_ns": 2300005468,
+            "peak_rss_kib": 67540
           },
           "decode": {
-            "wall_ns": 541253936,
-            "peak_rss_kib": 69924
+            "wall_ns": 3009896591,
+            "peak_rss_kib": 58376
           },
-          "roundtrip_ns": 1184775049
+          "roundtrip_ns": 5309902059
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 651376832,
-            "peak_rss_kib": 70856
+            "wall_ns": 2266100294,
+            "peak_rss_kib": 58504
           },
           "decode": {
-            "wall_ns": 650992910,
-            "peak_rss_kib": 70476
+            "wall_ns": 2504963188,
+            "peak_rss_kib": 58208
           },
-          "roundtrip_ns": 1302369742
+          "roundtrip_ns": 4771063482
         }
       ]
     },
@@ -2340,131 +2340,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 644400539,
-            "peak_rss_kib": 80052
+            "wall_ns": 1862432802,
+            "peak_rss_kib": 67512
           },
           "decode": {
-            "wall_ns": 624172762,
-            "peak_rss_kib": 69448
+            "wall_ns": 2429477605,
+            "peak_rss_kib": 58280
           },
-          "roundtrip_ns": 1268573301
+          "roundtrip_ns": 4291910407
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 541231167,
-            "peak_rss_kib": 70420
+            "wall_ns": 3296888004,
+            "peak_rss_kib": 58820
           },
           "decode": {
-            "wall_ns": 507203300,
-            "peak_rss_kib": 70300
+            "wall_ns": 2009693341,
+            "peak_rss_kib": 58052
           },
-          "roundtrip_ns": 1048434467
+          "roundtrip_ns": 5306581345
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 537988466,
-            "peak_rss_kib": 70572
+            "wall_ns": 1734564756,
+            "peak_rss_kib": 58792
           },
           "decode": {
-            "wall_ns": 557539578,
-            "peak_rss_kib": 70420
+            "wall_ns": 1804150459,
+            "peak_rss_kib": 58088
           },
-          "roundtrip_ns": 1095528044
+          "roundtrip_ns": 3538715215
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 606931966,
-            "peak_rss_kib": 80132
+            "wall_ns": 2487396530,
+            "peak_rss_kib": 67388
           },
           "decode": {
-            "wall_ns": 649396452,
-            "peak_rss_kib": 69480
+            "wall_ns": 1602401839,
+            "peak_rss_kib": 58248
           },
-          "roundtrip_ns": 1256328418
+          "roundtrip_ns": 4089798369
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 612493364,
-            "peak_rss_kib": 80080
+            "wall_ns": 1520540335,
+            "peak_rss_kib": 67784
           },
           "decode": {
-            "wall_ns": 697527059,
-            "peak_rss_kib": 69496
+            "wall_ns": 2309110539,
+            "peak_rss_kib": 58216
           },
-          "roundtrip_ns": 1310020423
+          "roundtrip_ns": 3829650874
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 553167326,
-            "peak_rss_kib": 70508
+            "wall_ns": 1151853153,
+            "peak_rss_kib": 58756
           },
           "decode": {
-            "wall_ns": 567970722,
-            "peak_rss_kib": 70300
+            "wall_ns": 1042589985,
+            "peak_rss_kib": 57992
           },
-          "roundtrip_ns": 1121138048
+          "roundtrip_ns": 2194443138
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 495848134,
-            "peak_rss_kib": 70460
+            "wall_ns": 1726912913,
+            "peak_rss_kib": 58892
           },
           "decode": {
-            "wall_ns": 543554796,
-            "peak_rss_kib": 70368
+            "wall_ns": 3208636981,
+            "peak_rss_kib": 58000
           },
-          "roundtrip_ns": 1039402930
+          "roundtrip_ns": 4935549894
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 550159374,
-            "peak_rss_kib": 80156
+            "wall_ns": 1133471479,
+            "peak_rss_kib": 67832
           },
           "decode": {
-            "wall_ns": 538154042,
-            "peak_rss_kib": 69400
+            "wall_ns": 1523051358,
+            "peak_rss_kib": 58300
           },
-          "roundtrip_ns": 1088313416
+          "roundtrip_ns": 2656522837
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 600492489,
-            "peak_rss_kib": 80260
+            "wall_ns": 1863644719,
+            "peak_rss_kib": 67580
           },
           "decode": {
-            "wall_ns": 555940660,
-            "peak_rss_kib": 69316
+            "wall_ns": 1997803704,
+            "peak_rss_kib": 58296
           },
-          "roundtrip_ns": 1156433149
+          "roundtrip_ns": 3861448423
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 486614087,
-            "peak_rss_kib": 70500
+            "wall_ns": 2562067065,
+            "peak_rss_kib": 58764
           },
           "decode": {
-            "wall_ns": 631507242,
-            "peak_rss_kib": 70352
+            "wall_ns": 3502205258,
+            "peak_rss_kib": 58056
           },
-          "roundtrip_ns": 1118121329
+          "roundtrip_ns": 6064272323
         }
       ]
     },
@@ -2493,131 +2493,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 596979979,
-            "peak_rss_kib": 80344
+            "wall_ns": 2204817535,
+            "peak_rss_kib": 67688
           },
           "decode": {
-            "wall_ns": 561142877,
-            "peak_rss_kib": 69260
+            "wall_ns": 1399088515,
+            "peak_rss_kib": 58032
           },
-          "roundtrip_ns": 1158122856
+          "roundtrip_ns": 3603906050
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 525050892,
-            "peak_rss_kib": 70732
+            "wall_ns": 1054556336,
+            "peak_rss_kib": 58552
           },
           "decode": {
-            "wall_ns": 522716209,
-            "peak_rss_kib": 70384
+            "wall_ns": 1629841807,
+            "peak_rss_kib": 58116
           },
-          "roundtrip_ns": 1047767101
+          "roundtrip_ns": 2684398143
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 587531304,
-            "peak_rss_kib": 70896
+            "wall_ns": 2341412296,
+            "peak_rss_kib": 58484
           },
           "decode": {
-            "wall_ns": 625742547,
-            "peak_rss_kib": 70544
+            "wall_ns": 3682666706,
+            "peak_rss_kib": 58024
           },
-          "roundtrip_ns": 1213273851
+          "roundtrip_ns": 6024079002
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1063948151,
-            "peak_rss_kib": 80332
+            "wall_ns": 2403972331,
+            "peak_rss_kib": 67396
           },
           "decode": {
-            "wall_ns": 504343042,
-            "peak_rss_kib": 69216
+            "wall_ns": 1743254293,
+            "peak_rss_kib": 58104
           },
-          "roundtrip_ns": 1568291193
+          "roundtrip_ns": 4147226624
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 610921402,
-            "peak_rss_kib": 80232
+            "wall_ns": 2807538209,
+            "peak_rss_kib": 67432
           },
           "decode": {
-            "wall_ns": 479164228,
-            "peak_rss_kib": 69044
+            "wall_ns": 7104475509,
+            "peak_rss_kib": 58152
           },
-          "roundtrip_ns": 1090085630
+          "roundtrip_ns": 9912013718
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 454408474,
-            "peak_rss_kib": 70916
+            "wall_ns": 2786660078,
+            "peak_rss_kib": 58512
           },
           "decode": {
-            "wall_ns": 468636165,
-            "peak_rss_kib": 70392
+            "wall_ns": 1685129568,
+            "peak_rss_kib": 58060
           },
-          "roundtrip_ns": 923044639
+          "roundtrip_ns": 4471789646
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 458136044,
-            "peak_rss_kib": 70808
+            "wall_ns": 2959086278,
+            "peak_rss_kib": 58464
           },
           "decode": {
-            "wall_ns": 505182293,
-            "peak_rss_kib": 70400
+            "wall_ns": 2899885570,
+            "peak_rss_kib": 57940
           },
-          "roundtrip_ns": 963318337
+          "roundtrip_ns": 5858971848
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 533884427,
-            "peak_rss_kib": 80364
+            "wall_ns": 2128827762,
+            "peak_rss_kib": 67772
           },
           "decode": {
-            "wall_ns": 748415778,
-            "peak_rss_kib": 69212
+            "wall_ns": 1670086587,
+            "peak_rss_kib": 58076
           },
-          "roundtrip_ns": 1282300205
+          "roundtrip_ns": 3798914349
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1021332707,
-            "peak_rss_kib": 80360
+            "wall_ns": 2284671100,
+            "peak_rss_kib": 67664
           },
           "decode": {
-            "wall_ns": 555287468,
-            "peak_rss_kib": 69308
+            "wall_ns": 3326457282,
+            "peak_rss_kib": 58248
           },
-          "roundtrip_ns": 1576620175
+          "roundtrip_ns": 5611128382
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 679111027,
-            "peak_rss_kib": 70196
+            "wall_ns": 2954508254,
+            "peak_rss_kib": 58372
           },
           "decode": {
-            "wall_ns": 746148343,
-            "peak_rss_kib": 70372
+            "wall_ns": 2528377849,
+            "peak_rss_kib": 57960
           },
-          "roundtrip_ns": 1425259370
+          "roundtrip_ns": 5482886103
         }
       ]
     },
@@ -2646,131 +2646,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 2755622426,
-            "peak_rss_kib": 83408
+            "wall_ns": 13762826272,
+            "peak_rss_kib": 71052
           },
           "decode": {
-            "wall_ns": 2956027730,
-            "peak_rss_kib": 76264
+            "wall_ns": 9480223726,
+            "peak_rss_kib": 63824
           },
-          "roundtrip_ns": 5711650156
+          "roundtrip_ns": 23243049998
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 611051687,
-            "peak_rss_kib": 71060
+            "wall_ns": 2264937941,
+            "peak_rss_kib": 59188
           },
           "decode": {
-            "wall_ns": 537914727,
-            "peak_rss_kib": 70620
+            "wall_ns": 1997670714,
+            "peak_rss_kib": 58640
           },
-          "roundtrip_ns": 1148966414
+          "roundtrip_ns": 4262608655
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 520303581,
-            "peak_rss_kib": 71020
+            "wall_ns": 1867950538,
+            "peak_rss_kib": 59252
           },
           "decode": {
-            "wall_ns": 485643889,
-            "peak_rss_kib": 70508
+            "wall_ns": 1767307529,
+            "peak_rss_kib": 58696
           },
-          "roundtrip_ns": 1005947470
+          "roundtrip_ns": 3635258067
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 2623595549,
-            "peak_rss_kib": 83344
+            "wall_ns": 12420467822,
+            "peak_rss_kib": 71180
           },
           "decode": {
-            "wall_ns": 2881524494,
-            "peak_rss_kib": 75488
+            "wall_ns": 11652343590,
+            "peak_rss_kib": 63844
           },
-          "roundtrip_ns": 5505120043
+          "roundtrip_ns": 24072811412
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 2605649242,
-            "peak_rss_kib": 83352
+            "wall_ns": 17204520690,
+            "peak_rss_kib": 71260
           },
           "decode": {
-            "wall_ns": 2291243274,
-            "peak_rss_kib": 76324
+            "wall_ns": 16870836599,
+            "peak_rss_kib": 63808
           },
-          "roundtrip_ns": 4896892516
+          "roundtrip_ns": 34075357289
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 525062243,
-            "peak_rss_kib": 70968
+            "wall_ns": 3278424719,
+            "peak_rss_kib": 59220
           },
           "decode": {
-            "wall_ns": 479217053,
-            "peak_rss_kib": 70632
+            "wall_ns": 2662498641,
+            "peak_rss_kib": 58676
           },
-          "roundtrip_ns": 1004279296
+          "roundtrip_ns": 5940923360
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 473161790,
-            "peak_rss_kib": 71072
+            "wall_ns": 3397314462,
+            "peak_rss_kib": 59220
           },
           "decode": {
-            "wall_ns": 498442431,
-            "peak_rss_kib": 70568
+            "wall_ns": 2657183173,
+            "peak_rss_kib": 58740
           },
-          "roundtrip_ns": 971604221
+          "roundtrip_ns": 6054497635
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 2783676226,
-            "peak_rss_kib": 83428
+            "wall_ns": 13103837488,
+            "peak_rss_kib": 71128
           },
           "decode": {
-            "wall_ns": 2355571893,
-            "peak_rss_kib": 75516
+            "wall_ns": 11801146589,
+            "peak_rss_kib": 63784
           },
-          "roundtrip_ns": 5139248119
+          "roundtrip_ns": 24904984077
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 2932134380,
-            "peak_rss_kib": 83356
+            "wall_ns": 8875077552,
+            "peak_rss_kib": 71268
           },
           "decode": {
-            "wall_ns": 2800749202,
-            "peak_rss_kib": 75556
+            "wall_ns": 6840609252,
+            "peak_rss_kib": 63780
           },
-          "roundtrip_ns": 5732883582
+          "roundtrip_ns": 15715686804
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 618372643,
-            "peak_rss_kib": 71016
+            "wall_ns": 10602603849,
+            "peak_rss_kib": 59028
           },
           "decode": {
-            "wall_ns": 727595781,
-            "peak_rss_kib": 70544
+            "wall_ns": 4874320417,
+            "peak_rss_kib": 58392
           },
-          "roundtrip_ns": 1345968424
+          "roundtrip_ns": 15476924266
         }
       ]
     },
@@ -2799,131 +2799,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1064975948,
-            "peak_rss_kib": 80384
+            "wall_ns": 4723102933,
+            "peak_rss_kib": 68024
           },
           "decode": {
-            "wall_ns": 774704205,
-            "peak_rss_kib": 70532
+            "wall_ns": 2408881112,
+            "peak_rss_kib": 58852
           },
-          "roundtrip_ns": 1839680153
+          "roundtrip_ns": 7131984045
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 582163923,
-            "peak_rss_kib": 70532
+            "wall_ns": 1800495477,
+            "peak_rss_kib": 58896
           },
           "decode": {
-            "wall_ns": 613161970,
-            "peak_rss_kib": 70424
+            "wall_ns": 2416386498,
+            "peak_rss_kib": 58032
           },
-          "roundtrip_ns": 1195325893
+          "roundtrip_ns": 4216881975
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 835786793,
-            "peak_rss_kib": 70616
+            "wall_ns": 1509753048,
+            "peak_rss_kib": 58948
           },
           "decode": {
-            "wall_ns": 670445473,
-            "peak_rss_kib": 70428
+            "wall_ns": 1879176294,
+            "peak_rss_kib": 58048
           },
-          "roundtrip_ns": 1506232266
+          "roundtrip_ns": 3388929342
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 971440729,
-            "peak_rss_kib": 80720
+            "wall_ns": 3541519954,
+            "peak_rss_kib": 68352
           },
           "decode": {
-            "wall_ns": 623177312,
-            "peak_rss_kib": 70552
+            "wall_ns": 2806361688,
+            "peak_rss_kib": 58940
           },
-          "roundtrip_ns": 1594618041
+          "roundtrip_ns": 6347881642
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 890899989,
-            "peak_rss_kib": 80700
+            "wall_ns": 2043259641,
+            "peak_rss_kib": 68332
           },
           "decode": {
-            "wall_ns": 605839993,
-            "peak_rss_kib": 70440
+            "wall_ns": 2094088835,
+            "peak_rss_kib": 59008
           },
-          "roundtrip_ns": 1496739982
+          "roundtrip_ns": 4137348476
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 716089353,
-            "peak_rss_kib": 70412
+            "wall_ns": 1561433364,
+            "peak_rss_kib": 58872
           },
           "decode": {
-            "wall_ns": 619874599,
-            "peak_rss_kib": 70376
+            "wall_ns": 1260587987,
+            "peak_rss_kib": 58124
           },
-          "roundtrip_ns": 1335963952
+          "roundtrip_ns": 2822021351
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 724631129,
-            "peak_rss_kib": 70556
+            "wall_ns": 1182854192,
+            "peak_rss_kib": 58972
           },
           "decode": {
-            "wall_ns": 580079378,
-            "peak_rss_kib": 70356
+            "wall_ns": 3822153607,
+            "peak_rss_kib": 58148
           },
-          "roundtrip_ns": 1304710507
+          "roundtrip_ns": 5005007799
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 832864272,
-            "peak_rss_kib": 80492
+            "wall_ns": 3906495478,
+            "peak_rss_kib": 68388
           },
           "decode": {
-            "wall_ns": 543013486,
-            "peak_rss_kib": 70488
+            "wall_ns": 1146431571,
+            "peak_rss_kib": 58824
           },
-          "roundtrip_ns": 1375877758
+          "roundtrip_ns": 5052927049
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 903923219,
-            "peak_rss_kib": 80488
+            "wall_ns": 2067183095,
+            "peak_rss_kib": 68328
           },
           "decode": {
-            "wall_ns": 561545730,
-            "peak_rss_kib": 70484
+            "wall_ns": 1195989251,
+            "peak_rss_kib": 58776
           },
-          "roundtrip_ns": 1465468949
+          "roundtrip_ns": 3263172346
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 585815416,
-            "peak_rss_kib": 70564
+            "wall_ns": 2924782199,
+            "peak_rss_kib": 59008
           },
           "decode": {
-            "wall_ns": 619352880,
-            "peak_rss_kib": 70452
+            "wall_ns": 2231408437,
+            "peak_rss_kib": 58244
           },
-          "roundtrip_ns": 1205168296
+          "roundtrip_ns": 5156190636
         }
       ]
     },
@@ -2952,131 +2952,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 620604245,
-            "peak_rss_kib": 70868
+            "wall_ns": 1670987742,
+            "peak_rss_kib": 58596
           },
           "decode": {
-            "wall_ns": 559354394,
-            "peak_rss_kib": 69276
+            "wall_ns": 940167228,
+            "peak_rss_kib": 58012
           },
-          "roundtrip_ns": 1179958639
+          "roundtrip_ns": 2611154970
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 602220574,
-            "peak_rss_kib": 70948
+            "wall_ns": 1332504018,
+            "peak_rss_kib": 58596
           },
           "decode": {
-            "wall_ns": 564668216,
-            "peak_rss_kib": 70364
+            "wall_ns": 1076617781,
+            "peak_rss_kib": 57912
           },
-          "roundtrip_ns": 1166888790
+          "roundtrip_ns": 2409121799
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 508761351,
-            "peak_rss_kib": 70984
+            "wall_ns": 1740410701,
+            "peak_rss_kib": 58544
           },
           "decode": {
-            "wall_ns": 610559645,
-            "peak_rss_kib": 70272
+            "wall_ns": 5152807915,
+            "peak_rss_kib": 57896
           },
-          "roundtrip_ns": 1119320996
+          "roundtrip_ns": 6893218616
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 683851344,
-            "peak_rss_kib": 70852
+            "wall_ns": 2443675115,
+            "peak_rss_kib": 58552
           },
           "decode": {
-            "wall_ns": 562458330,
-            "peak_rss_kib": 69204
+            "wall_ns": 1540901719,
+            "peak_rss_kib": 58164
           },
-          "roundtrip_ns": 1246309674
+          "roundtrip_ns": 3984576834
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 533753424,
-            "peak_rss_kib": 70820
+            "wall_ns": 1422404504,
+            "peak_rss_kib": 58648
           },
           "decode": {
-            "wall_ns": 524272089,
-            "peak_rss_kib": 69184
+            "wall_ns": 964561547,
+            "peak_rss_kib": 58056
           },
-          "roundtrip_ns": 1058025513
+          "roundtrip_ns": 2386966051
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 467151993,
-            "peak_rss_kib": 70912
+            "wall_ns": 1029393240,
+            "peak_rss_kib": 58636
           },
           "decode": {
-            "wall_ns": 494989807,
-            "peak_rss_kib": 70092
+            "wall_ns": 829067364,
+            "peak_rss_kib": 58028
           },
-          "roundtrip_ns": 962141800
+          "roundtrip_ns": 1858460604
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 654428832,
-            "peak_rss_kib": 71032
+            "wall_ns": 1548446675,
+            "peak_rss_kib": 58600
           },
           "decode": {
-            "wall_ns": 560086665,
-            "peak_rss_kib": 70296
+            "wall_ns": 999003232,
+            "peak_rss_kib": 57892
           },
-          "roundtrip_ns": 1214515497
+          "roundtrip_ns": 2547449907
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 580947610,
-            "peak_rss_kib": 70880
+            "wall_ns": 2113889245,
+            "peak_rss_kib": 58572
           },
           "decode": {
-            "wall_ns": 607765440,
-            "peak_rss_kib": 69280
+            "wall_ns": 3517553618,
+            "peak_rss_kib": 58072
           },
-          "roundtrip_ns": 1188713050
+          "roundtrip_ns": 5631442863
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 408525825,
-            "peak_rss_kib": 70900
+            "wall_ns": 1943402307,
+            "peak_rss_kib": 58476
           },
           "decode": {
-            "wall_ns": 1082991748,
-            "peak_rss_kib": 69212
+            "wall_ns": 5069691811,
+            "peak_rss_kib": 58068
           },
-          "roundtrip_ns": 1491517573
+          "roundtrip_ns": 7013094118
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 466831305,
-            "peak_rss_kib": 70968
+            "wall_ns": 1738591942,
+            "peak_rss_kib": 58536
           },
           "decode": {
-            "wall_ns": 540972518,
-            "peak_rss_kib": 70300
+            "wall_ns": 1669715903,
+            "peak_rss_kib": 57912
           },
-          "roundtrip_ns": 1007803823
+          "roundtrip_ns": 3408307845
         }
       ]
     },
@@ -3105,131 +3105,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 591091608,
-            "peak_rss_kib": 71404
+            "wall_ns": 4082574704,
+            "peak_rss_kib": 58628
           },
           "decode": {
-            "wall_ns": 656122306,
-            "peak_rss_kib": 69244
+            "wall_ns": 1849503961,
+            "peak_rss_kib": 58020
           },
-          "roundtrip_ns": 1247213914
+          "roundtrip_ns": 5932078665
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 625761347,
-            "peak_rss_kib": 71596
+            "wall_ns": 2597115176,
+            "peak_rss_kib": 59300
           },
           "decode": {
-            "wall_ns": 540905522,
-            "peak_rss_kib": 70652
+            "wall_ns": 3002333201,
+            "peak_rss_kib": 58240
           },
-          "roundtrip_ns": 1166666869
+          "roundtrip_ns": 5599448377
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 538194027,
-            "peak_rss_kib": 71664
+            "wall_ns": 2202357880,
+            "peak_rss_kib": 59344
           },
           "decode": {
-            "wall_ns": 556625302,
-            "peak_rss_kib": 70736
+            "wall_ns": 1828724671,
+            "peak_rss_kib": 58296
           },
-          "roundtrip_ns": 1094819329
+          "roundtrip_ns": 4031082551
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 498493144,
-            "peak_rss_kib": 71356
+            "wall_ns": 1383410366,
+            "peak_rss_kib": 58432
           },
           "decode": {
-            "wall_ns": 699275753,
-            "peak_rss_kib": 69268
+            "wall_ns": 1923515891,
+            "peak_rss_kib": 57976
           },
-          "roundtrip_ns": 1197768897
+          "roundtrip_ns": 3306926257
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 741017677,
-            "peak_rss_kib": 71384
+            "wall_ns": 1131239902,
+            "peak_rss_kib": 58512
           },
           "decode": {
-            "wall_ns": 757459753,
-            "peak_rss_kib": 69220
+            "wall_ns": 923138626,
+            "peak_rss_kib": 58020
           },
-          "roundtrip_ns": 1498477430
+          "roundtrip_ns": 2054378528
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 711241137,
-            "peak_rss_kib": 71668
+            "wall_ns": 1185937958,
+            "peak_rss_kib": 59352
           },
           "decode": {
-            "wall_ns": 769219368,
-            "peak_rss_kib": 70656
+            "wall_ns": 978545856,
+            "peak_rss_kib": 58236
           },
-          "roundtrip_ns": 1480460505
+          "roundtrip_ns": 2164483814
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 733587553,
-            "peak_rss_kib": 71576
+            "wall_ns": 1249956868,
+            "peak_rss_kib": 59376
           },
           "decode": {
-            "wall_ns": 555460602,
-            "peak_rss_kib": 70644
+            "wall_ns": 1500646839,
+            "peak_rss_kib": 58328
           },
-          "roundtrip_ns": 1289048155
+          "roundtrip_ns": 2750603707
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 766785575,
-            "peak_rss_kib": 71396
+            "wall_ns": 1517140375,
+            "peak_rss_kib": 58468
           },
           "decode": {
-            "wall_ns": 519427958,
-            "peak_rss_kib": 69240
+            "wall_ns": 2078071311,
+            "peak_rss_kib": 57968
           },
-          "roundtrip_ns": 1286213533
+          "roundtrip_ns": 3595211686
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 564085245,
-            "peak_rss_kib": 71388
+            "wall_ns": 2524814190,
+            "peak_rss_kib": 58500
           },
           "decode": {
-            "wall_ns": 556461780,
-            "peak_rss_kib": 69224
+            "wall_ns": 2447863881,
+            "peak_rss_kib": 58088
           },
-          "roundtrip_ns": 1120547025
+          "roundtrip_ns": 4972678071
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 489596255,
-            "peak_rss_kib": 71588
+            "wall_ns": 1324101176,
+            "peak_rss_kib": 59384
           },
           "decode": {
-            "wall_ns": 444603680,
-            "peak_rss_kib": 70676
+            "wall_ns": 2093948705,
+            "peak_rss_kib": 58200
           },
-          "roundtrip_ns": 934199935
+          "roundtrip_ns": 3418049881
         }
       ]
     },
@@ -3258,131 +3258,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 467017339,
-            "peak_rss_kib": 70932
+            "wall_ns": 1228333689,
+            "peak_rss_kib": 58016
           },
           "decode": {
-            "wall_ns": 537206991,
-            "peak_rss_kib": 69188
+            "wall_ns": 1263833863,
+            "peak_rss_kib": 58100
           },
-          "roundtrip_ns": 1004224330
+          "roundtrip_ns": 2492167552
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 512517747,
-            "peak_rss_kib": 70852
+            "wall_ns": 1535838311,
+            "peak_rss_kib": 59340
           },
           "decode": {
-            "wall_ns": 647912223,
-            "peak_rss_kib": 70644
+            "wall_ns": 1591883130,
+            "peak_rss_kib": 58296
           },
-          "roundtrip_ns": 1160429970
+          "roundtrip_ns": 3127721441
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 839201314,
-            "peak_rss_kib": 70812
+            "wall_ns": 2301579951,
+            "peak_rss_kib": 59332
           },
           "decode": {
-            "wall_ns": 548269044,
-            "peak_rss_kib": 70676
+            "wall_ns": 1411982908,
+            "peak_rss_kib": 58288
           },
-          "roundtrip_ns": 1387470358
+          "roundtrip_ns": 3713562859
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 637325051,
-            "peak_rss_kib": 70900
+            "wall_ns": 1458857794,
+            "peak_rss_kib": 57824
           },
           "decode": {
-            "wall_ns": 602717252,
-            "peak_rss_kib": 69252
+            "wall_ns": 2234448100,
+            "peak_rss_kib": 58088
           },
-          "roundtrip_ns": 1240042303
+          "roundtrip_ns": 3693305894
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 520766422,
-            "peak_rss_kib": 70952
+            "wall_ns": 940993912,
+            "peak_rss_kib": 57872
           },
           "decode": {
-            "wall_ns": 494367039,
-            "peak_rss_kib": 69188
+            "wall_ns": 1278480412,
+            "peak_rss_kib": 58024
           },
-          "roundtrip_ns": 1015133461
+          "roundtrip_ns": 2219474324
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 495745272,
-            "peak_rss_kib": 70896
+            "wall_ns": 1468150723,
+            "peak_rss_kib": 59264
           },
           "decode": {
-            "wall_ns": 544187797,
-            "peak_rss_kib": 70612
+            "wall_ns": 927827359,
+            "peak_rss_kib": 58320
           },
-          "roundtrip_ns": 1039933069
+          "roundtrip_ns": 2395978082
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 467063890,
-            "peak_rss_kib": 70744
+            "wall_ns": 1035984657,
+            "peak_rss_kib": 59296
           },
           "decode": {
-            "wall_ns": 511846480,
-            "peak_rss_kib": 70636
+            "wall_ns": 1989041709,
+            "peak_rss_kib": 58256
           },
-          "roundtrip_ns": 978910370
+          "roundtrip_ns": 3025026366
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 761409154,
-            "peak_rss_kib": 70884
+            "wall_ns": 1157401765,
+            "peak_rss_kib": 57892
           },
           "decode": {
-            "wall_ns": 838093681,
-            "peak_rss_kib": 69308
+            "wall_ns": 1290491617,
+            "peak_rss_kib": 58012
           },
-          "roundtrip_ns": 1599502835
+          "roundtrip_ns": 2447893382
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 1435405479,
-            "peak_rss_kib": 70920
+            "wall_ns": 1770845119,
+            "peak_rss_kib": 57812
           },
           "decode": {
-            "wall_ns": 1845430096,
-            "peak_rss_kib": 69228
+            "wall_ns": 932603682,
+            "peak_rss_kib": 58068
           },
-          "roundtrip_ns": 3280835575
+          "roundtrip_ns": 2703448801
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 868952756,
-            "peak_rss_kib": 70740
+            "wall_ns": 1375702647,
+            "peak_rss_kib": 59284
           },
           "decode": {
-            "wall_ns": 680808458,
-            "peak_rss_kib": 70680
+            "wall_ns": 1193219971,
+            "peak_rss_kib": 58228
           },
-          "roundtrip_ns": 1549761214
+          "roundtrip_ns": 2568922618
         }
       ]
     },
@@ -3411,131 +3411,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1331998988,
-            "peak_rss_kib": 70432
+            "wall_ns": 1133503642,
+            "peak_rss_kib": 58084
           },
           "decode": {
-            "wall_ns": 1483717277,
-            "peak_rss_kib": 69120
+            "wall_ns": 1146823809,
+            "peak_rss_kib": 58132
           },
-          "roundtrip_ns": 2815716265
+          "roundtrip_ns": 2280327451
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1107600037,
-            "peak_rss_kib": 71288
+            "wall_ns": 1839675242,
+            "peak_rss_kib": 59080
           },
           "decode": {
-            "wall_ns": 1077678969,
-            "peak_rss_kib": 70652
+            "wall_ns": 1746665854,
+            "peak_rss_kib": 58336
           },
-          "roundtrip_ns": 2185279006
+          "roundtrip_ns": 3586341096
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1125171222,
-            "peak_rss_kib": 71348
+            "wall_ns": 1250648290,
+            "peak_rss_kib": 58984
           },
           "decode": {
-            "wall_ns": 1054759678,
-            "peak_rss_kib": 70604
+            "wall_ns": 1580172193,
+            "peak_rss_kib": 58436
           },
-          "roundtrip_ns": 2179930900
+          "roundtrip_ns": 2830820483
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 1129977285,
-            "peak_rss_kib": 70448
+            "wall_ns": 1561917694,
+            "peak_rss_kib": 58216
           },
           "decode": {
-            "wall_ns": 1263324906,
-            "peak_rss_kib": 69020
+            "wall_ns": 1210672594,
+            "peak_rss_kib": 57976
           },
-          "roundtrip_ns": 2393302191
+          "roundtrip_ns": 2772590288
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 1116527485,
-            "peak_rss_kib": 70404
+            "wall_ns": 1705482236,
+            "peak_rss_kib": 58232
           },
           "decode": {
-            "wall_ns": 851222644,
-            "peak_rss_kib": 69288
+            "wall_ns": 3960773432,
+            "peak_rss_kib": 58036
           },
-          "roundtrip_ns": 1967750129
+          "roundtrip_ns": 5666255668
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 735581372,
-            "peak_rss_kib": 71244
+            "wall_ns": 1989410043,
+            "peak_rss_kib": 59016
           },
           "decode": {
-            "wall_ns": 716045492,
-            "peak_rss_kib": 70564
+            "wall_ns": 2139318199,
+            "peak_rss_kib": 58400
           },
-          "roundtrip_ns": 1451626864
+          "roundtrip_ns": 4128728242
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 646751041,
-            "peak_rss_kib": 71272
+            "wall_ns": 1132541723,
+            "peak_rss_kib": 58996
           },
           "decode": {
-            "wall_ns": 706943554,
-            "peak_rss_kib": 70656
+            "wall_ns": 873277776,
+            "peak_rss_kib": 58408
           },
-          "roundtrip_ns": 1353694595
+          "roundtrip_ns": 2005819499
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 666341864,
-            "peak_rss_kib": 70460
+            "wall_ns": 2156919849,
+            "peak_rss_kib": 58212
           },
           "decode": {
-            "wall_ns": 721771287,
-            "peak_rss_kib": 69244
+            "wall_ns": 3315094815,
+            "peak_rss_kib": 57988
           },
-          "roundtrip_ns": 1388113151
+          "roundtrip_ns": 5472014664
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 703048612,
-            "peak_rss_kib": 70600
+            "wall_ns": 1704753835,
+            "peak_rss_kib": 58100
           },
           "decode": {
-            "wall_ns": 926784170,
-            "peak_rss_kib": 69096
+            "wall_ns": 3139952415,
+            "peak_rss_kib": 58020
           },
-          "roundtrip_ns": 1629832782
+          "roundtrip_ns": 4844706250
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 842419292,
-            "peak_rss_kib": 71400
+            "wall_ns": 1161196976,
+            "peak_rss_kib": 58884
           },
           "decode": {
-            "wall_ns": 896581075,
-            "peak_rss_kib": 70548
+            "wall_ns": 1742714918,
+            "peak_rss_kib": 58416
           },
-          "roundtrip_ns": 1739000367
+          "roundtrip_ns": 2903911894
         }
       ]
     },
@@ -3564,131 +3564,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1198895738,
-            "peak_rss_kib": 70528
+            "wall_ns": 1467328205,
+            "peak_rss_kib": 57592
           },
           "decode": {
-            "wall_ns": 791262936,
-            "peak_rss_kib": 69076
+            "wall_ns": 1303508307,
+            "peak_rss_kib": 58028
           },
-          "roundtrip_ns": 1990158674
+          "roundtrip_ns": 2770836512
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 707981764,
-            "peak_rss_kib": 70520
+            "wall_ns": 940124417,
+            "peak_rss_kib": 59096
           },
           "decode": {
-            "wall_ns": 858605444,
-            "peak_rss_kib": 70624
+            "wall_ns": 886766554,
+            "peak_rss_kib": 58424
           },
-          "roundtrip_ns": 1566587208
+          "roundtrip_ns": 1826890971
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 651724390,
-            "peak_rss_kib": 70472
+            "wall_ns": 1393157437,
+            "peak_rss_kib": 58916
           },
           "decode": {
-            "wall_ns": 691227258,
-            "peak_rss_kib": 70696
+            "wall_ns": 958578365,
+            "peak_rss_kib": 58392
           },
-          "roundtrip_ns": 1342951648
+          "roundtrip_ns": 2351735802
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 827903592,
-            "peak_rss_kib": 70008
+            "wall_ns": 1472851907,
+            "peak_rss_kib": 57560
           },
           "decode": {
-            "wall_ns": 1129656391,
-            "peak_rss_kib": 69216
+            "wall_ns": 1773304674,
+            "peak_rss_kib": 58096
           },
-          "roundtrip_ns": 1957559983
+          "roundtrip_ns": 3246156581
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 723016795,
-            "peak_rss_kib": 70100
+            "wall_ns": 1300504371,
+            "peak_rss_kib": 57628
           },
           "decode": {
-            "wall_ns": 777269529,
-            "peak_rss_kib": 69292
+            "wall_ns": 1412016932,
+            "peak_rss_kib": 58116
           },
-          "roundtrip_ns": 1500286324
+          "roundtrip_ns": 2712521303
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 692671673,
-            "peak_rss_kib": 70356
+            "wall_ns": 1683990378,
+            "peak_rss_kib": 58988
           },
           "decode": {
-            "wall_ns": 729193009,
-            "peak_rss_kib": 70704
+            "wall_ns": 1155975160,
+            "peak_rss_kib": 58332
           },
-          "roundtrip_ns": 1421864682
+          "roundtrip_ns": 2839965538
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 771591319,
-            "peak_rss_kib": 70436
+            "wall_ns": 1589502292,
+            "peak_rss_kib": 58988
           },
           "decode": {
-            "wall_ns": 825230259,
-            "peak_rss_kib": 70568
+            "wall_ns": 1273632237,
+            "peak_rss_kib": 58512
           },
-          "roundtrip_ns": 1596821578
+          "roundtrip_ns": 2863134529
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 750066219,
-            "peak_rss_kib": 70120
+            "wall_ns": 1971878759,
+            "peak_rss_kib": 57644
           },
           "decode": {
-            "wall_ns": 621282087,
-            "peak_rss_kib": 69316
+            "wall_ns": 1376216965,
+            "peak_rss_kib": 58060
           },
-          "roundtrip_ns": 1371348306
+          "roundtrip_ns": 3348095724
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 619654103,
-            "peak_rss_kib": 70036
+            "wall_ns": 1125274319,
+            "peak_rss_kib": 57564
           },
           "decode": {
-            "wall_ns": 741137988,
-            "peak_rss_kib": 69168
+            "wall_ns": 1238601007,
+            "peak_rss_kib": 57960
           },
-          "roundtrip_ns": 1360792091
+          "roundtrip_ns": 2363875326
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 599440088,
-            "peak_rss_kib": 70408
+            "wall_ns": 1974749851,
+            "peak_rss_kib": 58888
           },
           "decode": {
-            "wall_ns": 644874214,
-            "peak_rss_kib": 70720
+            "wall_ns": 1942036201,
+            "peak_rss_kib": 58504
           },
-          "roundtrip_ns": 1244314302
+          "roundtrip_ns": 3916786052
         }
       ]
     },
@@ -3717,131 +3717,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 703859538,
-            "peak_rss_kib": 71216
+            "wall_ns": 1293585482,
+            "peak_rss_kib": 58668
           },
           "decode": {
-            "wall_ns": 620016213,
-            "peak_rss_kib": 69964
+            "wall_ns": 1328378230,
+            "peak_rss_kib": 58208
           },
-          "roundtrip_ns": 1323875751
+          "roundtrip_ns": 2621963712
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 837228703,
-            "peak_rss_kib": 71244
+            "wall_ns": 1084989205,
+            "peak_rss_kib": 59412
           },
           "decode": {
-            "wall_ns": 558204966,
-            "peak_rss_kib": 70812
+            "wall_ns": 2604202398,
+            "peak_rss_kib": 58372
           },
-          "roundtrip_ns": 1395433669
+          "roundtrip_ns": 3689191603
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 514028894,
-            "peak_rss_kib": 71256
+            "wall_ns": 1829691351,
+            "peak_rss_kib": 59292
           },
           "decode": {
-            "wall_ns": 543983499,
-            "peak_rss_kib": 70808
+            "wall_ns": 1863044893,
+            "peak_rss_kib": 58452
           },
-          "roundtrip_ns": 1058012393
+          "roundtrip_ns": 3692736244
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 551912077,
-            "peak_rss_kib": 71280
+            "wall_ns": 1288334035,
+            "peak_rss_kib": 58540
           },
           "decode": {
-            "wall_ns": 637442830,
-            "peak_rss_kib": 69900
+            "wall_ns": 1285313291,
+            "peak_rss_kib": 58372
           },
-          "roundtrip_ns": 1189354907
+          "roundtrip_ns": 2573647326
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 537165760,
-            "peak_rss_kib": 71472
+            "wall_ns": 1802293278,
+            "peak_rss_kib": 58440
           },
           "decode": {
-            "wall_ns": 484779413,
-            "peak_rss_kib": 69776
+            "wall_ns": 1758565236,
+            "peak_rss_kib": 58396
           },
-          "roundtrip_ns": 1021945173
+          "roundtrip_ns": 3560858514
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 513653953,
-            "peak_rss_kib": 71260
+            "wall_ns": 1526582730,
+            "peak_rss_kib": 59292
           },
           "decode": {
-            "wall_ns": 742824108,
-            "peak_rss_kib": 70756
+            "wall_ns": 1839322738,
+            "peak_rss_kib": 58348
           },
-          "roundtrip_ns": 1256478061
+          "roundtrip_ns": 3365905468
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 871410735,
-            "peak_rss_kib": 71216
+            "wall_ns": 1837152485,
+            "peak_rss_kib": 59300
           },
           "decode": {
-            "wall_ns": 570108983,
-            "peak_rss_kib": 70772
+            "wall_ns": 1422766836,
+            "peak_rss_kib": 58568
           },
-          "roundtrip_ns": 1441519718
+          "roundtrip_ns": 3259919321
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 541401855,
-            "peak_rss_kib": 71300
+            "wall_ns": 1587853618,
+            "peak_rss_kib": 58592
           },
           "decode": {
-            "wall_ns": 506898163,
-            "peak_rss_kib": 69916
+            "wall_ns": 1060901659,
+            "peak_rss_kib": 58312
           },
-          "roundtrip_ns": 1048300018
+          "roundtrip_ns": 2648755277
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 529162819,
-            "peak_rss_kib": 71348
+            "wall_ns": 982005064,
+            "peak_rss_kib": 58560
           },
           "decode": {
-            "wall_ns": 523946324,
-            "peak_rss_kib": 69912
+            "wall_ns": 721233063,
+            "peak_rss_kib": 58324
           },
-          "roundtrip_ns": 1053109143
+          "roundtrip_ns": 1703238127
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 539023776,
-            "peak_rss_kib": 71236
+            "wall_ns": 780158749,
+            "peak_rss_kib": 59308
           },
           "decode": {
-            "wall_ns": 627826156,
-            "peak_rss_kib": 70732
+            "wall_ns": 848971324,
+            "peak_rss_kib": 58532
           },
-          "roundtrip_ns": 1166849932
+          "roundtrip_ns": 1629130073
         }
       ]
     },
@@ -3870,131 +3870,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 1088269253,
-            "peak_rss_kib": 70940
+            "wall_ns": 1124267383,
+            "peak_rss_kib": 58688
           },
           "decode": {
-            "wall_ns": 520452384,
-            "peak_rss_kib": 69372
+            "wall_ns": 1490246822,
+            "peak_rss_kib": 58332
           },
-          "roundtrip_ns": 1608721637
+          "roundtrip_ns": 2614514205
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 460631621,
-            "peak_rss_kib": 71264
+            "wall_ns": 1255009841,
+            "peak_rss_kib": 59320
           },
           "decode": {
-            "wall_ns": 505604789,
-            "peak_rss_kib": 70820
+            "wall_ns": 1460228137,
+            "peak_rss_kib": 58452
           },
-          "roundtrip_ns": 966236410
+          "roundtrip_ns": 2715237978
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 440694818,
-            "peak_rss_kib": 71244
+            "wall_ns": 989997680,
+            "peak_rss_kib": 59292
           },
           "decode": {
-            "wall_ns": 490883276,
-            "peak_rss_kib": 70720
+            "wall_ns": 912498754,
+            "peak_rss_kib": 58516
           },
-          "roundtrip_ns": 931578094
+          "roundtrip_ns": 1902496434
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 544820247,
-            "peak_rss_kib": 70988
+            "wall_ns": 940465949,
+            "peak_rss_kib": 58624
           },
           "decode": {
-            "wall_ns": 453741047,
-            "peak_rss_kib": 69328
+            "wall_ns": 1017996204,
+            "peak_rss_kib": 58172
           },
-          "roundtrip_ns": 998561294
+          "roundtrip_ns": 1958462153
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 416626337,
-            "peak_rss_kib": 70956
+            "wall_ns": 1077572275,
+            "peak_rss_kib": 58556
           },
           "decode": {
-            "wall_ns": 452447598,
-            "peak_rss_kib": 69260
+            "wall_ns": 988699048,
+            "peak_rss_kib": 58280
           },
-          "roundtrip_ns": 869073935
+          "roundtrip_ns": 2066271323
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 432105256,
-            "peak_rss_kib": 71284
+            "wall_ns": 1099350646,
+            "peak_rss_kib": 59280
           },
           "decode": {
-            "wall_ns": 406748521,
-            "peak_rss_kib": 70880
+            "wall_ns": 1228976548,
+            "peak_rss_kib": 58424
           },
-          "roundtrip_ns": 838853777
+          "roundtrip_ns": 2328327194
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 440582294,
-            "peak_rss_kib": 71172
+            "wall_ns": 933306915,
+            "peak_rss_kib": 59284
           },
           "decode": {
-            "wall_ns": 494569712,
-            "peak_rss_kib": 70820
+            "wall_ns": 768231529,
+            "peak_rss_kib": 58400
           },
-          "roundtrip_ns": 935152006
+          "roundtrip_ns": 1701538444
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 474275244,
-            "peak_rss_kib": 70908
+            "wall_ns": 762378516,
+            "peak_rss_kib": 58428
           },
           "decode": {
-            "wall_ns": 444383662,
-            "peak_rss_kib": 69308
+            "wall_ns": 1059435399,
+            "peak_rss_kib": 58300
           },
-          "roundtrip_ns": 918658906
+          "roundtrip_ns": 1821813915
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 424022332,
-            "peak_rss_kib": 70980
+            "wall_ns": 3859210886,
+            "peak_rss_kib": 58660
           },
           "decode": {
-            "wall_ns": 421801643,
-            "peak_rss_kib": 69308
+            "wall_ns": 1029137418,
+            "peak_rss_kib": 58276
           },
-          "roundtrip_ns": 845823975
+          "roundtrip_ns": 4888348304
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 420085400,
-            "peak_rss_kib": 71256
+            "wall_ns": 1270904497,
+            "peak_rss_kib": 59340
           },
           "decode": {
-            "wall_ns": 413548458,
-            "peak_rss_kib": 70808
+            "wall_ns": 1365625951,
+            "peak_rss_kib": 58460
           },
-          "roundtrip_ns": 833633858
+          "roundtrip_ns": 2636530448
         }
       ]
     },
@@ -4023,131 +4023,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 457735606,
-            "peak_rss_kib": 69868
+            "wall_ns": 1740003402,
+            "peak_rss_kib": 57776
           },
           "decode": {
-            "wall_ns": 504955546,
-            "peak_rss_kib": 68984
+            "wall_ns": 1260056312,
+            "peak_rss_kib": 57936
           },
-          "roundtrip_ns": 962691152
+          "roundtrip_ns": 3000059714
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 553268708,
-            "peak_rss_kib": 71700
+            "wall_ns": 1649508564,
+            "peak_rss_kib": 59280
           },
           "decode": {
-            "wall_ns": 494943338,
-            "peak_rss_kib": 70808
+            "wall_ns": 1465255012,
+            "peak_rss_kib": 58468
           },
-          "roundtrip_ns": 1048212046
+          "roundtrip_ns": 3114763576
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 506122496,
-            "peak_rss_kib": 71720
+            "wall_ns": 1112625986,
+            "peak_rss_kib": 59432
           },
           "decode": {
-            "wall_ns": 551252775,
-            "peak_rss_kib": 70704
+            "wall_ns": 1524732639,
+            "peak_rss_kib": 58524
           },
-          "roundtrip_ns": 1057375271
+          "roundtrip_ns": 2637358625
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 534416815,
-            "peak_rss_kib": 70040
+            "wall_ns": 5337853649,
+            "peak_rss_kib": 57688
           },
           "decode": {
-            "wall_ns": 543065468,
-            "peak_rss_kib": 69084
+            "wall_ns": 1591117740,
+            "peak_rss_kib": 58004
           },
-          "roundtrip_ns": 1077482283
+          "roundtrip_ns": 6928971389
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 555067432,
-            "peak_rss_kib": 70056
+            "wall_ns": 1364778759,
+            "peak_rss_kib": 57940
           },
           "decode": {
-            "wall_ns": 456529069,
-            "peak_rss_kib": 68976
+            "wall_ns": 1173752410,
+            "peak_rss_kib": 58044
           },
-          "roundtrip_ns": 1011596501
+          "roundtrip_ns": 2538531169
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 477407091,
-            "peak_rss_kib": 71748
+            "wall_ns": 3459038622,
+            "peak_rss_kib": 59304
           },
           "decode": {
-            "wall_ns": 481378594,
-            "peak_rss_kib": 70824
+            "wall_ns": 1384114281,
+            "peak_rss_kib": 58432
           },
-          "roundtrip_ns": 958785685
+          "roundtrip_ns": 4843152903
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 505979388,
-            "peak_rss_kib": 71660
+            "wall_ns": 2503835355,
+            "peak_rss_kib": 59440
           },
           "decode": {
-            "wall_ns": 572144989,
-            "peak_rss_kib": 70920
+            "wall_ns": 1555106689,
+            "peak_rss_kib": 58460
           },
-          "roundtrip_ns": 1078124377
+          "roundtrip_ns": 4058942044
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 515711137,
-            "peak_rss_kib": 70064
+            "wall_ns": 2068843347,
+            "peak_rss_kib": 57768
           },
           "decode": {
-            "wall_ns": 445137673,
-            "peak_rss_kib": 69040
+            "wall_ns": 1347235620,
+            "peak_rss_kib": 58120
           },
-          "roundtrip_ns": 960848810
+          "roundtrip_ns": 3416078967
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 420826088,
-            "peak_rss_kib": 70052
+            "wall_ns": 1556981852,
+            "peak_rss_kib": 57684
           },
           "decode": {
-            "wall_ns": 442107244,
-            "peak_rss_kib": 69092
+            "wall_ns": 1548020908,
+            "peak_rss_kib": 58016
           },
-          "roundtrip_ns": 862933332
+          "roundtrip_ns": 3105002760
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 403734322,
-            "peak_rss_kib": 71716
+            "wall_ns": 850380691,
+            "peak_rss_kib": 59248
           },
           "decode": {
-            "wall_ns": 430617002,
-            "peak_rss_kib": 70740
+            "wall_ns": 1585217364,
+            "peak_rss_kib": 58452
           },
-          "roundtrip_ns": 834351324
+          "roundtrip_ns": 2435598055
         }
       ]
     },
@@ -4176,131 +4176,131 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 456465141,
-            "peak_rss_kib": 74164
+            "wall_ns": 2067980198,
+            "peak_rss_kib": 61392
           },
           "decode": {
-            "wall_ns": 418311994,
-            "peak_rss_kib": 72692
+            "wall_ns": 2312395569,
+            "peak_rss_kib": 60992
           },
-          "roundtrip_ns": 874777135
+          "roundtrip_ns": 4380375767
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 467308299,
-            "peak_rss_kib": 74196
+            "wall_ns": 1123812403,
+            "peak_rss_kib": 61828
           },
           "decode": {
-            "wall_ns": 439139937,
-            "peak_rss_kib": 74368
+            "wall_ns": 1072877539,
+            "peak_rss_kib": 61656
           },
-          "roundtrip_ns": 906448236
+          "roundtrip_ns": 2196689942
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 469762630,
-            "peak_rss_kib": 74244
+            "wall_ns": 1100726420,
+            "peak_rss_kib": 61572
           },
           "decode": {
-            "wall_ns": 470720787,
-            "peak_rss_kib": 74432
+            "wall_ns": 848406417,
+            "peak_rss_kib": 61476
           },
-          "roundtrip_ns": 940483417
+          "roundtrip_ns": 1949132837
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 440579200,
-            "peak_rss_kib": 74308
+            "wall_ns": 1050403834,
+            "peak_rss_kib": 61480
           },
           "decode": {
-            "wall_ns": 459040811,
-            "peak_rss_kib": 72760
+            "wall_ns": 695100494,
+            "peak_rss_kib": 61180
           },
-          "roundtrip_ns": 899620011
+          "roundtrip_ns": 1745504328
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 423446652,
-            "peak_rss_kib": 74220
+            "wall_ns": 850576920,
+            "peak_rss_kib": 61284
           },
           "decode": {
-            "wall_ns": 451748611,
-            "peak_rss_kib": 72856
+            "wall_ns": 1021784823,
+            "peak_rss_kib": 61016
           },
-          "roundtrip_ns": 875195263
+          "roundtrip_ns": 1872361743
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 489492237,
-            "peak_rss_kib": 74288
+            "wall_ns": 1058617217,
+            "peak_rss_kib": 61544
           },
           "decode": {
-            "wall_ns": 966059421,
-            "peak_rss_kib": 74448
+            "wall_ns": 1126232831,
+            "peak_rss_kib": 61292
           },
-          "roundtrip_ns": 1455551658
+          "roundtrip_ns": 2184850048
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 1071595640,
-            "peak_rss_kib": 74120
+            "wall_ns": 918473557,
+            "peak_rss_kib": 61704
           },
           "decode": {
-            "wall_ns": 899730060,
-            "peak_rss_kib": 74396
+            "wall_ns": 1036231668,
+            "peak_rss_kib": 61420
           },
-          "roundtrip_ns": 1971325700
+          "roundtrip_ns": 1954705225
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 840362183,
-            "peak_rss_kib": 74340
+            "wall_ns": 1739340579,
+            "peak_rss_kib": 61456
           },
           "decode": {
-            "wall_ns": 797217455,
-            "peak_rss_kib": 72728
+            "wall_ns": 919188520,
+            "peak_rss_kib": 61136
           },
-          "roundtrip_ns": 1637579638
+          "roundtrip_ns": 2658529099
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 789741613,
-            "peak_rss_kib": 74300
+            "wall_ns": 1503135498,
+            "peak_rss_kib": 61340
           },
           "decode": {
-            "wall_ns": 842028963,
-            "peak_rss_kib": 72600
+            "wall_ns": 1912726049,
+            "peak_rss_kib": 61196
           },
-          "roundtrip_ns": 1631770576
+          "roundtrip_ns": 3415861547
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 945098184,
-            "peak_rss_kib": 74180
+            "wall_ns": 1240412985,
+            "peak_rss_kib": 61608
           },
           "decode": {
-            "wall_ns": 1293751822,
-            "peak_rss_kib": 74304
+            "wall_ns": 1490542113,
+            "peak_rss_kib": 61564
           },
-          "roundtrip_ns": 2238850006
+          "roundtrip_ns": 2730955098
         }
       ]
     },
@@ -4329,134 +4329,167 @@
           "backend": "python",
           "repetition": 1,
           "encode": {
-            "wall_ns": 624628763,
-            "peak_rss_kib": 70084
+            "wall_ns": 1435696951,
+            "peak_rss_kib": 57940
           },
           "decode": {
-            "wall_ns": 586100162,
-            "peak_rss_kib": 69440
+            "wall_ns": 1614374469,
+            "peak_rss_kib": 58376
           },
-          "roundtrip_ns": 1210728925
+          "roundtrip_ns": 3050071420
         },
         {
           "backend": "rust",
           "repetition": 1,
           "encode": {
-            "wall_ns": 575578800,
-            "peak_rss_kib": 70512
+            "wall_ns": 2158681533,
+            "peak_rss_kib": 58540
           },
           "decode": {
-            "wall_ns": 591990112,
-            "peak_rss_kib": 70312
+            "wall_ns": 1061659339,
+            "peak_rss_kib": 57880
           },
-          "roundtrip_ns": 1167568912
+          "roundtrip_ns": 3220340872
         },
         {
           "backend": "rust",
           "repetition": 2,
           "encode": {
-            "wall_ns": 656180582,
-            "peak_rss_kib": 70600
+            "wall_ns": 1395641643,
+            "peak_rss_kib": 58536
           },
           "decode": {
-            "wall_ns": 553881739,
-            "peak_rss_kib": 70372
+            "wall_ns": 1266892403,
+            "peak_rss_kib": 57876
           },
-          "roundtrip_ns": 1210062321
+          "roundtrip_ns": 2662534046
         },
         {
           "backend": "python",
           "repetition": 2,
           "encode": {
-            "wall_ns": 889946571,
-            "peak_rss_kib": 70112
+            "wall_ns": 849378077,
+            "peak_rss_kib": 58036
           },
           "decode": {
-            "wall_ns": 816318174,
-            "peak_rss_kib": 69464
+            "wall_ns": 1539923114,
+            "peak_rss_kib": 58252
           },
-          "roundtrip_ns": 1706264745
+          "roundtrip_ns": 2389301191
         },
         {
           "backend": "python",
           "repetition": 3,
           "encode": {
-            "wall_ns": 816221947,
-            "peak_rss_kib": 69996
+            "wall_ns": 1433034538,
+            "peak_rss_kib": 58108
           },
           "decode": {
-            "wall_ns": 807389246,
-            "peak_rss_kib": 69412
+            "wall_ns": 1479348674,
+            "peak_rss_kib": 58408
           },
-          "roundtrip_ns": 1623611193
+          "roundtrip_ns": 2912383212
         },
         {
           "backend": "rust",
           "repetition": 3,
           "encode": {
-            "wall_ns": 816198691,
-            "peak_rss_kib": 70408
+            "wall_ns": 1357782223,
+            "peak_rss_kib": 58432
           },
           "decode": {
-            "wall_ns": 857122226,
-            "peak_rss_kib": 70244
+            "wall_ns": 1373584448,
+            "peak_rss_kib": 57888
           },
-          "roundtrip_ns": 1673320917
+          "roundtrip_ns": 2731366671
         },
         {
           "backend": "rust",
           "repetition": 4,
           "encode": {
-            "wall_ns": 796572353,
-            "peak_rss_kib": 70496
+            "wall_ns": 1592461418,
+            "peak_rss_kib": 58524
           },
           "decode": {
-            "wall_ns": 661795948,
-            "peak_rss_kib": 70328
+            "wall_ns": 1816591847,
+            "peak_rss_kib": 57896
           },
-          "roundtrip_ns": 1458368301
+          "roundtrip_ns": 3409053265
         },
         {
           "backend": "python",
           "repetition": 4,
           "encode": {
-            "wall_ns": 694946024,
-            "peak_rss_kib": 70036
+            "wall_ns": 1651424301,
+            "peak_rss_kib": 57968
           },
           "decode": {
-            "wall_ns": 673879843,
-            "peak_rss_kib": 69568
+            "wall_ns": 1599863563,
+            "peak_rss_kib": 58276
           },
-          "roundtrip_ns": 1368825867
+          "roundtrip_ns": 3251287864
         },
         {
           "backend": "python",
           "repetition": 5,
           "encode": {
-            "wall_ns": 600870680,
-            "peak_rss_kib": 70004
+            "wall_ns": 1135267057,
+            "peak_rss_kib": 58060
           },
           "decode": {
-            "wall_ns": 583700242,
-            "peak_rss_kib": 69452
+            "wall_ns": 839542252,
+            "peak_rss_kib": 58316
           },
-          "roundtrip_ns": 1184570922
+          "roundtrip_ns": 1974809309
         },
         {
           "backend": "rust",
           "repetition": 5,
           "encode": {
-            "wall_ns": 626190115,
-            "peak_rss_kib": 70560
+            "wall_ns": 1640495366,
+            "peak_rss_kib": 58532
           },
           "decode": {
-            "wall_ns": 612992655,
-            "peak_rss_kib": 70228
+            "wall_ns": 1497633744,
+            "peak_rss_kib": 57920
           },
-          "roundtrip_ns": 1239182770
+          "roundtrip_ns": 3138129110
         }
       ]
     }
   ],
-  "historical_record": "https://github.com/anulum/sc-neurocore/blob/910917f380100154c5593a915e8c2bfab428f807/benchmarks/results/codec_file_workflows.json"
+  "measurement_conditions": {
+    "cpu": 2,
+    "smt_sibling": 8,
+    "isolated": false,
+    "nice": 14,
+    "method": "Process counts by category among the first 15 entries ranked by lifetime CPU usage at each boundary, excluding the counter itself.",
+    "pre": {
+      "utc": "2026-12-20T08:42:01Z",
+      "load_averages": [
+        57.12,
+        52.53,
+        44.14
+      ],
+      "governor": "powersave",
+      "active_process_groups": {
+        "other processes": 4,
+        "language runtimes": 10
+      }
+    },
+    "post": {
+      "utc": "2026-12-20T09:09:49Z",
+      "load_averages": [
+        34.08,
+        33.84,
+        39.12
+      ],
+      "governor": "powersave",
+      "active_process_groups": {
+        "language runtimes": 9,
+        "other processes": 5
+      }
+    }
+  },
+  "historical_record": "https://github.com/anulum/sc-neurocore/blob/7e6894932fa04713a93e6c9f7c3b7a25020a27ce/benchmarks/results/codec_file_workflows.json"
 }
