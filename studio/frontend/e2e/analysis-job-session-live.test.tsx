@@ -425,6 +425,47 @@ it("publishes nothing from a first status read answered after the session is dis
   }
 }, 110_000);
 
+it("posts nothing and reads no status once the session is disposed", async () => {
+  const bench = await openWorkbench();
+  const session = createAnalysisJobSession({ api: liveApi });
+  try {
+    const before = session.getState();
+    session.dispose();
+    await session.startJob(curve);
+    await idle(1_500);
+    expect(session.getState()).toBe(before);
+    expect(bench.requests.filter(line => line.startsWith("POST /api/analysis/jobs"))).toEqual([]);
+    expect(polls(bench.requests)).toEqual([]);
+    expect(await serviceJobs(bench.server.origin)).toEqual([]);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
+it("submits no second job while the first is still being read", async () => {
+  const bench = await openWorkbench();
+  const session = createAnalysisJobSession({ api: liveApi });
+  try {
+    const firstRead = bench.hold("GET", pollPath, 1);
+    const run = session.startJob(curve);
+    await firstRead.reached;
+    const busy = session.getState();
+    expect(busy.jobId).not.toBeNull();
+    await session.startJob(curve);
+    expect(session.getState()).toBe(busy);
+    firstRead.release();
+    await run;
+    session.dispose();
+    await idle(1_500);
+    expect(bench.requests.filter(line => line.startsWith("POST /api/analysis/jobs"))).toEqual(["POST /api/analysis/jobs 200"]);
+    expect((await serviceJobs(bench.server.origin)).map(job => job.job_id)).toEqual([busy.jobId]);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
 it("ignores a real payload refusal delivered after disposal", async () => {
   const bench = await openWorkbench();
   const session = createAnalysisJobSession({ api: liveApi });

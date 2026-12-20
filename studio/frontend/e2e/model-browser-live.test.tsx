@@ -227,6 +227,65 @@ it("keeps a selected family whose name is also an inherited property", () => {
   expect(retainedFamilyLabel({ point: 3 }, "", true)).toBeNull();
 });
 
+it("disables the scan control while a scan is submitted and frees it when the submission fails", async () => {
+  const server = await startCandidateTestServer();
+  let stopped = false;
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+  const initial = useStudioStore.getState();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const submissions: string[] = [];
+  let entered: () => void = () => undefined;
+  const reached = new Promise<void>((resolve) => { entered = resolve; });
+  let open: () => void = () => undefined;
+  const released = new Promise<void>((resolve) => { open = resolve; });
+  // React's documented test-environment flag, so act() flushes the panel's updates.
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    // The scan submission is held before it leaves, so the control can be read while it is busy.
+    settings.interceptor = {
+      beforeAsyncRequest: async ({ request }) => {
+        if (request.method !== "POST" || new URL(request.url).pathname !== "/api/models/scan/jobs") return;
+        submissions.push(request.url);
+        entered();
+        await released;
+      },
+    };
+    act(() => { root.render(<ModelBrowser />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const control = host.querySelector<HTMLButtonElement>('[data-testid="model-scan-job-button"]');
+    if (!control) throw new Error("Missing scan control.");
+    expect(control.disabled).toBe(false);
+    act(() => { control.click(); });
+    await reached;
+    expect(control.textContent).toBe("submitting");
+    expect(control.disabled).toBe(true);
+    // The service goes away while the submission waits; it then meets a refused connection.
+    await server.stop();
+    stopped = true;
+    open();
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect(control.textContent).toBe("failed");
+    expect(control.disabled).toBe(false);
+    expect(submissions).toHaveLength(1);
+  } finally {
+    open();
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    settings.requestHeaders = original.headers;
+    settings.interceptor = original.interceptor;
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    if (!stopped) await server.stop();
+  }
+}, 110_000);
+
 it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern filterable", async () => {
   const server = await startCandidateTestServer();
   const dom = window as unknown as Window;
