@@ -964,10 +964,8 @@
       "branches": 100
     },
     "src/stores/studioSynthesis.ts": {
-      "statements": 95.65,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Change target while obtaining a synthesis estimate and verify that the displayed result belongs to the current selection."
+      "statements": 100,
+      "branches": 100
     },
     "src/stores/studioTraceActions.ts": {
       "statements": 100,
