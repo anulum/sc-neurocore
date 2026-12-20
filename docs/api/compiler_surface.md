@@ -22,6 +22,7 @@ can change without a deprecation window.
 
 | Module | Status | Decision |
 | --- | --- | --- |
+| `_cordic_pair_stages` | internal build tool | Emits phase decoding, split addition and final rounding for the paired Q8.8 rotations in `cordic_pair`. |
 | `_ir_equivalence_models` | internal build tool | Symbolic references for the bit-exact LFSR encoder, signed fixed-point LIF and Q8.8 DCLS transitions, plus the Q8.16 references for graph aggregation, Kuramoto phase updates and softmax attention with constant operands, and references for packed, temporal and arithmetic operations. |
 | `_ir_equivalence_reference` | internal build tool | Builds the independent reference of a verified canonical IR graph and its declared ports for the bounded IR equivalence proof. |
 | `_sby_runner` | internal build tool | Shared SymbiYosys task runner behind the equivalence and property proof runners. |
@@ -42,6 +43,8 @@ can change without a deprecation window.
 | `constraint_gen` | direct public module | Timing constraint generator has direct tests and documentation. |
 | `cordic` | public facade | Package-level exports evaluate signed circular CORDIC and report the clocked unit's fixed latency. |
 | `cordic_native` | public facade | Package-level exports generate portable C11 and Rust evaluators for the same integer recurrence. |
+| `cordic_pair` | direct public module | Generates a stallable sine and cosine pipeline for signed Q8.8 radians, with its transfer timing and route selection. |
+| `cordic_pipeline` | internal build tool | Generates the two independent Q8.8 rotation controllers used by `cordic_verilog`. |
 | `cordic_rotation` | internal build tool | Builds the rotation datapath used by the clocked sine and cosine generators in `cordic_verilog`. |
 | `cordic_verilog` | public facade | Package-level export generates clocked circular function units with ready/valid flow control. |
 | `deployment` | direct public module | Deployment facade aggregates constraints, drivers, evidence, and multi-target helpers. |

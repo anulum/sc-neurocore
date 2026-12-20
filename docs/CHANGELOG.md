@@ -873,6 +873,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The compiler surface page classifies the three modules the paired and pipelined CORDIC emitters added:
+  `cordic_pair` is a direct public module, while `cordic_pipeline` and `_cordic_pair_stages` are internal build tools.
+
 - The Go HIL debugger's tests pin two WebSocket hub boundaries: a client that stops reading cannot delay another
   client, whose events keep arriving while the stalled client's overflow is dropped, and a request that fails the
   upgrade leaves the active client count unchanged.
