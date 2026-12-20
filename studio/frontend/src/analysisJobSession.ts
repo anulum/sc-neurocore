@@ -106,7 +106,8 @@ export function createAnalysisJobSession(
     error instanceof Error ? error.message : fallback;
 
   // Both the first read and every scheduled read cross the same two boundaries.
-  // Disposal advances the generation, including during a synchronous notification.
+  // Disposal advances the generation, including during a synchronous notification,
+  // so a read scheduled before an observer closed the session returns here unsent.
   const poll = async (gen: number, route: string): Promise<void> => {
     if (gen !== generation) return;
     let event: AnalysisJobEvent;
@@ -117,7 +118,7 @@ export function createAnalysisJobSession(
     }
     if (gen !== generation) return;
     const next = apply(event);
-    if (isAnalysisJobBusy(next.phase) && gen === generation) {
+    if (isAnalysisJobBusy(next.phase)) {
       timer = setTimeoutFn(() => {
         timer = null;
         void poll(gen, route);
