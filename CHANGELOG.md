@@ -860,6 +860,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- New prose from the latest Studio, CORDIC, CI shard-plan and codec units uses British spelling: "artefact" in the
+  shard tools, their tests and the docstring policy, "behaviour" in two CORDIC policy rationales, and "utilisation"
+  in the Windows codec measurement note.
+
 - Studio's recovery tests pin two boundaries: a stored worker process group of 0 is refused as an invalid identity
   before any probe, because `killpg(0, ...)` addresses the caller's own group, and an operator asking about a running
   process job gets no reservation hold.

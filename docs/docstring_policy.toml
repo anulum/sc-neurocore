@@ -7166,7 +7166,7 @@ rationale = "Paired sine and cosine emission and route selection share a transfe
 
 [[file]]
 path = "src/sc_neurocore/compiler/_cordic_pair_stages.py"
-rationale = "Phase decoding, split addition and rounding preserve signed Q8.8 behavior."
+rationale = "Phase decoding, split addition and rounding preserve signed Q8.8 behaviour."
 
 [[file]]
 path = "src/sc_neurocore/compiler/cordic_pipeline.py"
@@ -7190,7 +7190,7 @@ rationale = "Independent numerical checks span supported formats and actual Icar
 
 [[file]]
 path = "tests/test_cordic_pair.py"
-rationale = "Paired RTL simulation checks every angle code as well as stalls and reset behavior."
+rationale = "Paired RTL simulation checks every angle code as well as stalls and reset behaviour."
 
 [[file]]
 path = "tests/test_cordic_native.py"
@@ -22846,7 +22846,7 @@ rationale = "Verify a worker and its actual descendants stop before the slot is 
 
 [[file]]
 path = "tests/test_studio_jobs_context.py"
-rationale = "Verify live event readback before publication and confinement of artifact writes."
+rationale = "Verify live event readback before publication and confinement of artefact writes."
 
 [[file]]
 path = "tests/test_studio_jobs_capacity_recovery.py"

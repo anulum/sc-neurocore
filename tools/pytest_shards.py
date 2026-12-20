@@ -104,9 +104,9 @@ def record_timings(
     output : Path
         Destination for the next run's scheduling hints.
     artifact_prefix : str or None
-        With a prefix, read only top-level artifact directories for that lane.
+        With a prefix, read only top-level artefact directories for that lane.
     """
-    # This parser refuses expansion of entity declarations in downloaded JUnit artifacts.
+    # This parser refuses expansion of entity declarations in downloaded JUnit artefacts.
     from defusedxml import ElementTree as ET
 
     modules = {

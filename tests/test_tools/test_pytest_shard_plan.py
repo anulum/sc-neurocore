@@ -105,7 +105,7 @@ def _verify(
 def test_verification_refuses_missing_extra_and_incomplete_runner_receipts(
     plan: Path, tmp_path: Path
 ) -> None:
-    """Require exactly the planned artifacts and complete receipts in each."""
+    """Require exactly the planned artefacts and complete receipts in each."""
     reports = tmp_path / "reports"
     reports.mkdir()
     omitted = _verify(plan, reports)

@@ -184,7 +184,7 @@ def _verify_execution(plan: LanePlan, reports: Path) -> None:
         missing = sorted(expected.keys() - observed)
         extra = sorted(observed - expected.keys())
         raise ValueError(
-            f"Result artifacts disagree with the shard plan. Missing {missing}, extra {extra}"
+            f"Result artefacts disagree with the shard plan. Missing {missing}, extra {extra}"
         )
     for name, modules in expected.items():
         if _read_modules(reports / name / "shard-executed.nul") != modules:

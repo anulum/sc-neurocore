@@ -876,7 +876,7 @@ libraries and Rayon each used one thread. Workers could share physical
 resources and finished at different times. Compare backends within a row.
 The earlier Linux run used a different load profile. System load was 2%
 before the workers started and 3% after they exited. These samples do
-not measure peak utilization during the run.
+not measure peak utilisation during the run.
 
 Times are medians of the summed resident calls across the entire input.
 Round trips were timed separately. Speedups use the median of paired

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job sandbox contract tests
 
-"""Verify live, published and confined artifacts through Studio job APIs."""
+"""Verify live, published and confined artefacts through Studio job APIs."""
 
 from __future__ import annotations
 

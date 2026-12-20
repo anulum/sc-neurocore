@@ -272,7 +272,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
 
 
 def test_hosted_shards_share_current_abi_wheels_and_one_execution_plan() -> None:
-    """Every shard consumes its ABI's current artifact and the same run's module plan."""
+    """Every shard consumes its ABI's current artefact and the same run's module plan."""
     jobs = {name: job.body for name, job in ci_jobs().items()}
     test = jobs["test"]
     builders = jobs["test-engine-wheels"]
