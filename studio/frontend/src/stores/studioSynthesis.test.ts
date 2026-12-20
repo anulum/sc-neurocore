@@ -252,6 +252,36 @@ it.each(actions)("%s rejects old failure after target change", async (action) =>
   expect(get().isSimulating).toBe(false);
 }, 360_000);
 
+it.each(actions)("%s drops its answer when the target is chosen away and back during the run", async (action) => {
+  await compileOde();
+  const armed = arm("answer", (method, path) => method === "POST" && path === ROUTE[action]);
+  const run = get()[action]();
+  await until(() => held > armed);
+  // The name ends where it began, but the reader chose it afresh, so the run no longer answers it.
+  get().setSynthTarget("ecp5");
+  get().setSynthTarget("ice40");
+  expect(get().synthTarget).toBe("ice40");
+  release(); await run;
+  expect(get().synthResult).toBeNull();
+  expect(get().multiTargetResult).toBeNull();
+  expect(get().latestSynthesisJobId).toBeNull();
+  expect(get().latestMultiTargetSynthesisJobId).toBeNull();
+  expect(get().isSimulating).toBe(false);
+}, 360_000);
+
+it.each(actions)("%s drops a refused run's failure when the target is chosen away and back during it", async (action) => {
+  await compileOde();
+  dom.happyDOM.setURL(stoppedOrigin);
+  const armed = arm("departure", (method, path) => method === "POST" && path === ROUTE[action]);
+  const run = get()[action]();
+  await until(() => held > armed);
+  get().setSynthTarget("ecp5");
+  get().setSynthTarget("ice40");
+  release(); await run;
+  expect(get().error).toBeNull();
+  expect(get().isSimulating).toBe(false);
+}, 360_000);
+
 it.each(actions)("%s remains owned during operator refresh", async (action) => {
   await compileOde();
   const armed = arm("answer", (method, path) => method === "GET" && REFRESH.has(path));
