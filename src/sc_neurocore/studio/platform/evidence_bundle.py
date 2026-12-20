@@ -98,7 +98,6 @@ class StudioEvidenceBundleResult:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free evidence bundle result."""
-
         return {
             "artifact_paths": list(self.artifact_paths),
             "bundle_id": self.bundle_id,
@@ -192,7 +191,6 @@ def write_studio_evidence_bundle(
         If replay metadata is not JSON-safe or job artifacts are supplied
         without an artifact reader.
     """
-
     now = (clock or _utc_now)().astimezone(UTC).replace(microsecond=0)
     bundle_id = f"seb_{context.job_id}"
     written_paths: list[str] = []
@@ -457,7 +455,9 @@ def _bundle_summary(
 
     for entry in entries:
         entry_type = entry.get("type")
-        if isinstance(entry_type, str):
+        # Named invariant (owner ruling 2026-12-18): every entry is built in this module
+        # with a literal text type, so the false branch is never taken.
+        if isinstance(entry_type, str):  # pragma: no branch - named invariant
             entry_type_counts[entry_type] = entry_type_counts.get(entry_type, 0) + 1
         classification = entry.get("evidence_classification")
         if isinstance(classification, str):

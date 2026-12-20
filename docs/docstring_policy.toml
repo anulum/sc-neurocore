@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5751
+expected_file_count = 5754
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23035,3 +23035,15 @@ rationale = "Describe the common CI shard plan, validation and execution evidenc
 [[file]]
 path = "tests/test_tools/test_pytest_shard_plan.py"
 rationale = "Validate complete CI plans and real runner receipts."
+
+[[file]]
+path = "src/sc_neurocore/studio/model_scan.py"
+rationale = "Classify every Studio model's firing pattern at one operating point and seal the scan's digest-backed manifest."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/evidence_bundle.py"
+rationale = "Write a Studio evidence bundle whose entries, job artefacts and evidence chain are sealed and summarised."
+
+[[file]]
+path = "tests/test_studio_trace_projection.py"
+rationale = "Hold the bounded display projection, its empty-bucket invariant and the raw custody block to their contracts."

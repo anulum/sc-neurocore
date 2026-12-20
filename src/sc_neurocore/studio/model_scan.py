@@ -55,12 +55,10 @@ class ModelScanEntry:
     @property
     def is_error(self) -> bool:
         """True when this entry records a simulation failure."""
-
         return bool(self.error_type)
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return a JSON-compatible model scan entry."""
-
         entry: dict[str, JsonValue] = {
             "category": self.category,
             "description": self.description,
@@ -116,7 +114,6 @@ class StudioModelScanManifest:
         consumer never mistakes a result with undriveable models for a complete
         classification of the whole catalogue.
         """
-
         return {
             "current": self.current,
             "duration": self.duration,
@@ -191,7 +188,6 @@ def _run_model_scan(
     whole scan. The failures are surfaced in the manifest (``error_count`` /
     ``failed_models``) so the result stays honest about what was classified.
     """
-
     results: dict[str, ModelScanEntry] = {}
     models = list_models()
 
@@ -241,14 +237,17 @@ def _build_model_scan_manifest(
     models: list[JsonValue],
 ) -> StudioModelScanManifest:
     """Build digest-backed metadata for a complete model scan."""
-
     pattern_counts: dict[str, int] = {}
     failed_models: list[Mapping[str, str]] = []
     for model in models:
         if not isinstance(model, dict):
-            continue
+            # Named invariant (owner ruling 2026-12-18): the only caller, scan_all_models,
+            # passes ModelScanEntry.to_public_dict() results, which are always dicts.
+            continue  # pragma: no cover - named invariant
         pattern = model.get("pattern")
-        if isinstance(pattern, str):
+        # Named invariant (owner ruling 2026-12-18): the scan builds every entry's pattern
+        # with str() or as the literal "error", so the false branch is never taken.
+        if isinstance(pattern, str):  # pragma: no branch - named invariant
             pattern_counts[pattern] = pattern_counts.get(pattern, 0) + 1
         if pattern == "error":
             failed_models.append(
@@ -273,7 +272,6 @@ def _build_model_scan_manifest(
 
 def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
     """Return a SHA-256 digest over canonical JSON."""
-
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
         "utf-8"
     )

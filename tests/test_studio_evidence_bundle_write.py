@@ -168,6 +168,10 @@ def test_write_studio_evidence_bundle_copies_project_job_audit_and_replay(
     manifest_entries = cast(list[dict[str, object]], manifest["entries"])
     project_entry = next(entry for entry in manifest_entries if entry["type"] == "project")
     assert project_entry["evidence_classification"] == "project_workspace"
+    # Every entry of the bundle carries a text type, so the summary counts each one; the
+    # summary's type guard carries an owner-licensed pragma for that reason.
+    assert all(isinstance(entry["type"], str) for entry in manifest_entries)
+    assert sum(entry_type_counts.values()) == summary["entry_count"] == len(manifest_entries)
 
 
 def test_write_studio_evidence_bundle_classifies_suffixed_action_evidence(

@@ -78,7 +78,9 @@ def _event_from_platform_record(
             "event": "stopped",
             "timestamp": now,
         }
-    return {"event": "heartbeat"}
+    # Named invariant (owner ruling 2026-12-18): the only caller passes a terminal status,
+    # and every terminal status maps to completed, interrupted, failed or stopped above.
+    return {"event": "heartbeat"}  # pragma: no cover - named invariant
 
 
 def _json_event_payload(payload: dict[str, object]) -> dict[str, object]:

@@ -110,7 +110,10 @@ def _stream_metrics(
                         yield _frame({"event": "heartbeat"})
                         time.sleep(1.0)
                         continue
-            if job is None or sub_queue is None:
+            # Named invariant (owner ruling 2026-12-18): a missing job already returned or
+            # continued above, and a present job always subscribes to a queue; the check
+            # narrows the nullcontext(None) type.
+            if job is None or sub_queue is None:  # pragma: no cover - named invariant
                 yield _frame({"event": "error", "data": {"message": "Job not found"}})
                 return
             try:

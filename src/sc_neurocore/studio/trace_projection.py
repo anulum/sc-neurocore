@@ -123,7 +123,11 @@ def display_sample_indices(
     chosen: set[int] = {0, n_steps - 1}
     for start, stop in zip(edges[:-1], edges[1:], strict=True):
         if stop <= start:
-            continue
+            # Named invariant (owner ruling 2026-12-18): buckets is 1 or at most
+            # (max_points - 2) / 2, and n_steps > max_points >= 2 here, so buckets is below
+            # n_steps / 2; consecutive linspace edges differ by more than two and their
+            # integer floors strictly increase, so no bucket is empty.
+            continue  # pragma: no cover - named invariant
         for values in series:
             segment = values[start:stop]
             chosen.add(int(start + np.argmin(segment)))

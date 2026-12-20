@@ -27,6 +27,8 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobTask,
 )
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
 from sc_neurocore.studio._training_events import _json_event_payload
 from sc_neurocore.studio.training import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
@@ -34,7 +36,7 @@ from sc_neurocore.studio.training import (
     _register_job,
     stream_metrics,
 )
-from sc_neurocore.studio.training_contract import TrainingConfigError
+from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
 
 
 def _manager(root: Path, *, timeout: float = 10.0) -> StudioJobManager:
@@ -159,6 +161,40 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
     assert events["running"] == {"event": "heartbeat"}
     for name in ("completed", "failed_empty", "failed_message", "cancelled", "timed_out"):
         assert math.isfinite(cast(float, events[name]["timestamp"]))
+
+
+def test_an_interrupted_record_streams_its_terminal_event(tmp_path: Path) -> None:
+    """Stream a run its supervisor left interrupted as an interrupted event.
+
+    With the completed, failed, cancelled and timed-out records of the test above, every
+    terminal status reaches a terminal event and none a heartbeat. That is the named
+    invariant of the event mapping's licensed heartbeat fallback; a terminal status
+    added later fails the set check here until it is streamed too.
+    """
+    root = tmp_path / "jobs"
+    ledger = StudioJobLedger(root=root)
+    created = ledger.create(
+        job_id="sj_0000000000000001",
+        kind="training",
+        actor="training-events-test",
+        workspace="default",
+        request_id=None,
+        idempotency_key=None,
+        experiment_sha256=None,
+        admission=None,
+        execution_model="process",
+        training_config=resolve_training_config({"epochs": 1}).to_public_dict(),
+    ).record
+    ledger.transition(created.job_id, "interrupted", reason="supervisor exited")
+    ledger.close()
+
+    event = _decode_sse(next(stream_metrics(created.job_id, _manager(root))))
+
+    assert event["event"] == "interrupted"
+    assert event["data"] == {"message": "Training interrupted."}
+    assert math.isfinite(cast(float, event["timestamp"]))
+    streamed = {"completed", "failed", "cancelled", "timed_out", "interrupted"}
+    assert streamed == TERMINAL_STATUSES
 
 
 def test_stream_tolerates_partial_and_malformed_live_event_rows(tmp_path: Path) -> None:

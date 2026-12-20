@@ -12,6 +12,9 @@ The projection must never exceed its point budget, must keep the first and the
 last sample and every bucket extremum of every series, and every display point
 must map to a raw step. The raw block must state its budget verdict instead of
 shortening anything.
+
+The projection's guard against an empty bucket carries an owner-licensed pragma: no
+budget can make one, and a sweep of every small budget holds the bound that rules it out.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from sc_neurocore.studio.trace_projection import (
 
 
 def _layout(*names: str) -> StateLayout:
+    """Declare one observed per-step scalar state for each name."""
     variables = tuple(
         ObservedState(
             DeclaredState(name, "unassigned", "", "", None), "scalar", (), True, "", "per-step"
@@ -48,7 +52,10 @@ def _layout(*names: str) -> StateLayout:
 
 
 class TestDisplaySampleIndices:
+    """Bounded display projections keep endpoints and every bucket extremum."""
+
     def test_identity_below_the_budget(self) -> None:
+        """Return every step unchanged when the trace fits its budget."""
         projection = display_sample_indices(MAX_PLOT_POINTS, [np.zeros(MAX_PLOT_POINTS)])
         assert projection.method == "identity"
         assert projection.point_count == MAX_PLOT_POINTS
@@ -57,6 +64,7 @@ class TestDisplaySampleIndices:
     @pytest.mark.parametrize("n_steps", [MAX_PLOT_POINTS + 1, 9_999, 100_000])
     @pytest.mark.parametrize("n_series", [1, 4, 14])
     def test_bound_first_last_and_extrema(self, n_steps: int, n_series: int) -> None:
+        """Keep the first and last step and each series' extrema within the bound."""
         rng = np.random.default_rng(n_steps + n_series)
         series = [rng.standard_normal(n_steps) for _ in range(n_series)]
         projection = display_sample_indices(n_steps, series)
@@ -70,6 +78,7 @@ class TestDisplaySampleIndices:
             assert float(values[index].min()) == float(values.min())
 
     def test_isolated_spike_survives_reduction(self) -> None:
+        """Keep a one-step spike and its undershoot through a large reduction."""
         n_steps = 40_000
         v = np.full(n_steps, -65.0)
         v[31_337] = 30.0
@@ -79,6 +88,7 @@ class TestDisplaySampleIndices:
         assert {31_337, 31_338} <= shown
 
     def test_unused_budget_is_spent_on_even_samples(self) -> None:
+        """Spend the budget left after the extrema on evenly spaced samples."""
         n_steps = 20_000
         projection = display_sample_indices(n_steps, [np.zeros(n_steps)])
         index = projection.sample_index
@@ -87,6 +97,7 @@ class TestDisplaySampleIndices:
         assert int(np.max(np.diff(index))) <= 2 * (n_steps // MAX_PLOT_POINTS) + 1
 
     def test_invalid_inputs_are_rejected(self) -> None:
+        """Refuse a non-positive length, a budget below two and a mismatched series."""
         with pytest.raises(ValueError, match="n_steps"):
             display_sample_indices(0, [])
         with pytest.raises(ValueError, match="max_points"):
@@ -95,6 +106,7 @@ class TestDisplaySampleIndices:
             display_sample_indices(10, [np.zeros(9)])
 
     def test_budget_cannot_silently_drop_required_extrema(self) -> None:
+        """Refuse a budget too small for the endpoints and every series' extrema."""
         values = np.array([0.0, 2.0, -2.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         with pytest.raises(ValueError, match="preserve endpoints"):
             display_sample_indices(8, [values], max_points=2)
@@ -103,15 +115,42 @@ class TestDisplaySampleIndices:
 
     @pytest.mark.parametrize("invalid", [float("nan"), float("inf"), -float("inf")])
     def test_nonfinite_samples_are_not_displayed_as_valid_extrema(self, invalid: float) -> None:
+        """Refuse a series holding NaN or an infinity instead of showing it as an extremum."""
         with pytest.raises(ValueError, match="finite"):
             display_sample_indices(3, [np.array([1.0, invalid, 2.0])])
 
+    @pytest.mark.parametrize("n_series", [0, 1, 2, 3])
+    def test_no_budget_leaves_a_bucket_empty(self, n_series: int) -> None:
+        """Split every reduced trace into fewer than half as many buckets as steps.
+
+        The bucket count is 1 or at most ``(max_points - 2) / 2``, and a trace is reduced
+        only when it is longer than ``max_points``, so twice the bucket count stays below
+        the step count. The integer bucket edges then strictly increase and no bucket is
+        empty, which is the named invariant of the projection's licensed empty-bucket
+        guard. The sweep covers every budget up to 64 points, each with traces up to 64
+        steps longer than it.
+        """
+        for max_points in range(2 + 2 * n_series, 65):
+            for n_steps in range(max_points + 1, max_points + 65):
+                steps = np.arange(n_steps, dtype=np.float64)
+                series = [np.sin(steps * (k + 1)) for k in range(n_series)]
+                projection = display_sample_indices(n_steps, series, max_points=max_points)
+                buckets = projection.bucket_count
+                assert projection.method == "bucket-extrema"
+                assert buckets >= 1 and 2 * buckets < n_steps
+                edges = np.linspace(0, n_steps, buckets + 1).astype(np.int64)
+                assert bool(np.all(np.diff(edges) > 0))
+
 
 class TestClockAndRawBlock:
+    """Post-step sample times and the raw block's budget verdict."""
+
     def test_sample_times_are_post_step(self) -> None:
+        """Time each sample at the end of its step."""
         assert sample_times(3, 0.5).tolist() == [0.5, 1.0, 1.5]
 
     def test_raw_block_within_budget_carries_every_step(self) -> None:
+        """Carry every step of every trace when the raw block fits its budget."""
         block = raw_block(
             dt=0.5,
             n_steps=3,
@@ -132,6 +171,7 @@ class TestClockAndRawBlock:
         assert block["vector_snapshots_only"] == ["big"]
 
     def test_raw_block_over_budget_states_the_reason_instead_of_shortening(self) -> None:
+        """State why an over-budget raw block is left out instead of shortening it."""
         block = raw_block(
             dt=0.1,
             n_steps=10,
@@ -149,7 +189,10 @@ class TestClockAndRawBlock:
 
 
 class TestCustodyPayload:
+    """Custody payloads whose display points are exact raw samples."""
+
     def test_display_points_are_exact_raw_samples(self) -> None:
+        """Map every display point to the raw sample and post-step time it shows."""
         n_steps = 12_345
         dt = 0.1
         rng = np.random.default_rng(7)
@@ -186,7 +229,10 @@ class TestCustodyPayload:
 
 
 class TestFullStateTraces:
+    """Full-resolution traces from the raw block, or from the states without one."""
+
     def test_prefers_included_raw_traces(self) -> None:
+        """Return the included raw traces rather than the display states."""
         result = {
             "states": {"v": [1.0, 3.0]},
             "raw": {"included": True, "states": {"v": [1.0, 2.0, 3.0]}},
@@ -195,7 +241,11 @@ class TestFullStateTraces:
         assert full_state_trace(result, "v") == [1.0, 2.0, 3.0]
 
     def test_falls_back_to_states_for_legacy_or_raw_less_results(self) -> None:
+        """Fall back to the states for a legacy, raw-less or state-less raw result."""
         assert full_state_traces({"states": {"v": [1.0]}}) == {"v": [1.0]}
+        assert full_state_traces({"states": {"v": [1.0]}, "raw": {"included": True}}) == {
+            "v": [1.0]
+        }
         assert full_state_traces({"states": {"v": [1.0]}, "raw": {"included": False}}) == {
             "v": [1.0]
         }

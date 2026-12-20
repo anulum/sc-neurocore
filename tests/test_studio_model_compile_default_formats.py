@@ -102,6 +102,11 @@ def test_every_offered_format_holds_the_request_the_studio_sends(model_name: str
     formats are judged on the schema's own neuron, which a reader reaches by
     following that reason.
 
+    The configuration and the model's profile contract come from one canonical schema,
+    and the configuration offers only integrators the profile admits. The compile path's
+    profile check therefore always finds the profile and never refuses an integrator the
+    catalogue declared; only a detail made outside the catalogue reaches that refusal.
+
     Parameters
     ----------
     model_name : str
@@ -109,6 +114,10 @@ def test_every_offered_format_holds_the_request_the_studio_sends(model_name: str
     """
     detail = get_model_detail(model_name)
     assert detail is not None
+    profile = detail["profile_contract"]
+    assert isinstance(profile, dict)
+    admissible = set(profile["numerical"]["admissible_methods"])
+    assert set(detail["compile_configuration"]["integrators"]) <= admissible
     offered = detail["compile_configuration"]["q_formats"]
     assert detail["compile_configuration"]["default_q_format"] == offered[0]
     for q_format in offered:

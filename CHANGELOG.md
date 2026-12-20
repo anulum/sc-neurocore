@@ -313,6 +313,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage union measures seven more Studio modules (model compile configuration, trace projection, model scan,
+  evidence bundle, worker seed staging and the training event and stream modules). Each guard no real input can reach
+  carries the pragma the owner licensed for it, below a comment naming its invariant, and a test now holds each
+  invariant where one can be stated: the projection's bucket bound over every small budget, every scan entry and
+  bundle entry counted under its text type, every terminal training status streamed as a terminal event, and every
+  compilable model's integrators inside its profile.
+
 - The coverage union measures a hundred more Studio modules (package top level, API and platform) that eighty-nine
   omit rules had left out; four modules still below full coverage are pinned until their tests reach them.
 

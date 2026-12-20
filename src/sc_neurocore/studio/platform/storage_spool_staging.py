@@ -182,7 +182,10 @@ def _write_recording_seed(
             view = memoryview(chunk)
             while view:
                 count = os.write(descriptor, view)
-                if count <= 0:
+                # Named invariant (owner ruling 2026-12-18): os.write to a regular file
+                # writes at least one byte or raises, as the licensed recording upload
+                # guard also holds.
+                if count <= 0:  # pragma: no cover - named invariant
                     raise OSError("worker recording seed write did not progress")
                 view = view[count:]
         if remaining != 0:

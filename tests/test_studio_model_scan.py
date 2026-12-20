@@ -19,11 +19,15 @@ answers yes. No part of Studio is replaced.
 from __future__ import annotations
 
 from collections import Counter
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
-from sc_neurocore.studio.model_scan import STUDIO_MODEL_SCAN_SCHEMA_VERSION, scan_all_models
+from sc_neurocore.studio.model_scan import (
+    STUDIO_MODEL_SCAN_SCHEMA_VERSION,
+    ModelScanEntry,
+    scan_all_models,
+)
 from sc_neurocore.studio.models import list_models
 from sc_neurocore.studio.platform import StudioJobCancelled
 
@@ -77,6 +81,40 @@ def test_a_scan_classifies_every_registered_model(sweep: dict[str, object]) -> N
     assert (metadata["current"], metadata["duration"]) == (_SWEEP_CURRENT, _DURATION)
     assert metadata["pattern_counts"] == dict(Counter(str(entry["pattern"]) for entry in entries))
     assert _by_name(sweep)["ThetaNeuron"]["pattern"] != "error"
+
+
+def test_every_scan_entry_is_a_mapping_counted_under_its_text_pattern(
+    sweep: dict[str, object],
+) -> None:
+    """Count every entry of a whole-catalogue scan under the text pattern it carries.
+
+    The manifest builder skips an entry that is not a mapping and counts only a text
+    pattern; both guards carry owner-licensed pragmas, because the scan builds each entry
+    as a mapping with a text pattern. A scan whose counts left any entry out fails here.
+    """
+    entries = _models(sweep)
+    pattern_counts = cast(dict[str, int], _metadata(sweep)["pattern_counts"])
+
+    assert all(isinstance(entry, dict) for entry in entries)
+    assert all(isinstance(entry["pattern"], str) for entry in entries)
+    assert sum(pattern_counts.values()) == len(entries) == _metadata(sweep)["model_count"]
+
+
+def test_an_entry_is_an_error_exactly_when_its_pattern_is_error(sweep: dict[str, object]) -> None:
+    """Rebuild every scanned entry and find it an error exactly when the scan recorded one.
+
+    Each public entry is rebuilt as the scan's own entry type; its public form is the entry
+    the scan returned, and ``is_error`` holds for the failed models only.
+    """
+    entries = _models(sweep)
+    rebuilt = [ModelScanEntry(**cast(dict[str, Any], entry)) for entry in entries]
+
+    assert [entry.to_public_dict() for entry in rebuilt] == entries
+    assert [entry.is_error for entry in rebuilt] == [
+        entry["pattern"] == "error" for entry in entries
+    ]
+    assert any(entry.is_error for entry in rebuilt)
+    assert not all(entry.is_error for entry in rebuilt)
 
 
 def test_a_model_that_cannot_be_driven_is_recorded_not_fatal(sweep: dict[str, object]) -> None:
