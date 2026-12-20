@@ -152,3 +152,10 @@ def test_launcher_settings_reach_the_runtime_settings_only_in_isolated_mode() ->
         StudioRuntimeSettings(
             storage_mode="isolated", storage_launcher=cast(LauncherClientSettings, LAUNCHER)
         )
+
+
+@pytest.mark.parametrize("raw", ['{"attempts": [1]}', "[" * 10000 + "]" * 10000])
+def test_launcher_rejects_nesting_before_decoding(raw: str) -> None:
+    """Launcher settings are flat even when the decoder accepts deeper JSON."""
+    with pytest.raises(ValueError, match="launcher client JSON nesting is invalid"):
+        parse_launcher_client(raw)

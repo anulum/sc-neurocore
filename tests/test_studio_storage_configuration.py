@@ -237,3 +237,12 @@ def test_native_parser_depth_failure_is_a_configuration_error() -> None:
                 "SC_NEUROCORE_STUDIO_STORAGE_BOUNDARY": "[" * depth + "]" * depth,
             }
         )
+
+
+def test_boundary_refuses_an_unresolvable_component(tmp_path: Path) -> None:
+    """A component longer than the filesystem allows is not a missing directory."""
+    payload = _configuration(tmp_path)
+    payload["authority_root"] = str(tmp_path / ("a" * 4096))
+    with pytest.raises(ValueError, match="storage boundary path cannot be resolved"):
+        _settings(payload)
+    assert not list(tmp_path.iterdir())

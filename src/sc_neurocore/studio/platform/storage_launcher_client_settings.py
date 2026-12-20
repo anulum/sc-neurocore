@@ -20,6 +20,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from sc_neurocore.studio.platform.storage_configuration import _nesting_depth
+
 _Positive = Annotated[float, Field(gt=0, le=3600)]
 
 
@@ -71,10 +73,10 @@ def parse_launcher_client(value: str | None) -> LauncherClientSettings | None:
     """
     if value is None:
         return None
-    try:
-        json.loads(value, object_pairs_hook=_unique_fields)
-    except RecursionError as exc:
-        raise ValueError("launcher client JSON nesting is invalid") from exc
+    # Launcher settings contain only scalar fields.
+    if _nesting_depth(value) > 1:
+        raise ValueError("launcher client JSON nesting is invalid")
+    json.loads(value, object_pairs_hook=_unique_fields)
     return LauncherClientSettings.model_validate_json(value, strict=True)
 
 

@@ -395,3 +395,22 @@ def test_idle_reconciliation_waits_for_its_interval(base: Path) -> None:
             assert service.ledger.record(JOB).status == "interrupted"
     finally:
         service.ledger.close()
+
+
+def test_service_limits_nesting_to_the_boundary_object(base: Path) -> None:
+    """Allow quoted delimiters and reject nested boundary fields.
+
+    Parameters
+    ----------
+    base : Path
+        Temporary directory for a service configuration.
+    """
+    path = base / "service.json"
+    payload = _configuration(base)
+    payload["audit_log_path"] = str(base / "audit[{}].jsonl")
+    path.write_text(json.dumps(payload))
+    assert load_service_configuration(path).audit_log_path == base / "audit[{}].jsonl"
+    for text in ('{"boundary":{"api_uid":[1]}}', "[" * 10000 + "]" * 10000):
+        path.write_text(text)
+        with pytest.raises(ValueError, match="storage service JSON nesting is invalid"):
+            load_service_configuration(path)

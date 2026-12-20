@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import stat
 from pathlib import Path
 from typing import Annotated
 from typing_extensions import Self
@@ -104,7 +105,15 @@ def _canonical(path: Path) -> bool:
     """
     if not path.is_absolute() or path == Path(path.anchor) or path.resolve() != path:
         return False
-    return not any(component.is_symlink() for component in (path, *path.parents))
+    # is_symlink() suppresses OS errors on Python 3.14. Only absent
+    # components may be left for the service to create at startup.
+    for component in (*reversed(path.parents), path):
+        try:
+            if stat.S_ISLNK(component.lstat().st_mode):
+                return False
+        except FileNotFoundError:
+            continue
+    return True
 
 
 # The boundary is one flat JSON object. Deeper input is refused before it is

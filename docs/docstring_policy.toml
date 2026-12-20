@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5734
+expected_file_count = 5737
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -22967,3 +22967,15 @@ rationale = "Describe the batch input checks, failure handling and recovery case
 [[file]]
 path = "tests/test_codec_benchmark_payload.py"
 rationale = "Check the packet digest and decoded fields for each waveform compression method."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_launcher_client_settings.py"
+rationale = "Define the flat client settings and the conditions for rejecting ambiguous launcher JSON."
+
+[[file]]
+path = "tests/test_studio_storage_configuration.py"
+rationale = "Verify storage boundary paths, role separation and limits without creating storage."
+
+[[file]]
+path = "tests/test_studio_storage_isolated_runtime.py"
+rationale = "Verify launcher settings, isolated runtime selection and rejection of nested input."

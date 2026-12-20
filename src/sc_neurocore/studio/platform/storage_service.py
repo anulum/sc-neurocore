@@ -37,7 +37,10 @@ from sc_neurocore.studio.platform.jobs_purge_recovery import recover_purges
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.policy_audit import JsonlAuditSink
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
-from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
+from sc_neurocore.studio.platform.storage_configuration import (
+    StorageBoundaryConfiguration,
+    _nesting_depth,
+)
 from sc_neurocore.studio.platform.storage_listener import StorageRecordListener
 from sc_neurocore.studio.platform.storage_named_admit import named_process_admission
 from sc_neurocore.studio.platform.storage_purge import AuthorityCustody
@@ -74,10 +77,10 @@ def load_service_configuration(path: Path) -> StorageServiceConfiguration:
         The file cannot be read.
     """
     text = path.read_text(encoding="utf-8")
-    try:
-        json.loads(text, object_pairs_hook=_unique_fields)
-    except RecursionError as exc:
-        raise ValueError("storage service JSON nesting is invalid") from exc
+    # Only the boundary object adds a level to the service settings.
+    if _nesting_depth(text) > 2:
+        raise ValueError("storage service JSON nesting is invalid")
+    json.loads(text, object_pairs_hook=_unique_fields)
     return StorageServiceConfiguration.model_validate_json(text, strict=True)
 
 
