@@ -7,7 +7,7 @@
 // SC-NeuroCore — HIL Debugger Telemetry Server
 
 // Package main implements a Hardware-in-the-Loop (HIL) debugger with
-// real-time bitstream telemetry, a lock-free ring buffer, WebSocket
+// real-time bitstream telemetry, a synchronised ring buffer, WebSocket
 // broadcast hub, and an HTTP metrics endpoint.
 //
 // Architecture:
@@ -58,11 +58,11 @@ type HubMetrics struct {
 }
 
 // ---------------------------------------------------------------------------
-// RingBuffer — lock-free overwrite-on-full telemetry ring
+// RingBuffer — synchronised overwrite-on-full telemetry ring
 // ---------------------------------------------------------------------------
 
 // RingBuffer is a fixed-capacity circular buffer for SpikeEvent telemetry.
-// Writers atomically advance the head; readers snapshot the buffer contents.
+// Writers publish the head after storage. Readers copy a single committed window.
 // On overflow, the oldest entry is silently overwritten (no allocation).
 type RingBuffer struct {
 	data []SpikeEvent
@@ -84,36 +84,29 @@ func NewRingBuffer(capacity int) *RingBuffer {
 
 // Push appends an event, overwriting the oldest if full.
 func (rb *RingBuffer) Push(evt SpikeEvent) {
-	idx := rb.head.Add(1) - 1
 	rb.mu.Lock()
-	rb.data[int(idx%uint64(rb.cap))] = evt
+	head := rb.head.Load()
+	rb.data[head%uint64(rb.cap)] = evt
+	rb.head.Store(head + 1)
 	rb.mu.Unlock()
 }
 
-// Snapshot returns the most recent `n` events in chronological order.
+// Snapshot copies the latest n events in order. A non-positive n selects all retained events.
 func (rb *RingBuffer) Snapshot(n int) []SpikeEvent {
+	rb.mu.RLock()
+	defer rb.mu.RUnlock()
 	head := rb.head.Load()
 	if head == 0 {
 		return nil
 	}
-	count := int(head)
-	if count > rb.cap {
-		count = rb.cap
+	count := int(min(head, uint64(rb.cap)))
+	if n > 0 {
+		count = min(count, n)
 	}
-	if n > 0 && n < count {
-		count = n
-	}
-
+	start := (head - uint64(count)) % uint64(rb.cap)
 	result := make([]SpikeEvent, count)
-	rb.mu.RLock()
-	for i := 0; i < count; i++ {
-		idx := (int(head) - count + i) % rb.cap
-		if idx < 0 {
-			idx += rb.cap
-		}
-		result[i] = rb.data[idx]
-	}
-	rb.mu.RUnlock()
+	copied := copy(result, rb.data[start:])
+	copy(result[copied:], rb.data)
 	return result
 }
 
@@ -138,11 +131,9 @@ var upgrader = websocket.Upgrader{
 
 // Hub manages WebSocket client connections and broadcasts SpikeEvents.
 type Hub struct {
-	clients    map[*websocket.Conn]bool
-	broadcast  chan []byte
-	register   chan *websocket.Conn
-	unregister chan *websocket.Conn
-	mu         sync.Mutex
+	clients   map[chan []byte]struct{}
+	broadcast chan []byte
+	mu        sync.Mutex
 
 	ring    *RingBuffer
 	metrics HubMetrics
@@ -152,44 +143,26 @@ type Hub struct {
 // NewHub creates a hub backed by the given ring buffer.
 func NewHub(ring *RingBuffer) *Hub {
 	return &Hub{
-		broadcast:  make(chan []byte, 256),
-		register:   make(chan *websocket.Conn),
-		unregister: make(chan *websocket.Conn),
-		clients:    make(map[*websocket.Conn]bool),
-		ring:       ring,
-		started:    time.Now(),
+		broadcast: make(chan []byte, 256),
+		clients:   make(map[chan []byte]struct{}),
+		ring:      ring,
+		started:   time.Now(),
 	}
 }
 
-// Run processes hub events in a dedicated goroutine.
+// Run fans out telemetry without letting a stalled socket block other clients.
 func (h *Hub) Run() {
-	for {
-		select {
-		case client := <-h.register:
-			h.mu.Lock()
-			h.clients[client] = true
-			h.mu.Unlock()
-			log.Printf("[hub] client connected, total=%d", len(h.clients))
-		case client := <-h.unregister:
-			h.mu.Lock()
-			if _, ok := h.clients[client]; ok {
-				delete(h.clients, client)
-				client.Close()
+	for message := range h.broadcast {
+		h.mu.Lock()
+		for queue := range h.clients {
+			select {
+			case queue <- message:
+			default:
+				// As for the ingress queue, discard new telemetry under backpressure.
 			}
-			h.mu.Unlock()
-			log.Printf("[hub] client disconnected, total=%d", len(h.clients))
-		case message := <-h.broadcast:
-			h.mu.Lock()
-			for client := range h.clients {
-				err := client.WriteMessage(websocket.TextMessage, message)
-				if err != nil {
-					client.Close()
-					delete(h.clients, client)
-				}
-			}
-			atomic.AddUint64(&h.metrics.EventsBroadcast, 1)
-			h.mu.Unlock()
 		}
+		atomic.AddUint64(&h.metrics.EventsBroadcast, 1)
+		h.mu.Unlock()
 	}
 }
 
@@ -215,7 +188,7 @@ func (h *Hub) GetMetrics() HubMetrics {
 	m := HubMetrics{
 		EventsReceived:  atomic.LoadUint64(&h.metrics.EventsReceived),
 		EventsBroadcast: atomic.LoadUint64(&h.metrics.EventsBroadcast),
-		ClientsActive:   len(h.clients),
+		ClientsActive:   h.metrics.ClientsActive,
 		BufferCapacity:  h.ring.Cap(),
 		BufferHead:      h.ring.Head(),
 		UptimeSeconds:   int64(time.Since(h.started).Seconds()),
@@ -667,24 +640,53 @@ func ExportJSON(events []SpikeEvent) (string, error) {
 // HTTP handlers
 // ---------------------------------------------------------------------------
 
+// serveWs subscribes before Upgrade can expose the handshake to the client.
+// Only a completed upgrade counts as active. No network I/O holds the hub lock.
 func serveWs(hub *Hub, w http.ResponseWriter, r *http.Request) {
+	queue := make(chan []byte, cap(hub.broadcast))
+	hub.mu.Lock()
+	hub.clients[queue] = struct{}{}
+	hub.mu.Unlock()
+
 	conn, err := upgrader.Upgrade(w, r, nil)
+	defer func() {
+		hub.mu.Lock()
+		delete(hub.clients, queue)
+		if err == nil {
+			hub.metrics.ClientsActive--
+		}
+		hub.mu.Unlock()
+	}()
 	if err != nil {
 		log.Println("[ws] upgrade error:", err)
 		return
 	}
+	defer conn.Close()
 	conn.SetReadLimit(maxClientMessageBytes)
-	hub.register <- conn
+	hub.mu.Lock()
+	hub.metrics.ClientsActive++
+	hub.mu.Unlock()
 
+	done := make(chan struct{})
 	go func() {
-		defer func() { hub.unregister <- conn }()
+		defer close(done)
+		defer conn.Close()
 		for {
-			_, _, err := conn.ReadMessage()
-			if err != nil {
-				break
+			if _, _, readErr := conn.ReadMessage(); readErr != nil {
+				return
 			}
 		}
 	}()
+	for {
+		select {
+		case <-done:
+			return
+		case message := <-queue:
+			if writeErr := conn.WriteMessage(websocket.TextMessage, message); writeErr != nil {
+				return
+			}
+		}
+	}
 }
 
 func serveMetrics(hub *Hub, w http.ResponseWriter, _ *http.Request) {

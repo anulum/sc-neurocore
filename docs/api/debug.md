@@ -239,6 +239,17 @@ does not apply and `/health` answers unauthenticated requests without a token
 The server speaks cleartext HTTP and WebSocket only: use a non-loopback bind
 exclusively on a trusted network, or keep the loopback default behind a TLS
 reverse proxy or an SSH tunnel (for example, `ssh -L 8081:127.0.0.1:8081`).
+The daemon publishes each ring position after storing its event. Each
+`/history` response copies up to 100 retained events in insertion order
+from a single snapshot, even when the ring wraps during a request.
+
+The hub reserves a queue before sending the WebSocket handshake. Events
+broadcast while the handshake finishes can reach the new subscriber.
+Only completed upgrades count towards the active client total. Delivery is
+best effort. The hub and each client have separate queues of 256 messages.
+A full queue drops incoming messages, so a stalled client cannot hold up
+other subscribers. Use the event sequence numbers to detect gaps.
+
 The Python :class:`HILServerDaemon` is a supervisor: `go build -o hil_debugger .`
 on demand with only the toolchain, cache and proxy variables listed in
 `HIL_BUILD_ENV_ALLOWLIST` (:func:`build_hil_build_env`), spawn with a minimal child
