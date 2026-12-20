@@ -216,6 +216,7 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         "    row = manager._ledger.connection().execute(registered, (record.job_id,)).fetchone()\n"
         "    time.sleep(0.01)\n"
         "worker = int(row[0])\n"
+        "running_hold = manager.process_reservation_hold(record.job_id)\n"
         "if trigger == 'cancel':\n"
         "    manager.cancel(record.job_id)\n"
         "if trigger == 'observation-failure':\n"
@@ -225,6 +226,7 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         "done = manager._done_events[record.job_id].wait(20.0)\n"
         "outcome = manager.record(record.job_id)\n"
         "out = {'status': outcome.status, 'error': outcome.error, 'done': done,\n"
+        "    'running_hold': running_hold,\n"
         "    'alive': os.path.exists(f'/proc/{worker}') and worker in group_survivors(worker),\n"
         "    'running': manager._admission.snapshot().running}\n"
         "observer = open_manager(3.0)\n"
@@ -247,6 +249,7 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         assert "observation failed" in result["error"]
     assert {key: value for key, value in result.items() if key not in ("status", "error")} == {
         "done": True,
+        "running_hold": None,
         "alive": True,
         "running": 1,
         "hold": "supervisor_active",

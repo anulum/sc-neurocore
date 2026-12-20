@@ -860,6 +860,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio's recovery tests pin two boundaries: a stored worker process group of 0 is refused as an invalid identity
+  before any probe, because `killpg(0, ...)` addresses the caller's own group, and an operator asking about a running
+  process job gets no reservation hold.
+
 - Studio reports the source and destination when an atomic directory move
   is unavailable during job cleanup. A denied symbol lookup preserves the
   permission error so operators can diagnose a blocked purge and retry it.

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -26,6 +27,7 @@ from sc_neurocore.studio.platform.jobs_process_state import group_survivors
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_worker_registration import REGISTRATION_GRANT_SECONDS
+from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_hold_reason
 from tests.studio_jobs_support import job_interpreter
 from tests.studio_seccomp_support import run_child
 
@@ -295,3 +297,17 @@ threading.Event().wait(30)
         child.communicate(timeout=3.0)
         if first is not None:
             manager.wait(first.job_id, 2.0)
+
+
+def test_a_stored_process_group_zero_is_an_invalid_identity() -> None:
+    """Refuse group 0 before any probe: ``killpg(0, ...)`` addresses the caller's own group.
+
+    The identity, boot and group are otherwise consistent with this host and boot, so
+    only the group range check separates a refusal from a probe of the caller itself.
+    """
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    identity = f"{socket.gethostname()}:0:123456"
+    assert worker_group_hold_reason(identity, boot, 0) == "identity_invalid"
+    assert worker_group_hold_reason(f"{socket.gethostname()}:1:123456", boot, 1) != (
+        "identity_invalid"
+    )
