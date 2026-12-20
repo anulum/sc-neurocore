@@ -860,6 +860,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The dataset export's evidence inventory, archive check and provider target check are a public, documented contract,
+  and union tests reach every refusal with real evidence trees and real archives.
+
 - New prose from the latest Studio, CORDIC, CI shard-plan and codec units uses British spelling: "artefact" in the
   shard tools, their tests and the docstring policy, "behaviour" in two CORDIC policy rationales, and "utilisation"
   in the Windows codec measurement note.

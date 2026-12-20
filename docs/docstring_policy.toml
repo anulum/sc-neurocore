@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5750
+expected_file_count = 5751
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -22560,6 +22560,10 @@ rationale = "Attach, list, select and download signed datasets in a real project
 [[file]]
 path = "tests/acceptance/studio_dataset_archive.py"
 rationale = "Check published archives and failed exports with the installed dataset provider."
+
+[[file]]
+path = "tests/test_studio_dataset_export_verification.py"
+rationale = "Pin every refusal of the dataset export evidence and archive verification on real trees and ZIPs."
 
 [[file]]
 path = "tests/test_studio_project_dataset_export.py"

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5828
+    "test_files": 5829
   },
   "documentation": {
     "public_pages": [
@@ -8147,6 +8147,7 @@
       "tests/test_studio_compiler_sv_emit.py",
       "tests/test_studio_conflicting_edit_branch.py",
       "tests/test_studio_constructor_buffer_budget.py",
+      "tests/test_studio_dataset_export_verification.py",
       "tests/test_studio_dcls.py",
       "tests/test_studio_declared_state_observable.py",
       "tests/test_studio_deployment_profiles.py",

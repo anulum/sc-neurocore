@@ -157,15 +157,8 @@ def _export(
     if task.format != "npz":
         roots += ("native-conversion",)
         decoded_limit += evidence_limit
-    expected = _inventory(evidence, roots, decoded_limit, context.check_cancelled)
-    target = DatasetBlobRef.model_validate(result["target"])
-    length, digest = expected[roots[0]]
-    if (
-        target.digest_basis != "raw_bytes"
-        or int(target.byte_length) != length
-        or target.digest != "sha256:" + digest.hex()
-    ):
-        raise ValueError("Recording differs from provider target")
+    expected = inventory_dataset_evidence(evidence, roots, decoded_limit, context.check_cancelled)
+    require_provider_target(DatasetBlobRef.model_validate(result["target"]), expected, roots[0])
     archive_recording(
         evidence,
         archive,
@@ -175,7 +168,7 @@ def _export(
         compressed=True,
         max_uncompressed_bytes=decoded_limit,
     )
-    _verify_archive(archive, expected, context.check_cancelled)
+    verify_dataset_archive(archive, expected, context.check_cancelled)
     return result
 
 
@@ -196,10 +189,65 @@ def _fingerprint(
     return size, digest.digest()
 
 
-def _inventory(
+def require_provider_target(
+    target: DatasetBlobRef, inventory: Mapping[str, tuple[int, bytes]], recording: str
+) -> None:
+    """Require the exported recording to be the exact raw bytes the provider declared.
+
+    Parameters
+    ----------
+    target : DatasetBlobRef
+        The provider's declaration of the recording it wrote.
+    inventory : mapping of str to tuple of int and bytes
+        Length and SHA-256 digest of each evidence member, from
+        :func:`inventory_dataset_evidence`.
+    recording : str
+        Relative name of the recording member in ``inventory``.
+
+    Raises
+    ------
+    ValueError
+        The declaration is not over raw bytes, or its length or digest differs from
+        the recording that was written.
+    """
+    length, digest = inventory[recording]
+    if (
+        target.digest_basis != "raw_bytes"
+        or int(target.byte_length) != length
+        or target.digest != "sha256:" + digest.hex()
+    ):
+        raise ValueError("Recording differs from provider target")
+
+
+def inventory_dataset_evidence(
     evidence: Path, roots: tuple[str, ...], limit: int, checkpoint: Callable[[], None]
 ) -> dict[str, tuple[int, bytes]]:
-    """Bind each provider output by relative name, length and content before packaging."""
+    """Bind each provider output by relative name, length and content before packaging.
+
+    Parameters
+    ----------
+    evidence : Path
+        Directory holding exactly the export's evidence roots.
+    roots : tuple of str
+        The expected top-level names. A name starting with ``recording.`` is one
+        regular file; every other root is a directory of regular files.
+    limit : int
+        Decoded byte budget shared by every member.
+    checkpoint : callable
+        Called between reads; it raises to cancel the inventory.
+
+    Returns
+    -------
+    dict of str to tuple of int and bytes
+        Length and SHA-256 digest of every member, keyed by its relative POSIX path.
+
+    Raises
+    ------
+    ValueError
+        The evidence is a link or holds other roots, a root has the wrong kind, a
+        member is not a regular file or is empty, a directory root has no member, or
+        the members exceed ``limit``.
+    """
     expected: dict[str, tuple[int, bytes]] = {}
     checkpoint()
     if evidence.is_symlink() or {path.name for path in evidence.iterdir()} != set(roots):
@@ -228,10 +276,28 @@ def _inventory(
     return expected
 
 
-def _verify_archive(
-    archive: Path, expected: dict[str, tuple[int, bytes]], checkpoint: Callable[[], None]
+def verify_dataset_archive(
+    archive: Path, expected: Mapping[str, tuple[int, bytes]], checkpoint: Callable[[], None]
 ) -> None:
-    """Reopen the closed ZIP and compare every member before replacing the job output."""
+    """Reopen the closed ZIP and compare every member before replacing the job output.
+
+    Parameters
+    ----------
+    archive : Path
+        The closed dataset ZIP.
+    expected : mapping of str to tuple of int and bytes
+        Length and SHA-256 digest of each member, from :func:`inventory_dataset_evidence`.
+    checkpoint : callable
+        Called between members; it raises to cancel the verification.
+
+    Raises
+    ------
+    ValueError
+        The member names or their count differ, or a member's length or content
+        differs from ``expected``.
+    zipfile.BadZipFile
+        The archive is not a readable ZIP.
+    """
     checkpoint()
     with ZipFile(archive) as package:
         if len(package.infolist()) != len(expected) or set(package.namelist()) != expected.keys():

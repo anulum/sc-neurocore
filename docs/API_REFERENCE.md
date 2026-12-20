@@ -64646,6 +64646,72 @@ Advertise the optional export implementation and operator-selected inputs.
 ### Function `run_dataset_export(context, payload)`
 Verify and export one immutable dataset under the supervised recording budget.
 
+### Function `require_provider_target(target, inventory, recording)`
+Require the exported recording to be the exact raw bytes the provider declared.
+
+Parameters
+----------
+target : DatasetBlobRef
+    The provider's declaration of the recording it wrote.
+inventory : mapping of str to tuple of int and bytes
+    Length and SHA-256 digest of each evidence member, from
+    :func:`inventory_dataset_evidence`.
+recording : str
+    Relative name of the recording member in ``inventory``.
+
+Raises
+------
+ValueError
+    The declaration is not over raw bytes, or its length or digest differs from
+    the recording that was written.
+
+### Function `inventory_dataset_evidence(evidence, roots, limit, checkpoint)`
+Bind each provider output by relative name, length and content before packaging.
+
+Parameters
+----------
+evidence : Path
+    Directory holding exactly the export's evidence roots.
+roots : tuple of str
+    The expected top-level names. A name starting with ``recording.`` is one
+    regular file; every other root is a directory of regular files.
+limit : int
+    Decoded byte budget shared by every member.
+checkpoint : callable
+    Called between reads; it raises to cancel the inventory.
+
+Returns
+-------
+dict of str to tuple of int and bytes
+    Length and SHA-256 digest of every member, keyed by its relative POSIX path.
+
+Raises
+------
+ValueError
+    The evidence is a link or holds other roots, a root has the wrong kind, a
+    member is not a regular file or is empty, a directory root has no member, or
+    the members exceed ``limit``.
+
+### Function `verify_dataset_archive(archive, expected, checkpoint)`
+Reopen the closed ZIP and compare every member before replacing the job output.
+
+Parameters
+----------
+archive : Path
+    The closed dataset ZIP.
+expected : mapping of str to tuple of int and bytes
+    Length and SHA-256 digest of each member, from :func:`inventory_dataset_evidence`.
+checkpoint : callable
+    Called between members; it raises to cancel the verification.
+
+Raises
+------
+ValueError
+    The member names or their count differ, or a member's length or content
+    differs from ``expected``.
+zipfile.BadZipFile
+    The archive is not a readable ZIP.
+
 ---
 
 ## Module `studio.project_dataset_export_request`
