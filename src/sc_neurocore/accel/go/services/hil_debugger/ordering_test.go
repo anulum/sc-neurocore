@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -164,5 +165,145 @@ func TestFirstBroadcastAfterHandshake(t *testing.T) {
 			t.Fatal("disconnected client still registered")
 		}
 		runtime.Gosched()
+	}
+}
+
+// waitForActiveClients polls the hub until exactly want upgrades are established.
+func waitForActiveClients(t *testing.T, hub *Hub, want int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for hub.GetMetrics().ClientsActive != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("active clients = %d, want %d", hub.GetMetrics().ClientsActive, want)
+		}
+		runtime.Gosched()
+	}
+}
+
+// smallSendBufferListener gives each accepted server socket a small kernel send buffer.
+type smallSendBufferListener struct {
+	net.Listener
+}
+
+// Accept shrinks the actual TCP send buffer so a client that stops reading fills it quickly.
+func (l smallSendBufferListener) Accept() (net.Conn, error) {
+	c, err := l.Listener.Accept()
+	if err != nil {
+		return nil, err
+	}
+	if err := c.(*net.TCPConn).SetWriteBuffer(4096); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
+}
+
+// TestStalledClientDoesNotDelayAnother keeps fan-out flowing to a client that still reads.
+func TestStalledClientDoesNotDelayAnother(t *testing.T) {
+	hub := NewHub(NewRingBuffer(8))
+	go hub.Run()
+	defer close(hub.broadcast)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serveWs(hub, w, r) }))
+	server.Listener = smallSendBufferListener{server.Listener}
+	server.Start()
+	defer server.Close()
+	url := "ws" + strings.TrimPrefix(server.URL, "http")
+	smallReceiveBuffer := websocket.Dialer{NetDial: func(network, address string) (net.Conn, error) {
+		c, err := net.Dial(network, address)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.(*net.TCPConn).SetReadBuffer(4096); err != nil {
+			c.Close()
+			return nil, err
+		}
+		return c, nil
+	}}
+	stalled, _, err := smallReceiveBuffer.Dial(url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stalled.Close()
+	reader, _, err := websocket.DefaultDialer.Dial(url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	waitForActiveClients(t, hub, 2)
+	const sentinel = uint64(1 << 40)
+	var latest atomic.Uint64
+	seen := make(chan struct{})
+	go func() {
+		for {
+			var evt SpikeEvent
+			if err := reader.ReadJSON(&evt); err != nil {
+				return
+			}
+			latest.Store(evt.Sequence)
+			if evt.Sequence == sentinel {
+				close(seen)
+				return
+			}
+		}
+	}()
+	// The stalled client never reads, so its socket buffers and then its
+	// queue of cap(hub.broadcast) messages fill well before 600 fan-outs.
+	for i := uint64(1); i <= 2000; i++ {
+		hub.Ingest(SpikeEvent{Sequence: i})
+		time.Sleep(20 * time.Microsecond)
+	}
+	// Read the counter without the hub lock: a blocked fan-out would hold it.
+	deadline := time.Now().Add(5 * time.Second)
+	for atomic.LoadUint64(&hub.metrics.EventsBroadcast) < 600 {
+		if time.Now().After(deadline) {
+			t.Fatalf("a stalled client blocked the fan-out after %d broadcasts", atomic.LoadUint64(&hub.metrics.EventsBroadcast))
+		}
+		runtime.Gosched()
+	}
+	hub.Ingest(SpikeEvent{Sequence: sentinel})
+	select {
+	case <-seen:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the reading client stopped at sequence %d behind a stalled client", latest.Load())
+	}
+}
+
+// TestFailedUpgradeLeavesActiveClientsUnchanged counts only completed upgrades.
+func TestFailedUpgradeLeavesActiveClientsUnchanged(t *testing.T) {
+	hub := NewHub(NewRingBuffer(3))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serveWs(hub, w, r) }))
+	defer server.Close()
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	waitForActiveClients(t, hub, 1)
+	// A plain GET to the WebSocket path is a real request that fails the upgrade.
+	response, err := http.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("plain GET answered %d", response.StatusCode)
+	}
+	// The failed request subscribed before Upgrade answered, so one queue left
+	// means its cleanup has run.
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		hub.mu.Lock()
+		subscribed := len(hub.clients)
+		hub.mu.Unlock()
+		if subscribed == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("failed upgrade left %d subscriptions", subscribed)
+		}
+		runtime.Gosched()
+	}
+	if active := hub.GetMetrics().ClientsActive; active != 1 {
+		t.Fatalf("a failed upgrade changed active clients to %d", active)
 	}
 }
