@@ -58413,6 +58413,9 @@ max_queued : int
 
 ## Module `studio.platform.jobs_admission_recovery`
 
+### Function `process_reservation_hold(ledger, job_id)`
+Explain a terminal process reservation without starting recovery.
+
 ### Function `recover_stopped_reservations(ledger)`
 Release dead-owner queues and terminal in-process work after reconciliation.
 
@@ -59015,6 +59018,8 @@ from the supervising half so each file has one responsibility.
   - Read a bounded global operator journal page without initiating recovery.
 - **transitions**(job_id)
   - Return the append-only transition history of one job.
+- **process_reservation_hold**(job_id)
+  - Explain retained capacity for a terminal process job to a local operator.
 - **reconcile**()
   - Recover dead supervisors and retry this supervisor's committed purge cleanup.
 - **last_reconciliation**()
@@ -59177,7 +59182,27 @@ Move a directory atomically, returning False if the target already exists.
 Requires libc/kernel/filesystem renameat2 RENAME_NOREPLACE support. Other
 errors propagate to the caller's recovery handling; never fall back to a
 check-then-rename operation that could overwrite a concurrent destination.
-This excludes destination replacement, not concurrent source substitution.
+If the interpreter prohibits symbol access, retain its errno and report
+both paths. An absent symbol reports ENOSYS. The native call reports the
+errno exposed by libc. Callers must still verify the source identity.
+
+Parameters
+----------
+source : Path
+    Directory to stage or restore.
+destination : Path
+    New name which must not replace an existing entry.
+
+Returns
+-------
+bool
+    True on success or False when the target was already occupied.
+
+Raises
+------
+OSError
+    If the operation is unavailable, access is denied or the move fails
+    for a reason other than an occupied destination.
 
 ---
 
@@ -59430,6 +59455,12 @@ Only a missing group on this boot proves departure. Even a group with
 only zombies in a process listing can have a new member by the end of
 the scan. Keep its reservation until the kernel reports no such group.
 A signal-zero probe delivers no signal to the group.
+
+### Function `worker_group_hold_reason(identity, boot_id, group_id)`
+Return a path-free obstacle to proving departure, or None on proof.
+
+Validate persisted fields before accepting even an earlier boot. SQLite
+may return a blob in a text column or a number outside the pid_t range.
 
 ---
 

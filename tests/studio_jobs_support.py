@@ -97,9 +97,13 @@ JOBS_OWNED_DEFINITIONS: dict[str, tuple[str, ...]] = {
         "_forget_purged_job",
         "purge_terminal_job",
     ),
-    f"{JOBS_PACKAGE}.jobs_worker_recovery": ("worker_group_stopped",),
+    f"{JOBS_PACKAGE}.jobs_worker_recovery": ("worker_group_stopped", "worker_group_hold_reason"),
     f"{JOBS_PACKAGE}.jobs_worker_custody": ("register_worker",),
-    f"{JOBS_PACKAGE}.jobs_admission_recovery": ("recover_stopped_reservations",),
+    f"{JOBS_PACKAGE}.jobs_admission_recovery": (
+        "recover_stopped_reservations",
+        "_worker_hold",
+        "process_reservation_hold",
+    ),
     f"{JOBS_PACKAGE}.jobs_ledger_creation": ("create_job",),
     f"{JOBS_PACKAGE}.jobs_admission_schema": (
         "migrate_purge_journal",

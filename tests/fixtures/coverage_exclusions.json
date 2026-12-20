@@ -59,17 +59,14 @@
    "path": "src/sc_neurocore/studio/api/compiler.py",
    "function": "cosim_integrators_of",
    "code_sha256": "f6c9e19a6095a032f981d945fd40e291bbfbe862d772a7d8db4ac0e15147e902"
-  }
- ],
- "licences_pending": [
+  },
   {
    "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
    "function": "append",
-   "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b",
-   "ruling": "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
-   "ruled_at_utc": "2026-12-16T04:18:50Z",
-   "record": "maintainers' coordination note of 2026-12-16T04:19:46Z, kept outside the public tree"
-  },
+   "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b"
+  }
+ ],
+ "licences_pending": [
   {
    "path": "src/sc_neurocore/studio/model_compile_configuration.py",
    "function": "resolve_model_compile_configuration",
@@ -606,6 +603,11 @@
    "path": "src/sc_neurocore/studio/platform/policy_audit_integrity.py",
    "function": "_export_paths",
    "code_sha256": "0c823067a4f59cbf27a34ba679d2d709be8eed559a64f05d6b5ae8f0342684a9"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
+   "function": "append",
+   "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b"
   },
   {
    "path": "src/sc_neurocore/studio/replay_pack.py",

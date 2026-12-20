@@ -320,10 +320,17 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   and verify that a reset restores decoding after a damaged range-coder tail.
   They compare the recovered capture with a fresh one in each direction.
 
+- Recording upload tests now exercise partial writes and failed recovery
+  on real files. They also check that an active reader retains its bytes
+  across expiry and shutdown.
+
 - Combined output sign correction and rounding in the signed Q8.8 sine
   and cosine RTL. The three-seed median UP5K estimates increased from
   38.79 to 42.62 MHz for sine and from 38.95 to 42.00 MHz for cosine.
   Both use 1,022 packed logic cells and retain the 83-edge latency.
+
+- Import SciPy statistics for cortical delay quantiles only when building
+  distributed block delays. Ordinary Studio graphs avoid that startup cost.
 
 - Signed Q8.8 sine and cosine RTL now registers shifts before accumulation.
   A smaller range reducer preserves all 65,536 signed input results per
@@ -848,6 +855,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   gate guarded. Without `--light`, a preflight run by hand still runs every gate the change touches.
 
 ### Fixed
+
+- Studio reports the source and destination when an atomic directory move
+  is unavailable during job cleanup. A denied symbol lookup preserves the
+  permission error so operators can diagnose a blocked purge and retry it.
+
+- Studio now retains process capacity when an earlier boot record carries
+  an invalid worker generation or process group. Local operators can inspect
+  the reason through `StudioJobManager.process_reservation_hold(job_id)`
+  without triggering recovery.
 
 - Studio now waits for the kernel to confirm that a worker group is gone
   before releasing its slot during recovery. A live replacement could escape

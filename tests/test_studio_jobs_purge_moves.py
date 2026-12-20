@@ -25,6 +25,7 @@ _held_calls = pytest.mark.skipif(
 
 
 _REFUSED_RENAME = (
+    "import ctypes\n"
     "refusing = [int(sys.argv[2])]\n"
     "def decide(call):\n"
     "    if refusing[0] and call.name == 'renameat2':\n"
@@ -36,8 +37,20 @@ _REFUSED_RENAME = (
 )
 
 
+# Some libc implementations translate ENOSYS to EINVAL for nonzero flags.
+# Measure that boundary separately with an unowned, absent source.
+_NATIVE_ERROR = (
+    "expected = refusing[0]\n"
+    "if expected == errno.ENOSYS:\n"
+    "    native = ctypes.CDLL(None, use_errno=True).renameat2\n"
+    "    assert native(-100, os.fsencode(root / 'absent'), -100, os.fsencode(root / 'unused'), 1) == -1\n"
+    "    expected = ctypes.get_errno()\n"
+    "    assert expected in (errno.ENOSYS, errno.EINVAL)\n"
+)
+
+
 @_held_calls
-@pytest.mark.parametrize("error", [errno.EOPNOTSUPP, errno.EACCES, errno.EIO])
+@pytest.mark.parametrize("error", [errno.ENOSYS, errno.EOPNOTSUPP, errno.EACCES, errno.EIO])
 def test_native_restore_refusal_retains_journal_for_retry(tmp_path: Path, error: int) -> None:
     """Already moved artifacts remain recoverable after the kernel refuses restoration."""
     result = run_child(
@@ -55,12 +68,12 @@ def test_native_restore_refusal_retains_journal_for_retry(tmp_path: Path, error:
         "        (job, departed, identity.st_dev, identity.st_ino))\n"
         "assert move_without_replace(original, stage)\n"
         "journal = list(manager._ledger.connection().execute('SELECT * FROM job_purges').fetchone())\n"
-        "hold_system_calls(['renameat2'], decide)\n"
-        "out = {}\n"
+        "hold_system_calls(['renameat2'], decide)\n" + _NATIVE_ERROR + "out = {}\n"
         "try:\n"
         "    manager.reconcile()\n"
         "except OSError as refused:\n"
         "    out['errno'] = refused.errno\n"
+        "    out['native_errno'] = expected\n"
         "out['original'] = original.exists()\n"
         "out['evidence'] = (stage / 'proof.txt').read_text()\n"
         "out['unchanged'] = snapshot(job) == before\n"
@@ -76,8 +89,10 @@ def test_native_restore_refusal_retains_journal_for_retry(tmp_path: Path, error:
         "finish(out)\n",
         arguments=(str(tmp_path / "jobs"), str(error)),
     )
+    native_errno = result.pop("native_errno")
+    assert native_errno in ((errno.ENOSYS, errno.EINVAL) if error == errno.ENOSYS else (error,))
     assert result == {
-        "errno": error,
+        "errno": native_errno,
         "original": False,
         "evidence": "recoverable evidence",
         "unchanged": True,
@@ -91,22 +106,22 @@ def test_native_restore_refusal_retains_journal_for_retry(tmp_path: Path, error:
 
 
 @_held_calls
-@pytest.mark.parametrize("error", [errno.EOPNOTSUPP, errno.EACCES, errno.EIO])
+@pytest.mark.parametrize("error", [errno.ENOSYS, errno.EOPNOTSUPP, errno.EACCES, errno.EIO])
 def test_failed_native_staging_preserves_readable_job(tmp_path: Path, error: int) -> None:
     """A refused atomic move never falls back to a destructive non-atomic one.
 
-    A C library without ``renameat2`` is a platform outside the supported set;
-    its ``ENOSYS`` branch stays visibly uncovered.
+    The kernel can refuse the call with ENOSYS even when libc exports the
+    symbol. This test exercises that refusal after successful resolution.
     """
     result = run_child(
         PURGE_PROLOGUE + _REFUSED_RENAME + "job = finished_job('owned evidence')\n"
         "before = snapshot(job)\n"
-        "hold_system_calls(['renameat2'], decide)\n"
-        "out = {}\n"
+        "hold_system_calls(['renameat2'], decide)\n" + _NATIVE_ERROR + "out = {}\n"
         "try:\n"
         "    manager.purge_terminal_record(job)\n"
         "except OSError as refused:\n"
         "    out['errno'] = refused.errno\n"
+        "    out['native_errno'] = expected\n"
         "out['unchanged'] = snapshot(job) == before\n"
         "out['readable'] = manager.read_artifact(job, 'proof.txt').payload.decode()\n"
         "out['stage'] = (root / ('.purge-' + job)).exists()\n"
@@ -117,8 +132,10 @@ def test_failed_native_staging_preserves_readable_job(tmp_path: Path, error: int
         "finish(out)\n",
         arguments=(str(tmp_path / "jobs"), str(error)),
     )
+    native_errno = result.pop("native_errno")
+    assert native_errno in ((errno.ENOSYS, errno.EINVAL) if error == errno.ENOSYS else (error,))
     assert result == {
-        "errno": error,
+        "errno": native_errno,
         "unchanged": True,
         "readable": "owned evidence",
         "stage": False,

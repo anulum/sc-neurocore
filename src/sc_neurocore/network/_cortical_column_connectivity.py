@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-from scipy import sparse, stats
+from scipy import sparse
 
 from ._cortical_column_parameters import (
     CONN_PROBS,
@@ -87,6 +87,9 @@ class _CorticalConnectivity:
         # bins. Conversion to integer dt steps happens at
         # `_init_buffers(dt)`.
         if delay_distribution and use_block_csr:
+            # Graph workers without distributed block delays need no quantiles.
+            from scipy import stats
+
             qmid = (np.arange(n_delay_bins) + 0.5) / n_delay_bins
             z = stats.norm.ppf(qmid)
             self._global_e_centers_ms = np.clip(

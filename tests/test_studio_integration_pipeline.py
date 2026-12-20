@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
 from typing import Any, cast
 
 import pytest
@@ -24,6 +27,36 @@ from tests.studio_integration_support import (
 
 class TestPipeline:
     """The Studio design-to-hardware pipeline."""
+
+    def test_single_population_does_not_load_cortical_delay_statistics(self) -> None:
+        """Run a real Studio graph in a fresh process so other tests cannot preload SciPy."""
+        population = create_population(
+            count=1,
+            model="SCLapicqueLIFNeuron",
+            drive={"kind": "constant", "current": 1.2},
+        )
+        graph = {"populations": [population], "projections": [], "dt": 0.1, "duration": 100}
+        program = """
+import json, sys
+from sc_neurocore.studio.network_graph import simulate_graph
+
+result = simulate_graph(json.load(sys.stdin))
+print(json.dumps([result, "scipy.stats" in sys.modules]))
+"""
+        child = subprocess.run(
+            [sys.executable, "-c", program],
+            input=json.dumps(graph),
+            capture_output=True,
+            text=True,
+            timeout=90,
+            check=False,
+        )
+        assert child.returncode == 0, child.stderr
+        result, loaded_statistics = json.loads(child.stdout)
+        assert result["success"], result
+        assert result["n_total"] == 1
+        assert result["n_steps"] == 1000
+        assert loaded_statistics is False
 
     def _make_graph(self) -> dict[str, object]:
         exc = create_population(count=30, neuron_type="excitatory", model="AdExNeuron")

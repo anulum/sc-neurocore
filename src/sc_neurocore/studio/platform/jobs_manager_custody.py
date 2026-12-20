@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sc_neurocore.studio.platform.jobs_admission_recovery import process_reservation_hold
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobReconciliation
 from sc_neurocore.studio.platform.jobs_purge_recovery import recover_purges
 from sc_neurocore.studio.platform.jobs_manager_state import _StudioJobManagerState
@@ -98,6 +99,15 @@ class StudioJobCustody:
     def transitions(self: _StudioJobManagerState, job_id: str) -> tuple[dict[str, object], ...]:
         """Return the append-only transition history of one job."""
         return self._ledger.transitions(job_id)
+
+    def process_reservation_hold(self: _StudioJobManagerState, job_id: str) -> str | None:
+        """Explain retained capacity for a terminal process job to a local operator.
+
+        Return None when there is no such hold. A reason is a read-only
+        observation, never permission to release capacity. Reconciliation
+        rechecks the supervisor and worker evidence inside its transaction.
+        """
+        return process_reservation_hold(self._ledger, job_id)
 
     def reconcile(self: _StudioJobManagerState) -> tuple[StudioJobReconciliation, ...]:
         """Recover dead supervisors and retry this supervisor's committed purge cleanup.

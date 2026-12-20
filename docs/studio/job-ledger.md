@@ -529,6 +529,31 @@ group IDs, remain held. Missing, foreign, malformed or unreadable identity evide
 does not authorize release. This reconciliation never kills an orphan and does
 not change the sealed job result.
 
+### Inspect a retained process slot
+
+A trusted local operator can call `manager.process_reservation_hold(job_id)`
+on an existing manager. For inspection at startup, open the manager with
+`reconcile=False` and the same root and admission limits. The lookup reads
+one job without releasing a slot, changing its result or initiating recovery.
+It returns `None` if no terminal process reservation matches, including for
+an unknown job. That answer alone does not establish free capacity.
+
+| Returned reason | Evidence and next step |
+|---|---|
+| `supervisor_active` | The recorded supervisor is alive. Check the supervisor's cleanup progress. |
+| `supervisor_unknown` | Local evidence cannot confirm supervisor death. Check the original host and process visibility. |
+| `registration_missing` | The ledger lacks the worker registration. Preserve the reservation and investigate the original supervisor. |
+| `registration_mismatch` | The worker belongs to a different supervisor. Check ledger provenance. |
+| `identity_invalid` | The worker is foreign or its group or generation is invalid. Verify the host and registration. |
+| `boot_invalid` | The stored boot identifier is invalid. Check the recorded evidence before recovery. |
+| `probe_failed` | A local boot or group check failed. Restore access and retry inspection. |
+| `group_present` | The kernel still reports a process group, possibly a zombie or a reused identifier. Do not signal it based on this observation. |
+| `awaiting_reconciliation` | The departure check succeeded. Call `manager.reconcile()` to recheck the evidence and reclaim eligible slots. |
+
+A timeout never grants release. Recovery checks the stored identity before
+accepting an earlier boot. These reasons are local observations and contain
+no process identifiers, host names or filesystem paths.
+
 ## Retention and backup
 
 ### Connected storage read building block

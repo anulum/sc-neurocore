@@ -207,3 +207,29 @@ __all__ = [
     "process_seed_echo_task",
     "process_sleep_task",
 ]
+
+
+def task_leaving_descendant(
+    context: StudioJobContext, payload: Mapping[str, object]
+) -> dict[str, object]:
+    """Return a real result while a bounded child still belongs to the worker group.
+
+    Parameters
+    ----------
+    context : StudioJobContext
+        Worker context used to persist the actual group identity.
+    payload : Mapping[str, object]
+        Unused input required by the task protocol.
+
+    Returns
+    -------
+    dict[str, object]
+        Child PID for independent verification after the supervisor finishes.
+    """
+    context.write_artifact("group.pid", str(os.getpgrp()))
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(20)"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return {"descendant_pid": child.pid}

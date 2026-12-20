@@ -330,7 +330,7 @@ finally:
 def observe_membership(root: Path, mode: str) -> None:
     """Move a worker during the real recovery scan and verify single-slot custody."""
     from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
-    from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
+    from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_hold_reason
 
     manager = StudioJobManager(
         root=root,
@@ -371,7 +371,7 @@ def observe_membership(root: Path, mode: str) -> None:
             if (
                 event != "c_return"
                 or func is not os.killpg
-                or frame.f_code is not worker_group_stopped.__code__
+                or frame.f_code is not worker_group_hold_reason.__code__
             ):
                 return
             sys.setprofile(previous)

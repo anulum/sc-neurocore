@@ -119,20 +119,30 @@ class TestCancellingAJobThatAlreadyStopped:
         request. Here cancel's connection holds for two seconds right before
         its transition, long enough for any supervisor already told to stop.
         """
+        job_timeout = 15.0
+        deadline = time.monotonic() + job_timeout
         submitted = manager.submit_process_task(
             kind="compiler",
             owner="test",
             request_id=None,
             task_path="tests.studio_job_tasks:peer_cancel_process_task",
             payload={},
-            timeout_seconds=15.0,
+            timeout_seconds=job_timeout,
         )
-        marker = manager._root / submitted.job_id / "worker.pid"
-        deadline = time.monotonic() + 5.0
-        while not marker.exists() and time.monotonic() < deadline:
-            time.sleep(0.01)
-        assert marker.exists()
+        # Startup includes importing the task. Fail on an early exit or on
+        # the job deadline, before starting the two-second cancellation race.
+        marker = manager.root / submitted.job_id / "worker.pid"
         done = manager._done_events[submitted.job_id]
+        while not marker.is_file():
+            assert not done.wait(0.01), manager.record(submitted.job_id)
+            assert time.monotonic() < deadline, "Worker never published its PID"
+        registration = (
+            manager._ledger.connection()
+            .execute("SELECT group_id FROM job_workers WHERE job_id=?", (submitted.job_id,))
+            .fetchone()
+        )
+        assert registration is not None and int(marker.read_text()) == registration["group_id"]
+        assert manager.record(submitted.job_id).status == "running"
         statements: list[str] = []
         stopped_before_write: list[bool] = []
 

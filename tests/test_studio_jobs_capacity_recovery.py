@@ -24,9 +24,16 @@ from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
+from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.jobs_worker_registration import REGISTRATION_GRANT_SECONDS
+from tests.studio_jobs_support import job_interpreter
+from tests.studio_seccomp_support import run_child
 
 
-@pytest.mark.parametrize("metadata", ["valid", "missing", "foreign", "bad-boot", "wrong-owner"])
+@pytest.mark.parametrize(
+    "metadata",
+    ["valid", "missing", "foreign", "bad-boot", "wrong-owner", "unknown-owner", "blob-boot"],
+)
 def test_dead_supervisor_does_not_release_a_live_orphan_process(
     tmp_path: Path, metadata: str
 ) -> None:
@@ -38,36 +45,67 @@ def test_dead_supervisor_does_not_release_a_live_orphan_process(
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
-    worker_pid: int | None = None
-    child = subprocess.Popen(
-        [
-            sys.executable,
-            "-c",
-            """
-import sys,threading
-from pathlib import Path
-from sc_neurocore.studio.platform.jobs import StudioJobManager
+    script = """
+import threading
 m=StudioJobManager(root=Path(sys.argv[1]),allowed_kinds=frozenset({'analysis'}),
     default_timeout_seconds=20.0,max_concurrent_jobs=1,max_queued_jobs=0)
 m.submit_process_task(kind='analysis',owner='child',request_id=None,
     task_path='tests.studio_job_tasks:peer_cancel_process_task',payload={})
 threading.Event().wait(30)
-""",
-            str(tmp_path),
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+"""
     try:
-        deadline = time.monotonic() + 5.0
-        markers = list(tmp_path.glob("sj_*/worker.pid"))
-        while not markers and time.monotonic() < deadline:
+        with job_interpreter(script, str(tmp_path)) as child:
+            _check_orphan(manager, child, tmp_path, metadata)
+    finally:
+        manager.close()
+
+
+def _require_worker_leader(pid: int, identity: str) -> None:
+    """Refuse to signal an unrelated group even when assertions are disabled."""
+    if pid <= 1 or pid == os.getpgrp() or os.getpgid(pid) != pid:
+        raise AssertionError("Worker is not an independent group leader")
+    if identity.endswith(":0") or supervisor_identity(pid) != identity:
+        raise AssertionError("Worker generation is unknown or changed")
+
+
+def _check_orphan(
+    manager: StudioJobManager, child: subprocess.Popen[bytes], tmp_path: Path, metadata: str
+) -> None:
+    """Observe a real worker after supervisor imports and check its reservation until reaping."""
+    worker_pid: int | None = None
+    identity = ""
+    try:
+        # The manager admits the job and commits its worker before the task
+        # may run. Distinguish registration stalls from an unresponsive task.
+        deadline = time.monotonic() + REGISTRATION_GRANT_SECONDS
+        supervisor = supervisor_identity(child.pid)
+        while True:
+            row = (
+                manager._ledger.connection()
+                .execute(
+                    "SELECT job_id, group_id, worker_identity FROM job_workers WHERE supervisor=?",
+                    (supervisor,),
+                )
+                .fetchone()
+            )
+            if row is not None:
+                break
             assert child.poll() is None
+            assert time.monotonic() < deadline, "Supervisor did not register its worker"
             time.sleep(0.01)
-            markers = list(tmp_path.glob("sj_*/worker.pid"))
-        assert len(markers) == 1
-        worker_pid = int(markers[0].read_text())
-        os.kill(worker_pid, 0)
+        candidate = int(row["group_id"])
+        identity = str(row["worker_identity"])
+        _require_worker_leader(candidate, identity)
+        worker_pid = candidate
+        marker = tmp_path / row["job_id"] / "worker.pid"
+        deadline = time.monotonic() + 5.0
+        while not marker.is_file():
+            assert child.poll() is None
+            assert time.monotonic() < deadline, "Registered worker did not publish its PID"
+            time.sleep(0.01)
+        assert list(tmp_path.glob("sj_*/worker.pid")) == [marker]
+        assert int(marker.read_text()) == worker_pid
+        _require_worker_leader(worker_pid, identity)
         # Fault-inject an unschedulable group, including its independent guard.
         # Recovery must retain custody even when automatic cleanup cannot run.
         os.killpg(worker_pid, signal.SIGSTOP)
@@ -77,30 +115,35 @@ threading.Event().wait(30)
         assert len(decisions) == 1 and decisions[0].status == "interrupted"
         os.kill(worker_pid, 0)
         assert manager._admission.snapshot().running == 1
+        assert manager.process_reservation_hold(decisions[0].job_id) == "group_present"
         retained = manager.list_records()
         with pytest.raises(StudioJobRejected, match="capacity"):
             manager.purge_terminal_record(decisions[0].job_id)
         with pytest.raises(StudioJobRejected, match="capacity"):
             manager._ledger.delete(decisions[0].job_id)
         assert manager.list_records() == retained
-        assert markers[0].is_file()
+        assert marker.is_file()
         with pytest.raises(StudioJobQueueFull):
             manager.submit(kind="analysis", owner="observer", request_id=None, task=lambda ctx: {})
     finally:
         if child.poll() is None:
             child.kill()
         child.wait(timeout=3.0)
-        if worker_pid is None:
-            markers = list(tmp_path.glob("sj_*/worker.pid"))
-            if len(markers) == 1:
-                worker_pid = int(markers[0].read_text())
         if worker_pid is not None:
             try:
+                # A late marker is never authority to signal a process group.
+                _require_worker_leader(worker_pid, identity)
                 os.killpg(worker_pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
             deadline = time.monotonic() + 3.0
-            while group_survivors(worker_pid) and time.monotonic() < deadline:
+            # A zombie has stopped executing but still holds its group identity.
+            while True:
+                try:
+                    os.killpg(worker_pid, 0)
+                except ProcessLookupError:
+                    break
+                assert time.monotonic() < deadline, "Kernel still reports the orphan group"
                 time.sleep(0.01)
             assert not group_survivors(worker_pid), "Test worker group survived cleanup"
     before = manager.list_records()
@@ -113,7 +156,27 @@ threading.Event().wait(30)
             connection.execute("UPDATE job_workers SET boot_id='not-a-boot-id'")
         elif metadata == "wrong-owner":
             connection.execute("UPDATE job_workers SET supervisor='different-owner'")
+        elif metadata == "unknown-owner":
+            connection.execute("UPDATE admission_reservations SET supervisor=NULL")
+        elif metadata == "blob-boot":
+            connection.execute("UPDATE job_workers SET boot_id=?", (b"invalid",))
+    job_id = before[0].job_id
+    expected = {
+        "valid": "awaiting_reconciliation",
+        "missing": "registration_missing",
+        "foreign": "identity_invalid",
+        "bad-boot": "boot_invalid",
+        "wrong-owner": "registration_mismatch",
+        "unknown-owner": "supervisor_unknown",
+        "blob-boot": "boot_invalid",
+    }[metadata]
+    if metadata == "valid":
+        _verify_unreadable_boot(tmp_path, job_id)
+    assert manager.process_reservation_hold(job_id) == expected
+    assert manager.status().admission["running"] == 1
+    assert manager.list_records() == before
     manager.reconcile()
+    assert manager.process_reservation_hold(job_id) == (None if metadata == "valid" else expected)
     assert manager._admission.snapshot().running == (0 if metadata == "valid" else 1)
     assert manager.list_records() == before
     if metadata == "valid":
@@ -128,6 +191,39 @@ threading.Event().wait(30)
             == 0
         )
         assert manager.transitions(job_id) == ()
+
+
+def _verify_unreadable_boot(root: Path, job_id: str) -> None:
+    """Verify that a second operator without free descriptors cannot certify release."""
+    result = run_child(
+        """
+import json, resource, sys
+from pathlib import Path
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+
+observer = StudioJobManager(root=Path(sys.argv[1]), allowed_kinds=frozenset({"analysis"}),
+    default_timeout_seconds=10.0, max_concurrent_jobs=1, max_queued_jobs=0, reconcile=False)
+job = sys.argv[2]
+limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+try:
+    before = observer.process_reservation_hold(job)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (0, limits[1]))
+    try:
+        held = observer.process_reservation_hold(job)
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, limits)
+    print(json.dumps({"before": before, "held": held,
+        "after": observer.process_reservation_hold(job)}))
+finally:
+    observer.close()
+""",
+        arguments=(str(root), job_id),
+    )
+    assert result == {
+        "before": "awaiting_reconciliation",
+        "held": "probe_failed",
+        "after": "awaiting_reconciliation",
+    }
 
 
 @pytest.mark.parametrize("queued", [False, True])

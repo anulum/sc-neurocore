@@ -6,12 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore - Studio job sandbox contract tests
 
+"""Verify live, published and confined artifacts through Studio job APIs."""
+
 from __future__ import annotations
 
 import hashlib
 import json
 import threading
-import time
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,6 @@ def test_studio_job_context_appends_and_publishes_live_event_artifact(
     tmp_path: Path,
 ) -> None:
     """Live JSONL artifacts can be appended first and manifested once."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     context = StudioJobContext(
@@ -54,7 +54,6 @@ def test_studio_job_context_appends_and_publishes_live_event_artifact(
 
 def test_studio_job_context_rejects_live_event_artifact_escape(tmp_path: Path) -> None:
     """Live JSONL artifact writes use the same confinement as normal artifacts."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     context = StudioJobContext(
@@ -74,7 +73,6 @@ def test_studio_job_context_rejects_invalid_live_event_payload(
     tmp_path: Path,
 ) -> None:
     """Live JSONL event writes reject non-JSON payloads."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     context = StudioJobContext(
@@ -92,7 +90,6 @@ def test_studio_job_context_rejects_oversized_live_event_artifact(
     tmp_path: Path,
 ) -> None:
     """Live JSONL event writes enforce per-artifact byte ceilings."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     context = StudioJobContext(
@@ -110,7 +107,6 @@ def test_studio_job_context_rejects_missing_or_oversized_existing_artifact(
     tmp_path: Path,
 ) -> None:
     """Publishing existing artifacts validates availability and byte ceilings."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     context = StudioJobContext(
@@ -133,51 +129,50 @@ def test_studio_job_manager_tails_live_artifact_before_manifest(
     tmp_path: Path,
 ) -> None:
     """Live artifact reads are path-confined and available before completion."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
         default_timeout_seconds=1.0,
     )
+    written = threading.Event()
     release = threading.Event()
 
     def task(context: StudioJobContext) -> dict[str, object]:
+        """Keep the writer live until the reader has consumed the complete event."""
         context.append_artifact_event("training/events.jsonl", {"event": "epoch"})
-        release.wait(timeout=1.0)
+        written.set()
+        assert release.wait(timeout=1.0), "Reader did not release the live writer"
         return {"ok": True}
 
-    record = manager.submit(
-        kind="training",
-        owner="operator-1",
-        request_id="req-1",
-        task=task,
-    )
-
-    payload = b""
-    offset = 0
-    for _ in range(20):
-        payload, offset = manager.read_live_artifact_bytes(
-            record.job_id,
-            "training/events.jsonl",
-            offset=0,
-        )
-        if payload:
-            break
-        time.sleep(0.05)
-    release.set()
-    manager.wait(record.job_id, timeout_seconds=2.0)
-
-    assert json.loads(payload.decode("utf-8")) == {"event": "epoch"}
-    assert offset == len(payload)
-    with pytest.raises(KeyError):
-        manager.read_live_artifact_bytes(record.job_id, "../escape.jsonl", offset=0)
+    try:
+        record = manager.submit(kind="training", owner="operator-1", request_id="req-1", task=task)
+        try:
+            assert written.wait(timeout=1.0), manager.record(record.job_id).status
+            payload, offset = manager.read_live_artifact_bytes(
+                record.job_id, "training/events.jsonl", offset=0
+            )
+            live = manager.record(record.job_id)
+            assert live.status == "running" and live.artifacts == ()
+            assert json.loads(payload.decode("utf-8")) == {"event": "epoch"}
+            assert offset == len(payload)
+            assert manager.read_live_artifact_bytes(
+                record.job_id, "training/events.jsonl", offset=offset
+            ) == (b"", offset)
+        finally:
+            release.set()
+            assert manager._done_events[record.job_id].wait(2.0), "Writer did not finish"
+        outcome = manager.record(record.job_id)
+        assert outcome.status == "completed" and outcome.result == {"ok": True}
+        with pytest.raises(KeyError):
+            manager.read_live_artifact_bytes(record.job_id, "../escape.jsonl", offset=0)
+    finally:
+        manager.close()
 
 
 def test_studio_job_manager_rejects_invalid_live_artifact_read_bounds(
     tmp_path: Path,
 ) -> None:
     """Live artifact reads validate offsets and return empty missing tails."""
-
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"training"}),
@@ -212,6 +207,7 @@ def test_studio_job_manager_rejects_invalid_live_artifact_read_bounds(
 
 
 def test_studio_job_manager_rejects_tampered_manifest_artifact(tmp_path: Path) -> None:
+    """Refuse bytes changed after the completed job published their digest."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"synthesis"}),
@@ -236,6 +232,7 @@ def test_studio_job_manager_rejects_tampered_manifest_artifact(tmp_path: Path) -
 
 
 def test_studio_job_manager_rejects_artifact_path_traversal(tmp_path: Path) -> None:
+    """Reject traversal without creating the target beside the job directory."""
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"compiler"}),
@@ -256,10 +253,12 @@ def test_studio_job_manager_rejects_artifact_path_traversal(tmp_path: Path) -> N
 
     assert completed.status == "failed"
     assert completed.error == "Studio job artifact path escapes the job directory."
+    assert not (manager.root / "escape.txt").exists()
     assert not (tmp_path / "escape.txt").exists()
 
 
 def test_studio_job_context_rejects_symlink_artifact_escape(tmp_path: Path) -> None:
+    """Refuse a write through a child symlink that points outside the work directory."""
     work_dir = tmp_path / "job"
     outside_dir = tmp_path / "outside"
     work_dir.mkdir()
@@ -275,3 +274,4 @@ def test_studio_job_context_rejects_symlink_artifact_escape(tmp_path: Path) -> N
     context.check_cancelled()
     with pytest.raises(ValueError, match="escapes"):
         context.write_artifact("linked/escape.txt", b"bad")
+    assert not (outside_dir / "escape.txt").exists()

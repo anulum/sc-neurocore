@@ -14,7 +14,6 @@ filesystem entries at the point where the job manager observes them.
 
 from __future__ import annotations
 
-import ctypes
 import errno
 import os
 import signal
@@ -22,10 +21,11 @@ import sqlite3
 import subprocess
 import sys
 import time
-import types
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import FrameType
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -525,44 +525,54 @@ def _completed_job(manager: StudioJobManager) -> str:
     return job.job_id
 
 
-def _exchange_after_clear(monkeypatch: pytest.MonkeyPatch, target: Path) -> None:
-    """Exchange a real directory after its open descriptor has been cleared."""
-    clear = jobs_purge_recovery._clear_directory
+@contextmanager
+def _conflicting_directory(
+    target: Path, phase: Literal["before_move", "after_move", "after_clear"]
+) -> Iterator[None]:
+    """Change the real namespace at one observed boundary without replacing any calls."""
+    previous = sys.getprofile()
+    changed = False
+    displaced = target.with_name(f"{target.name}-displaced")
 
-    def exchange(descriptor: int) -> None:
-        clear(descriptor)
-        target.rename(target.with_name(f"{target.name}-displaced"))
+    def compete(frame: FrameType, event: str, result: object) -> None:
+        """Install a different inode only at the requested destination and operation."""
+        nonlocal changed
+        if phase == "after_clear":
+            if (
+                event != "return"
+                or frame.f_code is not jobs_purge_recovery._clear_directory.__code__
+            ):
+                return
+            if not os.path.samestat(os.fstat(frame.f_locals["descriptor"]), target.stat()):
+                return
+            assert not list(target.iterdir())
+        else:
+            if event != ("call" if phase == "before_move" else "return"):
+                return
+            if frame.f_code is not jobs_purge_paths.move_without_replace.__code__:
+                return
+            if frame.f_locals["destination"] != target:
+                return
+            if phase == "after_move":
+                assert result is True
+        sys.setprofile(previous)
+        if phase != "before_move":
+            target.rename(displaced)
         target.mkdir()
         (target / "replacement.txt").write_text("another directory")
+        changed = True
 
-    monkeypatch.setattr(jobs_purge_recovery, "_clear_directory", exchange)
-
-
-def _occupy_destination_during_move(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make the rename destination exist, then invoke the real atomic move."""
-    move = jobs_purge_paths.move_without_replace
-
-    def occupied(source: Path, destination: Path) -> bool:
-        destination.mkdir()
-        (destination / "replacement.txt").write_text("another directory")
-        return move(source, destination)
-
-    monkeypatch.setattr(jobs_purge_paths, "move_without_replace", occupied)
-
-
-def _exchange_after_move(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Move the owned directory, then place another inode at its destination."""
-    move = jobs_purge_paths.move_without_replace
-
-    def exchanged(source: Path, destination: Path) -> bool:
-        moved = move(source, destination)
-        assert moved
-        destination.rename(destination.with_name(f"{destination.name}-displaced"))
-        destination.mkdir()
-        (destination / "replacement.txt").write_text("another directory")
-        return moved
-
-    monkeypatch.setattr(jobs_purge_paths, "move_without_replace", exchanged)
+    sys.setprofile(compete)
+    try:
+        yield
+    finally:
+        sys.setprofile(previous)
+    assert changed
+    assert (target / "replacement.txt").read_text() == "another directory"
+    if phase == "after_clear":
+        assert displaced.is_dir() and not list(displaced.iterdir())
+    elif phase == "after_move":
+        assert (displaced / "proof.txt").read_text() == "retained evidence"
 
 
 class TestOwnedDirectoryRemoval:
@@ -586,18 +596,18 @@ class TestOwnedDirectoryRemoval:
         )
         assert (target / "kept.txt").read_text() == "not ours"
 
-    def test_a_path_exchanged_while_it_was_cleared_is_not_removed(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_path_exchanged_while_it_was_cleared_is_not_removed(self, tmp_path: Path) -> None:
         """Preserve a replacement directory installed during descriptor-based cleanup."""
         target = tmp_path / "staged"
         target.mkdir()
         identity = target.stat()
-        _exchange_after_clear(monkeypatch, target)
-        assert (
-            jobs_purge_recovery._remove_owned_directory(target, identity.st_dev, identity.st_ino)
-            is False
-        )
+        with _conflicting_directory(target, "after_clear"):
+            assert (
+                jobs_purge_recovery._remove_owned_directory(
+                    target, identity.st_dev, identity.st_ino
+                )
+                is False
+            )
         assert (target / "replacement.txt").read_text() == "another directory"
         assert target.stat().st_ino != identity.st_ino
 
@@ -660,9 +670,7 @@ class TestPurgeRecoveryPhases:
         assert jobs_purge_recovery.recover_purges(manager) == ()
         assert self._pending(manager, job_id) == "prepared"
 
-    def test_a_restore_that_loses_its_race_leaves_the_intent_pending(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_restore_that_loses_its_race_leaves_the_intent_pending(self, tmp_path: Path) -> None:
         """Keep staged evidence and the prepared intention when restore is occupied."""
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
@@ -670,15 +678,13 @@ class TestPurgeRecoveryPhases:
         identity = work_dir.stat()
         work_dir.rename(tmp_path / f".purge-{job_id}")
         self._journal(manager, job_id, "prepared", identity)
-        _occupy_destination_during_move(monkeypatch)
-        assert jobs_purge_recovery.recover_purges(manager) == ()
+        with _conflicting_directory(work_dir, "before_move"):
+            assert jobs_purge_recovery.recover_purges(manager) == ()
         assert self._pending(manager, job_id) == "prepared"
         assert (work_dir / "replacement.txt").read_text() == "another directory"
-        assert (tmp_path / f".purge-{job_id}" / "proof.txt").exists()
+        assert (tmp_path / f".purge-{job_id}" / "proof.txt").read_text() == "retained evidence"
 
-    def test_a_cleanup_that_cannot_prove_removal_is_marked_ambiguous(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_cleanup_that_cannot_prove_removal_is_marked_ambiguous(self, tmp_path: Path) -> None:
         """Mark cleanup ambiguous when another directory replaces the staged inode."""
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
@@ -688,8 +694,8 @@ class TestPurgeRecoveryPhases:
         manager._ledger.delete(job_id)
         self._journal(manager, job_id, "cleanup_started", identity)
         staged = tmp_path / f".purge-{job_id}"
-        _exchange_after_clear(monkeypatch, staged)
-        assert jobs_purge_recovery.recover_purges(manager) == ()
+        with _conflicting_directory(staged, "after_clear"):
+            assert jobs_purge_recovery.recover_purges(manager) == ()
         assert self._pending(manager, job_id) == "ambiguous"
         assert (staged / "replacement.txt").read_text() == "another directory"
 
@@ -709,26 +715,28 @@ class TestPurgeCommit:
     """Commit purge state only while its owned artifacts remain identifiable."""
 
     def test_a_move_that_loses_its_race_rejects_the_purge_and_keeps_the_job(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path
     ) -> None:
         """Retain the job and its evidence when another directory occupies staging."""
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
-        _occupy_destination_during_move(monkeypatch)
-        with pytest.raises(StudioJobRejected, match="pending purge requiring recovery"):
+        with (
+            _conflicting_directory(tmp_path / f".purge-{job_id}", "before_move"),
+            pytest.raises(StudioJobRejected, match="pending purge requiring recovery"),
+        ):
             manager.purge_terminal_record(job_id)
         assert manager.record(job_id).status == "completed"
         assert (tmp_path / job_id / "proof.txt").read_text() == "retained evidence"
         assert (tmp_path / f".purge-{job_id}" / "replacement.txt").exists()
 
-    def test_a_directory_exchanged_during_the_move_rejects_the_purge(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_directory_exchanged_during_the_move_rejects_the_purge(self, tmp_path: Path) -> None:
         """Reject an exchanged staging inode while preserving both sets of contents."""
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
-        _exchange_after_move(monkeypatch)
-        with pytest.raises(StudioJobRejected, match="identity changed during move"):
+        with (
+            _conflicting_directory(tmp_path / f".purge-{job_id}", "after_move"),
+            pytest.raises(StudioJobRejected, match="identity changed during move"),
+        ):
             manager.purge_terminal_record(job_id)
         assert manager.record(job_id).status == "completed"
         assert (tmp_path / f".purge-{job_id}" / "replacement.txt").exists()
@@ -764,15 +772,15 @@ class TestPurgeCommit:
             other.close()
         assert job_id not in manager._done_events
 
-    def test_a_cleanup_left_pending_is_reported(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_a_cleanup_left_pending_is_reported(self, tmp_path: Path) -> None:
         """Report pending recovery without removing the replacement directory."""
         manager = _manager(tmp_path)
         job_id = _completed_job(manager)
         staged = tmp_path / f".purge-{job_id}"
-        _exchange_after_clear(monkeypatch, staged)
-        with pytest.raises(StudioJobRejected, match="cleanup remains pending recovery"):
+        with (
+            _conflicting_directory(staged, "after_clear"),
+            pytest.raises(StudioJobRejected, match="cleanup remains pending recovery"),
+        ):
             manager.purge_terminal_record(job_id)
         assert (staged / "replacement.txt").read_text() == "another directory"
 
@@ -881,17 +889,60 @@ class TestNonReplacingMove:
         assert raised.value.filename == str(tmp_path / "missing")
         assert raised.value.filename2 == str(tmp_path / "target")
 
-    def test_a_libc_without_renameat2_refuses_rather_than_falling_back(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Refuse an unavailable atomic primitive instead of attempting an overwriting move."""
-        monkeypatch.setattr(ctypes, "CDLL", lambda *_args, **_kwargs: types.SimpleNamespace())
-        with pytest.raises(OSError, match="Atomic non-overwriting rename is unavailable"):
-            jobs_purge_paths.move_without_replace(tmp_path / "a", tmp_path / "b")
+    def test_symbol_lookup_denial_preserves_the_job(self, tmp_path: Path) -> None:
+        """Deny native symbol access in a child, then retry from a new manager."""
+        outcome = run_in_reduced_interpreter(
+            Path(sys.executable),
+            """
+import errno, json, sys
+from pathlib import Path
+from tests.test_studio_jobs_fault_paths import _manager, _completed_job
+
+root = Path(sys.argv[1])
+manager = _manager(root)
+try:
+    job = _completed_job(manager)
+    original = (root / job).stat()
+    denied = []
+    def restrict(event, args):
+        if event == 'ctypes.dlsym' and args[1] == 'renameat2':
+            denied.append(args[1])
+            raise PermissionError(errno.EACCES, 'symbol access forbidden by interpreter')
+    sys.addaudithook(restrict)
+    try:
+        manager.purge_terminal_record(job)
+    except PermissionError as error:
+        assert error.errno == errno.EACCES
+        assert error.filename == str(root / job)
+        assert error.filename2 == str(root / ('.purge-' + job))
+        assert isinstance(error.__cause__, PermissionError)
+        assert 'Atomic non-overwriting rename is unavailable' in str(error)
+    else:
+        raise AssertionError('purged despite denied atomic rename')
+    assert denied == ['renameat2']
+    assert original.st_ino == (root / job).stat().st_ino
+    assert manager.record(job).status == 'completed'
+    assert not (root / ('.purge-' + job)).exists()
+    print(json.dumps({'job': job, 'pending': manager.status().pending_purge_count}))
+finally:
+    manager.close()
+""",
+            str(tmp_path),
+        )
+        job_id = outcome["job"]
+        assert outcome["pending"] == 0
+        manager = _manager(tmp_path)
+        try:
+            assert manager.read_artifact(job_id, "proof.txt").payload == b"retained evidence"
+            assert manager.purge_terminal_record(job_id).job_id == job_id
+            assert manager.list_records() == ()
+            assert not (tmp_path / job_id).exists()
+        finally:
+            manager.close()
 
 
 def test_a_restored_directory_with_another_identity_leaves_the_intent_pending(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Preserve displaced evidence and its intention after a replacement wins restore."""
     phases = TestPurgeRecoveryPhases()
@@ -901,8 +952,8 @@ def test_a_restored_directory_with_another_identity_leaves_the_intent_pending(
     identity = work_dir.stat()
     work_dir.rename(tmp_path / f".purge-{job_id}")
     phases._journal(manager, job_id, "prepared", identity)
-    _exchange_after_move(monkeypatch)
-    assert jobs_purge_recovery.recover_purges(manager) == ()
+    with _conflicting_directory(work_dir, "after_move"):
+        assert jobs_purge_recovery.recover_purges(manager) == ()
     assert phases._pending(manager, job_id) == "prepared"
     assert (work_dir / "replacement.txt").read_text() == "another directory"
     assert (tmp_path / f"{job_id}-displaced" / "proof.txt").exists()

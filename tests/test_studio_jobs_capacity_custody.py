@@ -13,14 +13,13 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs import StudioJobManager
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
-from sc_neurocore.studio.platform.jobs_process_state import group_survivors
+from sc_neurocore.studio.platform.jobs_process_state import group_survivors, process_exited
 from tests.studio_seccomp_support import SECCOMP_AVAILABLE, run_child
 from sc_neurocore.studio.platform.jobs_reaper import (
     reap_process_group,
@@ -56,19 +55,6 @@ def test_unknown_supervisor_token_retains_queued_custody(tmp_path: Path, token: 
         assert manager.list_records() == ()
     finally:
         manager._ledger.close()
-
-
-def task_leaving_descendant(
-    context: StudioJobContext, payload: Mapping[str, object]
-) -> dict[str, object]:
-    """Return a real result while a bounded child still belongs to the worker group."""
-    context.write_artifact("group.pid", str(os.getpgrp()))
-    child = subprocess.Popen(
-        [sys.executable, "-c", "import time; time.sleep(20)"],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    return {"descendant_pid": child.pid}
 
 
 @pytest.mark.parametrize("use_own_group", [False, True])
@@ -143,7 +129,7 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
             _CUSTODY_CHILD + "manager = open_manager(5.0)\n"
             "record = manager.submit_process_task(kind='analysis', owner='operator',\n"
             "    request_id=None, payload={}, task_path=\n"
-            "    'tests.test_studio_jobs_capacity_custody:task_leaving_descendant')\n"
+            "    'tests.studio_job_tasks:task_leaving_descendant')\n"
             "outcome = manager.wait(record.job_id, 30.0)\n"
             "group = int((root / record.job_id / 'group.pid').read_text())\n"
             "row = manager._ledger.connection().execute(\n"
@@ -177,12 +163,13 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
         kind="analysis",
         owner="operator",
         request_id=None,
-        task_path="tests.test_studio_jobs_capacity_custody:task_leaving_descendant",
+        task_path="tests.studio_job_tasks:task_leaving_descendant",
         payload={},
     )
     marker = tmp_path / record.job_id / "group.pid"
     try:
         outcome = manager.wait(record.job_id, 8.0)
+        assert outcome.status == "completed", (outcome.status, outcome.error)
         assert marker.exists()
         group_id = int(marker.read_text())
         identity = (
@@ -195,12 +182,17 @@ def test_successful_worker_stops_descendants_before_releasing_capacity(
         assert identity["supervisor"] == manager._ledger.supervisor
         assert identity["worker_identity"].split(":")[1] == str(group_id)
         assert identity["boot_id"] == Path("/proc/sys/kernel/random/boot_id").read_text().strip()
-        assert outcome.status == "completed"
         assert outcome.result is not None and "descendant_pid" in outcome.result
+        descendant = outcome.result["descendant_pid"]
+        assert isinstance(descendant, int) and descendant > 1 and descendant != group_id
+        assert process_exited(descendant), "Descendant survived outside the original group"
         assert not group_survivors(group_id), "Completed job left a live descendant"
         assert manager._admission.snapshot().running == 0
     finally:
-        manager.wait(record.job_id, 2.0)
+        try:
+            assert manager._done_events[record.job_id].wait(2.0), "Supervisor did not finish"
+        finally:
+            manager.close()
 
 
 @pytest.mark.skipif(not SECCOMP_AVAILABLE, reason="held system calls need Linux x86_64")
@@ -236,6 +228,7 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         "    'alive': os.path.exists(f'/proc/{worker}') and worker in group_survivors(worker),\n"
         "    'running': manager._admission.snapshot().running}\n"
         "observer = open_manager(3.0)\n"
+        "out['hold'] = observer.process_reservation_hold(record.job_id)\n"
         "out['observed'] = observer._admission.snapshot().running\n"
         "out['observer_full'] = queue_full(observer)\n"
         "manager._admission.release(job_id=record.job_id)\n"
@@ -256,6 +249,7 @@ def test_unreaped_process_retains_capacity(tmp_path: Path, trigger: str) -> None
         "done": True,
         "alive": True,
         "running": 1,
+        "hold": "supervisor_active",
         "observed": 1,
         "observer_full": True,
         "after_release": 1,

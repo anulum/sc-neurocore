@@ -87,7 +87,7 @@ def test_kernel_refused_group_signals_keep_an_honest_public_outcome(tmp_path: Pa
             install_refusals([Refusal('kill', errno.EPERM)])
             submitted = manager.submit_process_task(kind='analysis', owner='operator',
                 request_id=None, payload={}, task_path=
-                'tests.test_studio_jobs_capacity_custody:task_leaving_descendant')
+                'tests.studio_job_tasks:task_leaving_descendant')
             terminal = manager.wait(submitted.job_id, 30.0)
             ledger = StudioJobLedger(root=root)
             row = ledger.connection().execute(

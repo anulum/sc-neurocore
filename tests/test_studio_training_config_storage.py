@@ -17,9 +17,13 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 import pytest
+from fastapi import FastAPI
 from starlette.testclient import TestClient
+
+from sc_neurocore.studio.platform.jobs import StudioJobManager
 
 from sc_neurocore.datasets.encoders import EventBinning
 from sc_neurocore.datasets.manifest import build_manifest
@@ -33,8 +37,6 @@ from sc_neurocore.studio.platform.jobs_ledger_rows import StudioJobLedgerCorrupt
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME, SCHEMA_V1
 from sc_neurocore.studio.training_contract import resolve_training_config
 from tests.event_dataset_support import write_shd
-from tests.test_studio_event_training_native import _train
-from tests.test_studio_event_training_process import _wait_terminal
 
 
 def _configuration(root: Path, count: int = 120) -> dict[str, object]:
@@ -163,6 +165,53 @@ def test_v7_ledger_migration_preserves_legacy_configuration(tmp_path: Path) -> N
         ledger.close()
 
 
+def _completed_training(
+    client: TestClient, endpoint: str, request: dict[str, object], *, epochs: list[int]
+) -> str:
+    """Cross-check each HTTP submission with its durable job and final public status."""
+    response = client.post(endpoint, json=request)
+    assert response.status_code == 200, response.text
+    submitted = response.json()
+    if endpoint.endswith("/attach"):
+        assert submitted["mode"] == "exact_resume"
+    job_id = submitted["job_id"]
+    assert isinstance(job_id, str) and job_id
+    manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
+    # Wait on the actual job instead of repeatedly rebuilding the training
+    # evidence summary while the worker is writing the checkpoint.
+    terminal = manager.wait(job_id, timeout_seconds=60.0)
+    assert terminal.execution_model == "process"
+    if terminal.status != "completed":
+        log, _ = manager.read_live_artifact_bytes(job_id, "training/events.jsonl", offset=0)
+        stages = [
+            (item["event"], item["timestamp"])
+            for line in log.splitlines(keepends=True)
+            if line.endswith(b"\n")
+            for item in [json.loads(line)]
+        ]
+        pytest.fail(
+            f"{job_id} started {terminal.started_at_utc}, status {terminal.status}, "
+            f"error {terminal.error}, persisted stages {stages}"
+        )
+    response = client.get(f"/api/training/status/{job_id}")
+    assert response.status_code == 200, response.text
+    public = response.json()
+    assert public["job_id"] == terminal.job_id == job_id
+    assert public["status"] == terminal.status and not public["error"], public
+    events = [
+        json.loads(line)
+        for line in manager.read_artifact(job_id, "training/events.jsonl").payload.splitlines()
+    ]
+    assert [event["event"] for event in events] == [
+        "config",
+        *(["epoch"] * len(epochs)),
+        "completed",
+    ]
+    assert events[0]["data"]["start_epoch"] == epochs[0]
+    assert [event["data"]["epoch"] for event in events[1:-1]] == epochs
+    return job_id
+
+
 def test_large_event_checkpoint_resumes_after_application_reopen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -176,8 +225,7 @@ def test_large_event_checkpoint_resumes_after_application_reopen(
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as client:
-        job_id, status = _train(client, config)
-        assert status["status"] == "completed", status
+        job_id = _completed_training(client, "/api/training/start", config, epochs=[0])
         response = client.get(f"/api/training/checkpoint/{job_id}")
         assert response.status_code == 200, response.text
         assert response.json()["config"]["event_data"] == config["event_data"]
@@ -187,21 +235,20 @@ def test_large_event_checkpoint_resumes_after_application_reopen(
         response = client.get(f"/api/training/checkpoint/{job_id}")
         assert response.status_code == 200, response.text
         assert response.json()["config"]["event_data"] == config["event_data"]
-        response = client.post(
+        resumed_id = _completed_training(
+            client,
             "/api/studio/training/weight-restore/attach",
-            json={
+            {
                 "source_job_id": job_id,
                 "mode": "exact_resume",
                 "config": {**config, "epochs": 2},
             },
+            epochs=[1],
         )
-        assert response.status_code == 200, response.text
-        assert response.json()["mode"] == "exact_resume"
-        resumed_id = response.json()["job_id"]
-        resumed = _wait_terminal(client, resumed_id)
-        assert resumed["status"] == "completed", resumed
-        baseline_id, baseline = _train(client, {**config, "epochs": 2})
-        assert baseline["status"] == "completed", baseline
+        baseline_id = _completed_training(
+            client, "/api/training/start", {**config, "epochs": 2}, epochs=[0, 1]
+        )
+        assert len({job_id, resumed_id, baseline_id}) == 3
         states = []
         for state_job_id in (resumed_id, baseline_id):
             artifact = client.get(

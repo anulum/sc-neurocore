@@ -33,6 +33,8 @@ from sc_neurocore.studio.platform.recording_upload_state import (
 )
 from sc_neurocore.studio.platform.storage_seed_files import ReceivedStorageSeedFile
 
+_NO_PROGRESS = "recording upload write did not progress"
+
 
 class RecordingUploads:
     """Apply the same staging contract in embedded and isolated Studio."""
@@ -107,7 +109,11 @@ class RecordingUploads:
                 while view:
                     written = staged.stream.write(view)
                     if written is None or written <= 0:
-                        raise OSError("recording upload write did not progress")
+                        # Named invariant (owner ruling 2026-12-16)
+                        # The blocking local staging file accepts at least one byte
+                        # of a nonempty write or raises. Keep the guard so a stalled
+                        # filesystem cannot spin the writer indefinitely.
+                        raise OSError(_NO_PROGRESS)  # pragma: no cover - named invariant
                     view = view[written:]
             except OSError:
                 try:

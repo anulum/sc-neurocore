@@ -89,6 +89,7 @@ def test_unrepresentable_group_id_is_not_stop_evidence(group_id: int) -> None:
     """Corrupt group IDs fitting SQLite integers must not crash recovery."""
     boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
     identity = f"{socket.gethostname()}:{group_id}:1"
+    assert not worker_group_stopped(identity, str(UUID(int=UUID(boot).int ^ 1)), group_id)
     assert worker_group_stopped(identity, boot, group_id) is False
 
 
@@ -106,3 +107,20 @@ def test_real_zombie_group_is_held_until_reaped() -> None:
     finally:
         child.wait(timeout=3.0)
     assert worker_group_stopped(identity, boot, child.pid) is True
+
+
+@pytest.mark.parametrize("token", ["+1", "001", "1_2", " 123", "١", str(2**64), "9" * 100])
+def test_old_boot_cannot_validate_malformed_worker_start_tokens(token: str) -> None:
+    """An earlier boot cannot rescue a corrupt generation in the worker record."""
+    boot = UUID(Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+    group = os.getpgrp()
+    identity = f"{socket.gethostname()}:{group}:{token}"
+    assert not worker_group_stopped(identity, str(UUID(int=boot.int ^ 1)), group)
+
+
+def test_noncanonical_boot_record_is_not_evidence_of_a_restart() -> None:
+    """A malformed boot record must never suppress the live-group check."""
+    group = os.getpgrp()
+    identity = f"{socket.gethostname()}:{group}:1"
+    assert not worker_group_stopped(identity, "0" * 32, group)
+    assert not worker_group_stopped(identity, str(UUID(int=0)), group)

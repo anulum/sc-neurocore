@@ -8,27 +8,33 @@
 
 """Drive the recording staging authority through every refusal it owns.
 
-The authority is used directly, as both storage modes use it. A failed write is
-reached two ways: a real ``RLIMIT_FSIZE`` refusal in a child process, where the
-first write stores part of a chunk and the retry is refused, and a staging
-stream whose write makes no progress, as a non-blocking or broken file would.
+The authority is used directly, as both storage modes use it, on real files.
+Failed writes are real ``RLIMIT_FSIZE`` refusals in a child process: a chunk cut
+short and refused on retry is truncated back to its acknowledged length, and
+when another opener has emptied the file the restoring ``ftruncate`` is refused
+too and the upload is dropped.
+
+Not reached, by design: the guard against a write that stores nothing. The
+staging file is a regular file opened without a buffer; its writes return a
+positive count or raise, never 0 or ``None``, and no stand-in replaces it here.
 """
 
 from __future__ import annotations
 
 import hashlib
-import io
 import os
+import stat
 import subprocess
 import sys
+import threading
 from collections.abc import Iterator
 from contextlib import ExitStack
 from pathlib import Path
-from typing import Any
+from types import FrameType
+from typing import Any, Literal
 
 import pytest
 
-from sc_neurocore.studio.platform import recording_uploads as uploads_module
 from sc_neurocore.studio.platform.recording_limits import RECORDING_CHUNK_BYTES, RecordingLimits
 from sc_neurocore.studio.platform.recording_upload_state import (
     RecordingConflict,
@@ -65,44 +71,17 @@ def uploads(tmp_path: Path) -> Iterator[RecordingUploads]:
         authority.close()
 
 
-class _StalledStream(io.RawIOBase):
-    """A seekable staging stream whose writes store nothing.
-
-    ``write`` returns ``None``, as a non-blocking file does when it would block,
-    or ``0``. Truncation is unsupported, as on a pipe.
-    """
-
-    def __init__(self, result: int | None) -> None:
-        super().__init__()
-        self.result = result
-        self.writes = 0
-
-    def seekable(self) -> bool:
-        """Accept the authority's positioning before each write."""
-        return True
-
-    def seek(self, offset: int, whence: int = 0) -> int:
-        """Report the requested position without moving anything."""
-        return offset
-
-    def writable(self) -> bool:
-        """Claim to be writable, as the staging file is."""
-        return True
-
-    def write(self, data: Any) -> int | None:
-        """Count the attempt and store nothing."""
-        self.writes += 1
-        return self.result
-
-
 def test_declarations_refuse_unknown_kinds_lengths_and_digests() -> None:
     """A declaration checks its kind, a positive integer size and a lowercase digest."""
     digest = hashlib.sha256(DATA).hexdigest()
+    # Declarations arrive as untyped request fields, so each case is built from one.
+    fields: dict[str, Any] = {"kind": "mp3", "size": len(DATA), "sha256": digest}
     with pytest.raises(ValueError, match="unsupported recording kind"):
-        RecordingDeclaration("mp3", len(DATA), digest)  # type: ignore[arg-type]
+        RecordingDeclaration(**fields)
     for size in (0, -1, True, 4.0):
+        fields = {"kind": "npy", "size": size, "sha256": digest}
         with pytest.raises(ValueError, match="positive integer"):
-            RecordingDeclaration("npy", size, digest)  # type: ignore[arg-type]
+            RecordingDeclaration(**fields)
     for bad in (digest.upper(), digest[:-1], digest + "0", "g" * 64):
         with pytest.raises(ValueError, match="lowercase hexadecimal"):
             RecordingDeclaration("npy", len(DATA), bad)
@@ -119,6 +98,79 @@ def test_a_closed_authority_refuses_new_and_existing_uploads(tmp_path: Path) -> 
         authority.append(ACTOR, upload_id, 0, DATA)
 
 
+@pytest.mark.parametrize("shutdown", [False, True], ids=["expiry", "close-during-expiry"])
+def test_expiry_preserves_an_active_reader_and_releases_its_file(
+    tmp_path: Path, shutdown: bool
+) -> None:
+    """An expired borrow survives until release and a late timer honours shutdown."""
+    entered = threading.Event()
+    resume = threading.Event()
+    timers: list[threading.Thread] = []
+    lookups: list[str] = []
+    pending = {"training"}
+    previous = threading.getprofile()
+
+    def is_pending(job_id: str) -> bool:
+        """Record whether expiry consulted the queue after shutdown."""
+        lookups.append(job_id)
+        return job_id in pending
+
+    authority = RecordingUploads(
+        tmp_path, RecordingLimits(ttl_seconds=1), is_pending_job=is_pending
+    )
+
+    def observe(
+        frame: FrameType,
+        event: Literal["call", "return", "c_call", "c_return", "c_exception"],
+        arg: object,
+    ) -> None:
+        """Pause the actual timer after cancellation has ceased to prevent dispatch."""
+        if previous is not None:
+            previous(frame, event, arg)
+        if (
+            event == "call"
+            and frame.f_code.co_name == "_timer_expire"
+            and frame.f_locals.get("self") is authority
+        ):
+            sys.setprofile(previous)
+            timers.append(threading.current_thread())
+            entered.set()
+            assert resume.wait(10.0), "Reader did not resume expiry"
+
+    threading.setprofile(observe)
+    try:
+        upload_id = _sealed(authority)
+        with authority.borrow_seed(ACTOR, upload_id, _declaration()) as seed:
+            descriptor = seed.stream.fileno()
+            assert stat.S_ISREG(os.fstat(descriptor).st_mode)
+            # Windows exposes blocking mode only for pipes.
+            if os.name == "posix":
+                assert os.get_blocking(descriptor)
+            if shutdown:
+                authority.pin(ACTOR, upload_id, "training")
+            assert entered.wait(10.0), "Upload timer did not fire"
+            if shutdown:
+                authority.close()
+            resume.set()
+            (timer,) = timers
+            timer.join(timeout=10.0)
+            assert not timer.is_alive()
+            assert lookups == []
+            with pytest.raises(KeyError, match="recording upload not found"):
+                authority.seal(ACTOR, upload_id)
+            assert seed.stream.read() == DATA
+        assert seed.stream.closed
+        if not shutdown:
+            replacement = _sealed(authority)
+            assert replacement != upload_id
+    finally:
+        threading.setprofile(previous)
+        resume.set()
+        authority.close()
+        for timer in timers:
+            timer.join(timeout=10.0)
+
+
 def test_an_upload_needs_an_actor(uploads: RecordingUploads) -> None:
     """An empty actor cannot reserve a staging file."""
     with pytest.raises(ValueError, match="recording actor is required"):
@@ -127,12 +179,12 @@ def test_an_upload_needs_an_actor(uploads: RecordingUploads) -> None:
 
 @pytest.mark.parametrize("offset", [-1, True, 1.0, "0"])
 def test_a_chunk_offset_must_be_a_nonnegative_integer(
-    uploads: RecordingUploads, offset: object
+    uploads: RecordingUploads, offset: Any
 ) -> None:
     """Negative, boolean, float and text offsets are refused before any lookup."""
     upload_id = uploads.open(ACTOR, _declaration()).upload_id
     with pytest.raises(ValueError, match="nonnegative integer"):
-        uploads.append(ACTOR, upload_id, offset, DATA[:16])  # type: ignore[arg-type]
+        uploads.append(ACTOR, upload_id, offset, DATA[:16])
     assert uploads.append(ACTOR, upload_id, 0, DATA[:16]).offset == 16
 
 
@@ -255,26 +307,6 @@ def test_unpinning_releases_only_the_hidden_upload_of_that_job(uploads: Recordin
         assert seed.stream.read() == DATA
 
 
-@pytest.mark.parametrize("result", [0, None], ids=["zero", "none"])
-def test_a_write_without_progress_ends_and_drops_the_upload(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: int | None
-) -> None:
-    """A write that stores nothing ends the attempt once; an unrestorable file is dropped."""
-    stream = _StalledStream(result)
-    monkeypatch.setattr(uploads_module, "TemporaryFile", lambda *_args, **_kwargs: stream)
-    authority = RecordingUploads(tmp_path, RecordingLimits())
-    try:
-        upload_id = authority.open(ACTOR, _declaration()).upload_id
-        with pytest.raises(OSError, match="did not progress"):
-            authority.append(ACTOR, upload_id, 0, DATA)
-        assert stream.writes == 1
-        assert stream.closed
-        with pytest.raises(KeyError, match="recording upload not found"):
-            authority.append(ACTOR, upload_id, 0, DATA)
-    finally:
-        authority.close()
-
-
 _FILE_SIZE_CHILD = """
 import hashlib, os, resource, signal, sys
 from pathlib import Path
@@ -313,6 +345,74 @@ uploads.close()
 """
 
 
+_UNRESTORABLE_CHILD = """
+import hashlib, os, resource, signal, sys
+from pathlib import Path
+from sc_neurocore.studio.platform.recording_limits import RecordingLimits
+from sc_neurocore.studio.platform.recording_upload_state import RecordingDeclaration
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
+
+signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+chunk = 32 * 1024
+data = bytes(range(256)) * (3 * chunk // 256)
+declaration = RecordingDeclaration("npy", len(data), hashlib.sha256(data).hexdigest())
+directory = Path(sys.argv[1])
+uploads = RecordingUploads(directory, RecordingLimits())
+upload_id = uploads.open("alice", declaration).upload_id
+uploads.append("alice", upload_id, 0, data[:chunk])
+staging = [
+    fd for fd in os.listdir("/proc/self/fd")
+    if os.path.exists(f"/proc/self/fd/{fd}")
+    and os.readlink(f"/proc/self/fd/{fd}").startswith(str(directory) + "/")
+]
+# Another opener of the same identity empties the staged file behind the authority.
+os.truncate(f"/proc/self/fd/{staging[0]}", 0)
+resource.setrlimit(resource.RLIMIT_FSIZE, (chunk // 2, hard))
+try:
+    uploads.append("alice", upload_id, chunk, data[chunk : 2 * chunk])
+except OSError as error:
+    print("refused", error.errno)
+resource.setrlimit(resource.RLIMIT_FSIZE, (soft, hard))
+try:
+    uploads.append("alice", upload_id, chunk, data[chunk : 2 * chunk])
+except KeyError as gone:
+    print("dropped", gone.args[0])
+print("staging", sum(
+    1 for fd in os.listdir("/proc/self/fd")
+    if os.path.exists(f"/proc/self/fd/{fd}")
+    and os.readlink(f"/proc/self/fd/{fd}").startswith(str(directory) + "/")
+))
+uploads.close()
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="RLIMIT_FSIZE semantics are Linux semantics")
+def test_an_upload_whose_file_cannot_be_restored_is_dropped(tmp_path: Path) -> None:
+    """When the acknowledged length cannot be restored, the upload and its file are released.
+
+    Another opener empties the staging file; under a lowered file-size limit the
+    next chunk's write is refused with ``EFBIG``, and restoring the acknowledged
+    length would grow the file past the limit, so ``ftruncate`` is refused too.
+    The authority then drops the upload rather than keep a file of the wrong
+    length.
+    """
+    child = subprocess.run(
+        [sys.executable, "-c", _UNRESTORABLE_CHILD, str(tmp_path)],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
+        timeout=600,
+        check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    assert child.stdout.split("\n")[:3] == [
+        "refused 27",
+        "dropped recording upload not found",
+        "staging 0",
+    ]
+
+
 @pytest.mark.skipif(
     sys.platform != "linux", reason="RLIMIT_FSIZE partial writes are Linux semantics"
 )
@@ -323,7 +423,7 @@ def test_a_file_size_refusal_restores_the_acknowledged_length(tmp_path: Path) ->
     rest is refused with ``EFBIG``, and the staging file is truncated back. Once
     the limit is lifted the same chunk is accepted and the digest still matches.
     """
-    child = subprocess.run(  # noqa: S603 - fixed argv, no shell
+    child = subprocess.run(
         [sys.executable, "-c", _FILE_SIZE_CHILD, str(tmp_path)],
         capture_output=True,
         text=True,

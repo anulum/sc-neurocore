@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5739
+expected_file_count = 5744
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -2586,6 +2586,10 @@ path = "src/sc_neurocore/studio/replay_pack.py"
 rationale = "Sealed replay contract: the re-resolvable request, the scientific identity digest, the complete expectation, and the refusals that precede execution."
 
 [[file]]
+path = "src/sc_neurocore/studio/platform/jobs_admission_recovery.py"
+rationale = "Explain reservation holds and require trustworthy evidence before returning worker capacity."
+
+[[file]]
 path = "src/sc_neurocore/studio/platform/jobs_admission.py"
 rationale = "Bounded concurrency and queue for Studio jobs; overflow is refused with a stated reason rather than accepted and lost."
 
@@ -3708,6 +3712,10 @@ rationale = "Studio job admission, ledger, process results and purge custody."
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_process_results.py"
 rationale = "Studio job admission, ledger, process results and purge custody."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_purge_paths.py"
+rationale = "Atomic staging and restoration require an available non-overwriting move."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_purge.py"
@@ -6723,6 +6731,10 @@ rationale = "Observe the purge transaction from a second connection while the jo
 [[file]]
 path = "tests/test_studio_jobs_purge_durability.py"
 rationale = "Check that a restart reconciles durable job removal with surviving files."
+
+[[file]]
+path = "tests/test_studio_jobs_purge_moves.py"
+rationale = "Verify refusal, journal custody and retry at the native rename boundary."
 
 [[file]]
 path = "tests/test_studio_jobs_purge_migration.py"
@@ -22811,6 +22823,14 @@ rationale = "Exercise the terminal transition during cancellation."
 [[file]]
 path = "tests/test_studio_jobs_orphan_lifetime.py"
 rationale = "Check process group cleanup after supervisor death."
+
+[[file]]
+path = "tests/test_studio_jobs_capacity_custody.py"
+rationale = "Verify a worker and its actual descendants stop before the slot is released."
+
+[[file]]
+path = "tests/test_studio_jobs_context.py"
+rationale = "Verify live event readback before publication and confinement of artifact writes."
 
 [[file]]
 path = "tests/test_studio_jobs_capacity_recovery.py"
