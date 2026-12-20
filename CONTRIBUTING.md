@@ -170,22 +170,27 @@ dependency, toolchain and platform cache keys. Local installer commands still
 build the engine unless `SC_NEUROCORE_CI_ENGINE_WHEEL_DIR` names the downloaded
 directory; a missing, duplicate or ABI-incompatible wheel fails admission.
 
-One shared timing snapshot drives every shard in a run. With previous JUnit
-durations, the runner assigns the longest modules to the least-loaded shard.
-New modules receive the median recorded duration and always join discovery.
-Without history, deterministic round-robin assignment still runs every module.
-The next run retains actual measured durations, including completed tests in
-failed batches. Timing data controls order and placement, never test membership.
+One planning job publishes the module assignments for every Python lane before
+the test matrix starts. Per-lane JUnit durations from successful runs on main
+put the longest modules on the least-loaded shards. New modules receive the
+median duration for live modules in their lane. Without history the plan uses
+deterministic round-robin assignment. Each runner reports the paths from its
+completed batches. The verification job discovers modules again in its own
+checkout, checks that the plan includes them all, and compares each runner's
+reported modules with its assignment. Only a successful main push run
+publishes a new timing cache.
 
 ```bash
 bash tools/run_full_cov.sh --shard=1/8 --timings=pytest-durations.json --list-files
 python tools/pytest_shards.py record --reports=test-results --output=pytest-durations.json
 ```
 
-`SCN_CI_SHARD_COUNT`, the matrix indices and displayed shard count must agree;
-the workflow contract tests enforce this. Increase capacity based on successful
-end-to-end measurements, including queueing and setup. More queued shards can
-cost more time than they save, and one indivisible long test sets a lower bound.
+The planner uses `SCN_CI_SHARD_COUNT` for both the plan and the matrix indices.
+The planner projects run times only when it has measured more than half the
+modules in a lane. Above 15 minutes it suggests a shard count for that target.
+Even with sparse data it flags the slowest measured module if that module alone
+exceeds the target. Increase capacity
+based on successful end-to-end measurements, including queueing and setup.
 
 Installed-wheel CI runs `tests/test_engine_global_pickle.py` from an external
 consumer directory. It round-trips every public native class/function global

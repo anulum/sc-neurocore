@@ -29,8 +29,8 @@
 #   bash tools/run_full_cov.sh --shard=1/8 --timings=pytest-durations.json
 #   bash tools/run_full_cov.sh --combine-from=DIR --expect-shards=2 --cov-fail-under=100
 #
-# Sharding: a shard takes every Nth module of the same sorted file list, then
-# batches its own files. Adjacent expensive modules can run on different hosts.
+# Hosted shards consume one shared plan. Local runs can discover and divide
+# the module list themselves when inspecting or running individual shards.
 # Each shard leaves its `.coverage` data for the union and writes no
 # report, because a partial union cannot pass the exact gate. The union run
 # (--combine-from) runs no tests: it requires exactly the expected number of
@@ -107,6 +107,8 @@ combine_from=""
 expect_shards=""
 list_files=false
 timings=""
+shard_plan=""
+lane=""
 for arg in "$@"; do
     case "$arg" in
         --skip-slow) skip_slow=true ;;
@@ -119,6 +121,8 @@ for arg in "$@"; do
         --expect-shards=*) expect_shards="${arg#*=}" ;;
         --list-files) list_files=true ;;
         --timings=*) timings="${arg#*=}" ;;
+        --shard-plan=*) shard_plan="${arg#*=}" ;;
+        --lane=*) lane="${arg#*=}" ;;
         *)           echo "unknown arg: $arg" >&2; exit 2 ;;
     esac
 done
@@ -145,7 +149,7 @@ fi
 
 # Union of shard coverage: no tests run here, so a missing shard cannot pass.
 if [[ -n "$combine_from" ]]; then
-    if [[ -n "$shard" ]] || ! $coverage || $list_files; then
+    if [[ -n "$shard" || -n "$shard_plan" || -n "$lane" ]] || ! $coverage || $list_files; then
         echo "--combine-from excludes --shard, --no-cov and --list-files" >&2
         exit 2
     fi
@@ -175,53 +179,65 @@ elif [[ -n "$expect_shards" ]]; then
     exit 2
 fi
 
-# Match pytest's default Python module patterns across the complete tests tree.
-# NUL delimiters preserve any future whitespace-bearing path without shell splitting.
-mapfile -d '' -t discovered < <(
-    find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print0 | sort -z
-)
-
-test_files=()
-for path in "${discovered[@]}"; do
-    # External formal proofs are independent of the Python interpreter. Run
-    # them once among the coverage shards, not in every compatibility leg,
-    # where concurrent solver copies only duplicate the same evidence.
-    if ! $coverage && [[ "$path" == "tests/test_catalogue_formal_smoke.py" ]]; then
-        echo "[primary-only] $path" >&2
-        continue
+if [[ -n "$shard_plan" || -n "$lane" ]]; then
+    if [[ -z "$shard_plan" || -z "$lane" || -z "$shard" || -n "$timings" ]] || $skip_slow; then
+        echo "A shard plan needs --lane and --shard and excludes --timings and --skip-slow" >&2
+        exit 2
     fi
-    if $skip_slow; then
-        skip=false
-        for prefix in "${SKIP_SLOW[@]}"; do
-            [[ "$path" == "$prefix/"* ]] && skip=true && break
-        done
-        $skip && { echo "[skip-slow] $path" >&2; continue; }
-    fi
-    test_files+=("$path")
-done
-
-if ((${#test_files[@]} == 0)); then
-    echo "no pytest modules discovered" >&2
-    exit 2
-fi
-
-if ((shard_count > ${#test_files[@]})); then
-    echo "shard count $shard_count exceeds module count ${#test_files[@]}" >&2
-    exit 2
-fi
-selected=()
-if [[ -n "$timings" ]]; then
     selection=$(mktemp)
     trap 'rm -f "$selection"' EXIT
-    printf '%s\0' "${test_files[@]}" | python tools/pytest_shards.py select \
-        --shard="$shard_index/$shard_count" --timings="$timings" > "$selection"
-    mapfile -d '' -t selected < "$selection"
+    python -m tools.pytest_shard_plan select --plan="$shard_plan" --lane="$lane" \
+        --shard="$shard" > "$selection"
+    mapfile -d '' -t test_files < "$selection"
 else
-    for ((index = shard_index - 1; index < ${#test_files[@]}; index += shard_count)); do
-        selected+=("${test_files[index]}")
+    # Match pytest's default Python module patterns across the complete tests tree.
+    # NUL delimiters preserve any future whitespace-bearing path without shell splitting.
+    mapfile -d '' -t discovered < <(
+        find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) -print0 | sort -z
+    )
+
+    test_files=()
+    for path in "${discovered[@]}"; do
+        # External formal proofs are independent of the Python interpreter. Run
+        # them once among the coverage shards, not in every compatibility leg,
+        # where concurrent solver copies only duplicate the same evidence.
+        if ! $coverage && [[ "$path" == "tests/test_catalogue_formal_smoke.py" ]]; then
+            echo "[primary-only] $path" >&2
+            continue
+        fi
+        if $skip_slow; then
+            skip=false
+            for prefix in "${SKIP_SLOW[@]}"; do
+                [[ "$path" == "$prefix/"* ]] && skip=true && break
+            done
+            $skip && { echo "[skip-slow] $path" >&2; continue; }
+        fi
+        test_files+=("$path")
     done
+
+    if ((${#test_files[@]} == 0)); then
+        echo "no pytest modules discovered" >&2
+        exit 2
+    fi
+
+    if ((shard_count > ${#test_files[@]})); then
+        echo "shard count $shard_count exceeds module count ${#test_files[@]}" >&2
+        exit 2
+    fi
+    selected=()
+    if [[ -n "$timings" ]]; then
+        selection=$(mktemp)
+        trap 'rm -f "$selection"' EXIT
+        printf '%s\0' "${test_files[@]}" | python tools/pytest_shards.py select \
+            --shard="$shard_index/$shard_count" --timings="$timings" > "$selection"
+        mapfile -d '' -t selected < "$selection"
+    else
+        for ((index = shard_index - 1; index < ${#test_files[@]}; index += shard_count)); do
+            selected+=("${test_files[index]}")
+        done
+    fi
+    test_files=("${selected[@]}")
 fi
-test_files=("${selected[@]}")
 if $list_files; then
     printf '%s\0' "${test_files[@]}"
     exit 0
@@ -230,6 +246,9 @@ if $coverage; then
     rm -f "$COV_DATA" "$COV_DATA".*
 fi
 mkdir -p "$JUNIT_DIR"
+if [[ -n "$shard_plan" ]]; then
+    : > "$JUNIT_DIR/shard-executed.nul"
+fi
 
 ran=0
 total=${#test_files[@]}
@@ -254,6 +273,9 @@ for ((offset = 0; offset < total; offset += batch_size)); do
     fi
 
     if python "${pytest_args[@]}"; then
+        if [[ -n "$shard_plan" ]]; then
+            printf '%s\0' "${batch[@]}" >> "$JUNIT_DIR/shard-executed.nul"
+        fi
         ran=$((ran + ${#batch[@]}))
     else
         echo "batch $batch_number failed" >&2

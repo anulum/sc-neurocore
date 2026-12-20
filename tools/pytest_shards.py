@@ -20,9 +20,6 @@ import statistics
 import sys
 from typing import cast
 
-# JUnit reports arrive as downloaded CI artifacts; entity declarations are refused, not expanded.
-from defusedxml import ElementTree as ET
-
 
 def read_timings(path: Path | None) -> dict[str, float]:
     """Read optional scheduling hints; refuse malformed or nonfinite measurements.
@@ -40,21 +37,24 @@ def read_timings(path: Path | None) -> dict[str, float]:
     if path is None or not path.exists():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("schema") != 1:
+    if not isinstance(data, dict) or type(data.get("schema")) is not int or data["schema"] != 1:
         raise ValueError("Unsupported pytest timing manifest")
     durations = data.get("durations")
     if not isinstance(durations, dict):
         raise ValueError("Timing durations must be an object")
     result: dict[str, float] = {}
     for name, seconds in cast(dict[str, object], durations).items():
-        if (
-            not isinstance(seconds, (int, float))
-            or isinstance(seconds, bool)
-            or not math.isfinite(seconds)
-            or seconds <= 0
-        ):
+        if not isinstance(seconds, (int, float)) or isinstance(seconds, bool):
             raise ValueError("Timing entries require module names and positive finite seconds")
-        result[name] = float(seconds)
+        try:
+            duration = float(seconds)
+        except OverflowError as error:
+            raise ValueError(
+                "Timing entries require module names and positive finite seconds"
+            ) from error
+        if not math.isfinite(duration) or duration <= 0:
+            raise ValueError("Timing entries require module names and positive finite seconds")
+        result[name] = duration
     return result
 
 
@@ -90,18 +90,25 @@ def partition(files: list[str], count: int, timings: dict[str, float]) -> list[l
     return [sorted(shard) for shard in shards]
 
 
-def record_timings(reports: Path, previous: Path | None, output: Path) -> None:
+def record_timings(
+    reports: Path, previous: Path | None, output: Path, *, artifact_prefix: str | None = None
+) -> None:
     """Aggregate actual pytest JUnit case durations by live repository module.
 
     Parameters
     ----------
     reports : Path
-        Directory containing downloaded batch XML reports from coverage shards.
+        Directory containing downloaded batch XML reports from test shards.
     previous : Path or None
         Previous manifest; unexecuted live modules retain their last measurement.
     output : Path
         Destination for the next run's scheduling hints.
+    artifact_prefix : str or None
+        With a prefix, read only top-level artifact directories for that lane.
     """
+    # This parser refuses expansion of entity declarations in downloaded JUnit artifacts.
+    from defusedxml import ElementTree as ET
+
     modules = {
         str(path.with_suffix("")).replace("/", "."): path.as_posix()
         for path in Path("tests").rglob("*.py")
@@ -110,8 +117,19 @@ def record_timings(reports: Path, previous: Path | None, output: Path) -> None:
     live = set(modules.values())
     durations = {name: value for name, value in read_timings(previous).items() if name in live}
     measured: dict[str, float] = {}
-    for report in sorted(reports.rglob("test-results-batch-*.xml")):
-        for case in ET.parse(report).iter("testcase"):
+    roots = [reports]
+    if artifact_prefix is not None:
+        roots = [
+            path
+            for path in reports.iterdir()
+            if path.is_dir() and path.name.startswith(artifact_prefix)
+        ]
+    for report in sorted(path for root in roots for path in root.rglob("test-results-batch-*.xml")):
+        try:
+            report_xml = ET.parse(report)
+        except ET.ParseError as error:
+            raise ValueError(f"Invalid JUnit report {report.name}: {error}") from error
+        for case in report_xml.iter("testcase"):
             name = case.get("classname", "")
             while name and name not in modules:
                 name = name.rpartition(".")[0]
@@ -149,12 +167,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     select.add_argument("--timings", type=Path)
     record = commands.add_parser("record")
     record.add_argument("--reports", type=Path, required=True)
+    record.add_argument("--artifact-prefix")
     record.add_argument("--previous", type=Path)
     record.add_argument("--output", type=Path, required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
-            record_timings(args.reports, args.previous, args.output)
+            record_timings(
+                args.reports, args.previous, args.output, artifact_prefix=args.artifact_prefix
+            )
         else:
             index, count = (int(value) for value in args.shard.split("/"))
             if not 1 <= index <= count:
@@ -166,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             files = data[:-1].decode().split("\0")
             selected = partition(files, count, timings)[index - 1]
             sys.stdout.buffer.write(b"\0".join(name.encode() for name in selected) + b"\0")
-    except (OSError, ValueError, ET.ParseError) as exc:
+    except (OSError, ValueError) as exc:
         print(str(exc), file=sys.stderr)
         return 2
     return 0

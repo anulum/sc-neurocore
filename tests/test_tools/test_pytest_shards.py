@@ -45,11 +45,13 @@ def test_invalid_partition_refuses_missing_or_duplicate_members(
     [
         "[]",
         '{"schema":2}',
+        '{"schema":true,"durations":{}}',
         '{"schema":1,"durations":[]}',
         '{"schema":1,"durations":{"x":true}}',
         '{"schema":1,"durations":{"x":null}}',
         '{"schema":1,"durations":{"x":NaN}}',
         '{"schema":1,"durations":{"x":0}}',
+        json.dumps({"schema": 1, "durations": {"x": 1 << 4096}}),
     ],
 )
 def test_invalid_history_is_refused(tmp_path: Path, payload: str) -> None:
@@ -182,3 +184,35 @@ def test_record_cli_refuses_invalid_reports_without_replacing_history(
     output.write_text("preserve")
     assert main(["record", f"--reports={tmp_path}", f"--output={output}"]) == 2
     assert output.read_text() == "preserve"
+
+
+def test_record_process_keeps_only_its_lane_measurements(tmp_path: Path) -> None:
+    """Different Python lanes may report the same module with independent timings."""
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_operation.py").touch()
+    reports = tmp_path / "reports"
+    for lane, seconds in (("3.11", 2.0), ("3.12", 11.0)):
+        lane_root = reports / f"test-results-py{lane}-shard1"
+        lane_root.mkdir(parents=True)
+        (lane_root / "test-results-batch-001.xml").write_text(
+            f'<testsuite><testcase classname="tests.test_operation" time="{seconds}"/></testsuite>'
+        )
+    output = tmp_path / "history.json"
+    root = Path(__file__).resolve().parents[2]
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(root / "tools/pytest_shards.py"),
+            "record",
+            f"--reports={reports}",
+            "--artifact-prefix=test-results-py3.11-shard",
+            f"--output={output}",
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    assert read_timings(output) == {"tests/test_operation.py": 2.0}

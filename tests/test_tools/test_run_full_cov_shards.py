@@ -30,6 +30,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
+from tools.ci_workflow_inventory import ci_job
 
 _ROOT = Path(__file__).resolve().parents[2]
 _RUNNER = _ROOT / "tools" / "run_full_cov.sh"
@@ -75,6 +76,9 @@ def project(tmp_path: Path) -> Path:
     (tmp_path / "tools").mkdir()
     shutil.copy2(_RUNNER, tmp_path / "tools" / "run_full_cov.sh")
     shutil.copy2(_ROOT / "tools" / "pytest_shards.py", tmp_path / "tools" / "pytest_shards.py")
+    shutil.copy2(
+        _ROOT / "tools" / "pytest_shard_plan.py", tmp_path / "tools" / "pytest_shard_plan.py"
+    )
     (tmp_path / "pyproject.toml").write_text(_PYPROJECT, encoding="utf-8")
     package = tmp_path / "src" / "sc_neurocore"
     package.mkdir(parents=True)
@@ -476,3 +480,95 @@ def test_the_union_report_leaves_out_a_pinned_file_measured_where_its_rule_did_n
         assert result.returncode != 0
         assert re.search(r"^src/sc_neurocore/legacy\.py\s+2\s+1\s", result.stdout, re.MULTILINE)
         assert "less than fail-under=100" in output
+
+
+def test_shared_plan_runs_real_batches_and_records_exact_modules(project: Path) -> None:
+    """Real pytest batches obey the shared plan and let the recorder verify completion."""
+    artifact = project / "pytest-plan"
+    artifact.mkdir()
+    discovery = artifact / "coverage-modules.nul"
+    discovery.write_bytes(_run(project, "--list-files").stdout.encode())
+    (artifact / "compatibility-modules.nul").write_bytes(discovery.read_bytes())
+    plan = artifact / "plan.json"
+    history = project / "history"
+    history.mkdir()
+
+    def planner(*args: str) -> subprocess.CompletedProcess[str]:
+        """Run the actual planner CLI in the small real-test checkout."""
+        return subprocess.run(
+            [sys.executable, "-m", "tools.pytest_shard_plan", *args],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+
+    options = (
+        f"--coverage-discovery={discovery}",
+        f"--compatibility-discovery={discovery}",
+        "--lanes=3.14",
+        "--coverage-lane=3.14",
+        "--shard-count=2",
+        f"--history={history}",
+        "--target-seconds=900",
+    )
+    planned = planner("create", *options, f"--output={plan}")
+    assert planned.returncode == 0, planned.stderr
+    assert "cold start" in planned.stdout
+    reports = project / "pytest-reports"
+    reports.mkdir()
+    for index in (1, 2):
+        result = _run(
+            project, f"--shard={index}/2", "--lane=3.14", f"--shard-plan={plan}", "--no-cov"
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+        (project / "test-results").rename(reports / f"test-results-py3.14-shard{index}")
+    verify_script = next(
+        step["run"]
+        for step in ci_job("test-timings")["steps"]
+        if "tools.pytest_shard_plan verify" in step.get("run", "")
+    )
+
+    def verify_checkout() -> subprocess.CompletedProcess[str]:
+        """Execute the hosted verification step against the downloaded plan and real reports."""
+        return subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", verify_script],
+            cwd=project,
+            env={
+                **os.environ,
+                "RUNNER_TEMP": str(project),
+                "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"],
+            },
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+
+    checked = verify_checkout()
+    assert checked.returncode == 0, checked.stderr
+    recorded = subprocess.run(
+        [
+            sys.executable,
+            "tools/pytest_shards.py",
+            "record",
+            f"--reports={reports}",
+            "--artifact-prefix=test-results-py3.14-shard",
+            f"--output={history / '3.14.json'}",
+        ],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert recorded.returncode == 0, recorded.stderr
+    assert len(json.loads((history / "3.14.json").read_text())["durations"]) == len(_TESTS)
+    warm = planner("create", *options, f"--output={project / 'warm-plan.json'}")
+    assert warm.returncode == 0, warm.stderr
+    assert "longest projected shard" in warm.stdout
+    (project / "tests" / "test_omitted.py").write_text(_TESTS["test_gamma.py"], encoding="utf-8")
+    rejected = verify_checkout()
+    assert rejected.returncode != 0, "verification accepted an unplanned test in the checkout"
+    assert "Plan does not match discovery for Python 3.14" in rejected.stderr

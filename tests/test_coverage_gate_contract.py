@@ -202,7 +202,8 @@ def test_hosted_full_suite_uses_memory_reclaiming_batches() -> None:
 
     assert step.count("bash tools/run_full_cov.sh --batch-size=384") == 2
     assert step.count('--shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT"') == 2
-    assert step.count('--timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"') == 2
+    assert step.count('--shard-plan="$RUNNER_TEMP/pytest-plan/plan.json"') == 2
+    assert step.count('--lane="${{ matrix.python-minor }}"') == 2
     assert "--batch-size=384 --no-cov" in step
     assert "--cov-fail-under" not in step
     assert "pytest -n auto" not in step
@@ -221,9 +222,10 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     matrix = test["strategy"]["matrix"]
     include = matrix["include"]
     assert matrix["python-minor"] == ["3.14"]
-    assert matrix["shard-index"] == list(range(1, 9))
-    count = len(matrix["shard-index"])
-    assert int(ci_job_workflow_env("test")["SCN_CI_SHARD_COUNT"]) == count
+    assert (
+        matrix["shard-index"] == "${{ fromJSON(needs.test-timing-baseline.outputs.shard-indices) }}"
+    )
+    assert int(ci_job_workflow_env("test")["SCN_CI_SHARD_COUNT"]) == 8
     coverage = [leg for leg in include if leg.get("coverage") is True]
     assert coverage == [{"python-minor": "3.14", "python-version": "3.14.11", "coverage": True}]
     assert "matrix.shard-index" in test["name"]
@@ -239,7 +241,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     union = ci_job("coverage-union")
     assert union["name"] == "test (3.14)"
     assert union["if"] == "${{ !cancelled() }}"
-    assert "test" in union["needs"]
+    assert {"test", "test-timings"} <= set(union["needs"])
     retrieve = next(
         step for step in union["steps"] if step.get("name") == "Retrieve every coverage shard"
     )
@@ -254,21 +256,23 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     readiness = union["steps"][1]
     assert readiness["env"] == {
         "TEST_RESULT": "${{ needs.test.result }}",
+        "SHARD_PLAN_RESULT": "${{ needs.test-timings.result }}",
         "WINDOWS_RESULT": "${{ needs.shd-non-linux-refusal.result }}",
         "RECORDER_RESULT": "${{ needs.recorder-coverage.result }}",
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
     assert readiness["run"] == (
-        'test "$TEST_RESULT" = success && test "$WINDOWS_RESULT" = success '
+        'test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success '
+        '&& test "$WINDOWS_RESULT" = success '
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
     assert "compatibility-union" not in ci_jobs()
 
 
-def test_hosted_shards_share_current_abi_wheels_and_one_timing_snapshot() -> None:
-    """Every shard consumes its ABI's current artifact and the same run's scheduling hints."""
+def test_hosted_shards_share_current_abi_wheels_and_one_execution_plan() -> None:
+    """Every shard consumes its ABI's current artifact and the same run's module plan."""
     jobs = {name: job.body for name, job in ci_jobs().items()}
     test = jobs["test"]
     builders = jobs["test-engine-wheels"]
@@ -301,12 +305,12 @@ def test_hosted_shards_share_current_abi_wheels_and_one_timing_snapshot() -> Non
     timing_consumer = next(
         step
         for step in test["steps"]
-        if step.get("name") == "Retrieve this run's shared timing baseline"
+        if step.get("name") == "Retrieve this run's pytest shard plan"
     )
     assert (
         timing_consumer["with"]["name"] == jobs["test-timing-baseline"]["steps"][-1]["with"]["name"]
     )
-    assert jobs["test-timings"]["if"] == "${{ !cancelled() }}"
+    assert jobs["test-timings"]["if"] == "${{ !cancelled() && needs.test.result == 'success' }}"
     assert jobs["test-timings"]["needs"] == ["test"]
     timing_steps = jobs["test-timings"]["steps"]
     install = next(
@@ -320,6 +324,48 @@ def test_hosted_shards_share_current_abi_wheels_and_one_timing_snapshot() -> Non
         if "tools/pytest_shards.py record" in step.get("run", "")
     )
     assert install < record, "the report parser needs the hash-locked defusedxml first"
+    verify = next(
+        index
+        for index, step in enumerate(timing_steps)
+        if "tools.pytest_shard_plan verify" in step.get("run", "")
+    )
+    assert install < verify < record
+    planner = next(
+        step["run"] for step in jobs["test-timing-baseline"]["steps"] if step.get("id") == "plan"
+    )
+    assert "--lanes=3.14 --coverage-lane=3.14 " in planner
+    assert '--shard-count="$SCN_CI_SHARD_COUNT"' in planner
+    assert "--coverage-lane=3.14" in timing_steps[verify]["run"]
+    assert '--artifact-prefix="test-results-py3.14-shard"' in timing_steps[record]["run"]
+    assert '--output="$directory/3.14.json"' in timing_steps[record]["run"]
+    commands = timing_steps[verify]["run"]
+    assert '--coverage-discovery="$RUNNER_TEMP/coverage-modules.nul"' in commands
+    assert '--compatibility-discovery="$RUNNER_TEMP/compatibility-modules.nul"' in commands
+    assert timing_steps[-1]["with"]["name"] == "pytest-verified-timing-history"
+    assert "github.event_name == 'push'" in timing_steps[-1]["if"]
+
+
+def test_test_timing_cache_is_written_after_every_successful_main_ci_gate() -> None:
+    """The last main-push job advances the cache only after every earlier CI job passes."""
+    jobs = {name: job.body for name, job in ci_jobs().items()}
+    publisher = jobs["publish-test-timings"]
+    assert set(publisher["needs"]) == set(jobs) - {"publish-test-timings"}
+    assert (
+        publisher["if"]
+        == "${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}"
+    )
+    harden, retrieve, save = publisher["steps"]
+    assert harden["uses"].startswith("step-security/harden-runner@")
+    assert retrieve["with"]["name"] == jobs["test-timings"]["steps"][-1]["with"]["name"]
+    restore = next(
+        step
+        for step in jobs["test-timing-baseline"]["steps"]
+        if step.get("uses", "").startswith("actions/cache/restore@")
+    )
+    assert save["uses"].startswith("actions/cache/save@")
+    assert retrieve["with"]["path"] == save["with"]["path"] == restore["with"]["path"]
+    assert save["with"]["key"] == restore["with"]["key"]
+    assert save["with"]["key"].startswith(restore["with"]["restore-keys"])
 
 
 def test_batched_runner_collects_every_pytest_module_and_unions_coverage() -> None:
@@ -939,7 +985,8 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
 
 
 @pytest.mark.parametrize(
-    "variable", ["RECORDER_RESULT", "GPU_REFUSAL_RESULT", "FRONTEND_COVERAGE_RESULT"]
+    "variable",
+    ["RECORDER_RESULT", "GPU_REFUSAL_RESULT", "FRONTEND_COVERAGE_RESULT", "SHARD_PLAN_RESULT"],
 )
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", None])
 def test_evidence_result_controls_the_actual_primary_union_shell(
@@ -961,6 +1008,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
     environment = dict(os.environ)
     environment.update(
         TEST_RESULT="success",
+        SHARD_PLAN_RESULT="success",
         WINDOWS_RESULT="success",
         RECORDER_RESULT="success",
         GPU_REFUSAL_RESULT="success",

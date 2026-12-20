@@ -313,6 +313,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Python CI now shares one duration-balanced shard plan per run and verifies
+  every shard against independent test discovery and its execution records.
+  Only successful main runs publish new timing history.
+
 - Python and Rust spike-event readers reject a nonzero final range-code
   residual in any group, including empty windows. Existing packet writers
   and valid recordings are unchanged.

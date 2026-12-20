@@ -581,31 +581,44 @@ jobs:
   test-timing-baseline:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      shard-indices: ${{ steps.plan.outputs.shard-indices }}
+      shard-count: ${{ steps.plan.outputs.shard-count }}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ runner.temp }}/pytest-timings/pytest-durations.json
-          key: ${{ github.repository }}-pytest-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ${{ github.repository }}-pytest-timings-v1-
-      - name: Initialize a cold timing baseline
+          path: ${{ runner.temp }}/pytest-plan/history
+          key: ${{ github.repository }}-pytest-timings-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ github.repository }}-pytest-timings-v2-
+      - name: Plan every test lane from complete module discovery
+        id: plan
         shell: bash
         run: |
-          python3 - "$RUNNER_TEMP/pytest-timings/pytest-durations.json" <<'PY'
-          from pathlib import Path
-          import sys
-          path = Path(sys.argv[1])
-          path.parent.mkdir(parents=True, exist_ok=True)
-          if not path.exists():
-              path.write_text('{"schema":1,"durations":{}}\n')
-          PY
+          directory="$RUNNER_TEMP/pytest-plan"
+          mkdir -p "$directory/history"
+          bash tools/run_full_cov.sh --list-files > "$directory/coverage-modules.nul"
+          bash tools/run_full_cov.sh --no-cov --list-files > "$directory/compatibility-modules.nul"
+          python -m tools.pytest_shard_plan create \
+            --coverage-discovery="$directory/coverage-modules.nul" \
+            --compatibility-discovery="$directory/compatibility-modules.nul" \
+            --lanes=3.14 --coverage-lane=3.14 \
+            --shard-count="$SCN_CI_SHARD_COUNT" --history="$directory/history" \
+            --target-seconds=900 --output="$directory/plan.json"
+          python -c 'import json, sys; print("shard-indices=" + json.dumps(list(range(1, int(sys.argv[1]) + 1))))' \
+            "$SCN_CI_SHARD_COUNT" >> "$GITHUB_OUTPUT"
+          printf 'shard-count=%s\n' "$SCN_CI_SHARD_COUNT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: pytest-timing-baseline
-          path: ${{ runner.temp }}/pytest-timings/pytest-durations.json
+          name: pytest-shard-plan
+          path: ${{ runner.temp }}/pytest-plan
           if-no-files-found: error
           retention-days: 7
 
@@ -780,7 +793,7 @@ jobs:
   test:
     # Coverage shards are not required checks themselves; the union job
     # `coverage-union` carries the required `test (3.14)` name and the gate.
-    name: test (${{ matrix.python-minor }}${{ matrix.coverage && ' coverage' || '' }} shard ${{ matrix.shard-index }}/8)
+    name: test (${{ matrix.python-minor }}${{ matrix.coverage && ' coverage' || '' }} shard ${{ matrix.shard-index }}/${{ needs.test-timing-baseline.outputs.shard-count }})
     runs-on: ubuntu-24.04
     needs: [shd-non-linux-refusal, test-engine-wheels, test-timing-baseline, hdl-toolchain]
     # Partition files before batching: neighboring compiler/backend modules no
@@ -790,8 +803,8 @@ jobs:
       fail-fast: false
       matrix:
         python-minor: ["3.14"]
-        shard-index: [1, 2, 3, 4, 5, 6, 7, 8]
-        # The exact interpreter patch pin shrinks the setup-python mutable-manifest
+        shard-index: ${{ fromJSON(needs.test-timing-baseline.outputs.shard-indices) }}
+        # Exact interpreter patch pins shrink the setup-python mutable-manifest
         # surface (actions/python-versions is fetched at runtime with no
         # per-artifact digest — accepted + tracked residual, see
         # docs/internal/ci_supply_chain_residuals.md). `python-minor` keeps the
@@ -1027,11 +1040,11 @@ jobs:
           name: test-engine-wheel-py${{ matrix.python-version }}
           path: ${{ runner.temp }}/engine-wheel
 
-      - name: Retrieve this run's shared timing baseline
+      - name: Retrieve this run's pytest shard plan
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: pytest-timing-baseline
-          path: ${{ runner.temp }}/pytest-timings
+          name: pytest-shard-plan
+          path: ${{ runner.temp }}/pytest-plan
 
       - name: Install package
         env:
@@ -1605,12 +1618,12 @@ jobs:
             fi
             # One shard of the instrumented suite; `coverage-union` gates the union.
             bash tools/run_full_cov.sh --batch-size=384 --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
-              --timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"
+              --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"
           else
             # Full behavioral compatibility matrix, without repeating
             # coverage instrumentation on every Python interpreter.
             bash tools/run_full_cov.sh --batch-size=384 --no-cov --shard="${{ matrix.shard-index }}/$SCN_CI_SHARD_COUNT" \
-              --timings="$RUNNER_TEMP/pytest-timings/pytest-durations.json"
+              --shard-plan="$RUNNER_TEMP/pytest-plan/plan.json" --lane="${{ matrix.python-minor }}"
           fi
 
       - name: Studio population graph exact coverage
@@ -3039,7 +3052,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: test-results-py${{ matrix.python-minor }}${{ matrix.shard-index && format('-shard{0}', matrix.shard-index) || '' }}
-          path: test-results/test-results-batch-*.xml
+          path: |
+            test-results/test-results-batch-*.xml
+            test-results/shard-executed.nul
 
       # Run the native gate before the unchanged final shard Stage/Preserve pair.
       # A native failure preserves its own always() evidence, fails shard 8,
@@ -3184,7 +3199,7 @@ jobs:
   test-timings:
     runs-on: ubuntu-24.04
     needs: [test]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     timeout-minutes: 10
     steps:
       - name: Harden the runner (audit egress)
@@ -3194,8 +3209,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: pytest-timing-baseline
-          path: ${{ runner.temp }}/pytest-timings
+          name: pytest-shard-plan
+          path: ${{ runner.temp }}/pytest-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: test-results-py3.14-shard*
@@ -3205,16 +3220,33 @@ jobs:
           python-version: "3.14.11"
       - name: Install the hash-locked runtime requirements, including defusedxml
         run: python -m pip install --require-hashes -r requirements/runtime.txt
-      - name: Retain actual module durations, including observed failed batches
+      - name: Verify that every runner executed its planned modules
         shell: bash
         run: |
+          bash tools/run_full_cov.sh --list-files > "$RUNNER_TEMP/coverage-modules.nul"
+          bash tools/run_full_cov.sh --no-cov --list-files > "$RUNNER_TEMP/compatibility-modules.nul"
+          python -m tools.pytest_shard_plan verify \
+            --plan="$RUNNER_TEMP/pytest-plan/plan.json" --reports="$RUNNER_TEMP/pytest-reports" \
+            --coverage-discovery="$RUNNER_TEMP/coverage-modules.nul" \
+            --compatibility-discovery="$RUNNER_TEMP/compatibility-modules.nul" \
+            --coverage-lane=3.14
+      - name: Record measured durations for each Python lane
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          directory="$RUNNER_TEMP/pytest-next-timings"
+          mkdir -p "$directory"
           python tools/pytest_shards.py record --reports="$RUNNER_TEMP/pytest-reports" \
-            --previous="$RUNNER_TEMP/pytest-timings/pytest-durations.json" \
-            --output="$RUNNER_TEMP/pytest-timings/pytest-durations.json"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+            --artifact-prefix="test-results-py3.14-shard" \
+            --previous="$RUNNER_TEMP/pytest-plan/history/3.14.json" --output="$directory/3.14.json"
+      - name: Retain verified main timing records for the final CI job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          path: ${{ runner.temp }}/pytest-timings/pytest-durations.json
-          key: ${{ github.repository }}-pytest-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          name: pytest-verified-timing-history
+          path: ${{ runner.temp }}/pytest-next-timings
+          if-no-files-found: error
+          retention-days: 7
 
   recorder-coverage:
     needs: [test, shd-non-linux-refusal]
@@ -3337,7 +3369,7 @@ jobs:
     # Windows refusal leg.
     name: test (3.14)
     runs-on: ubuntu-24.04
-    needs: [test, shd-non-linux-refusal, native-go-windows-refusal, recorder-coverage, gpu-software-adapter-refusal, frontend-coverage-ratchet]
+    needs: [test, test-timings, shd-non-linux-refusal, native-go-windows-refusal, recorder-coverage, gpu-software-adapter-refusal, frontend-coverage-ratchet]
     # A skipped job would report success to branch protection, so this job
     # runs after failed legs too and requires every test shard to pass.
     if: ${{ !cancelled() }}
@@ -3350,13 +3382,15 @@ jobs:
       - name: Require successful test shards, native refusal and frontend coverage
         env:
           TEST_RESULT: ${{ needs.test.result }}
+          SHARD_PLAN_RESULT: ${{ needs.test-timings.result }}
           WINDOWS_RESULT: ${{ needs.shd-non-linux-refusal.result }}
           RECORDER_RESULT: ${{ needs.recorder-coverage.result }}
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
         run: >-
-          test "$TEST_RESULT" = success && test "$WINDOWS_RESULT" = success
+          test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success
+          && test "$WINDOWS_RESULT" = success
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
 
@@ -4049,3 +4083,54 @@ jobs:
         run: |
           pip install dist/*.whl
           python -c "import sc_neurocore, sc_neurocore_engine; assert sc_neurocore.__version__ == sc_neurocore_engine.__version__; print(sc_neurocore.__version__)"
+
+  publish-test-timings:
+    # Wait for all CI results before advancing the cached baseline for main.
+    # The workflow contract includes every job, including independent jobs.
+    needs:
+      - lint
+      - rust-documentation
+      - engine-semver
+      - python-api
+      - frontend
+      - shd-non-linux-refusal
+      - test-timing-baseline
+      - hdl-toolchain
+      - test-engine-wheels
+      - gpu-software-adapter-refusal
+      - test
+      - frontend-coverage-ratchet
+      - test-timings
+      - recorder-coverage
+      - native-go-windows-refusal
+      - coverage-union
+      - test-training
+      - test-optics-extra
+      - test-optional-extras
+      - test-nir-interoperability
+      - test-hdc-reference
+      - spdx-guard
+      - studio-desktop-runtime
+      - storage-identity-acceptance
+      - doctests
+      - lean-proofs
+      - dependency-declarations
+      - build
+    if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Retrieve the verified timing history
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pytest-verified-timing-history
+          path: ${{ runner.temp }}/pytest-plan/history
+      - name: Cache only successful main timing history
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/pytest-plan/history
+          key: ${{ github.repository }}-pytest-timings-v2-${{ github.run_id }}-${{ github.run_attempt }}
