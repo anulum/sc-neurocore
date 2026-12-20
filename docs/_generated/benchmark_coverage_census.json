@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 41,
-    "outdated": 134,
+    "current": 45,
+    "outdated": 130,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2643,14 +2643,7 @@
       "name": "codec_file_workflows_windows.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "requirements/hub.txt",
-        "requirements/runtime.txt"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "delta_codec_backends.json"
     },
     {
@@ -2762,13 +2755,7 @@
       "name": "installed_codec_windows.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "isi_codec_backends.json"
     },
     {
@@ -3824,25 +3811,11 @@
       "name": "mnist_conv_accuracy_reproducibility.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "requirements/hub.txt",
-        "requirements/runtime.txt"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "predictive_codec_backends.json"
     },
     {
-      "changed": [
-        "Cargo.lock",
-        "bridge/pyproject.toml",
-        "engine/Cargo.toml",
-        "requirements/hub.txt",
-        "requirements/runtime.txt"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "raster_stream_backends.json"
     },
     {

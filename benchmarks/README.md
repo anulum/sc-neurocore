@@ -384,6 +384,13 @@ processes per backend and input. The result includes packet sizes, raw
 samples and first-call RSS.
 [Hardware and paired results](../docs/benchmarks/BENCHMARKS.md#address-event-packets-and-localhost-udp).
 
+The Linux raster, delta, ISI and predictive reports below use installed
+wheels on a shared HP ProLiant ML350p Gen8. The examples reproduce
+individual cases. The recorded workers ran concurrently, one per physical
+core with both backends pinned to the same logical CPU. Each report lists
+the actual affinity, competing activity and timing samples for its cases.
+For a latency baseline, repeat on reserved cores and record the new load.
+
 Install the Python and Rust wheels to measure complete SSCF packets and
 bounded pull streams. Pin both paths to one logical CPU and monitor
 activity on its SMT sibling. The sample rate labels acquisition time.
@@ -426,11 +433,11 @@ cpu=4
 for group in 1 8 256; do
     for precision in 1 5; do
         taskset -c "$cpu" python benchmarks/bench_delta_codec.py compare \
-            --group-size "$group" --precision "$precision" --host-profile isolated \
+            --group-size "$group" --precision "$precision" --host-profile shared \
             --warmups 2 --repetitions 9 --cold-repetitions 5 \
             --output "delta-synthetic-$group-$precision.json"
         taskset -c "$cpu" python benchmarks/bench_delta_codec.py compare \
-            --group-size "$group" --precision "$precision" --host-profile isolated \
+            --group-size "$group" --precision "$precision" --host-profile shared \
             --warmups 2 --repetitions 9 --cold-repetitions 5 \
             --shd shd_test.h5 --recording 0 \
             --output "delta-shd-$group-$precision.json"
@@ -444,7 +451,7 @@ without isolation. Recorded input uses the SHD test corpus and requires
 `h5py`. Cold calls include input load and setup, process wall time and
 Linux executed-interpreter peak RSS. Quantised results include occupancy
 deviations relative to direct binning.
-[MSI results and hardware profile](../docs/benchmarks/BENCHMARKS.md#inter-channel-delta-codec-in-python-and-rust).
+[ML350 results and hardware profile](../docs/benchmarks/BENCHMARKS.md#inter-channel-delta-codec-in-python-and-rust).
 
 Run the ISI comparison with the normal Python and Rust wheels installed.
 The harness validates matching packets and cross-decoding before and after
@@ -515,11 +522,11 @@ export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 export NUMEXPR_NUM_THREADS=1 RAYON_NUM_THREADS=1
 export BLIS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
 taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
-  --predictor context --precision 1 --host-profile isolated \
+  --predictor context --precision 1 --host-profile shared \
   --warmups 1 --repetitions 5 --cold-repetitions 5 \
   --output predictive-context-synthetic.json
 taskset -c "$cpu" python benchmarks/bench_predictive_codec.py compare \
-  --predictor world_model --precision 2 --host-profile isolated \
+  --predictor world_model --precision 2 --host-profile shared \
   --warmups 1 --repetitions 5 --cold-repetitions 5 \
   --shd shd_test.h5 --recording 0 --output predictive-world-model-shd.json
 ```
