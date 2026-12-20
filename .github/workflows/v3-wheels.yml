@@ -330,6 +330,7 @@ jobs:
                   "test_cli_codec_routes.py",
                   "test_cli_codec_samples.py",
                   "test_codec_recording.py",
+                  "test_codec_file_recovery.py",
                   "test_spike_log_recording.py",
                   "test_dvs_codec_recording.py",
                   "test_scpn_codec_recording.py",

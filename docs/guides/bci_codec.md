@@ -312,6 +312,13 @@ it. Reset both endpoints at the start of a new recording. Reset clears filter
 history, warm-up and adaptive coding. This event stream carries detected
 crossings and filtered amplitude summaries. It discards the original waveform.
 
+If a group header or body arrives incomplete, retry the entire intact
+packet with the original row count on the same decoder. A nonzero residual
+after the last symbol is a content error. Stop processing that recording
+and reset both ends at the next independent boundary. Protect raw packets
+with an outer integrity check because some changes still decode as valid
+symbols.
+
 
 - Detection: second-order Butterworth high-pass at 250 Hz with Q14
   coefficients; noise from a streaming estimate of the median of the filtered

@@ -165,6 +165,56 @@ job. The worker verifies the selected source approval and replays the native
 Spike Log before making the ZIP available. The result records the exact
 revision digest that was checked at admission.
 
+Before packaging, Studio checks the output directories for the selected
+format and records each file's relative name, byte length and SHA-256.
+Studio compares the recording's byte length and SHA-256 with the target
+in the converter's receipt. The target must describe the raw bytes of the
+selected format. This catches a recording changed after conversion, even
+when its size stays the same. The check reuses the recorded digest.
+Studio then reopens the completed ZIP and compares every member with that list.
+A missing, duplicate, empty, additional or changed file fails the job
+before the new download replaces the previous one. If verification fails,
+check the converter output and the recording job's byte limits, then retry
+the export. The receipt check covers the recording. The archive check covers
+all packaged files from the moment Studio inventories them. Source approval
+is checked separately.
+
+To exercise the publication checks in a dedicated Linux test process,
+install the Studio wheel and the approved Bridge provider together. Set
+`STUDIO_TEST_APPROVAL` to a signed N-MNIST project artifact JSON file and
+configure the matching approval and Spike Log catalogues as for the worker.
+Use a disposable test deployment with a 256 MiB job budget. Run
+`python -IB -m pytest tests/acceptance/studio_dataset_archive.py` from the
+checkout. The tests export NPZ, NPY and CSV, and check refusal of damaged
+evidence and archives as well as cancellation. The process uses Python
+audit hooks to time changes inside its temporary job directories. Exit
+the test process after the run.
+
+### Verify a signed dataset during release checks
+
+The standard codec release script runs this suite in a separate process
+after the paired recording checks when a dataset is configured. Use the
+installed wheel interpreter with the compatible provider and pytest.
+Set `STUDIO_TEST_APPROVAL`, `SC_NEUROCORE_STUDIO_DATASET_APPROVALS_ROOT`,
+`SC_NEUROCORE_STUDIO_DATASET_APPROVALS_SHA256`, `SC_NEUROCORE_STUDIO_SPIKE_LOG_ROOT`,
+`SC_NEUROCORE_STUDIO_SPIKE_LOG_CATALOGUE_SHA256` and
+`SC_NEUROCORE_STUDIO_SPIKE_LOG_CLOSURE_MAX_BYTES`. Use absolute paths and
+a fresh report directory. To run just this check from the source checkout
+on Linux, use the following commands.
+
+```bash
+mkdir "$REPORT_DIR"
+bash .github/scripts/accept-studio-dataset.sh "$INSTALLED_PYTHON" "$REPORT_DIR"
+```
+
+With no approval file or dataset catalogue configured, the report
+`codecs-studio-dataset.json` records `unconfigured` and zero cases.
+This leaves signed dataset qualification open. Setting any of those three
+dataset variables requires all six settings. A missing prerequisite, a
+failed case or an incomplete run fails the configured check. A passing
+report identifies the test source by SHA-256 and lists all 18 cases.
+The local `--installed-only` codec check does not run the Studio suite.
+
 For isolated deployments, configure both `spike_log_input` and
 `dataset_approval_input` in the launcher JSON. Set the latter's `root` and
 `catalogue_sha256` to the same approval catalogue selected for the API by

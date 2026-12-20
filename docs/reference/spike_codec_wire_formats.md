@@ -340,9 +340,12 @@ An unfinished bin/power period continues into the next packet; there is no
 public flush operation for the last partial bin.
 
 Preserve order and all preceding packets. Framing errors leave decoder state
-unchanged. Invalid waveform content stops the decoder until `reset()`.
-Reset both waveform endpoints at the same independent stream boundary.
-Create a new encoder and decoder for a new event stream. Raw packets offer
+unchanged. In both formats the decoder must consume the entire body of
+each group and finish with a zero range-code residual. This also applies
+to a group that encodes no symbols. Earlier event readers could accept a
+nonzero residual. Existing encoders already write the required termination
+bytes. Invalid coded content stops the decoder until `reset()`. Reset
+both endpoints at the same independent stream boundary. Raw packets offer
 structural checks. Use an outer integrity check and recovery protocol when
 the application needs corruption or loss detection.
 

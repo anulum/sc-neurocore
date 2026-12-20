@@ -476,8 +476,7 @@ class _PyDecoder:
                     if shared in str(error):
                         raise ValueError(f"{_PACKET}: {shared}") from None
                 raise
-            if decoder.pos != len(decoder.data):
-                raise ValueError(f"{_PACKET}: trailing range-coder bytes")
+            decoder.finish(_PACKET)
         return first_bin, events, offsets, first_period, power
 
 
@@ -678,7 +677,8 @@ class SpikeEventDecoder:
         ------
         ValueError
             For a malformed packet. Framing errors leave the decoder unchanged; content found
-            invalid while decoding breaks it until reset. A sample count
+            invalid while decoding, including a nonzero range-code residual,
+            breaks it until reset. A sample count
             that is not an integer in ``[0, 2**64)`` is refused before decoding.
         """
         count = _sample_count(samples)

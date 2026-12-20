@@ -347,8 +347,10 @@ initialisation happens when the encoder is created.
 Raw lossless and event packets carry their group lengths and range-coded
 bodies. Supply the stream configuration, packet boundaries and row counts
 out of band. Bad framing leaves decoder state unchanged. Invalid coded
-content stops a lossless waveform decoder until `reset()`. Reset both
-waveform endpoints together to start an independent stream. Event
+content stops either decoder until `reset()`. Both decoders require an
+exact byte count and zero residual after the final symbol in each group,
+including groups with no symbols. Reset both endpoints together to
+start an independent stream. Event
 streams preserve coded events/power, not the original waveform. Incomplete
 event bins/power periods continue in the next packet; no flush API exists
 for the final partial bin. See the wire guide before persisting raw packets.

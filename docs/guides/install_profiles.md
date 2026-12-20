@@ -313,6 +313,12 @@ default invocation on Linux, where the native profile must also export
 recordings through Studio before publication. Local reports cannot
 establish release readiness.
 
+The Linux release check also writes `codecs-studio-dataset.json`. Follow
+[the signed dataset instructions](studio.md#verify-a-signed-dataset-during-release-checks)
+to run against installed providers and a test catalogue. The status
+`unconfigured` means the release run supplied no signed dataset. Only
+`passed` qualifies that additional check.
+
 ### Check historical decoding in wheel CI
 
 The [wheel workflow](https://github.com/anulum/sc-neurocore/blob/main/.github/workflows/v3-wheels.yml)
@@ -383,6 +389,19 @@ Python and Rust decoders reconstruct the historical packets and records
 the exact acceptance report it used. The stream reset report verifies
 that a new capture after reset matches fresh endpoints for both stateful
 families, including mixed Python and Rust directions when installed.
+The report lists two additional checks under `recovery`. For `framing_retry`,
+the receiver rejects incomplete group headers, an incomplete body, an
+oversized length, an invalid start and a repeated final group. It then
+reads the intact packet without a reset, including at an empty window.
+For `content_failure_reset`, a damaged range-coder tail breaks the decoder.
+It must refuse the intact packet until reset. After both endpoints reset,
+the packet hashes, decoded fields and event positions must match a fresh
+capture. This check does not guarantee detection of arbitrary bit changes.
+
+Use a fresh report path for each run. A failed check can leave an older
+report in place. Require a successful exit and compare the report's
+`acceptance_sha256` with the SHA-256 of the exact acceptance file supplied
+to this run before using the result.
 
 The simulation report checks each lossless raster variant against the
 events observed by a seeded network. It reopens the saved descriptor,

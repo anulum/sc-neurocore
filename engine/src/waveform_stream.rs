@@ -293,20 +293,16 @@ impl<'a> RangeDecoder<'a> {
         }
     }
 
-    /// Whether every byte was read and none past the end.
-    pub(crate) fn consumed_exactly(&self) -> bool {
-        !self.overrun && self.pos == self.data.len()
-    }
-
-    fn finish(self) -> Result<(), String> {
+    /// Require an exact byte count and a zero residual in the final interval.
+    pub(crate) fn finish(self, packet: &str) -> Result<(), String> {
         if self.overrun {
             return Err(OVERRUN.into());
         }
         if self.pos != self.data.len() {
-            return Err("corrupted lossless packet: trailing range-coder bytes".into());
+            return Err(format!("{packet}: trailing range-coder bytes"));
         }
         if self.code != 0 {
-            return Err("corrupted lossless packet: invalid range-coder tail".into());
+            return Err(format!("{packet}: invalid range-coder tail"));
         }
         Ok(())
     }
@@ -942,7 +938,7 @@ impl StreamDecoder {
                         values[row * width + offset] = value;
                     }
                 }
-                decoder.finish()?;
+                decoder.finish("corrupted lossless packet")?;
                 Ok(values)
             })
             .collect();

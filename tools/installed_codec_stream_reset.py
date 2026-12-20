@@ -66,8 +66,48 @@ def _require_backends(actual: tuple[str, str], requested: tuple[str, str]) -> No
         raise ValueError(f"requested endpoints {requested} but resolved {actual}")
 
 
+def _refuse(
+    decoder: LosslessStreamDecoder | SpikeEventDecoder,
+    packet: bytes,
+    rows: int,
+    reason: str,
+) -> None:
+    """Require the same public failure category at either installed endpoint."""
+    try:
+        decoder.decode(packet, rows)
+    except ValueError as error:
+        if reason in str(error):
+            return
+        raise
+    raise ValueError(f"decoder accepted a packet despite {reason}")
+
+
+def _check_framing(
+    decoder: LosslessStreamDecoder | SpikeEventDecoder, packet: bytes, rows: int
+) -> None:
+    """Interrupt the second group before retrying the original on the same decoder."""
+    boundary = 4 + int.from_bytes(packet[:4], "big")
+    _refuse(decoder, packet[:boundary], rows, "missing group length")
+    _refuse(decoder, packet[: boundary + 3], rows, "missing group length")
+    _refuse(decoder, packet[:-1], rows, "group longer than packet")
+    _refuse(decoder, packet[:boundary] + b"\xff" * 4, rows, "group longer than packet")
+    body = boundary + 4
+    _refuse(decoder, packet[:body] + b"\x01" + packet[body + 1 :], rows, "bad range-coder start")
+    _refuse(decoder, packet + packet[boundary:], rows, "trailing bytes")
+
+
+def _check_broken(decoder: LosslessStreamDecoder | SpikeEventDecoder, empty: bytes) -> None:
+    """Damage the final range tail, then require refusal until the caller resets."""
+    _refuse(decoder, empty[:-1] + b"\x01", 0, "invalid range-coder tail")
+    _refuse(decoder, empty, 0, "earlier corrupted packet")
+
+
 def _lossless_capture(
-    prefix: Samples | None, windows: tuple[Samples, ...], backends: tuple[str, str]
+    prefix: Samples | None,
+    windows: tuple[Samples, ...],
+    backends: tuple[str, str],
+    *,
+    recover: bool = False,
 ) -> Capture:
     """Prime and reset streaming waveform endpoints before reading the next capture."""
     channels = windows[0].shape[1]
@@ -77,12 +117,16 @@ def _lossless_capture(
     if prefix is not None:
         primed = decoder.decode(encoder.encode(prefix), len(prefix))
         np.testing.assert_array_equal(primed, prefix)
+        if recover:
+            _check_broken(decoder, encoder.encode(prefix[:0]))
         encoder.reset()
         decoder.reset()
     packets = []
     fields = []
     for window in windows:
         packet = encoder.encode(window)
+        if recover:
+            _check_framing(decoder, packet, len(window))
         decoded = decoder.decode(packet, len(window))
         np.testing.assert_array_equal(decoded, window)
         packets.append(packet)
@@ -96,6 +140,8 @@ def _event_capture(
     rate: int,
     timing: str,
     backends: tuple[str, str],
+    *,
+    recover: bool = False,
 ) -> Capture:
     """Reset event and power epochs with a partial interval held at each endpoint."""
     channels = windows[0].shape[1]
@@ -122,6 +168,8 @@ def _event_capture(
             or len(prefix_window.power) != len(prefix) // period_samples
         ):
             raise ValueError("the priming capture did not exercise both event intervals")
+        if recover:
+            _check_broken(decoder, encoder.encode(prefix[:0]))
         encoder.reset()
         decoder.reset()
     packets = []
@@ -129,6 +177,8 @@ def _event_capture(
     consumed = events = 0
     for window in windows:
         packet = encoder.encode(window)
+        if recover:
+            _check_framing(decoder, packet, len(window))
         decoded = decoder.decode(packet, len(window))
         first = (consumed // BIN_SAMPLES, consumed // period_samples)
         consumed += len(window)
@@ -173,6 +223,7 @@ def _checks(profile: str) -> list[dict[str, object]]:
         directions = (sender, receiver)
         lossless = _lossless_capture(prefix, windows, directions)
         _require_same(lossless, wave)
+        _require_same(_lossless_capture(prefix, windows, directions, recover=True), wave)
         reports.append(
             {
                 "codec": "lossless_stream",
@@ -185,6 +236,8 @@ def _checks(profile: str) -> list[dict[str, object]]:
         for mode in modes:
             event = _event_capture(prefix, windows, rate, mode, directions)
             _require_same(event, event_references[mode])
+            recovered = _event_capture(prefix, windows, rate, mode, directions, recover=True)
+            _require_same(recovered, event_references[mode])
             if event.events == 0:
                 raise ValueError("the restarted capture did not exercise detection and offsets")
             reports.append(
@@ -222,6 +275,7 @@ def main() -> None:
         "profile": profile,
         "acceptance_sha256": hashlib.sha256(accepted_bytes).hexdigest(),
         "prefix_samples": WARMUP_ROWS,
+        "recovery": ["framing_retry", "content_failure_reset"],
         "cases": reports,
     }
     args.output.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")

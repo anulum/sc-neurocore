@@ -115,6 +115,21 @@ and verify the same files. The recording functions support per-window
 progress and read-only preview callbacks. A preview becomes verified
 when the complete decode operation succeeds.
 
+For every framed codec, the last progress callback can report every row
+before the reader checks the file digest and the end of input. For example,
+a file can contain all the expected samples and still have an incomplete
+SHA-256 trailer. WFC2 also checks the CRC-32 of each frame before reporting
+its rows. When importing legacy RLE, an extra run can invalidate the input
+after the final window.
+
+Wait for successful return before publishing a download. Interrupting an
+encode or decode in the progress callback discards the pending file and
+preserves any previous destination. Restart from the beginning with an intact
+source. Use `--force` only if the successful retry should replace that
+destination. For `encode_recording`, the `max_output_bytes` limit includes
+the header, packet lengths and final digest. A limit equal to the complete
+encoded size permits the write.
+
 During verification, the reader releases each packet and decoded frame
 before reading the next packet. Keeping a preview array also keeps its
 underlying buffer alive. To retain just a few samples from each window,

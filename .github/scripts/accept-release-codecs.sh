@@ -147,3 +147,7 @@ paired_exchange "$base_python" python unpack paired-rust > "$reports/codecs-pair
 cmp "$reports/codecs-paired-python.json" "$reports/codecs-paired-python-rust.json"
 cmp "$reports/codecs-paired-rust.json" "$reports/codecs-paired-rust-python.json"
 cmp "$reports/codecs-paired-python.json" "$reports/codecs-paired-rust.json"
+
+if (( ${#studio[@]} )); then
+    bash "$checkout/.github/scripts/accept-studio-dataset.sh" "$native_python" "$reports"
+fi

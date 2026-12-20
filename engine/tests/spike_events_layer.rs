@@ -339,3 +339,28 @@ fn reset_discards_unfinished_bins_and_previous_coding_state() {
     assert_eq!(replay.offsets, expected.offsets);
     assert_eq!(replay.power, expected.power);
 }
+
+#[test]
+fn nonzero_final_residual_requires_a_new_stream() {
+    for timing in [false, true] {
+        for rows in [0, 77] {
+            let mut encoder = SpikeEventEncoder::new(config(3, timing, 3, 2)).unwrap();
+            let mut decoder = SpikeEventDecoder::new(3, 20, timing, 3, 2).unwrap();
+            let packet = encoder.encode(&vec![0; rows * 3], rows).unwrap();
+            let mut damaged = packet.clone();
+            *damaged.last_mut().unwrap() ^= 1;
+            assert!(decoder
+                .decode(&damaged, rows)
+                .unwrap_err()
+                .contains("invalid range-coder tail"));
+            assert!(decoder
+                .decode(&packet, rows)
+                .unwrap_err()
+                .contains("earlier corrupted packet"));
+            decoder.reset();
+            let recovered = decoder.decode(&packet, rows).unwrap();
+            assert_eq!(recovered.events, vec![0; (rows / 20) * 3]);
+            assert_eq!(recovered.power, vec![0; (rows / 60) * 3]);
+        }
+    }
+}

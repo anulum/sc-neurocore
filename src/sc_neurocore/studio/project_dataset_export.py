@@ -9,11 +9,15 @@
 """Recheck actor custody and publish the exact verified event table with source approval."""
 
 import os
+import stat
+from hashlib import sha256
 from collections.abc import Callable, Mapping
 from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Protocol, cast
+from typing import IO, Protocol, cast
+from zipfile import BadZipFile, ZipFile
+from zlib import error as DeflateError
 
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
@@ -32,7 +36,7 @@ from sc_neurocore.studio.project_dataset_export_request import (
     DatasetExportFormat,
     DatasetExportTask,
 )
-from sc_neurocore.studio.project_dataset_record import DatasetApproval
+from sc_neurocore.studio.project_dataset_record import DatasetApproval, DatasetBlobRef
 
 
 class _ExportFactory(Protocol):
@@ -92,7 +96,7 @@ def run_dataset_export(
             result = _export(context, task, work, archive)
             context.check_cancelled()
             archive.replace(destination)
-    except (ImportError, KeyError, OSError, ValueError) as error:
+    except (ImportError, KeyError, OSError, ValueError, BadZipFile, DeflateError) as error:
         raise StudioJobRefused("The selected signed DVS dataset could not be exported.") from error
     context.check_cancelled()
     artifact = context.publish_recording_output(DATASET_EXPORT_ARTIFACT, max_bytes=task.max_bytes)
@@ -153,6 +157,15 @@ def _export(
     if task.format != "npz":
         roots += ("native-conversion",)
         decoded_limit += evidence_limit
+    expected = _inventory(evidence, roots, decoded_limit, context.check_cancelled)
+    target = DatasetBlobRef.model_validate(result["target"])
+    length, digest = expected[roots[0]]
+    if (
+        target.digest_basis != "raw_bytes"
+        or int(target.byte_length) != length
+        or target.digest != "sha256:" + digest.hex()
+    ):
+        raise ValueError("Recording differs from provider target")
     archive_recording(
         evidence,
         archive,
@@ -162,4 +175,72 @@ def _export(
         compressed=True,
         max_uncompressed_bytes=decoded_limit,
     )
+    _verify_archive(archive, expected, context.check_cancelled)
     return result
+
+
+def _fingerprint(
+    stream: IO[bytes], limit: int, checkpoint: Callable[[], None]
+) -> tuple[int, bytes]:
+    """Hash a nonempty dataset member in chunks within the remaining decoded budget."""
+    digest = sha256()
+    size = 0
+    while chunk := stream.read(65536):
+        checkpoint()
+        size += len(chunk)
+        if size > limit:
+            raise ValueError("Dataset evidence exceeds its decoded byte budget")
+        digest.update(chunk)
+    if not size:
+        raise ValueError("Empty dataset evidence member")
+    return size, digest.digest()
+
+
+def _inventory(
+    evidence: Path, roots: tuple[str, ...], limit: int, checkpoint: Callable[[], None]
+) -> dict[str, tuple[int, bytes]]:
+    """Bind each provider output by relative name, length and content before packaging."""
+    expected: dict[str, tuple[int, bytes]] = {}
+    checkpoint()
+    if evidence.is_symlink() or {path.name for path in evidence.iterdir()} != set(roots):
+        raise ValueError("Unexpected dataset evidence roots")
+    for root in roots:
+        start = len(expected)
+        top = evidence / root
+        if top.is_dir() == root.startswith("recording."):
+            raise ValueError("Invalid dataset evidence layout")
+        pending = [top]
+        while pending:
+            checkpoint()
+            path = pending.pop()
+            mode = path.lstat().st_mode
+            if stat.S_ISDIR(mode):
+                pending.extend(path.iterdir())
+                continue
+            if not stat.S_ISREG(mode):
+                raise ValueError("Expected a regular dataset evidence member")
+            with path.open("rb") as stream:
+                entry = _fingerprint(stream, limit, checkpoint)
+            limit -= entry[0]
+            expected[path.relative_to(evidence).as_posix()] = entry
+        if len(expected) == start:
+            raise ValueError("Missing dataset evidence members")
+    return expected
+
+
+def _verify_archive(
+    archive: Path, expected: dict[str, tuple[int, bytes]], checkpoint: Callable[[], None]
+) -> None:
+    """Reopen the closed ZIP and compare every member before replacing the job output."""
+    checkpoint()
+    with ZipFile(archive) as package:
+        if len(package.infolist()) != len(expected) or set(package.namelist()) != expected.keys():
+            raise ValueError("Dataset archive member list changed")
+        for item in package.infolist():
+            checkpoint()
+            entry = expected[item.filename]
+            if item.file_size != entry[0]:
+                raise ValueError("Dataset archive member length changed")
+            with package.open(item) as stream:
+                if _fingerprint(stream, entry[0], checkpoint) != entry:
+                    raise ValueError("Dataset archive member content changed")

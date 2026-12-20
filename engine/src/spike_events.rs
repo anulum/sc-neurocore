@@ -716,8 +716,6 @@ fn decode_group(
             return Err(overrun());
         }
     }
-    if !decoder.consumed_exactly() {
-        return Err(format!("{PACKET}: trailing range-coder bytes"));
-    }
+    decoder.finish(PACKET)?;
     Ok(part)
 }

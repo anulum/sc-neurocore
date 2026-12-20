@@ -313,6 +313,13 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- Python and Rust spike-event readers reject a nonzero final range-code
+  residual in any group, including empty windows. Existing packet writers
+  and valid recordings are unchanged.
+- Installed stream checks now retry interrupted packets on the same decoder
+  and verify that a reset restores decoding after a damaged range-coder tail.
+  They compare the recovered capture with a fresh one in each direction.
+
 - Combined output sign correction and rounding in the signed Q8.8 sine
   and cosine RTL. The three-seed median UP5K estimates increased from
   38.79 to 42.62 MHz for sine and from 38.95 to 42.00 MHz for cosine.
@@ -846,6 +853,16 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   before releasing its slot during recovery. A live replacement could escape
   a process listing. An unreaped zombie now holds the slot until reaped.
   Studio also rechecks supervisor departure when process metadata cannot be read.
+
+- Codec release checks now run the signed Studio export suite in an
+  isolated process when the dataset is configured. The report distinguishes
+  a successful run from an installation without a test dataset.
+- Studio compares each exported recording with the byte length and SHA-256
+  in the converter's receipt before packaging it. A mismatch preserves the
+  previous download even if the recording size is unchanged.
+- Studio checks every signed DVS dataset export against the files returned
+  by the converter. A missing, duplicate, empty or changed ZIP member
+  now stops publication and preserves the previous download.
 
 - Studio preserves a thread startup failure when a worker has already
   begun running and acknowledges the supervisor's request to stop.

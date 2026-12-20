@@ -431,3 +431,27 @@ def test_broken_installed_engine_is_not_treated_as_absent(
     monkeypatch.delitem(sys.modules, "sc_neurocore_engine.sc_neurocore_engine", raising=False)
     with pytest.raises(ModuleNotFoundError, match="broken_spike_event_extension_dependency"):
         SpikeEventEncoder(1, RATE)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("timing", ["bin", "sample"])
+@pytest.mark.parametrize("rows", [0, 77])
+def test_event_tail_requires_reset(backend: str, timing: str, rows: int) -> None:
+    """Reject a nonzero residual in the last group even when no bin is emitted."""
+    encoder = SpikeEventEncoder(
+        3, RATE, bin_samples=20, timing=timing, groups=2, power_bins=3, backend=backend
+    )
+    decoder = SpikeEventDecoder(3, 20, timing=timing, groups=2, power_bins=3, backend=backend)
+    assert decoder.backend == encoder.backend == backend
+    original = encoder.encode(np.zeros((rows, 3), dtype=np.int16))
+    damaged = original[:-1] + bytes([original[-1] ^ 1])
+    with pytest.raises(ValueError, match="corrupted spike-event packet: invalid range-coder tail"):
+        decoder.decode(damaged, rows)
+    with pytest.raises(ValueError, match="earlier corrupted packet"):
+        decoder.decode(original, rows)
+    decoder.reset()
+    recovered = decoder.decode(original, rows)
+    assert recovered.first_bin == recovered.first_period == 0
+    assert recovered.events.shape == (rows // 20, 3)
+    assert recovered.power.shape == (rows // 60, 3)
+    assert not np.any(recovered.events) and not np.any(recovered.power)

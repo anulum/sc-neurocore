@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5824
+    "test_files": 5826
   },
   "documentation": {
     "public_pages": [
@@ -3391,6 +3391,7 @@
       "tests/accel/test_vector_ops_popcount.py",
       "tests/accel/test_vector_ops_validation_performance.py",
       "tests/accel/vector_ops_support.py",
+      "tests/acceptance/studio_dataset_archive.py",
       "tests/adapter_ecosystem_support.py",
       "tests/adaptive_audio_support.py",
       "tests/adaptive_precision_support.py",
@@ -4534,6 +4535,7 @@
       "tests/test_coba_lif_engine_binding.py",
       "tests/test_codec_batch.py",
       "tests/test_codec_benchmark_payload.py",
+      "tests/test_codec_file_recovery.py",
       "tests/test_codec_lossless_format_limits.py",
       "tests/test_codec_recording.py",
       "tests/test_codec_registry_codec_registry.py",

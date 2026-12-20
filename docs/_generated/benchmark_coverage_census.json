@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 40,
-    "outdated": 135,
+    "current": 30,
+    "outdated": 145,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2627,19 +2627,43 @@
       "name": "bench_verilog_compiler.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "codec_cli_windows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "codec_file_workflows.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "codec_file_workflows_windows.json"
     },
     {
@@ -2754,11 +2778,23 @@
       "name": "formal/sc_chialvo_map_z3memory64/review.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "installed_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "installed_codec_windows.json"
     },
     {
@@ -2772,7 +2808,10 @@
       "name": "isi_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "isi_codec_windows.json"
     },
     {
@@ -3846,15 +3885,27 @@
       "name": "raster_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/spike_events.rs",
+        "engine/src/waveform_stream.rs",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
+      ],
+      "currency": "outdated",
       "name": "spike_event_stream_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/waveform_stream.rs"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "engine/src/waveform_stream.rs"
+      ],
+      "currency": "outdated",
       "name": "waveform_container_windows.json"
     },
     {
@@ -3866,10 +3917,12 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "engine/src/waveform_stream.rs",
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
       "currency": "outdated",
       "name": "waveform_stream_backends.json"

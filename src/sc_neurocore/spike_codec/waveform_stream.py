@@ -305,11 +305,12 @@ class _RangeDecoder:
             self._normalize()
         return value
 
-    def finish(self) -> None:
+    def finish(self, packet: str = "corrupted lossless packet") -> None:
+        """Require exact byte consumption and a zero final range-code residual."""
         if self.pos != len(self.data):
-            raise ValueError("corrupted lossless packet: trailing range-coder bytes")
+            raise ValueError(f"{packet}: trailing range-coder bytes")
         if self.code != 0:
-            raise ValueError("corrupted lossless packet: invalid range-coder tail")
+            raise ValueError(f"{packet}: invalid range-coder tail")
 
 
 class _ResidualModel:

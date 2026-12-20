@@ -2236,6 +2236,50 @@ digests. [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/mai
 
 ## Recorded spike-event streams
 
+### CPU comparison with range-code termination checks
+
+On 20 December 2026 both readers checked the final residual of every
+group. All eight packet digests matched the earlier recordings. Times
+below are medians of seven runs per implementation, alternating order.
+They include setup, encoding and decoding. Event runs include detection.
+The ratio divides the Python median by the Rust median for the same input.
+It measures the two implementations on this host. It cannot isolate the
+cost of adding the termination check.
+
+| Recording and layout | Packet bytes | Python ms | Rust ms | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| mono challenge bin | 2,173 | 187.757 | 2.894 | 64.87× |
+| mono challenge sample | 1,770 | 155.812 | 2.229 | 69.91× |
+| 64-channel EEG bin | 33,643 | 1,310.704 | 28.975 | 45.24× |
+| 64-channel EEG sample | 83,869 | 1,273.617 | 50.427 | 25.26× |
+| EEG lossless 1 ch / 1 group | 12,510 | 255.695 | 4.384 | 58.32× |
+| EEG lossless 8 ch / 3 groups | 61,652 | 1,430.388 | 11.395 | 125.53× |
+| EEG lossless 8 ch / 8 groups | 64,297 | 1,515.202 | 19.632 | 77.18× |
+| EEG lossless 64 ch / 64 groups | 509,952 | 14,467.096 | 152.905 | 94.61× |
+
+The Linux 7.0.0 workstation used an Intel Core i5-11600K, 31 GiB usable
+RAM, CPython 3.14.11, NumPy 2.5.5 and Rust 1.100.1 in release mode.
+Both processes ran on logical CPU 4 with one Rayon thread and one thread
+per math library. The host was shared. The one-minute load average was
+9.2 at the recording boundary. The mono input contained 98,689 samples
+at 19,531 Hz. The EEG input was S001R01.edf with 9,760 rows at 160 Hz.
+Lossless runs used the first indicated channels of that file. Event
+packets carry detections and band power, so their byte counts describe
+different information from the lossless rows.
+
+To reproduce on a Linux host with CPU 4 available, install the matching
+Python and native wheels and set `WAV` and `EDF` to the two recording paths.
+
+```sh
+export RAYON_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+taskset -c 4 python benchmarks/bench_spike_event_stream.py \
+  --wav "$WAV" --edf "$EDF" --repetitions 7 --output events.json
+taskset -c 4 python benchmarks/bench_waveform_stream_backends.py "$EDF" \
+  --repetitions 7 --output waves.json
+```
+
+### Earlier Linux event measurements
+
 These medians cover seven alternating pairs per recording and layout
 on the [Linux workstation](#linux-codec-measurement-conditions).
 The packet digests match the earlier MSI Linux run for all four inputs.

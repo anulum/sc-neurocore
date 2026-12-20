@@ -255,12 +255,13 @@ def bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[list[obj
         (destination / f"recording.{export_format}").write_bytes(b"events")
         (destination / "conversion").mkdir()
         (destination / "conversion" / "receipt.json").write_bytes(b"{}")
-        (destination / "source-approval").write_bytes(b"approval")
+        (destination / "source-approval").mkdir()
+        (destination / "source-approval" / "receipt.json").write_bytes(b"approval")
         if export_format != "npz":
             (destination / "native-conversion").mkdir()
             (destination / "native-conversion" / "receipt.json").write_bytes(b"{}")
         reported = calls[0] if isinstance(calls[0], dict) else _APPROVAL.model_dump()
-        return {"events": "3", "source_approval": reported}
+        return {"events": "3", "target": _ref(b"events"), "source_approval": reported}
 
     vars(module).update(ApprovedDvsExport=choose, export_approved_dvs=export)
     monkeypatch.setitem(sys.modules, "spike_format_bridge.bundle_catalogue", catalogue)
@@ -289,7 +290,7 @@ def test_an_approved_dataset_is_exported_as_one_verified_archive(
         "revision": 1,
         "revision_digest": "sha256:" + "e" * 64,
         "format": export_format,
-        "export": {"events": "3"},
+        "export": {"events": "3", "target": _ref(b"events")},
     }
     roots = {name.split("/")[0] for name in ZipFile(archive).namelist()}
     expected = {f"recording.{export_format}", "conversion", "source-approval"}

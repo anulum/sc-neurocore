@@ -212,6 +212,14 @@ def test_installed_discovery_and_paired_receiver_are_mandatory() -> None:
 def test_release_wheels_require_discovery_and_cross_decode() -> None:
     """Require release builds to compare each installed reader with both writers."""
     script = (WORKFLOW.parents[1] / "scripts/accept-release-codecs.sh").read_text(encoding="utf-8")
+    dataset_step = (
+        'bash "$checkout/.github/scripts/accept-studio-dataset.sh" "$native_python" "$reports"'
+    )
+    assert script.rstrip().endswith(f"if (( ${{#studio[@]}} )); then\n    {dataset_step}\nfi")
+    dataset = (WORKFLOW.parents[1] / "scripts/accept-studio-dataset.sh").read_text(encoding="utf-8")
+    assert 'suite="$checkout/tests/acceptance/studio_dataset_archive.py"' in dataset
+    assert '"$interpreter" -IB -m pytest' in dataset
+    assert 'receipt="$reports/codecs-studio-dataset.json"' in dataset
     commands = [
         shlex.split(line)
         for line in script.splitlines()

@@ -11,13 +11,22 @@
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, BinaryIO
+import struct
+import json
 import weakref
+import zlib
 
 import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.cli.codec.file import CodecFileHeader, write_codec_file
+from sc_neurocore.spike_codec import probe_codec
+from sc_neurocore.cli.codec.file import (
+    CodecFileHeader,
+    iter_codec_packets,
+    read_codec_header,
+    write_codec_file,
+)
 from sc_neurocore.cli.codec.recording import (
     RecordingOptions,
     decode_recording,
@@ -243,3 +252,101 @@ def test_verification_releases_unretained_frames_between_previews(tmp_path: Path
     assert len(previous) == 3
     assert all(reference() is None for reference in previous)
     np.testing.assert_array_equal(retained[0], events[:4])
+
+
+def _damaged_waveform_frames(frame: bytes) -> Iterable[tuple[bytes, str]]:
+    """Isolate a CRC error from structural errors with correctly recomputed CRCs."""
+    assert frame.startswith(b"WFC2")
+    yield frame[:-1] + bytes([frame[-1] ^ 1]), "checksum mismatch"
+    body = frame[:-4]
+    start = struct.calcsize("!4sIIHHBBBB")
+    length = int.from_bytes(body[start : start + 4], "big")
+    duplicate = body + body[start : start + 4 + length]
+    oversize = body[:start] + b"\xff" * 4 + body[start + 4 :]
+    for changed, reason in ((duplicate, "trailing bytes"), (oversize, "truncated")):
+        yield changed + struct.pack("!I", zlib.crc32(changed)), reason
+
+
+_WAVEFORM_BACKENDS = (
+    ("python", "rust") if "rust" in probe_codec("waveform", "full").backend_choices else ("python",)
+)
+
+
+@pytest.mark.parametrize("variant", ("full", "waveform", "spike", "lossless", "lossless_rice"))
+@pytest.mark.parametrize("writer", _WAVEFORM_BACKENDS)
+@pytest.mark.parametrize("backend", _WAVEFORM_BACKENDS)
+def test_waveform_export_requires_complete_verification(
+    tmp_path: Path, variant: str, writer: str, backend: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject the last damaged frame, late cancellation and a bad file digest before publication."""
+    _, samples, rate = acquisition(None)
+    source = tmp_path / "source.npy"
+    packet = tmp_path / "capture.sc-codec"
+    output = tmp_path / "output.npz"
+    reference = tmp_path / "reference.npz"
+    np.save(source, samples, allow_pickle=False)
+    options = RecordingOptions("waveform", variant, frame_rows=257, sample_rate_hz=rate)
+    encoded = encode_recording(source, packet, options, backend=writer)
+    assert encoded.backend == writer
+    original = packet.read_bytes()
+    expected = decode_recording(packet, reference, backend="python")
+    np.savez(output, previous=samples[:17])
+    previous = output.read_bytes()
+    observed: list[int] = []
+
+    def progress(current: int, total: int) -> None:
+        """Require the previous export to remain visible even after the last row."""
+        assert total == len(samples)
+        assert output.read_bytes() == previous
+        observed.append(current)
+
+    def cancel(current: int, total: int) -> None:
+        """Interrupt before the outer digest is read."""
+        progress(current, total)
+        if current == total:
+            raise KeyboardInterrupt
+
+    def retained() -> None:
+        """Check the output bytes and the absence of staging directories after unwinding."""
+        assert output.read_bytes() == previous
+        assert not tuple(tmp_path.glob(".sc-neurocore-codec-*"))
+
+    with packet.open("rb") as stream:
+        header, prefix = read_codec_header(stream)
+        frames = [frame for _, frame in iter_codec_packets(stream, header, prefix)]
+    for damaged, reason in _damaged_waveform_frames(frames[-1]):
+        observed.clear()
+        # Write a valid outer digest so only the final inner packet is at fault.
+        with packet.open("wb") as stream_out:
+            write_codec_file(stream_out, header, [*frames[:-1], damaged])
+        with pytest.raises(ValueError, match=reason):
+            decode_recording(packet, output, backend=backend, overwrite=True, progress=progress)
+        assert observed == [257, 514, 771]
+        retained()
+
+    observed.clear()
+    packet.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    with pytest.raises(ValueError, match="codec file checksum mismatch"):
+        decode_recording(packet, output, backend=backend, overwrite=True, progress=progress)
+    assert observed == [257, 514, 771, len(samples)]
+    retained()
+
+    observed.clear()
+    packet.write_bytes(original)
+    with pytest.raises(KeyboardInterrupt):
+        decode_recording(packet, output, backend=backend, overwrite=True, progress=cancel)
+    assert observed == [257, 514, 771, len(samples)]
+    retained()
+
+    command = ["codec", "decode", str(packet), str(output), "--backend", backend, "--force"]
+    assert main(command) == 0
+    assert json.loads(capsys.readouterr().out)["backend"] == backend
+    assert packet.read_bytes() == original
+    with (
+        np.load(reference, allow_pickle=False) as clean,
+        np.load(output, allow_pickle=False) as retry,
+    ):
+        assert retry.files == clean.files == [field.name for field in expected.fields]
+        for name in retry.files:
+            np.testing.assert_array_equal(retry[name], clean[name], strict=True)
+    assert not tuple(tmp_path.glob(".sc-neurocore-codec-*"))
