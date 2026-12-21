@@ -903,6 +903,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The storage seed receipt again checks that each write to its staging file made progress. The check was removed
+  earlier only to raise coverage; it is kept under its owner-licensed pragma with a test of its invariant.
+
 - The compiler surface page classifies the three modules the paired and pipelined CORDIC emitters added:
   `cordic_pair` is a direct public module, while `cordic_pipeline` and `_cordic_pair_stages` are internal build tools.
 

@@ -99,25 +99,14 @@
    "path": "src/sc_neurocore/studio/trace_projection.py",
    "function": "display_sample_indices",
    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+   "function": "receive_storage_seed_files",
+   "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3"
   }
  ],
  "licences_pending": [
-  {
-   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
-   "function": "receive_storage_seed_files",
-   "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
-  },
-  {
-   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
-   "function": "receive_storage_seed_files",
-   "code_sha256": "552c466c7cb0782c0250088f0edf84c1fc2a0cc0f1b92449da6b204279162a94",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
-  },
   {
    "path": "src/sc_neurocore/studio/api/preset_flows.py",
    "function": "_build_default_flow_plan_payload",
@@ -868,6 +857,16 @@
    "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
    "function": "append",
    "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+   "function": "receive_storage_seed_files",
+   "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+   "function": "receive_storage_seed_files",
+   "code_sha256": "552c466c7cb0782c0250088f0edf84c1fc2a0cc0f1b92449da6b204279162a94"
   },
   {
    "path": "src/sc_neurocore/studio/platform/storage_spool_staging.py",

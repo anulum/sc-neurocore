@@ -125,9 +125,15 @@ def receive_storage_seed_files(
                         deadline=deadline,
                     )
                     digest.update(chunk)
-                    # A buffered binary stream writes every byte or raises
-                    # (io.BufferedIOBase.write), so one call stages the chunk.
-                    stream.write(chunk)
+                    view = memoryview(chunk)
+                    while view:
+                        written = stream.write(view)
+                        # Named invariant (owner ruling 2026-12-18): the staging file is a
+                        # buffered binary stream on a regular file, whose write stores every
+                        # byte or raises (io.BufferedIOBase.write), so it always progresses.
+                        if written is None or written <= 0:  # pragma: no cover - named invariant
+                            raise OSError("storage seed staging write failed")  # pragma: no cover
+                        view = view[written:]
                     received += len(chunk)
                 stream.flush()
                 stream.seek(0)

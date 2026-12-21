@@ -19,6 +19,10 @@ Not reached, by design: the guards against a write that stores nothing. A
 buffered write on a regular file returns its full length or raises, and
 ``os.write`` on a regular file never returns 0 for a non-empty buffer; no
 real file produces either, and no stand-in replaces one here.
+
+Both guards keep owner-licensed pragmas, and a test here holds the receipt's
+invariant: its staging file is a buffered binary stream that stores every frame
+whole.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ import hashlib
 import io
 import os
 import socket
+import stat
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -103,6 +108,39 @@ def test_receipt_refuses_invalid_identities_directories_and_manifests(
         manifest = changes.pop("manifest", {"input": 1})
         with pytest.raises(ValueError, match=reason):
             _receive(reader, manifest, **changes)
+
+
+def test_receipt_stages_every_frame_whole_through_a_buffered_binary_stream(
+    authority: int,
+) -> None:
+    """Stage a seed sent in several frames through a buffered binary file that stores each whole.
+
+    The receipt's write-progress guard keeps an owner-licensed pragma under the named
+    invariant that its staging file is an ``io.BufferedIOBase`` on a regular file, whose
+    write stores every byte or raises. A seed of eight bytes in frames of at most three
+    lands byte for byte, in a stream of that kind backed by a regular file. Writes to that
+    same stream then report their full length, from one byte to a mebibyte, on both sides
+    of the stream's own buffer size.
+    """
+    reader, writer = socket.socketpair()
+    with reader, writer:
+        deadline = time.monotonic() + 2
+        for chunk in (b"abc", b"def", b"gh"):
+            write_frame(writer, chunk, max_bytes=3, deadline=deadline)
+        with _receive(
+            reader,
+            {"input": 8},
+            authority_dirfd=authority,
+            frame_max_bytes=3,
+            deadline=deadline,
+        ) as received:
+            (seed,) = received.files
+            assert isinstance(seed.stream, io.BufferedIOBase)
+            assert stat.S_ISREG(os.fstat(seed.stream.fileno()).st_mode)
+            assert seed.stream.read() == b"abcdefgh"
+            assert seed.sha256 == hashlib.sha256(b"abcdefgh").hexdigest()
+            for length in (1, io.DEFAULT_BUFFER_SIZE, io.DEFAULT_BUFFER_SIZE + 1, 1 << 20):
+                assert seed.stream.write(memoryview(bytes(length))) == length
 
 
 _PRIVACY_CHILD = """
