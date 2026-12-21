@@ -465,6 +465,35 @@ def heatmap_2d(
     )
 
 
+def _mean_of_windows(windows: np.ndarray[Any, np.dtype[np.float64]]) -> np.ndarray[Any, Any]:
+    """Average the windows sample by sample, finite wherever every sample is.
+
+    Large samples can sum past the largest number although their mean does not. Such a
+    position is averaged after division by a power of two no smaller than the number of
+    windows, and held to the range of its samples, which rounding could leave. Every other
+    position keeps the plain mean, and a sample that is not finite still shows in it.
+
+    Parameters
+    ----------
+    windows : numpy.ndarray
+        One window per row, all of one length.
+
+    Returns
+    -------
+    numpy.ndarray
+        The mean of each column.
+    """
+    with np.errstate(over="ignore", invalid="ignore"):
+        mean = np.mean(windows, axis=0)
+        lost = ~np.isfinite(mean)
+        if lost.any():
+            samples = windows[:, lost]
+            scale = 2.0 ** int(len(samples) - 1).bit_length()
+            scaled = np.mean(samples / scale, axis=0) * scale
+            mean[lost] = np.clip(scaled, samples.min(axis=0), samples.max(axis=0))
+    return np.asarray(mean)
+
+
 def spike_triggered_average(
     time: Sequence[float],
     voltage: Sequence[float],
@@ -476,7 +505,9 @@ def spike_triggered_average(
 
     Spikes whose window would leave the trace are excluded and counted
     against ``n_spikes``; the window half-width is ``window_ms / 2`` rounded
-    down to whole steps (at least one step).
+    down to whole steps (at least one step). A window may end at the last
+    sample. The average of finite samples is finite, also where their sum
+    is not.
     """
     if len(spikes) < 2:
         payload: dict[str, Any] = {"time_ms": [], "average": [], "n_spikes": len(spikes)}
@@ -491,14 +522,15 @@ def spike_triggered_average(
     for idx in spikes:
         lo = idx - half_win
         hi = idx + half_win
-        if lo >= 0 and hi < len(v):
+        # The end is exclusive, so a window ending at the trace length is complete.
+        if lo >= 0 and hi <= len(v):
             snippets.append(v[lo:hi])
 
     if not snippets:
         payload = {"time_ms": [], "average": [], "n_spikes": 0}
         return attach_contract(payload, _sta_contract(window_ms, "empty", len(spikes), 0))
 
-    avg = np.mean(snippets, axis=0)
+    avg = _mean_of_windows(np.array(snippets))
     t_ms = (np.arange(len(avg)) - half_win) * dt
     domain: DomainStatus = "complete" if len(snippets) == len(spikes) else "partial"
     payload = {"time_ms": t_ms.tolist(), "average": avg.tolist(), "n_spikes": len(snippets)}

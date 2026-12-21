@@ -10,9 +10,13 @@
 
 from __future__ import annotations
 
+import json
+import math
+import sys
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
 import pytest
 from starlette.testclient import TestClient
 
@@ -291,6 +295,68 @@ def test_spike_triggered_average_clamps_a_short_window_and_reports_no_complete_w
     assert (edge["average"], edge["n_spikes"]) == ([], 0)
     assert edge["contract"]["domain"] == "empty"
     assert edge["contract"]["domain_detail"] == {"spikes": 2, "windows_used": 0}
+
+
+def test_spike_triggered_average_counts_a_window_that_ends_at_the_last_sample() -> None:
+    """A window whose end meets the trace length holds only recorded samples, so it counts.
+
+    One step more would leave the trace: with six samples and one step either side, the
+    spike at step five is averaged, and a spike at step six is not.
+    """
+    ramp = [float(step) for step in range(6)]
+    whole = spike_triggered_average([], ramp, [1, 3, 5], 10.0, 20.0)
+    assert (whole["average"], whole["n_spikes"]) == ([2.0, 3.0], 3)
+    assert whole["contract"]["domain"] == "complete"
+    beyond = spike_triggered_average([], ramp, [1, 3, 6], 10.0, 20.0)
+    assert (beyond["average"], beyond["n_spikes"]) == ([1.0, 2.0], 2)
+    assert beyond["contract"]["domain"] == "partial"
+
+
+LARGEST = sys.float_info.max
+
+
+@pytest.mark.parametrize(
+    ("samples", "mean"),
+    [
+        ((1.7e308, 1.7e308, 1.7e308), 1.7e308),
+        ((LARGEST,) * 5, LARGEST),
+        ((-1.7e308, -1.7e308, 1.7e308), -1.7e308 / 3),
+        ((LARGEST, LARGEST, -LARGEST, -LARGEST), 0.0),
+    ],
+    ids=["equal", "largest number", "opposite signs", "cancelling"],
+)
+def test_spike_triggered_average_of_finite_samples_is_finite(
+    samples: tuple[float, ...], mean: float
+) -> None:
+    """Average samples whose sum passes the largest number to their finite mean.
+
+    Every spike step holds one large sample and every step before it holds -50, whose
+    average stays exact next to it. The answer serialises as strict JSON, which refuses
+    an infinite average.
+    """
+    trace = [value for sample in samples for value in (-50.0, sample)]
+    spikes = list(range(1, len(trace), 2))
+
+    answer = spike_triggered_average([], trace, spikes, 10.0, 20.0)
+
+    before, at_spike = answer["average"]
+    assert before == -50.0
+    assert at_spike == pytest.approx(mean, rel=1e-15, abs=0.0)
+    assert min(samples) <= at_spike <= max(samples)
+    json.dumps(answer, allow_nan=False)
+
+
+def test_spike_triggered_average_keeps_the_plain_mean_and_a_sample_that_is_not_finite() -> None:
+    """Leave an ordinary mean at its exact value and an infinite sample visible as infinite.
+
+    The smallest numbers show that an ordinary mean is not scaled: dividing them by a power
+    of two first would round them away.
+    """
+    trace = [0.1, 0.2, 0.3, 0.7, math.inf, 0.4]
+    answer = spike_triggered_average([], trace, [1, 3, 5], 10.0, 20.0)
+    assert answer["average"] == [math.inf, float(np.mean([0.2, 0.7, 0.4]))]
+    tiny = [0.0, 5e-324, 0.0, 1e-323, 0.0, 1.5e-323]
+    assert spike_triggered_average([], tiny, [1, 3, 5], 10.0, 20.0)["average"] == [0.0, 1e-323]
 
 
 def test_analysis_routes_attach_contract_and_manifest_summary(client: TestClient) -> None:

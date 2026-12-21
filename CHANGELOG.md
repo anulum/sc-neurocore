@@ -912,6 +912,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio's `spike_triggered_average` stays finite when finite samples sum past the largest number; it returned an
+  infinite average, which strict JSON refuses. A window that ends exactly at the last recorded sample is counted now.
+
 - The storage seed receipt again checks that each write to its staging file made progress. The check was removed
   earlier only to raise coverage; it is kept under its owner-licensed pragma with a test of its invariant.
 

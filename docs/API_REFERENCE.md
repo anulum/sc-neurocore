@@ -51046,7 +51046,9 @@ Average of the trace in a symmetric window around every complete spike.
 
 Spikes whose window would leave the trace are excluded and counted
 against ``n_spikes``; the window half-width is ``window_ms / 2`` rounded
-down to whole steps (at least one step).
+down to whole steps (at least one step). A window may end at the last
+sample. The average of finite samples is finite, also where their sum
+is not.
 
 ---
 
