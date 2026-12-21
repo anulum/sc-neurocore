@@ -35,6 +35,8 @@ from tools.coverage_scope import source_files
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/coverage_exclusions.json"
+DEBT_PAGE = ROOT / "docs/development/coverage_debt.md"
+NAMED_TEST = re.compile(r"`(tests/[\w/]+\.py)::([\w:]+)`")
 PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
 NAMED = re.compile(r"# Named invariant \(owner ruling (\d{4}-\d{2}-\d{2})\)")
 RULED = re.compile(r"Owner ruling (\d{4}-\d{2}-\d{2})")
@@ -148,6 +150,43 @@ def test_licensed_pragmas_name_their_invariant() -> None:
             block.append(line)
         named = NAMED.match(block[-1]) if block else None
         assert named is not None and named.group(1) in ruled, row
+
+
+def _registered_guards() -> list[tuple[str, str, str, str]]:
+    """Return the rows of the coverage debt page's table of licensed guards.
+
+    Returns
+    -------
+    list of tuple of str
+        The file, function, reason and invariant test cells of each row, in page order,
+        with the code marks of the first two removed.
+    """
+    section = DEBT_PAGE.read_text(encoding="utf-8").split("\n## Licensed guards\n", 1)[1]
+    rows = []
+    for line in section.split("\n## ", 1)[0].splitlines():
+        if line.startswith("| `"):
+            path, function, reason, tests = (cell.strip() for cell in line.strip("|").split(" | "))
+            rows.append((path.strip("`"), function.strip("`"), reason, tests.rstrip(" |")))
+    return rows
+
+
+def test_the_coverage_debt_page_registers_every_licensed_guard() -> None:
+    """Each licensed pragma has one row on the debt page, with a reason and a real test.
+
+    The rows name the guards in the order of the inventory. A row either names tests that
+    exist, or says that the invariant has none yet, so the page shows the open debt.
+    """
+    guards = _registered_guards()
+    assert [guard[:2] for guard in guards] == [
+        (row["path"], row["function"]) for row in _fixture()["licensed"]
+    ]
+    for path, function, reason, tests in guards:
+        assert len(reason) >= 40, (path, function)
+        named = NAMED_TEST.findall(tests)
+        assert named or tests == "None yet", (path, function, tests)
+        for file, node in named:
+            owners = set(_owners((ROOT / file).read_text(encoding="utf-8")).values())
+            assert set(node.split("::")) <= owners, (file, node)
 
 
 def test_the_configured_exclude_lines_are_the_recorded_ones() -> None:

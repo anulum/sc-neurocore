@@ -1,0 +1,75 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SC-NeuroCore — Coverage debt register -->
+
+# Coverage Debt
+
+This page registers the Python source of `src/sc_neurocore` that no real test
+reaches, with the reason. Three records belong together:
+
+- [`VALIDATION.md`](https://github.com/anulum/sc-neurocore/blob/main/VALIDATION.md)
+  states how many files the coverage threshold applies to and lists every
+  omitted file pattern. It is generated.
+- `tests/fixtures/coverage_exclusions.json` pins every inline pragma, excluded
+  line pattern and omitted path. Continuous integration refuses an addition the
+  owner did not license first.
+- This page gives the reason for each licensed guard and for unreached code
+  that is kept in an omitted file.
+
+Production code is never removed to raise coverage. A defensive guard that no
+real input reaches stays in the code with a coverage pragma, a comment naming
+its invariant, a test that holds the invariant and a row on this page. Only code
+that is provably useless may be removed, with the proof recorded first.
+
+## Licensed guards
+
+One row stands for one licensed pragma, in the order of the inventory.
+`tests/test_coverage_exclusion_contract.py` compares the rows with the inventory
+and checks that every named test exists. "None yet" marks a guard whose reason
+is recorded but whose invariant still needs a test; those rows are open debt.
+
+| File | Function | Why no input reaches the guard | Invariant test |
+|---|---|---|---|
+| `src/sc_neurocore/safety_cert/_stochastic_sweep_trial.py` | `_measure_windows` | The trace has already matched the independent reference cycle by cycle, and the reference commits each window's accumulated bits as its count. The refusal guards the module's own window indexing. | None yet |
+| `src/sc_neurocore/safety_cert/_fixed_point_sweep_baseline.py` | `_require_exact_scores` | Workload words are validated to 0 to 256, so the score words hold the exact sum, and the RTL has matched the independent reference. Only a defect in the module's graph builder reaches the refusal. | None yet |
+| `src/sc_neurocore/safety_cert/_dot_measurement_harness.py` | `_verify` | Every protocol fault or score mismatch ends the generated bench with `$fatal`, and the bench prints its completion marker after the last transaction. | None yet |
+| `src/sc_neurocore/studio/api/common.py` | `request_validation_error_handler` | The application registers the handler for `RequestValidationError` only, and Starlette calls it for that class and its subclasses. | None yet |
+| `src/sc_neurocore/studio/api/adaptive_precision.py` | `_execute_resolved_preset_action` | Every action of the static preset catalogue names one of the two endpoints the function runs. | `tests/test_studio_preset_routes.py::test_every_curated_preset_action_is_well_formed` |
+| `src/sc_neurocore/studio/api/presets.py` | `api_preset_action_resolve` | Every action of the static preset catalogue defines a payload template. | `tests/test_studio_preset_routes.py::test_every_curated_preset_action_is_well_formed` |
+| `src/sc_neurocore/studio/api/presets.py` | `api_preset_action_execute` | Every action of the static preset catalogue defines a payload template. | `tests/test_studio_preset_routes.py::test_every_curated_preset_action_is_well_formed` |
+| `src/sc_neurocore/studio/api/presets.py` | `fn` | Every action of the static preset catalogue has a text identifier. | `tests/test_studio_preset_routes.py::test_every_curated_preset_action_is_well_formed` |
+| `src/sc_neurocore/studio/api/presets.py` | `fn` | Every action of the static preset catalogue defines a payload template. | `tests/test_studio_preset_routes.py::test_every_curated_preset_action_is_well_formed` |
+| `src/sc_neurocore/studio/api/compiler.py` | `cosim_integrators_of` | The compile route calls the function only after the same lookup found the same model name in the static catalogue. | None yet |
+| `src/sc_neurocore/studio/platform/recording_uploads.py` | `append` | The blocking local staging file stores at least one byte of a non-empty write or raises. | None yet |
+| `src/sc_neurocore/studio/_training_events.py` | `_event_from_platform_record` | The only caller passes a terminal status, and every terminal status maps to a terminal event before the fallback. | `tests/test_studio_training_events.py::test_every_terminal_record_streams_its_terminal_event` |
+| `src/sc_neurocore/studio/_training_stream.py` | `_stream_metrics` | An unknown job returns and a job without a local proxy continues before the check, and a present job always subscribes to a queue. | `tests/test_studio_training_events.py::test_a_live_record_without_its_proxy_job_streams_heartbeats`, `tests/test_studio_training_events.py::test_an_in_process_job_streams_to_completion_and_an_unknown_job_is_not_found` |
+| `src/sc_neurocore/studio/model_scan.py` | `_build_model_scan_manifest` | The only caller passes the public form of scan entries, which is always a mapping. | `tests/test_studio_model_scan.py::test_every_scan_entry_is_a_mapping_counted_under_its_text_pattern` |
+| `src/sc_neurocore/studio/model_scan.py` | `_build_model_scan_manifest` | The scan builds every entry's pattern as text. | `tests/test_studio_model_scan.py::test_every_scan_entry_is_a_mapping_counted_under_its_text_pattern` |
+| `src/sc_neurocore/studio/platform/evidence_bundle.py` | `_bundle_summary` | The module builds every bundle entry with a literal text type. | `tests/test_studio_evidence_bundle_write.py::test_write_studio_evidence_bundle_copies_project_job_audit_and_replay` |
+| `src/sc_neurocore/studio/platform/storage_spool_staging.py` | `_write_recording_seed` | A write to a regular file stores at least one byte or raises. | `tests/test_studio_storage_seed_write_refusals.py::test_staging_copies_a_received_recording_byte_for_byte` |
+| `src/sc_neurocore/studio/trace_projection.py` | `display_sample_indices` | The bucket count stays below half the step count, so every bucket is wider than two steps. | `tests/test_studio_trace_projection.py::TestDisplaySampleIndices::test_no_budget_leaves_a_bucket_empty` |
+| `src/sc_neurocore/studio/platform/storage_seed_files.py` | `receive_storage_seed_files` | The staging file is a buffered binary stream on a regular file, whose write stores every byte or raises. The refusal line below the guard carries a second pragma under the same reason. | `tests/test_studio_storage_seed_write_refusals.py::test_receipt_stages_every_frame_whole_through_a_buffered_binary_stream` |
+
+The inventory also pins older pragmas that predate these licences. They keep
+their recorded place there and are not listed here.
+
+## Unreached code kept in omitted files
+
+These files are still outside the coverage threshold. The code below is kept,
+although no real input reaches it, and needs a licensed pragma before its file
+is measured.
+
+| File | Function | Kept code | Why no input reaches it |
+|---|---|---|---|
+| `src/sc_neurocore/studio/platform/evidence_bundle_payloads.py` | `_weight_restore_payload`, `_weight_restore_attach_payload` | The checks of the evidence classification and status | The validator called just before refuses any classification but training and any status but completed. The checks stay as the bundle's own second line. |
+| `src/sc_neurocore/studio/platform/pipeline_process.py` | `_result_mapping` | The refusal of a result that is not a mapping | `run_pipeline` returns a mapping on every path. The check keeps a malformed result out of the written evidence. |
+
+## Code removed as provably useless
+
+| File | Function | Removed code | Proof |
+|---|---|---|---|
+| `src/sc_neurocore/studio/model_introspection.py` | `_classify_fields` | The second branch for known state variables, `elif name in _KNOWN_STATE_VARS` | The first condition of the same chain is `name in _KNOWN_STATE_VARS or ...`, so it takes every name the branch could take. The name is a local string and the set never changes. On all 185 registered models and 2,652 constructed field names, the classifier with the branch and the one without it gave the same result, and the branch ran 0 times. |

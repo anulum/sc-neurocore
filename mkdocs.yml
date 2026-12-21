@@ -547,6 +547,7 @@ nav:
           - Audit Cadence: development/audit_cadence.md
           - Maintenance Tools: development/maintenance_tools.md
           - CI/CD Workflows: development/ci_workflows.md
+          - Coverage Debt: development/coverage_debt.md
           - Native Go MAT Statement Gate: development/native_go_coverage.md
           - Security Hardening: development/security_hardening.md
           - Threat Model: development/threat_model.md

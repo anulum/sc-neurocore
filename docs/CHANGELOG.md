@@ -118,6 +118,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- A coverage debt page registers every owner-licensed guard with the reason no input reaches it and the test that
+  holds its invariant, and marks the guards that still need one. It also lists unreached code that is kept in files
+  outside the coverage threshold, and code removed as provably useless, with the proof. A contract test compares the
+  page with the coverage inventory.
+
 - Native equation compilation accepts signed arithmetic denominators whose
   encoded range excludes zero. Catalogue replay qualifies Lapicque and
   ResonateAndFire at Q32.32 and Brunel–Wang at Q16.16 through both function
