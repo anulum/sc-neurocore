@@ -329,6 +329,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the Studio benchmark contribution module: new tests refuse a submission that is not
+  an object and leave a stored databank row without a measured backend out of the leaderboard. Further real tests
+  refuse a non-positive DCLS kernel width, a model-scan payload whose scan metadata names another schema, and run the
+  pipeline process task without EDA limits.
+
 - The coverage union measures the Studio behaviour probe and the equation hardware path. A new test publishes a
   probed profile and holds its input and result digests to the canonical JSON of what it publishes.
 

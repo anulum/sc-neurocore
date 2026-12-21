@@ -469,7 +469,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_ice40_route_replay.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_control.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_job.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/benchmark_contribution.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/dcls.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_introspection.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/api/training_weights.py",

@@ -146,6 +146,9 @@ def test_forward_parity_validates_input() -> None:
         dcls_forward_parity(spikes=[], weights_q88=[], centre_q88=256, sigma_q88=256)
     with pytest.raises(ValueError):
         dcls_forward_parity(spikes=[1, 0], weights_q88=[256], centre_q88=256, sigma_q88=256)
+    for sigma in (0, -256):
+        with pytest.raises(ValueError, match=f"sigma_q88 must be positive, got {sigma}"):
+            dcls_forward_parity(spikes=[1], weights_q88=[256], centre_q88=256, sigma_q88=sigma)
 
 
 def test_benchmark_reports_fastest_first_speedups_with_context() -> None:

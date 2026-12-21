@@ -93,6 +93,35 @@ def test_store_and_leaderboard_roundtrip(databank: Path) -> None:
     assert {e["handle"] for e in board["entries"]} == {"ada", "grace"}
 
 
+def test_a_submission_that_is_not_an_object_is_refused_whole() -> None:
+    """Refuse a submission that is not a JSON object with one authored reason and no field checks."""
+    payloads: tuple[object, ...] = ([], "submission", 7, None)
+    for payload in payloads:
+        assert bc.validate_submission(payload) == ["submission must be an object"]
+
+
+def test_the_leaderboard_skips_a_stored_row_without_a_measured_backend(databank: Path) -> None:
+    """Rank only stored rows that measured a backend; a row without one is left out.
+
+    A databank row whose run measured no backend has no fastest backend to rank, so
+    the leaderboard skips it instead of inventing a speed-up; the row itself stays in
+    the databank page.
+    """
+    bc.store_contribution(_small_run(), handle="ada", path=databank)
+    empty_row = {
+        "schema_version": bc.SUBMISSION_SCHEMA_VERSION,
+        "backends": [],
+        "contributor": {"handle": "empty"},
+    }
+    with databank.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(empty_row) + "\n")
+
+    assert len(bc.load_databank(path=databank)) == 2
+    board = bc.databank_leaderboard(path=databank)
+    assert board["count"] == 1
+    assert [entry["handle"] for entry in board["entries"]] == ["ada"]
+
+
 def test_store_refuses_an_identifying_submission(databank: Path) -> None:
     """Refuse an identifying payload before creating any databank file."""
     leaky = _small_run()

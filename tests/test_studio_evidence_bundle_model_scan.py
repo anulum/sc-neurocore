@@ -67,6 +67,12 @@ def test_write_studio_evidence_bundle_includes_model_scan(tmp_path: Path) -> Non
         (lambda p: p.pop("scan_metadata"), "requires scan metadata"),
         (
             lambda p: cast(dict[str, object], p["scan_metadata"]).__setitem__(
+                "schema_version", "studio.model-scan.v0"
+            ),
+            "unsupported scan metadata",
+        ),
+        (
+            lambda p: cast(dict[str, object], p["scan_metadata"]).__setitem__(
                 "evidence_classification", "synthesis"
             ),
             "classified as analysis evidence",

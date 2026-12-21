@@ -22,7 +22,6 @@ from sc_neurocore.studio.platform.pipeline_process import run_pipeline_process_t
 
 def _context(tmp_path: Path) -> StudioJobContext:
     """Return a confined job context for direct process-task tests."""
-
     work_dir = tmp_path / "job"
     work_dir.mkdir()
     return StudioJobContext(
@@ -35,7 +34,6 @@ def _context(tmp_path: Path) -> StudioJobContext:
 
 def test_pipeline_process_task_writes_result_and_action_evidence(tmp_path: Path) -> None:
     """Pipeline task writes the route-compatible result and evidence artifacts."""
-
     context = _context(tmp_path)
 
     result = run_pipeline_process_task(
@@ -67,6 +65,26 @@ def test_pipeline_process_task_writes_result_and_action_evidence(tmp_path: Path)
     assert evidence_payload["job_id"] == "sj_pipeline_test"
 
 
+def test_pipeline_process_task_runs_without_process_limits(tmp_path: Path) -> None:
+    """A request that names no EDA limits runs without them and returns the same verdict."""
+    context = _context(tmp_path)
+
+    result = run_pipeline_process_task(
+        context,
+        {"graph": {"populations": [], "projections": []}, "target": "ice40"},
+    )
+
+    assert result == {
+        "errors": ["Network has no populations"],
+        "step": "validate",
+        "success": False,
+    }
+    assert [written.relative_path for written in context.artifacts] == [
+        "pipeline/result.json",
+        "pipeline/evidence.json",
+    ]
+
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -84,7 +102,6 @@ def test_pipeline_process_task_rejects_invalid_payloads(
     payload: dict[str, object],
 ) -> None:
     """Invalid process payloads fail before pipeline artifacts are written."""
-
     context = _context(tmp_path)
 
     with pytest.raises(ValueError, match="Studio pipeline payload|EDA process CPU limit"):
