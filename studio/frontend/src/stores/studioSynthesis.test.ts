@@ -282,6 +282,21 @@ it.each(actions)("%s drops a refused run's failure when the target is chosen awa
   expect(get().isSimulating).toBe(false);
 }, 360_000);
 
+it.each(actions)("%s ends with the seal refusal when its target becomes unsealable during the run", async (action) => {
+  await compileOde();
+  const armed = arm("answer", (method, path) => method === "POST" && path === ROUTE[action]);
+  const run = get()[action]();
+  await until(() => held > armed);
+  // A lone surrogate has no UTF-8 form, so the run's current inputs can no longer be sealed.
+  get().setSynthTarget(String.fromCharCode(0xd800));
+  release();
+  await expect(run).resolves.toBeUndefined();
+  expect(get().error).toBe("A sealable string must not contain an unpaired surrogate.");
+  expect(get().synthResult).toBeNull();
+  expect(get().multiTargetResult).toBeNull();
+  expect(get().isSimulating).toBe(false);
+}, 360_000);
+
 it.each(actions)("%s remains owned during operator refresh", async (action) => {
   await compileOde();
   const armed = arm("answer", (method, path) => method === "GET" && REFRESH.has(path));

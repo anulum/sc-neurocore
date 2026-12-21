@@ -508,6 +508,32 @@ it("cancels further reads when the first running update closes the session", asy
   }
 }, 110_000);
 
+it("leaves no read scheduled when the first running update closes the session", async () => {
+  const bench = await openWorkbench();
+  const received: string[] = [];
+  const session = createAnalysisJobSession({
+    api: liveApi,
+    // Long enough that a read scheduled after the disposal is still waiting when it is counted.
+    pollIntervalMs: 600_000,
+    onChange: state => {
+      received.push(state.phase);
+      if (received.length === 3) session.dispose();
+    },
+  });
+  const timers = () => process.getActiveResourcesInfo().filter(kind => kind === "Timeout").length;
+  try {
+    await session.startJob(curve);
+    expect(received[2]).toMatch(/^(pending|running)$/);
+    // Disposing again clears any timer the session still holds, so the count drops only if one was left.
+    const before = timers();
+    session.dispose();
+    expect(timers()).toBe(before);
+  } finally {
+    session.dispose();
+    await bench.close();
+  }
+}, 110_000);
+
 it("ignores a failed status read after the workbench closes", async () => {
   const bench = await openWorkbench();
   const entered = signal();

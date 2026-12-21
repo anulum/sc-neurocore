@@ -55,11 +55,12 @@ export async function runStoreSynthesis(
     if (synthesisKey(get()) !== key) { set({ isSimulating: false }); return; }
     set(patch);
   } catch (error: unknown) {
-    // The inputs of a started run can no longer become unsealable: compile and
-    // co-simulation are refused while it runs, and every service answer is sealable.
-    if (key !== null && synthesisKey(get()) !== key) {
-      set({ isSimulating: false }); return;
-    }
-    set(synthesisFailureState(error));
+    let failure = error;
+    try {
+      if (key !== null && synthesisKey(get()) !== key) {
+        set({ isSimulating: false }); return;
+      }
+    } catch (currentInputError: unknown) { failure = currentInputError; }
+    set(synthesisFailureState(failure));
   }
 }
