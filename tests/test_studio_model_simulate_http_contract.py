@@ -24,8 +24,10 @@ import pytest
 fastapi = pytest.importorskip("fastapi")
 httpx = pytest.importorskip("httpx")
 
+from fastapi.exceptions import RequestValidationError
 from starlette.testclient import TestClient
 
+from sc_neurocore.studio.api.common import request_validation_error_handler
 from sc_neurocore.studio.app import create_app
 
 ATIF = "AdaptiveThresholdIFNeuron"
@@ -53,6 +55,21 @@ def _post(client: TestClient, route: str, body: dict[str, Any]) -> Any:
 
 def _raw_post(client: TestClient, route: str, raw_body: bytes) -> Any:
     return client.post(route, content=raw_body, headers={"Content-Type": "application/json"})
+
+
+def test_the_validation_handler_serves_only_request_validation_errors() -> None:
+    """Register the validation handler of the real application for one exception class only.
+
+    The handler's re-raise of any other exception keeps an owner-licensed pragma under the
+    named invariant that the application registers it for ``RequestValidationError`` alone,
+    so Starlette never hands it anything else.
+    """
+    handlers = create_app().exception_handlers
+    served = [
+        raised for raised, serve in handlers.items() if serve is request_validation_error_handler
+    ]
+
+    assert served == [RequestValidationError]
 
 
 class TestRejectedRequests:

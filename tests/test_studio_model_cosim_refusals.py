@@ -26,6 +26,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.api.compiler import cosim_integrators_of
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.model_catalogue import get_model_detail
 from sc_neurocore.studio.model_compile_configuration import resolve_model_compile_configuration
@@ -102,6 +103,26 @@ INTEGRATORS = [
     ("SCScaledResetAdaptiveIFNeuron", "rk4", "it offers none"),
     ("AdExNeuron", "rk4", "it offers euler"),
 ]
+
+
+@pytest.mark.parametrize("unknown", ["NoSuchNeuron", "lapicqueneuron"])
+def test_a_name_outside_the_catalogue_never_reaches_the_cosim_lookup(unknown: str) -> None:
+    """Refuse an unknown model while its compile resolves, before its integrators are looked up.
+
+    The lookup's missing-model guard keeps an owner-licensed pragma under the named
+    invariant that the route resolves the same name through the same catalogue first. The
+    catalogue has no detail for these names, and the resolve refuses each of them; a name
+    that resolves is found again by the lookup.
+    """
+    assert get_model_detail(unknown) is None
+    with pytest.raises(AuthoredRefusal, match="Unknown Studio model"):
+        resolve_model_compile_configuration({"model_name": unknown})
+
+    resolved = resolve_model_compile_configuration(cosim_request("LapicqueNeuron"))
+    detail = get_model_detail(resolved.model_name)
+    assert detail is not None
+    offered = detail["compile_configuration"]["cosim_integrators"]
+    assert cosim_integrators_of(resolved.model_name) == offered
 
 
 @pytest.mark.parametrize(("model_name", "integrator", "offered"), INTEGRATORS)

@@ -17,6 +17,9 @@ too and the upload is dropped.
 Not reached, by design: the guard against a write that stores nothing. The
 staging file is a regular file opened without a buffer; its writes return a
 positive count or raise, never 0 or ``None``, and no stand-in replaces it here.
+
+That guard keeps an owner-licensed pragma. A test here holds its invariant on the
+staging file itself: a blocking regular file whose writes report their full length.
 """
 
 from __future__ import annotations
@@ -169,6 +172,26 @@ def test_expiry_preserves_an_active_reader_and_releases_its_file(
         authority.close()
         for timer in timers:
             timer.join(timeout=10.0)
+
+
+def test_the_staging_file_is_a_blocking_regular_file_that_stores_each_write(
+    uploads: RecordingUploads,
+) -> None:
+    """Write to the staging file of a borrowed upload and have each write stored whole.
+
+    The upload's write-progress guard keeps an owner-licensed pragma under the named
+    invariant that its blocking local staging file accepts at least one byte of a
+    non-empty write or raises. The file a borrowed upload lends is that staging file: it
+    is regular and blocking, and writes from one byte to a whole recording chunk report
+    their full length.
+    """
+    upload_id = _sealed(uploads)
+    with uploads.borrow_seed(ACTOR, upload_id, _declaration()) as seed:
+        descriptor = seed.stream.fileno()
+        assert stat.S_ISREG(os.fstat(descriptor).st_mode)
+        assert os.get_blocking(descriptor)
+        for length in (1, 4097, RECORDING_CHUNK_BYTES):
+            assert seed.stream.write(memoryview(bytes(length))) == length
 
 
 def test_an_upload_needs_an_actor(uploads: RecordingUploads) -> None:

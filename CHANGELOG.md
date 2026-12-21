@@ -334,6 +334,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- Three licensed Studio guards gain tests of their invariants: the validation handler is registered for request
+  validation errors alone, a model name outside the catalogue is refused before its co-simulation integrators are
+  looked up, and the recording staging file is a blocking regular file that stores each write whole.
+
 - The coverage union measures the Studio benchmark contribution module: new tests refuse a submission that is not
   an object and leave a stored databank row without a measured backend out of the leaderboard. Further real tests
   refuse a non-positive DCLS kernel width, a model-scan payload whose scan metadata names another schema, and run the
