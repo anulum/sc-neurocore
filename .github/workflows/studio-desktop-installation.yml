@@ -163,7 +163,8 @@ jobs:
           ruff check --isolated --config 'lint.pydocstyle.convention = "numpy"' \
             --select D,E902 --ignore-noqa --no-cache "${files[@]}"
           mypy --strict --explicit-package-bases "${files[@]}"
-          bandit -q -c pyproject.toml src/sc_neurocore/studio/desktop/{bundle,installation,installation_registration,install}.py
+          bandit -q -c pyproject.toml \
+            src/sc_neurocore/studio/desktop/{bundle,installation,installation_registration,install}.py
           bandit -q -c pyproject.toml src/sc_neurocore/studio/desktop/archive.py
       - name: Reproduce complete delivery archives and install extracted bytes
         env:

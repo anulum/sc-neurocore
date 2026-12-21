@@ -39,7 +39,7 @@ from sc_neurocore.neurons.readiness import (
     lane_source_problems,
     verify_model,
 )
-from tools.ci_workflow_inventory import ci_jobs_text
+from tools.ci_workflow_inventory import ci_job
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DESCRIPTOR = "src/sc_neurocore/neurons/model_descriptors/LapicqueNeuron.toml"
@@ -379,11 +379,11 @@ def _engine_wheel_cache_patterns() -> list[str]:
     the software-adapter job. Both must name the same build inputs, so neither can be reused
     after a source the other would rebuild for.
     """
-    workflow = ci_jobs_text("test-engine-wheels", "gpu-software-adapter-refusal")
     keys = [
-        line
-        for line in workflow.splitlines()
-        if "-engine-v1-release-" in line and "hashFiles(" in line
+        key
+        for name in ("test-engine-wheels", "gpu-software-adapter-refusal")
+        for step in ci_job(name)["steps"]
+        if "-engine-v1-release-" in (key := str(step.get("with", {}).get("key", "")))
     ]
     assert len(keys) == 2, keys
     patterns = [

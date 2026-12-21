@@ -89,8 +89,12 @@ jobs:
               failed+=("$target")
               echo "::error::fuzz target $target found a crash"
             fi
-            printf '{\n  "schema_version": 1,\n  "target": "%s",\n  "toolchain": "nightly-2026-12-06",\n  "max_total_time_seconds": %s,\n  "max_len_bytes": 8192,\n  "started_utc": "%s",\n  "finished_utc": "%s",\n  "elapsed_seconds": %s,\n  "exit_code": %s,\n  "status": "%s",\n  "artifact_count": %s\n}\n' \
-              "$target" "${MAX_TOTAL_TIME}" "$started_utc" "$finished_utc" "$elapsed_seconds" "$rc" "$status" "$artifact_count" \
+            # One receipt line per argument, in the order of the receipt's fields.
+            printf '%s\n' '{' '  "schema_version": 1,' "  \"target\": \"$target\"," \
+              '  "toolchain": "nightly-2026-12-06",' "  \"max_total_time_seconds\": ${MAX_TOTAL_TIME}," \
+              '  "max_len_bytes": 8192,' "  \"started_utc\": \"$started_utc\"," \
+              "  \"finished_utc\": \"$finished_utc\"," "  \"elapsed_seconds\": $elapsed_seconds," \
+              "  \"exit_code\": $rc," "  \"status\": \"$status\"," "  \"artifact_count\": $artifact_count" '}' \
               > "fuzz/receipts/${target}.json"
             echo "::endgroup::"
           done

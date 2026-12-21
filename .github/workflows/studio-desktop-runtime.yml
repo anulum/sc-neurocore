@@ -58,7 +58,8 @@ jobs:
           cache-dependency-path: requirements/studio-assembly-tools-linux-x86_64.txt
       - name: Install the complete locked controller profile
         run: |
-          python -m pip install --require-hashes --only-binary :all: -r requirements/studio-assembly-tools-linux-x86_64.txt
+          python -m pip install --require-hashes --only-binary :all: \
+            -r requirements/studio-assembly-tools-linux-x86_64.txt
       - name: Acquire original pinned archives and validate catalogs
         env:
           STARTED_AT: ${{ steps.clock.outputs.started_at }}
@@ -189,7 +190,8 @@ jobs:
         run: |
           set -euo pipefail
           input_root="$RUNNER_TEMP/studio-runtime-producer/inputs"
-          printf '%s  %s\n' aaa35bdf0d0e1319bebdeb87b480c990ad47aecf3d76ac20bcfcb4f482907aaa "$input_root/data/portable-python.tar.gz" | sha256sum --check --strict
+          printf '%s  %s\n' aaa35bdf0d0e1319bebdeb87b480c990ad47aecf3d76ac20bcfcb4f482907aaa \
+            "$input_root/data/portable-python.tar.gz" | sha256sum --check --strict
           (
             cd "$input_root/data"
             find . -type f -print0 | sort -z | xargs -0 sha256sum
@@ -244,7 +246,8 @@ jobs:
             printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_RUNTIME "$namespace/staging/python"
             printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_CATALOG "$namespace/inputs/data/wheels/catalog.json"
             printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_INPUTS "$namespace/inputs/data/wheels"
-            printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_INCOMPATIBLE_CATALOG "$namespace/inputs/data/foreign/catalog.json"
+            printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_INCOMPATIBLE_CATALOG \
+              "$namespace/inputs/data/foreign/catalog.json"
             printf '%s=%s\n' SC_NEUROCORE_STUDIO_ASSEMBLY_SCRIPT_CATALOG "$namespace/inputs/data/scripts/catalog.json"
           } >> "$GITHUB_ENV"
           date +%s > "$namespace/diagnostics/started-at"
@@ -511,7 +514,9 @@ jobs:
           )
           PY
       - name: Require unchanged source and cache policy
-        run: git diff --exit-code -- tools/studio_desktop_*.py tools/studio_desktop_generated_bytecode.toml studio/desktop/assembly_tests studio/desktop/assembly-coverage.ini
+        run: >-
+          git diff --exit-code -- tools/studio_desktop_*.py tools/studio_desktop_generated_bytecode.toml
+          studio/desktop/assembly_tests studio/desktop/assembly-coverage.ini
       - name: Preserve actual cohort diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

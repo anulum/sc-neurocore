@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — YAML lint configuration (yamllint)
+
+extends: default
+
+ignore: |
+  # A conda-build recipe is a Jinja template that renders to YAML; the template itself is not YAML.
+  conda/meta.yaml
+  # Byte-for-byte records of Vertex AI jobs that already ran: the evidence of those runs, never rewritten.
+  results/posner_external_data/
+
+rules:
+  # 120 columns; a long command wraps with a continuation, and a line holding one unbreakable
+  # token (a URL, a digest, a test node id), alone or as a key's value, may run past it.
+  line-length:
+    max: 120
+    allow-non-breakable-inline-mappings: true
+  # Workflow and configuration files are single documents and do not open with "---".
+  document-start: disable
+  # Values are true/false only; GitHub Actions' trigger key is spelt "on", so keys are not checked.
+  truthy:
+    allowed-values: ["true", "false"]
+    check-keys: false
+  # One space before an inline comment, as the files are written ("uses: …@sha # v7").
+  comments:
+    min-spaces-from-content: 1

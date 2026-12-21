@@ -55,5 +55,10 @@ jobs:
           language: rust
           sanitizer: address
           github-token: ${{ github.token }}
-          mode: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'batch' || 'code-change' }}
-          fuzz-seconds: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 3600 || 600 }}
+          # Folded: the line break falls inside the expression, where the space it becomes changes nothing.
+          mode: >-
+            ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+            && 'batch' || 'code-change' }}
+          fuzz-seconds: >-
+            ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+            && 3600 || 600 }}

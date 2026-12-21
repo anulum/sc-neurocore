@@ -51,15 +51,19 @@ def test_main_ci_test_job_installs_hash_locked_quantum_simulators() -> None:
     quantum_lock = (
         "python -m pip install --require-hashes --only-binary :all: -r requirements/ci-quantum.txt"
     )
-    quantum_check = (
-        'python -c "import qiskit, qiskit_aer, pennylane; '
-        "assert qiskit.__version__ == '2.6.2'; "
-        "assert qiskit_aer.__version__ == '0.18.4'; "
-        "assert pennylane.__version__ == '0.45.1'\""
-    )
+    quantum_check = [
+        'python -c "',
+        "import qiskit, qiskit_aer, pennylane",
+        "assert qiskit.__version__ == '2.6.2'",
+        "assert qiskit_aer.__version__ == '0.18.4'",
+        "assert pennylane.__version__ == '0.45.1'",
+        '"',
+    ]
 
     assert lines.index(torch_lock) < lines.index(dev_install) < lines.index(quantum_lock)
-    assert quantum_check in lines[lines.index(quantum_lock) + 1 :]
+    start = lines.index("import qiskit, qiskit_aer, pennylane") - 1
+    assert start > lines.index(quantum_lock)
+    assert lines[start : start + len(quantum_check)] == quantum_check
 
 
 def test_main_ci_test_job_builds_and_verifies_stochastic_doctor_core() -> None:
@@ -75,9 +79,10 @@ def test_main_ci_test_job_builds_and_verifies_stochastic_doctor_core() -> None:
     assert "src/sc_neurocore/stochastic_doctor/stochastic_doctor_core${EXT_SUFFIX}" in run_text
     assert "${PLATLIB}/stochastic_doctor_core${EXT_SUFFIX}" in run_text
     assert (
-        'python -c "import stochastic_doctor_core; '
-        "from sc_neurocore.stochastic_doctor import stochastic_doctor_core as pkg; "
-        'assert pkg is not None"'
+        'python -c "\n'
+        "import stochastic_doctor_core\n"
+        "from sc_neurocore.stochastic_doctor import stochastic_doctor_core as pkg\n"
+        'assert pkg is not None\n"'
     ) in run_text
     assert (REPO_ROOT / "crates" / "stochastic_doctor_core" / "Cargo.lock").is_file()
 

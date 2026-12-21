@@ -146,8 +146,11 @@ jobs:
             -r requirements/runtime.txt -r requirements/hub.txt
           "$RUNNER_TEMP/installed/bin/pip" install --no-deps dist/sc_neurocore-*.whl
           "$RUNNER_TEMP/installed/bin/pip" install --no-deps "$RUNNER_TEMP/studio-native-wheel/"*.whl
-          "$RUNNER_TEMP/installed/bin/python" -I -c \
-            'from sc_neurocore_engine.ir import ScGraphBuilder; graph = ScGraphBuilder("installed"); graph.output("value", graph.input("drive", "i16")); assert not graph.build().verify()'
+          "$RUNNER_TEMP/installed/bin/python" -I -c '
+          from sc_neurocore_engine.ir import ScGraphBuilder
+          graph = ScGraphBuilder("installed")
+          graph.output("value", graph.input("drive", "i16"))
+          assert not graph.build().verify()'
           python tools/studio_installed_acceptance.py --python "$RUNNER_TEMP/installed/bin/python"
 
       - name: Accept codecs in the release wheel
@@ -267,7 +270,10 @@ jobs:
             done
           } > "$NOTES_FILE"
           size="$(wc -c < "$NOTES_FILE")"
-          test "$size" -le 125000 || { echo "release body is $size bytes; GitHub allows 125000 characters" >&2; exit 1; }
+          if ! test "$size" -le 125000; then
+            echo "release body is $size bytes; GitHub allows 125000 characters" >&2
+            exit 1
+          fi
           cp "$NOTES_FILE" "$BUNDLE_DIR/release_notes.md"
           echo "notes_file=$NOTES_FILE" >> "$GITHUB_OUTPUT"
           {

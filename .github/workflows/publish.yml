@@ -135,8 +135,11 @@ jobs:
             -r requirements/runtime.txt -r requirements/hub.txt
           "$RUNNER_TEMP/installed/bin/pip" install --no-deps dist/sc_neurocore-*.whl
           "$RUNNER_TEMP/installed/bin/pip" install --no-deps dist-engine/*.whl
-          "$RUNNER_TEMP/installed/bin/python" -I -c \
-            'from sc_neurocore_engine.ir import ScGraphBuilder; graph = ScGraphBuilder("installed"); graph.output("value", graph.input("drive", "i16")); assert not graph.build().verify()'
+          "$RUNNER_TEMP/installed/bin/python" -I -c '
+          from sc_neurocore_engine.ir import ScGraphBuilder
+          graph = ScGraphBuilder("installed")
+          graph.output("value", graph.input("drive", "i16"))
+          assert not graph.build().verify()'
           python tools/studio_installed_acceptance.py --python "$RUNNER_TEMP/installed/bin/python"
       - name: Accept codecs in the release wheel
         run: |
@@ -304,10 +307,10 @@ jobs:
       matrix:
         python-version: ["3.14"]
         target:
-          - { runner: ubuntu-24.04, artifact: ubuntu-24.04 }
-          - { runner: windows-2025-vs2026, artifact: windows-2025-vs2026 }
-          - { runner: macos-26, artifact: macos-26 }
-          - { runner: ubuntu-24.04-arm, artifact: linux-arm64 }
+          - {runner: ubuntu-24.04, artifact: ubuntu-24.04}
+          - {runner: windows-2025-vs2026, artifact: windows-2025-vs2026}
+          - {runner: macos-26, artifact: macos-26}
+          - {runner: ubuntu-24.04-arm, artifact: linux-arm64}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0

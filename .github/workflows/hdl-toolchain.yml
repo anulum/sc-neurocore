@@ -79,7 +79,9 @@ jobs:
           archive="$RUNNER_TEMP/scn-hdl-published/scn-hdl.tar.gz"
           echo "$SCN_HDL_SDK_SHA256  $archive" | sha256sum --check
           # Only plain files and folders, all under scn-hdl/, and no '..' part.
-          tar -tzf "$archive" | awk '$0 !~ /^scn-hdl(\/|$)/ || $0 ~ /(^|\/)\.\.(\/|$)/ { print; bad = 1 } END { exit bad }'
+          tar -tzf "$archive" | awk '
+            $0 !~ /^scn-hdl(\/|$)/ || $0 ~ /(^|\/)\.\.(\/|$)/ { print; bad = 1 }
+            END { exit bad }'
           tar -tvzf "$archive" | awk 'substr($1, 1, 1) !~ /^[-d]$/ { print; bad = 1 } END { exit bad }'
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           echo "$SCN_HDL_SDK_YICES_SHA256  $RUNNER_TEMP/scn-hdl/bin/yices-smt2" | sha256sum --check
@@ -105,7 +107,11 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/scn-hdl
-          key: ubuntu24-x64-hdl-yosys070-sby070-z34812-3b15884d-yices270-generic-v1-sv2v0013-${{ steps.build-environment.outputs.digest }}-${{ hashFiles('.github/workflows/hdl-toolchain.yml', 'tools/build_yices.sh', 'tools/check_yices_isa.sh', 'requirements/sby.txt') }}
+          # Folded: each line break falls inside an expression, where the space it becomes changes nothing.
+          key: >-
+            ubuntu24-x64-hdl-yosys070-sby070-z34812-3b15884d-yices270-generic-v1-sv2v0013-${{
+            steps.build-environment.outputs.digest }}-${{ hashFiles('.github/workflows/hdl-toolchain.yml',
+            'tools/build_yices.sh', 'tools/check_yices_isa.sh', 'requirements/sby.txt') }}
       - name: Build the verified stable sources once
         if: ${{ inputs.rebuild_sdk && steps.tools.outputs.cache-hit != 'true' }}
         shell: bash
@@ -233,10 +239,13 @@ jobs:
             printf '%s\n' 'Z3 package Ubuntu noble universe 4.8.12-3.1build1 amd64'
             printf '%s\n' 'Z3 runtime libc6 >= 2.38; libgcc-s1 >= 3.4; libstdc++6 >= 13.1'
             printf '%s\n' 'Z3 Ubuntu archive signature F6ECB3762474EDA9D21B7022871920D1991BC93C'
-            printf '%s\n' 'Z3 Ubuntu noble InRelease SHA256 cdb2f31d809f589719a53c6ad15f255b27569c4059542ada282aaa21b8e164b0'
-            printf '%s\n' 'Z3 Ubuntu noble universe Packages.xz SHA256 ba9057fa1b91438cc8a1d26808d00c85389fe101d0c1496254df97236405599a'
+            printf '%s %s\n' 'Z3 Ubuntu noble InRelease SHA256' \
+              'cdb2f31d809f589719a53c6ad15f255b27569c4059542ada282aaa21b8e164b0'
+            printf '%s %s\n' 'Z3 Ubuntu noble universe Packages.xz SHA256' \
+              'ba9057fa1b91438cc8a1d26808d00c85389fe101d0c1496254df97236405599a'
             printf '%s\n' 'Z3 asset SHA256 3b15884d5f77563b2941f5c679ce9c3d252d098340094f46b891bc57603e3793'
-            printf '%s\n' 'Z3 asset SHA512 2be0041846ef17c141ff96a3aad8958e7c6e36a06af93a0c902833818edda0c766c920c4938f539caaab953d4db78b3f4d1f2e8cca5cffa91232e76c4a806e21'
+            printf '%s %s\n' 'Z3 asset SHA512' \
+              '2be0041846ef17c141ff96a3aad8958e7c6e36a06af93a0c902833818edda0c766c920c4938f539caaab953d4db78b3f4d1f2e8cca5cffa91232e76c4a806e21'
             printf '%s\n' 'Z3 binary SHA256 c05be002097e2f2106efeeac03e58032e3f5cca10104f95d7a0ddc0bd3f907cb'
             cat "$tool_prefix/share/yices-build/PROVENANCE.txt"
             cat "$RUNNER_TEMP/scn-hdl-build-environment.txt"

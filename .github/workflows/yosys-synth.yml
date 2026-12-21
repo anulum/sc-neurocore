@@ -199,8 +199,8 @@ jobs:
                 continue
               fi
               if ! attested_data="$(python -c \
-                'import json,sys; r=json.load(open(sys.argv[1])); print(r["wall_seconds"]); print(r["peak_memory_bytes"]); print(r["native_status"])' \
-                "$attestation" 2>> "$log")"; then
+                'import json,sys; r=json.load(open(sys.argv[1])); print(*(r[k] for k in sys.argv[2:]), sep="\n")' \
+                "$attestation" wall_seconds peak_memory_bytes native_status 2>> "$log")"; then
                 refuse_job 'external, refused'
                 continue
               fi
@@ -261,8 +261,8 @@ jobs:
             qualified_status=ERROR
             nonvacuity_status=NOT_RUN
             if qualified_data="$(python -c \
-              'import json,sys; r=json.load(open(sys.argv[1])); print(r["status"]); print(r["primary_status"]); print(r["nonvacuity_status"])' \
-              "$qualification" 2>> "$log")"; then
+              'import json,sys; r=json.load(open(sys.argv[1])); print(*(r[k] for k in sys.argv[2:]), sep="\n")' \
+              "$qualification" status primary_status nonvacuity_status 2>> "$log")"; then
               mapfile -t qualified <<< "$qualified_data"
               if [ "${#qualified[@]}" -eq 3 ]; then
                 qualified_status="${qualified[0]}"
@@ -293,11 +293,15 @@ jobs:
           {
             echo "### SymbiYosys timing, shard ${SHARD}"
             echo
-            proofs="$(awk -F'\t' 'NR > 1 && ($2 == "PASS" || $2 == "ATTESTED") && $6 == "PASS" {n++} END {print n+0}' "$table")"
+            proofs="$(awk -F'\t' 'NR > 1 && ($2 == "PASS" || $2 == "ATTESTED") && $6 == "PASS" {n++} END {print n+0}' \
+              "$table")"
             unproven="$(awk -F'\t' 'NR > 1 && $2 == "UNPROVEN-RESOURCE" {n++} END {print n+0}' "$table")"
-            echo "Native proofs: ${proofs}. **UNPROVEN-RESOURCE: ${unproven}.** These rows are resource-incomplete, independently reviewed, and are not proofs."
+            echo "Native proofs: ${proofs}. **UNPROVEN-RESOURCE: ${unproven}.**" \
+              "These rows are resource-incomplete, independently reviewed, and are not proofs."
             echo
-            echo 'Full formal qualification is not claimed while any formal row lacks qualifying evidence. Each accepted resource-incomplete row requires its explicit reviewed index, non-vacuity audit and release-note scope.'
+            echo 'Full formal qualification is not claimed while any formal row lacks qualifying evidence.' \
+              'Each accepted resource-incomplete row requires its explicit reviewed index, non-vacuity audit' \
+              'and release-note scope.'
             echo
             echo '| Job | Status | Wall s | Max RSS KiB | Location | Native status | Cgroup peak B |'
             echo '|---|---|---:|---:|---|---|---:|'
@@ -317,6 +321,10 @@ jobs:
         run: |
           set -euo pipefail
           table="$RUNNER_TEMP/formal-timing/formal_timing_shard_${{ matrix.shard }}.tsv"
-          bad="$(tail -n +2 "$table" | awk -F'\t' '!($2 == "PASS" && $5 == "hosted" && $6 == "PASS") && !($2 == "ATTESTED" && $5 == "ML350, attested" && $6 == "PASS") && !($2 == "UNPROVEN-RESOURCE" && $5 == "ML350, attested" && $6 == "UNPROVEN-RESOURCE")' | wc -l)"
+          bad="$(tail -n +2 "$table" | awk -F'\t' '
+            !($2 == "PASS" && $5 == "hosted" && $6 == "PASS") &&
+            !($2 == "ATTESTED" && $5 == "ML350, attested" && $6 == "PASS") &&
+            !($2 == "UNPROVEN-RESOURCE" && $5 == "ML350, attested" && $6 == "UNPROVEN-RESOURCE")
+          ' | wc -l)"
           echo "Unqualified jobs in this shard: ${bad}"
           test "$bad" -eq 0

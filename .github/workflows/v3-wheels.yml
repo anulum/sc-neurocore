@@ -381,7 +381,10 @@ jobs:
           from pathlib import Path
 
           reports = Path(sys.argv[1])
-          events = [json.loads(line)["record"]["event"] for line in Path("logical/events.jsonl").read_bytes().splitlines()]
+          events = [
+              json.loads(line)["record"]["event"]
+              for line in Path("logical/events.jsonl").read_bytes().splitlines()
+          ]
           expected = [(event["tick"], event["unit_id"]) for event in events]
           assert expected, "empty Spike Log fixture"
           for sender, receiver in (("python", "rust"), ("rust", "python")):
@@ -401,11 +404,13 @@ jobs:
           "$consumer" -I -B "$dvs" camera dvs-python.sc-codec "${window[@]}" \
             --encoder python --decoder python > "$RUNNER_TEMP/codecs-dvs-python.json"
           python -I -B "$dvs" camera dvs-python.sc-codec "${window[@]}" \
-            --verify-report "$RUNNER_TEMP/codecs-dvs-python.json" --decoder rust > "$RUNNER_TEMP/codecs-dvs-python-rust.json"
+            --verify-report "$RUNNER_TEMP/codecs-dvs-python.json" --decoder rust \
+            > "$RUNNER_TEMP/codecs-dvs-python-rust.json"
           python -I -B "$dvs" camera dvs-rust.sc-codec "${window[@]}" \
             --encoder rust --decoder rust > "$RUNNER_TEMP/codecs-dvs-rust.json"
           "$consumer" -I -B "$dvs" camera dvs-rust.sc-codec "${window[@]}" \
-            --verify-report "$RUNNER_TEMP/codecs-dvs-rust.json" --decoder python > "$RUNNER_TEMP/codecs-dvs-rust-python.json"
+            --verify-report "$RUNNER_TEMP/codecs-dvs-rust.json" --decoder python \
+            > "$RUNNER_TEMP/codecs-dvs-rust-python.json"
           cmp dvs-python.sc-codec dvs-rust.sc-codec
           cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-rust.json"
           cmp "$RUNNER_TEMP/codecs-dvs-python.json" "$RUNNER_TEMP/codecs-dvs-python-rust.json"
@@ -512,11 +517,13 @@ jobs:
           "$consumer" -I -B "$shd" digits.h5 python.sc-codec --index 0 --rows 130 \
             --encoder python --decoder python > "$RUNNER_TEMP/codecs-shd-python.json"
           python -I -B "$shd" digits.h5 python.sc-codec --index 0 --rows 130 \
-            --verify-report "$RUNNER_TEMP/codecs-shd-python.json" --decoder rust > "$RUNNER_TEMP/codecs-shd-python-rust.json"
+            --verify-report "$RUNNER_TEMP/codecs-shd-python.json" --decoder rust \
+            > "$RUNNER_TEMP/codecs-shd-python-rust.json"
           python -I -B "$shd" digits.h5 rust.sc-codec --index 0 --rows 130 \
             --encoder rust --decoder rust > "$RUNNER_TEMP/codecs-shd-rust.json"
           "$consumer" -I -B "$shd" digits.h5 rust.sc-codec --index 0 --rows 130 \
-            --verify-report "$RUNNER_TEMP/codecs-shd-rust.json" --decoder python > "$RUNNER_TEMP/codecs-shd-rust-python.json"
+            --verify-report "$RUNNER_TEMP/codecs-shd-rust.json" --decoder python \
+            > "$RUNNER_TEMP/codecs-shd-rust-python.json"
           cmp python.sc-codec rust.sc-codec
 
       - name: Upload installed codec evidence
@@ -625,10 +632,17 @@ jobs:
           PY
 
       - name: Smoke test
-        run: python -c "import sc_neurocore_engine; print(sc_neurocore_engine.__version__); print(sc_neurocore_engine.simd_tier())"
+        run: >-
+          python -c "import sc_neurocore_engine; print(sc_neurocore_engine.__version__);
+          print(sc_neurocore_engine.simd_tier())"
 
       - name: HDC self-test
-        run: python -c "from sc_neurocore_engine import HDCVector; a=HDCVector(10000,seed=1); b=HDCVector(10000,seed=2); r=(a*b)*b; assert r.similarity(a)>0.99; print('HDC OK')"
+        run: >-
+          python -c "from sc_neurocore_engine import HDCVector; a=HDCVector(10000,seed=1); b=HDCVector(10000,seed=2);
+          r=(a*b)*b; assert r.similarity(a)>0.99; print('HDC OK')"
 
       - name: PetriNet self-test
-        run: python -c "import numpy as np; from sc_neurocore_engine import PetriNetEngine; e=PetriNetEngine({'w_in':np.array([[.9,0,0],[0,0,.9],[0,.9,0]]),'w_out':np.array([[0,0,.9],[0,.9,0],[.9,0,0]]),'thresholds':np.array([.3,.3,.3]),'marking':np.array([1.,0.,0.])},length=2048,seed=42); e.step(seed=100); assert e.step_count==1; print('PetriNet OK')"
+        run: >-
+          python -c "import numpy as np; from sc_neurocore_engine import PetriNetEngine;
+          e=PetriNetEngine({'w_in':np.array([[.9,0,0],[0,0,.9],[0,.9,0]]),'w_out':np.array([[0,0,.9],[0,.9,0],[.9,0,0]]),'thresholds':np.array([.3,.3,.3]),'marking':np.array([1.,0.,0.])},length=2048,seed=42);
+          e.step(seed=100); assert e.step_count==1; print('PetriNet OK')"

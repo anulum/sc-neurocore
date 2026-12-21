@@ -835,7 +835,8 @@ def test_ci_holds_the_gate_report_to_the_tracked_one() -> None:
         'tools/benchmark_evidence_gate.py --output "$RUNNER_TEMP/benchmark-evidence-gate.json"'
         in run
     )
-    assert f'cmp -s "$RUNNER_TEMP/benchmark-evidence-gate.json" {TRACKED_REPORT}' in run
+    commands = " ".join(run.replace("\\\n", " ").split())
+    assert f'cmp -s "$RUNNER_TEMP/benchmark-evidence-gate.json" {TRACKED_REPORT};' in commands
 
 
 def test_the_ci_step_fails_on_a_report_that_differs(tmp_path: Path) -> None:
