@@ -464,13 +464,11 @@ omit = [
     # (tests/test_sleep_optimizer.py, 100%); no longer omitted.
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
     # --- Retained Studio omissions (source-rooted groups, recording modules measured) ---
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/equation_hardware_path.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/equation_ir.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/identity_io.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_ice40_route_replay.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_control.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_job.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/behavior_probe.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/benchmark_contribution.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/dcls.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_introspection.py",

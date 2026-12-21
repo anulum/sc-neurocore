@@ -329,6 +329,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the Studio behaviour probe and the equation hardware path. A new test publishes a
+  probed profile and holds its input and result digests to the canonical JSON of what it publishes.
+
 - The training stream's licensed missing-job check now has its invariant test: a known record with no in-process
   job streams heartbeats, a started in-process job streams to its completed event, and only a job unknown to both is
   refused as missing. Every terminal ledger status is streamed as its terminal event, read from the status set itself,
@@ -342,7 +345,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   compilable model's integrators inside its profile.
 
 - The coverage union measures a hundred more Studio modules (package top level, API and platform) that eighty-nine
-  omit rules had left out; four modules still below full coverage are pinned until their tests reach them.
+  omit rules had left out. Four modules were pinned: three still below full coverage, until their tests reach them,
+  and the equation hardware path, which was already fully covered and was pinned by mistake.
 
 - The coverage union measures the Studio desktop package init, its configuration and its paths, and the empty Julia
   Studio package init; the desktop glob gives way to pins of the ten desktop modules still left out.
