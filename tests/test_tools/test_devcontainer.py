@@ -90,7 +90,12 @@ def test_the_devcontainer_builds_this_dockerfile_and_installs_like_ci() -> None:
     assert config["build"] == {"dockerfile": "Dockerfile", "context": ".."}
     assert "tools/ci_install_dev.py" in config["postCreateCommand"]
     assert "core.hooksPath .githooks" in config["postCreateCommand"]
-    assert config["remoteUser"] == "dev"
+    # The image names its user by number; the container starts as that user by name, so an
+    # updated host identity applies to the container process as well as to the editor session.
+    assert config["containerUser"] == config["remoteUser"] == "dev"
+    dockerfile = (ROOT / ".devcontainer/Dockerfile").read_text(encoding="utf-8")
+    assert "useradd --create-home --uid 1000 --gid 1000 --shell /bin/bash dev" in dockerfile
+    assert re.findall(r"(?m)^USER .*$", dockerfile) == ["USER 1000:1000"]
 
 
 def test_ci_builds_the_container_and_checks_its_versions() -> None:

@@ -50,6 +50,13 @@ repos:
 
   - repo: local
     hooks:
+      # hadolint 2.16.1, the release the pre-commit workflow installs after checking its
+      # published SHA-256; the rules are those of .hadolint.yaml.
+      - id: hadolint
+        name: Dockerfile lint (hadolint)
+        entry: hadolint
+        language: system
+        files: '(^|/)Dockerfile(\.(?!md$)[a-z]+)?$'
       - id: docstring-policy-scope
         name: documentation policy scope
         entry: python -m tools.docstring_policy_guard

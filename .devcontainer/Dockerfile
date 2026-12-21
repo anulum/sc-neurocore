@@ -12,6 +12,9 @@
 ARG PYTHON_VERSION=3.14.11
 FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 
+# A pipeline fails when any of its commands fails, so a failed download never reaches its checksum.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG RUST_VERSION=1.100.1
 ARG RUSTUP_VERSION=1.29.3
 ARG RUSTUP_SHA256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55
@@ -24,7 +27,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential ca-certificates clang cmake curl git libclang-dev pkg-config xz-utils \
     && rm -rf /var/lib/apt/lists/*
 
-RUN useradd --create-home --shell /bin/bash dev
+# The development user has a fixed numeric identity; devcontainer.json starts the container as it.
+RUN groupadd --gid 1000 dev \
+    && useradd --create-home --uid 1000 --gid 1000 --shell /bin/bash dev
 ENV CARGO_HOME=/usr/local/cargo RUSTUP_HOME=/usr/local/rustup
 ENV PATH=/usr/local/cargo/bin:/usr/local/go/bin:/usr/local/node/bin:${PATH}
 
@@ -46,5 +51,5 @@ RUN curl --proto '=https' --tlsv1.2 -sSfLo /tmp/go.tar.gz "https://go.dev/dl/go$
     && echo "${GO_SHA256}  /tmp/go.tar.gz" | sha256sum --check --strict \
     && tar -xzf /tmp/go.tar.gz -C /usr/local && rm /tmp/go.tar.gz
 
-USER dev
+USER 1000:1000
 WORKDIR /workspaces/sc-neurocore

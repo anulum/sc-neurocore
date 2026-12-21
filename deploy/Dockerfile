@@ -13,6 +13,9 @@ ARG RUST_VERSION=1.100.1
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM python:${PYTHON_VERSION}-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS rust-builder
 
+# A pipeline fails when any of its commands fails, not only the last one.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG RUST_VERSION
 ARG BUILD_JOBS
 
@@ -37,10 +40,11 @@ COPY engine/ ./engine/
 COPY bridge/ ./bridge/
 COPY README.md ./README.md
 
+WORKDIR /build/bridge
 RUN if [ -n "${BUILD_JOBS:-}" ]; then \
         export CARGO_BUILD_JOBS="${BUILD_JOBS}" CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"; \
     fi \
-    && cd bridge && maturin build --release --locked --interpreter python3 \
+    && maturin build --release --locked --interpreter python3 \
     && ls /build/target/wheels/
 
 # ── Stage 2: Python package build ────────────────────────────────
@@ -97,11 +101,14 @@ RUN apt-get update \
 
 COPY --from=py-builder /install /usr/local
 
-RUN useradd --create-home --shell /bin/bash scnc
-USER scnc
+# A numeric user lets a host or an orchestrator verify that the image does not run as root.
+RUN groupadd --gid 10001 scnc \
+    && useradd --create-home --uid 10001 --gid 10001 --shell /bin/bash scnc
+USER 10001:10001
 WORKDIR /home/scnc
 
+# Python exits with status 1 when either import fails, which marks the container unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD python -c "import sc_neurocore; import sc_neurocore_engine" || exit 1
+    CMD ["python", "-c", "import sc_neurocore; import sc_neurocore_engine"]
 
 CMD ["python3"]

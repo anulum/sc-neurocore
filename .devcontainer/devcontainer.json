@@ -4,6 +4,7 @@
     "dockerfile": "Dockerfile",
     "context": ".."
   },
+  "containerUser": "dev",
   "remoteUser": "dev",
   "postCreateCommand": "python -m venv .venv && .venv/bin/python tools/ci_install_dev.py && git config core.hooksPath .githooks",
   "customizations": {

@@ -49,11 +49,16 @@ def test_container_build_jobs_preserve_defaults_or_forward_explicit_limits(
     dockerfile = (root / "deploy/Dockerfile").read_text(encoding="utf-8")
     assert "ARG BUILD_JOBS\n" in dockerfile
     instructions = dockerfile.replace("\\\n", "").splitlines()
-    build = next(
-        line[4:] for line in instructions if line.startswith("RUN ") and "maturin build" in line
+    at = next(
+        index
+        for index, line in enumerate(instructions)
+        if line.startswith("RUN ") and "maturin build" in line
     )
-    setup, command = build.split("&& cd bridge &&", 1)
-    assert command.lstrip().startswith("maturin build --release --locked --interpreter python3")
+    workdirs = [line for line in instructions[:at] if line.startswith("WORKDIR ")]
+    assert workdirs[-1] == "WORKDIR /build/bridge"
+    setup, separator, command = instructions[at][4:].partition("&& maturin build ")
+    assert separator, "The native build step must run maturin after its compiler limits."
+    assert command.startswith("--release --locked --interpreter python3")
     environment = os.environ.copy()
     keys = ("CARGO_BUILD_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL")
     for key in ("BUILD_JOBS", *keys):

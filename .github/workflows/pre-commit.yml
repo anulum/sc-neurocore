@@ -62,5 +62,19 @@ jobs:
       - name: Install the Rust toolchain the documentation baseline pins
         run: python -m tools.install_baseline_rust_toolchain
 
+      # The official release binary, checked against its published SHA-256 before the
+      # Dockerfile hook runs it.
+      - name: Install the pinned hadolint binary
+        env:
+          HADOLINT_VERSION: "2.16.1"
+          HADOLINT_SHA256: "a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244"
+        run: |
+          mkdir -p "$RUNNER_TEMP/hadolint"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/hadolint/hadolint" \
+            "https://github.com/hadolint/hadolint/releases/download/v${HADOLINT_VERSION}/hadolint-linux-x86_64"
+          echo "${HADOLINT_SHA256}  $RUNNER_TEMP/hadolint/hadolint" | sha256sum --check --strict
+          chmod +x "$RUNNER_TEMP/hadolint/hadolint"
+          echo "$RUNNER_TEMP/hadolint" >> "$GITHUB_PATH"
+
       - name: Run all hooks
         run: pre-commit run --show-diff-on-failure --color=always --all-files

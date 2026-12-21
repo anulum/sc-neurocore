@@ -19,6 +19,9 @@ ARG CUPY_VERSION=14.3.0
 # ── Stage 1: Rust engine build ───────────────────────────────────
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu22.04@sha256:da6791294b0b04d7e65d87b7451d6f2390b4d36225ab0701ee7dfec5769829f5 AS rust-builder
 
+# A pipeline fails when any of its commands fails, not only the last one.
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
 ARG PYTHON_VERSION
 ARG RUST_VERSION
 
@@ -47,7 +50,8 @@ COPY engine/ ./engine/
 COPY bridge/ ./bridge/
 COPY README.md ./README.md
 
-RUN cd bridge && maturin build --release --locked --interpreter python3 \
+WORKDIR /build/bridge
+RUN maturin build --release --locked --interpreter python3 \
     && ls /build/target/wheels/
 
 # ── Stage 2: Python package build ────────────────────────────────
@@ -112,11 +116,14 @@ ENV PATH="/opt/venv/bin:${PATH}"
 ENV NVIDIA_VISIBLE_DEVICES=all
 ENV NVIDIA_DRIVER_CAPABILITIES=compute,utility
 
-RUN useradd --create-home --shell /bin/bash scnc
-USER scnc
+# A numeric user lets a host or an orchestrator verify that the image does not run as root.
+RUN groupadd --gid 10001 scnc \
+    && useradd --create-home --uid 10001 --gid 10001 --shell /bin/bash scnc
+USER 10001:10001
 WORKDIR /home/scnc
 
+# Python exits with status 1 when either import fails, which marks the container unhealthy.
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-    CMD python -c "import sc_neurocore; import cupy" || exit 1
+    CMD ["python", "-c", "import sc_neurocore; import cupy"]
 
 CMD ["python3"]

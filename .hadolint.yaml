@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Dockerfile lint configuration (hadolint)
+
+# Every finding fails the check, informational ones included.
+failure-threshold: info
+
+ignored:
+  # DL3008 asks for an exact version of every apt package. Each image starts from a base
+  # image pinned by digest and installs the distribution's current packages, security fixes
+  # included. Debian and Ubuntu keep only the newest version of a package in a suite, so an
+  # exact pin stops the build at the distribution's next update of that package. This rule
+  # applies once the images install from a dated archive snapshot.
+  - DL3008
