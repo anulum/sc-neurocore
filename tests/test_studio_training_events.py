@@ -29,11 +29,13 @@ from sc_neurocore.studio.platform.jobs import (
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
+from sc_neurocore.studio.platform.jobs_models import StudioJobStatus
 from sc_neurocore.studio._training_events import _json_event_payload
 from sc_neurocore.studio.training import (
     TRAINING_EVENT_LOG_ARTIFACT_PATH,
     TrainingJob,
     _register_job,
+    start_training,
     stream_metrics,
 )
 from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
@@ -163,15 +165,21 @@ def test_platform_record_stream_maps_every_terminal_event_shape(tmp_path: Path) 
         assert math.isfinite(cast(float, events[name]["timestamp"]))
 
 
-def test_an_interrupted_record_streams_its_terminal_event(tmp_path: Path) -> None:
-    """Stream a run its supervisor left interrupted as an interrupted event.
+def _ledger_record(root: Path, *statuses: StudioJobStatus) -> str:
+    """Create a durable training record under ``root`` and move it through ``statuses``.
 
-    With the completed, failed, cancelled and timed-out records of the test above, every
-    terminal status reaches a terminal event and none a heartbeat. That is the named
-    invariant of the event mapping's licensed heartbeat fallback; a terminal status
-    added later fails the set check here until it is streamed too.
+    Parameters
+    ----------
+    root : Path
+        The job root a manager opens afterwards.
+    *statuses : StudioJobStatus
+        The ledger statuses the record passes through, in order.
+
+    Returns
+    -------
+    str
+        The record's job identifier.
     """
-    root = tmp_path / "jobs"
     ledger = StudioJobLedger(root=root)
     created = ledger.create(
         job_id="sj_0000000000000001",
@@ -185,16 +193,81 @@ def test_an_interrupted_record_streams_its_terminal_event(tmp_path: Path) -> Non
         execution_model="process",
         training_config=resolve_training_config({"epochs": 1}).to_public_dict(),
     ).record
-    ledger.transition(created.job_id, "interrupted", reason="supervisor exited")
+    for status in statuses:
+        ledger.transition(created.job_id, status, reason="training-events-test")
     ledger.close()
+    return created.job_id
 
-    event = _decode_sse(next(stream_metrics(created.job_id, _manager(root))))
 
-    assert event["event"] == "interrupted"
-    assert event["data"] == {"message": "Training interrupted."}
+# The terminal event and message each terminal ledger status streams as.
+_TERMINAL_EVENTS = {
+    "completed": ("completed", {}),
+    "failed": ("error", {"message": "Training failed."}),
+    "cancelled": ("stopped", {"message": "Training stopped."}),
+    "timed_out": ("stopped", {"message": "Training stopped."}),
+    "interrupted": ("interrupted", {"message": "Training interrupted."}),
+}
+
+
+@pytest.mark.parametrize("status", sorted(TERMINAL_STATUSES))
+def test_every_terminal_record_streams_its_terminal_event(
+    tmp_path: Path, status: StudioJobStatus
+) -> None:
+    """Stream a durable record in each terminal status as its terminal event, never a heartbeat.
+
+    The statuses come from ``TERMINAL_STATUSES`` itself, so a terminal status added later
+    is streamed here and fails until it has an expected event. That holds the named
+    invariant of the event mapping's licensed heartbeat fallback: every terminal status
+    maps to completed, interrupted, failed or stopped.
+    """
+    steps: tuple[StudioJobStatus, ...] = ("running", status) if status == "completed" else (status,)
+    job_id = _ledger_record(tmp_path / "jobs", *steps)
+
+    event = _decode_sse(next(stream_metrics(job_id, _manager(tmp_path / "jobs"))))
+
+    expected_event, expected_data = _TERMINAL_EVENTS[status]
+    assert event["event"] == expected_event != "heartbeat"
+    assert event["data"] == expected_data
     assert math.isfinite(cast(float, event["timestamp"]))
-    streamed = {"completed", "failed", "cancelled", "timed_out", "interrupted"}
-    assert streamed == TERMINAL_STATUSES
+
+
+@pytest.mark.parametrize("steps", [(), ("running",)], ids=["pending", "running"])
+def test_a_live_record_without_its_proxy_job_streams_heartbeats(
+    tmp_path: Path, steps: tuple[StudioJobStatus, ...]
+) -> None:
+    """Stream a known, unfinished record with no in-process job as heartbeats, not as missing.
+
+    This is one half of the named invariant of the stream's licensed missing-job check:
+    a job the manager knows but this process has no proxy for continues with a heartbeat
+    before the check, poll after poll, so the check never sees a missing job. Two frames
+    are read, one second apart, and both are heartbeats.
+    """
+    job_id = _ledger_record(tmp_path / "jobs", *steps)
+    stream = stream_metrics(job_id, _manager(tmp_path / "jobs"))
+
+    assert [_decode_sse(next(stream)) for _ in range(2)] == [{"event": "heartbeat"}] * 2
+
+
+def test_an_in_process_job_streams_to_completion_and_an_unknown_job_is_not_found(
+    tmp_path: Path,
+) -> None:
+    """Stream a started in-process job to its completed event; only an unknown job is not found.
+
+    This is the other half of the named invariant of the stream's licensed missing-job
+    check: a registered job always subscribes to its event queue, so the stream of a
+    started job reaches its terminal event and never reports the job as missing. A job
+    neither registered nor known to a manager is refused before the check, with or
+    without a manager.
+    """
+    started = start_training({"epochs": 1, "dataset": "synthetic"})
+    events = [_decode_sse(frame)["event"] for frame in stream_metrics(str(started["job_id"]))]
+
+    assert events[-1] == "completed"
+    assert "error" not in events
+    not_found = {"event": "error", "data": {"message": "Job not found"}}
+    assert _decode_sse(next(stream_metrics("sj_unknown"))) == not_found
+    unknown_with_manager = stream_metrics("sj_unknown", _manager(tmp_path / "empty-jobs"))
+    assert _decode_sse(next(unknown_with_manager)) == not_found
 
 
 def test_stream_tolerates_partial_and_malformed_live_event_rows(tmp_path: Path) -> None:

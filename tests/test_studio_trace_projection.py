@@ -123,23 +123,19 @@ class TestDisplaySampleIndices:
     def test_no_budget_leaves_a_bucket_empty(self, n_series: int) -> None:
         """Split every reduced trace into fewer than half as many buckets as steps.
 
-        The bucket count is 1 or at most ``(max_points - 2) / 2``, and a trace is reduced
-        only when it is longer than ``max_points``, so twice the bucket count stays below
-        the step count. The integer bucket edges then strictly increase and no bucket is
-        empty, which is the named invariant of the projection's licensed empty-bucket
-        guard. The sweep covers every budget up to 64 points, each with traces up to 64
-        steps longer than it.
+        The named invariant of the projection's licensed empty-bucket guard is that the
+        bucket count the projection reports stays below half the step count. Buckets are
+        then more than two steps wide, so edges truncated to whole steps still strictly
+        increase and no bucket is empty. The sweep reads the reported count for every
+        budget up to 64 points, each with traces up to 64 steps longer than it.
         """
         for max_points in range(2 + 2 * n_series, 65):
             for n_steps in range(max_points + 1, max_points + 65):
                 steps = np.arange(n_steps, dtype=np.float64)
                 series = [np.sin(steps * (k + 1)) for k in range(n_series)]
                 projection = display_sample_indices(n_steps, series, max_points=max_points)
-                buckets = projection.bucket_count
                 assert projection.method == "bucket-extrema"
-                assert buckets >= 1 and 2 * buckets < n_steps
-                edges = np.linspace(0, n_steps, buckets + 1).astype(np.int64)
-                assert bool(np.all(np.diff(edges) > 0))
+                assert 1 <= projection.bucket_count < n_steps / 2, (max_points, n_steps)
 
 
 class TestClockAndRawBlock:

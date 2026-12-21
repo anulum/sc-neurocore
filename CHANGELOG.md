@@ -329,6 +329,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The training stream's licensed missing-job check now has its invariant test: a known record with no in-process
+  job streams heartbeats, a started in-process job streams to its completed event, and only a job unknown to both is
+  refused as missing. Every terminal ledger status is streamed as its terminal event, read from the status set itself,
+  and the display projection's empty-bucket test asserts the reported bucket bound instead of recomputing the edges.
+
 - The coverage union measures seven more Studio modules (model compile configuration, trace projection, model scan,
   evidence bundle, worker seed staging and the training event and stream modules). Each guard no real input can reach
   carries the pragma the owner licensed for it, below a comment naming its invariant, and a test now holds each
