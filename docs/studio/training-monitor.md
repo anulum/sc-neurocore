@@ -270,6 +270,11 @@ the supported set — it is never substituted.
 | `learn_beta`, `learn_threshold` | `true` or `false` |
 | `seed` | An integer in `[0, 2**32)`, applied to the Python, NumPy and Torch generators |
 
+The synthetic data has 409 training and 103 validation samples. A last batch that
+is not full is left out, unless it is the only one: a `batch_size` above a split's
+length serves that whole split at once, so every run trains and validates on real
+samples.
+
 A field nobody reads is refused too: a request carrying `hiddens` is a request
 whose architecture nobody honoured, so it is rejected rather than ignored.
 
@@ -391,8 +396,7 @@ unnormalised), and refuses event datasets, any `surrogate`, `learn_beta` or
 `learn_threshold` key, and a `timesteps` above `2**32 - 1`. Epoch events report
 the ANN during training and its QCFS thresholds; there are no spike rates. A
 conversion run starts from fresh weights: warm start, exact resume and live
-attach are refused, and its checkpoint holds no resume state. A validation split
-that serves no samples at the chosen batch size fails the run with that reason.
+attach are refused, and its checkpoint holds no resume state.
 
 A conversion run may name a `target_profile` from
 `GET /api/training/target-profiles` (the Target selector in the form). The

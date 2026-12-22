@@ -12,7 +12,7 @@ import json
 import sys
 from collections.abc import Iterator
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 import pytest
 from fastapi import FastAPI
@@ -26,7 +26,13 @@ from sc_neurocore.studio.event_training_contract import EventTrainingContract
 from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform import StudioJobManager, StudioRuntimeSettings
 from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
-from sc_neurocore.studio.training_refusals import TrainingRefusal
+from sc_neurocore.studio.platform.jobs_failures import public_job_error
+from sc_neurocore.studio.platform.jobs_worker_refusals import (
+    WORKER_FAILURE_SCHEMA,
+    worker_job_error,
+    worker_refusal_code,
+)
+from sc_neurocore.studio.training_refusals import TrainingRefusal, require_served_samples
 from tests.event_dataset_support import write_shd
 
 _ROUTES = ("/api/training/start", "/api/studio/training/weight-restore/attach")
@@ -260,3 +266,25 @@ def test_large_integer_cannot_break_authored_refusal_formatting(field: str, reas
     assert caught.value.field == field
     assert caught.value.reason == reason
     assert isinstance(caught.value, TrainingRefusal)
+
+
+@pytest.mark.parametrize(
+    ("split", "message"),
+    [
+        ("training", "The training split served no samples; a run cannot be fitted on none."),
+        ("validation", "The validation split served no samples; a run cannot be judged on none."),
+    ],
+)
+def test_a_split_without_samples_is_refused_and_its_reason_reaches_the_caller(
+    split: Literal["training", "validation"], message: str
+) -> None:
+    """One served sample is enough; none is refused with a reason a worker can pass on."""
+    require_served_samples(split, 1)
+    with pytest.raises(TrainingRefusal) as refused:
+        require_served_samples(split, 0)
+    assert str(refused.value) == message
+    code = worker_refusal_code(refused.value)
+    projected = worker_job_error(
+        {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": code}, diagnostic="private"
+    )
+    assert public_job_error(projected) == message

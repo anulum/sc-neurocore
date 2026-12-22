@@ -32,6 +32,15 @@ _REAL_TRAINING_CONFIG = {
     "timesteps": 1,
 }
 
+# The batch is larger than either split, so each split is served whole: 45 of 409
+# training samples and 9 of 103 validation samples are classified correctly.
+_REAL_FINAL_METRICS = {
+    "train_loss": 2.302585,
+    "train_accuracy": 0.11,
+    "val_loss": 2.302585,
+    "val_accuracy": 0.0874,
+}
+
 
 def _context(tmp_path: Path, job_id: str) -> StudioJobContext:
     """Return a confined job context for direct process-task tests."""
@@ -53,12 +62,7 @@ def test_training_process_task_writes_terminal_evidence(tmp_path: Path) -> None:
     result = run_training_process_task(context, dict(_REAL_TRAINING_CONFIG))
 
     assert result["training_status"] == "completed"
-    assert result["final_metrics"] == {
-        "train_loss": 0.0,
-        "train_accuracy": 0.0,
-        "val_loss": 0.0,
-        "val_accuracy": 0.0,
-    }
+    assert result["final_metrics"] == _REAL_FINAL_METRICS
     assert [artifact.relative_path for artifact in context.artifacts] == [
         "training/events.jsonl",
         TRAINING_WEIGHT_ARTIFACT_PATH,
@@ -104,7 +108,7 @@ def test_training_process_task_publishes_worker_event_log(tmp_path: Path) -> Non
     assert [event["event"] for event in events] == ["config", "epoch", "completed"]
     assert events[0]["data"]["dataset"] == "synthetic"
     assert events[0]["data"]["job_id"] == "sj_training_process_events"
-    assert events[1]["data"]["train_accuracy"] == 0.0
+    assert events[1]["data"]["train_accuracy"] == _REAL_FINAL_METRICS["train_accuracy"]
 
 
 def test_training_process_task_publishes_weight_checkpoint_metadata(tmp_path: Path) -> None:
@@ -119,12 +123,7 @@ def test_training_process_task_publishes_weight_checkpoint_metadata(tmp_path: Pa
     assert weight_checkpoint == {
         "architecture": "64->8->10",
         "config_sha256": weight_checkpoint["config_sha256"],
-        "final_metrics": {
-            "train_accuracy": 0.0,
-            "train_loss": 0.0,
-            "val_accuracy": 0.0,
-            "val_loss": 0.0,
-        },
+        "final_metrics": _REAL_FINAL_METRICS,
         "format": "torch_state_dict",
         "framework": "pytorch",
         "metadata_artifact": weight_checkpoint["metadata_artifact"],

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import queue
 import struct
 import subprocess
@@ -144,7 +145,32 @@ def test_seeded_synthetic_training_preserves_metrics_and_weight_artifact(
     assert [event["event"] for event in events] == ["config", "epoch", "completed"]
 
 
-def test_bounded_metric_queue_keeps_latest_event_with_empty_dataloaders() -> None:
+@pytest.mark.parametrize(
+    ("batch_size", "trained", "validated"),
+    [(103, 309, 103), (104, 312, 103), (409, 409, 103), (410, 409, 103), (100_000, 409, 103)],
+)
+def test_no_batch_size_leaves_a_split_unused(
+    tmp_path: Path, batch_size: int, trained: int, validated: int
+) -> None:
+    """Every batch size trains and validates on real samples; only a spare part batch is left out.
+
+    The accuracies are whole counts of correct samples over the samples served.
+    """
+    import_module("torch")
+    context = _context(tmp_path, f"sj_training_batch_{batch_size}")
+    config = {**_SYNTHETIC_CONFIG, "batch_size": batch_size}
+
+    metrics = run_training_process_task(context, config)["final_metrics"]
+
+    assert isinstance(metrics, dict)
+    for split, served in (("train", trained), ("val", validated)):
+        assert metrics[f"{split}_loss"] == pytest.approx(math.log(10), abs=0.05)
+        correct = round(metrics[f"{split}_accuracy"] * served)
+        assert correct > 0
+        assert metrics[f"{split}_accuracy"] == round(correct / served, 4)
+
+
+def test_bounded_metric_queue_keeps_latest_event() -> None:
     """A saturated metric queue evicts old events without blocking training."""
     torch = import_module("torch")
     torch.manual_seed(7)
@@ -167,12 +193,8 @@ def test_bounded_metric_queue_keeps_latest_event_with_empty_dataloaders() -> Non
     _wait_for_terminal(job)
 
     assert job.status == "completed"
-    assert job.final_metrics == {
-        "train_loss": 0.0,
-        "train_accuracy": 0.0,
-        "val_loss": 0.0,
-        "val_accuracy": 0.0,
-    }
+    assert job.final_metrics is not None
+    assert job.final_metrics["train_loss"] > 0 and job.final_metrics["val_loss"] > 0
     deadline = time.monotonic() + 5.0
     terminal_event: dict[str, object] | None = None
     while terminal_event is None:

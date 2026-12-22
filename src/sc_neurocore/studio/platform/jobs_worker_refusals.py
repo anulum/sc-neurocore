@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.jobs_failures import (
 )
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES
+from sc_neurocore.studio.training_refusals import TRAINING_SPLIT_EMPTY, VALIDATION_SPLIT_EMPTY
 
 WORKER_FAILURE_SCHEMA = "studio.worker.failure.v1"
 SPIKE_LOG_UNAVAILABLE = "Spike Log inspection is unavailable in this Studio installation."
@@ -107,10 +108,8 @@ _MESSAGES = {
         "The MNIST dataset needs torchvision, which is not installed here; "
         "install it or choose the synthetic dataset. No other data was substituted."
     ),
-    "training_validation_empty": (
-        "The validation split served no samples at this batch size; a conversion "
-        "cannot be judged on none. Choose a smaller batch size."
-    ),
+    "training_split_empty": TRAINING_SPLIT_EMPTY,
+    "training_validation_empty": VALIDATION_SPLIT_EMPTY,
 }
 _CODES = {message: code for code, message in _MESSAGES.items()}
 

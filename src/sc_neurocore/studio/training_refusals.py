@@ -8,7 +8,12 @@
 
 """Mark deliberate training admission and weight lifecycle refusals."""
 
+from typing import Literal
+
 from sc_neurocore.refusals import AuthoredRefusal
+
+TRAINING_SPLIT_EMPTY = "The training split served no samples; a run cannot be fitted on none."
+VALIDATION_SPLIT_EMPTY = "The validation split served no samples; a run cannot be judged on none."
 
 
 class TrainingRefusal(AuthoredRefusal):
@@ -18,3 +23,27 @@ class TrainingRefusal(AuthoredRefusal):
     conversion and worker diagnostic text must not be used as the marker's
     message. Existing ValueError handlers remain compatible.
     """
+
+
+def require_served_samples(split: Literal["training", "validation"], served: int) -> None:
+    """Refuse to go on with a split that served no samples.
+
+    A loss averaged over nothing would read as a perfect zero, so a run asks this
+    before it reports a figure for the split.
+
+    Parameters
+    ----------
+    split : {"training", "validation"}
+        The split the samples came from.
+    served : int
+        How many samples its loader served.
+
+    Raises
+    ------
+    TrainingRefusal
+        The split served none.
+    """
+    if served < 1:
+        raise TrainingRefusal(
+            TRAINING_SPLIT_EMPTY if split == "training" else VALIDATION_SPLIT_EMPTY
+        )

@@ -66675,6 +66675,24 @@ conversion and worker diagnostic text must not be used as the marker's
 message. Existing ValueError handlers remain compatible.
 
 
+### Function `require_served_samples(split, served)`
+Refuse to go on with a split that served no samples.
+
+A loss averaged over nothing would read as a perfect zero, so a run asks this
+before it reports a figure for the split.
+
+Parameters
+----------
+split : {"training", "validation"}
+    The split the samples came from.
+served : int
+    How many samples its loader served.
+
+Raises
+------
+TrainingRefusal
+    The split served none.
+
 ---
 
 ## Module `studio.training_resume`

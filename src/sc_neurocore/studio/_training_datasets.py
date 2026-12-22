@@ -46,6 +46,10 @@ def _make_synthetic(batch_size: int, *, rates: bool = False) -> tuple[Any, Any, 
     The conversion route encodes inputs as rates, so it takes the same draws
     through the logistic function. Torch is imported inside the loaders because
     it is an optional extra.
+
+    A last batch that is not full is left out, unless it is the only one: a batch
+    size above a split's length serves that whole split at once. Otherwise the run
+    would train or validate on nothing and still report a loss of zero.
     """
     import torch
     from torch.utils.data import DataLoader, TensorDataset
@@ -60,8 +64,13 @@ def _make_synthetic(batch_size: int, *, rates: bool = False) -> tuple[Any, Any, 
     train_dataset = TensorDataset(features[:split], labels[:split])
     test_dataset = TensorDataset(features[split:], labels[split:])
     return (
-        DataLoader(train_dataset, batch_size=batch_size, shuffle=True, drop_last=True),
-        DataLoader(test_dataset, batch_size=batch_size, drop_last=True),
+        DataLoader(
+            train_dataset,
+            batch_size=batch_size,
+            shuffle=True,
+            drop_last=len(train_dataset) >= batch_size,
+        ),
+        DataLoader(test_dataset, batch_size=batch_size, drop_last=len(test_dataset) >= batch_size),
         n_inputs,
         n_classes,
     )

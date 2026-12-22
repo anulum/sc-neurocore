@@ -32,15 +32,8 @@ from sc_neurocore.studio.training_contract import (
     TrainingConfigError,
     resolve_training_config,
 )
-from sc_neurocore.studio.training_refusals import TrainingRefusal
 
 torch = pytest.importorskip("torch")
-
-#: Source-owned refusal of a conversion run whose validation split is empty.
-EMPTY_VALIDATION_REFUSAL = (
-    "The validation split served no samples at this batch size; a conversion "
-    "cannot be judged on none. Choose a smaller batch size."
-)
 
 _RUN = {
     "model_kind": "qcfs_conversion",
@@ -267,13 +260,16 @@ class TestHttpRoute:
         assert status["status"] == "completed"
         assert status["preregistration_verdict"]["passed"] is False
 
-    def test_an_empty_validation_split_fails_with_its_reason(self, client: TestClient) -> None:
-        """An empty validation split fails the run and the status says why."""
+    def test_a_batch_above_the_validation_split_is_judged_on_all_of_it(
+        self, client: TestClient
+    ) -> None:
+        """A batch size above the 103 validation samples serves them all at once."""
         started = client.post("/api/training/start", json={**_RUN, "epochs": 1, "batch_size": 200})
-        status = _finish(client, started.json()["job_id"])
-        # The worker reports the reason as a finite code; the supervisor renders
-        # this source-owned text for it, so it reaches the caller whole.
-        assert status["status"] == "failed" and status["error"] == EMPTY_VALIDATION_REFUSAL
+        job_id = started.json()["job_id"]
+        status = _finish(client, job_id)
+        assert status["status"] == "completed", status
+        report = json.loads(_artifact(client, job_id, "training/conversion_report.json"))
+        assert report["samples"] == 103
 
     def test_a_sandboxed_run_seals_its_report(self, tmp_path: Path) -> None:
         """A sandboxed run writes its conversion and target reports as artefacts."""
@@ -302,26 +298,26 @@ class TestHttpRoute:
             artifact.relative_path for artifact in context.artifacts
         }
 
-    def test_an_empty_validation_split_seals_its_reason(self, tmp_path: Path) -> None:
-        """The refusal names the empty split and the sealed status repeats it."""
+    def test_a_batch_above_both_splits_seals_a_report_on_all_validation_samples(
+        self, tmp_path: Path
+    ) -> None:
+        """A batch size above both splits still trains, validates and seals its report."""
         import threading
 
         from sc_neurocore.studio.platform import StudioJobContext
         from sc_neurocore.studio.training import TrainingJob
 
         context = StudioJobContext(
-            job_id="sj_empty_validation",
+            job_id="sj_batch_above_both_splits",
             work_dir=tmp_path,
             cancel_event=threading.Event(),
-            max_artifact_bytes=1 << 20,
+            max_artifact_bytes=1 << 22,
         )
-        job = TrainingJob({**_RUN, "epochs": 1, "batch_size": 200}, job_id=context.job_id)
-        with pytest.raises(TrainingRefusal, match="validation split served no samples"):
-            job.run_blocking(context)
-        sealed = json.loads((tmp_path / "training" / "status.json").read_text())
-        assert sealed["status"] == "failed"
-        assert sealed["error"] == EMPTY_VALIDATION_REFUSAL
-        assert not (tmp_path / "training" / "conversion_report.json").exists()
+        job = TrainingJob({**_RUN, "epochs": 1, "batch_size": 100_000}, job_id=context.job_id)
+        assert job.run_blocking(context)["training_status"] == "completed"
+        assert job.final_metrics is not None and job.final_metrics["train_loss"] > 0
+        report = json.loads((tmp_path / "training" / "conversion_report.json").read_text())
+        assert report["samples"] == 103
 
     def test_a_conversion_run_refuses_a_warm_start(self, client: TestClient) -> None:
         """The weight-restore route refuses a conversion configuration."""

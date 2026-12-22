@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from sc_neurocore.studio._training_datasets import _load_mnist, _make_synthetic
-from sc_neurocore.studio.training_refusals import TrainingRefusal
+from sc_neurocore.studio.training_refusals import require_served_samples
 
 #: Artifact holding the measured source-to-converted comparison.
 CONVERSION_REPORT_ARTIFACT_PATH = "training/conversion_report.json"
@@ -85,12 +85,8 @@ def _evaluate(model: Any, loader: Any, device: Any) -> tuple[float, float, Any, 
             correct += int((logits.argmax(1) == targets).sum())
             inputs.append(data)
             labels.append(targets.cpu())
-    if not labels:
-        raise TrainingRefusal(
-            "The validation split served no samples at this batch size; a conversion "
-            "cannot be judged on none. Choose a smaller batch size."
-        )
     total = sum(len(batch) for batch in labels)
+    require_served_samples("validation", total)
     return loss_sum / total, correct / total, torch.cat(inputs), torch.cat(labels)
 
 
@@ -183,7 +179,8 @@ def train_qcfs_conversion(
                         "accuracy": correct / total,
                     },
                 )
-        train_loss, train_accuracy = loss_sum / max(total, 1), correct / max(total, 1)
+        require_served_samples("training", total)
+        train_loss, train_accuracy = loss_sum / total, correct / total
         val_loss, val_accuracy, inputs, labels = _evaluate(model, test_loader, device)
         emit(
             "epoch",

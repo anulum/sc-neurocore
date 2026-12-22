@@ -924,6 +924,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A synthetic Studio training run no longer reports a loss of zero for data it never saw. With a batch size above
+  103 the run validated on no samples, and above 409 it also trained on none, yet it ended as completed; the page
+  offers sizes up to 512. A split smaller than one batch is now served whole. Runs with smaller batches give the
+  same results as before. A conversion run also refuses a training split that serves no samples, as it already
+  refused such a validation split.
+
 - Studio ends a compile, co-simulation or synthesis run whose saved compiler settings cannot be identified, such as
   a damaged Q-format in a stored workspace, and says why it failed. Such a run ended without a message before and
   left the Studio busy.
