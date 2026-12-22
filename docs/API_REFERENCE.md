@@ -68119,6 +68119,121 @@ n_path_samples : int
 
 ---
 
+## Module `training._sc_streams`
+
+### Function `start_state(seed, generator, polynomial)`
+Return the state a generator starts from when it is given a seed.
+
+Parameters
+----------
+seed : int
+    Seed as the caller wrote it.
+generator : SCGenerator
+    Name of the generator.
+polynomial : str or None
+    Feedback polynomial of an ``lfsr`` generator.
+
+Returns
+-------
+int
+    The part of the seed the generator reads. A shift register never holds zero, so
+    a seed that is zero in its width starts it at one.
+
+### Function `lfsr_phases_are_independent(first, second, polynomial)`
+Tell whether two states of one register start streams that multiply correctly.
+
+Two streams of one register are the same sequence, one of them delayed. A delay of a
+few steps leaves most of the state in place, and some long delays relate the leading
+bits of both states as well. For the 16-bit register the error of the product is
+known for every delay: it is computed once over the full period for thresholds from
+0.05 to 0.9, and a delay whose error passes :data:`PRODUCT_TOLERANCE` is refused.
+The period of the 32-bit register is too long for that; there the delays shorter
+than the register are refused, which are the ones that share state bits.
+
+Parameters
+----------
+first, second : int
+    States the two streams start from.
+polynomial : str
+    Feedback polynomial of the register.
+
+Returns
+-------
+bool
+    ``True`` if the product of the two streams is right within the tolerance.
+
+### Function `paired_seeds(input_seed, weight_seed, generator, polynomial, count)`
+Return the seeds of the input and weight sources of each product.
+
+Parameters
+----------
+input_seed, weight_seed : int
+    Seeds of the first product.
+generator : SCGenerator
+    Name of the generator.
+polynomial : str or None
+    Feedback polynomial of an ``lfsr`` generator.
+count : int
+    Number of products.
+
+Returns
+-------
+list of tuple of int
+    One pair per product. The pairs follow each other at a fixed stride; with an
+    ``lfsr`` generator a pair whose phases depend on each other is left out.
+
+### Function `sample_role(probability, length, seed, generator, polynomial, role)`
+Sample the bitstream of one value on its own.
+
+Parameters
+----------
+probability : float
+    Probability of a one.
+length : int
+    Number of bits.
+seed : int
+    Seed of the source.
+generator : SCGenerator
+    Name of the generator.
+polynomial : str or None
+    Feedback polynomial of an ``lfsr`` generator.
+role : {"input", "weight"}
+    Operand the stream stands for.
+
+Returns
+-------
+torch.Tensor
+    ``length`` zeros and ones of type ``float32`` on the CPU.
+
+### Function `sample_pair(input_probability, weight_probability, both_probability, length, seeds, generator, polynomial)`
+Sample the two bitstreams of one product with a given joint probability.
+
+The input stream compares its source with the input probability. The weight stream
+compares its own source with the probability of a one *given the input bit*, so both
+streams keep their rates and are one together as often as asked.
+
+Parameters
+----------
+input_probability, weight_probability : float
+    Probability of a one in each stream.
+both_probability : float
+    Probability that both streams are one in the same cycle.
+length : int
+    Number of bits.
+seeds : tuple of int
+    Seeds of the input and the weight source.
+generator : SCGenerator
+    Name of the generator.
+polynomial : str or None
+    Feedback polynomial of an ``lfsr`` generator.
+
+Returns
+-------
+tuple of torch.Tensor
+    Input and weight stream, zeros and ones of type ``float32`` on the CPU.
+
+---
+
 ## Module `training.delay_linear`
 
 ### Class `DelayLinear`
@@ -68265,39 +68380,254 @@ Differentiable mean-square penalty toward a target correlation.
 ### Class `DifferentiableSCConfig`
 Validated contract for differentiable SC training operators.
 
+Attributes
+----------
+bitstream_length : int
+    Number of cycles of each stream.
+encoding : {"unipolar", "bipolar"}
+    Range of the values: 0 to 1, or -1 to 1.
+generator : {"bernoulli", "sobol", "halton", "lfsr", "low_discrepancy"}
+    Source of the streams; ``low_discrepancy`` is another name for ``sobol``.
+estimator : {"pathwise_relaxation", "straight_through", "score_function"}
+    Gradient estimator the training step uses.
+input_seed, weight_seed : int
+    Seeds of the two sources of a product. They must start the generator in two
+    states whose streams multiply correctly.
+correlation : float
+    Pearson correlation asked between the two streams of a product, from -1 to 1.
+    Two streams of given rates reach only a part of that range; beyond it the
+    product takes the nearest value that two such streams can have.
+lfsr_polynomial : str or None
+    Feedback polynomial of an ``lfsr`` generator, one of
+    ``SUPPORTED_LFSR_POLYNOMIALS``.
+
 - **__post_init__**()
+  - Check the fields and the independence of the two sources.
 
 ### Class `RelaxedSCProduct`
 Result bundle for a differentiable relaxed SC product.
 
+Attributes
+----------
+value : torch.Tensor
+    Expected product, differentiable in both operands.
+bitstream_length : int
+    Number of cycles the product stands for.
+encoding : {"unipolar", "bipolar"}
+    Range of the values.
+generator : str
+    Source of the streams.
+estimator : str
+    Gradient estimator the training step uses.
+
 - **length_cost**()
+  - Return the reciprocal of the bitstream length.
 
 ### Class `SCBitstreamSample`
 Sampled SC bitstreams with decoded values.
+
+Attributes
+----------
+bits : torch.Tensor
+    Zeros and ones; the last axis runs over the cycles.
+decoded : torch.Tensor
+    Value each stream decodes to.
+probabilities : torch.Tensor
+    Probability of a one each stream was sampled with.
+bitstream_length : int
+    Number of cycles.
+encoding : {"unipolar", "bipolar"}
+    Range of the values.
+generator : str
+    Source of the streams.
+role : {"input", "weight"}
+    Operand the streams stand for.
 
 
 ### Class `SCBitstreamStatistics`
 Rate, variance, and correlation evidence for sampled bitstreams.
 
+Attributes
+----------
+rate : torch.Tensor
+    Mean of each stream.
+variance : torch.Tensor
+    Variance of each stream.
+correlation : torch.Tensor
+    Pearson correlation of every pair of streams.
+max_abs_off_diagonal_correlation : torch.Tensor
+    Largest magnitude among the pairs of two different streams.
+
 
 ### Class `SampledSCProduct`
 Decoded sampled SC multiply result and stream statistics.
 
+Attributes
+----------
+value : torch.Tensor
+    Product decoded from the streams.
+input_sample, weight_sample : SCBitstreamSample
+    Streams of the two operands, one pair for each product, in the shape of the
+    product.
+product_bits : torch.Tensor
+    Streams of the product.
+input_statistics, weight_statistics : SCBitstreamStatistics
+    Evidence about the streams of each operand.
+
+
+### Function `bernoulli_product_expectation(input_probability, weight_probability, correlation)`
+Return the probability that two correlated Bernoulli streams are both one.
+
+Two streams with rates ``p`` and ``q`` are both one with a probability between
+``max(0, p + q - 1)`` and ``min(p, q)``. A correlation that asks for more takes the
+limit, and there the gradient is that of the limit.
+
+Parameters
+----------
+input_probability, weight_probability : torch.Tensor
+    Rates of the two streams, from 0 to 1 and broadcast-compatible.
+correlation : torch.Tensor or float
+    Pearson correlation of the two streams, one number from -1 to 1.
+
+Returns
+-------
+torch.Tensor
+    Joint probability, differentiable in the rates and in a tensor ``correlation``.
+
+### Function `expected_sc_product(input_value, weight_value, encoding, correlation)`
+Return the expected value of a stochastic-computing multiplier.
+
+An AND gate multiplies two unipolar streams and an XNOR gate two bipolar ones.
+
+Parameters
+----------
+input_value, weight_value : torch.Tensor
+    Operands in the range of the encoding, broadcast-compatible.
+encoding : {"unipolar", "bipolar"}
+    Range of the values.
+correlation : torch.Tensor or float
+    Pearson correlation of the two streams, one number from -1 to 1.
+
+Returns
+-------
+torch.Tensor
+    Expected product, differentiable in the operands and in a tensor
+    ``correlation``.
+
+Raises
+------
+ValueError
+    If an operand is empty, holds a value that is not finite, or leaves the range.
 
 ### Function `sample_sc_bitstreams(values, config, *, role)`
-Sample deterministic SC bitstreams for training-time statistics.
+Sample one deterministic bitstream for each value of one operand.
+
+Parameters
+----------
+values : torch.Tensor
+    Values in the range of ``config.encoding``.
+config : DifferentiableSCConfig
+    Length, encoding, generator and seeds of the streams.
+role : {"input", "weight"}
+    Operand the values stand for; it selects the seed and the source.
+
+Returns
+-------
+SCBitstreamSample
+    Streams in the shape of ``values`` with one more axis for the cycles.
+
+Raises
+------
+ValueError
+    If ``role`` is unknown or a value leaves the range.
 
 ### Function `estimate_bitstream_statistics(streams, *, eps)`
 Return rate, variance, and Pearson correlation evidence for bitstreams.
 
+Parameters
+----------
+streams : torch.Tensor
+    Finite streams; the last axis runs over at least two cycles.
+eps : float, default 1e-8
+    Smallest norm a stream is divided by. A constant stream therefore correlates
+    with no other stream.
+
+Returns
+-------
+SCBitstreamStatistics
+    Rate and variance of each stream and the correlation of every pair.
+
+Raises
+------
+ValueError
+    If the shape, ``eps`` or a value of ``streams`` is out of its domain.
+
 ### Function `relaxed_sc_multiply(input_value, weight_value, config)`
 Return differentiable expected SC multiplication under the config contract.
+
+Parameters
+----------
+input_value, weight_value : torch.Tensor
+    Operands in the range of ``config.encoding``, broadcast-compatible.
+config : DifferentiableSCConfig
+    Encoding and correlation of the streams.
+
+Returns
+-------
+RelaxedSCProduct
+    Expected product with the settings it was computed under.
+
+Raises
+------
+ValueError
+    If the shapes do not broadcast or an operand leaves its range.
 
 ### Function `sampled_sc_multiply(input_value, weight_value, config)`
 Sample SC bitstreams, multiply them, and decode the empirical product.
 
+Each product has a pair of streams of its own. The two streams of a pair have the
+correlation the config asks for, or the nearest one their rates allow, so the
+sampled value approaches :func:`relaxed_sc_multiply` as the streams get longer.
+
+Parameters
+----------
+input_value, weight_value : torch.Tensor
+    Operands in the range of ``config.encoding``, broadcast-compatible.
+config : DifferentiableSCConfig
+    Length, encoding, generator, seeds and correlation of the streams.
+
+Returns
+-------
+SampledSCProduct
+    Decoded product, the streams of both operands and evidence about them.
+
+Raises
+------
+ValueError
+    If the shapes do not broadcast, an operand leaves its range, or the streams
+    have fewer than two cycles.
+
 ### Function `finite_difference_gradients(input_value, weight_value, config, *, epsilon)`
 Central finite-difference gradients for deterministic relaxed SC operators.
+
+Parameters
+----------
+input_value, weight_value : float
+    Operands; both stay in their range when ``epsilon`` is added or taken away.
+config : DifferentiableSCConfig
+    Encoding and correlation of the streams.
+epsilon : float, default 1e-4
+    Half of the interval the difference is taken over.
+
+Returns
+-------
+tuple of float
+    Gradient in the input and gradient in the weight.
+
+Raises
+------
+ValueError
+    If ``epsilon`` is not positive or an operand leaves its range.
 
 ---
 
@@ -68500,33 +68830,155 @@ Conv2d(1,32,5)→LIF→AvgPool→Conv2d(32,64,5)→LIF→AvgPool→Flatten→Lin
 ### Class `SCTrainingObjectiveConfig`
 Weights and targets for SC-aware training objective components.
 
+Attributes
+----------
+length_cost_weight : float
+    Weight of the reciprocal bitstream length, the scale of the sampling error.
+correlation_cost_weight : float
+    Weight of the correlation penalties.
+variance_cost_weight : float
+    Weight of the variance of the streams.
+resource_cost_weight : float
+    Weight of the hardware proxy.
+encoding_cost_weight : float
+    Weight of the encoding choice in the joint objective.
+correlation_threshold : float
+    Correlation between two streams that is still free of cost.
+correlation_target : float
+    Correlation an observed value is pulled to.
+
 - **__post_init__**()
+  - Check the weights and targets.
 
 ### Class `SCResourceProxy`
 Hardware proxy values used in SC-aware objective shaping.
 
+Attributes
+----------
+lut : float
+    Look-up tables of the design.
+power_mw : float
+    Power in milliwatts.
+latency_cycles : float
+    Latency in clock cycles.
+
 - **__post_init__**()
+  - Check the proxy values.
 - **normalized_cost**()
-  - Return a dimensionless bounded-scale resource proxy.
+  - Return the dimensionless sum of the scaled proxy values.
 
 ### Class `SCObjectiveBreakdown`
 Named scalar components of an SC-aware training objective.
+
+Attributes
+----------
+task_loss : torch.Tensor
+    Loss of the task itself.
+length_cost : torch.Tensor
+    Weighted reciprocal of the bitstream length; longer streams cost less here.
+correlation_cost : torch.Tensor
+    Weighted cost of the correlations.
+variance_cost : torch.Tensor
+    Weighted cost of the variance of the streams; zero in the joint objective, which
+    reads no streams.
+resource_cost : torch.Tensor
+    Weighted cost of the hardware proxy.
+total : torch.Tensor
+    Sum of all components.
+encoding_cost : torch.Tensor, optional
+    Weighted cost of the encoding choice; zero outside the joint objective.
 
 
 ### Class `SCBackpropDesignSpace`
 Discrete SC architecture choices exposed to differentiable joint training.
 
+Attributes
+----------
+bitstream_lengths : tuple of int
+    Lengths to choose from, strictly increasing.
+encodings : tuple of str
+    Encodings to choose from; the cost of a choice grows with its position.
+min_correlation, max_correlation : float
+    Range of the trained correlation, inside -1 to 1.
+
 - **__post_init__**()
+  - Check that every choice is valid.
 
 ### Class `SCBackpropJointReport`
 Joint stochastic-backpropagation result with exportable SC design metadata.
+
+Attributes
+----------
+prediction : torch.Tensor
+    Output of the relaxed layer.
+breakdown : SCObjectiveBreakdown
+    Components of the objective.
+selected_sc_config : DifferentiableSCConfig
+    Discrete design the logits select now.
+expected_bitstream_length : torch.Tensor
+    Mean length under ``length_probabilities``.
+length_probabilities, encoding_probabilities : torch.Tensor
+    Probability of each choice.
+selected_encoding : str
+    Most probable encoding.
+selected_bitstream_length : int
+    Most probable length.
+selected_correlation : torch.Tensor
+    Trained correlation.
 
 
 ### Function `relaxed_sc_linear(input_value, weight, bias, sc_config)`
 Linear layer whose multiply-accumulate path uses relaxed SC products.
 
+Parameters
+----------
+input_value : torch.Tensor
+    Inputs in the range of the encoding, shaped ``(..., in_features)``.
+weight : torch.Tensor
+    Weights in the range of the encoding, shaped ``(out_features, in_features)``.
+bias : torch.Tensor or None
+    Offsets shaped ``(out_features,)``.
+sc_config : DifferentiableSCConfig
+    Encoding and correlation of the streams.
+
+Returns
+-------
+torch.Tensor
+    Outputs shaped ``(..., out_features)``.
+
+Raises
+------
+ValueError
+    If the shapes do not fit or a value leaves its range.
+
 ### Function `stochastic_training_objective(task_loss, *, sc_config, streams, observed_correlation, resource_proxy, objective_config)`
 Compose task loss with SC length, correlation, variance, and resource costs.
+
+Parameters
+----------
+task_loss : torch.Tensor
+    Finite scalar loss of the task.
+sc_config : DifferentiableSCConfig
+    Length of the streams.
+streams : torch.Tensor or None
+    At least two streams, shaped ``(streams, cycles)``; they add the penalty for
+    correlated pairs and the cost of their variance.
+observed_correlation : torch.Tensor or None
+    Correlations to pull to ``correlation_target``.
+resource_proxy : SCResourceProxy or None
+    Hardware proxy; without one the resource cost is zero.
+objective_config : SCTrainingObjectiveConfig or None
+    Weights of the components; without them only the task loss counts.
+
+Returns
+-------
+SCObjectiveBreakdown
+    Every component and their sum.
+
+Raises
+------
+ValueError
+    If ``task_loss`` is not a finite scalar or ``streams`` has the wrong shape.
 
 ### Function `stochastic_backprop_joint_objective(inputs, targets, *, weight, bias, length_logits, encoding_logits, correlation_logit, base_config, design_space, resource_proxy, objective_config)`
 Train a relaxed SC layer jointly over weights and SC architecture variables.
@@ -68535,6 +68987,40 @@ The selected config remains discrete and exportable, while length, encoding,
 and correlation costs are computed from differentiable proxies so one
 objective can update model parameters and stochastic-computing design
 variables in the same backward pass.
+
+Parameters
+----------
+inputs : torch.Tensor
+    Inputs in the range of the selected encoding, shaped ``(..., in_features)``.
+targets : torch.Tensor
+    Targets shaped ``(..., out_features)``.
+weight : torch.Tensor
+    Unbounded weights shaped ``(out_features, in_features)``; the layer reads their
+    hyperbolic tangent, or their sigmoid in the unipolar encoding.
+bias : torch.Tensor or None
+    Offsets shaped ``(out_features,)``.
+length_logits, encoding_logits : torch.Tensor
+    One number for each choice of the design space.
+correlation_logit : torch.Tensor
+    One number; its sigmoid places the correlation in the range of the design space.
+base_config : DifferentiableSCConfig
+    Generator, estimator, seeds and polynomial of the selected design.
+design_space : SCBackpropDesignSpace or None
+    Choices; without one the default lengths and the encoding of ``base_config``.
+resource_proxy : SCResourceProxy or None
+    Hardware proxy.
+objective_config : SCTrainingObjectiveConfig or None
+    Weights of the components.
+
+Returns
+-------
+SCBackpropJointReport
+    Prediction, objective and the design selected now.
+
+Raises
+------
+ValueError
+    If a shape does not fit the design space or an input leaves its range.
 
 ---
 

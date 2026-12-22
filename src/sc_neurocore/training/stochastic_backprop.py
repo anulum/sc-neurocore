@@ -10,18 +10,42 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, field
 
 import torch
 import torch.nn.functional as F
 
 from .sc_correlation_regularizers import correlation_penalty, pairwise_correlation_penalty
-from .sc_estimators import SC_ENCODINGS, DifferentiableSCConfig, SCEncoding, relaxed_sc_multiply
+from .sc_estimators import SC_ENCODINGS, DifferentiableSCConfig, SCEncoding, expected_sc_product
+
+
+def _require_finite_nonnegative(name: str, value: float) -> None:
+    if not 0.0 <= value < math.inf:
+        raise ValueError(f"{name} must be nonnegative and finite")
 
 
 @dataclass(frozen=True, slots=True)
 class SCTrainingObjectiveConfig:
-    """Weights and targets for SC-aware training objective components."""
+    """Weights and targets for SC-aware training objective components.
+
+    Attributes
+    ----------
+    length_cost_weight : float
+        Weight of the reciprocal bitstream length, the scale of the sampling error.
+    correlation_cost_weight : float
+        Weight of the correlation penalties.
+    variance_cost_weight : float
+        Weight of the variance of the streams.
+    resource_cost_weight : float
+        Weight of the hardware proxy.
+    encoding_cost_weight : float
+        Weight of the encoding choice in the joint objective.
+    correlation_threshold : float
+        Correlation between two streams that is still free of cost.
+    correlation_target : float
+        Correlation an observed value is pulled to.
+    """
 
     length_cost_weight: float = 0.0
     correlation_cost_weight: float = 0.0
@@ -32,6 +56,13 @@ class SCTrainingObjectiveConfig:
     correlation_target: float = 0.0
 
     def __post_init__(self) -> None:
+        """Check the weights and targets.
+
+        Raises
+        ------
+        ValueError
+            If a weight is negative or not finite, or a correlation is out of range.
+        """
         for field_name in (
             "length_cost_weight",
             "correlation_cost_weight",
@@ -39,8 +70,7 @@ class SCTrainingObjectiveConfig:
             "resource_cost_weight",
             "encoding_cost_weight",
         ):
-            if getattr(self, field_name) < 0.0:
-                raise ValueError(f"{field_name} must be nonnegative")
+            _require_finite_nonnegative(field_name, getattr(self, field_name))
         if not 0.0 <= self.correlation_threshold <= 1.0:
             raise ValueError("correlation_threshold must be in the closed interval [0, 1]")
         if not -1.0 <= self.correlation_target <= 1.0:
@@ -49,26 +79,66 @@ class SCTrainingObjectiveConfig:
 
 @dataclass(frozen=True, slots=True)
 class SCResourceProxy:
-    """Hardware proxy values used in SC-aware objective shaping."""
+    """Hardware proxy values used in SC-aware objective shaping.
+
+    Attributes
+    ----------
+    lut : float
+        Look-up tables of the design.
+    power_mw : float
+        Power in milliwatts.
+    latency_cycles : float
+        Latency in clock cycles.
+    """
 
     lut: float = 0.0
     power_mw: float = 0.0
     latency_cycles: float = 0.0
 
     def __post_init__(self) -> None:
+        """Check the proxy values.
+
+        Raises
+        ------
+        ValueError
+            If a value is negative or not finite.
+        """
         for field_name in ("lut", "power_mw", "latency_cycles"):
-            if getattr(self, field_name) < 0.0:
-                raise ValueError(f"{field_name} must be nonnegative")
+            _require_finite_nonnegative(field_name, getattr(self, field_name))
 
     def normalized_cost(self) -> float:
-        """Return a dimensionless bounded-scale resource proxy."""
+        """Return the dimensionless sum of the scaled proxy values.
 
+        Returns
+        -------
+        float
+            One for 100,000 look-up tables, for 10 W or for a million cycles, and their sum.
+        """
         return self.lut / 100_000.0 + self.power_mw / 10_000.0 + self.latency_cycles / 1_000_000.0
 
 
 @dataclass(frozen=True, slots=True)
 class SCObjectiveBreakdown:
-    """Named scalar components of an SC-aware training objective."""
+    """Named scalar components of an SC-aware training objective.
+
+    Attributes
+    ----------
+    task_loss : torch.Tensor
+        Loss of the task itself.
+    length_cost : torch.Tensor
+        Weighted reciprocal of the bitstream length; longer streams cost less here.
+    correlation_cost : torch.Tensor
+        Weighted cost of the correlations.
+    variance_cost : torch.Tensor
+        Weighted cost of the variance of the streams; zero in the joint objective, which
+        reads no streams.
+    resource_cost : torch.Tensor
+        Weighted cost of the hardware proxy.
+    total : torch.Tensor
+        Sum of all components.
+    encoding_cost : torch.Tensor, optional
+        Weighted cost of the encoding choice; zero outside the joint objective.
+    """
 
     task_loss: torch.Tensor
     length_cost: torch.Tensor
@@ -76,11 +146,22 @@ class SCObjectiveBreakdown:
     variance_cost: torch.Tensor
     resource_cost: torch.Tensor
     total: torch.Tensor
+    encoding_cost: torch.Tensor = field(default_factory=lambda: torch.zeros(()))
 
 
 @dataclass(frozen=True, slots=True)
 class SCBackpropDesignSpace:
-    """Discrete SC architecture choices exposed to differentiable joint training."""
+    """Discrete SC architecture choices exposed to differentiable joint training.
+
+    Attributes
+    ----------
+    bitstream_lengths : tuple of int
+        Lengths to choose from, strictly increasing.
+    encodings : tuple of str
+        Encodings to choose from; the cost of a choice grows with its position.
+    min_correlation, max_correlation : float
+        Range of the trained correlation, inside -1 to 1.
+    """
 
     bitstream_lengths: tuple[int, ...] = (64, 128, 256)
     encodings: tuple[SCEncoding, ...] = ("bipolar",)
@@ -88,6 +169,13 @@ class SCBackpropDesignSpace:
     max_correlation: float = 0.25
 
     def __post_init__(self) -> None:
+        """Check that every choice is valid.
+
+        Raises
+        ------
+        ValueError
+            If a list is empty or holds an invalid choice, or the correlation range is wrong.
+        """
         if not self.bitstream_lengths:
             raise ValueError("bitstream_lengths must not be empty")
         previous_length = 0
@@ -112,7 +200,27 @@ class SCBackpropDesignSpace:
 
 @dataclass(frozen=True, slots=True)
 class SCBackpropJointReport:
-    """Joint stochastic-backpropagation result with exportable SC design metadata."""
+    """Joint stochastic-backpropagation result with exportable SC design metadata.
+
+    Attributes
+    ----------
+    prediction : torch.Tensor
+        Output of the relaxed layer.
+    breakdown : SCObjectiveBreakdown
+        Components of the objective.
+    selected_sc_config : DifferentiableSCConfig
+        Discrete design the logits select now.
+    expected_bitstream_length : torch.Tensor
+        Mean length under ``length_probabilities``.
+    length_probabilities, encoding_probabilities : torch.Tensor
+        Probability of each choice.
+    selected_encoding : str
+        Most probable encoding.
+    selected_bitstream_length : int
+        Most probable length.
+    selected_correlation : torch.Tensor
+        Trained correlation.
+    """
 
     prediction: torch.Tensor
     breakdown: SCObjectiveBreakdown
@@ -133,24 +241,35 @@ def _tensor_like(reference: torch.Tensor, values: tuple[float | int, ...]) -> to
     return torch.as_tensor(values, dtype=reference.dtype, device=reference.device)
 
 
-def _require_tensor_domain(name: str, value: torch.Tensor, lower: float, upper: float) -> None:
-    detached = value.detach()
-    if detached.numel() == 0:
-        raise ValueError(f"{name} must not be empty")
-    if not bool(torch.isfinite(detached).all()):
-        raise ValueError(f"{name} must contain only finite values")
-    if bool((detached < lower).any() or (detached > upper).any()):
-        raise ValueError(f"{name} must be in the closed interval [{lower:g}, {upper:g}]")
-
-
 def relaxed_sc_linear(
     input_value: torch.Tensor,
     weight: torch.Tensor,
     bias: torch.Tensor | None,
     sc_config: DifferentiableSCConfig,
 ) -> torch.Tensor:
-    """Linear layer whose multiply-accumulate path uses relaxed SC products."""
+    """Linear layer whose multiply-accumulate path uses relaxed SC products.
 
+    Parameters
+    ----------
+    input_value : torch.Tensor
+        Inputs in the range of the encoding, shaped ``(..., in_features)``.
+    weight : torch.Tensor
+        Weights in the range of the encoding, shaped ``(out_features, in_features)``.
+    bias : torch.Tensor or None
+        Offsets shaped ``(out_features,)``.
+    sc_config : DifferentiableSCConfig
+        Encoding and correlation of the streams.
+
+    Returns
+    -------
+    torch.Tensor
+        Outputs shaped ``(..., out_features)``.
+
+    Raises
+    ------
+    ValueError
+        If the shapes do not fit or a value leaves its range.
+    """
     if input_value.ndim < 1:
         raise ValueError("input_value must have at least one dimension")
     if weight.ndim != 2:
@@ -160,66 +279,21 @@ def relaxed_sc_linear(
     if bias is not None and bias.shape != (weight.shape[0],):
         raise ValueError("bias must be shaped (out_features,)")
 
-    products = relaxed_sc_multiply(
-        input_value.unsqueeze(-2),
-        weight,
-        sc_config,
-    ).value
-    output = products.sum(dim=-1)
-    if bias is not None:
-        output = output + bias
-    return output
+    return _expected_linear(input_value, weight, bias, sc_config, float(sc_config.correlation))
 
 
-def _bernoulli_product_expectation_with_correlation_tensor(
-    p_input: torch.Tensor,
-    p_weight: torch.Tensor,
-    correlation: torch.Tensor,
-) -> torch.Tensor:
-    independent = p_input * p_weight
-    eps = torch.finfo(independent.dtype).eps
-    variance_scale = torch.sqrt(
-        torch.clamp(
-            p_input * (1.0 - p_input) * p_weight * (1.0 - p_weight),
-            min=eps,
-        )
-    )
-    return torch.clamp(independent + correlation * variance_scale, min=0.0, max=1.0)
-
-
-def _relaxed_sc_linear_with_correlation_tensor(
+def _expected_linear(
     input_value: torch.Tensor,
     weight: torch.Tensor,
     bias: torch.Tensor | None,
     sc_config: DifferentiableSCConfig,
-    correlation: torch.Tensor,
+    correlation: torch.Tensor | float,
 ) -> torch.Tensor:
-    if sc_config.encoding == "unipolar":
-        _require_tensor_domain("unipolar input_value", input_value, 0.0, 1.0)
-        _require_tensor_domain("unipolar weight", weight, 0.0, 1.0)
-        p_input = input_value.unsqueeze(-2)
-        p_weight = weight
-        products = _bernoulli_product_expectation_with_correlation_tensor(
-            p_input,
-            p_weight,
-            correlation,
-        )
-    else:
-        _require_tensor_domain("bipolar input_value", input_value, -1.0, 1.0)
-        _require_tensor_domain("bipolar weight", weight, -1.0, 1.0)
-        p_input = (input_value.unsqueeze(-2) + 1.0) * 0.5
-        p_weight = (weight + 1.0) * 0.5
-        unipolar_product = _bernoulli_product_expectation_with_correlation_tensor(
-            p_input,
-            p_weight,
-            correlation,
-        )
-        products = 4.0 * unipolar_product - 2.0 * p_input - 2.0 * p_weight + 1.0
-
+    products = expected_sc_product(
+        input_value.unsqueeze(-2), weight, sc_config.encoding, correlation
+    )
     output = products.sum(dim=-1)
-    if bias is not None:
-        output = output + bias
-    return output
+    return output if bias is None else output + bias
 
 
 def stochastic_training_objective(
@@ -231,8 +305,34 @@ def stochastic_training_objective(
     resource_proxy: SCResourceProxy | None = None,
     objective_config: SCTrainingObjectiveConfig | None = None,
 ) -> SCObjectiveBreakdown:
-    """Compose task loss with SC length, correlation, variance, and resource costs."""
+    """Compose task loss with SC length, correlation, variance, and resource costs.
 
+    Parameters
+    ----------
+    task_loss : torch.Tensor
+        Finite scalar loss of the task.
+    sc_config : DifferentiableSCConfig
+        Length of the streams.
+    streams : torch.Tensor or None
+        At least two streams, shaped ``(streams, cycles)``; they add the penalty for
+        correlated pairs and the cost of their variance.
+    observed_correlation : torch.Tensor or None
+        Correlations to pull to ``correlation_target``.
+    resource_proxy : SCResourceProxy or None
+        Hardware proxy; without one the resource cost is zero.
+    objective_config : SCTrainingObjectiveConfig or None
+        Weights of the components; without them only the task loss counts.
+
+    Returns
+    -------
+    SCObjectiveBreakdown
+        Every component and their sum.
+
+    Raises
+    ------
+    ValueError
+        If ``task_loss`` is not a finite scalar or ``streams`` has the wrong shape.
+    """
     if task_loss.ndim != 0:
         raise ValueError("task_loss must be a scalar tensor")
     if not bool(torch.isfinite(task_loss.detach())):
@@ -280,6 +380,7 @@ def stochastic_training_objective(
         variance_cost=variance_cost,
         resource_cost=resource_cost,
         total=total,
+        encoding_cost=_scalar_like(task_loss, 0.0),
     )
 
 
@@ -303,8 +404,43 @@ def stochastic_backprop_joint_objective(
     and correlation costs are computed from differentiable proxies so one
     objective can update model parameters and stochastic-computing design
     variables in the same backward pass.
-    """
 
+    Parameters
+    ----------
+    inputs : torch.Tensor
+        Inputs in the range of the selected encoding, shaped ``(..., in_features)``.
+    targets : torch.Tensor
+        Targets shaped ``(..., out_features)``.
+    weight : torch.Tensor
+        Unbounded weights shaped ``(out_features, in_features)``; the layer reads their
+        hyperbolic tangent, or their sigmoid in the unipolar encoding.
+    bias : torch.Tensor or None
+        Offsets shaped ``(out_features,)``.
+    length_logits, encoding_logits : torch.Tensor
+        One number for each choice of the design space.
+    correlation_logit : torch.Tensor
+        One number; its sigmoid places the correlation in the range of the design space.
+    base_config : DifferentiableSCConfig
+        Generator, estimator, seeds and polynomial of the selected design.
+    design_space : SCBackpropDesignSpace or None
+        Choices; without one the default lengths and the encoding of ``base_config``.
+    resource_proxy : SCResourceProxy or None
+        Hardware proxy.
+    objective_config : SCTrainingObjectiveConfig or None
+        Weights of the components.
+
+    Returns
+    -------
+    SCBackpropJointReport
+        Prediction, objective and the design selected now.
+
+    Raises
+    ------
+    ValueError
+        If a shape does not fit the design space or an input leaves its range.
+    """
+    if inputs.ndim < 1 or targets.ndim < 1:
+        raise ValueError("inputs and targets must have at least one dimension")
     if targets.shape[:-1] != inputs.shape[:-1]:
         raise ValueError("targets batch dimensions must match inputs batch dimensions")
     if weight.ndim != 2:
@@ -370,7 +506,7 @@ def stochastic_backprop_joint_objective(
         lfsr_polynomial=base_config.lfsr_polynomial,
     )
     bounded_weight = weight.sigmoid() if selected_encoding == "unipolar" else weight.tanh()
-    prediction = _relaxed_sc_linear_with_correlation_tensor(
+    prediction = _expected_linear(
         inputs,
         bounded_weight,
         bias,
@@ -405,9 +541,10 @@ def stochastic_backprop_joint_objective(
         task_loss=task_loss,
         length_cost=differentiable_length_cost,
         correlation_cost=differentiable_correlation_cost,
-        variance_cost=encoding_cost,
+        variance_cost=_scalar_like(reference, 0.0),
         resource_cost=base_breakdown.resource_cost,
         total=total,
+        encoding_cost=encoding_cost,
     )
     return SCBackpropJointReport(
         prediction=prediction,

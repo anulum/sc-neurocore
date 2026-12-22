@@ -180,7 +180,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     block = document.split(BEGIN, 1)[1].split(END, 1)[0]
     for pattern in (
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
-        "*/training/*",
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/snn_modules.py",
         "*/conversion/*",
     ):
         assert f"| `{pattern}` |" in block
@@ -190,6 +190,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         "sleep/",
         "| `*/neurons/models/*` |",
         "| `*/studio/*` |",
+        "| `*/training/*` |",
         "| `*/src/sc_neurocore/studio/*.py` |",
         "| `*/src/sc_neurocore/studio/[_abcdefghmprst]*.py` |",
     ):

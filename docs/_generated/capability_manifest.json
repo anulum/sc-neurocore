@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5851
+    "test_files": 5852
   },
   "documentation": {
     "public_pages": [
@@ -8984,6 +8984,7 @@
       "tests/test_training/test_losses_spike_l2_loss.py",
       "tests/test_training/test_sc_correlation_regularizers.py",
       "tests/test_training/test_sc_estimators.py",
+      "tests/test_training/test_sc_streams.py",
       "tests/test_training/test_snn_modules_alif_cell.py",
       "tests/test_training/test_snn_modules_conv_spiking_net.py",
       "tests/test_training/test_snn_modules_if_cell_contracts.py",

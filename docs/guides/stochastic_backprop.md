@@ -100,7 +100,33 @@ report.breakdown.total.backward()
 The returned report contains the relaxed prediction, objective breakdown,
 selected exportable `DifferentiableSCConfig`, length probabilities, encoding
 probabilities, expected bitstream length, selected encoding, selected length,
-and selected correlation.
+and selected correlation. The breakdown names every component of the total:
+the encoding choice is `encoding_cost`, and `variance_cost` is zero because the
+joint objective reads no streams.
+
+## Sampled Streams
+
+`relaxed_sc_multiply` returns the expected product and its gradients.
+`sampled_sc_multiply` draws the two bitstreams and multiplies them, so that the
+expectation can be compared with a stream of finite length. Each product of
+broadcast operands has its own pair of streams.
+
+| `generator` | Source of the input and the weight stream |
+|---|---|
+| `bernoulli` | Pseudo-random numbers, one generator for each role |
+| `sobol`, `low_discrepancy` | Two dimensions of one scrambled Sobol sequence |
+| `halton` | Radical inverses in base 2 for the input and base 3 for the weight |
+| `lfsr` | The register of `lfsr_polynomial`, 16 or 32 bits wide |
+
+Two rules keep the product right:
+
+- **Seeds.** Two streams of one register are the same sequence, moved by some
+  steps. Many distances spoil the product: with one step between them 0.25 × 0.5
+  gives 0.25. The configuration refuses such a pair of seeds and any pair that
+  starts a generator in the same state. Choose another `weight_seed` then.
+- **Correlation.** Two streams with rates *p* and *q* are both one in at least
+  max(0, *p* + *q* − 1) and at most min(*p*, *q*) of the cycles. A `correlation`
+  that asks for more gives the limit, in the relaxed and in the sampled product.
 
 ## Reproducible Artifact Generation
 

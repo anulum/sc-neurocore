@@ -64,7 +64,7 @@
     },
     "enabled": true,
     "final": {
-      "correlation": 0.0074837952852249146,
+      "correlation": 0.0074830204248428345,
       "encoding_probabilities": [
         0.95309126,
         0.04690874
@@ -95,20 +95,20 @@
     }
   },
   "loss": {
-    "best": 4.440892098500626e-16,
-    "final": 3.867139053426172e-09,
-    "initial": 0.4125062823295593
+    "best": 4.884981308350689e-15,
+    "final": 1.7287311582236953e-09,
+    "initial": 0.4125083088874817
   },
   "objective_terms": {
-    "correlation_cost": 0.0033117777202278376,
+    "correlation_cost": 0.004008840303868055,
     "length_cost": 3.9062499126885086e-05,
     "resource_cost": 5.525999949895777e-05,
-    "total": 0.0034129491541534662,
-    "variance_cost": 6.844997187727131e-06
+    "total": 0.004109988454729319,
+    "variance_cost": 6.823986495874124e-06
   },
   "sc_config": {
     "bitstream_length": 256,
-    "correlation": 0.0074837952852249146,
+    "correlation": 0.0074830204248428345,
     "encoding": "bipolar",
     "estimator": "pathwise_relaxation",
     "generator": "sobol",
@@ -132,14 +132,14 @@
         1.0
       ]
     ],
-    "sampled_product_mae": 0.0031250715255737305,
+    "sampled_product_mae": 0.00351560115814209,
     "weight_max_abs_correlation": 0.8662487268447876,
     "weight_rate": [
       [
         0.7734375
       ],
       [
-        0.7734375
+        0.77734375
       ],
       [
         0.7734375
@@ -151,11 +151,11 @@
   },
   "trained_parameters": {
     "bias": [
-      0.0499378
+      0.04995839
     ],
     "weight": [
       [
-        0.55000007,
+        0.54999989,
         -0.34999996
       ]
     ]

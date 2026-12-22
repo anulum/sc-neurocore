@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5808
+expected_file_count = 5814
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23263,3 +23263,27 @@ rationale = "Compose complete bundles from the real assembled runtime and refuse
 [[file]]
 path = "tools/compose_studio_bundle.py"
 rationale = "Copy an assembled runtime, add the bootstrap and icon of the installed package and seal the complete bundle."
+
+[[file]]
+path = "src/sc_neurocore/training/_sc_streams.py"
+rationale = "Draw the paired bitstreams of a sampled product and refuse register seeds whose streams depend on each other."
+
+[[file]]
+path = "src/sc_neurocore/training/sc_estimators.py"
+rationale = "Expected and sampled stochastic products with the limits and edge gradients of correlated streams."
+
+[[file]]
+path = "src/sc_neurocore/training/stochastic_backprop.py"
+rationale = "Training objective over weights and stochastic-computing design choices, every cost under its own name."
+
+[[file]]
+path = "tests/test_training/test_sc_streams.py"
+rationale = "Hold sampled products to the expected ones for every source, seed, correlation and broadcast shape."
+
+[[file]]
+path = "tests/test_training/test_sc_estimators.py"
+rationale = "Hold the expected product to the limits of two streams and its gradients to one-sided slopes."
+
+[[file]]
+path = "tests/test_training/test_stochastic_backprop.py"
+rationale = "Hold every component of the training objective to its weight and refuse inputs that spoil the loss."

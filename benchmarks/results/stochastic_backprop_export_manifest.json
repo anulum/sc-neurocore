@@ -33,12 +33,12 @@
     },
     "evidence_boundary": "local_simulation_and_executable_hdl_parity",
     "evidence_class": "deterministic_training_simulation",
-    "final_loss": 3.867139053426172e-09,
+    "final_loss": 1.7287311582236953e-09,
     "hardware_measurement_claimed": false,
-    "initial_loss": 0.4125062823295593,
+    "initial_loss": 0.4125083088874817,
     "input_max_abs_correlation": 0.0,
-    "objective_total": 0.0034129491541534662,
-    "sampled_product_mae": 0.0031250715255737305,
+    "objective_total": 0.004109988454729319,
+    "sampled_product_mae": 0.00351560115814209,
     "weight_max_abs_correlation": 0.8662487268447876
   },
   "evidence_boundary": "local_simulation_and_executable_hdl_parity",
@@ -52,7 +52,7 @@
         "bitstream_length": 256,
         "correlation_constraints": [
           {
-            "max_abs_correlation": 0.0074837952852249146,
+            "max_abs_correlation": 0.0074830204248428345,
             "peer_stream_id": "stochastic_backprop.weight",
             "policy": "max_correlation",
             "seed_domain": "stochastic_backprop_training"
@@ -88,7 +88,7 @@
         "bitstream_length": 256,
         "correlation_constraints": [
           {
-            "max_abs_correlation": 0.0074837952852249146,
+            "max_abs_correlation": 0.0074830204248428345,
             "peer_stream_id": "stochastic_backprop.input",
             "policy": "max_correlation",
             "seed_domain": "stochastic_backprop_training"
@@ -167,13 +167,13 @@
   "scnir_schema_version": "sc-neurocore.scnir.v0.7",
   "training": {
     "bitstream_length": 256,
-    "correlation": 0.0074837952852249146,
+    "correlation": 0.0074830204248428345,
     "encoding": "bipolar",
     "estimator": "pathwise_relaxation",
     "generator": "sobol",
     "input_seed": 101,
     "joint_design": {
-      "correlation": 0.0074837952852249146,
+      "correlation": 0.0074830204248428345,
       "enabled": true,
       "encoding_probabilities": [
         0.95309126,
