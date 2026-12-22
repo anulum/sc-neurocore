@@ -190,10 +190,13 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
   it("stays when an older list arrives after a newer request failed", async () => {
     holdAnswer(path);
     const older = get()[action]();
+    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
     dom.happyDOM.setURL(gone);
     await get()[action]();
     const reported = await refusal(path);
     expect(get()[error]).toBe(reported);
+    // An answer reaches the page only at the address it was asked from.
+    dom.happyDOM.setURL(origin);
     release();
     await older;
     expect(get()[error]).toBe(reported);

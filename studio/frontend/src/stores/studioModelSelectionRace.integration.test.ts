@@ -256,3 +256,29 @@ describe("a model reply that arrives late", () => {
     expect(modelRuns()).toStrictEqual([]);
   }, 120_000);
 });
+
+describe("choosing the source", () => {
+  it("that is already chosen does not give up a project that is still loading", async () => {
+    get().setSourceMode("ode");
+    get().setEquations(["dv/dt = -v / 7"]);
+    await get().saveProjectToServer("still-loading");
+    get().setEquations(["dv/dt = -v"]);
+    const reply = hold("/api/project/load/still-loading");
+    const opening = get().loadProjectFromServer("still-loading");
+    await reply.reached;
+    get().setSourceMode("ode");
+    reply.release();
+    await opening;
+    expect(get().projectRevision?.name).toBe("still-loading");
+    expect(get().equations).toEqual(["dv/dt = -v / 7"]);
+  }, 90_000);
+
+  it("of the catalogue asks for no model when none is chosen", async () => {
+    useStudioStore.setState({ sourceMode: "ode", selectedModelName: "", modelDetail: null });
+    get().setSourceMode("model");
+    await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 30_000, interval: 50 }).toBe(false);
+    expect(get()).toMatchObject({ sourceMode: "model", modelDetail: null });
+    expect(requests.filter((request) => request.line.startsWith("GET /api/models/"))).toEqual([]);
+  }, 60_000);
+});

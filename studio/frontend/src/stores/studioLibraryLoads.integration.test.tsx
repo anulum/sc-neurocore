@@ -166,14 +166,32 @@ describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
     useStudioStore.setState({ sourceMode: "ode" });
     const release = holdAnswer(path);
     const older = get()[action]();
+    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
     dom.happyDOM.setURL(gone);
     await get()[action]();
     const reported = await refusal(path);
     expect(get()[error]).toBe(reported);
+    // An answer reaches the page only at the address it was asked from.
+    dom.happyDOM.setURL(origin);
     release();
     await older;
     expect(get()[error]).toBe(reported);
     expect(get()[field]).toEqual([]);
+  }, 60_000);
+
+  it("ignores an older list that arrives after a newer one", async () => {
+    useStudioStore.setState({ sourceMode: "ode" });
+    const release = holdAnswer(path);
+    const older = get()[action]();
+    await expect.poll(() => held, { timeout: 30_000, interval: 5 }).toBeNull();
+    await get()[action]();
+    const entries = get()[field];
+    expect(entries.length).toBeGreaterThan(0);
+    release();
+    await older;
+    expect(requests).toEqual([`${origin}${path}`, `${origin}${path}`]);
+    expect(get()[field]).toBe(entries);
+    expect(get()[error]).toBeNull();
   }, 60_000);
 });
 
@@ -205,6 +223,16 @@ describe("the model the catalogue opens with", () => {
     await opening;
     expect(get()).toMatchObject({ sourceMode: "model", modelsError: "Model 'NoSuchNeuron' not found" });
     expect(requests.filter((url) => url === `${origin}${missing}`)).toHaveLength(1);
+  }, 60_000);
+
+  it("is not asked for again with the list when the reader chose it and was told why it cannot be loaded", async () => {
+    await get().selectModel("NoSuchNeuron");
+    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "NoSuchNeuron", modelDetail: null, modelsError: null });
+    requests.length = 0;
+    await get().loadModels();
+    expect(get().models.length).toBeGreaterThan(0);
+    expect(requests).toEqual([`${origin}/api/models`]);
+    expect(get()).toMatchObject({ selectedModelName: "NoSuchNeuron", modelsError: null });
   }, 60_000);
 
   it("reports nothing once the reader has moved to the equations", async () => {
