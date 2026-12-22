@@ -334,6 +334,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The Studio decides in one check, `modelRouteRefusal`, whether a compiled model may go to place and route. The
+  refusals read as before. The store's hardware actions are now tested against the live Studio service.
+
 - The coverage union measures the Studio default-flow routes and the evidence bundle's payload checks. Their guards
   that no input reaches stay in the code under licensed pragmas, each below its named invariant, and the coverage
   debt page registers them.

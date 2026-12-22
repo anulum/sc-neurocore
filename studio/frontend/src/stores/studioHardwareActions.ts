@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio hardware compilation and synthesis actions
 
-import { hasCosimParity } from "../cosimVerdict";
+import { modelRouteRefusal } from "../modelRoute";
 import {
   fetchStudioJobs,
   fetchStudioOperatorStatus,
@@ -81,13 +81,8 @@ export function createStudioHardwareActions(
         if (s.compileTraceability === null || s.cosimResult === null) {
           throw new Error("Compile and bit-exact co-simulate the selected model before routing.");
         }
-        if (!hasCosimParity(s.cosimResult)
-          || s.cosimResult.rtl.source_sha256 !== s.compileTraceability.output.rtl_sha256) {
-          throw new Error("Selected RTL does not have current bit-exact co-simulation parity.");
-        }
-        if (!new Set(["ice40", "ecp5"]).has(s.synthTarget)) {
-          throw new Error(`Target ${s.synthTarget} has no selected-RTL place-and-route terminal.`);
-        }
+        const refusal = modelRouteRefusal(s.compileTraceability, s.cosimResult, s.synthTarget);
+        if (refusal !== null) throw new Error(refusal);
         const terminal = await apiRunSynthesisTerminal(
           verilog,
           s.synthTarget,

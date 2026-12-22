@@ -378,6 +378,7 @@ describe("synthesis store state helpers", () => {
       error: "estimate offline",
     });
     expect(synthesisErrorState("bad", "fallback")).toEqual({ error: "fallback" });
+    expect(synthesisErrorState(new Error(""), "fallback")).toEqual({ error: "fallback" });
     expect(synthesisErrorMessageState("Generate Verilog first")).toEqual({
       error: "Generate Verilog first",
     });
