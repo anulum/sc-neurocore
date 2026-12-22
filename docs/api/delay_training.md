@@ -57,7 +57,17 @@ Interpolation detail — differentiable delay readout:
 ```
 
 Gradient flows through the interpolation weights (0.7 and 0.3), telling
-the optimizer whether to increase or decrease each delay.
+the optimiser whether to increase or decrease each delay. It also flows to the
+earlier inputs, so that layers in front of a `DelayLinear` are trained too.
+
+Each sample of a batch has its own history. A delay may lie anywhere in
+`[0, max_delay]`. One that the optimiser moves out of this range runs at the
+nearer end and gets no gradient there; put it back after the optimiser step:
+
+```python
+with torch.no_grad():
+    layer.delay.clamp_(0, layer.max_delay)
+```
 
 ## Parameters
 
@@ -75,9 +85,10 @@ the optimizer whether to increase or decrease each delay.
 | Method | Returns | Description |
 |---|---|---|
 | `step(x)` | Tensor | Process one timestep. x: (batch, in) or (in,) |
-| `reset()` | None | Clear spike history. Call between sequences |
+| `reset()` | None | Clear spike history. Call between sequences, and before another batch size |
+| `detach_history()` | None | Keep the recent inputs, cut their gradient (truncated backpropagation) |
 | `delays_int` | LongTensor | Quantized integer delays for hardware |
-| `to_nir_delay_array()` | ndarray | Flat float64 array for Projection |
+| `to_nir_delay_array()` | ndarray | Flat float64 array for Projection, input by input |
 
 ## Example: sequence classifier with delays
 
@@ -123,9 +134,23 @@ out = model(x)  # (4, 5)
 int_delays = model.delay1.delays_int  # (n_hidden, n_in) integer tensor
 nir_delays = model.delay1.to_nir_delay_array()  # flat float64
 
-# Use with network engine
+# The network engine with the trained delays and weights. The arrays run through the
+# synapses of input 0 first, then those of input 1.
+import numpy as np
 from sc_neurocore.network.projection import Projection
-proj = Projection(src_pop, tgt_pop, weight=0.1, delay=nir_delays)
+layer = model.delay1
+n_in, n_out = layer.in_features, layer.out_features
+proj = Projection(
+    src_pop,
+    tgt_pop,
+    weight=1.0,
+    delay=nir_delays,
+    topology=(
+        np.arange(0, n_in * n_out + 1, n_out),
+        np.tile(np.arange(n_out), n_in),
+        layer.weight.detach().double().T.reshape(-1).numpy(),
+    ),
+)
 ```
 
 ## Deployable checkpoint selection

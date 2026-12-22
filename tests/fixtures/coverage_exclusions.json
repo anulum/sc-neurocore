@@ -988,7 +988,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/bridge_adapter.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/delay_linear.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/encoding.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/loops.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/losses.py",

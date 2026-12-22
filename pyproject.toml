@@ -448,7 +448,6 @@ omit = [
     # interfaces/ccw_bridge.py is a pure-stdlib+numpy data-transformation bridge,
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # PyTorch training: these modules still have lines this gate does not reach; the others are measured.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/delay_linear.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/encoding.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/loops.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/losses.py",

@@ -56,8 +56,6 @@ from sc_neurocore.training import (
     model_info,
     population_decode,
     reset_states,
-    # Delay
-    DelayLinear,
 )
 
 __all__ = [
@@ -98,6 +96,5 @@ __all__ = [
     "model_info",
     "population_decode",
     "reset_states",
-    "DelayLinear",
     "__all__",
 ]

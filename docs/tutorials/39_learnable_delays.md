@@ -50,7 +50,7 @@ from sc_neurocore.training.delay_linear import DelayLinear
 layer = DelayLinear(
     in_features=64,
     out_features=32,
-    max_delay=16,      # delays in [0, 16) timesteps
+    max_delay=16,      # delays in [0, 16] timesteps
     learn_delay=True,  # make delays trainable
     init_delay=2.0,    # initial delay for all synapses
 )
@@ -97,7 +97,7 @@ import numpy as np
 int_delays = delay_layer.delays_int
 print(f"Learned delays: {int_delays}")
 
-# Flat array for Projection(delay=array)
+# Flat array for Projection(delay=array), the synapses of input 0 first
 delay_array = delay_layer.to_nir_delay_array()
 
 # Use in network engine

@@ -779,18 +779,18 @@ from sc_neurocore.training import DelayLinear
 layer = DelayLinear(
     in_features=64,
     out_features=32,
-    max_delay=16,      # delays in [0, 16) timesteps
+    max_delay=16,      # delays in [0, 16] timesteps
     learn_delay=True,  # make delays trainable
     init_delay=1.0,    # initial delay for all synapses
     bias=False,
 )
 ```
 
-**Usage**: call `step(x)` at each timestep. The module maintains an
-internal spike history buffer.
+**Usage**: call `step(x)` at each timestep. The module keeps the recent inputs
+of every sample of the batch, and the gradient reaches the layers in front of it.
 
 ```python
-layer.reset()  # clear history between sequences
+layer.reset()  # clear history between sequences and before another batch size
 for t in range(T):
     x = input_spikes[t]          # (batch, in_features)
     current = layer.step(x)      # (batch, out_features)

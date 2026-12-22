@@ -10601,7 +10601,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/delay_linear.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "22/40",
+          "verbatim_line_share": "3/40",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10610,7 +10610,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/training/delay_linear.jl",
           "rule": "header",
-          "verbatim_line_share": "11/59",
+          "verbatim_line_share": "3/59",
           "loaders": [],
           "named_by": [],
           "declared": null

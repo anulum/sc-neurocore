@@ -68368,6 +68368,19 @@ ValueError
 ### Class `DelayLinear`
 Linear layer with trainable per-synapse delays.
 
+Call :meth:`step` once for each timestep and :meth:`reset` between sequences. The
+layer keeps the recent inputs of every sample of the batch. For each output ``j`` it
+returns::
+
+    output&#91;j&#93; = sum_i W&#91;j,i&#93; * interp(history&#91;i&#93;, t - D&#91;j,i&#93;)
+
+where ``interp`` interpolates linearly between the two neighbouring timesteps, so
+that the loss has a gradient with respect to the delays. The gradient also reaches
+the inputs of the earlier steps, and so the layers in front of this one.
+
+:attr:`delays_int` and :meth:`to_nir_delay_array` give the rounded delays for the
+hardware and for ``Projection(delay=array)``.
+
 Parameters
 ----------
 in_features : int
@@ -68375,7 +68388,7 @@ in_features : int
 out_features : int
     Number of output neurons.
 max_delay : int
-    Maximum delay in timesteps. Delay buffer stores this many steps.
+    Maximum delay in timesteps; a delay may lie anywhere in ``&#91;0, max_delay&#93;``.
 bias : bool
     Include bias term (default False for SNN).
 learn_delay : bool
@@ -68383,32 +68396,27 @@ learn_delay : bool
 init_delay : float
     Initial delay value for all synapses (default 1.0).
 
-Forward pass
--------------
-Call ``step(input_spikes)`` at each timestep. The module maintains
-an internal spike history buffer. For each synapse (i, j):
-
-    delayed_input&#91;j&#93; = sum_i W&#91;j,i&#93; * interp(history, t - D&#91;j,i&#93;)
-
-where interp linearly interpolates between integer delay bins,
-making D differentiable.
-
-Export
+Raises
 ------
-``delays_int`` returns quantized integer delays for hardware deployment.
-``to_nir_delay_array()`` returns delays in the CSR format expected by
-``Projection(delay=array)``.
+ValueError
+    If a size is not positive, ``max_delay`` is negative, or ``init_delay`` lies
+    outside ``&#91;0, max_delay&#93;``.
 
 - **__init__**(in_features, out_features, max_delay, bias, learn_delay, init_delay)
+- **__getstate__**()
+  - Return the state for a copy or a pickle, with a history that has no graph.
 - **reset**()
   - Clear spike history. Call between sequences.
+- **detach_history**()
+  - Keep the recent inputs but cut their gradient.
 - **step**(x)
   - Process one timestep.
 - **delays_int**()
   - Quantized integer delays for hardware export.
 - **to_nir_delay_array**()
-  - Export delays as flat array matching CSR data order.
+  - Export the whole delays for ``Projection(delay=array)``.
 - **extra_repr**()
+  - Return the sizes and the delay settings for ``repr``.
 
 ---
 

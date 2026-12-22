@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5851
+    "test_files": 5850
   },
   "documentation": {
     "public_pages": [
@@ -4853,7 +4853,6 @@
       "tests/test_debug_toolkit_spike_tracer.py",
       "tests/test_decoding_engine_binding_runtime.py",
       "tests/test_default_neuron_engine_binding.py",
-      "tests/test_delay_training.py",
       "tests/test_delta_codec_packet_parity.py",
       "tests/test_delta_spike_codec_delta_spike_codec_compression.py",
       "tests/test_delta_spike_codec_delta_spike_codec_edge_cases.py",
@@ -8954,7 +8953,6 @@
       "tests/test_torch_training_alif_cell.py",
       "tests/test_torch_training_alpha_cell.py",
       "tests/test_torch_training_conv_spiking_net.py",
-      "tests/test_torch_training_delay_linear.py",
       "tests/test_torch_training_encoding.py",
       "tests/test_torch_training_end_to_end.py",
       "tests/test_torch_training_exp_if_cell.py",
@@ -8975,6 +8973,7 @@
       "tests/test_training/losses_support.py",
       "tests/test_training/snn_modules_support.py",
       "tests/test_training/surrogate_support.py",
+      "tests/test_training/test_delay_linear.py",
       "tests/test_training/test_encoding_delta_encode.py",
       "tests/test_training/test_encoding_latency_encode.py",
       "tests/test_training/test_encoding_rate_encode.py",

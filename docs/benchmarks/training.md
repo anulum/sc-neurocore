@@ -259,6 +259,10 @@ Trainable delays add per-synapse temporal structure:
 | DelayLinear (max_delay=8) | 96.4% | 134K | +1.1% |
 | DelayLinear (max_delay=16) | 96.3% | 134K | +1.0% |
 
+These accuracies come from an earlier `DelayLinear`, which gave every sample of
+a batch the output of the first one. The layer is repaired; a run with the
+repaired layer has not been recorded yet.
+
 Diminishing returns beyond max_delay=8 for this task. Delays are most
 impactful on temporal datasets (speech, event cameras) where spike
 timing carries information.
