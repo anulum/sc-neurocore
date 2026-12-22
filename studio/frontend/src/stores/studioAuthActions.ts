@@ -24,6 +24,7 @@ import {
   syncStoredStudioAuthToken,
 } from "../studioAuthSession";
 import { studioAdminSessionState } from "../adminStoreState";
+import { studioProjectSignedOutState } from "../studioProjectState";
 import { trainingSignedOutState } from "../trainingStoreState";
 import type { StudioTrainingActionBinding } from "./studioTrainingActions";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
@@ -44,12 +45,15 @@ export type StudioAuthActions = Pick<StudioStoreActions,
  * @param get - Reads the store as it stands.
  * @param training - The training binding, whose release hook stops following the training job
  *   when the user signs out.
+ * @param versions - The per-store counters, of which `person` counts the sign-outs: the project
+ *   actions drop what was asked for before one.
  * @returns The actions.
  */
 export function createStudioAuthActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   training: Pick<StudioTrainingActionBinding, "releaseTrainingSession">,
+  versions: { person: number },
 ): StudioAuthActions {
   return {
   loadAuthSession: async () => {
@@ -85,6 +89,7 @@ export function createStudioAuthActions(
   },
   logoutBrowserUser: async () => {
     training.releaseTrainingSession();
+    versions.person += 1;
     set({ ...studioAuthLoadingState(), graphJobRecovery: null, graphSimResult: null });
     try {
       await logoutStudioBrowserUser();
@@ -93,7 +98,7 @@ export function createStudioAuthActions(
     } finally {
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
-      set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState(), ...trainingSignedOutState() });
+      set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState(), ...trainingSignedOutState(), ...studioProjectSignedOutState() });
     }
   },
   };

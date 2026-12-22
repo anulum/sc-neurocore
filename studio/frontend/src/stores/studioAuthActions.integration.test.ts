@@ -317,6 +317,39 @@ describe("signing out", () => {
     expect(await sentToken()).toBeNull();
   }, 90_000);
 
+  it("forgets the names of the projects, the kept and the deleted ones", async () => {
+    await get().loginBrowserUser("alice", password);
+    for (const name of ["kept", "thrown-away"]) await get().saveProjectToServer(name);
+    await get().deleteServerProject("thrown-away");
+    expect(get().serverProjects.map((project) => project.name)).toContain("kept");
+    expect(get().deletedProjects.map((project) => project.name)).toContain("thrown-away");
+    useStudioStore.setState({ serverProjectsError: "The list is out of date.", deletedProjectsError: "So is this one." });
+    await get().logoutBrowserUser();
+    expect(get()).toMatchObject({ serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null });
+  }, 60_000);
+
+  it("lets neither a list of projects, nor a project, nor the refusal of one arrive after it", async () => {
+    await get().loginBrowserUser("alice", password);
+    await get().saveProjectToServer("kept");
+    for (const [path, action] of [
+      ["/api/project/list", get().listServerProjects],
+      ["/api/project/deleted", get().listDeletedServerProjects],
+      ["/api/project/load/kept", () => get().loadProjectFromServer("kept")],
+      ["/api/project/load/never-saved", () => get().loadProjectFromServer("never-saved")],
+    ] as const) {
+      await get().loginBrowserUser("alice", password);
+      useStudioStore.setState({ projectRevision: null });
+      const release = holdAnswer(path);
+      const late = action();
+      await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+      await get().logoutBrowserUser();
+      const left = get();
+      release();
+      await late;
+      expect(get(), path).toBe(left);
+    }
+  }, 60_000);
+
   describe("with runs on the page", () => {
     const RESTORE = "/api/studio/training/weight-restore", LIVE = "/api/studio/training/weight-restore/attach/live";
     const CRITERION = { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." } as const;

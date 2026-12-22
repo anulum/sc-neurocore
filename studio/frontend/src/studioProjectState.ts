@@ -123,6 +123,14 @@ export interface StudioProjectDeletedListedStatePatch {
   deletedProjects: DeletedProjectSummary[];
 }
 
+/** The person signed out: the lists of the stored workspaces, readable only when signed in, are gone. */
+export interface StudioProjectSignedOutStatePatch {
+  deletedProjects: [];
+  deletedProjectsError: null;
+  serverProjects: [];
+  serverProjectsError: null;
+}
+
 /** A workspace operation failed, with the message to show. */
 export interface StudioProjectFailureStatePatch {
   error: string;
@@ -284,6 +292,17 @@ export function studioProjectDeletedListedState(
   deletedProjects: DeletedProjectSummary[],
 ): StudioProjectDeletedListedStatePatch {
   return { deletedProjects };
+}
+
+/**
+ * Forget the names of the stored workspaces, kept and deleted, when the person signs out.
+ *
+ * The service names them only to a person who is signed in. The work on screen stays.
+ *
+ * @returns The patch.
+ */
+export function studioProjectSignedOutState(): StudioProjectSignedOutStatePatch {
+  return { deletedProjects: [], deletedProjectsError: null, serverProjects: [], serverProjectsError: null };
 }
 
 /**

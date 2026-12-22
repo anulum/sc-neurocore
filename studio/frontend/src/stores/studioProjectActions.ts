@@ -63,17 +63,19 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  * @param get - Reads the store as it stands.
  * @param runRestoredExperiment - Shows a restored experiment: loads the restored model's details
  *   without replacing the restored inputs, then runs the simulation.
- * @param versions - Per-store counters shared by server projects and local sessions.
+ * @param versions - Per-store counters shared by server projects and local sessions, and the one of
+ *   the sign-outs: a list or a project asked for before one does not arrive after it.
  * @returns The actions.
  */
 export function createStudioProjectActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
-  versions = { load: 0, opened: 0 },
+  versions = { load: 0, opened: 0, person: 0 },
 ): StudioProjectActions {
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
+  const person = (): number => versions.person;
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
@@ -140,9 +142,11 @@ export function createStudioProjectActions(
 
   loadProjectFromServer: async (name, revision = null) => {
     const version = ++versions.load;
+    const asker = person();
+    const awaited = (): boolean => version === versions.load && asker === person();
     try {
       const data = await apiLoadProject(name, revision);
-      if (version !== versions.load) return;
+      if (!awaited()) return;
       const projectState = studioProjectStateFromLoadResponse(data, get().trainingConfig);
       versions.opened += 1;
       set({
@@ -155,13 +159,13 @@ export function createStudioProjectActions(
       });
       runRestoredExperiment(projectState);
     } catch (e) {
-      if (version === versions.load) set(studioProjectFailureState(e, "Project load failed"));
+      if (awaited()) set(studioProjectFailureState(e, "Project load failed"));
     }
   },
 
   // The list also follows a save or a branch, which stands whatever becomes of the list.
   listServerProjects: listLoad(set, "serverProjectsError",
-    async () => studioProjectListLoadedState(await apiListProjects())),
+    async () => studioProjectListLoadedState(await apiListProjects()), person),
 
   deleteServerProject: async (name) => {
     try {
@@ -171,7 +175,7 @@ export function createStudioProjectActions(
   },
 
   listDeletedServerProjects: listLoad(set, "deletedProjectsError",
-    async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted)),
+    async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted), person),
 
   restoreDeletedServerProject: async (token) => {
     try {
