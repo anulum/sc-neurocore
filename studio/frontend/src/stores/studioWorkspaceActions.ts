@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio experiment workspace actions
 
 import { fetchTemplates, fetchModels, fetchModelDetail, fetchPresets, fetchPreset } from "../api/client";
+import { failureText } from "../failureText";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioProjectFailureState } from "../studioProjectState";
@@ -83,6 +84,7 @@ export function createStudioWorkspaceActions(
   let modelSelectionVersion = 0;
   let modelsLoadVersion = 0;
   let presetsLoadVersion = 0;
+  let templatesLoadVersion = 0;
 
   /**
    * Fetch metadata for the restored model and bind its saved compiler options.
@@ -109,6 +111,28 @@ export function createStudioWorkspaceActions(
         set(studioProjectFailureState(error, "Restored model details could not be loaded"));
       }
     });
+  };
+
+  /**
+   * Choose a model, take over its details and run it.
+   *
+   * It rejects when the details cannot be loaded, so each caller reports the failure where its reader looks.
+   *
+   * @param name - The model.
+   */
+  const openModel = async (name: string): Promise<void> => {
+    const version = ++modelSelectionVersion;
+    set({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
+    // No `detail === null` guard: the route's contract does not allow one, and
+    // the guard that used to be here defended a single field of a response that
+    // nothing validates. Response validation at the API boundary is recorded as
+    // its own unit.
+    const detail = await fetchModelDetail(name);
+    // An older request may finish after a newer model has been selected.
+    if (version !== modelSelectionVersion) return;
+    set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
+    // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
+    await get().runSimulation();
   };
 
   const actions: StudioWorkspaceActions = {
@@ -191,7 +215,17 @@ export function createStudioWorkspaceActions(
   },
   setSweepParamY: (p) => { set(sweepParamYState(p)); },
 
-  loadTemplates: async () => { set(templatesLoadedState(await fetchTemplates())); },
+  loadTemplates: async () => {
+    const version = ++templatesLoadVersion;
+    try {
+      const templates = await fetchTemplates();
+      if (version === templatesLoadVersion) set({ ...templatesLoadedState(templates), templatesError: null });
+    } catch (error: unknown) {
+      if (version === templatesLoadVersion) {
+        set({ templatesError: studioAnalysisFailureState(error).error });
+      }
+    }
+  },
 
   loadModels: async () => {
     const version = ++modelsLoadVersion;
@@ -204,7 +238,7 @@ export function createStudioWorkspaceActions(
       const firstModel = models[0];
       if (firstModel !== undefined && state.sourceMode === "model"
         && (!state.selectedModelName || (state.modelsError !== null && state.modelDetail === null))) {
-        const selection = get().selectModel(state.selectedModelName || firstModel.name);
+        const selection = openModel(state.selectedModelName || firstModel.name);
         selectionVersion = modelSelectionVersion;
         await selection;
       }
@@ -236,44 +270,46 @@ export function createStudioWorkspaceActions(
   },
 
   selectModel: async (name) => {
-    const version = ++modelSelectionVersion;
-    set({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
-    // No `detail === null` guard: the route's contract does not allow one, and
-    // the guard that used to be here defended a single field of a response that
-    // nothing validates. Response validation at the API boundary is recorded as
-    // its own unit.
-    const detail = await fetchModelDetail(name);
-    // An older request may finish after a newer model has been selected.
-    if (version !== modelSelectionVersion) return;
-    set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
-    // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
-    await get().runSimulation();
+    const opening = openModel(name);
+    const version = modelSelectionVersion;
+    try {
+      await opening;
+    } catch (error: unknown) {
+      // A choice the reader has already replaced has nothing left to report.
+      if (version === modelSelectionVersion) {
+        set({ error: `The model ${name} could not be loaded (${failureText(error)}).` });
+      }
+    }
   },
 
   loadPreset: async (id) => {
-    const preset = await fetchPreset(id);
-    for (const step of presetLoadSteps(presetSelection(preset))) {
-      switch (step.kind) {
-        case "choose-model":
-          await get().selectModel(step.modelName);
-          break;
-        case "apply-run-settings":
-          set(step.runtime);
-          break;
-        case "set-equations":
-          set({ ...step.state, ...compilerConfigurationInvalidatedState() });
-          break;
-        case "run-fi-curve":
-          void get().runFICurve();
-          break;
-        case "run-precision":
-          void get().runPrecision();
-          break;
-        case "open-and-run":
-          set(activeTabState(step.activeTab));
-          void get().runSimulation();
-          break;
+    try {
+      const preset = await fetchPreset(id);
+      for (const step of presetLoadSteps(presetSelection(preset))) {
+        switch (step.kind) {
+          case "choose-model":
+            await openModel(step.modelName);
+            break;
+          case "apply-run-settings":
+            set(step.runtime);
+            break;
+          case "set-equations":
+            set({ ...step.state, ...compilerConfigurationInvalidatedState() });
+            break;
+          case "run-fi-curve":
+            void get().runFICurve();
+            break;
+          case "run-precision":
+            void get().runPrecision();
+            break;
+          case "open-and-run":
+            set(activeTabState(step.activeTab));
+            void get().runSimulation();
+            break;
+        }
       }
+    } catch (error: unknown) {
+      set({ error: `The experiment ${id} could not be loaded (${failureText(error)}).` });
     }
   },
 

@@ -587,9 +587,10 @@ export default function App() {
       {[
         { label: "Model library", error: s.modelsError, retry: s.loadModels },
         { label: "Experiment library", error: s.presetsError, retry: loadPresets },
+        { label: "Template library", error: s.templatesError, retry: s.loadTemplates },
       ].map(({ label, error, retry }) => error !== null && (
         <div className="error-banner" role="alert" key={label}>
-          {label} could not be initialized ({error}). Previously loaded entries may be out of date.{" "}
+          {label} could not be loaded ({error}). Previously loaded entries may be out of date.{" "}
           <button type="button" className="btn-simulate btn btn--ghost"
             aria-label={`Retry ${label.toLowerCase()}`} onClick={() => { void retry(); }}>
             Retry

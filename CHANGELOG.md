@@ -952,6 +952,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   a damaged Q-format in a stored workspace, and says why it failed. Such a run ended without a message before and
   left the Studio busy.
 
+- The Studio says when the equation templates, a chosen model or a chosen experiment cannot be loaded, and why. Before,
+  the page showed nothing. The template list has its own retry, like the model and experiment libraries.
+
 - The Studio again checks that a preset brings run settings before it applies them, and that a scan may start before a
   click on the scan control asks for one. Both checks had been removed only to raise coverage.
 

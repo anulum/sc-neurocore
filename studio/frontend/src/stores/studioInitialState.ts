@@ -35,7 +35,7 @@ export const studioInitialData = {
   odeParams: { E_L: -65, tau_m: 20, C: 10 },
   odeInit: { v: -65 },
   equationIrConfig: defaultEquationIrConfiguration(),
-  modelsError: null, presetsError: null,
+  modelsError: null, presetsError: null, templatesError: null,
   models: [], selectedModelName: "", modelDetail: null, modelParams: {},
   modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,

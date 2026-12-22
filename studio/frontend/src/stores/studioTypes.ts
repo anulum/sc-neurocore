@@ -116,6 +116,8 @@ export interface StudioState {
   auditLoading: boolean;
   auditError: string | null;
   templates: NeuronTemplate[];
+  /** Template-list failure, independent of model loading and simulation. */
+  templatesError: string | null;
   presets: PresetSummary[];
   /** Preset-list failure, independent of model loading and simulation. */
   presetsError: string | null;

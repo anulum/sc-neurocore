@@ -136,7 +136,7 @@ async function composeStochasticExperiment(seed: bigint): Promise<void> {
  */
 async function saveSessionOfMissingModel(name: string): Promise<void> {
   await composeStochasticExperiment(42n);
-  await get().selectModel("NoSuchNeuron").catch(() => undefined);
+  await get().selectModel("NoSuchNeuron");
   expect(get().selectedModelName).toBe("NoSuchNeuron");
   expect(get().saveSession(name).status).toBe("ok");
 }

@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Library loads and choices the live Studio service cannot answer
+
+// @vitest-environment happy-dom
+
+import { createServer } from "node:net";
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import App from "../App";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { parseStudioJson } from "../studioJson";
+import { useStudioStore } from "./studio";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+/** The live service, and an address where nothing listens. */
+let origin = "", gone = "";
+/** The full address of every GET as it leaves; a change of address also makes the page ask a preflight question first. */
+const requests: string[] = [];
+/** Holds the service's answer to the first request for a path, once set, until released. */
+let held: { path: string; until: Promise<void> } | null = null;
+
+/**
+ * An address where nothing listens: a port the system just gave out and took back.
+ *
+ * @returns The origin.
+ */
+async function closedOrigin(): Promise<string> {
+  const listener = createServer();
+  await new Promise<void>((resolve) => { listener.listen(0, "127.0.0.1", resolve); });
+  const address = listener.address();
+  await new Promise((resolve) => { listener.close(resolve); });
+  if (address === null || typeof address === "string") throw new Error("No port was given out.");
+  return `http://127.0.0.1:${String(address.port)}`;
+}
+
+beforeAll(async () => {
+  gone = await closedOrigin();
+  server = await startCandidateTestServer();
+  origin = server.origin;
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => { if (request.method === "GET") requests.push(request.url); },
+    // Only the delivery of a real answer waits; nothing in it is read or changed.
+    afterAsyncResponse: async ({ request }) => {
+      if (held?.path !== new URL(request.url).pathname) return;
+      const { until } = held;
+      held = null;
+      await until;
+    },
+  };
+}, 90_000);
+
+beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
+afterEach(async () => {
+  held = null;
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  useStudioStore.setState(initial, true);
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+/**
+ * What the service itself answers a path with.
+ *
+ * @param path - The path.
+ * @returns The parsed body.
+ */
+const answer = async (path: string) => parseStudioJson(await (await fetch(`${origin}${path}`)).text());
+
+/**
+ * The client's own message for a path nothing answers.
+ *
+ * @param path - The path.
+ * @returns The message.
+ */
+async function refusal(path: string): Promise<string> {
+  try { await fetch(`${gone}${path}`); } catch (error: unknown) { if (error instanceof Error) return error.message; }
+  throw new Error(`Something answered ${path}.`);
+}
+
+/**
+ * Hold the service's next answer to a path.
+ *
+ * @param path - The path.
+ * @returns Lets the answer through.
+ */
+function holdAnswer(path: string): () => void {
+  let release: () => void = () => undefined;
+  held = { path, until: new Promise((resolve) => { release = resolve; }) };
+  return release;
+}
+
+const libraries = [
+  { action: "loadTemplates", field: "templates", key: "name", error: "templatesError", path: "/api/templates" },
+  { action: "loadModels", field: "models", key: "name", error: "modelsError", path: "/api/models" },
+  { action: "loadPresets", field: "presets", key: "id", error: "presetsError", path: "/api/presets" },
+] as const;
+
+describe.each(libraries)("$action", ({ action, field, key, error, path }) => {
+  const others = libraries.filter((library) => library.error !== error).map((library) => library.error);
+
+  it("keeps the loaded entries while the service is gone, says why, and clears its own error on a retry", async () => {
+    useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"], odeParams: { tau: 12 } });
+    const entries = await answer(path);
+    await get()[action]();
+    expect(get()[field]).toEqual(entries);
+    expect(get()[field].length).toBeGreaterThan(0);
+
+    dom.happyDOM.setURL(gone);
+    await expect(get()[action]()).resolves.toBeUndefined();
+    expect(get()[field]).toEqual(entries);
+    expect(get()[error]).toBe(await refusal(path));
+    expect(others.map((other) => get()[other])).toEqual([null, null]);
+    expect(get()).toMatchObject({ sourceMode: "ode", equations: ["dv/dt = -v"], odeParams: { tau: 12 } });
+
+    dom.happyDOM.setURL(origin);
+    // The new list replaces the old one, also an entry the service no longer has.
+    useStudioStore.setState({ [field]: [{ ...get()[field][0], [key]: "no longer served" }] });
+    await get()[action]();
+    expect(get()[field]).toEqual(entries);
+    expect(get()[error]).toBeNull();
+  }, 60_000);
+
+  it("ignores the failure of an older request once a newer one was made", async () => {
+    useStudioStore.setState({ sourceMode: "ode" });
+    const shown: unknown[] = [];
+    const stop = useStudioStore.subscribe((state) => { shown.push(state[error]); });
+    dom.happyDOM.setURL(gone);
+    const older = get()[action]();
+    dom.happyDOM.setURL(origin);
+    await get()[action]();
+    await older;
+    stop();
+    expect(requests).toEqual([`${gone}${path}`, `${origin}${path}`]);
+    expect(get()[field].length).toBeGreaterThan(0);
+    expect(shown.filter((text) => text !== null)).toEqual([]);
+  }, 60_000);
+
+  it("ignores an older list that arrives after a newer request failed", async () => {
+    useStudioStore.setState({ sourceMode: "ode" });
+    const release = holdAnswer(path);
+    const older = get()[action]();
+    dom.happyDOM.setURL(gone);
+    await get()[action]();
+    const reported = await refusal(path);
+    expect(get()[error]).toBe(reported);
+    release();
+    await older;
+    expect(get()[error]).toBe(reported);
+    expect(get()[field]).toEqual([]);
+  }, 60_000);
+});
+
+describe("the model the catalogue opens with", () => {
+  const missing = "/api/models/NoSuchNeuron";
+
+  /** A catalogue load that failed before, with a chosen model the service does not know. */
+  const failedBefore = () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: "NoSuchNeuron", modelDetail: null, modelsError: "An earlier failure" });
+  };
+
+  it("reports details the service refuses beside the library, and asks for the same model again on a retry", async () => {
+    failedBefore();
+    await expect(get().loadModels()).resolves.toBeUndefined();
+    expect(get().models.length).toBeGreaterThan(0);
+    expect(get()).toMatchObject({ selectedModelName: "NoSuchNeuron", modelDetail: null, modelsError: "Model 'NoSuchNeuron' not found", error: null });
+    await get().loadModels();
+    expect(requests.filter((url) => url === `${origin}${missing}`)).toHaveLength(2);
+    expect(get().modelsError).toBe("Model 'NoSuchNeuron' not found");
+  }, 60_000);
+
+  it("still reports the refusal after the list was refreshed meanwhile, and asks once", async () => {
+    failedBefore();
+    const release = holdAnswer(missing);
+    const opening = get().loadModels();
+    await expect.poll(() => requests.includes(`${origin}${missing}`), { timeout: 30_000, interval: 20 }).toBe(true);
+    await get().loadModels();
+    release();
+    await opening;
+    expect(get()).toMatchObject({ sourceMode: "model", modelsError: "Model 'NoSuchNeuron' not found" });
+    expect(requests.filter((url) => url === `${origin}${missing}`)).toHaveLength(1);
+  }, 60_000);
+
+  it("reports nothing once the reader has moved to the equations", async () => {
+    failedBefore();
+    const release = holdAnswer(missing);
+    const opening = get().loadModels();
+    await expect.poll(() => requests.includes(`${origin}${missing}`), { timeout: 30_000, interval: 20 }).toBe(true);
+    get().setSourceMode("ode");
+    release();
+    await opening;
+    expect(get()).toMatchObject({ sourceMode: "ode", modelsError: null, error: null });
+  }, 60_000);
+});
+
+describe("a choice the service cannot answer", () => {
+  it("names the model and gives the service's reason", async () => {
+    await expect(get().selectModel("NoSuchNeuron")).resolves.toBeUndefined();
+    expect(get().error).toBe("The model NoSuchNeuron could not be loaded (Model 'NoSuchNeuron' not found).");
+    expect(get().modelsError).toBeNull();
+  }, 60_000);
+
+  it("says nothing about a model the reader has already replaced", async () => {
+    const shown: unknown[] = [];
+    const stop = useStudioStore.subscribe((state) => { shown.push(state.error); });
+    const release = holdAnswer("/api/models/NoSuchNeuron");
+    const older = get().selectModel("NoSuchNeuron");
+    await get().selectModel("PerfectIntegratorNeuron");
+    release();
+    await older;
+    stop();
+    expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
+    expect(shown.filter((text) => text !== null)).toEqual([]);
+  }, 60_000);
+
+  it("names the experiment and gives the reason, for one the service does not have and for a service that is gone", async () => {
+    await expect(get().loadPreset("no-such-experiment")).resolves.toBeUndefined();
+    const refused = await fetch(`${origin}/api/presets/no-such-experiment`);
+    expect(refused.status).toBe(404);
+    const body = parseStudioJson(await refused.text());
+    if (typeof body !== "object" || body === null || !("detail" in body)) throw new Error("The refusal has no detail.");
+    expect(get().error).toBe(`The experiment no-such-experiment could not be loaded (${String(body.detail)}).`);
+
+    dom.happyDOM.setURL(gone);
+    await get().loadPreset("fpga_precision");
+    expect(get().error).toBe(`The experiment fpga_precision could not be loaded (${await refusal("/api/presets/fpga_precision")}).`);
+  }, 60_000);
+});
+
+it("shows a failed template library on the page and takes the list when the reader retries", async () => {
+  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const banner = () => Array.from(host.querySelectorAll('[role="alert"]')).find((alert) => alert.textContent.startsWith("Template library"));
+  try {
+    dom.happyDOM.setURL(gone);
+    await get().loadTemplates();
+    act(() => { root.render(<App />); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect(banner()?.textContent).toContain(`Template library could not be loaded (${await refusal("/api/templates")})`);
+    expect(get().templates).toEqual([]);
+
+    dom.happyDOM.setURL(origin);
+    const retry = host.querySelector('[aria-label="Retry template library"]');
+    if (!(retry instanceof HTMLButtonElement)) throw new Error("The page offers no retry.");
+    await act(async () => {
+      retry.click();
+      await expect.poll(() => get().templatesError, { timeout: 30_000, interval: 50 }).toBeNull();
+    });
+    expect(banner()).toBeUndefined();
+    expect(get().templates).toEqual(await answer("/api/templates"));
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    host.remove();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+    localStorage.removeItem("sc-studio-onboarding-dismissed");
+  }
+}, 90_000);
