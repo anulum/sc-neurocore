@@ -8,6 +8,7 @@
 
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import type { Window } from "happy-dom";
@@ -16,24 +17,45 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { exportNIR, fetchGraphModels } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { networkNirExport } from "../networkNirExport";
+import { STUDIO_BUSY_REFUSAL } from "../studioAnalysisState";
 import { studioGraphRequest } from "../studioGraphRequests";
 import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const navigation = dom.happyDOM.settings.navigation;
+const original = {
+  headers: settings.requestHeaders, interceptor: settings.interceptor,
+  main: navigation.disableMainFrameNavigation, fallback: navigation.disableFallbackToSetURL,
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 
 let server: CandidateTestServer | undefined;
 /** An address nobody listens on: every connection to it is refused. */
 let gone = "";
+/** The files the page has saved, each read while its address was live. */
+const saved: { name: string; bytes: Promise<Buffer> }[] = [];
+const noteSaved = (event: Event) => {
+  const link = event.target;
+  if (!(link instanceof HTMLAnchorElement) || link.download === "") return;
+  const payload = resolveObjectURL(link.href);
+  if (payload === undefined) throw new Error("The link's address was gone before the click.");
+  saved.push({ name: link.download, bytes: payload.arrayBuffer().then((bytes) => Buffer.from(bytes)) });
+};
+/** What the page has asked the hardware pipeline to run. */
+const pipelineRequests: unknown[] = [];
 /** The requests the page has sent, by method and address. */
 const requests: string[] = [];
 /** The answers to keep from the page, by request. */
 const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
 /** Lets every kept answer through; called again after each case, so a failed one leaves none behind. */
 const releases: (() => void)[] = [];
+
+const PROJECTION = "POST /api/graph/projection";
+const SIMULATE = "POST /api/graph/simulate";
+const PIPELINE = "POST /api/pipeline/run";
+const asked = (line: string) => requests.filter((one) => one === line).length;
 
 beforeAll(async () => {
   const listener = createServer().listen(0, "127.0.0.1");
@@ -45,12 +67,17 @@ beforeAll(async () => {
   await once(listener, "close");
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
+  // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+  navigation.disableMainFrameNavigation = true;
+  navigation.disableFallbackToSetURL = true;
+  document.addEventListener("click", noteSaved, true);
   const lineOf = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
-    beforeAsyncRequest: ({ request }) => {
+    beforeAsyncRequest: async ({ request }) => {
       requests.push(lineOf(request));
-      return Promise.resolve(undefined);
+      if (lineOf(request) === PIPELINE) pipelineRequests.push(JSON.parse(await request.clone().text()));
+      return undefined;
     },
     afterAsyncResponse: async ({ request }) => {
       const held = holds.get(lineOf(request));
@@ -62,7 +89,7 @@ beforeAll(async () => {
   };
 }, 90_000);
 
-beforeEach(() => { requests.length = 0; });
+beforeEach(() => { requests.length = 0; pipelineRequests.length = 0; saved.length = 0; });
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
   dom.happyDOM.setURL(server?.origin ?? "");
@@ -72,6 +99,9 @@ afterEach(async () => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
+  navigation.disableMainFrameNavigation = original.main;
+  navigation.disableFallbackToSetURL = original.fallback;
+  document.removeEventListener("click", noteSaved, true);
   await server?.stop();
 });
 
@@ -183,6 +213,17 @@ describe("the contract of the selected population's model", () => {
     expect(shown()).toBe(FAST);
   }, 60_000);
 
+  it("is not asked for when no population, or one the network does not hold, is selected", async () => {
+    const [first = ""] = await populationsOf("AdExNeuron");
+    get().selectProjection("projection");
+    get().selectPopulation(null);
+    expect(get()).toMatchObject({ selectedPopulationId: null, selectedProjectionId: null });
+    get().selectPopulation(`${first}-gone`);
+    expect(get().selectedPopulationId).toBe(`${first}-gone`);
+    await dom.happyDOM.waitUntilComplete();
+    expect(requests.filter((line) => line.startsWith("GET "))).toEqual([]);
+  }, 60_000);
+
   it("offers no parameters, and says why, when the service knows no such model", async () => {
     const [known = "", unknown = ""] = await populationsOf(FAST, UNKNOWN);
     get().selectPopulation(known);
@@ -223,7 +264,7 @@ describe("what the service refuses about the network", () => {
     await earlier;
     expect(refused()).toEqual([]);
     expect(get().graphErrors).toEqual([]);
-    expect(requests.filter((line) => line === CHECK)).toHaveLength(2);
+    expect(asked(CHECK)).toBe(2);
   }, 60_000);
 
   it("is asked about again when the network changed while the service was answering", async () => {
@@ -318,5 +359,196 @@ describe("what the service refuses about the network", () => {
     expect(get().graphErrors).toEqual([]);
     expect(refused()).toEqual([]);
     get().deleteSession("sound network");
+  }, 60_000);
+});
+
+describe("the models a population may use", () => {
+  it("are those the service offers", async () => {
+    await get().loadGraphModels();
+    expect(get().error).toBeNull();
+    expect(get().graphModels).toContain("AdExNeuron");
+    expect(get().graphModels).toEqual(await fetchGraphModels());
+  }, 60_000);
+});
+
+describe("projections", () => {
+  it("are not asked for from a population the network does not hold", async () => {
+    const [target = ""] = await populationsOf("AdExNeuron");
+    await get().addProjection("missing", target);
+    expect(get().error).toBe("Source population missing not found");
+    expect(asked(PROJECTION)).toBe(0);
+  }, 60_000);
+
+  it("join the two populations with the sign of the source, and go with an undo", async () => {
+    await get().addPopulation("excitatory");
+    await get().addPopulation("inhibitory");
+    const [excitatory = "", inhibitory = ""] = get().graphPopulations.map(({ id }) => id);
+    await get().addProjection(excitatory, inhibitory);
+    await get().addProjection(inhibitory, excitatory);
+    const [out, back] = get().graphProjections;
+    expect(out).toMatchObject({ source: excitatory, target: inhibitory });
+    expect(back).toMatchObject({ source: inhibitory, target: excitatory });
+    expect(out?.weight).toBeGreaterThan(0);
+    expect(back?.weight).toBeLessThan(0);
+    get().undoGraphEdit();
+    expect(get().graphProjections).toEqual([out]);
+  }, 60_000);
+
+  it("are not drawn, and the reason is given, when the service does not create them", async () => {
+    const [source = "", target = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
+    const reason = await loseTheService("projection");
+    await get().addProjection(source, target);
+    expect(get().error).toBe(reason);
+    expect(get().graphProjections).toEqual([]);
+  }, 60_000);
+
+  it("stay selected when a population that is not one of their ends is removed", async () => {
+    const [source = "", target = "", other = ""] = await populationsOf("AdExNeuron", "AdExNeuron", "AdExNeuron");
+    await get().addProjection(source, target);
+    const projection = get().graphProjections[0]?.id ?? "";
+    get().selectProjection(projection);
+    get().removePopulation(other);
+    expect(get().graphPopulations.map(({ id }) => id)).toEqual([source, target]);
+    expect(get().selectedProjectionId).toBe(projection);
+    get().removePopulation(target);
+    expect(get()).toMatchObject({ graphProjections: [], selectedProjectionId: null });
+  }, 60_000);
+
+  it("keep their seed and their autapses in a copy, which the route that creates them does not carry", async () => {
+    const [source = "", target = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
+    await get().addProjection(source, target);
+    const projection = get().graphProjections[0]?.id ?? "";
+    get().updateProjection(projection, { seed: 7, autapses: true });
+    get().selectPopulations([source, target]);
+    await get().duplicateSelection();
+    const copy = get().graphProjections.find(({ id }) => id !== projection);
+    expect(copy).toMatchObject({ seed: 7, autapses: true });
+    expect([copy?.source, copy?.target]).toEqual(get().selectedPopulationIds);
+    expect(get().graphPopulations).toHaveLength(4);
+  }, 60_000);
+});
+
+describe("running the network", () => {
+  it("keeps the result of the run, and starts neither a second run nor the pipeline meanwhile", async () => {
+    await get().addPopulation("excitatory");
+    const answer = holdAnswer(SIMULATE);
+    const run = get().simulateGraphAction();
+    await answer.answered;
+    expect(get()).toMatchObject({ isSimulating: true, busyWith: "Network simulation" });
+    await get().simulateGraphAction();
+    expect(get().error).toBe(STUDIO_BUSY_REFUSAL);
+    useStudioStore.setState({ error: null });
+    await get().runPipelineAction();
+    expect(get()).toMatchObject({ error: STUDIO_BUSY_REFUSAL, pipelineRunning: false });
+    answer.release();
+    await run;
+    expect(asked(SIMULATE)).toBe(1);
+    expect(asked(PIPELINE)).toBe(0);
+    const [population] = get().graphPopulations;
+    expect(get()).toMatchObject({ isSimulating: false, graphSimResult: { success: true, n_total: population?.count } });
+  }, 60_000);
+
+  it("does not run a network the service refuses, and places the refusal", async () => {
+    await get().simulateGraphAction();
+    expect(get()).toMatchObject({ graphErrors: ["Network has no populations"], isSimulating: false });
+    const [first = ""] = await populationsOf("AdExNeuron");
+    get().updatePopulation(first, { count: 0 });
+    await get().simulateGraphAction();
+    expect(get().graphIssues).toMatchObject([{ kind: "population", id: first, attribute: "count" }]);
+    expect(get().isSimulating).toBe(false);
+    expect(asked(SIMULATE)).toBe(0);
+  }, 60_000);
+
+  it("says why a run failed, and is free for the next one", async () => {
+    const [first = ""] = await populationsOf("AlphaMotorNeuron");
+    useStudioStore.setState({ duration: 2 });
+    get().updatePopulation(first, { drive: { kind: "constant", current: 1e300 } });
+    await get().simulateGraphAction();
+    expect(get().error).toMatch(/could not produce a finite result/);
+    expect(get()).toMatchObject({ isSimulating: false, graphSimResult: null });
+    get().updatePopulation(first, { drive: { kind: "constant", current: 1 } });
+    await get().simulateGraphAction();
+    expect(get()).toMatchObject({ error: null, isSimulating: false, graphSimResult: { success: true } });
+  }, 60_000);
+});
+
+describe("the network's files", () => {
+  it("saves the NIR file the service writes, says what it does not carry, and reads it back", async () => {
+    await get().addPopulation("excitatory");
+    const [population] = get().graphPopulations;
+    await get().exportGraphNIR();
+    expect(get().error).toBeNull();
+    expect(get().graphNotice).toMatch(/^Exported network\.nir \(NIR .+\)\. Not carried exactly: .+\.$/);
+    expect(saved.map(({ name }) => name)).toEqual(["network.nir"]);
+    const bytes = await saved[0]?.bytes;
+    if (bytes === undefined) throw new Error("No file was saved.");
+    expect(bytes.subarray(1, 4).toString("latin1")).toBe("HDF");
+    get().removePopulation(population?.id ?? "");
+    await get().importGraphNIR(new File([new Uint8Array(bytes)], "network.nir"));
+    expect(get().graphPopulations).toMatchObject([{ model: population?.model, count: population?.count }]);
+    expect(get().graphNotice).toMatch(/^Imported a NIR file this Studio wrote/);
+  }, 60_000);
+
+  it("saves the notebook the service writes", async () => {
+    await get().addPopulation("excitatory");
+    await get().exportGraphNotebook();
+    expect(get().error).toBeNull();
+    expect(saved.map(({ name }) => name)).toEqual(["network-tutorial.ipynb"]);
+    const notebook: unknown = JSON.parse(String(await saved[0]?.bytes));
+    expect(notebook).toMatchObject({ nbformat: 4 });
+    expect(get().graphNotice).toMatch(/^Notebook written/);
+  }, 60_000);
+
+  it("saves nothing, and says why, when the service refuses to write one", async () => {
+    const [first = ""] = await populationsOf("AdExNeuron");
+    get().updatePopulation(first, { count: 0 });
+    await get().exportGraphNIR();
+    expect(get().error).toMatch(/count/);
+    await get().exportGraphNotebook();
+    expect(saved).toEqual([]);
+    expect(get().graphNotice).toBeNull();
+  }, 60_000);
+
+  it("keeps the network, and says why, when a file cannot be read", async () => {
+    await populationsOf("AdExNeuron");
+    const before = get().graphPopulations;
+    await get().importGraphNIR(new File(["x"], "bad.nir"));
+    expect(get().error).toMatch(/\S/);
+    expect(get().graphPopulations).toBe(before);
+  }, 60_000);
+});
+
+describe("running the network through the hardware pipeline", () => {
+  it("starts nothing for an empty network", async () => {
+    await get().runPipelineAction();
+    expect(get().error).toBe("The network has no populations yet; add one before running the pipeline.");
+    expect(get().pipelineRunning).toBe(false);
+    expect(asked(PIPELINE)).toBe(0);
+  });
+
+  it("sends the network with the run settings to the chosen target, and shows the result", async () => {
+    await get().addPopulation("excitatory");
+    get().updatePopulation(get().graphPopulations[0]?.id ?? "", { count: 1 });
+    // Set without the settings' own actions, which would also plan an automatic run of the model.
+    useStudioStore.setState({ duration: 20, dt: 0.1, seed: 11, synthTarget: "ecp5" });
+    const answer = holdAnswer(PIPELINE);
+    const run = get().runPipelineAction();
+    expect(get()).toMatchObject({ pipelineRunning: true, isSimulating: true, busyWith: "Network pipeline" });
+    await answer.answered;
+    answer.release();
+    await run;
+    const { graphPopulations, graphProjections } = get();
+    expect(pipelineRequests).toEqual([
+      { graph: studioGraphRequest(graphPopulations, graphProjections, 20, 0.1, 11), target: "ecp5" },
+    ]);
+    expect(get()).toMatchObject({ error: null, pipelineResult: { target: "ecp5" }, pipelineRunning: false, isSimulating: false });
+  }, 120_000);
+
+  it("says why the service refused the run, and is free for the next one", async () => {
+    await get().addPopulation("excitatory");
+    useStudioStore.setState({ synthTarget: "unsupported" });
+    await get().runPipelineAction();
+    expect(get().error).toMatch(/^unknown synthesis target; supported targets: .*ice40/);
+    expect(get()).toMatchObject({ pipelineResult: null, pipelineRunning: false, isSimulating: false });
   }, 60_000);
 });
