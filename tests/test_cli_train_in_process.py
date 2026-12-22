@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.cli.commands.train import EXIT_CRITERION_MISSED
+from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from tests.cli_test_support import run_cli
 
 torch = pytest.importorskip("torch")
@@ -92,15 +93,16 @@ def test_a_missed_criterion_has_its_own_exit_status(
 def test_a_failed_run_exits_one_with_its_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A run that fails in its worker exits 1 and prints the owned refusal."""
-    request = {**_RUN, "batch_size": 200}
+    """A run whose training diverges fails in its worker, exits 1 and prints no metrics."""
+    request = {**_RUN, "lr": 1e30}
     status = run_cli(
         "train", str(_request(tmp_path, request)), "--job-root", str(tmp_path / "jobs")
     )
     outcome = _outcome(capsys)
     assert status == 1
     assert outcome["status"] == "failed"
-    assert "validation split served no samples" in str(outcome["error"])
+    assert outcome["error"] == GENERIC_JOB_FAILURE
+    assert outcome["final_metrics"] is None
 
 
 def test_a_request_the_contract_refuses_exits_two(
