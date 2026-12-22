@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `FederatedClient` uses the generator it is given. It replaced `rng` by one made from the number of the client, so
+  anybody could repeat its noise and remove it. Without `rng` the client still makes that generator: it repeats a
+  simulation, and it protects nothing.
+
 - `DPCertificate` calls a federated run compliant only when every round clipped its gradients. Without `clip_norm` a round
   sends the smallest and the largest gradient as they are, and no ε covers that. `PrivacyAccountant.range_disclosed`
   and `FederatedRound.status()` say so.

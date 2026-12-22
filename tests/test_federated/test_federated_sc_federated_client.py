@@ -64,3 +64,19 @@ class TestFederatedClient:
         assert CommitmentScheme.verify(sent, commitment, client.nonce) is True
         assert CommitmentScheme.verify(sent, commitment, earlier) is False
         assert CommitmentScheme.verify(sent, commitment) is False
+
+    def test_the_client_draws_from_the_generator_it_is_given(self) -> None:
+        """The noise follows the given generator, and without one the number of the client."""
+        encoder = SCGradientEncoder(bitstream_length=256, dp=DPMechanism(epsilon=1.0))
+        update = np.array([0.1, -0.2, 0.3])
+
+        def sent(rng: np.random.Generator | None) -> tuple[bytes, bytes | None]:
+            client = FederatedClient(client_id=5, encoder=encoder, rng=rng)
+            streams, _, _, _ = client.encode_gradients(update)
+            return np.concatenate(streams).tobytes(), client.nonce
+
+        assert sent(None) == sent(None)
+        assert sent(np.random.default_rng(1)) == sent(np.random.default_rng(1))
+        assert (
+            len({sent(None), sent(np.random.default_rng(1)), sent(np.random.default_rng(2))}) == 3
+        )

@@ -326,18 +326,26 @@ class SCGradientEncoder:
 
 @dataclass
 class FederatedClient:
-    """One participant in federated SC learning."""
+    """One participant in federated SC learning.
+
+    ``rng`` draws the noise, the encoder seeds and the nonce. Without one the client makes a
+    generator from its number, which repeats a simulation exactly and protects nothing: whoever
+    knows the number can draw the same noise and take it away. Give a real participant a generator
+    that nobody else can repeat, such as ``np.random.default_rng()``.
+    """
 
     client_id: int
     encoder: SCGradientEncoder
-    rng: np.random.Generator = field(default_factory=lambda: np.random.default_rng(42))
+    rng: Optional[np.random.Generator] = None
     local_weights: Optional[np.ndarray[Any, Any]] = None
     commitment: Optional[str] = None
     nonce: Optional[bytes] = None
 
-    def __post_init__(self) -> None:
-        """Seed the client RNG deterministically from the client id."""
-        self.rng = np.random.default_rng(self.client_id * 7919 + 1)
+    def _draw(self) -> np.random.Generator:
+        """Return the client's generator, made from its number when it was given none."""
+        if self.rng is None:
+            self.rng = np.random.default_rng(self.client_id * 7919 + 1)
+        return self.rng
 
     def local_train(
         self, data: np.ndarray[Any, Any], labels: np.ndarray[Any, Any], lr: float = 0.01
@@ -348,7 +356,7 @@ class FederatedClient:
         loss = MSE(X @ w - y), grad = 2/n * X^T @ (X @ w - y)
         """
         if self.local_weights is None:
-            weights = np.asarray(self.rng.standard_normal(data.shape[1]) * 0.01, dtype=float)
+            weights = np.asarray(self._draw().standard_normal(data.shape[1]) * 0.01, dtype=float)
             self.local_weights = weights
         else:
             weights = self.local_weights
@@ -369,13 +377,14 @@ class FederatedClient:
         Returns: (bitstreams, commitment_hash, g_min, g_max). The nonce of the commitment stays in
         ``nonce``: whoever checks the bitstreams against the commitment needs it.
         """
-        seeds = self.rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
+        rng = self._draw()
+        seeds = rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
         low, high = bounds or (float(gradients.min()), float(gradients.max()))
-        bitstreams = self.encoder.encode(gradients, seeds, self.rng, (low, high))
+        bitstreams = self.encoder.encode(gradients, seeds, rng, (low, high))
 
         # Commit to the privatised bitstreams
         concatenated = np.concatenate(bitstreams)
-        self.nonce = CommitmentScheme.generate_nonce(self.rng)
+        self.nonce = CommitmentScheme.generate_nonce(rng)
         self.commitment = CommitmentScheme.commit(concatenated, self.nonce)
 
         return bitstreams, self.commitment, low, high

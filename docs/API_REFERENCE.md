@@ -26301,8 +26301,11 @@ Encodes real-valued gradients as SC bitstreams with DP noise.
 ### Class `FederatedClient`
 One participant in federated SC learning.
 
-- **__post_init__**()
-  - Seed the client RNG deterministically from the client id.
+``rng`` draws the noise, the encoder seeds and the nonce. Without one the client makes a
+generator from its number, which repeats a simulation exactly and protects nothing: whoever
+knows the number can draw the same noise and take it away. Give a real participant a generator
+that nobody else can repeat, such as ``np.random.default_rng()``.
+
 - **local_train**(data, labels, lr)
   - Simulate one local training step (gradient computation).
 - **encode_gradients**(gradients, bounds)
