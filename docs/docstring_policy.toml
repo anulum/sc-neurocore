@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5818
+expected_file_count = 5823
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -18571,10 +18571,6 @@ path = "tests/test_scnir_handoff_audit_handoff_accept.py"
 rationale = "Exercise SC-NeuroCore: scnir handoff audit handoff accept."
 
 [[file]]
-path = "tests/test_scnir_handoff_audit_unit_helpers.py"
-rationale = "Exercise SC-NeuroCore: scnir handoff audit unit helpers."
-
-[[file]]
 path = "tests/test_scnir_schema_cli_and_schema_resource.py"
 rationale = "Exercise SC-NeuroCore: scnir schema cli and schema resource."
 
@@ -23303,3 +23299,27 @@ rationale = "Export manifest, refusals and simulated circuit of a trained stocha
 [[file]]
 path = "tests/test_tools/test_stochastic_backprop_benchmark.py"
 rationale = "Command that writes the stochastic-backpropagation report, manifests and handoff directory."
+
+[[file]]
+path = "src/sc_neurocore/ir/scnir_handoff_audit.py"
+rationale = "Audit the files of an SC-NIR HDL handoff."
+
+[[file]]
+path = "tests/scnir_handoff_audit_support.py"
+rationale = "Write the SC-NIR handoff directory of the audit tests."
+
+[[file]]
+path = "tests/test_scnir_handoff_audit_document_and_manifest_rejects.py"
+rationale = "Exercise SC-NeuroCore: scnir handoff audit document and manifest rejects."
+
+[[file]]
+path = "tests/test_scnir_handoff_audit_missing_artifacts.py"
+rationale = "Exercise SC-NeuroCore: scnir handoff audit missing artifacts."
+
+[[file]]
+path = "tests/test_scnir_handoff_audit_source_layout_rejects.py"
+rationale = "Exercise SC-NeuroCore: scnir handoff audit source layout rejects."
+
+[[file]]
+path = "tests/test_scnir_handoff_audit_verilog_hierarchy_rejects.py"
+rationale = "Exercise SC-NeuroCore: scnir handoff audit verilog hierarchy rejects."

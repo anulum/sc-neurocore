@@ -29470,19 +29470,88 @@ Raised when a compile-nir HDL handoff directory is incomplete or inconsistent.
 ### Class `SCNIRHDLHandoffAuditReport`
 Deterministic summary of a validated SC-NIR HDL handoff directory.
 
+Attributes
+----------
+directory : str
+    Audited directory as the caller named it.
+module_name : str
+    Name of the top module.
+schema_version : str
+    Schema of the SC-NIR document.
+manifest_schema_version : str
+    Schema of the source manifest.
+bitstream_length : int
+    Bits of each stream.
+interconnect : str
+    Interconnect of the compiled network.
+q_format : str
+    Fixed-point format of the network.
+stream_count : int
+    Streams of the document.
+source_module_count : int
+    Source modules, one for each stream.
+hierarchy_instance_count : int
+    Preserved hierarchy instances.
+hierarchy_port_count : int
+    Ports of all hierarchy instances.
+hierarchy_instances : dict&#91;str, dict&#91;str, object&#93;&#93;
+    Module name and ports of each instance by its identifier.
+external_input_count : int
+    External inputs of the top module.
+external_inputs : tuple&#91;dict&#91;str, int | str&#93;, ...&#93;
+    Source, offset and width of each external input.
+total_neurons : int
+    Neurons the manifest states.
+total_synapses : int
+    Synapses the manifest states.
+signal_kinds : dict&#91;str, int&#93;
+    Number of streams of each signal kind.
+signal_routes : dict&#91;str, str&#93;
+    Route of each signal kind.
+artefacts : tuple&#91;str, ...&#93;
+    Sorted names of the files that were read.
+
 - **as_dict**()
   - Return a stable JSON-ready report.
 
 ### Function `audit_scnir_hdl_handoff(directory)`
 Validate a ``compile-nir`` HDL output directory and return an audit report.
 
-The audit is intentionally structural and fail-closed: every SC-NIR stream
-must have exactly one matching source-manifest row and emitted source
-module, aggregate counts must match the typed document, and top-level
+Every SC-NIR stream must have exactly one matching source-manifest row, and its
+source module must hold the Verilog that the document generates. The weight ROM and
+each hierarchy module must declare their ports, and the top module must connect each
+hierarchy instance. Aggregate counts must match the typed document, and top-level
 SC-NIR localparams must agree with the JSON handoff metadata.
+
+Parameters
+----------
+directory : str or Path
+    Directory that ``compile-nir`` or a training export wrote.
+
+Returns
+-------
+SCNIRHDLHandoffAuditReport
+    Summary of the directory.
+
+Raises
+------
+SCNIRHDLHandoffAuditError
+    If a file is missing or disagrees with the document or the manifest.
 
 ### Function `write_scnir_hdl_handoff_audit(directory, output_path)`
 Validate a handoff directory and write the JSON audit report.
+
+Parameters
+----------
+directory : str or Path
+    Directory to audit.
+output_path : str or Path
+    File for the report.
+
+Returns
+-------
+SCNIRHDLHandoffAuditReport
+    Summary that was written.
 
 ---
 

@@ -251,6 +251,7 @@ from sc_neurocore.ir import (
       show_root_heading: true
       members:
         - SCNIR_HDL_HANDOFF_MANIFEST_VERSION
+        - SCNIRHDLHandoffAuditError
         - SCNIRHDLHandoffAuditReport
         - audit_scnir_hdl_handoff
         - write_scnir_hdl_handoff_audit

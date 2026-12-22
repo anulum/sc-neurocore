@@ -4,35 +4,80 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Focused free-test suite (handoff_accept) from former test_scnir_handoff_audit.py
+# SC-NeuroCore — SC-NIR handoffs the audit accepts
 
-"""SC-NIR HDL hand-offs the audit accepts."""
+"""Accept complete handoff directories and summarise them."""
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 import pytest
-from pathlib import (
-    Path,
-)
-from sc_neurocore.cli import (
-    main,
-)
-from sc_neurocore.ir.scnir_handoff_audit import (
+
+from sc_neurocore.cli import main
+from sc_neurocore.ir import (
+    SCNIRDocument,
+    SCNIRHDLHandoffAuditError,
+    SCNIRSource,
+    SCNIRStream,
+    SCNIRStreamTransform,
     audit_scnir_hdl_handoff,
+    write_scnir_hdl_handoff_audit,
 )
 from tests.scnir_handoff_audit_support import (
-    _write_valid_handoff,
+    PRECISION,
+    edit_manifest,
+    read_manifest,
+    write_handoff,
+    write_mixed_handoff,
 )
-from unittest import (
-    mock,
-)
+
+_LFSR_TOP = """\
+module mixed_audit_net;
+    localparam integer SCNIR_BITSTREAM_LENGTH = 512;
+    localparam integer SCNIR_STREAM_COUNT = 1;
+    localparam integer SCNIR_SOURCE_MODULE_COUNT = 1;
+endmodule
+"""
+
+
+def _write_lfsr_handoff(root: Path) -> Path:
+    document = SCNIRDocument(
+        producer="sc-neurocore-test",
+        streams=(
+            SCNIRStream(
+                stream_id="conn.a_to_b.weight",
+                layer="b",
+                bitstream_length=512,
+                encoding="bipolar",
+                signal_kind="weight",
+                precision=PRECISION,
+                source=SCNIRSource(
+                    kind="lfsr",
+                    seed=0x1_0005,
+                    lfsr_polynomial="x^16+x^14+x^13+x^11+1",
+                    tap_mask=0xB400,
+                ),
+                delay_steps=(1, 2, 3),
+                transforms=(
+                    SCNIRStreamTransform(
+                        kind="threshold",
+                        position="source",
+                        comparison="greater_than",
+                        values=(0.25, 1.0),
+                    ),
+                ),
+            ),
+        ),
+    )
+    return write_handoff(root, document, top_module=_LFSR_TOP)
 
 
 def test_audit_scnir_hdl_handoff_accepts_complete_compile_output(tmp_path: Path) -> None:
-    """Audit SC-NIR HDL handoff accepts complete compile output."""
-    handoff = tmp_path / "handoff"
-    _write_valid_handoff(handoff)
+    """The report counts streams, modules, ports and inputs of a complete directory."""
+    handoff = write_mixed_handoff(tmp_path / "handoff")
 
     report = audit_scnir_hdl_handoff(handoff)
 
@@ -75,18 +120,84 @@ def test_audit_scnir_hdl_handoff_accepts_complete_compile_output(tmp_path: Path)
         {"source": "sensor_a", "offset": 0, "width": 2},
         {"source": "sensor_b", "offset": 2, "width": 1},
     )
-    assert "scnir_document.json" in report.artefacts
+    assert report.artefacts == (
+        "mixed_audit_net.v",
+        "mixed_audit_net_core.v",
+        "sc_nir_weight_rom.v",
+        "scnir_document.json",
+        "scnir_source_manifest.json",
+        "scnir_src_000_pop_li_state.v",
+        "scnir_src_001_pop_lif_spike.v",
+        "scnir_src_002_conn_li_to_lif_weight.v",
+    )
     assert report.as_dict()["external_inputs"] == [
         {"source": "sensor_a", "offset": 0, "width": 2},
         {"source": "sensor_b", "offset": 2, "width": 1},
     ]
     assert report.as_dict()["hierarchy_port_count"] == 3
     assert report.as_dict()["status"] == "valid"
-    assert "mixed_audit_net_core.v" in report.artefacts
 
 
-def test_audit_scnir_hdl_handoff_accepts_real_compile_nir_output(tmp_path: Path) -> None:
-    """Audit SC-NIR HDL handoff accepts real compile NIR output."""
+def test_audit_accepts_a_register_source_with_delays_and_a_threshold(tmp_path: Path) -> None:
+    """The row carries the sixteen-bit seed, the taps, each delay and the transform."""
+    handoff = _write_lfsr_handoff(tmp_path / "handoff")
+
+    assert read_manifest(handoff)["sources"] == [
+        {
+            "stream_id": "conn.a_to_b.weight",
+            "layer": "b",
+            "module_name": "scnir_src_000_conn_a_to_b_weight",
+            "source_kind": "lfsr16",
+            "seed": 5,
+            "bitstream_length": 512,
+            "encoding": "bipolar",
+            "signal_kind": "weight",
+            "delay_steps": [1, 2, 3],
+            "total_bits": 16,
+            "fractional_bits": 8,
+            "transforms": [
+                {
+                    "kind": "threshold",
+                    "position": "source",
+                    "comparison": "greater_than",
+                    "values": [0.25, 1.0],
+                }
+            ],
+            "online_learning": None,
+            "lfsr_polynomial": "x^16 + x^14 + x^13 + x^11 + 1",
+            "tap_mask": 0xB400,
+            "sobol_dimension": None,
+        }
+    ]
+    assert audit_scnir_hdl_handoff(handoff).source_module_count == 1
+
+
+def test_audit_rejects_other_taps_of_a_register_source(tmp_path: Path) -> None:
+    """A row with another tap mask describes another register."""
+    handoff = _write_lfsr_handoff(tmp_path / "handoff")
+    edit_manifest(handoff, lambda m: m["sources"][0].update(tap_mask=0x1234))
+    with pytest.raises(SCNIRHDLHandoffAuditError, match=r"sources\[0\].tap_mask 4660"):
+        audit_scnir_hdl_handoff(handoff)
+
+
+def test_write_audit_report_emits_valid_json(tmp_path: Path) -> None:
+    """The written report holds the returned summary."""
+    handoff = write_mixed_handoff(tmp_path / "handoff")
+    output = tmp_path / "audit.json"
+
+    report = write_scnir_hdl_handoff_audit(handoff, output)
+
+    written = json.loads(output.read_text(encoding="utf-8"))
+    assert written["status"] == "valid"
+    assert written["module_name"] == report.module_name
+    assert written == report.as_dict()
+
+
+@pytest.mark.parametrize("source_kind", ["sobol", "lfsr"])
+def test_audit_scnir_hdl_handoff_accepts_real_compile_nir_output(
+    tmp_path: Path, source_kind: str
+) -> None:
+    """A compiled network passes, and fails once a source module is emptied."""
     nir = pytest.importorskip("nir")
     model_path = tmp_path / "model.nir"
     out_dir = tmp_path / "compiled"
@@ -109,10 +220,8 @@ def test_audit_scnir_hdl_handoff_accepts_real_compile_nir_output(tmp_path: Path)
     )
     nir.write(str(model_path), graph)
 
-    with mock.patch(
-        "sys.argv",
+    status = main(
         [
-            "sc-neurocore",
             "compile-nir",
             str(model_path),
             "--module-name",
@@ -120,19 +229,23 @@ def test_audit_scnir_hdl_handoff_accepts_real_compile_nir_output(tmp_path: Path)
             "--T",
             "512",
             "--source-kind",
-            "sobol",
+            source_kind,
             "--base-seed",
             "101",
             "--output",
             str(out_dir),
-        ],
-    ):
-        rc = main()
+        ]
+    )
 
-    assert rc == 0
+    assert status == 0
     report = audit_scnir_hdl_handoff(out_dir)
     assert report.module_name == "real_handoff_net"
     assert report.stream_count == 2
     assert report.source_module_count == 2
     assert report.hierarchy_instance_count == 0
     assert report.hierarchy_port_count == 0
+
+    source = out_dir / "scnir_src_000_pop_lif_spike.v"
+    source.write_text("module scnir_src_000_pop_lif_spike;\nendmodule\n", encoding="utf-8")
+    with pytest.raises(SCNIRHDLHandoffAuditError, match="does not hold the source"):
+        audit_scnir_hdl_handoff(out_dir)

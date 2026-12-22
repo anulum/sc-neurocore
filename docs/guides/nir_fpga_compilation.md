@@ -749,14 +749,16 @@ spike population streams in downstream evidence manifests.
 
 After generation, run `sc-neurocore scnir audit-hdl build/` to validate the
 handoff directory before passing artefacts to downstream simulation, synthesis,
-or packaging jobs. The audit loads `scnir_document.json`, checks
-`scnir_source_manifest.json` against the typed SC-NIR streams, verifies aggregate
+or packaging jobs. The audit loads `scnir_document.json`, generates the source
+modules again from it, and compares every row of `scnir_source_manifest.json`
+and the text of every source module with the result. It verifies aggregate
 signal-kind counts and route selections, verifies top-level SC-NIR localparams,
 records hierarchy instance and port summaries from `scnir_document.json`,
-verifies standalone hierarchy boundary modules and top-level contract instances
-for every preserved hierarchy instance, verifies contiguous external input-bus
-layout rows, and fails closed if any expected source module, hierarchy boundary
-module, top module, contract instance, or weight ROM artefact is missing. Use
+and verifies contiguous external input-bus layout rows. The top module, the
+weight ROM and each hierarchy boundary module must declare their names and
+ports, and the top module must connect every port of each contract instance;
+text in comments does not count. The audit fails closed if any of these files is
+missing. Use
 `compile-nir --audit-handoff` when the audit report should be generated
 atomically with the RTL bundle.
 

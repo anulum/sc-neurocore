@@ -13,9 +13,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 from typing import Any, Mapping, Sequence, cast
 
-from .scnir_schema import SCNIRDocument, SCNIRStream, load_scnir, scnir_to_dict
+from .scnir_hdl import SCNIRHDLSourceManifestEntry, build_scnir_source_bundle
+from .scnir_schema import SCNIRDocument, load_scnir, scnir_to_dict
 
 SCNIR_HDL_HANDOFF_MANIFEST_VERSION = "sc-neurocore.scnir.hdl-sources.v0.2"
 
@@ -26,7 +28,49 @@ class SCNIRHDLHandoffAuditError(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class SCNIRHDLHandoffAuditReport:
-    """Deterministic summary of a validated SC-NIR HDL handoff directory."""
+    """Deterministic summary of a validated SC-NIR HDL handoff directory.
+
+    Attributes
+    ----------
+    directory : str
+        Audited directory as the caller named it.
+    module_name : str
+        Name of the top module.
+    schema_version : str
+        Schema of the SC-NIR document.
+    manifest_schema_version : str
+        Schema of the source manifest.
+    bitstream_length : int
+        Bits of each stream.
+    interconnect : str
+        Interconnect of the compiled network.
+    q_format : str
+        Fixed-point format of the network.
+    stream_count : int
+        Streams of the document.
+    source_module_count : int
+        Source modules, one for each stream.
+    hierarchy_instance_count : int
+        Preserved hierarchy instances.
+    hierarchy_port_count : int
+        Ports of all hierarchy instances.
+    hierarchy_instances : dict[str, dict[str, object]]
+        Module name and ports of each instance by its identifier.
+    external_input_count : int
+        External inputs of the top module.
+    external_inputs : tuple[dict[str, int | str], ...]
+        Source, offset and width of each external input.
+    total_neurons : int
+        Neurons the manifest states.
+    total_synapses : int
+        Synapses the manifest states.
+    signal_kinds : dict[str, int]
+        Number of streams of each signal kind.
+    signal_routes : dict[str, str]
+        Route of each signal kind.
+    artefacts : tuple[str, ...]
+        Sorted names of the files that were read.
+    """
 
     directory: str
     module_name: str
@@ -50,7 +94,6 @@ class SCNIRHDLHandoffAuditReport:
 
     def as_dict(self) -> dict[str, Any]:
         """Return a stable JSON-ready report."""
-
         return {
             "status": "valid",
             "directory": self.directory,
@@ -78,12 +121,27 @@ class SCNIRHDLHandoffAuditReport:
 def audit_scnir_hdl_handoff(directory: str | Path) -> SCNIRHDLHandoffAuditReport:
     """Validate a ``compile-nir`` HDL output directory and return an audit report.
 
-    The audit is intentionally structural and fail-closed: every SC-NIR stream
-    must have exactly one matching source-manifest row and emitted source
-    module, aggregate counts must match the typed document, and top-level
+    Every SC-NIR stream must have exactly one matching source-manifest row, and its
+    source module must hold the Verilog that the document generates. The weight ROM and
+    each hierarchy module must declare their ports, and the top module must connect each
+    hierarchy instance. Aggregate counts must match the typed document, and top-level
     SC-NIR localparams must agree with the JSON handoff metadata.
-    """
 
+    Parameters
+    ----------
+    directory : str or Path
+        Directory that ``compile-nir`` or a training export wrote.
+
+    Returns
+    -------
+    SCNIRHDLHandoffAuditReport
+        Summary of the directory.
+
+    Raises
+    ------
+    SCNIRHDLHandoffAuditError
+        If a file is missing or disagrees with the document or the manifest.
+    """
     root = Path(directory)
     if not root.is_dir():
         raise SCNIRHDLHandoffAuditError(f"handoff directory does not exist: {root}")
@@ -104,7 +162,16 @@ def audit_scnir_hdl_handoff(directory: str | Path) -> SCNIRHDLHandoffAuditReport
     module_name = _expect_non_empty_string(manifest, "module_name")
     top_module_path = root / f"{module_name}.v"
     _require_file(top_module_path, "top module")
-    _require_file(root / "sc_nir_weight_rom.v", "weight ROM")
+    top_module = top_module_path.read_text(encoding="utf-8")
+    _verify_module_ports(top_module, module_name, (), "top module")
+    weight_rom_path = root / "sc_nir_weight_rom.v"
+    _require_file(weight_rom_path, "weight ROM")
+    _verify_module_ports(
+        weight_rom_path.read_text(encoding="utf-8"),
+        "sc_nir_weight_rom",
+        ("addr", "data"),
+        "weight ROM",
+    )
 
     streams = tuple(document.streams)
     sources = _expect_mapping_sequence(manifest, "sources")
@@ -141,7 +208,6 @@ def audit_scnir_hdl_handoff(directory: str | Path) -> SCNIRHDLHandoffAuditReport
         "scnir_hierarchy_port_count",
     )
     hierarchy_modules = _verify_hierarchy_modules(root, document)
-    top_module = top_module_path.read_text(encoding="utf-8")
     _verify_hierarchy_top_instances(top_module, document)
     external_inputs = _external_inputs(manifest)
     _expect_top_localparam(top_module, "SCNIR_BITSTREAM_LENGTH", bitstream_length)
@@ -187,8 +253,20 @@ def write_scnir_hdl_handoff_audit(
     directory: str | Path,
     output_path: str | Path,
 ) -> SCNIRHDLHandoffAuditReport:
-    """Validate a handoff directory and write the JSON audit report."""
+    """Validate a handoff directory and write the JSON audit report.
 
+    Parameters
+    ----------
+    directory : str or Path
+        Directory to audit.
+    output_path : str or Path
+        File for the report.
+
+    Returns
+    -------
+    SCNIRHDLHandoffAuditReport
+        Summary that was written.
+    """
     report = audit_scnir_hdl_handoff(directory)
     Path(output_path).write_text(
         json.dumps(report.as_dict(), indent=2, sort_keys=True) + "\n",
@@ -285,24 +363,28 @@ def _verify_source_rows(
     document: SCNIRDocument,
     sources: Sequence[Mapping[str, Any]],
 ) -> tuple[str, ...]:
-    streams_by_id = {stream.stream_id: stream for stream in document.streams}
-    rows_by_id: dict[str, Mapping[str, Any]] = {}
+    generated = _generated_sources(document)
+    seen: set[str] = set()
     module_files: list[str] = []
     for index, row in enumerate(sources):
         _verify_source_row_keys(row, index)
         stream_id = _expect_non_empty_string(row, "stream_id")
-        if stream_id in rows_by_id:
+        if stream_id in seen:
             raise SCNIRHDLHandoffAuditError(f"duplicate source row for stream_id {stream_id!r}")
-        if stream_id not in streams_by_id:
+        if stream_id not in generated:
             raise SCNIRHDLHandoffAuditError(
                 f"source row references unknown stream_id {stream_id!r}"
             )
-        rows_by_id[stream_id] = row
-        stream = streams_by_id[stream_id]
-        _verify_source_row_matches_stream(row, stream, index)
-        module_name = _expect_non_empty_string(row, "module_name")
-        source_file = root / f"{module_name}.v"
+        seen.add(stream_id)
+        entry, verilog = generated[stream_id]
+        _verify_source_row_matches_stream(row, entry, index)
+        source_file = root / f"{entry.module_name}.v"
         _require_file(source_file, f"source module file for {stream_id}")
+        if verilog.strip() not in source_file.read_text(encoding="utf-8"):
+            raise SCNIRHDLHandoffAuditError(
+                f"source module file {source_file.name} does not hold the source that the "
+                f"document generates for {stream_id!r}"
+            )
         module_files.append(source_file.name)
 
     # Every stream is covered: the caller guarantees len(sources) == len(streams),
@@ -310,37 +392,72 @@ def _verify_source_rows(
     return tuple(module_files)
 
 
+def _generated_sources(
+    document: SCNIRDocument,
+) -> dict[str, tuple[SCNIRHDLSourceManifestEntry, str]]:
+    """Return the manifest row and the Verilog that the document gives each stream."""
+    try:
+        bundle = build_scnir_source_bundle(document)
+    except ValueError as exc:
+        raise SCNIRHDLHandoffAuditError(
+            f"scnir_document.json has a stream without a generated source: {exc}"
+        ) from exc
+    return {
+        entry.stream_id: (entry, bundle.modules[entry.module_name]) for entry in bundle.manifest
+    }
+
+
+def _verify_module_ports(
+    verilog: str, module_name: str, port_names: Sequence[str], label: str
+) -> None:
+    """Require the declaration of a module with these names in its port list."""
+    header = re.search(
+        rf"\bmodule\s+{re.escape(module_name)}\s*(?:\(([^)]*)\)\s*)?;", _without_comments(verilog)
+    )
+    if header is None:
+        raise SCNIRHDLHandoffAuditError(f"{label} does not declare module {module_name!r}")
+    declared = set(re.findall(r"\w+", header.group(1) or ""))
+    for port_name in port_names:
+        if port_name not in declared:
+            raise SCNIRHDLHandoffAuditError(f"{label} is missing port {port_name!r}")
+
+
+def _without_comments(verilog: str) -> str:
+    return re.sub(r"//[^\n]*|/\*.*?\*/", "", verilog, flags=re.DOTALL)
+
+
 def _verify_hierarchy_modules(root: Path, document: SCNIRDocument) -> tuple[str, ...]:
     module_files: list[str] = []
     for instance in document.hierarchy:
-        module_name = instance.module_name
-        module_file = f"{module_name}.v"
+        module_file = f"{instance.module_name}.v"
         module_path = root / module_file
         _require_file(module_path, f"hierarchy module file {module_file}")
-        module_text = module_path.read_text(encoding="utf-8")
-        if f"module {module_name}" not in module_text:
-            raise SCNIRHDLHandoffAuditError(
-                f"hierarchy module file {module_file} does not declare module {module_name!r}"
-            )
-        for port in instance.ports:
-            if port.port_name not in module_text:
-                raise SCNIRHDLHandoffAuditError(
-                    f"hierarchy module file {module_file} is missing port {port.port_name!r}"
-                )
+        _verify_module_ports(
+            module_path.read_text(encoding="utf-8"),
+            instance.module_name,
+            [port.port_name for port in instance.ports],
+            f"hierarchy module file {module_file}",
+        )
         module_files.append(module_file)
     return tuple(module_files)
 
 
 def _verify_hierarchy_top_instances(verilog: str, document: SCNIRDocument) -> None:
+    code = _without_comments(verilog)
     for instance in document.hierarchy:
         module_name = instance.module_name
         instance_name = f"{module_name}_hierarchy_inst"
-        if f"{module_name} {instance_name}" not in verilog:
+        connections = re.search(
+            rf"\b{re.escape(module_name)}\s+{re.escape(instance_name)}\s*\((.*?)\)\s*;",
+            code,
+            flags=re.DOTALL,
+        )
+        if connections is None:
             raise SCNIRHDLHandoffAuditError(
                 f"top module missing hierarchy instance {instance_name!r} for {module_name!r}"
             )
         for port in instance.ports:
-            if f".{port.port_name}(" not in verilog:
+            if f".{port.port_name}(" not in connections.group(1):
                 raise SCNIRHDLHandoffAuditError(
                     f"top module hierarchy instance {instance_name!r} missing port "
                     f"{port.port_name!r}"
@@ -376,56 +493,15 @@ def _verify_source_row_keys(row: Mapping[str, Any], index: int) -> None:
 
 def _verify_source_row_matches_stream(
     row: Mapping[str, Any],
-    stream: SCNIRStream,
+    entry: SCNIRHDLSourceManifestEntry,
     index: int,
 ) -> None:
-    expected = {
-        "layer": stream.layer,
-        "bitstream_length": stream.bitstream_length,
-        "encoding": stream.encoding,
-        "signal_kind": stream.signal_kind,
-        "delay_steps": _delay_steps_for_row(stream.delay_steps),
-        "total_bits": stream.precision.total_bits,
-        "fractional_bits": stream.precision.fractional_bits,
-        "source_kind": f"{stream.source.kind}16",
-        "transforms": _stream_transform_rows(stream),
-        "online_learning": dict(stream.online_learning)
-        if stream.online_learning is not None
-        else None,
-    }
-    source = stream.source
-    if source.seed is not None:
-        expected["seed"] = source.seed & 0xFFFF
-    if source.lfsr_polynomial is not None:
-        expected["lfsr_polynomial"] = source.lfsr_polynomial
-    if source.tap_mask is not None:
-        expected["tap_mask"] = source.tap_mask
-    if source.sobol_dimension is not None:
-        expected["sobol_dimension"] = source.sobol_dimension
-    for key, value in expected.items():
+    for key, value in entry.as_dict().items():
         if row[key] != value:
             raise SCNIRHDLHandoffAuditError(
                 f"sources[{index}].{key} {row[key]!r} does not match stream "
-                f"{stream.stream_id!r} value {value!r}"
+                f"{entry.stream_id!r} value {value!r}"
             )
-
-
-def _stream_transform_rows(stream: SCNIRStream) -> list[dict[str, object]]:
-    return [
-        {
-            "kind": transform.kind,
-            "position": transform.position,
-            "comparison": transform.comparison,
-            "values": [float(value) for value in transform.values],
-        }
-        for transform in stream.transforms
-    ]
-
-
-def _delay_steps_for_row(delay_steps: int | Sequence[int]) -> int | list[int]:
-    if isinstance(delay_steps, int):
-        return delay_steps
-    return [int(value) for value in delay_steps]
 
 
 def _signal_kind_counts(document: SCNIRDocument) -> dict[str, int]:
