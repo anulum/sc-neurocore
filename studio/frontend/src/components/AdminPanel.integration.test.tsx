@@ -433,3 +433,39 @@ describe("a user's new secret", () => {
     expect(await opens(password)).toBe(true);
   }, 90_000);
 });
+
+describe("evidence typed for a bundle", () => {
+  const bundles = () => requests.filter(({ call }) => call === "POST /api/studio/evidence/bundle").map(({ body }) => body);
+  /** Ask for the bundle and wait until the page has either sent it or changed what it says; neither waits for an answer. */
+  const ask = async () => {
+    const before = warnings().join();
+    button("Create evidence bundle").click();
+    await expect.poll(() => bundles().length > 0 || warnings().join() !== before, { timeout: 10_000, interval: 20 }).toBe(true);
+  };
+
+  it.each([
+    ["Evidence simulation JSON", "Simulation JSON", "simulation_results"],
+    ["Evidence analysis JSON", "Analysis JSON", "analysis_results"],
+    ["Evidence model-scan JSON", "Model Scan JSON", "model_scan_results"],
+    ["Evidence weight-restore JSON", "Weight Restore JSON", "weight_restore_results"],
+    ["Evidence weight-restore attach JSON", "Weight Restore Attach JSON", "weight_restore_attach_results"],
+    ["Evidence default-flow run JSON", "Flow Run JSON", "default_flow_runs"],
+    ["Evidence default-flow attestation JSON", "Flow Attestation JSON", "default_flow_attestations"],
+  ])("in %s is refused by the page when it cannot be read, and goes out whole when it can", async (name, label, sentAs) => {
+    const unreadable = `${label} must be valid JSON`, other = `${label} must be a JSON object or a list of them`;
+    for (const [text, reason] of [
+      ["null", other], ['{"run": 1', unreadable], ["42", other], ["run 1", unreadable], ['[{"run": 1}, 2]', other], ["{'run': 1}", unreadable],
+    ] as const) {
+      type(name, text);
+      await ask();
+      expect(bundles(), text).toEqual([]);
+      expect(warnings(), text).toEqual([reason]);
+    }
+
+    type(name, ' [{"run": 1}, {"run": 2}] ');
+    await ask();
+    expect(bundles()).toMatchObject([{ [sentAs]: [{ run: 1 }, { run: 2 }] }]);
+    await shows(() => !button("Create evidence bundle").disabled);
+    expect(warnings()).not.toContain(unreadable);
+  }, 90_000);
+});

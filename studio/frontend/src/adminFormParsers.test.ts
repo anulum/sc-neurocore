@@ -43,12 +43,14 @@ describe("boundedInteger", () => {
 });
 
 describe("jsonObjects", () => {
-  it("accepts a single object, object arrays, and rejects invalid payloads", () => {
+  it("reads one object or a list of them, and says what anything else must be", () => {
     expect(jsonObjects('{"a":1}')).toEqual([{ a: 1 }]);
-    expect(jsonObjects('[{"a":1},2,null,{"b":2}]')).toEqual([{ a: 1 }, { b: 2 }]);
-    expect(jsonObjects("not-json")).toEqual([]);
-    expect(jsonObjects("42")).toEqual([]);
-    expect(jsonObjects("")).toEqual([]);
+    expect(jsonObjects('[{"a":1},{"b":2}]')).toEqual([{ a: 1 }, { b: 2 }]);
+    for (const nothing of [null, "", " \n ", "[]"]) expect(jsonObjects(nothing)).toEqual([]);
+    expect(jsonObjects("not-json")).toBe("must be valid JSON");
+    for (const other of ["42", "null", '"text"', '[{"a":1},2]', "[null]", '[[{"a":1}]]']) {
+      expect(jsonObjects(other), other).toBe("must be a JSON object or a list of them");
+    }
   });
 });
 
@@ -79,7 +81,9 @@ describe("evidenceBundleRequestFromForm", () => {
     form.set("requestSha256", "a".repeat(64));
     form.set("operatorNote", "replay note");
 
-    const request = evidenceBundleRequestFromForm(form);
+    const read = evidenceBundleRequestFromForm(form);
+    if ("refused" in read) throw new Error(read.refused);
+    const { request } = read;
     expect(request.audit_limit).toBe(25);
     expect(request.include_audit).toBe(true);
     expect(request.job_ids).toEqual(["job-a", "job-b"]);
@@ -90,6 +94,16 @@ describe("evidenceBundleRequestFromForm", () => {
       route: "/api/x",
       request_sha256: "a".repeat(64),
       note: "replay note",
+    });
+  });
+
+  it("names every field that cannot be read, and gives no request", () => {
+    const form = new FormData();
+    form.set("simulationResults", '{"run": 1}');
+    form.set("modelScanResults", "{");
+    form.set("defaultFlowRuns", "7");
+    expect(evidenceBundleRequestFromForm(form)).toEqual({
+      refused: "Flow Run JSON must be a JSON object or a list of them; Model Scan JSON must be valid JSON",
     });
   });
 });

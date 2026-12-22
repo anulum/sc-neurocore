@@ -99,17 +99,14 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 /**
  * Read a JSON field as a list of plain objects.
  *
- * These fields carry evidence records typed by the server, not by the browser,
- * so anything that is not an object is dropped rather than passed on: invalid
- * JSON, a primitive, an array's non-object elements. A field the operator left
- * alone and a field they filled with nonsense both submit as no records, which
- * is the safe reading -- the alternative is sending the server something it
- * will refuse with an error about a field the operator never touched.
+ * A field left alone means no records. One that was filled in and cannot be
+ * read is refused, never dropped: a bundle claims what was included, and the
+ * operator would take one without their record for one that has it.
  *
  * @param value - The entry, or `null` when the field was absent.
- * @returns The objects, in the order they were written.
+ * @returns The objects, in the order they were written, or what the text must be instead.
  */
-export function jsonObjects(value: FormDataEntryValue | null): Record<string, unknown>[] {
+export function jsonObjects(value: FormDataEntryValue | null): Record<string, unknown>[] | string {
   const text = formText(value).trim();
   if (text.length === 0) {
     return [];
@@ -118,12 +115,10 @@ export function jsonObjects(value: FormDataEntryValue | null): Record<string, un
   try {
     parsed = JSON.parse(text);
   } catch {
-    return [];
+    return "must be valid JSON";
   }
-  if (Array.isArray(parsed)) {
-    return parsed.filter(isPlainObject);
-  }
-  return isPlainObject(parsed) ? [parsed] : [];
+  const records: unknown[] = Array.isArray(parsed) ? parsed : [parsed];
+  return records.every(isPlainObject) ? records : "must be a JSON object or a list of them";
 }
 
 /**
@@ -157,9 +152,9 @@ export function identityUpdateFromForm(form: FormData, expiresAt: string | null)
  * records nothing of the sort.
  *
  * @param form - The submitted form.
- * @returns The request body.
+ * @returns The request body, or why there is none: every field that cannot be read, by its name on the page.
  */
-export function evidenceBundleRequestFromForm(form: FormData): StudioEvidenceBundleRequest {
+export function evidenceBundleRequestFromForm(form: FormData): { request: StudioEvidenceBundleRequest } | { refused: string } {
   const method = optionalText(form.get("replayMethod"));
   const route = optionalText(form.get("replayRoute"));
   const requestSha256 = optionalText(form.get("requestSha256"));
@@ -178,18 +173,26 @@ export function evidenceBundleRequestFromForm(form: FormData): StudioEvidenceBun
     commandReplay.note = note;
   }
 
-  return {
+  const refused: string[] = [];
+  const records = (field: string, label: string) => {
+    const read = jsonObjects(form.get(field));
+    if (typeof read !== "string") return read;
+    refused.push(`${label} ${read}`);
+    return [];
+  };
+  const request = {
     audit_limit: boundedInteger(form.get("auditLimit"), 100, 1, 1000),
-    analysis_results: jsonObjects(form.get("analysisResults")),
+    analysis_results: records("analysisResults", "Analysis JSON"),
     command_replay: Object.keys(commandReplay).length > 0 ? commandReplay : null,
-    default_flow_attestations: jsonObjects(form.get("defaultFlowAttestations")),
-    default_flow_runs: jsonObjects(form.get("defaultFlowRuns")),
+    default_flow_attestations: records("defaultFlowAttestations", "Flow Attestation JSON"),
+    default_flow_runs: records("defaultFlowRuns", "Flow Run JSON"),
     include_audit: form.get("includeAudit") === "on",
     job_ids: textList(form.get("jobIds")),
-    model_scan_results: jsonObjects(form.get("modelScanResults")),
+    model_scan_results: records("modelScanResults", "Model Scan JSON"),
     project_name: optionalText(form.get("projectName")),
-    simulation_results: jsonObjects(form.get("simulationResults")),
-    weight_restore_results: jsonObjects(form.get("weightRestoreResults")),
-    weight_restore_attach_results: jsonObjects(form.get("weightRestoreAttachResults")),
+    simulation_results: records("simulationResults", "Simulation JSON"),
+    weight_restore_results: records("weightRestoreResults", "Weight Restore JSON"),
+    weight_restore_attach_results: records("weightRestoreAttachResults", "Weight Restore Attach JSON"),
   };
+  return refused.length === 0 ? { request } : { refused: refused.join("; ") };
 }

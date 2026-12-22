@@ -92,6 +92,8 @@ export default function AdminPanelView({
   onValidateAuditArchive,
 }: AdminPanelViewProps) {
   const [evidenceJobIds, setEvidenceJobIds] = useState("");
+  /** Why the evidence form was not sent, naming each field that cannot be read. */
+  const [evidenceInputError, setEvidenceInputError] = useState<string | null>(null);
 
   /**
    * Change one service account's roles or activity.
@@ -164,13 +166,19 @@ export default function AdminPanelView({
   }
 
   /**
-   * Gather the requested evidence into a bundle.
+   * Gather the requested evidence into a bundle, or say which fields cannot be read.
    *
    * @param event - The submission.
    */
   function submitEvidenceBundle(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    void onCreateEvidenceBundle(evidenceBundleRequestFromForm(new FormData(event.currentTarget)));
+    const read = evidenceBundleRequestFromForm(new FormData(event.currentTarget));
+    if ("refused" in read) {
+      setEvidenceInputError(read.refused);
+      return;
+    }
+    setEvidenceInputError(null);
+    void onCreateEvidenceBundle(read.request);
   }
 
   /**
@@ -555,6 +563,7 @@ export default function AdminPanelView({
           <div><span>Classes</span><strong>{model.evidenceBundle.evidenceClasses}</strong></div>
           <div><span>Sources</span><strong>{model.evidenceBundle.sourceJobs}</strong></div>
         </div>
+        {evidenceInputError !== null && <div className="admin-warning" role="alert">{evidenceInputError}</div>}
         {model.evidenceBundle.error && (
           <div className="admin-warning">{model.evidenceBundle.error}</div>
         )}
