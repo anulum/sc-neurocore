@@ -18,6 +18,7 @@
  * as such, never smoothed over.
  */
 
+import type { DecodedSimulateResponse } from "./analysisResponseReader";
 import {
   frequencyPhaseLabel,
   frequencyPointLabel,
@@ -435,20 +436,23 @@ export function describeNetwork(net: NetworkResult): ViewDescription {
 /**
  * The interspike-interval histogram.
  *
+ * The mean and the coefficient of variation are named only when they are
+ * there. The reader of simulation answers refuses a histogram without them;
+ * this description does not rely on it.
+ *
  * @param result - The run whose intervals it bins.
  * @returns The description, or `null` without a histogram.
  */
-export function describeIsi(result: SimulateResponse): ViewDescription | null {
-  const { stats } = result;
-  if (stats.isi_histogram === null) return null;
-  // The type of read statistics gives every histogram a mean and a CV; the bins themselves are still read with care.
-  const histogram = stats.isi_histogram;
+export function describeIsi(result: DecodedSimulateResponse): ViewDescription | null {
+  const { isi_mean_ms: mean, isi_cv: cv, isi_histogram: histogram } = result.stats;
+  if (histogram === null) return null;
   const total = histogram.counts.reduce((a, b) => a + b, 0);
   let mode = 0;
   histogram.counts.forEach((c, i) => { if (c > at(histogram.counts, mode)) mode = i; });
   return {
-    sentence: `Interspike-interval histogram of ${count(total, "interval")}: mean ${r(stats.isi_mean_ms)} ms, ` +
-      `CV ${r(stats.isi_cv)}` +
+    sentence: `Interspike-interval histogram of ${count(total, "interval")}` +
+      (mean === null ? "" : `: mean ${r(mean)} ms`) +
+      (cv === null ? "" : `, CV ${r(cv)}`) +
       (total === 0 ? "." : `; most intervals (${String(at(histogram.counts, mode))}) between ` +
         `${r(histogram.edges[mode] ?? null)} and ${r(histogram.edges[mode + 1] ?? null)} ms.`),
     table: {

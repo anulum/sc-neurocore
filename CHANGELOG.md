@@ -921,6 +921,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio's description of an interval histogram again leaves out a mean or a coefficient of variation that is
+  missing instead of naming it as "none". The checks had been removed only to raise coverage.
+
 - A busy disk no longer refuses a commit or a push that has no fault. The documentation ratchets and the preflight gave
   Git 30 seconds to list the files of the checkout, and Cargo 10 seconds to answer; on a loaded workstation the listing
   took 56 seconds. Both now have three minutes.

@@ -386,6 +386,14 @@ describe("describeIsi", () => {
     expect(describeIsi(run({ stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null } }))).toBeNull();
   });
 
+  it("names the busiest bin without a mean or a coefficient of variation the answer lacks", () => {
+    const isi_histogram = { counts: [1, 5, 2], edges: [2, 4, 6, 8] };
+    expect(describeIsi({ ...run(), stats: { rate_hz: 250, isi_mean_ms: null, isi_cv: 0.25, isi_histogram } })?.sentence)
+      .toBe("Interspike-interval histogram of 8 intervals, CV 0.25; most intervals (5) between 4 and 6 ms.");
+    expect(describeIsi({ ...run(), stats: { rate_hz: 250, isi_mean_ms: 4, isi_cv: null, isi_histogram } })?.sentence)
+      .toBe("Interspike-interval histogram of 8 intervals: mean 4 ms; most intervals (5) between 4 and 6 ms.");
+  });
+
   it("names no busiest bin without an interval and marks an edge the histogram lacks", () => {
     const stats = { rate_hz: 250, isi_mean_ms: 4, isi_cv: 0.25 };
     expect(describeIsi(run({ stats: { ...stats, isi_histogram: { counts: [0, 0], edges: [2, 4, 6] } } }))?.sentence)
