@@ -27,7 +27,7 @@ import tarfile
 import tempfile
 from typing import cast
 
-from tools.docstring_policy_git import baseline_commit, git_bytes
+from tools.docstring_policy_git import GIT_SECONDS, baseline_commit, git_bytes
 from tools.docstring_policy_scope import PolicyError
 from tools.rust_doc_measurement import (
     EXPANSION_PREFIX,
@@ -309,7 +309,7 @@ def _source_image(root: Path, revision: str, names: list[str], image: Path) -> N
         env.pop(key, None)
     for argv in commands:
         result = subprocess.run(
-            argv, cwd=image, env=env, capture_output=True, check=False, timeout=30
+            argv, cwd=image, env=env, capture_output=True, check=False, timeout=GIT_SECONDS
         )
         if result.returncode != 0:
             raise RustMeasurementError("The original Rust source image could not be indexed.")

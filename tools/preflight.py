@@ -256,13 +256,20 @@ DEFAULT_PUSH_TARGET = "origin/main"
 #: documentation scope guard and the Go and Rust documentation ratchets, receive
 #: the push base; ``tools.docstring_policy_git.BASELINE_VARIABLE`` reads it.
 POLICY_BASELINE_VARIABLE = "SC_NEUROCORE_POLICY_BASELINE"
+#: Seconds one Git read or version probe may take. It takes a second on an idle disk and up to a
+#: minute on a busy one, where a shorter limit refused a push that had no fault.
+READ_SECONDS = 180
 
 
 def _git(*arguments: str) -> str | None:
     """Return the stripped output of a successful Git read, or None on any failure."""
     try:
         result = subprocess.run(
-            ["git", *arguments], capture_output=True, text=True, check=False, timeout=30
+            ["git", *arguments],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=READ_SECONDS,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -524,9 +531,11 @@ def check_spdx() -> bool:
 
 
 def _has_cargo() -> bool:
-    """Require a real, successful Cargo version probe within ten seconds."""
+    """Tell whether a real Cargo version probe succeeds."""
     try:
-        subprocess.run(["cargo", "--version"], capture_output=True, check=True, timeout=10)
+        subprocess.run(
+            ["cargo", "--version"], capture_output=True, check=True, timeout=READ_SECONDS
+        )
         return True
     except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
         return False

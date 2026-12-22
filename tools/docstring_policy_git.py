@@ -24,6 +24,9 @@ POLICY_PATH = "docs/docstring_policy.toml"
 #: Environment variable naming an explicit local baseline, such as the base of a
 #: push, for every check that reads :func:`baseline_commit`. CI refuses it.
 BASELINE_VARIABLE = "SC_NEUROCORE_POLICY_BASELINE"
+#: Seconds one Git command may take. It takes a second on an idle disk; on a busy one, listing the
+#: files of the checkout took 56 seconds, and a limit of 30 refused commits that had no fault.
+GIT_SECONDS = 180
 
 
 def git_bytes(root: Path, *arguments: str) -> bytes:
@@ -56,7 +59,7 @@ def git_bytes(root: Path, *arguments: str) -> bytes:
             env=env,
             capture_output=True,
             check=False,
-            timeout=30,
+            timeout=GIT_SECONDS,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         raise PolicyError("Native Git input could not be read.") from exc

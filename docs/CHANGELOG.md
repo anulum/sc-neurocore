@@ -921,6 +921,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A busy disk no longer refuses a commit or a push that has no fault. The documentation ratchets and the preflight gave
+  Git 30 seconds to list the files of the checkout, and Cargo 10 seconds to answer; on a loaded workstation the listing
+  took 56 seconds. Both now have three minutes.
+
 - The Studio's spike-triggered average stays finite when large samples sum past the largest number although their
   mean does not. Such an average was drawn and described as infinite.
 
