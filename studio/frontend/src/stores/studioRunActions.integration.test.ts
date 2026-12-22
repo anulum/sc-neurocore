@@ -23,6 +23,8 @@ const originalInterceptor = fetchSettings.interceptor;
 let server: CandidateTestServer | undefined;
 /** Every request the page sent, as method and path, recorded after the real reply arrived. */
 const requests: string[] = [];
+/** The body of every request the page sent, read as it left. */
+const bodies: unknown[] = [];
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
@@ -31,8 +33,11 @@ beforeAll(async () => {
     url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" },
   }];
-  // Observe only: the reply is returned unchanged.
+  // Observe only: the request and the reply pass unchanged.
   fetchSettings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => {
+      if (request.method === "POST") bodies.push(JSON.parse(await request.clone().text()));
+    },
     afterAsyncResponse: ({ request }) => {
       requests.push(`${request.method} ${new URL(request.url).pathname}`);
       return Promise.resolve();
@@ -45,7 +50,7 @@ afterAll(async () => {
   await server?.stop();
 });
 
-beforeEach(() => { requests.length = 0; });
+beforeEach(() => { requests.length = 0; bodies.length = 0; });
 
 /** A store with every real action over the initial data. */
 function runStore() {
@@ -80,6 +85,28 @@ it("starts no network run while a multi-model run is in flight, says so, and sho
   const state = store.getState();
   expect(state).toMatchObject({ isSimulating: false, error: BUSY, activeTab: "multi", networkResult: null });
   expect(state.multiResults?.map((run) => run.model_name)).toStrictEqual(["AdExNeuron", "Izhikevich2007Neuron"]);
+}, 60_000);
+
+it("runs at most four of the named models, each with the run's own duration and stimulus", async () => {
+  const store = runStore();
+  store.setState({ duration: 60, current: 6, protocol: "step" });
+  const names = ["AdExNeuron", "Izhikevich2007Neuron", "PerfectIntegratorNeuron", "QuadraticIFNeuron"];
+  await store.getState().runMultiSimulate([...names, "FitzHughNagumoNeuron"]);
+  const { error, multiResults } = store.getState();
+  expect(error).toBeNull();
+  expect(bodies).toStrictEqual([
+    names.map((name) => ({ name, params: null, dt: null, duration: 60, current: 6, protocol: "step" })),
+  ]);
+  expect(multiResults?.map((run) => run.model_name)).toStrictEqual(names);
+}, 60_000);
+
+it("runs the network for the chosen duration and step", async () => {
+  const store = runStore();
+  store.setState({ duration: 40, dt: 0.2 });
+  await store.getState().runNetwork();
+  const { error, networkResult } = store.getState();
+  expect(error).toBeNull();
+  expect(networkResult).toMatchObject({ duration: 40, dt: 0.2 });
 }, 60_000);
 
 it("sends one changed network parameter with the others as they were", async () => {
