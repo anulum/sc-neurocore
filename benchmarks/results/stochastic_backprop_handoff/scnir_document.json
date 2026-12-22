@@ -74,48 +74,6 @@
       },
       "stream_id": "stochastic_backprop.weight",
       "transforms": []
-    },
-    {
-      "bitstream_length": 256,
-      "correlation_constraints": [
-        {
-          "max_abs_correlation": 1.0,
-          "peer_stream_id": "stochastic_backprop.input",
-          "policy": "max_correlation",
-          "seed_domain": "stochastic_backprop_training"
-        },
-        {
-          "max_abs_correlation": 1.0,
-          "peer_stream_id": "stochastic_backprop.weight",
-          "policy": "max_correlation",
-          "seed_domain": "stochastic_backprop_training"
-        }
-      ],
-      "delay_steps": 0,
-      "encoding": "bipolar",
-      "layer": "stochastic_backprop_training",
-      "online_learning": null,
-      "precision": {
-        "accumulator_bits": 32,
-        "fractional_bits": 15,
-        "overflow": "saturate",
-        "rounding": "stochastic",
-        "signed": true,
-        "total_bits": 16
-      },
-      "signal_kind": "spike",
-      "source": {
-        "halton_base": null,
-        "hardware_id": null,
-        "kind": "replay",
-        "lfsr_polynomial": null,
-        "replay_uri": "benchmarks/results/stochastic_backprop_benchmark.json",
-        "seed": null,
-        "sobol_dimension": null,
-        "tap_mask": null
-      },
-      "stream_id": "stochastic_backprop.product",
-      "transforms": []
     }
   ]
 }

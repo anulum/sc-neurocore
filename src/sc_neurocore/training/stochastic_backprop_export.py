@@ -6,25 +6,56 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Stochastic backpropagation SC-NIR export manifest
 
-"""Export stochastic backpropagation training evidence into SC-NIR metadata."""
+"""Export a trained stochastic product as SC-NIR metadata and as Verilog.
+
+The export manifest describes the training run and its three streams: the input, the
+weight and their product. The handoff directory holds the circuit that multiplies the
+input stream with one of the trained weights: two generated stream sources, a ROM with
+the weights and a top module that counts the ones of the product.
+
+The two sources of the circuit are independent. The trained correlation is the limit the
+SC-NIR document sets for them, not something the circuit adds; it moves the expected
+product by at most its own size.
+A bias is added after the count is read and is not part of the circuit.
+"""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import replace
 import json
 from pathlib import Path
-from typing import Any, Mapping, cast
+from typing import Any, cast
 
 from sc_neurocore.ir.scnir_handoff_audit import (
     SCNIR_HDL_HANDOFF_MANIFEST_VERSION,
     SCNIRHDLHandoffAuditReport,
     audit_scnir_hdl_handoff,
 )
-from sc_neurocore.ir.scnir_schema import SCNIR_SCHEMA_VERSION, validate_scnir_dict
+from sc_neurocore.ir.scnir_schema import (
+    SCNIR_SCHEMA_VERSION,
+    SCNIRDocument,
+    scnir_from_dict,
+    scnir_to_dict,
+    validate_scnir_dict,
+)
 
+from ._sc_streams import LFSR_TAP_MASKS
+from ._stochastic_product_hdl import StochasticProductCircuit, build_stochastic_product_circuit
 from .sc_estimators import DifferentiableSCConfig
 
 STOCHASTIC_BACKPROP_EXPORT_SCHEMA_VERSION = "sc-neurocore.stochastic-backprop-export.v1"
 STOCHASTIC_BACKPROP_EVIDENCE_BOUNDARY = "local_simulation_and_executable_hdl_parity"
+_INPUT_STREAM = "stochastic_backprop.input"
+_WEIGHT_STREAM = "stochastic_backprop.weight"
+_PRODUCT_STREAM = "stochastic_backprop.product"
+_SOURCE_KINDS = {
+    "sobol": "sobol",
+    "low_discrepancy": "sobol",
+    "halton": "halton",
+    "lfsr": "lfsr",
+    "bernoulli": "replay",
+}
 _VERILOG_HEADER = "\n".join(
     [
         "// SPDX-License-Identifier: AGPL-3.0-or-later",
@@ -46,8 +77,31 @@ def build_stochastic_backprop_export_manifest(
     producer: str = "sc-neurocore.training.stochastic_backprop_export",
     replay_uri: str = "benchmarks/results/stochastic_backprop_benchmark.json",
 ) -> dict[str, Any]:
-    """Build a deterministic SC-NIR handoff manifest for stochastic backpropagation."""
+    """Describe a training run and its three streams as an SC-NIR export manifest.
 
+    Parameters
+    ----------
+    benchmark_report : mapping
+        Report of ``build_stochastic_backprop_benchmark``.
+    sc_config : DifferentiableSCConfig
+        Configuration the run ended with; it must agree with the report.
+    producer : str
+        Name the SC-NIR document gives as its producer.
+    replay_uri : str
+        Where the product stream of the run is recorded.
+
+    Returns
+    -------
+    dict
+        JSON-ready manifest with the training setup, the trained parameters, the
+        evidence and the SC-NIR document.
+
+    Raises
+    ------
+    ValueError
+        If the report misses a part, claims a hardware measurement or disagrees with the
+        configuration.
+    """
     _validate_benchmark_matches_config(benchmark_report, sc_config)
     scnir_document = _build_scnir_document(sc_config, producer=producer, replay_uri=replay_uri)
     validate_scnir_dict(scnir_document)
@@ -72,6 +126,9 @@ def build_stochastic_backprop_export_manifest(
             "steps": training["steps"],
             "learning_rate": training["learning_rate"],
             "joint_design": _joint_design_export(benchmark_report, sc_config),
+            "trained_parameters": dict(
+                _mapping(benchmark_report["trained_parameters"], "trained_parameters")
+            ),
         },
         "evidence": {
             "benchmark_schema_version": benchmark_report["schema_version"],
@@ -153,8 +210,26 @@ def write_stochastic_backprop_export_manifest(
     producer: str = "sc-neurocore.training.stochastic_backprop_export",
     replay_uri: str = "benchmarks/results/stochastic_backprop_benchmark.json",
 ) -> Path:
-    """Write a canonical stochastic backpropagation SC-NIR export manifest."""
+    """Write the export manifest of a training run as canonical JSON.
 
+    Parameters
+    ----------
+    path : str or Path
+        File to write; missing parent directories are created.
+    benchmark_report : mapping
+        Report of ``build_stochastic_backprop_benchmark``.
+    sc_config : DifferentiableSCConfig
+        Configuration the run ended with.
+    producer : str
+        Name the SC-NIR document gives as its producer.
+    replay_uri : str
+        Where the product stream of the run is recorded.
+
+    Returns
+    -------
+    Path
+        The written file.
+    """
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
     payload = build_stochastic_backprop_export_manifest(
@@ -173,29 +248,90 @@ def write_stochastic_backprop_handoff_bundle(
     *,
     module_name: str = "stochastic_backprop_handoff",
 ) -> SCNIRHDLHandoffAuditReport:
-    """Materialise an auditable SC-NIR HDL handoff bundle from an export manifest."""
+    """Write the circuit of the trained product and audit the directory.
 
+    The top module takes a signed Q1.15 input and the address of a weight, runs for one
+    bitstream after reset and holds the number of ones of the product in
+    ``product_ones`` once ``done`` is high. Nothing is written unless the whole circuit
+    can be generated.
+
+    Parameters
+    ----------
+    export_manifest : mapping
+        Manifest of :func:`build_stochastic_backprop_export_manifest`.
+    output_dir : str or Path
+        Directory to write; it is created when it is missing.
+    module_name : str
+        Name of the top module and of its file.
+
+    Returns
+    -------
+    SCNIRHDLHandoffAuditReport
+        Audit of the written directory.
+
+    Raises
+    ------
+    ValueError
+        If the manifest is not supported or holds no joint design, or if the trained
+        product has no hardware form: the ``bernoulli`` and ``halton`` generators and the
+        32-bit register have no generated source, and some register seeds that suit the
+        software give dependent streams in the hardware.
+    """
     _validate_manifest(export_manifest)
-    scnir_document = _mapping(export_manifest["scnir_document"], "scnir_document")
+    training = _mapping(export_manifest["training"], "training")
+    parameters = _mapping(training["trained_parameters"], "training.trained_parameters")
+    document = _hardware_document(export_manifest)
+    circuit = build_stochastic_product_circuit(
+        document, parameters["weight"], module_name=module_name
+    )
+    parity = _trained_design_parity(training, circuit)
+    texts = {
+        "scnir_document.json": _json_text(scnir_to_dict(document)),
+        "scnir_source_manifest.json": _json_text(
+            _source_manifest(document, circuit, module_name=module_name)
+        ),
+        "stochastic_backprop_trained_design_parity.json": _json_text(parity),
+        "stochastic_backprop_trained_design.v": _trained_design_module(parity),
+        **{
+            f"{name}.v": f"{_VERILOG_HEADER}{source.rstrip()}\n"
+            for name, source in circuit.modules.items()
+        },
+    }
     root = Path(output_dir)
     root.mkdir(parents=True, exist_ok=True)
-    (root / "scnir_document.json").write_text(
-        json.dumps(scnir_document, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    source_rows = _source_rows_from_scnir(scnir_document)
-    bitstream_length = _shared_bitstream_length(scnir_document)
-    source_manifest = {
+    for name, text in texts.items():
+        (root / name).write_bytes(text.encode("utf-8"))
+    return audit_scnir_hdl_handoff(root)
+
+
+def _json_text(payload: Mapping[str, Any]) -> str:
+    return json.dumps(payload, indent=2, sort_keys=True) + "\n"
+
+
+def _hardware_document(export_manifest: Mapping[str, Any]) -> SCNIRDocument:
+    """Return the document of the two streams that have a source of their own."""
+    document = scnir_from_dict(_mapping(export_manifest["scnir_document"], "scnir_document"))
+    streams = {stream.stream_id: stream for stream in document.streams}
+    if set(streams) != {_INPUT_STREAM, _WEIGHT_STREAM, _PRODUCT_STREAM}:
+        raise ValueError("scnir_document must hold the input, weight and product streams")
+    return replace(document, streams=(streams[_INPUT_STREAM], streams[_WEIGHT_STREAM]))
+
+
+def _source_manifest(
+    document: SCNIRDocument, circuit: StochasticProductCircuit, *, module_name: str
+) -> dict[str, Any]:
+    input_stream, weight_stream = document.streams
+    return {
         "schema_version": SCNIR_HDL_HANDOFF_MANIFEST_VERSION,
         "module_name": module_name,
-        "bitstream_length": bitstream_length,
-        "source_kind": "stochastic_backprop_export",
+        "bitstream_length": input_stream.bitstream_length,
+        "source_kind": input_stream.source.kind,
         "interconnect": "direct",
         "q_format": "Q1.15",
         "total_neurons": 0,
-        "total_synapses": 1,
-        "scnir_stream_count": len(source_rows),
-        "scnir_signal_kinds": _signal_kind_counts(scnir_document),
+        "total_synapses": sum(map(len, circuit.weight_words)),
+        "scnir_stream_count": len(circuit.sources),
+        "scnir_signal_kinds": {input_stream.signal_kind: 1, weight_stream.signal_kind: 1},
         "scnir_signal_routes": {
             "spike": "direct_wire",
             "weight": "stochastic_source_module",
@@ -203,27 +339,8 @@ def write_stochastic_backprop_handoff_bundle(
         "scnir_external_inputs": [],
         "scnir_hierarchy_instance_count": 0,
         "scnir_hierarchy_port_count": 0,
-        "sources": source_rows,
+        "sources": [source.as_dict() for source in circuit.sources],
     }
-    (root / "scnir_source_manifest.json").write_text(
-        json.dumps(source_manifest, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    (root / "sc_nir_weight_rom.v").write_text(
-        f"{_VERILOG_HEADER}module sc_nir_weight_rom; endmodule\n",
-        encoding="utf-8",
-    )
-    _write_top_module(
-        root / f"{module_name}.v",
-        module_name=module_name,
-        bitstream_length=bitstream_length,
-        stream_count=len(source_rows),
-    )
-    _write_trained_design_parity_bundle(export_manifest, root)
-    for row in source_rows:
-        source_module = cast(str, row["module_name"])
-        _write_source_module(root / f"{source_module}.v", module_name=source_module)
-    return audit_scnir_hdl_handoff(root)
 
 
 def _validate_benchmark_matches_config(
@@ -240,6 +357,7 @@ def _validate_benchmark_matches_config(
         "loss",
         "objective_terms",
         "stream_evidence",
+        "trained_parameters",
     ):
         if key not in benchmark_report:
             raise ValueError(f"benchmark_report missing {key}")
@@ -268,165 +386,55 @@ def _validate_benchmark_matches_config(
             )
 
 
-def _source_rows_from_scnir(scnir_document: Mapping[str, Any]) -> list[dict[str, Any]]:
-    rows: list[dict[str, Any]] = []
-    streams = scnir_document["streams"]
-    if not isinstance(streams, list):
-        raise ValueError("scnir_document.streams must be a list")
-    for index, stream_raw in enumerate(streams):
-        stream = _mapping(stream_raw, f"streams[{index}]")
-        precision = _mapping(stream["precision"], f"streams[{index}].precision")
-        source = _mapping(stream["source"], f"streams[{index}].source")
-        stream_id = str(stream["stream_id"])
-        rows.append(
-            {
-                "stream_id": stream_id,
-                "layer": stream["layer"],
-                "module_name": _source_module_name(index, stream_id),
-                "source_kind": f"{source['kind']}16",
-                "seed": None if source["seed"] is None else int(source["seed"]) & 0xFFFF,
-                "bitstream_length": stream["bitstream_length"],
-                "encoding": stream["encoding"],
-                "signal_kind": stream["signal_kind"],
-                "delay_steps": stream["delay_steps"],
-                "total_bits": precision["total_bits"],
-                "fractional_bits": precision["fractional_bits"],
-                "transforms": stream["transforms"],
-                "online_learning": stream["online_learning"],
-                "lfsr_polynomial": source["lfsr_polynomial"],
-                "tap_mask": source["tap_mask"],
-                "sobol_dimension": source["sobol_dimension"],
-            }
-        )
-    return rows
-
-
-def _source_module_name(index: int, stream_id: str) -> str:
-    safe = "".join(char if char.isalnum() else "_" for char in stream_id)
-    return f"scnir_src_{index:03d}_{safe}"
-
-
-def _shared_bitstream_length(scnir_document: Mapping[str, Any]) -> int:
-    streams = scnir_document["streams"]
-    if not isinstance(streams, list) or not streams:
-        raise ValueError("scnir_document.streams must contain at least one stream")
-    lengths = {int(_mapping(stream, "stream")["bitstream_length"]) for stream in streams}
-    if len(lengths) != 1:
-        raise ValueError("stochastic backprop handoff requires one shared bitstream_length")
-    return lengths.pop()
-
-
-def _signal_kind_counts(scnir_document: Mapping[str, Any]) -> dict[str, int]:
-    counts: dict[str, int] = {}
-    streams = scnir_document["streams"]
-    if not isinstance(streams, list):
-        raise ValueError("scnir_document.streams must be a list")
-    for stream_raw in streams:
-        stream = _mapping(stream_raw, "stream")
-        signal_kind = str(stream["signal_kind"])
-        counts[signal_kind] = counts.get(signal_kind, 0) + 1
-    return dict(sorted(counts.items()))
-
-
-def _write_top_module(
-    path: Path,
-    *,
-    module_name: str,
-    bitstream_length: int,
-    stream_count: int,
-) -> None:
-    path.write_text(
-        "\n".join(
-            [
-                _VERILOG_HEADER.rstrip(),
-                f"module {module_name};",
-                f"localparam integer SCNIR_BITSTREAM_LENGTH = {bitstream_length};",
-                f"localparam integer SCNIR_STREAM_COUNT = {stream_count};",
-                f"localparam integer SCNIR_SOURCE_MODULE_COUNT = {stream_count};",
-                "endmodule",
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-
-def _write_source_module(path: Path, *, module_name: str) -> None:
-    path.write_text(
-        f"{_VERILOG_HEADER}module {module_name}; endmodule\n",
-        encoding="utf-8",
-    )
-
-
-def _write_trained_design_parity_bundle(
-    export_manifest: Mapping[str, Any],
-    root: Path,
-) -> None:
-    training = _mapping(export_manifest["training"], "training")
+def _trained_design_parity(
+    training: Mapping[str, Any], circuit: StochasticProductCircuit
+) -> dict[str, Any]:
     joint_design = _mapping(training["joint_design"], "training.joint_design")
     if joint_design.get("enabled") is not True:
         raise ValueError("training.joint_design must be enabled for trained-design parity")
-
-    selected_bitstream_length = int(joint_design["selected_bitstream_length"])
-    selected_encoding = str(joint_design["selected_encoding"])
-    expected_bitstream_length_q16 = _q16(float(joint_design["expected_bitstream_length"]))
-    correlation_q16 = _q16(float(joint_design["correlation"]))
-    parity = {
+    encoding = str(joint_design["selected_encoding"])
+    return {
         "SPDX-License-Identifier": "AGPL-3.0-or-later",
         "schema_version": "sc-neurocore.stochastic-backprop-trained-design-parity.v1",
         "hardware_measurement_claimed": False,
         "module_name": "stochastic_backprop_trained_design",
-        "selected_bitstream_length": selected_bitstream_length,
-        "selected_encoding": selected_encoding,
-        "expected_bitstream_length_q16": expected_bitstream_length_q16,
-        "correlation_q16": correlation_q16,
-        "encoding_bipolar": selected_encoding == "bipolar",
+        "selected_bitstream_length": int(joint_design["selected_bitstream_length"]),
+        "selected_encoding": encoding,
+        "expected_bitstream_length_q16": _q16(float(joint_design["expected_bitstream_length"])),
+        "correlation_q16": _q16(float(joint_design["correlation"])),
+        "encoding_bipolar": encoding == "bipolar",
+        "weight_q15": [list(row) for row in circuit.weight_words],
     }
-    (root / "stochastic_backprop_trained_design_parity.json").write_text(
-        json.dumps(parity, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-    _write_trained_design_module(
-        root / "stochastic_backprop_trained_design.v",
-        selected_bitstream_length=selected_bitstream_length,
-        expected_bitstream_length_q16=expected_bitstream_length_q16,
-        correlation_q16=correlation_q16,
-        encoding_bipolar=selected_encoding == "bipolar",
+
+
+def _trained_design_module(parity: Mapping[str, Any]) -> str:
+    length = parity["selected_bitstream_length"]
+    expected_length = parity["expected_bitstream_length_q16"]
+    return "\n".join(
+        [
+            _VERILOG_HEADER.rstrip(),
+            "module stochastic_backprop_trained_design (",
+            "    output [31:0] selected_bitstream_length,",
+            "    output [31:0] expected_bitstream_length_q16,",
+            "    output signed [31:0] correlation_q16,",
+            "    output encoding_bipolar",
+            ");",
+            f"localparam [31:0] SELECTED_BITSTREAM_LENGTH = 32'd{length};",
+            f"localparam [31:0] EXPECTED_BITSTREAM_LENGTH_Q16 = 32'd{expected_length};",
+            f"localparam signed [31:0] CORRELATION_Q16 = {_signed_word(parity['correlation_q16'])};",
+            f"localparam ENCODING_BIPOLAR = 1'b{int(parity['encoding_bipolar'])};",
+            "assign selected_bitstream_length = SELECTED_BITSTREAM_LENGTH;",
+            "assign expected_bitstream_length_q16 = EXPECTED_BITSTREAM_LENGTH_Q16;",
+            "assign correlation_q16 = CORRELATION_Q16;",
+            "assign encoding_bipolar = ENCODING_BIPOLAR;",
+            "endmodule",
+            "",
+        ]
     )
 
 
-def _write_trained_design_module(
-    path: Path,
-    *,
-    selected_bitstream_length: int,
-    expected_bitstream_length_q16: int,
-    correlation_q16: int,
-    encoding_bipolar: bool,
-) -> None:
-    path.write_text(
-        "\n".join(
-            [
-                _VERILOG_HEADER.rstrip(),
-                "module stochastic_backprop_trained_design (",
-                "    output [31:0] selected_bitstream_length,",
-                "    output [31:0] expected_bitstream_length_q16,",
-                "    output signed [31:0] correlation_q16,",
-                "    output encoding_bipolar",
-                ");",
-                f"localparam [31:0] SELECTED_BITSTREAM_LENGTH = 32'd{selected_bitstream_length};",
-                f"localparam [31:0] EXPECTED_BITSTREAM_LENGTH_Q16 = 32'd{expected_bitstream_length_q16};",
-                f"localparam signed [31:0] CORRELATION_Q16 = 32'sd{correlation_q16};",
-                f"localparam ENCODING_BIPOLAR = 1'b{1 if encoding_bipolar else 0};",
-                "assign selected_bitstream_length = SELECTED_BITSTREAM_LENGTH;",
-                "assign expected_bitstream_length_q16 = EXPECTED_BITSTREAM_LENGTH_Q16;",
-                "assign correlation_q16 = CORRELATION_Q16;",
-                "assign encoding_bipolar = ENCODING_BIPOLAR;",
-                "endmodule",
-                "",
-            ]
-        ),
-        encoding="utf-8",
-    )
+def _signed_word(value: int) -> str:
+    return f"-32'sd{-value}" if value < 0 else f"32'sd{value}"
 
 
 def _q16(value: float) -> int:
@@ -439,87 +447,54 @@ def _build_scnir_document(
     producer: str,
     replay_uri: str,
 ) -> dict[str, Any]:
-    source_kind = _source_kind(sc_config.generator)
-    input_stream = _stream(
-        stream_id="stochastic_backprop.input",
-        layer="stochastic_backprop_training",
-        signal_kind="spike",
-        bitstream_length=sc_config.bitstream_length,
-        encoding=sc_config.encoding,
-        source={
-            **_empty_source(),
-            "kind": source_kind,
-            "seed": sc_config.input_seed,
-            **_source_specific(source_kind, sc_config, dimension=1),
-        },
-        constraints=[
-            _constraint(
-                peer_stream_id="stochastic_backprop.weight",
-                max_abs_correlation=max(0.0, abs(float(sc_config.correlation))),
-            )
-        ],
-    )
-    weight_stream = _stream(
-        stream_id="stochastic_backprop.weight",
-        layer="stochastic_backprop_training",
-        signal_kind="weight",
-        bitstream_length=sc_config.bitstream_length,
-        encoding=sc_config.encoding,
-        source={
-            **_empty_source(),
-            "kind": source_kind,
-            "seed": sc_config.weight_seed,
-            **_source_specific(source_kind, sc_config, dimension=2),
-        },
-        constraints=[
-            _constraint(
-                peer_stream_id="stochastic_backprop.input",
-                max_abs_correlation=max(0.0, abs(float(sc_config.correlation))),
-            )
-        ],
-    )
-    product_stream = _stream(
-        stream_id="stochastic_backprop.product",
-        layer="stochastic_backprop_training",
-        signal_kind="spike",
-        bitstream_length=sc_config.bitstream_length,
-        encoding=sc_config.encoding,
-        source={
-            **_empty_source(),
-            "kind": "replay",
-            "replay_uri": replay_uri,
-        },
-        constraints=[
-            _constraint(peer_stream_id="stochastic_backprop.input", max_abs_correlation=1.0),
-            _constraint(peer_stream_id="stochastic_backprop.weight", max_abs_correlation=1.0),
-        ],
-    )
+    trained_limit = abs(float(sc_config.correlation))
+    streams = [
+        _stream(
+            sc_config,
+            stream_id=_INPUT_STREAM,
+            signal_kind="spike",
+            source=_generated_source(sc_config, seed=sc_config.input_seed, dimension=1),
+            constraints=[_constraint(_WEIGHT_STREAM, trained_limit)],
+        ),
+        _stream(
+            sc_config,
+            stream_id=_WEIGHT_STREAM,
+            signal_kind="weight",
+            source=_generated_source(sc_config, seed=sc_config.weight_seed, dimension=2),
+            constraints=[_constraint(_INPUT_STREAM, trained_limit)],
+        ),
+        _stream(
+            sc_config,
+            stream_id=_PRODUCT_STREAM,
+            signal_kind="spike",
+            source={**_empty_source(), "kind": "replay", "replay_uri": replay_uri},
+            constraints=[_constraint(_INPUT_STREAM, 1.0), _constraint(_WEIGHT_STREAM, 1.0)],
+        ),
+    ]
     return {
         "schema_version": SCNIR_SCHEMA_VERSION,
         "producer": producer,
-        "streams": [input_stream, weight_stream, product_stream],
+        "streams": streams,
         "hierarchy": [],
     }
 
 
 def _stream(
+    sc_config: DifferentiableSCConfig,
     *,
     stream_id: str,
-    layer: str,
     signal_kind: str,
-    bitstream_length: int,
-    encoding: str,
     source: Mapping[str, Any],
     constraints: list[dict[str, Any]],
 ) -> dict[str, Any]:
     return {
         "stream_id": stream_id,
-        "layer": layer,
-        "bitstream_length": bitstream_length,
-        "encoding": encoding,
+        "layer": "stochastic_backprop_training",
+        "bitstream_length": sc_config.bitstream_length,
+        "encoding": sc_config.encoding,
         "signal_kind": signal_kind,
         "precision": {
-            "signed": encoding == "bipolar",
+            "signed": sc_config.encoding == "bipolar",
             "total_bits": 16,
             "fractional_bits": 15,
             "accumulator_bits": 32,
@@ -534,7 +509,7 @@ def _stream(
     }
 
 
-def _constraint(*, peer_stream_id: str, max_abs_correlation: float) -> dict[str, Any]:
+def _constraint(peer_stream_id: str, max_abs_correlation: float) -> dict[str, Any]:
     return {
         "peer_stream_id": peer_stream_id,
         "policy": "max_correlation",
@@ -555,36 +530,24 @@ def _empty_source() -> dict[str, Any]:
     }
 
 
-def _source_kind(generator: str) -> str:
-    if generator in {"sobol", "low_discrepancy"}:
-        return "sobol"
-    if generator == "halton":
-        return "halton"
-    if generator == "lfsr":
-        return "lfsr"
-    if generator == "bernoulli":
-        return "replay"
-    raise ValueError(f"unsupported generator for export: {generator}")
-
-
-def _source_specific(
-    source_kind: str,
-    sc_config: DifferentiableSCConfig,
-    *,
-    dimension: int,
+def _generated_source(
+    sc_config: DifferentiableSCConfig, *, seed: int, dimension: int
 ) -> dict[str, Any]:
-    if source_kind == "sobol":
-        return {"sobol_dimension": dimension}
-    if source_kind == "halton":
-        return {"halton_base": 2 if dimension == 1 else 3}
-    if source_kind == "lfsr":
-        return {
-            "lfsr_polynomial": sc_config.lfsr_polynomial,
-            "tap_mask": 0xB400,
+    kind = _SOURCE_KINDS[sc_config.generator]
+    specific: dict[str, Any]
+    if kind == "sobol":
+        specific = {"sobol_dimension": dimension}
+    elif kind == "halton":
+        specific = {"halton_base": 2 if dimension == 1 else 3}
+    elif kind == "lfsr":
+        polynomial = str(sc_config.lfsr_polynomial)
+        specific = {
+            "lfsr_polynomial": polynomial.replace("+", " + "),
+            "tap_mask": LFSR_TAP_MASKS[polynomial],
         }
-    if source_kind == "replay":
-        return {"replay_uri": "deterministic_bernoulli_training_replay"}
-    return {}
+    else:
+        specific = {"replay_uri": "deterministic_bernoulli_training_replay"}
+    return {**_empty_source(), "kind": kind, "seed": seed, **specific}
 
 
 def _validate_manifest(manifest: Mapping[str, Any]) -> None:

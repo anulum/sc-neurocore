@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -22,7 +23,10 @@ pytest.importorskip("torch")
 from tools import stochastic_backprop_benchmark
 
 
-def test_stochastic_backprop_benchmark_cli_writes_report(tmp_path, capsys) -> None:
+def test_stochastic_backprop_benchmark_cli_writes_report(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One command writes the report, both manifests and the audited circuit."""
     output = tmp_path / "stochastic_backprop.json"
     export_manifest = tmp_path / "stochastic_backprop_export.json"
     estimator_regression_manifest = tmp_path / "stochastic_backprop_estimator_regression.json"
@@ -62,7 +66,9 @@ def test_stochastic_backprop_benchmark_cli_writes_report(tmp_path, capsys) -> No
     assert manifest["training"]["bitstream_length"] == 128
     assert manifest["scnir_document"]["streams"][1]["signal_kind"] == "weight"
     assert audit_report["status"] == "valid"
-    assert audit_report["stream_count"] == 3
+    assert audit_report["stream_count"] == 2
+    assert audit_report["total_synapses"] == 2
+    assert "scnir_src_001_stochastic_backprop_weight.v" in audit_report["artefacts"]
     joint_design = payload["joint_design"]
     assert joint_design["enabled"] is True
     assert (
@@ -85,7 +91,10 @@ def test_stochastic_backprop_benchmark_cli_writes_report(tmp_path, capsys) -> No
     assert estimator_manifest["bitstream_lengths"] == [64, 128, 256]
 
 
-def test_stochastic_backprop_benchmark_cli_reports_invalid_input(tmp_path, capsys) -> None:
+def test_stochastic_backprop_benchmark_cli_reports_invalid_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An impossible bitstream length ends with a message and no report."""
     output = tmp_path / "invalid.json"
 
     exit_code = stochastic_backprop_benchmark.main(

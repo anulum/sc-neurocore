@@ -190,6 +190,17 @@
     },
     "learning_rate": 0.4,
     "steps": 32,
+    "trained_parameters": {
+      "bias": [
+        0.04995839
+      ],
+      "weight": [
+        [
+          0.54999989,
+          -0.34999996
+        ]
+      ]
+    },
     "weight_seed": 211
   }
 }

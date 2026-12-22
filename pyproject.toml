@@ -454,7 +454,6 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/losses.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/sc_correlation_regularizers.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/snn_modules.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/stochastic_backprop_export.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/surrogate.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/utils.py",
     # --- Requires optional heavy deps (torch, JAX, nir) ---

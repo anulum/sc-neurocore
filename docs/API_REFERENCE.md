@@ -68162,6 +68162,24 @@ Returns
 bool
     ``True`` if the product of the two streams is right within the tolerance.
 
+### Function `generated_lfsr_seeds_are_independent(first, second)`
+Tell whether two seeds of the generated register give streams that multiply correctly.
+
+The sixteen-bit register of the generated hardware shifts right, the one of the
+software shifts left. Both run through the same sequence of windows, the hardware
+with the bits of each state in reverse order. The threshold therefore weighs the bits
+the other way round, and other distances spoil a product than in the software.
+
+Parameters
+----------
+first, second : int
+    Non-zero sixteen-bit seeds of the two registers.
+
+Returns
+-------
+bool
+    ``True`` if the product of the two streams is right within the tolerance.
+
 ### Function `paired_seeds(input_seed, weight_seed, generator, polynomial, count)`
 Return the seeds of the input and weight sources of each product.
 
@@ -68231,6 +68249,48 @@ Returns
 -------
 tuple of torch.Tensor
     Input and weight stream, zeros and ones of type ``float32`` on the CPU.
+
+---
+
+## Module `training._stochastic_product_hdl`
+
+### Class `StochasticProductCircuit`
+Verilog of one trained stochastic product.
+
+Attributes
+----------
+modules : dict of str to str
+    Source text of every module by its name: the top module, the weight ROM and the
+    two stream sources.
+sources : tuple of SCNIRHDLSourceManifestEntry
+    What each stream source was generated from, the input first.
+weight_words : tuple of tuple of int
+    Trained weights as signed Q1.15 integers, one row per output.
+
+
+### Function `build_stochastic_product_circuit(document, weights, *, module_name)`
+Generate the circuit of a trained product from its two streams and its weights.
+
+Parameters
+----------
+document : SCNIRDocument
+    SC-NIR document that holds the input stream and then the weight stream.
+weights : sequence of sequence of float
+    Trained weights, one row per output.
+module_name : str
+    Name of the top module.
+
+Returns
+-------
+StochasticProductCircuit
+    The modules, the manifest rows of the sources and the weight words.
+
+Raises
+------
+ValueError
+    If the streams differ in length or encoding, their generator has no sixteen-bit
+    hardware source, the two register phases depend on each other, or a weight is
+    outside the range of the encoding.
 
 ---
 
@@ -69027,13 +69087,81 @@ ValueError
 ## Module `training.stochastic_backprop_export`
 
 ### Function `build_stochastic_backprop_export_manifest(benchmark_report, sc_config, *, producer, replay_uri)`
-Build a deterministic SC-NIR handoff manifest for stochastic backpropagation.
+Describe a training run and its three streams as an SC-NIR export manifest.
+
+Parameters
+----------
+benchmark_report : mapping
+    Report of ``build_stochastic_backprop_benchmark``.
+sc_config : DifferentiableSCConfig
+    Configuration the run ended with; it must agree with the report.
+producer : str
+    Name the SC-NIR document gives as its producer.
+replay_uri : str
+    Where the product stream of the run is recorded.
+
+Returns
+-------
+dict
+    JSON-ready manifest with the training setup, the trained parameters, the
+    evidence and the SC-NIR document.
+
+Raises
+------
+ValueError
+    If the report misses a part, claims a hardware measurement or disagrees with the
+    configuration.
 
 ### Function `write_stochastic_backprop_export_manifest(path, benchmark_report, sc_config, *, producer, replay_uri)`
-Write a canonical stochastic backpropagation SC-NIR export manifest.
+Write the export manifest of a training run as canonical JSON.
+
+Parameters
+----------
+path : str or Path
+    File to write; missing parent directories are created.
+benchmark_report : mapping
+    Report of ``build_stochastic_backprop_benchmark``.
+sc_config : DifferentiableSCConfig
+    Configuration the run ended with.
+producer : str
+    Name the SC-NIR document gives as its producer.
+replay_uri : str
+    Where the product stream of the run is recorded.
+
+Returns
+-------
+Path
+    The written file.
 
 ### Function `write_stochastic_backprop_handoff_bundle(export_manifest, output_dir, *, module_name)`
-Materialise an auditable SC-NIR HDL handoff bundle from an export manifest.
+Write the circuit of the trained product and audit the directory.
+
+The top module takes a signed Q1.15 input and the address of a weight, runs for one
+bitstream after reset and holds the number of ones of the product in
+``product_ones`` once ``done`` is high. Nothing is written unless the whole circuit
+can be generated.
+
+Parameters
+----------
+export_manifest : mapping
+    Manifest of :func:`build_stochastic_backprop_export_manifest`.
+output_dir : str or Path
+    Directory to write; it is created when it is missing.
+module_name : str
+    Name of the top module and of its file.
+
+Returns
+-------
+SCNIRHDLHandoffAuditReport
+    Audit of the written directory.
+
+Raises
+------
+ValueError
+    If the manifest is not supported or holds no joint design, or if the trained
+    product has no hardware form: the ``bernoulli`` and ``halton`` generators and the
+    32-bit register have no generated source, and some register seeds that suit the
+    software give dependent streams in the hardware.
 
 ---
 

@@ -12,19 +12,30 @@ from __future__ import annotations
 
 from dataclasses import replace
 from fractions import Fraction
+from pathlib import Path
+import shutil
+import subprocess
 from typing import Any
 
 import pytest
 
 pytest.importorskip("torch")
 
+import numpy as np
+import numpy.typing as npt
 import torch
 
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
 from sc_neurocore._native import core_engine_bridge
-from sc_neurocore.training._sc_streams import SCGenerator, SCRole
+from sc_neurocore.hdl_gen import Lfsr16Emitter
+from sc_neurocore.training._sc_streams import (
+    PRODUCT_TOLERANCE,
+    SCGenerator,
+    SCRole,
+    generated_lfsr_seeds_are_independent,
+)
 from sc_neurocore.training.sc_estimators import (
     DifferentiableSCConfig,
     SCEncoding,
@@ -404,3 +415,58 @@ def test_a_rate_of_zero_never_fires(source: DifferentiableSCConfig, _tolerance: 
     assert sampled.weight_sample.bits[1].sum() == 0
     assert sampled.weight_sample.decoded[0].item() == pytest.approx(0.4, abs=0.05)
     assert sampled.value.tolist() == [0.0, 0.0]
+
+
+@pytest.fixture(scope="module")
+def generated_states(tmp_path_factory: pytest.TempPathFactory) -> npt.NDArray[np.int64]:
+    """Run the generated register for one period and return its states."""
+    if shutil.which("iverilog") is None or shutil.which("vvp") is None:
+        pytest.skip("Icarus Verilog runs the generated register")
+    directory = tmp_path_factory.mktemp("register")
+    bench = [
+        Lfsr16Emitter(module_name="register", seed=1).generate(),
+        "module bench;",
+        "  reg clk = 0, rst_n = 0; wire bit_out; wire [15:0] state;",
+        "  register dut (.clk(clk), .rst_n(rst_n), .threshold(16'd0), .bit_out(bit_out),",
+        "    .state(state));",
+        "  always #1 clk = ~clk;",
+        "  initial begin",
+        "    @(negedge clk); rst_n = 1;",
+        f'    repeat ({PERIOD}) begin $display("%0d", state); @(negedge clk); end',
+        "    $finish(0);",
+        "  end",
+        "endmodule",
+    ]
+    (directory / "bench.sv").write_bytes("\n".join([*bench, ""]).encode())
+    program = Path(directory, "bench.vvp")
+    build = ["iverilog", "-g2012", "-s", "bench", "-o", str(program), str(directory / "bench.sv")]
+    subprocess.run(build, check=True, capture_output=True)
+    run = subprocess.run(["vvp", str(program)], check=True, capture_output=True, text=True)
+    return np.array(run.stdout.split(), dtype=np.int64)
+
+
+@pytest.mark.parametrize(
+    ("weight_seed", "independent"),
+    [(1, True), (211, True), (40_000, True), (592, False), (1_185, False), (64_145, False)],
+)
+def test_generated_seeds_are_judged_by_the_products_of_the_hardware(
+    generated_states: npt.NDArray[np.int64], weight_seed: int, independent: bool
+) -> None:
+    """The software accepts each pair; only the simulated register shows which one fails."""
+    seed = 0xACE1
+    _lfsr(seed, weight_seed, SIXTEEN)
+    assert len(set(generated_states.tolist())) == PERIOD
+    first, second = (
+        np.roll(generated_states, -int(np.flatnonzero(generated_states == start)[0]))
+        for start in (seed, weight_seed)
+    )
+    rates = (0.05, 0.1, 0.25, 0.4, 0.5, 0.7, 0.9)
+
+    error = max(
+        abs(float(np.mean((first < p * 2**16) & (second < q * 2**16))) - p * q)
+        for p in rates
+        for q in rates
+    )
+
+    assert (error <= PRODUCT_TOLERANCE) is independent
+    assert generated_lfsr_seeds_are_independent(seed, weight_seed) is independent

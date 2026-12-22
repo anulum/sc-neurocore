@@ -512,6 +512,10 @@ Vivado timing closure, PYNQ deployment, or board-level power evidence.
     options:
       show_root_heading: true
 
+::: sc_neurocore.training.stochastic_backprop_export
+    options:
+      show_root_heading: true
+
 ### ConvSpikingNet
 
 Convolutional SNN for image classification:

@@ -151,6 +151,8 @@ The generated evidence set is:
 - `benchmarks/results/stochastic_backprop_estimator_regression_manifest.json`;
 - `benchmarks/results/stochastic_backprop_handoff/scnir_document.json`;
 - `benchmarks/results/stochastic_backprop_handoff/scnir_source_manifest.json`;
+- `benchmarks/results/stochastic_backprop_handoff/stochastic_backprop_handoff.v`, with its two stream sources and
+  `sc_nir_weight_rom.v`;
 - `benchmarks/results/stochastic_backprop_handoff/stochastic_backprop_trained_design.v`;
 - `benchmarks/results/stochastic_backprop_handoff/stochastic_backprop_trained_design_parity.json`;
 - `benchmarks/results/stochastic_backprop_handoff/stochastic_backprop_handoff_audit.json`.
@@ -174,11 +176,53 @@ The manifest acceptance fields check that:
 This is a regression signal for estimator stability. It is not a statistical
 certification of convergence for every network or dataset.
 
-## HDL Parity
+## Circuit of the Trained Product
 
-The handoff bundle emits `stochastic_backprop_trained_design.v`, a small
-executable Verilog module that exposes the trained stochastic-design metadata as
-constant outputs:
+The handoff directory holds synthesisable Verilog. `stochastic_backprop_handoff.v`
+multiplies one input with one of the trained weights:
+
+| Port | Meaning |
+|---|---|
+| `input_value` | Input as a signed Q1.15 word |
+| `weight_address` | Position of the weight in `sc_nir_weight_rom.v`, row by row |
+| `product_bit` | Product stream: XNOR of the two streams for bipolar, AND for unipolar encoding |
+| `product_ones` | Ones counted since reset |
+| `done` | High after one bitstream; the count then stays |
+
+A bipolar product is `2 * product_ones / length - 1`, a unipolar one is
+`product_ones / length`. The two streams come from the generated sources that
+`scnir_source_manifest.json` lists.
+
+```python
+import json
+
+from sc_neurocore.training import write_stochastic_backprop_handoff_bundle
+
+with open("benchmarks/results/stochastic_backprop_export_manifest.json", encoding="utf-8") as file:
+    manifest = json.load(file)
+report = write_stochastic_backprop_handoff_bundle(manifest, "handoff")
+print(report.artefacts)
+```
+
+Three limits apply:
+
+- **Generators.** Only `sobol`, `low_discrepancy` and the 16-bit `lfsr` have a
+  generated source. The other generators and the 32-bit register are refused.
+- **Register seeds.** The generated register shifts the other way than the
+  software one, so other distances between two seeds spoil a product. A pair that
+  only suits the software is refused; choose another `weight_seed`.
+- **Correlation and bias.** The two sources are independent. The trained
+  correlation is the limit the SC-NIR document sets for them, and it moves the
+  expected product by at most its own size. The bias is added after the count is
+  read and is not part of the circuit.
+
+The test suite simulates the circuit with Icarus Verilog for whole bitstreams and
+compares every weight with the exact product.
+
+## Trained Design Record
+
+The directory also holds `stochastic_backprop_trained_design.v`, a small module
+that gives the trained design as constant outputs:
 
 - selected bitstream length;
 - expected bitstream length in Q16;
@@ -186,20 +230,22 @@ constant outputs:
 - selected encoding flag.
 
 The test suite compiles this module with `iverilog` and executes it with `vvp`
-against `stochastic_backprop_trained_design_parity.json`. This proves that the
-trained design metadata survives into executable HDL. It does not prove FPGA
-place-and-route, timing closure, or board deployment.
+against `stochastic_backprop_trained_design_parity.json`, which records the weights
+in Q1.15 as well. This proves that the trained design metadata survives into
+executable HDL. Neither simulation proves FPGA place-and-route, timing closure, or
+board deployment.
 
 ## Review Checklist
 
 Before using stochastic-backprop evidence in a release packet, check that:
 
-- `hardware_measurement_claimed` is `false` in every benchmark/export artifact;
+- `hardware_measurement_claimed` is `false` in every benchmark/export artefact;
 - `joint_design.enabled` is `true` in the benchmark and export manifest;
 - `selected_bitstream_length`, `selected_encoding`, and `correlation` match
   between the benchmark and export manifest;
 - estimator-regression `status` is `pass`;
 - `stochastic_backprop_handoff_audit.json` reports `status: valid`;
-- the trained-design HDL parity test has been run on the checked-out artifact;
+- the simulations of the circuit and of the trained-design record have been run on
+  the checked-out artefact;
 - no physical hardware claim is made unless separate raw hardware evidence is
   attached.

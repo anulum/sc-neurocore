@@ -83,8 +83,10 @@ def start_state(seed: int, generator: SCGenerator, polynomial: str | None) -> in
     return seed & _TORCH_SEED_MASK
 
 
-@lru_cache(maxsize=1)
-def _sixteen_bit_register() -> tuple[npt.NDArray[np.int64], npt.NDArray[np.bool_]]:
+@lru_cache(maxsize=2)
+def _sixteen_bit_register(
+    *, generated: bool = False
+) -> tuple[npt.NDArray[np.int64], npt.NDArray[np.bool_]]:
     """Return the phase of each state and the phase distances that spoil a product."""
     tap_mask = LFSR_TAP_MASKS["x^16+x^14+x^13+x^11+1"]
     period = (1 << 16) - 1
@@ -93,6 +95,9 @@ def _sixteen_bit_register() -> tuple[npt.NDArray[np.int64], npt.NDArray[np.bool_
     for step in range(period):
         states[step] = state
         state = _lfsr_step(state, tap_mask)
+    if generated:
+        bits = [((states >> bit) & 1) << (15 - bit) for bit in range(16)]
+        states = np.bitwise_or.reduce(bits)
     phases = np.zeros(period + 1, dtype=np.int64)
     phases[states] = np.arange(period)
     levels = [
@@ -142,6 +147,28 @@ def lfsr_phases_are_independent(first: int, second: int, polynomial: str) -> boo
             return False
         ahead, behind = _lfsr_step(ahead, tap_mask), _lfsr_step(behind, tap_mask)
     return True
+
+
+def generated_lfsr_seeds_are_independent(first: int, second: int) -> bool:
+    """Tell whether two seeds of the generated register give streams that multiply correctly.
+
+    The sixteen-bit register of the generated hardware shifts right, the one of the
+    software shifts left. Both run through the same sequence of windows, the hardware
+    with the bits of each state in reverse order. The threshold therefore weighs the bits
+    the other way round, and other distances spoil a product than in the software.
+
+    Parameters
+    ----------
+    first, second : int
+        Non-zero sixteen-bit seeds of the two registers.
+
+    Returns
+    -------
+    bool
+        ``True`` if the product of the two streams is right within the tolerance.
+    """
+    phases, dependent = _sixteen_bit_register(generated=True)
+    return not bool(dependent[(phases[second] - phases[first]) % dependent.size])
 
 
 def paired_seeds(

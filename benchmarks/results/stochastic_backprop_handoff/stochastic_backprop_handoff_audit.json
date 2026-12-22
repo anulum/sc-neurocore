@@ -5,7 +5,6 @@
     "scnir_source_manifest.json",
     "scnir_src_000_stochastic_backprop_input.v",
     "scnir_src_001_stochastic_backprop_weight.v",
-    "scnir_src_002_stochastic_backprop_product.v",
     "stochastic_backprop_handoff.v"
   ],
   "bitstream_length": 256,
@@ -21,16 +20,16 @@
   "q_format": "Q1.15",
   "schema_version": "sc-neurocore.scnir.v0.7",
   "signal_kinds": {
-    "spike": 2,
+    "spike": 1,
     "weight": 1
   },
   "signal_routes": {
     "spike": "direct_wire",
     "weight": "stochastic_source_module"
   },
-  "source_module_count": 3,
+  "source_module_count": 2,
   "status": "valid",
-  "stream_count": 3,
+  "stream_count": 2,
   "total_neurons": 0,
-  "total_synapses": 1
+  "total_synapses": 2
 }

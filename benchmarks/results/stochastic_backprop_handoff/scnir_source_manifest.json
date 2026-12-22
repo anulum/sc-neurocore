@@ -8,15 +8,15 @@
   "scnir_hierarchy_instance_count": 0,
   "scnir_hierarchy_port_count": 0,
   "scnir_signal_kinds": {
-    "spike": 2,
+    "spike": 1,
     "weight": 1
   },
   "scnir_signal_routes": {
     "spike": "direct_wire",
     "weight": "stochastic_source_module"
   },
-  "scnir_stream_count": 3,
-  "source_kind": "stochastic_backprop_export",
+  "scnir_stream_count": 2,
+  "source_kind": "sobol",
   "sources": [
     {
       "bitstream_length": 256,
@@ -53,26 +53,8 @@
       "tap_mask": null,
       "total_bits": 16,
       "transforms": []
-    },
-    {
-      "bitstream_length": 256,
-      "delay_steps": 0,
-      "encoding": "bipolar",
-      "fractional_bits": 15,
-      "layer": "stochastic_backprop_training",
-      "lfsr_polynomial": null,
-      "module_name": "scnir_src_002_stochastic_backprop_product",
-      "online_learning": null,
-      "seed": null,
-      "signal_kind": "spike",
-      "sobol_dimension": null,
-      "source_kind": "replay16",
-      "stream_id": "stochastic_backprop.product",
-      "tap_mask": null,
-      "total_bits": 16,
-      "transforms": []
     }
   ],
   "total_neurons": 0,
-  "total_synapses": 1
+  "total_synapses": 2
 }

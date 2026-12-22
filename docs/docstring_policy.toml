@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5814
+expected_file_count = 5818
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23287,3 +23287,19 @@ rationale = "Hold the expected product to the limits of two streams and its grad
 [[file]]
 path = "tests/test_training/test_stochastic_backprop.py"
 rationale = "Hold every component of the training objective to its weight and refuse inputs that spoil the loss."
+
+[[file]]
+path = "src/sc_neurocore/training/_stochastic_product_hdl.py"
+rationale = "Verilog of the trained stochastic product: weight ROM, stream sources and counting top module."
+
+[[file]]
+path = "src/sc_neurocore/training/stochastic_backprop_export.py"
+rationale = "Export of a trained stochastic product as SC-NIR metadata and as an audited circuit."
+
+[[file]]
+path = "tests/test_training/test_stochastic_backprop_export.py"
+rationale = "Export manifest, refusals and simulated circuit of a trained stochastic product."
+
+[[file]]
+path = "tests/test_tools/test_stochastic_backprop_benchmark.py"
+rationale = "Command that writes the stochastic-backpropagation report, manifests and handoff directory."
