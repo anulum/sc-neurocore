@@ -587,18 +587,12 @@ omit = [
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/runtime.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/webview.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/window.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_generation_supervisor.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_record_client.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_peer.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_recording_endpoint.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_recording_seed.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_connection.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_named_admission.py",
     "*/src/sc_neurocore/studio/platform/storage_di*.py",
     "*/src/sc_neurocore/studio/platform/storage_li*.py",
     "*/src/sc_neurocore/studio/platform/storage_names*.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_worker_launcher.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_worker_tree.py",
 ]
 
 [tool.coverage.report]

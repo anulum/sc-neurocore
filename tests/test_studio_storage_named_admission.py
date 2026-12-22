@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,8 @@ import pytest
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
 from sc_neurocore.studio.platform.policy_models import InMemoryAuditSink
+from sc_neurocore.studio.platform.recording_limits import RecordingLimits
+from sc_neurocore.studio.platform.recording_uploads import RecordingUploads
 from sc_neurocore.studio.platform.storage_admission_protocol import decode_named_admission_request
 from sc_neurocore.studio.platform.storage_named_admission import (
     PreparedNamedAdmission,
@@ -31,6 +34,7 @@ from sc_neurocore.studio.platform.storage_seed_ingress import send_storage_seeds
 
 
 def _request() -> dict[str, object]:
+    """Return a valid submission of one analysis with one seed file."""
     return {
         "schema_version": "studio.storage.admission.v1",
         "operation": "admit_named",
@@ -59,6 +63,7 @@ def _exchange(
     pre_read_metadata: bool = False,
     authority_dirfd: int | None = None,
 ) -> PreparedNamedAdmission:
+    """Send ``request`` and ``seeds`` over a real socket pair and prepare the admission."""
     reader, writer = socket.socketpair()
     with reader, writer:
         deadline = time.monotonic() + 2
@@ -251,3 +256,108 @@ def test_invalid_scope_task_or_principal_refuses_before_seed_read(
             assert sink.events[0].decision == "deny"
         else:
             assert not sink.events
+
+
+def _prepare(
+    request: dict[str, object],
+    *seeds: bytes,
+    authority_dirfd: int | None = None,
+    recordings: RecordingUploads | None = None,
+    resources: ExitStack | None = None,
+) -> PreparedNamedAdmission:
+    """Prepare a submission sent as raw frames, with the given custody of the service."""
+    reader, writer = socket.socketpair()
+    with reader, writer:
+        deadline = time.monotonic() + 10
+        metadata = json.dumps(request, ensure_ascii=False).encode("utf-8")
+        for frame in (metadata, *seeds):
+            write_verified_frame(
+                writer, frame, expected_uid=os.getuid(), max_bytes=4096, deadline=deadline
+            )
+        try:
+            return prepare_named_admission(
+                reader,
+                gateway=PolicyGateway(InMemoryAuditSink()),
+                workspace="default",
+                expected_api_uid=os.getuid(),
+                frame_max_bytes=4096,
+                max_metadata_bytes=4096,
+                max_seed_bytes=8,
+                max_seed_entries=2,
+                max_manifest_bytes=64,
+                deadline=deadline,
+                authority_dirfd=authority_dirfd,
+                recording_authority=recordings,
+                admission_resources=resources,
+            )
+        except BaseException:
+            assert reader.fileno() == -1
+            raise
+
+
+def _recording_request(limits: RecordingLimits) -> dict[str, object]:
+    """Return a submission that inspects a recording the service has staged."""
+    return {
+        **_request(),
+        "task_name": "recording.run",
+        "authorized_route": "/api/recordings/jobs",
+        "seed_manifest": {},
+        "payload": {
+            "request": {
+                "upload_id": "ab" * 24,
+                "source": {"kind": "npy", "size": 8, "sha256": "0" * 64},
+                "action": "inspect",
+            },
+            "max_bytes": limits.max_bytes,
+        },
+    }
+
+
+@pytest.mark.parametrize("missing", ["recording store", "resources", "empty manifest"])
+def test_a_recording_is_admitted_only_from_the_store_of_the_service(
+    tmp_path: Path, missing: str
+) -> None:
+    """A recording needs the service's store, a holder for its file and no seed of the caller."""
+    uploads = RecordingUploads(tmp_path, RecordingLimits())
+    request = _recording_request(uploads.limits)
+    if missing == "empty manifest":
+        request["seed_manifest"] = {"input/data.bin": 2}
+    with ExitStack() as resources:
+        resources.callback(uploads.close)
+        with pytest.raises(PermissionError, match="require the storage authority's staged input"):
+            _prepare(
+                request,
+                recordings=None if missing == "recording store" else uploads,
+                resources=None if missing == "resources" else resources,
+            )
+
+
+def test_a_recording_admitted_under_another_byte_limit_is_refused(tmp_path: Path) -> None:
+    """The limit in the submission must be the one the service stages recordings under."""
+    uploads = RecordingUploads(tmp_path, RecordingLimits())
+    with ExitStack() as resources:
+        resources.callback(uploads.close)
+        with pytest.raises(PermissionError, match="does not match the authority configuration"):
+            _prepare(
+                _recording_request(RecordingLimits(max_bytes=4096)),
+                recordings=uploads,
+                resources=resources,
+            )
+
+
+def test_a_submission_refused_after_its_seeds_arrived_keeps_no_seed_open(tmp_path: Path) -> None:
+    """The staged seed files are closed at once, while the refusal is still being handled.
+
+    The payload fits its frame, but not the limit once JSON escapes its letters,
+    which the service finds out only after the seeds.
+    """
+    root = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        before = sorted(os.listdir("/proc/self/fd"))
+        request = {**_request(), "payload": {"model": "é" * 800}}
+        with pytest.raises(ValueError, match="payload exceeds metadata limit") as refused:
+            _prepare(request, b"ab", authority_dirfd=root)
+        assert refused.value.__traceback__ is not None
+        assert sorted(os.listdir("/proc/self/fd")) == before
+    finally:
+        os.close(root)

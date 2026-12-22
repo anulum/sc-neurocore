@@ -9,6 +9,7 @@
 """Real Linux peer identity and framed transfer, not OS-isolation qualification."""
 
 from dataclasses import FrozenInstanceError
+import errno
 import os
 import socket
 import subprocess
@@ -198,3 +199,100 @@ def test_pidfd_refuses_peer_that_exited_after_connect() -> None:
             if child.poll() is None:
                 child.kill()
             child.communicate(timeout=5)
+
+
+#: Verify a real peer process that ends at one chosen moment of its verification.
+#:
+#: The peer is a process of its own, connected over a Unix socket. An audit hook only observes
+#: the interpreter's own ``open`` events: when the verification is about to open the named
+#: process file, the peer is killed, and either left unreaped or reaped, before the file opens.
+#: Without a file name the peer ends before its verification starts.
+_PEER_ENDS_DURING_VERIFICATION = """
+import os, socket, subprocess, sys
+from sc_neurocore.studio.platform.storage_peer import require_storage_supervisor_identity
+
+moment, reaped = sys.argv[1], sys.argv[2] == "reaped"
+connect = "import socket,sys\\nwith socket.socket(socket.AF_UNIX) as s:\\n"
+connect += "    s.connect(bytes.fromhex(sys.argv[1])); sys.stdin.read()"
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+    listener.bind("")
+    listener.listen(1)
+    listener.settimeout(30)
+    peer = subprocess.Popen(
+        [sys.executable, "-c", connect, listener.getsockname().hex()], stdin=subprocess.PIPE
+    )
+    channel, _ = listener.accept()
+    ended = []
+
+    def end_peer():
+        ended.append(peer.pid)
+        peer.kill()
+        os.waitid(os.P_PID, peer.pid, os.WEXITED | os.WNOWAIT)
+        if reaped:
+            peer.wait()
+
+    def observe(event, arguments):
+        if event == "open" and not ended and str(arguments[0]).startswith(moment):
+            end_peer()
+
+    descriptors = len(os.listdir("/proc/self/fd"))
+    if moment:
+        moment = moment.format(peer=peer.pid)
+        sys.addaudithook(observe)
+    else:
+        end_peer()
+    try:
+        require_storage_supervisor_identity(channel, expected_uid=os.getuid())
+    except PermissionError as refusal:
+        closed = descriptors - len(os.listdir("/proc/self/fd"))
+        print(refusal, refusal.__cause__, channel.fileno(), len(ended), closed, sep="|")
+    peer.wait()
+    peer.stdin.close()
+"""
+
+
+@pytest.mark.parametrize(
+    ("moment", "reaped", "reason"),
+    [
+        ("", "unreaped", "storage supervisor peer has exited"),
+        ("/proc/self/fdinfo/", "reaped", "storage peer pidfd identity changed"),
+        ("/proc/{peer}/stat", "reaped", "storage supervisor generation is unavailable"),
+        ("/proc/{peer}/stat", "unreaped", "storage supervisor peer exited during verification"),
+    ],
+)
+def test_a_peer_that_ends_around_its_verification_is_refused(
+    moment: str, reaped: str, reason: str
+) -> None:
+    """Whichever read a peer's end falls between, no identity and no open descriptor stay."""
+    result = subprocess.run(
+        [sys.executable, "-c", _PEER_ENDS_DURING_VERIFICATION, moment, reaped],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    refusal = "storage supervisor identity verification refused"
+    assert result.stdout.strip() == f"{refusal}|{reason}|-1|1|1"
+
+
+def test_a_peer_no_descriptor_can_be_opened_for_is_refused() -> None:
+    """At the process's own descriptor limit the kernel gives no pidfd, so no identity is returned."""
+    script = """
+import os, resource, socket
+from sc_neurocore.studio.platform.storage_peer import require_storage_supervisor_identity
+
+channel, other = socket.socketpair()
+limit = max(channel.fileno(), other.fileno()) + 1
+resource.setrlimit(resource.RLIMIT_NOFILE, (limit, resource.getrlimit(resource.RLIMIT_NOFILE)[1]))
+try:
+    require_storage_supervisor_identity(channel, expected_uid=os.getuid())
+except PermissionError as refusal:
+    print(refusal, refusal.__cause__.errno, channel.fileno(), sep="|")
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, text=True, timeout=60, check=False
+    )
+    assert result.returncode == 0, result.stderr
+    refusal = "storage supervisor identity verification refused"
+    assert result.stdout.strip() == f"{refusal}|{errno.EMFILE}|-1"

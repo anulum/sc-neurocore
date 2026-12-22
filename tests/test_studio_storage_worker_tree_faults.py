@@ -10,8 +10,8 @@
 
 Each case runs the real tree code in a child interpreter whose seccomp filter
 makes the kernel refuse one system call, as a hardened service manager or a
-security module can. Races between observation and a descendant's exit are
-not scheduled here; they belong to the adversarial end-to-end proof.
+security module can. Processes that end while they are observed are in
+``test_studio_storage_worker_tree_races.py``.
 """
 
 from __future__ import annotations

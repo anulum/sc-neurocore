@@ -37,7 +37,9 @@ def _perform(
     if request.action == "open" and request.source is not None:
         return uploads.open(actor, request.source.recording())
     upload_id = request.upload_id
-    if upload_id is None:
+    # Named invariant (owner ruling 2026-12-18): StagingRequest refuses an open without its
+    # source, and every other operation without its upload.
+    if upload_id is None:  # pragma: no cover - named invariant
         raise ValueError("recording upload identifier is required")
     if request.action == "append" and request.offset is not None:
         return uploads.append(actor, upload_id, request.offset, data)
@@ -71,7 +73,9 @@ def serve_recording_stage(
         route=route,
         request_id=request.request_id,
     )
-    if not decision.allowed:
+    # Named invariant (owner ruling 2026-12-18): the staging routes ask for an identified
+    # caller and for no role, and StagingRequest always names its requester.
+    if not decision.allowed:  # pragma: no cover - named invariant
         raise PermissionError("storage recording policy refused")
     data = bytearray()
     remaining = request.chunk_bytes or 0

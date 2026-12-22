@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5766
+expected_file_count = 5771
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -596,6 +596,26 @@ rationale = "Real install-profile CLI reports bind committed metadata and reject
 [[file]]
 path = "tests/test_studio_model_scan_budget.py"
 rationale = "Verify weighted HTTP and WebSocket admission and real process scans with completion, cancellation and timeout receipts."
+
+[[file]]
+path = "tests/test_studio_storage_named_admission.py"
+rationale = "Admission of a named job from received bytes or a staged recording, with each refusal."
+
+[[file]]
+path = "tests/test_studio_storage_peer.py"
+rationale = "Kernel identity of a connected process, also when that process ends during the check."
+
+[[file]]
+path = "tests/test_studio_storage_recording_staging.py"
+rationale = "Recording uploads and seeds at the storage service, driven over real sockets."
+
+[[file]]
+path = "tests/test_studio_storage_worker_tree_faults.py"
+rationale = "Worker tree custody when the kernel refuses a call."
+
+[[file]]
+path = "tests/test_studio_storage_worker_tree_races.py"
+rationale = "Worker tree custody when a process ends while it is observed."
 
 [[file]]
 path = "tests/test_studio_storage_worker_tree.py"

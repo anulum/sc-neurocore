@@ -275,6 +275,20 @@ def test_refused_launch_fails_the_unstarted_job(
     assert (record.started_at_utc, reservations(ledger)) == (None, [])
 
 
+def test_a_recording_job_without_its_requester_fails_before_any_launch(
+    base: Path, ledger: StudioJobLedger, authority: Authority
+) -> None:
+    """The storage service releases a recording only to the person whose job was admitted."""
+    admit(ledger, supervisor=supervisor_identity())
+    job = analysis_job({}, task="recording.run")
+    sealed(supervise_generation(api_runtime(base, authority), job, cancel=threading.Event()))
+    record = ledger.record(JOB)
+    assert record.status == "failed" and record.error is not None
+    assert record.error.endswith("recording generation has no admitted requester")
+    assert (record.started_at_utc, reservations(ledger)) == (None, [])
+    assert list((base / "spool").iterdir()) == []
+
+
 @pytest.mark.parametrize("fault", ["missing-spool", "long-endpoint", "endpoint-refused"])
 def test_staging_and_endpoint_failures_fail_before_any_launch(
     base: Path,

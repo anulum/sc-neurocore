@@ -339,6 +339,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures six more modules of the Studio's storage service: the recording uploads and seeds, the
+  named job admission, the supervisor of a worker generation, the check of a connected process and the custody of a
+  worker's process tree. New tests end real processes in the middle of both checks and hold that none of them is
+  accepted or tracked. The guards that no input reaches stay in the code under licensed pragmas, and the coverage debt
+  page registers them.
+
 - The coverage union measures four clients of the Studio's storage service: job submission, recording upload, recording
   download and the writer that seals an artefact.
 

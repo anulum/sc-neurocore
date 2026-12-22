@@ -79,7 +79,9 @@ def serve_recording_seed(
         route=RECORDING_SUBMIT_ROUTE,
         request_id=request.request_id,
     )
-    if not decision.allowed:
+    # Named invariant (owner ruling 2026-12-18): the submission route asks for an identified
+    # caller and for no role, and SeedTransferRequest always names its requester.
+    if not decision.allowed:  # pragma: no cover - named invariant
         raise PermissionError("Studio recording seed transfer was refused")
     record = ledger.record(request.job_id, workspace=workspace)
     limit = recording_job_limit(record)

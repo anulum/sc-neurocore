@@ -427,6 +427,21 @@ def test_pinned_seed_refuses_mismatch_before_confined_worker_staging(
     assert not list((base / "spool").rglob(".studio_seed"))
 
 
+def test_a_seed_reply_to_another_request_is_refused(
+    admitted_recording: tuple[str, RecordingTask], base: Path, authority: Authority
+) -> None:
+    """A generation takes no bytes that follow the confirmation of another request."""
+    job_id, task = admitted_recording
+    authority.alter["recording_seed"] = lambda reply: b"0" * len(reply)
+    with pytest.raises(ValueError, match="does not match the generation request"):
+        pull_recording_seed(
+            api_runtime(base, authority),
+            job_id,
+            StorageRequester(principal_id="alice", roles=()),
+            task,
+        )
+
+
 def test_isolated_recording_finish_refuses_its_dedicated_over_limit_declaration(
     admitted_recording: tuple[str, RecordingTask],
     authority: Authority,
