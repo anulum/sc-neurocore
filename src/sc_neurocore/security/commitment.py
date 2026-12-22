@@ -42,9 +42,10 @@ def array_commitment(data: np.ndarray[Any, Any], nonce: bytes = b"") -> str:
     ------
     ValueError
         If the entries are neither numbers nor truth values. The bytes of such an array can be
-        addresses of Python objects, which say nothing about its content.
+        addresses of Python objects, which say nothing about its content. Long doubles are refused
+        too: they contain unused bytes, so equal arrays would have different commitments.
     """
-    if data.dtype.kind not in "biufc":
+    if data.dtype.kind not in "biufc" or data.dtype.char in "gG":
         raise ValueError(f"cannot commit to an array of element type {data.dtype}")
     digest = hashlib.sha256()
     for part in (nonce, f"{data.dtype.str}{data.shape}".encode()):

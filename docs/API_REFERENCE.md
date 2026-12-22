@@ -47573,7 +47573,8 @@ Raises
 ------
 ValueError
     If the entries are neither numbers nor truth values. The bytes of such an array can be
-    addresses of Python objects, which say nothing about its content.
+    addresses of Python objects, which say nothing about its content. Long doubles are refused
+    too: they contain unused bytes, so equal arrays would have different commitments.
 
 ---
 

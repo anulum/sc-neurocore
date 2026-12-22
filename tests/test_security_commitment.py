@@ -40,6 +40,26 @@ def test_the_same_entries_in_another_shape_have_another_commitment() -> None:
     assert len({array_commitment(shaped) for shaped in shapes}) == len(shapes)
 
 
+@pytest.mark.parametrize(
+    ("kind", "header"),
+    [
+        (np.bool_, b"|b1(2,)"),
+        (np.float16, b"<f2(2,)"),
+        (np.float32, b"<f4(2,)"),
+        (np.float64, b"<f8(2,)"),
+        (np.complex64, b"<c8(2,)"),
+        (np.complex128, b"<c16(2,)"),
+    ],
+)
+def test_truth_values_and_floating_point_entries_can_be_committed(
+    kind: type[np.generic], header: bytes
+) -> None:
+    """Each of these types has its own header in the layout, followed by the entries."""
+    entries = np.array([1, 0], dtype=np.dtype(kind).newbyteorder("<"))
+    layout = bytes(8) + len(header).to_bytes(8, "big") + header + entries.tobytes()
+    assert array_commitment(entries) == hashlib.sha256(layout).hexdigest()
+
+
 def test_the_layout_in_memory_does_not_matter() -> None:
     """Equal arrays have equal commitments, whether stored by rows, by columns or with gaps."""
     matrix = np.arange(12, dtype=np.int32).reshape(3, 4)
@@ -63,11 +83,13 @@ def test_a_byte_cannot_move_from_the_nonce_into_the_array() -> None:
         np.array([None, "spike"], dtype=object),
         np.array(["1", "0"]),
         np.array([(1, 0.5)], dtype=[("neuron", "i4"), ("time", "f8")]),
+        np.array([0.5], dtype=np.longdouble),
+        np.array([0.5], dtype=np.clongdouble),
     ],
-    ids=["objects", "text", "records"],
+    ids=["objects", "text", "records", "long doubles", "complex long doubles"],
 )
-def test_an_array_of_anything_but_numbers_is_refused(entries: np.ndarray) -> None:
-    """The bytes of an object array are addresses, so a digest of them would commit to nothing."""
+def test_an_array_whose_bytes_do_not_fix_its_entries_is_refused(entries: np.ndarray) -> None:
+    """Addresses of objects say nothing, and a long double has bytes that belong to no value."""
     with pytest.raises(ValueError, match="cannot commit to an array of element type"):
         array_commitment(entries)
 
