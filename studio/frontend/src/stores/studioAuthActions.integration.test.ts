@@ -328,6 +328,9 @@ describe("signing out", () => {
 
   it("signs out on the page even when the service cannot be reached, and gives the reason", async () => {
     await followTraining();
+    // What the page says of a run it was asked for in vain is the person's as well.
+    await get().selectTrainingJob(randomUUID());
+    expect(get().trainingJobsError).toMatch(/\S/);
     dom.happyDOM.setURL(gone);
     await get().logoutBrowserUser();
     expectSignedOut();
