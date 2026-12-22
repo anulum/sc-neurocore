@@ -7,7 +7,7 @@
 # SC-NeuroCore — Genuine desktop data-script archive controls
 
 # Test corpus only; these packages are not desktop runtime dependencies.
-# Docutils retains the original generic Python data-script archive layout.
+# Dill supplies generic Python data scripts in its original archive layout.
 # Ninja supplies an original ELF data script for the same Linux interpreter.
-docutils==0.20.1 --hash=sha256:96f387a2c5562db4476f09f13bbab2192e764cac08ebbf3a34a95d9b1e4a59d6
+dill==0.4.1 --hash=sha256:1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d
 ninja==1.13.2 --hash=sha256:65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c

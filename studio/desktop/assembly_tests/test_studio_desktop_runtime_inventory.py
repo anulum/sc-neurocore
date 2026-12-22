@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import pickle
 import sys
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -382,18 +383,23 @@ def test_actual_data_script_wheels_bind_python_and_native_commands(
     assembly_file_change: Callable[[Path, bytes | None], AbstractContextManager[None]],
     tmp_path: Path,
 ) -> None:
-    """Original Docutils and Ninja scripts execute, compare and refuse actual installed drift."""
+    """Original Dill and Ninja scripts execute, compare and refuse actual installed drift."""
     catalog, inventory = assembly_runtime_with_data_scripts
     assert len(catalog.wheels) == len(assembly_catalog.wheels) + 2
     bindings = verify_installed_wheels(assembly_runtime, catalog, inventory)
     assert set(bindings) == {wheel.path.name for wheel in catalog.wheels}
     scripts = Path(inventory.scheme["scripts"])
-    for command, expected in [("rst2html.py", b"0.20.1"), ("ninja", b"1.13.2")]:
+    pickled = tmp_path / "words.pkl"
+    pickled.write_bytes(pickle.dumps(["read", "by", "undill"]))
+    for command, argument, expected in [
+        ("undill", str(pickled), b"['read', 'by', 'undill']\n"),
+        ("ninja", "--version", b"1.13.2"),
+    ]:
         result = run_assembly_command(
-            [str(scripts / command), "--version"], assembly_seconds, tmp_path / command
+            [str(scripts / command), argument], assembly_seconds, tmp_path / command
         )
-        assert expected in result.stdout + result.stderr
-    python_script = scripts / "rst2html.py"
+        assert expected in result.stdout
+    python_script = scripts / "undill"
     original = python_script.read_bytes()
     header, separator, body = original.partition(b"\n")
     assert separator == b"\n"

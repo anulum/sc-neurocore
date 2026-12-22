@@ -127,7 +127,7 @@ def assembly_runtime_with_data_scripts(
     if not configured:
         pytest.fail("SC_NEUROCORE_STUDIO_ASSEMBLY_SCRIPT_CATALOG must bind real script wheels.")
     scripts = read_catalog(Path(configured))
-    assert {wheel.name for wheel in scripts.wheels} == {"docutils", "ninja"}
+    assert {wheel.name for wheel in scripts.wheels} == {"dill", "ninja"}
     assert scripts.python_version == assembly_catalog.python_version
     assert scripts.platform == assembly_catalog.platform
     assert not set(assembly_initial_inventory.packages).intersection(
@@ -175,7 +175,7 @@ def assembly_runtime_with_data_scripts(
                 "--python",
                 str(before.executable),
                 "--system",
-                "docutils",
+                "dill",
                 "ninja",
             ],
             assembly_seconds,

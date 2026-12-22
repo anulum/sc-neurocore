@@ -245,10 +245,10 @@ format controls to the same Python version and platform:
 
 | Archive | SHA-256 |
 | --- | --- |
-| `docutils-0.20.1-py3-none-any.whl` | `96f387a2c5562db4476f09f13bbab2192e764cac08ebbf3a34a95d9b1e4a59d6` |
+| `dill-0.4.1-py3-none-any.whl` | `1e1ce33e978ae97fcfcff5638477032b801c46c7c65cf717f95fbc2248f79a9d` |
 | `ninja-1.13.2-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl` | `65a24341b5ac09fcadcc37082660be40a94174e51a937fabf6e2cae26225fa2c` |
 
-Docutils supplies original generic Python data scripts and Ninja supplies an
+Dill supplies original generic Python data scripts and Ninja supplies an
 original ELF data script. These are test inputs, separate from desktop runtime
 dependencies. A function-scoped fixture installs both through the production
 destination into owned staging, checks the complete augmented inventory and
