@@ -23,6 +23,7 @@ import {
   studioProjectSaveFailureState,
   studioProjectSaveState,
   studioProjectSavedState,
+  studioProjectSignedOutState,
   studioProjectStateFromLoadResponse,
   type StudioProjectSnapshotInput,
   type StudioProjectStateSnapshot,
@@ -426,6 +427,30 @@ describe("the recoverable trash", () => {
 
   it("is empty rather than absent when nothing is deleted", () => {
     expect(studioProjectDeletedListedState([])).toEqual({ deletedProjects: [] });
+  });
+});
+
+describe("the project names at sign-out", () => {
+  it("are forgotten with the failures of their lists, and the work on screen stays", () => {
+    const signedIn = {
+      ...snapshot(),
+      ...studioProjectListLoadedState([
+        { name: "demo", revision: 3, revision_count: 3, saved_at: 1782028800, version: "studio.project.v1" },
+      ]),
+      ...studioProjectDeletedListedState([
+        { deleted_at: 1782028800, name: "old demo", token: "old-demo.1782028800000" },
+      ]),
+      serverProjectsError: "The projects could not be listed.",
+      deletedProjectsError: "The deleted projects could not be listed.",
+    };
+
+    expect({ ...signedIn, ...studioProjectSignedOutState() }).toEqual({
+      ...snapshot(),
+      serverProjects: [],
+      deletedProjects: [],
+      serverProjectsError: null,
+      deletedProjectsError: null,
+    });
   });
 });
 
