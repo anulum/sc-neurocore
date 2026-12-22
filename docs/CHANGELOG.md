@@ -967,6 +967,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The network canvas says when the list of population models cannot be loaded, and why. The failure was silent, and the
+  population editor offered no model to change to.
+
 - A refusal on the network canvas goes once its cause is gone. It stayed after the edit was undone, after the refused
   population or projection was deleted, after a file was imported and after another session or project was opened,
   and a late answer about an earlier edit could bring it back.

@@ -369,6 +369,15 @@ describe("the models a population may use", () => {
     expect(get().graphModels).toContain("AdExNeuron");
     expect(get().graphModels).toEqual(await fetchGraphModels());
   }, 60_000);
+
+  it("stay as they were, and the reader is told, when the list cannot be loaded", async () => {
+    await get().loadGraphModels();
+    const before = get().graphModels;
+    const reason = await loseTheService("models");
+    await get().loadGraphModels();
+    expect(get().error).toBe(`The population models could not be loaded (${reason}). Open the network canvas again to retry.`);
+    expect(get().graphModels).toBe(before);
+  }, 60_000);
 });
 
 describe("projections", () => {

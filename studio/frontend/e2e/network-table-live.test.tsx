@@ -134,6 +134,8 @@ it("binds quick simulation totals to the network currently shown in the table", 
     release();
     act(() => { root.unmount(); });
     container.remove();
+    // Requests still open end with the page they belong to, not in the next case's store.
+    await dom.happyDOM.abort();
     settings.interceptor = previous;
     settings.requestHeaders = headers;
     useStudioStore.setState(initial, true);
@@ -212,6 +214,8 @@ it("keeps canvas selection on the copied population until undo", async () => {
   } finally {
     act(() => { root.unmount(); });
     container.remove();
+    // Requests still open end with the page they belong to, not in the next case's store.
+    await dom.happyDOM.abort();
     settings.interceptor = previous;
     settings.requestHeaders = headers;
     useStudioStore.setState(initial, true);

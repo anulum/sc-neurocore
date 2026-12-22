@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio graph-editing actions
 
+import { failureText } from "../failureText";
 import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { graphInputsChanged } from "../studioGraphAccountStore";
 import {
@@ -155,7 +156,9 @@ export function createStudioGraphActions(
     try {
       const graphModels = await apiFetchGraphModels();
       set(studioGraphModelsLoadedState(graphModels));
-    } catch { /* non-critical */ }
+    } catch (error) {
+      set({ error: `The population models could not be loaded (${failureText(error)}). Open the network canvas again to retry.` });
+    }
   },
 
   addPopulation: (neuronType) => {
