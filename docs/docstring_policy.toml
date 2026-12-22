@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5760
+expected_file_count = 5762
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -3840,6 +3840,14 @@ rationale = "Studio storage operations, wire protocols, clients and generation c
 [[file]]
 path = "src/sc_neurocore/studio/platform/storage_view_content.py"
 rationale = "Studio storage operations, wire protocols, clients and generation custody."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/preflight.py"
+rationale = "The release check of a Studio deployment: ordered, path-free results with a remediation for each failure."
+
+[[file]]
+path = "tests/studio_training_weights_support.py"
+rationale = "Checkpoints, job contexts and verified weights shared by the training weight tests."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/training_weights.py"

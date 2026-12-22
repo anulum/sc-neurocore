@@ -385,7 +385,10 @@ def materialize_training_weight_payload(
         metadata_for_validation,
         expected_config_sha256=cast(str, plan["config_sha256"]),
     )
-    if _required_artifact_dict(metadata, "metadata_artifact") != metadata_artifact:
+    own_entry = _required_artifact_dict(metadata, "metadata_artifact")
+    # Named invariant (owner ruling 2026-12-18): the metadata was validated with the plan's entry
+    # put in the place of its own, and the validator returns a copy of what it was given.
+    if own_entry != metadata_artifact:  # pragma: no cover - named invariant
         raise ValueError("Training weight metadata artifact does not match restore plan.")
     if _required_artifact_dict(metadata, "weights_artifact") != weights_artifact:
         raise TrainingRefusal("Training weight artifact does not match restore plan.")
@@ -523,7 +526,9 @@ def training_architecture_fingerprint(config: Mapping[str, object]) -> str:
         from sc_neurocore.studio.training_contract import resolve_training_config
 
         resolved = resolve_training_config(config)
-        if resolved.event_data is not None:
+        # Named invariant (owner ruling 2026-12-18): resolve_training_config refuses an event
+        # declaration for a static dataset and returns a contract for every event dataset.
+        if resolved.event_data is not None:  # pragma: no branch - named invariant
             projection["input_channels"] = resolved.event_data.encoder.channels
             projection["output_classes"] = resolved.event_data.manifest.dataset.classes
     return _sha256_json(projection)
@@ -777,12 +782,17 @@ def _verify_artifact_payload(
 ) -> None:
     """Verify one artifact payload against its path-free manifest entry."""
     size_bytes = artifact.get("size_bytes")
-    if not isinstance(size_bytes, int) or size_bytes <= 0:
+    # Named invariant (owner ruling 2026-12-18): the only caller passes entries of a validated
+    # restore plan, and _validate_artifact_metadata has refused any other size.
+    if not isinstance(size_bytes, int) or size_bytes <= 0:  # pragma: no cover - named invariant
         raise ValueError(f"Training weight {field_name} size is invalid.")
     if len(payload) != size_bytes:
         raise TrainingRefusal(f"Training weight {field_name} size mismatch.")
     sha256 = artifact.get("sha256")
-    if not isinstance(sha256, str) or not _SHA256_HEX_PATTERN.fullmatch(sha256):
+    is_digest = isinstance(sha256, str) and _SHA256_HEX_PATTERN.fullmatch(sha256) is not None
+    # Named invariant (owner ruling 2026-12-18): the only caller passes entries of a validated
+    # restore plan, and _validate_artifact_metadata has refused any other digest.
+    if not is_digest:  # pragma: no cover - named invariant
         raise ValueError(f"Training weight {field_name} digest is invalid.")
     if _sha256_bytes(payload) != sha256:
         raise TrainingRefusal(f"Training weight {field_name} digest mismatch.")
@@ -827,7 +837,9 @@ def _required_artifact_dict(
 ) -> dict[str, JsonValue]:
     """Return one validated artifact metadata object from a checkpoint."""
     value = metadata.get(field_name)
-    if not isinstance(value, dict):
+    # Named invariant (owner ruling 2026-12-18): every caller passes a validated plan or validated
+    # metadata, and _validate_artifact_metadata has refused an entry that is no object.
+    if not isinstance(value, dict):  # pragma: no cover - named invariant
         raise ValueError(f"Training weight checkpoint requires {field_name}.")
     return cast(dict[str, JsonValue], dict(value))
 

@@ -23,6 +23,7 @@ from sc_neurocore.studio.platform.training_weights import (
     validate_training_weight_restore_attach_evidence,
     validate_training_weight_restore_evidence,
 )
+from sc_neurocore.studio.training_contract import TrainingConfigError
 from tests.studio_training_weights_support import (
     _materialization,
 )
@@ -139,6 +140,13 @@ def test_training_architecture_fingerprint_changes_with_architecture() -> None:
     assert training_architecture_fingerprint({**base, "model_kind": "spiking"}) == (
         training_architecture_fingerprint(base)
     )
+
+
+@pytest.mark.parametrize("dataset", ["synthetic", "mnist"])
+def test_an_event_declaration_for_a_static_dataset_has_no_fingerprint(dataset: str) -> None:
+    """The declaration is refused, so a resolved request that had one always has its contract."""
+    with pytest.raises(TrainingConfigError, match="static datasets do not accept event data"):
+        training_architecture_fingerprint({"dataset": dataset, "event_data": {}})
 
 
 def test_build_training_weight_restore_attach_evidence_wraps_materialization(

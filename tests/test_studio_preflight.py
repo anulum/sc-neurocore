@@ -21,7 +21,6 @@ from typing import Any, cast
 
 import pytest
 
-import sc_neurocore.studio.platform.preflight as preflight
 from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identity
 from sc_neurocore.studio.platform.identity import (
     add_studio_browser_user_record,
@@ -31,6 +30,10 @@ from sc_neurocore.studio.platform.preflight import (
     STUDIO_PREFLIGHT_SCHEMA_VERSION,
     StudioPreflightCheck,
     run_studio_preflight,
+)
+from sc_neurocore.studio.platform.settings import (
+    DEFAULT_STUDIO_EDA_PROCESS_CPU_SECONDS,
+    DEFAULT_STUDIO_EDA_PROCESS_MEMORY_BYTES,
 )
 from tests.studio_linked_installation import linked_installation, run_in_installation
 
@@ -458,11 +461,21 @@ def test_studio_preflight_surfaces_bounded_resource_limits(tmp_path: Path) -> No
     assert resource_check.evidence["eda_process_limits_enforceable"] is True
 
 
-def test_studio_preflight_warns_when_eda_ceilings_not_enforceable(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A host that cannot enforce EDA ceilings warns, and the release still passes."""
+@pytest.mark.parametrize("blank", [None, "", "  "])
+def test_a_missing_eda_ceiling_is_replaced_by_the_default(blank: str | None) -> None:
+    """The check never sees a release without ceilings: the settings have put the defaults in."""
+    names = ("EDA_PROCESS_CPU_SECONDS", "EDA_PROCESS_MEMORY_BYTES")
+    env = {} if blank is None else {f"SC_NEUROCORE_STUDIO_{name}": blank for name in names}
+
+    check = _check_by_id(run_studio_preflight(env).checks, "resource_limits")
+
+    assert check.status == "pass"
+    assert check.evidence["eda_process_cpu_seconds"] == DEFAULT_STUDIO_EDA_PROCESS_CPU_SECONDS
+    assert check.evidence["eda_process_memory_bytes"] == DEFAULT_STUDIO_EDA_PROCESS_MEMORY_BYTES
+
+
+def test_studio_preflight_warns_when_eda_ceilings_not_enforceable(tmp_path: Path) -> None:
+    """A system that cannot enforce EDA ceilings warns, and the release still passes."""
     identity_path = tmp_path / "private" / "studio-identities.json"
     bootstrap_studio_admin_identity(
         identity_path,
@@ -470,9 +483,8 @@ def test_studio_preflight_warns_when_eda_ceilings_not_enforceable(
     )
     (tmp_path / "audit").mkdir()
     (tmp_path / "jobs").mkdir()
-    monkeypatch.setattr(preflight, "_eda_limits_enforceable", lambda: False)
 
-    report = run_studio_preflight(_release_env(tmp_path, identity_path))
+    report = run_studio_preflight(_release_env(tmp_path, identity_path), os_name="nt")
     resource_check = _check_by_id(report.checks, "resource_limits")
     payload = report.to_public_dict()
 
@@ -504,3 +516,5 @@ def test_studio_preflight_public_remediation_is_path_and_secret_free() -> None:
     assert identity_check.remediation[0].startswith("Create the first admin identity")
     assert audit_check.remediation[0].startswith("Set SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH")
     assert job_check.remediation[0].startswith("Set SC_NEUROCORE_STUDIO_JOB_ROOT")
+    durable = [c.check_id for c in report.checks if "durable deployment path" in str(c.remediation)]
+    assert durable == ["audit_log", "job_root"]

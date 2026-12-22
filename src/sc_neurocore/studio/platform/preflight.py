@@ -187,7 +187,6 @@ class StudioPreflightCheck:
 
     def to_public_dict(self) -> dict[str, object]:
         """Return a JSON-serializable, path-free check payload."""
-
         return {
             "check_id": self.check_id,
             "evidence": dict(sorted(self.evidence.items())),
@@ -218,18 +217,15 @@ class StudioPreflightReport:
     @property
     def passed(self) -> bool:
         """Return whether no preflight check failed (warnings do not block)."""
-
         return all(check.status != "fail" for check in self.checks)
 
     @property
     def warned(self) -> bool:
         """Return whether any check raised a non-blocking advisory warning."""
-
         return any(check.status == "warn" for check in self.checks)
 
     def to_public_dict(self) -> dict[str, object]:
         """Return a JSON-serializable, secret-free preflight payload."""
-
         return {
             "checks": [check.to_public_dict() for check in self.checks],
             "deployment_profile": self.deployment_profile,
@@ -243,6 +239,7 @@ def run_studio_preflight(
     env: Mapping[str, str] | None = None,
     *,
     clock: datetime | None = None,
+    os_name: str | None = None,
 ) -> StudioPreflightReport:
     """Run Studio release-readiness checks from environment-style settings.
 
@@ -253,6 +250,9 @@ def run_studio_preflight(
         the runtime settings builder.
     clock:
         Optional UTC timestamp used for expiry-sensitive identity checks.
+    os_name:
+        Operating system the EDA ceilings are judged for, as ``os.name`` gives
+        it. Defaults to this host's.
 
     Returns
     -------
@@ -260,7 +260,6 @@ def run_studio_preflight(
         Ordered path-free report. The report fails closed if settings cannot
         be parsed or any release invariant is missing.
     """
-
     checks: list[StudioPreflightCheck] = []
     try:
         settings = build_default_studio_runtime_settings(env)
@@ -308,7 +307,7 @@ def run_studio_preflight(
             target_kind="directory",
         )
     )
-    checks.append(_resource_limits_check(settings))
+    checks.append(_resource_limits_check(settings, os_name=os.name if os_name is None else os_name))
     return StudioPreflightReport(
         checks=tuple(checks),
         deployment_profile=settings.deployment_profile,
@@ -394,21 +393,22 @@ def _browser_login_lockout_check(settings: StudioRuntimeSettings) -> StudioPrefl
     )
 
 
-def _eda_limits_enforceable() -> bool:
-    """Return whether this host can enforce POSIX child-process resource limits.
+def _eda_limits_enforceable(os_name: str) -> bool:
+    """Return whether an operating system can enforce POSIX child-process resource limits.
 
     Mirrors ``sc_neurocore.studio.synthesis._eda_process_limits_supported``: the
     ``resource`` rlimit primitives Studio uses for Yosys and nextpnr child
     processes are only available on POSIX hosts.
     """
+    return os_name == "posix"
 
-    return os.name == "posix"
 
-
-def _resource_limits_check(settings: StudioRuntimeSettings) -> StudioPreflightCheck:
+def _resource_limits_check(
+    settings: StudioRuntimeSettings, *, os_name: str
+) -> StudioPreflightCheck:
     cpu_seconds = settings.eda_process_cpu_seconds
     memory_bytes = settings.eda_process_memory_bytes
-    enforceable = _eda_limits_enforceable()
+    enforceable = _eda_limits_enforceable(os_name)
     ceilings_configured = cpu_seconds is not None and memory_bytes is not None
     evidence: dict[str, StudioPreflightEvidenceValue] = {
         "eda_process_cpu_seconds": cpu_seconds,
@@ -417,7 +417,9 @@ def _resource_limits_check(settings: StudioRuntimeSettings) -> StudioPreflightCh
         "job_default_timeout_seconds": settings.job_default_timeout_seconds,
         "job_max_artifact_bytes": settings.job_max_artifact_bytes,
     }
-    if not ceilings_configured:
+    # Named invariant (owner ruling 2026-12-18): the settings are built from an environment, and
+    # the builder puts its default ceiling in the place of an absent or blank variable.
+    if not ceilings_configured:  # pragma: no cover - named invariant
         return StudioPreflightCheck(
             check_id="resource_limits",
             status="warn",
@@ -667,4 +669,6 @@ def _environment_variable_for_check(check_id: str) -> str:
         return "SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH"
     if check_id == "job_root":
         return "SC_NEUROCORE_STUDIO_JOB_ROOT"
-    return "SC_NEUROCORE_STUDIO_IDENTITY_FILE"
+    # Named invariant (owner ruling 2026-12-18): run_studio_preflight checks two paths, the
+    # audit log and the job root; the identity file has a check and a text of its own.
+    return "SC_NEUROCORE_STUDIO_IDENTITY_FILE"  # pragma: no cover - named invariant

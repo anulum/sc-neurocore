@@ -59864,7 +59864,7 @@ schema_version:
 - **to_public_dict**()
   - Return a JSON-serializable, secret-free preflight payload.
 
-### Function `run_studio_preflight(env, *, clock)`
+### Function `run_studio_preflight(env, *, clock, os_name)`
 Run Studio release-readiness checks from environment-style settings.
 
 Parameters
@@ -59874,6 +59874,9 @@ env:
     the runtime settings builder.
 clock:
     Optional UTC timestamp used for expiry-sensitive identity checks.
+os_name:
+    Operating system the EDA ceilings are judged for, as ``os.name`` gives
+    it. Defaults to this host's.
 
 Returns
 -------

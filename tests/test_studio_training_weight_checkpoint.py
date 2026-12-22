@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.training_weights import (
     validate_training_weight_checkpoint_metadata,
     write_training_weight_checkpoint,
 )
+from sc_neurocore.studio.training_refusals import TrainingRefusal
 from tests.studio_training_weights_support import (
     _context,
 )
@@ -172,6 +173,29 @@ def test_validate_training_weight_checkpoint_metadata_rejects_forged_artifacts(
         validate_training_weight_checkpoint_metadata(
             forged_digest,
             expected_config_sha256=str(summary["config_sha256"]),
+        )
+
+
+@pytest.mark.parametrize("field", ["metadata_artifact", "weights_artifact"])
+@pytest.mark.parametrize("entry", [None, [], "model_state.pt"])
+def test_a_restore_plan_is_refused_at_the_validator_for_an_entry_that_is_no_object(
+    tmp_path: Path, field: str, entry: object
+) -> None:
+    """The metadata validator names the entry before the plan reads it."""
+    summary = write_training_weight_checkpoint(
+        _context(tmp_path),
+        weights_payload=b"weights",
+        config={"dataset": "synthetic"},
+        architecture="64->10",
+        parameter_count=650,
+        final_metrics=None,
+    ).to_public_dict()
+
+    with pytest.raises(TrainingRefusal, match=f"checkpoint requires {field}"):
+        build_training_weight_restore_plan(
+            source_job_id="sj_source",
+            source_status="completed",
+            weight_checkpoint={**summary, field: entry},
         )
 
 

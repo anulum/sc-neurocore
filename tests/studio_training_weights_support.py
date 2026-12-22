@@ -35,6 +35,7 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_ARTIFACT_ROUTE_TEMPLATE,
     TRAINING_WEIGHT_ARTIFACT_PATH,
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
+    StudioTrainingWeightMaterialization,
     build_training_weight_restore_attach_evidence,
     build_training_weight_restore_evidence,
     build_training_weight_restore_plan,
@@ -49,7 +50,6 @@ from sc_neurocore.studio.platform.training_weights import (
 
 def _context(tmp_path: Path) -> StudioJobContext:
     """Return a confined Studio job context for weight checkpoint tests."""
-
     return StudioJobContext(
         job_id="sj_weights",
         work_dir=tmp_path,
@@ -65,7 +65,6 @@ def _torch_checkpoint_bytes(
     include_state_dict: bool = True,
 ) -> bytes:
     """Return a portable torch checkpoint payload like the Training Monitor."""
-
     from io import BytesIO
 
     torch = pytest.importorskip("torch")
@@ -87,9 +86,8 @@ def _torch_checkpoint_bytes(
     return buffer.getvalue()
 
 
-def _materialization(tmp_path: Path):
+def _materialization(tmp_path: Path) -> StudioTrainingWeightMaterialization:
     """Return a verified materialization for restore-evidence tests."""
-
     context = _context(tmp_path)
     summary = write_training_weight_checkpoint(
         context,
