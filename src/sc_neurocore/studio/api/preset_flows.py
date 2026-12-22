@@ -84,8 +84,8 @@ def _build_default_flow_plan_payload(preset_id: str) -> dict[str, Any]:
         # catalogue has a text id, which the preset catalogue test pins.
         if not isinstance(action_id, str):  # pragma: no cover - named invariant
             continue
-        # Named invariant (owner ruling 2026-12-18): every action of the static preset
-        # catalogue names an endpoint the execute route runs, which the same test pins.
+        # Named invariant (owner ruling 2026-12-18): _default_flow_actions keeps only actions
+        # whose endpoint is a text key of the execute route's table, and the catalogue has no other.
         if not isinstance(endpoint, str):  # pragma: no cover - named invariant
             continue  # pragma: no cover
         # Named invariant (owner ruling 2026-12-18): every action of the static preset
