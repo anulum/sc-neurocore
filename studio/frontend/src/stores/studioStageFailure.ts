@@ -56,17 +56,24 @@ export function studioStageExperimentKey(state: StudioSimulationConfigSource): s
 /**
  * Bind failures from the entire RTL workflow to the model compiler settings.
  *
+ * A saved workspace may hold a compiler setting that cannot be identified. The
+ * attempt then has no key, as with an experiment that has none, so recording
+ * its failure still ends the run.
+ *
  * @param stage - The operation that produced the outcome.
  * @param state - The current source and compiler settings.
  * @param experimentKey - The experiment identity, if one could be resolved.
- * @returns The inputs the recorded outcome belongs to.
+ * @returns The inputs the recorded outcome belongs to, or `null` when they
+ *   cannot be identified.
  */
 function stageInputKey(
   stage: GuidedFlowStepKey, state: StudioStageFailureSource, experimentKey: string | null,
 ): string | null {
   const usesRtl = stage === "compile" || stage === "cosim" || stage === "synthesise";
   if (experimentKey === null || !usesRtl || state.sourceMode !== "model") return experimentKey;
-  return canonicalSealText({ experimentKey, integrator: state.modelIntegrator, qFormat: state.modelQFormat });
+  return studioKeyOrNull(() => canonicalSealText({
+    experimentKey, integrator: state.modelIntegrator, qFormat: state.modelQFormat,
+  }));
 }
 
 /**
@@ -80,8 +87,9 @@ export function currentStudioStageFailure(
   state: StudioStageFailureSource, experimentKey = studioStageExperimentKey(state),
 ): StudioStageFailure | null {
   const failure = state.stageFailure;
-  return failure !== null && experimentKey !== null
-    && failure.experimentKey === stageInputKey(failure.stage, state, experimentKey) ? failure : null;
+  if (failure === null) return null;
+  const inputKey = stageInputKey(failure.stage, state, experimentKey);
+  return inputKey !== null && failure.experimentKey === inputKey ? failure : null;
 }
 
 /**
@@ -96,6 +104,22 @@ export function currentStudioStageFailure(
  */
 export function studioStageFailureIsStale(failure: StudioStageFailure, state: StudioStageFailureSource): boolean {
   return failure.experimentKey !== stageInputKey(failure.stage, state, studioStageExperimentKey(state));
+}
+
+/**
+ * Say why the attempt at a stage that has just ended failed.
+ *
+ * It also answers for inputs that cannot be identified. The guided workflow
+ * asks it after a run, so such a refusal is not taken for a success.
+ *
+ * @param stage - The stage that ran.
+ * @param state - The store as the attempt left it.
+ * @returns The failure's message, or `null` when the stage did not fail for
+ *   these inputs.
+ */
+export function studioStageAttemptFailure(stage: GuidedFlowStepKey, state: StudioStageFailureSource): string | null {
+  const failure = state.stageFailure;
+  return failure?.stage === stage && !studioStageFailureIsStale(failure, state) ? failure.message : null;
 }
 
 /**

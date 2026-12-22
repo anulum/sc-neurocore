@@ -10,9 +10,12 @@ import { describe, expect, it } from "vitest";
 
 import { studioGuidedFlowFailures } from "../studioGuidedFlowInputs";
 import { studioExperimentKey } from "../studioExperimentKey";
+import { readModelCompilerChoices } from "../modelCompilerPersistence";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { studioInitialData } from "./studioInitialState";
 import {
+  currentStudioStageFailure,
+  studioStageAttemptFailure,
   studioStageExperimentKey,
   studioStageFailureIsStale,
   studioStageOutcomeState,
@@ -113,6 +116,43 @@ describe("stage failure records", () => {
       message: "invalid current",
       experimentKey: null,
     });
+  });
+
+  // A saved workspace is JSON, whose escapes can hold half of a surrogate pair.
+  it.each([
+    ["compile", "runCompile", '{"modelQFormat":"Q8.8\\ud800"}'],
+    ["cosim", "runCosim", '{"modelIntegrator":"map\\ud800"}'],
+    ["synthesise", "runSynthesis", '{"modelQFormat":"Q8.8\\ud800"}'],
+  ] as const)("ends a failed %s run whose saved compiler settings cannot be identified", async (stage, action, saved) => {
+    const store = studioStore();
+    store.setState({
+      sourceMode: "model", ...readModelCompilerChoices(JSON.parse(saved) as Record<string, unknown>),
+    });
+
+    await store.getState()[action]();
+
+    const state = store.getState();
+    expect(state.isSimulating).toBe(false);
+    expect(state.error).not.toBeNull();
+    expect(state.stageFailure).toEqual({ stage, message: state.error, experimentKey: null });
+    // The reader is told while the settings stay as they are, and no longer once they are corrected.
+    expect(studioStageAttemptFailure(stage, state)).toBe(state.error);
+    expect(studioStageAttemptFailure("export", state)).toBeNull();
+    expect(currentStudioStageFailure(state)).toBeNull();
+    state.setModelQFormat("Q8.8");
+    state.setModelIntegrator("map");
+    expect(studioStageAttemptFailure(stage, store.getState())).toBeNull();
+  });
+
+  it("stops showing a compile failure once the format changes to one that cannot be identified", () => {
+    const store = studioStore();
+    store.setState({ sourceMode: "model" });
+    studioStageSet("compile", store.getState, store.setState)({ isSimulating: false, error: "RTL emission failed" });
+    expect(currentStudioStageFailure(store.getState())?.message).toBe("RTL emission failed");
+
+    store.setState(readModelCompilerChoices(JSON.parse('{"modelQFormat":"Q8.8\\ud800"}') as Record<string, unknown>));
+
+    expect(currentStudioStageFailure(store.getState())).toBeNull();
   });
 
   it("keeps another stage's failure when a different stage succeeds", () => {

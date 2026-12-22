@@ -13,6 +13,7 @@ import { act } from "react";
 import { expect, it, vi } from "vitest";
 import { emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
+import { readModelCompilerChoices } from "../src/modelCompilerPersistence";
 import { useStudioStore } from "../src/stores/studio";
 import { studioBundleIsCurrent } from "../src/studioBundleContext";
 import { container, openWorkbench } from "./compilerInspectorFixture";
@@ -248,6 +249,38 @@ it("keeps a real guided compile refusal with the configuration it failed under",
   const reported = useStudioStore.getState().cosimResult;
   expect(reported?.rtl.trace_sha256).toBe(reported?.reference.trace_sha256);
   expect(container.querySelector('[data-step="cosim"]')?.getAttribute("data-status")).toBe("completed");
+}, 90_000);
+
+it("reports a guided compile that a saved format it cannot identify has stopped", async () => {
+  const detail = await fetchModelDetail("PerfectIntegratorNeuron");
+  await act(async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: detail.name, modelDetail: detail,
+      modelParams: { v_threshold: 1 }, modelIntegrator: "map", dt: detail.dt,
+      ...readModelCompilerChoices(JSON.parse('{"modelQFormat":"Q8.8\\ud800"}') as Record<string, unknown>) });
+    await useStudioStore.getState().runSimulation();
+    await useStudioStore.getState().runFICurve();
+  });
+  expect(useStudioStore.getState().error).toBeNull();
+  await openWorkbench();
+  await act(async () => {
+    await expect.poll(() => useStudioStore.getState().capabilities.length, { timeout: 20_000 })
+      .toBeGreaterThan(0);
+  });
+  const action = container.querySelector<HTMLButtonElement>('button[aria-label="Run next guided step"]');
+  expect(action?.textContent).toContain("Skip training");
+  await act(async () => { action?.click(); });
+  expect(action?.textContent).toContain("Compile RTL");
+  await act(async () => {
+    action?.click();
+    await expect.poll(() => useStudioStore.getState().stageFailure, { timeout: 20_000 }).not.toBeNull();
+  });
+  const { error, isSimulating, stageFailure, compileTraceability } = useStudioStore.getState();
+  expect(isSimulating).toBe(false);
+  expect(compileTraceability).toBeNull();
+  expect(stageFailure).toEqual({ stage: "compile", message: error, experimentKey: null });
+  expect(error).toContain("Q-format");
+  expect(container.querySelector(".error-banner")?.textContent).toContain(error);
+  expect(action?.textContent).toContain("Compile RTL");
 }, 90_000);
 
 it.each(["native", "ode", "model"] as const)("opens the live workbench's %s compiler export and downloads its replay", async (compiler) => {

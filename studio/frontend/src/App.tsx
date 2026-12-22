@@ -62,7 +62,7 @@ import { buildProjectEvidenceModel } from "./projectEvidence";
 import { computeGuidedFlowState } from "./guidedFlowState";
 import type { GuidedFlowCapabilityMap, GuidedFlowInputs } from "./guidedFlowState";
 import { buildGuidedRunController } from "./guidedRunController";
-import { currentStudioStageFailure, studioStageExperimentKey, studioStageFailureIsStale } from "./stores/studioStageFailure";
+import { studioStageAttemptFailure, studioStageExperimentKey, studioStageFailureIsStale } from "./stores/studioStageFailure";
 import { buildOperatorWorkbenchState } from "./operatorWorkbenchState";
 import type { OperatorWorkbenchEvidenceTarget } from "./operatorWorkbenchState";
 import { buildStudioReadinessModel } from "./studioReadiness";
@@ -302,8 +302,8 @@ export default function App() {
     runAnalysis: evidenceSession.runAnalysisIntoCart,
     runCompile: async () => {
       await s.runCompile();
-      const failure = currentStudioStageFailure(useStudioStore.getState());
-      if (failure?.stage === "compile") throw new Error(failure.message);
+      const failure = studioStageAttemptFailure("compile", useStudioStore.getState());
+      if (failure !== null) throw new Error(failure);
     },
     runCosim: async () => {
       await s.runCosim();
