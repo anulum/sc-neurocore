@@ -126,6 +126,7 @@ describe("Studio auth token persistence", () => {
         },
       });
     expect(studioAuthFailureState("bad", "Login failed").authError).toBe("Login failed");
+    expect(studioAuthFailureState(new Error(""), "Login failed").authError).toBe("Login failed");
   });
 
   it("builds logout completion without clearing a prior logout error", () => {
@@ -143,5 +144,6 @@ describe("Studio auth token persistence", () => {
     expect(studioAuthLogoutFailureState(new Error("logout request failed")))
       .toEqual({ authError: "logout request failed" });
     expect(studioAuthLogoutFailureState("bad")).toEqual({ authError: "Logout failed" });
+    expect(studioAuthLogoutFailureState(new Error(""))).toEqual({ authError: "Logout failed" });
   });
 });
