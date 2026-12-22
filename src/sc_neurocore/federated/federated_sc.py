@@ -413,6 +413,26 @@ class FederatedClient:
 
         Uses a simple linear model for demonstration:
         loss = MSE(X @ w - y), grad = 2/n * X^T @ (X @ w - y)
+
+        Parameters
+        ----------
+        data : numpy.ndarray
+            The features, one row for each example.
+        labels : numpy.ndarray
+            The label of each example.
+        lr : float
+            The step size.
+
+        Returns
+        -------
+        numpy.ndarray
+            The gradient, one value for each feature.
+
+        Raises
+        ------
+        ValueError
+            If the gradient is not finite, as with data that are not a number. The weights then stay
+            as they were.
         """
         if self.local_weights is None:
             weights = np.asarray(self.rng.standard_normal(data.shape[1]) * 0.01, dtype=float)
@@ -423,6 +443,8 @@ class FederatedClient:
         predictions = data @ weights
         errors = predictions - labels
         gradients = 2.0 / len(labels) * (data.T @ errors)
+        if not np.isfinite(gradients).all():
+            raise ValueError(f"the gradient of client {self.client_id} is not finite")
         self.local_weights = weights - lr * gradients
         accumulated: np.ndarray[Any, Any] = gradients
         return accumulated
@@ -678,6 +700,9 @@ class FederatedRound:
         Raises
         ------
         ValueError
+            If the gradient of a client is not finite. Nothing has left the clients then, so the
+            round does not count and costs nothing.
+        ValueError
             If the bitstreams of a client do not match its commitment. The round then aggregates
             nothing, but its privacy budget is spent, because the bitstreams have left the clients.
         """
@@ -697,7 +722,6 @@ class FederatedRound:
         ]
         if not self.accountant.allows(*self._costliest(plan)):
             return None
-        self.round_number += 1
 
         all_bitstreams = []
         all_commitments = []
@@ -709,6 +733,7 @@ class FederatedRound:
             if self.clip_norm > 0:
                 gradients = clip_gradients(gradients, self.clip_norm)
             updates.append(gradients)
+        self.round_number += 1
 
         # A stream gives a position within a range, so all clients must encode over the same one.
         if self.clip_norm > 0:

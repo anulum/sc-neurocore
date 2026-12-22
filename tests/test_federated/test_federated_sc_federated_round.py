@@ -167,6 +167,22 @@ class TestFederatedRound:
         assert expected is not None
         np.testing.assert_array_equal(fr.run(data, labels, client_weights=weights), expected)
 
+    def test_a_client_without_a_finite_gradient_is_named_before_anything_is_sent(self) -> None:
+        """The round does not count, costs nothing and runs when the client repairs its data."""
+        rng = np.random.default_rng(42)
+        log = AuditLog()
+        fr = self._make_round(clip_norm=1.0, audit_log=log)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        broken = [data[0], data[1].copy(), data[2]]
+        broken[1][4, 2] = np.nan
+        with pytest.raises(ValueError, match="the gradient of client 1 is not finite"):
+            fr.run(broken, labels)
+        assert (fr.round_number, fr.accountant.rounds_consumed, log.total_rounds) == (0, 0, 0)
+        assert fr.accountant.current_epsilon() == 0.0
+        assert fr.run(data, labels) is not None
+        assert (fr.round_number, fr.accountant.rounds_consumed, log.total_rounds) == (1, 1, 1)
+
     def test_audit_log_integration(self) -> None:
         """Two rounds are written to the audit log in order."""
         log = AuditLog()

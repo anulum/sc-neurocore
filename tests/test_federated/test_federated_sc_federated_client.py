@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.federated.federated_sc import (
     CommitmentScheme,
     DPMechanism,
@@ -30,6 +31,25 @@ class TestFederatedClient:
         labels = np.random.default_rng(42).standard_normal(20)
         grads = client.local_train(data, labels)
         assert len(grads) == 5
+
+    @pytest.mark.parametrize(
+        ("features", "label"),
+        [((1.0, np.nan), 1.0), ((1.0, 1.0), np.inf), ((1e200, 1.0), 1e200)],
+        ids=["not-a-number", "infinite", "one-value-overflows"],
+    )
+    def test_a_gradient_that_is_not_finite_leaves_the_weights(
+        self, features: tuple[float, float], label: float
+    ) -> None:
+        """Unusable or far too large data are an error, and no weight becomes useless by them."""
+        client = FederatedClient(client_id=7, encoder=SCGradientEncoder(bitstream_length=64))
+        client.local_train(np.ones((4, 2)), np.zeros(4))
+        before = client.local_weights
+        with (
+            np.errstate(over="ignore"),
+            pytest.raises(ValueError, match="the gradient of client 7 is not finite"),
+        ):
+            client.local_train(np.tile(features, (4, 1)), np.full(4, label))
+        assert client.local_weights is before
 
     def test_encode_gradients(self) -> None:
         """Encoding gives streams, a digest and the gradient range."""
