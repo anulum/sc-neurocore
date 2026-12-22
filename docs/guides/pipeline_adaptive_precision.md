@@ -247,7 +247,7 @@ are canonical shortcuts, not limitations.
 Both datapaths accept precision strings. Choose values that fit the
 narrower format. For example, a time constant of 10 encodes as zero in
 Q1.7 and Q1.15. The compiler rejects that divisor even if the high-precision
-path can represent it. This normalized example fits all the listed pairs.
+path can represent it. This normalised example fits all the listed pairs.
 
 ```python
 from sc_neurocore.compiler.adaptive_runtime_precision import compile_adaptive_precision

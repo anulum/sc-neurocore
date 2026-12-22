@@ -40,7 +40,7 @@ user authentication, financial data, or network services in its default
 configuration. Security concerns are primarily:
 
 - Malicious input files (JSON configs, NumPy `.npz`, ONNX models)
-- Unsafe deserialization (pickle, NumPy load)
+- Unsafe deserialisation (pickle, NumPy load)
 - Numerical overflow / denial of service via pathological inputs
 - Native code memory safety (Rust engine via PyO3)
 - HDL generation safety (SystemVerilog emitter input validation)
@@ -56,7 +56,7 @@ correct Python ↔ Rust conversions.
 
 ### Input Validation
 
-- Pickle allowlist restricts deserialization to known-safe classes
+- Pickle allowlist restricts deserialisation to known-safe classes
 - Path traversal prevention on file I/O operations
 - Array shape/dtype validation on all public API entry points
 
@@ -78,7 +78,7 @@ correct Python ↔ Rust conversions.
   attestations. For the engine this holds from the first release after
   4.0.0; its 4.0.0 files were uploaded with an API token and carry none.
 - Releases tagged after 4.0.0 also attach a signed SLSA build provenance
-  attestation (Sigstore, GitHub artifact attestations) to every GitHub
+  attestation (Sigstore, GitHub artefact attestations) to every GitHub
   Release file and to the release image on GHCR. Verify them with the
   GitHub CLI:
 

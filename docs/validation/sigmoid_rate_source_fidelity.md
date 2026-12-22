@@ -86,7 +86,7 @@ backend is absent, the standalone Rust-safety test binary fails, or a trace or
 final rate differs by more than `5e-12`.
 
 The run is pinned to one logical CPU but is not exclusively isolated. The
-artifact records raw samples, source hashes, exact Rust/Go/Mojo binary hashes,
+artefact records raw samples, source hashes, exact Rust/Go/Mojo binary hashes,
 runtime versions, affinity, and load. It explicitly rejects production-speed,
 cross-host, hardware, and universal-ranking interpretations.
 

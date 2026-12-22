@@ -53,7 +53,7 @@ constant and no `dt`, noise or refractory period; the Python model steps the sto
 | Stochastic/population | 13 | `neurons/special.rs` | Done |
 | Hardware emulators | 9 | `neurons/hardware/` + facade | Done |
 | Rate/other | 11 | `neurons/rate/` | Done |
-| AI-optimized | 1 | `neurons/special.rs` (Arcane) | Done |
+| AI-optimised | 1 | `neurons/special.rs` (Arcane) | Done |
 
 ## Synapses
 
@@ -68,7 +68,7 @@ constant and no `dt`, noise or refractory period; the Python model steps the sto
 | Feature | Python class | Rust struct | Status |
 |---------|-------------|-------------|--------|
 | Dense layer | `SCDenseLayer` | `layer.rs::DenseLayer` | Done |
-| Vectorized layer | `VectorizedSCLayer` | `layer.rs` (packed) | Done |
+| Vectorised layer | `VectorizedSCLayer` | `layer.rs` (packed) | Done |
 | Conv2D layer | `SCConv2DLayer` | `conv.rs::Conv2DLayer` | Done |
 | Recurrent layer | `SCRecurrentLayer` | `recurrent.rs::RecurrentLayer` | Done |
 | Learning layer | `SCLearningLayer` | `fusion.rs::LearningLayer` | Done |
@@ -119,6 +119,6 @@ constant and no `dt`, noise or refractory period; the Python model steps the sto
 
 **Feature parity: 148/148**
 **Rust neuron models callable from Python: 111 of 122 Python total**
-**11 Python-only models: 8 AI-optimized (ai_optimized.py) + 3 core name mappings (StochasticLIF, FixedPointLIF, SCIzhikevich)**
+**11 Python-only models: 8 AI-optimised (ai_optimized.py) + 3 core name mappings (StochasticLIF, FixedPointLIF, SCIzhikevich)**
 **Rust tests: 373 (across 17 test binaries)**
 **NetworkRunner: 81 models in fused Rayon-parallel simulation loop**

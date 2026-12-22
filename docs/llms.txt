@@ -301,7 +301,7 @@
 - [AER Priority Queue](https://anulum.github.io/sc-neurocore/hardware/aer_priority_queue/): sc_aer_priority_queue.v is the NEU-C.4 hardware-control queue for event-driven SC-NeuroCore designs.
 - [ADC-to-Spike Quantiser](https://anulum.github.io/sc-neurocore/hardware/adc_to_spike_quantiser/): The ADC-to-spike quantiser is the NEU-C.5 sensor-ingress block for converting sampled analogue probe data into AER events.
 - [CORDIV State Machine](https://anulum.github.io/sc-neurocore/hardware/sc_cordiv/): This page documents the CORDIV contract implemented for sc_neurocore.utils.bitstreams.sc_divide and aligned hardware hdl/sc_cordiv.v.
-- [DCLS RTL Contract](https://anulum.github.io/sc-neurocore/compiler/dcls_rtl/): SC-NeuroCore now has a synthesizable scalar DCLS path for delay-coded learnable-spike kernels.
+- [DCLS RTL Contract](https://anulum.github.io/sc-neurocore/compiler/dcls_rtl/): SC-NeuroCore now has a synthesisable scalar DCLS path for delay-coded learnable-spike kernels.
 - [Zynq UltraScale+ Target](https://anulum.github.io/sc-neurocore/hardware/ultrascale_plus/): SC-NeuroCore now has an explicit Zynq UltraScale+ MPSoC target contract for the SystemVerilog emitter and Vivado project generator.
 - [Vivado CI Gates](https://anulum.github.io/sc-neurocore/hardware/vivado_ci_gates/): The default local and GitHub-hosted test lanes do not require Vivado.
 - [Timing-Aware Formal Properties](https://anulum.github.io/sc-neurocore/formal/timing_aware_properties/): SC-NeuroCore now carries a timing-aware formal framework for FPGA control loops.

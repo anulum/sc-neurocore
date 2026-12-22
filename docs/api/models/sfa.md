@@ -180,7 +180,7 @@ $$
 
 With the discrete RK4 step and strict threshold comparison, `current=20.0`
 approaches the threshold without producing spikes in the 10,000-step measured
-run. The benchmark and tests therefore record discrete spike behavior rather
+run. The benchmark and tests therefore record discrete spike behaviour rather
 than promoting a continuous-limit spike count.
 
 At nonzero `g_sfa`, the effective current required to reach threshold rises:
@@ -240,7 +240,7 @@ $$
 
 Measured on `aaarthuus` on 2026-06-18 with
 `benchmarks/results/local_python_2026-06-18_sfa_rk4.json`. This is a local,
-non-isolated regression artifact and is not a production speed claim.
+non-isolated regression artefact and is not a production speed claim.
 
 | Backend | Median ns/step | Min ns/step | Max ns/step | Spikes |
 |---------|---------------:|------------:|------------:|-------:|
@@ -330,6 +330,6 @@ but spikes no longer add new adaptation.
 | `reset` | `reset() -> None` | - | Restore `v = v_rest` and `g_sfa = 0.0` |
 
 The current benchmark evidence is
-`benchmarks/results/local_python_2026-06-18_sfa_rk4.json`. Use that artifact
+`benchmarks/results/local_python_2026-06-18_sfa_rk4.json`. Use that artefact
 for regression comparison; do not promote the loaded-workstation timings to
 production throughput claims.

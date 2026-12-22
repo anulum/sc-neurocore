@@ -323,7 +323,7 @@ yosys -q -s merge_harness.ys
 
 Run the recorded `replay.router` with the ordered `replay.arguments` to route
 the rebuilt `harness.json`. For a router-only replay, start with the retained
-`harness.json`. Compare the new `report.json` utilization and clock fields
+`harness.json`. Compare the new `report.json` utilisation and clock fields
 with the original measurements for the out-of-context UP5K SG48 harness.
 
 For a completed ECP5 route with complete measurements, the replay directory

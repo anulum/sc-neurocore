@@ -8,7 +8,7 @@
 
 # DCLS RTL Contract
 
-SC-NeuroCore now has a synthesizable scalar DCLS path for delay-coded
+SC-NeuroCore now has a synthesisable scalar DCLS path for delay-coded
 learnable-spike kernels.  The implementation targets the deterministic
 integer-delay contract needed by the MIF core lane before a full SHD checkpoint
 trace is replayed through FPGA timing.

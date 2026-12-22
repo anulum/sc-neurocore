@@ -171,7 +171,7 @@ state tolerance.
 
 ## Latest Benchmark Evidence
 
-Latest local benchmark artifact:
+Latest local benchmark artefact:
 
 - `benchmarks/results/bench_neuron_integrators_2026-05-09T1848.json`
 - `benchmarks/results/bench_neuron_integrators.json`
@@ -253,7 +253,7 @@ python -m maturin build --manifest-path engine/Cargo.toml --release
 cargo test -p sc_neurocore_engine rk4_neurons --quiet
 ```
 
-Benchmark command used to generate the artifact:
+Benchmark command used to generate the artefact:
 
 ```bash
 python benchmarks/bench_neuron_integrators.py --json benchmarks/results/bench_neuron_integrators_2026-05-09T1848.json
@@ -427,15 +427,15 @@ Before refreshing the published benchmark values:
 3. Confirm the Rust RK4 simulator binding is importable.
 4. Confirm Go, Julia, and Mojo wrapper availability.
 5. Run the focused parity tests for every maintained backend.
-6. Run the benchmark with a new timestamped JSON artifact.
-7. Keep any existing benchmark artifact; do not delete old evidence.
+6. Run the benchmark with a new timestamped JSON artefact.
+7. Keep any existing benchmark artefact; do not delete old evidence.
 8. Update the canonical `bench_neuron_integrators.json` only when the
-   timestamped artifact for the same run exists.
-9. Update this page with the artifact name, environment, parity result, and
+   timestamped artefact for the same run exists.
+9. Update this page with the artefact name, environment, parity result, and
    timing table.
 10. Rebuild the docs in strict mode.
 
-The append-only timestamped artifact is the evidence record. The canonical
+The append-only timestamped artefact is the evidence record. The canonical
 JSON file is a convenience pointer for the latest local run.
 
 ## Documentation Contract
@@ -451,7 +451,7 @@ This page is considered current only when these fields are present:
 | Integrator paths | `Integrator Paths` |
 | Input contract | `Input Contract` |
 | Backend contract | `Cross-Language RK4 Contract` |
-| Latest benchmark artifact | `Latest Benchmark Evidence` |
+| Latest benchmark artefact | `Latest Benchmark Evidence` |
 | Timing table | `Izhikevich RK4 timing` |
 | Parity table | `Izhikevich RK4 parity` |
 | Test mapping | `Test Coverage` |
@@ -516,12 +516,12 @@ backend trace harness.
 | `HodgkinHuxleyNeuron` | 4 | conductance dynamics and threshold crossing | yes |
 | `AdExNeuron` | 2 | exponential spike initiation plus adaptation | yes |
 
-The latest benchmark artifact contains all three models. This page reports the
+The latest benchmark artefact contains all three models. This page reports the
 Izhikevich rows only; the guide-level page reports the broader benchmark set.
 
 ## Evidence Freshness
 
-| Evidence type | Latest artifact or command | Date |
+| Evidence type | Latest artefact or command | Date |
 |---|---|---|
 | RK4 E2E benchmark | `bench_neuron_integrators_2026-05-09T1848.json` | 2026-05-09 |
 | Rust wheel build | `target/wheels/sc_neurocore-3.14.0-cp312-cp312-manylinux_2_34_x86_64.whl` | 2026-05-09 |
@@ -531,7 +531,7 @@ Izhikevich rows only; the guide-level page reports the broader benchmark set.
 | Docs strict build | `PYTHONPATH=src python -m mkdocs build --strict` | rerun after edits |
 
 Benchmark values must not be copied forward after code changes unless the
-benchmark has been rerun on the current tree and the new artifact is recorded.
+benchmark has been rerun on the current tree and the new artefact is recorded.
 
 ## Known Scope Boundary
 

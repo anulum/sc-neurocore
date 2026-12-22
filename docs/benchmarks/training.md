@@ -26,7 +26,7 @@ SC-NeuroCore's training stack provides:
 - **5 loss functions**: spike count, membrane, spike rate, L1, L2
 - **Trainable delays**: DelayLinear with differentiable interpolation
 
-All cells are `torch.nn.Module` instances with standard PyTorch optimizer
+All cells are `torch.nn.Module` instances with standard PyTorch optimiser
 support.
 
 ```mermaid
@@ -119,7 +119,7 @@ provides this pipeline.
 
 ## SC Weight Export Fidelity
 
-After training, `to_sc_weights()` normalizes weights to [0, 1] for
+After training, `to_sc_weights()` normalises weights to [0, 1] for
 bitstream deployment. The SC inference accuracy depends on bitstream
 length:
 

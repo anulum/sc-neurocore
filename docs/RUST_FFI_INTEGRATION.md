@@ -107,7 +107,7 @@ and finite-likelihood validation used by every other backend. Explicit Rust
 selection fails closed if neither export is present. RTS smoothing and EM
 learning do not cross this boundary.
 
-The source-bound artifact at
+The source-bound artefact at
 `benchmarks/results/bench_predictive_model.json` hashes `engine/src/lgssm.rs`,
 the registration source, the bridge wrapper, and the installed extension used
 for the measured run. It also records Rust/Python parity on the same controlled
@@ -156,10 +156,10 @@ second, non-dispatched implementation cannot be mistaken for runtime parity.
 validation, scalar ownership, Rayon layers, WGPU layers, Torch dynamics, mixed
 precision, and backend selection live in focused `learning_*` modules. Public
 classes retain the historical `sc_neurocore._native.learning_bridge` identity
-for imports and serialized objects.
+for imports and serialised objects.
 
-Set `SC_NEUROCORE_LIB_PATH` to select an exact library artifact. Python and the
-maintained Julia bridge both honor that path; Go links the same artifact by its
+Set `SC_NEUROCORE_LIB_PATH` to select an exact library artefact. Python and the
+maintained Julia bridge both honor that path; Go links the same artefact by its
 parent directory through `CGO_LDFLAGS` and `LD_LIBRARY_PATH`. The loader binds
 the required ABI atomically: a missing required symbol leaves the backend
 unavailable instead of publishing a partially typed library.

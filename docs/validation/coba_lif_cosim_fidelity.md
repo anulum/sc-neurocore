@@ -47,16 +47,16 @@ the generated Q24.24 RTL all emit events at zero-based indices
 
 ## Benchmark evidence
 
-The artifact
+The artefact
 `benchmarks/results/local_python_2026-06-18_coba_lif_rk4.json` records seven
 warmed repetitions of 200,000 complete macro steps with a non-default state and
 parameter set. It was pinned to one logical CPU, but that CPU was not exclusively
 isolated. All five public lanes emitted 3,077 events, and the measured median
-order was Julia, Rust, Mojo, Go, then Python. The JSON artifact retains the exact
+order was Julia, Rust, Mojo, Go, then Python. The JSON artefact retains the exact
 per-run samples and medians.
 
 Those values select Julia first for `backend="auto"` on this maintained local
-artifact. They are regression evidence only: the artifact explicitly declines
+artefact. They are regression evidence only: the artefact explicitly declines
 a production-speed or isolated-hardware claim.
 
 ## Focused reproduction commands
@@ -103,7 +103,7 @@ condition.
   `src/sc_neurocore/neurons/reference_trace_data/coba_lif_conductance_rk4_doi.json`
 - Formal: `hdl/formal/catalogue/sc_cobalifneuron.{sby,v}` and
   `hdl/formal/catalogue/sc_cobalifneuron_formal.v`
-- Benchmark and gate: `benchmarks/bench_model_coba_lif.py`, the JSON artifact,
+- Benchmark and gate: `benchmarks/bench_model_coba_lif.py`, the JSON artefact,
   and `benchmarks/benchmark_regression_gates.json`
 
 The formal job proves only its stated bounded reset-safety property. The

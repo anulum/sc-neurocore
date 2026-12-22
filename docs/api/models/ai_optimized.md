@@ -1,4 +1,4 @@
-# AI-Optimized Spiking Neuron Models
+# AI-Optimised Spiking Neuron Models
 
 **Module:** `sc_neurocore.neurons.models.ai_optimized`
 **Reference:** Original SC-NeuroCore designs (Šotek 2024–2026)
@@ -210,7 +210,7 @@ learn-to-learn.
 ### Why novel designs?
 
 Existing neuron models (HH, LIF, Izhikevich) are constrained by
-biological plausibility. The AI-optimized models relax this constraint
+biological plausibility. The AI-optimised models relax this constraint
 to explore what computations are possible with spiking dynamics:
 
 - **MultiTimescale:** Biological neurons have ≤3 timescales (membrane,
@@ -315,7 +315,7 @@ Potentiation Network) framework developed in the GOTM project:
 - **MetaPlastic:** Implements the SCPN adaptivity axiom (learning rate
   itself is a learnable parameter)
 
-These connections make the AI-optimized models the computational bridge
+These connections make the AI-optimised models the computational bridge
 between abstract SCPN theory and concrete spiking implementations.
 
 ---
@@ -324,7 +324,7 @@ between abstract SCPN theory and concrete spiking implementations.
 
 ### Design philosophy
 
-The AI-optimized models are SC-NeuroCore originals designed to push
+The AI-optimised models are SC-NeuroCore originals designed to push
 the boundaries of what spiking neurons can compute. Unlike biophysical
 models (derived from experimental data) or hardware models (constrained
 by chip architectures), these models are engineered from computational

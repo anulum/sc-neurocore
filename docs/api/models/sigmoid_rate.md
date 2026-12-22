@@ -108,7 +108,7 @@ formal equivalence, synthesis, timing closure, device execution, or PPA.
 
 ## Local benchmark evidence
 
-The committed artifact is
+The committed artefact is
 `benchmarks/results/local_python_2026-07-14_sigmoid_rate.json`. It measures five
 200,000-step batches per backend after warm-up on one pinned logical CPU.
 
@@ -121,7 +121,7 @@ The committed artifact is
 | Mojo | 73.048140 | 0 | `3.0753177782116836e-14` |
 
 These are same-host, non-exclusive local regression timings. The recorded load
-average was high, no runtime cpuset shield was claimed, and the artifact makes
+average was high, no runtime cpuset shield was claimed, and the artefact makes
 no production-speed, cross-host, hardware, or universal ranking claim.
 
 ## Pipeline boundary

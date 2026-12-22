@@ -118,7 +118,7 @@ Interpretation:
 | LIF (per-call, 100K) | 143.202 | 35.008 | 4.1x | 400x |
 | LIF (batch, 100K) | 143.202 | 1.404 | 102.0x | 400x |
 
-## Dense Forward Optimization Results (Reference)
+## Dense Forward Optimisation Results (Reference)
 
 | Operation | v2 (ms) | v3 (ms) | Speedup | Target |
 |-----------|---------|---------|---------|--------|
@@ -169,7 +169,7 @@ trees and both exact native libraries; it records no local filesystem paths.
 
 Every path converged to the same weight (Rust/Torch
 `0.7806524634361267`, Go `0.780652463`, Julia `0.78065246`). Parent and
-candidate produced the same 314-byte normalized canonical payload with SHA-256
+candidate produced the same 314-byte normalised canonical payload with SHA-256
 `020da9895ff4d7f1150fd7159c30e7c476afe9ff46c6d652bf0ad73fa6cf309d`.
 Rayon weight and opaque-state hashes were also identical.
 

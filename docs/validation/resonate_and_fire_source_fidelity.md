@@ -22,7 +22,7 @@ voltage-like, and writes
 \]
 
 The source fires at the voltage condition `y=1` and then resets `z=i`.
-SC-NeuroCore generalizes only the threshold magnitude, producing
+SC-NeuroCore generalises only the threshold magnitude, producing
 `old_y < threshold <= candidate_y` and post-spike
 `(x, y)=(0, threshold)`. Radius thresholding and origin reset are different
 models and are not maintained here.
@@ -42,7 +42,7 @@ sampling interval or a numerical solver.
 The event rule is intentionally phase-sensitive. A high current can leave the
 first post-reset candidate above threshold; because a new event requires an
 upward crossing from below, spike count can fall again at high drive. The
-descriptor therefore records both phasic and tonic behavior but does not call
+descriptor therefore records both phasic and tonic behaviour but does not call
 the output a monotone rate code.
 
 ## Independent reference evidence
@@ -136,9 +136,9 @@ surface.
 ## Boundaries
 
 - Only real piecewise-constant current is exposed by the scalar pipeline.
-- Sample boundaries, not continuous root localization, define event time.
+- Sample boundaries, not continuous root localisation, define event time.
 - The voltage-like coordinate `y`, not radius, is thresholded.
-- Source reset is generalized `z=i*threshold`, not the origin.
+- Source reset is generalised `z=i*threshold`, not the origin.
 - The high-drive response is not claimed monotone.
 - Q32.32 co-simulation reaches H1 only.
 - No synthesis, timing closure, formal equivalence, resource, or PPA result is

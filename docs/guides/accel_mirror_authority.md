@@ -93,8 +93,8 @@ transcript mirror:
 - Go adapter: `src/sc_neurocore/accel/go/autonomous_learning/learning_bridge.go`
 - Julia adapter: `src/sc_neurocore/accel/julia/_native/learning_bridge.jl`
 
-Python and Julia accept the exact artifact through
-`SC_NEUROCORE_LIB_PATH`; Go links and loads that artifact from its parent
+Python and Julia accept the exact artefact through
+`SC_NEUROCORE_LIB_PATH`; Go links and loads that artefact from its parent
 directory. Live parity tests exercise invalid-domain rejection and compare
 learned weights across the three language adapters. The source-bound benchmark
 also executes Torch, scalar Rust, batched Rust, and Rayon state paths.

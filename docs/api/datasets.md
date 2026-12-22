@@ -406,7 +406,7 @@ runtime startup is additional time; callers must bound the complete process
 lifetime and reap it. Python selects the explicitly declared installed Julia
 runtime and supplies the packaged script, `--startup-file=no`,
 `--check-bounds=yes`, `--depwarn=error`, `--threads=1`, and `--optimize=0`.
-Each read starts a fresh process, so the lower optimization level reduces
+Each read starts a fresh process, so the lower optimisation level reduces
 compilation time for individual recordings. Its 30-second
 communication deadline includes runtime startup; timeout and interruption kill
 and reap the child. No JuliaCall project or package installation is involved.
@@ -644,7 +644,7 @@ python benchmarks/bench_dvs_recordings.py /operator/recording.npy --corpus-kind 
 The timed region includes file I/O, output allocation, process startup and
 transport. Every Julia call starts a new runtime and includes compilation;
 warmup warms host caches. Output retains individual samples, affinity, load,
-source and native artifact SHA-256 values, recording digest and declared
+source and native artefact SHA-256 values, recording digest and declared
 provenance. Exact output comparison occurs outside each timed region. These
 numbers measure reader calls and establish neither training speed nor physical
 target latency or energy. A generated-format fixture must use that provenance

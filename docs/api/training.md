@@ -11,7 +11,7 @@ from sc_neurocore.training import LIFCell, SpikingNet, train_epoch, evaluate
 ```
 
 All modules are `torch.nn.Module` subclasses. Train with standard PyTorch
-optimizers and loss functions, then export weights to stochastic computing
+optimisers and loss functions, then export weights to stochastic computing
 bitstreams via `to_sc_weights()`.
 
 ## Equilibrium Propagation
@@ -425,7 +425,7 @@ spike, a_next, v_next = cell(current, a, v)
 
 ### RecurrentLIFCell
 
-LIF with trainable recurrent weights. An orthogonal-initialized
+LIF with trainable recurrent weights. An orthogonal-initialised
 `nn.Linear` feeds previous spikes back as additional input. The inner cell
 `lif` is a module of its own: forward hooks, and with them `SpikeMonitor`, see
 its spikes.
@@ -879,7 +879,7 @@ On 2026-12-22 the import error did not occur with coverage.py 7.18.0 and PyTorch
 ## DelayLinear
 
 Trainable per-synapse delays for temporal coding. Each synapse has a weight
-AND a continuous-valued delay, both optimized by backpropagation.
+AND a continuous-valued delay, both optimised by backpropagation.
 
 ```python
 from sc_neurocore.training import DelayLinear

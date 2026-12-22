@@ -597,7 +597,7 @@ See `tests/test_model_zoo*.py`.
 
 5. **Cross-orientation inhibition distance-dependent.** Measured weights
    confirm w = −1/(1+d) formula: closer orientations receive stronger
-   suppression, matching the normalization model.
+   suppression, matching the normalisation model.
 
 6. **Recurrent tau differentiation in SHD.** The recurrent layer uses
    τ_mem=20ms vs input τ_mem=10ms, verified by comparing neuron

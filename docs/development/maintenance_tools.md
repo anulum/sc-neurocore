@@ -124,7 +124,7 @@ python tools/audit_model_docs.py \
 
 Use `--check` only when the repository is expected to have every source model
 at `PASS`. During debt burn-down, the generated JSON and Markdown manifests are
-the authoritative queue for batching missing tests, benchmark artifacts, and
+the authoritative queue for batching missing tests, benchmark artefacts, and
 append-only documentation evidence.
 
 Create a focused review batch without rewriting any model pages:
@@ -138,7 +138,7 @@ python tools/audit_model_docs.py \
   --batch-limit 25
 ```
 
-Use `--batch-status NEEDS_BENCHMARK` for benchmark-artifact work and
+Use `--batch-status NEEDS_BENCHMARK` for benchmark-artefact work and
 `--batch-status NEEDS_DOC_EVIDENCE` for append-only page evidence work. Treat
 these batch files as work queues derived from the full manifest, not as
 replacement status records.
@@ -264,8 +264,8 @@ compiler produces Cargo JSON diagnostics with `--force-warn missing_docs`;
 warning color, lint attributes and cap-lints cannot turn missing docs into zero.
 A source/config digest is passed in the compiler invocation so another source
 image cannot share an identical measurement argument set. A separate invocation
-identifier forces the selected library to compile again, and its Cargo artifact
-must confirm that the compiler ran. A cached artifact cannot supply this proof.
+identifier forces the selected library to compile again, and its Cargo artefact
+must confirm that the compiler ran. A cached artefact cannot supply this proof.
 Unrecognized compiler stdout stops measurement on every invocation, including
 output from procedural macros; it cannot become an accepted zero through caching.
 
@@ -372,7 +372,7 @@ to the individual v2 record (`--individual`) is a separate decision.
 ### SHD Vertex corrected-selection summary
 
 `tools/summarise_shd_vertex_runs.py` aggregates downloaded SHD Vertex run
-artifacts after the deployable checkpoint-selection fix. It scores checkpoint
+artefacts after the deployable checkpoint-selection fix. It scores checkpoint
 selection under rounded-delay deployable conditions and keeps native-validation
 epochs visible, so regressions caused by native-sigma selection remain obvious.
 

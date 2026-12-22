@@ -114,7 +114,7 @@ if any backend is missing.
 
 ## Local Benchmark Evidence
 
-Artifact:
+Artefact:
 `benchmarks/results/local_python_2026-06-18_srm0_exact_flow.json`
 
 Evidence class: `local_regression_non_isolated`
@@ -141,7 +141,7 @@ Configuration: `steps=200000`, `repeats=5`, `current=2.0`.
 
 The committed benchmark gate checks:
 
-- artifact SPDX marker,
+- artefact SPDX marker,
 - benchmark name,
 - `evidence_class = local_regression_non_isolated`,
 - `production_speed_claim = false`,

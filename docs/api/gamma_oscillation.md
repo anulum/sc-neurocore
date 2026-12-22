@@ -185,7 +185,7 @@ the rationale for the type ignore is undocumented; mirrors `cli.py:298`).
 | Robustness | gamma over 30–80 Hz physiological window | gamma robust over wide drive range | gamma exists in a narrow drive window only (§5.2) | fragile |
 | RNG | per-simulation seeding | per-simulation seeding | per-instance `np.random.default_rng(seed)` (§6) | aligned (since task #22) |
 
-**Net:** The v3.14.0 implementation was a mean-field-rate model. **This has been fixed.** The new implementation is a full conductance-based model that explicitly integrates `tau_gaba` and properly reproduces the Börgers–Kopell synchronization mechanics. The restoration tracked as task #11 is completely successfully deployed across 5 native language backends.
+**Net:** The v3.14.0 implementation was a mean-field-rate model. **This has been fixed.** The new implementation is a full conductance-based model that explicitly integrates `tau_gaba` and properly reproduces the Börgers–Kopell synchronisation mechanics. The restoration tracked as task #11 is completely successfully deployed across 5 native language backends.
 
 ---
 

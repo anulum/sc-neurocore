@@ -50,7 +50,7 @@ The E-I and model simulator getter annotations match the native bridge callable
 contract in both dependency profiles. Focused HTTP tests exercise model and
 network requests; a separate isolated interpreter without the engine SDK verifies
 health, real NumPy E-I simulation and adaptive-threshold model simulation.
-The annotation change preserves simulation bodies and numerical behavior.
+The annotation change preserves simulation bodies and numerical behaviour.
 
 ## Studio input identity
 
@@ -88,7 +88,7 @@ Engine interface capture and comparison have dedicated tests under
 `tests/test_tools/test_engine_abi_contracts.py`. These exercise the real CLI,
 live global pickle identities, editable-installation refusal and damaged
 inventory rejection. [Engine bridge contracts](docs/guides/engine_bridge_contracts.md)
-describe the evidence scope and the additional per-binding behavioral proof.
+describe the evidence scope and the additional per-binding behavioural proof.
 
 `tests/test_mckean_source_engine_binding.py` exercises the canonical installed
 McKean class and complete native batch: numerical traces, array dtype/layout,

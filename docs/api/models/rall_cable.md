@@ -93,7 +93,7 @@ if any maintained backend is unavailable.
 
 ## Local Benchmark Evidence
 
-Artifact:
+Artefact:
 `benchmarks/results/local_python_2026-06-18_rall_cable_implicit.json`
 
 Evidence class: `local_regression_non_isolated`
@@ -121,7 +121,7 @@ Configuration: `steps=200000`, `repeats=5`, `current=500.0`, `n_comp=5`.
 All measured backends finish at the same soma and distal voltages:
 `soma=-62.607655502392916`, `distal=301.0287081339704`.
 
-The committed benchmark gate checks the artifact contract, finite timing
+The committed benchmark gate checks the artefact contract, finite timing
 metrics, exact spike-count parity, and source hashes for the Python model,
 Rust engine example, Rust engine source, Go, Julia, Mojo, Rust safety, and
 benchmark harness.

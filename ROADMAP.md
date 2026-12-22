@@ -105,7 +105,7 @@ Python golden model → Icarus Verilog → bit-exact checker.
 Qiskit Aer + PennyLane backends validated, when the floor was Python 3.10.
 IBM Heron r2 noise model (depolarizing, amplitude/phase damping,
 asymmetric readout). Parameter-shift gradient rule for variational
-circuits. Hybrid quantum-classical VQE pipeline with scipy optimizer.
+circuits. Hybrid quantum-classical VQE pipeline with scipy optimiser.
 QEC shield noise integration with surface code thresholds.
 
 ### ~~Holonomic adapter ecosystem~~ ✓
@@ -151,14 +151,14 @@ release-time evidence that must be regenerated before public reuse.
 
 New in this release:
 
-- **ArcaneNeuron + 8 AI-optimized models**: self-referential cognition, attention-gated, predictive coding, phase-binding, meta-plastic, and more
+- **ArcaneNeuron + 8 AI-optimised models**: self-referential cognition, attention-gated, predictive coding, phase-binding, meta-plastic, and more
 - **Identity substrate**: persistent spiking network with checkpointing, trace encoding, L16 Director control
 - **Network simulation engine**: Population-Projection-Network with
   3 backends (Python, Rust NetworkRunner, MPI)
 - **Rust NetworkRunner**: 111-model fused loop (was 80), Rayon parallel, 100K+ neurons
 - **MPI distributed simulation**: billion-neuron scale via mpi4py
 - **Model zoo**: 10 configurations + 3 pre-trained weight sets (MNIST, SHD, DVS)
-- **12 visualization plots**, **13 advanced plasticity rules**, **6 topology generators**
+- **12 visualisation plots**, **13 advanced plasticity rules**, **6 topology generators**
 - **125 analysis functions** across 23 modules
 - **conda-forge recipe draft** prepared for staged-recipes submission; not yet
   published on conda-forge
@@ -167,9 +167,9 @@ New in this release:
 
 - **NIR bridge**: 18/18 primitives (was 11), full roundtrip verified
 - **Cross-framework interop**: verified with Norse, snnTorch, SpikingJelly, Sinabs, Rockpool
-- **Equation-to-Verilog compiler**: any `EquationNeuron` ODE string → synthesizable Q8.8 RTL
+- **Equation-to-Verilog compiler**: any `EquationNeuron` ODE string → synthesisable Q8.8 RTL
 - **Surrogate gradient MNIST**: 99.49% in the committed 2026-03-26 run (ConvSpikingNet with learnable beta/threshold; `benchmarks/results/mnist_conv_accuracy_reproducibility.json`)
-- **Import time optimization**: 200s → 10s via lazy-load neuron models + deferred scipy
+- **Import time optimisation**: 200s → 10s via lazy-load neuron models + deferred scipy
 - **SC arithmetic**: CORDIV division, adaptive bitstream length, Sobol/Halton decorrelation
 - **Learning rules**: BCM, voltage STDP, TBPTT, EWC (real implementation), learnable beta/threshold
 - **Biological circuits**: tripartite synapse, Rall dendrite, cortical microcircuit, astrocyte adapter
@@ -277,7 +277,7 @@ dependabot PRs merged.
 
 - Configured Python TorchRuleLayer natively parsing exact keyword parameter boundaries (tau_plus, tau_minus, tau_e) uniformly across framework targets.
 - Enforced complete WGSL global seed matching via `set_wgpu_layer_seed` native ABI to fully guarantee cross-platform execution predictability.
-- Finalized explicit state serialization boundaries integrating `get_state_dict()` proxies over Torch, Rust, and Wgpu backends to support familiar PyTorch-style checkpoint loading protocols.
+- Finalised explicit state serialisation boundaries integrating `get_state_dict()` proxies over Torch, Rust, and Wgpu backends to support familiar PyTorch-style checkpoint loading protocols.
 
 ### ~~HIL Debugger Telemetry Server~~ ✓
 
@@ -555,7 +555,7 @@ The following items are accepted as roadmap candidates. They require scoped
 design docs, milestone split, and evidence gates before claims move into the
 public feature set.
 
-### Auto-adaptive precision optimizer
+### Auto-adaptive precision optimiser
 
 Per-synapse bit-length selection driven by sensitivity analysis and formal
 error bounds. This extends the existing adaptive precision, stochastic
@@ -572,7 +572,7 @@ passes a deterministic evidence surface.
 
 Closed-loop BCI path from Neuropixels/Neuralink-scale telemetry into live SC
 network adaptation. Build from the HIL debugger, AER routing, bioware signal
-handling, and digital-twin synchronization primitives, with sub-10 ms latency
+handling, and digital-twin synchronisation primitives, with sub-10 ms latency
 as the design target.
 
 ### MLIR/CIRCT native backend

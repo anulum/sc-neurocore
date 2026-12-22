@@ -46,7 +46,7 @@ $$
 
 The public state exposes the post-cut values immediately and holds them during
 the configured refractory input-suppression interval. This sampled-state choice
-is an explicit implementation specialization; sub-step spike interpolation is
+is an explicit implementation specialisation; sub-step spike interpolation is
 not claimed.
 
 ## Parameters and defaults

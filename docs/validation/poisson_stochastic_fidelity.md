@@ -43,7 +43,7 @@ period.
 | Go | service and reproducible C-shared ABI | events, count, and final RNG exact |
 | Mojo | shared-library C ABI | events, count, and final RNG exact |
 | Generated RTL | registered and folded 48-bit Q24.24 seeded datapaths | complete-period vector, count, threshold, probability, and final RNG exact |
-| Independent statistical artifact | exhaustive polynomial/comparator re-derivation plus five seeds | hashes, counts, final RNG, rate, and ISI statistics pass |
+| Independent statistical artefact | exhaustive polynomial/comparator re-derivation plus five seeds | hashes, counts, final RNG, rate, and ISI statistics pass |
 | Catalogue descriptor | source, backend, reproducibility, validation, and silicon evidence | S5/H1 terminal descriptor under the declared policy |
 | SymbiYosys | depth-4 Z3 bounded reset/spike safety property | `PASS` |
 
@@ -55,7 +55,7 @@ the returned seed.
 
 ## Independent statistical reference
 
-The artifact
+The artefact
 `src/sc_neurocore/neurons/reference_trace_data/poisson_lfsr16_statistical_v1.json`
 does not import the production RNG helper. Its test independently evaluates the
 polynomial, eight-step advance, threshold, event predicate, event digest, and
@@ -75,7 +75,7 @@ non-zero states:
 - event-byte SHA-256
   `6f118617f2ecb7a54c5a7ca68ee38a80a68dd15494e361c77aa228397614bfa8`.
 
-The same artifact pins 4,096-bin hashes, counts, and final states for seeds
+The same artefact pins 4,096-bin hashes, counts, and final states for seeds
 `1`, `42`, `0xACE1`, `0xBEEF`, and `0xFFFF`. The permitted
 continuous-to-discrete probability error is below one LFSR state; mean and CV
 tolerances are 0.001 and 0.01.
@@ -124,7 +124,7 @@ The committed run used one logical CPU with no exclusive-isolation claim:
 
 All arrays have SHA-256
 `edf44e21373abf717fefaa6de1b527400c1cb1a4cbbab62d6aec86b5b7f642be`.
-The artifact records every sample, source hash, runtime version, affinity,
+The artefact records every sample, source hash, runtime version, affinity,
 governor, and load average. These timings are local regression evidence, not a
 production speed claim. The stable auto policy remains Rust, Mojo, Go, Julia,
 then Python.

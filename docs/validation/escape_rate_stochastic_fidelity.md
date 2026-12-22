@@ -37,7 +37,7 @@ coprime with 65,535, so the decimated stream retains the full non-zero period.
 | Go | service and reproducible C-shared ABI | events, voltage, and RNG exact |
 | Mojo | shared-library C ABI | events/RNG exact; voltage within `2e-14` |
 | Generated RTL | registered and folded 48-bit Q24.24 seeded datapaths | full-period event vector and state exact at enrolled point |
-| Independent statistical artifact | exhaustive polynomial/comparator re-derivation plus five seeds | hashes, counts, final RNG, rate, and ISI statistics pass |
+| Independent statistical artefact | exhaustive polynomial/comparator re-derivation plus five seeds | hashes, counts, final RNG, rate, and ISI statistics pass |
 | Catalogue descriptor | DOI, complete state/parameter/backend/reproducibility/silicon evidence | S5/H1 terminal descriptor; perfect under declared policy |
 | SymbiYosys | depth-4 Z3 bounded safety property | `PASS` |
 
@@ -50,7 +50,7 @@ Rust, Julia, and Go reproduce Python's voltage trace exactly; Mojo stays within
 
 ## Independent statistical reference
 
-The artifact
+The artefact
 `src/sc_neurocore/neurons/reference_trace_data/escape_rate_lfsr16_statistical_v1.json`
 does not import the production RNG helper. Its test independently evaluates the
 documented polynomial, eight-step advance, threshold quantisation, and event
@@ -68,7 +68,7 @@ At constant `V=-50`, `rho_0=0.25`, and `dt=1`, the continuous probability is
 - the event-byte SHA-256 is
   `6f118617f2ecb7a54c5a7ca68ee38a80a68dd15494e361c77aa228397614bfa8`.
 
-The same artifact pins 4,096-step event hashes, counts, and final states for
+The same artefact pins 4,096-step event hashes, counts, and final states for
 seeds `1`, `42`, `0xACE1`, `0xBEEF`, and `0xFFFF`. A second full-period native
 test selects `rho*dt=-log(0.75)`, where every compiled lane emits exactly
 16,383 events and the observed interval mean/CV match the geometric targets 4
@@ -107,10 +107,10 @@ exclusive CPU isolation or production throughput.
 All five lanes emit 1,523 events and finish at RNG state 46,746. Rust, Julia,
 and Go are bit-exact to Python; Mojo's maximum voltage error is
 `1.4210854715202004e-14`. The measured median order is Julia, Rust, Mojo, Go,
-then Python. The artifact retains each timing sample, host/load/affinity
+then Python. The artefact retains each timing sample, host/load/affinity
 context, runtime versions, source hashes, and an executed Rust-safety result.
 
-The repository-wide benchmark-evidence report contains hash-stale artifacts
+The repository-wide benchmark-evidence report contains hash-stale artefacts
 from unrelated older models. EscapeRate is closed only when
 `escape-rate-seeded-lfsr16-five-backend-local-regression` appears in
 `evaluated_gates` and has no corresponding failure; the scoped 2026-07-14
@@ -166,11 +166,11 @@ an instruction to substitute a local full-suite or preflight run.
 - Paired schemas: `src/sc_neurocore/neurons/model_schemas/escape_rate.{toml,json}`
 - Verilog compiler: `src/sc_neurocore/compiler/verilog_compiler.py`
 - Co-simulation: `tests/test_cosim_escape_rate.py`
-- Statistical reference: `tests/test_reference_escape_rate.py` and the JSON artifact
+- Statistical reference: `tests/test_reference_escape_rate.py` and the JSON artefact
 - Descriptor: `src/sc_neurocore/neurons/model_descriptors/EscapeRateNeuron.toml`
 - Formal: `hdl/formal/catalogue/sc_escaperateneuron.{sby,v}` and
   `hdl/formal/catalogue/sc_escaperateneuron_formal.v`
-- Benchmark: `benchmarks/bench_model_escape_rate.py`, its JSON artifact, and
+- Benchmark: `benchmarks/bench_model_escape_rate.py`, its JSON artefact, and
   `benchmarks/benchmark_regression_gates.json`
 
 The closure proves the declared seeded discrete implementation and enrolled
