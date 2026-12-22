@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5794
+expected_file_count = 5795
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -99,6 +99,10 @@ rationale = "Document precision coercion and the integer codes used by adaptive 
 [[file]]
 path = "tests/test_security_commitment.py"
 rationale = "An array commitment is opened by the same array only: same type, same shape, same nonce."
+
+[[file]]
+path = "tests/test_security_commitment_properties.py"
+rationale = "What holds for the commitment to every array: only the same type, shape, bytes and nonce open it."
 
 [[file]]
 path = "tests/test_shipped_module_import_path_changes.py"

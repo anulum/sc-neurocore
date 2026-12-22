@@ -12,6 +12,9 @@ The bytes of an array do not say what it holds: the same sixteen bytes are sixte
 one type and eight of another. A digest of the bytes alone can therefore be opened as an array with
 other values. The digest made here covers the element type and the shape as well. Every part but the
 last is preceded by its length, so no byte can move from the nonce into the array.
+
+Two arrays have the same commitment exactly when their type, shape, bytes and nonce are the same. That
+is more than being equal: 0.0 and -0.0, or the same numbers in another byte order, are other bytes.
 """
 
 from __future__ import annotations
