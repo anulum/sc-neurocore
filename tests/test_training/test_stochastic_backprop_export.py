@@ -340,7 +340,9 @@ def test_the_handoff_directory_holds_the_whole_circuit(
     assert audit_scnir_hdl_handoff(directory).as_dict() == report.as_dict()
     for path in directory.glob("*.v"):
         text = path.read_text(encoding="utf-8")
+        # REUSE-IgnoreStart
         assert text.startswith("// SPDX-License-Identifier: AGPL-3.0-or-later\n")
+        # REUSE-IgnoreEnd
         assert re.search(rf"^module {path.stem} \($", text, re.MULTILINE)
 
     parity = json.loads(

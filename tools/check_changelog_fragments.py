@@ -38,7 +38,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 UNRELEASED = "## [Unreleased]"
+# REUSE-IgnoreStart
 _HEADER = "<!--\nSPDX-License-Identifier: "
+# REUSE-IgnoreEnd
 _SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
 _RELEASE = re.compile(r"## \[(?P<version>[^\]]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}")
 

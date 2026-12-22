@@ -40,7 +40,9 @@ name = "Added"
 directory = "fixed"
 name = "Fixed"
 """
+# REUSE-IgnoreStart
 HEADER = "<!--\nSPDX-License-Identifier: AGPL-3.0-or-later\nSC-NeuroCore — fragment\n-->\n\n"
+# REUSE-IgnoreEnd
 CHANGELOG = f"# Changelog\n\n## [Unreleased]\n\nFragments.\n\n{MARKER}\n\n## [1.0.0] - 2026-01-02\n"
 
 
