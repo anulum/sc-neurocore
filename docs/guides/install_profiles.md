@@ -211,6 +211,30 @@ The package version is stated once, as `VERSION` in `_version.py`; the
 package root `src/sc_neurocore/__init__.py` re-exports it as `__version__`
 and is refused if it states a version of its own.
 
+## Supported versions
+
+The package supports CPython 3.14 and 3.15. The lower bounds of the base
+dependencies are the oldest versions that work there:
+
+| Dependency | Lower bound | Reason |
+|---|---|---|
+| `numpy` | 2.3.2 | The first release with wheels for CPython 3.14 |
+| `scipy` | 1.16.1 | The first release with wheels for CPython 3.14 |
+| `defusedxml` | 0.7.1 | The latest release |
+| `tomli-w` | 1.0 | The first stable release |
+| `typing-extensions` | 4.0 | The first release of the 4.x series; 5 is not admitted |
+
+The `minimum-dependencies` job of `ci.yml` installs exactly these versions from
+`requirements/ci-minimum.txt` and runs the numerical tests of the base package on
+them.
+
+[SPEC 0](https://scientific-python.org/specs/spec-0000/) of the Scientific Python
+project recommends that a package supports each Python version for three years and
+each release of the core packages for two years. We follow it for the core
+packages: every NumPy and SciPy release of the last two years that has wheels for
+CPython 3.14 is admitted. We depart from it for Python, because we support only
+the two newest versions. Python 3.12 and 3.13 need SC-NeuroCore 4.3.0 or older.
+
 ## Python 3.15
 
 The base package and most extras install on Python 3.15 from wheels. Two packages

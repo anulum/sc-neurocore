@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 30,
-    "outdated": 145,
+    "current": 29,
+    "outdated": 146,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2457,6 +2457,7 @@
   "uncited_bound_records": [
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2631,6 +2632,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml",
         "requirements/hub.txt"
       ],
@@ -2639,6 +2641,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2646,6 +2649,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2653,6 +2657,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2660,6 +2665,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "requirements/hub.txt"
       ],
       "currency": "outdated",
@@ -2767,6 +2773,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml",
         "requirements/hub.txt"
       ],
@@ -2775,6 +2782,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -2782,13 +2790,17 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "requirements/hub.txt"
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "bridge/pyproject.toml"
+      ],
+      "currency": "outdated",
       "name": "isi_codec_windows.json"
     },
     {
@@ -3841,6 +3853,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "requirements/hub.txt"
       ],
       "currency": "outdated",
@@ -3848,6 +3861,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "requirements/hub.txt"
       ],
       "currency": "outdated",
@@ -3855,6 +3869,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml"
       ],
       "currency": "outdated",
@@ -3862,6 +3877,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "pyproject.toml",
         "requirements/hub.txt"
       ],
@@ -3881,6 +3897,7 @@
     },
     {
       "changed": [
+        "bridge/pyproject.toml",
         "requirements/hub.txt"
       ],
       "currency": "outdated",

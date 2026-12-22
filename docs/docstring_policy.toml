@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5782
+expected_file_count = 5783
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -71,6 +71,10 @@ rationale = "Document precision coercion and the integer codes used by adaptive 
 [[file]]
 path = "tests/test_shipped_module_import_path_changes.py"
 rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, with a self-checked AST scanner and one listed legacy module that only shrinks."
+
+[[file]]
+path = "tests/test_tools/test_minimum_dependencies.py"
+rationale = "Hold pyproject.toml, the lock of the oldest versions, its CI job and the guide to each other."
 
 [[file]]
 path = "tests/test_tools/test_validate_configs.py"

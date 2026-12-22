@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — the oldest base dependencies pyproject.toml accepts, and what runs the tests on them
+pytest==9.2.0
+pytest-xdist==3.8.0
+hypothesis==6.170.15
+filelock==4.3.0

@@ -57,8 +57,8 @@ def test_install_profile_audit_reports_trimmed_base_boundary() -> None:
     # judgement that it belongs in the wheel. ``tomli-w`` does: the shipped
     # ``UniversalNeuron.to_toml`` imports it.
     assert report["base_dependencies"] == [
-        "numpy>=1.24",
-        "scipy>=1.10",
+        "numpy>=2.3.2",
+        "scipy>=1.16.1",
         "defusedxml>=0.7.1",
         "tomli-w>=1.0",
         "typing-extensions>=4.0,<5",
@@ -103,16 +103,16 @@ def test_install_profile_audit_reports_trimmed_base_boundary() -> None:
         "missing_static_primitives": [],
         "conda_run_dependencies_expected": [
             "python >=3.14",
-            "numpy >=1.24",
-            "scipy >=1.10",
+            "numpy >=2.3.2",
+            "scipy >=1.16.1",
             "defusedxml >=0.7.1",
             "tomli-w >=1.0",
             "typing-extensions >=4.0,<5",
         ],
         "conda_run_dependencies_recorded": [
             "python >=3.14",
-            "numpy >=1.24",
-            "scipy >=1.10",
+            "numpy >=2.3.2",
+            "scipy >=1.16.1",
             "defusedxml >=0.7.1",
             "tomli-w >=1.0",
             "typing-extensions >=4.0,<5",
@@ -140,8 +140,8 @@ def test_conda_recipe_tracks_base_install_contract() -> None:
     assert recipe["version"] == _project_version(tool)
     assert recipe["run_dependencies"] == [
         "python >=3.14",
-        "numpy >=1.24",
-        "scipy >=1.10",
+        "numpy >=2.3.2",
+        "scipy >=1.16.1",
         "defusedxml >=0.7.1",
         "tomli-w >=1.0",
         "typing-extensions >=4.0,<5",

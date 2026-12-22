@@ -1,8 +1,8 @@
 {
   "SPDX-License-Identifier": "AGPL-3.0-or-later",
   "base_dependencies": [
-    "numpy>=1.24",
-    "scipy>=1.10",
+    "numpy>=2.3.2",
+    "scipy>=1.16.1",
     "defusedxml>=0.7.1",
     "tomli-w>=1.0",
     "typing-extensions>=4.0,<5"
@@ -18,8 +18,8 @@
     "conda_recipe_aligned": true,
     "conda_run_dependencies_expected": [
       "python >=3.14",
-      "numpy >=1.24",
-      "scipy >=1.10",
+      "numpy >=2.3.2",
+      "scipy >=1.16.1",
       "defusedxml >=0.7.1",
       "tomli-w >=1.0",
       "typing-extensions >=4.0,<5"
@@ -27,8 +27,8 @@
     "conda_run_dependencies_missing": [],
     "conda_run_dependencies_recorded": [
       "python >=3.14",
-      "numpy >=1.24",
-      "scipy >=1.10",
+      "numpy >=2.3.2",
+      "scipy >=1.16.1",
       "defusedxml >=0.7.1",
       "tomli-w >=1.0",
       "typing-extensions >=4.0,<5"

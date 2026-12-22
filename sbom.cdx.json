@@ -16,7 +16,7 @@
     },
     {
       "bom-ref": "requirements-L1",
-      "description": "requirements line 1: numpy>=1.24",
+      "description": "requirements line 1: numpy>=2.3.2",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -30,7 +30,7 @@
     },
     {
       "bom-ref": "requirements-L2",
-      "description": "requirements line 2: scipy>=1.10",
+      "description": "requirements line 2: scipy>=1.16.1",
       "externalReferences": [
         {
           "comment": "implicit dist url",
@@ -194,7 +194,7 @@
           ],
           "name": "cyclonedx-py",
           "type": "application",
-          "version": "7.6.0"
+          "version": "8.0.1"
         },
         {
           "description": "Python library for CycloneDX",

@@ -350,6 +350,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   Their tests no longer exchange functions of Python: the launcher runs as a real process, the operating system suspends
   it or its backend, and another process damages the readiness record or answers on the reserved address.
 
+- The package requires NumPy 2.3.2 and SciPy 1.16.1, the first releases with wheels for CPython 3.14. The former bounds,
+  NumPy 1.24 and SciPy 1.10, admitted releases that have no wheel for a supported Python. CI now runs the numerical
+  tests of the base package on exactly the oldest versions it admits.
+
 - The coverage gate measures the SONATA importer and 20 more modules of the NIR bridge. They were left out because they
   need `h5py` and `nir`, which CI has installed for some time. Ten modules of the bridge remain outside, each by name.
 

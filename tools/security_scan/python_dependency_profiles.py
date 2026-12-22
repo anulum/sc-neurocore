@@ -25,6 +25,7 @@ REQUIRED_PROFILES = tuple(
         "build",
         "ci-annealing",
         "ci-dev",
+        "ci-minimum",
         "ci-mpi",
         "ci-optics",
         "ci-quantum",
