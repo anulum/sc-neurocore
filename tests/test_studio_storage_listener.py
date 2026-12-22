@@ -14,7 +14,9 @@ from pathlib import Path
 import shutil
 import socket
 import stat
+import sys
 import tempfile
+import threading
 
 import pytest
 
@@ -125,22 +127,53 @@ def test_untrusted_same_uid_peer_is_rejected_before_record_lookup(tmp_path: Path
         ledger.close()
 
 
-def test_unsafe_endpoint_parent_refuses_without_creating_socket(tmp_path: Path) -> None:
+def test_a_stop_while_a_client_is_accepted_serves_nothing(tmp_path: Path) -> None:
+    """Another thread stops the service between an accepted connection and its first check."""
+    config, ledger, gateway = _boundary(tmp_path, timeout=10.0)
+    listener = StorageRecordListener(config, ledger=ledger, gateway=gateway)
+    before = ledger.path.read_bytes()
+    accepting = threading.Event()
+
+    def stop_the_service(event: str, _arguments: tuple[object, ...]) -> None:
+        """Stop the service once, when the accepted connection becomes a socket."""
+        if event == "socket.__new__" and accepting.is_set():
+            accepting.clear()
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pool.submit(listener.stop).result(timeout=10)
+
+    sys.addaudithook(stop_the_service)
+    try:
+        listener.start()
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(str(config.socket_path))
+            client.settimeout(10)
+            accepting.set()
+            with pytest.raises(RuntimeError, match="storage listener is not started"):
+                listener.serve_once()
+            assert client.recv(1) == b""
+        assert not accepting.is_set()
+        assert not config.socket_path.exists()
+        assert ledger.path.read_bytes() == before
+    finally:
+        accepting.clear()
+        listener.stop()
+        ledger.close()
+
+
+@pytest.mark.parametrize("mode", [0o755, 0o700], ids=["open-to-others", "closed-to-the-group"])
+def test_unsafe_endpoint_parent_refuses_without_creating_socket(tmp_path: Path, mode: int) -> None:
     """The listener adds the directory restrictions needed for a distinct UID API."""
-    for mode in (0o755, 0o700):
-        case = tmp_path / f"mode-{mode:o}"
-        case.mkdir()
-        config, ledger, gateway = _boundary(case)
-        config.socket_path.parent.chmod(mode)
-        listener = StorageRecordListener(config, ledger=ledger, gateway=gateway)
-        try:
-            with pytest.raises(PermissionError, match="group traversal"):
-                listener.start()
-            assert stat.S_IMODE(config.socket_path.parent.stat().st_mode) == mode
-            assert not config.socket_path.exists()
-        finally:
-            listener.stop()
-            ledger.close()
+    config, ledger, gateway = _boundary(tmp_path)
+    config.socket_path.parent.chmod(mode)
+    listener = StorageRecordListener(config, ledger=ledger, gateway=gateway)
+    try:
+        with pytest.raises(PermissionError, match="group traversal"):
+            listener.start()
+        assert stat.S_IMODE(config.socket_path.parent.stat().st_mode) == mode
+        assert not config.socket_path.exists()
+    finally:
+        listener.stop()
+        ledger.close()
 
 
 def test_replaced_socket_is_not_unlinked_on_stop(tmp_path: Path) -> None:

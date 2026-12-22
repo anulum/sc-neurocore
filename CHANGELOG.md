@@ -339,6 +339,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the four modules of the storage service that listen, dispatch, hold the service's folders
+  and deliver commands to a live worker. The hosted job with two operating-system accounts now proves that the service
+  holds no folder below one that the API's account owns, and that the API writes no command into another account's folder.
+
 - The coverage union counts the statements of the native Studio window, its web view and the application's entry. The
   hosted leg that opens real Qt windows hands them over, and the union fails without them.
 

@@ -1144,9 +1144,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/bundle.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/install.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation_registration.py",
-  "*/src/sc_neurocore/studio/platform/storage_di*.py",
-  "*/src/sc_neurocore/studio/platform/storage_li*.py",
-  "*/src/sc_neurocore/studio/platform/storage_names*.py"
+  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation_registration.py"
  ]
 }

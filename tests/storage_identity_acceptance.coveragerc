@@ -6,8 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Storage boundary two-identity acceptance coverage
 
-# Measures the storage client and listener as the hosted two-identity job runs
-# them, children included. The exact floor is set from the first green hosted
+# Measures the modules of the boundary as the hosted two-identity job runs them,
+# children included. The exact floor is set from the first green hosted
 # measurement; until then the job reports the missing lines and arcs.
 [run]
 branch = True
@@ -17,6 +17,8 @@ include =
     */src/sc_neurocore/studio/platform/identity_io.py
     */src/sc_neurocore/studio/platform/storage_connection.py
     */src/sc_neurocore/studio/platform/storage_listener.py
+    */src/sc_neurocore/studio/platform/storage_live_spool.py
+    */src/sc_neurocore/studio/platform/storage_namespace.py
     */src/sc_neurocore/studio/platform/storage_record_client.py
     */src/sc_neurocore/studio/platform/storage_worker_launcher.py
 

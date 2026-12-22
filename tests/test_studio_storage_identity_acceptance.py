@@ -18,7 +18,9 @@ refusals of a namespace that the storage identity does not control are made
 from real ownership and mode changes, also in the middle of a connection. Two
 more checks need a second identity or root: a privileged worker launcher keeps
 the compute identity apart from the API and from every other process, and an
-identity file of another account is not read.
+identity file of another account is not read. The storage side holds no folder
+below one that the API identity owns, and the API publishes nothing for a worker
+in a control folder that is not its own.
 
 Running it needs root and two existing users. The hosted acceptance job creates
 them and sets the flag, under which a missing prerequisite fails collection;
@@ -41,6 +43,10 @@ from pathlib import Path
 
 import pytest
 
+from sc_neurocore.studio.platform.jobs_models import (
+    STUDIO_CONTROL_COMMAND_FILE,
+    STUDIO_CONTROL_DIR,
+)
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
 from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
 from sc_neurocore.studio.platform.storage_worker_launcher import WorkerLauncher
@@ -276,6 +282,39 @@ except StudioIdentityRefused as refused:
 """
 
 
+#: Hold the storage folders as the storage service does before it binds its endpoint.
+_FOLDERS = """
+import json, os, sys
+from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
+from sc_neurocore.studio.platform.storage_namespace import open_storage_directories
+
+config = StorageBoundaryConfiguration.model_validate_json(sys.argv[1])
+try:
+    with open_storage_directories(config) as held:
+        print(json.dumps({"held": os.fstat(held.authority).st_uid}))
+except PermissionError as refused:
+    print(json.dumps({"refused": str(refused)}))
+"""
+
+#: Deliver one command to a live worker's folder as the API does.
+_DELIVERY = """
+import json, os, sys
+from sc_neurocore.studio.platform.storage_live_spool import LiveSpools
+
+spools = LiveSpools(retain=1, max_seed_bytes=1024)
+work = os.open(sys.argv[1], os.O_RDONLY | os.O_DIRECTORY)
+spools.attach(sys.argv[2], work)
+os.close(work)
+try:
+    spools.deliver(sys.argv[2], b"{}", {})
+    print(json.dumps({"delivered": True}))
+except PermissionError as refused:
+    print(json.dumps({"refused": str(refused)}))
+finally:
+    spools.close()
+"""
+
+
 def _first_line(process: subprocess.Popen[str]) -> str:
     """Return the first line of ``process``, which it prints when it has reached its place."""
     assert process.stdout is not None
@@ -398,6 +437,40 @@ def test_the_client_sends_nothing_to_an_endpoint_exchanged_while_it_connects(
     finally:
         checked.kill()
         checked.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+
+
+def test_the_storage_side_holds_no_folder_below_one_the_api_identity_owns(
+    namespace: Namespace,
+) -> None:
+    """Whoever owns an ancestor can exchange what is below it, so the service does not start."""
+    config = namespace.config.model_dump_json()
+    trusted = _start_as(namespace.storage, namespace.shared_gid, _FOLDERS, config)
+    assert _last_json(trusted) == {"held": namespace.storage.uid}
+    os.chown(namespace.base, namespace.api.uid, namespace.api.gid)
+    refused = _start_as(namespace.storage, namespace.shared_gid, _FOLDERS, config)
+    assert _last_json(refused) == {"refused": "storage ancestor is not owned by a trusted identity"}
+
+
+def test_the_api_publishes_nothing_in_a_control_folder_of_another_account(
+    namespace: Namespace,
+) -> None:
+    """Another account could exchange a command before the worker reads it, so none is written."""
+    work = namespace.base / "work"
+    control = work / STUDIO_CONTROL_DIR
+    control.mkdir(parents=True)
+    for folder in (work, control):
+        folder.chmod(0o755)
+        os.chown(folder, namespace.api.uid, namespace.api.gid)
+    command = control / STUDIO_CONTROL_COMMAND_FILE
+    own = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(work), JOB)
+    assert _last_json(own) == {"delivered": True}
+    assert command.read_bytes() == b"{}"
+    command.unlink()
+    os.chown(control, namespace.storage.uid, namespace.storage.gid)
+    control.chmod(0o777)
+    other = _start_as(namespace.api, namespace.shared_gid, _DELIVERY, str(work), JOB)
+    assert _last_json(other) == {"refused": "spool control directory is not owned by the API"}
+    assert list(control.iterdir()) == []
 
 
 def _privileged_launcher(namespace: Namespace, compute: Identity) -> WorkerLauncher:
