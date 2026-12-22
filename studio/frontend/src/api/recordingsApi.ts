@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio recording transport
 
+import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { authHeaders, json } from "./http";
 
 /** Format of an uploaded source or saved recording. */
@@ -454,10 +455,7 @@ export async function downloadRecording(job: RecordingJob): Promise<void> {
   if (body.size !== result.artifact_bytes) {
     throw new Error("The download is incomplete.");
   }
-  const url = URL.createObjectURL(body);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "aedat2" in result ? "recording.aedat2-import.zip" :
+  downloadBrowserArtefact(body, "aedat2" in result ? "recording.aedat2-import.zip" :
     "aedat31" in result ? "recording.aedat31-import.zip" :
     "tabular_dvs" in result ? "recording.dvs-table-import.zip" :
     "prophesee_hdf5" in result ? "recording.prophesee-hdf5-import.zip" :
@@ -465,7 +463,5 @@ export async function downloadRecording(job: RecordingJob): Promise<void> {
     "nmnist" in result ? "recording.nmnist-import.zip" :
     "aedat4" in result ? "recording.aedat4-import.zip" :
     "nwb" in result ? "recording.nwb-import.zip" :
-    response.headers.get("Content-Disposition")?.includes(".npz") ? "recording.npz" : "recording.sc-codec";
-  link.click();
-  setTimeout(() => { URL.revokeObjectURL(url); }, 0);
+    response.headers.get("Content-Disposition")?.includes(".npz") ? "recording.npz" : "recording.sc-codec");
 }

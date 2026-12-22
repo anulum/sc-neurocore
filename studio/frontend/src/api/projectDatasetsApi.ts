@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Project dataset transport
 
+import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { authHeaders, json } from "./http";
 
 /** Path-free proof attached to an actor's saved project. */
@@ -85,12 +86,7 @@ export async function downloadProjectDataset(dataset: ProjectDataset): Promise<v
   if (String(body.size) !== dataset.artifact.target.byte_length) {
     throw new Error("The recording download is incomplete.");
   }
-  const url = URL.createObjectURL(body);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "recording.slog";
-  link.click();
-  setTimeout(() => { URL.revokeObjectURL(url); }, 0);
+  downloadBrowserArtefact(body, "recording.slog");
 }
 
 /** Supported external file representations of an approved DVS dataset. */
@@ -149,10 +145,5 @@ export async function exportProjectDataset(
   if (body.size !== job.result.artifact_bytes) {
     throw new Error("The export download is incomplete.");
   }
-  const url = URL.createObjectURL(body);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = format === "npz" ? "recording.dvs-export.zip" : `recording.${format}-export.zip`;
-  link.click();
-  setTimeout(() => { URL.revokeObjectURL(url); }, 0);
+  downloadBrowserArtefact(body, format === "npz" ? "recording.dvs-export.zip" : `recording.${format}-export.zip`);
 }
