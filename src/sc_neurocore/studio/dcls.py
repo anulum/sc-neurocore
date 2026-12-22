@@ -51,7 +51,6 @@ IN_PROCESS_REFUSED_BACKENDS: frozenset[str] = frozenset({"julia"})
 
 def _probe_backend(name: str) -> bool:
     """Probe one backend with a trivial single-tap contraction."""
-
     dcls_max_forward_batch(
         np.zeros(1, dtype=np.int16),
         np.zeros(1, dtype=np.int16),
@@ -71,7 +70,6 @@ def probe_backends() -> list[dict[str, Any]]:
     (:data:`IN_PROCESS_REFUSED_BACKENDS`), in which case ``available`` reflects
     its declared support rather than a live probe.
     """
-
     status: list[dict[str, Any]] = []
     for name in FASTEST_FIRST_BACKENDS:
         if name == "python":
@@ -101,7 +99,7 @@ _MAX_TAPS = 256
 _BENCH_FILE = _REPO_ROOT / "benchmarks" / "results" / "bench_dcls_tent_kernel.json"
 
 
-def dcls_benchmark() -> dict[str, Any] | None:
+def dcls_benchmark(record: Path = _BENCH_FILE) -> dict[str, Any] | None:
     """Return the recorded multi-backend throughput benchmark, or ``None``.
 
     These are pre-measured numbers from ``benchmarks/results`` — a CPU-shielded
@@ -109,11 +107,23 @@ def dcls_benchmark() -> dict[str, Any] | None:
     reproducible figures with their measurement context rather than noisy
     per-request samples. Backends are ordered fastest-measured-first; Python is
     the 1x reference floor.
-    """
 
-    if not _BENCH_FILE.is_file():
+    Parameters
+    ----------
+    record : pathlib.Path, optional
+        The record written by ``benchmarks/bench_dcls_tent_kernel.py``. The
+        default is the one committed beside the source; an installed package has
+        none.
+
+    Returns
+    -------
+    dict or None
+        The measurement context and one row per backend that ran, or ``None``
+        without a record.
+    """
+    if not record.is_file():
         return None
-    raw = json.loads(_BENCH_FILE.read_text(encoding="utf-8"))
+    raw = json.loads(record.read_text(encoding="utf-8"))
     raw_backends = raw.get("backends", {})
     rows: list[dict[str, Any]] = []
     for name, entry in raw_backends.items():
@@ -141,7 +151,6 @@ def dcls_benchmark() -> dict[str, Any] | None:
 
 def dcls_kernel_info() -> dict[str, Any]:
     """Describe the DCLS-max kernel: provenance, fixed-point contract, evidence."""
-
     return {
         "name": "DCLS-max learnable-delay tent kernel",
         "provenance": {
@@ -172,7 +181,6 @@ def dcls_tent_profile(centre_q88: int, sigma_q88: int, n_taps: int) -> dict[str,
     profile is what the learnable ``centre``/``sigma`` shape and what the synapse
     convolves the spike taps against.
     """
-
     if not 1 <= n_taps <= _MAX_TAPS:
         raise ValueError(f"n_taps must be in 1..{_MAX_TAPS}, got {n_taps}")
     if sigma_q88 <= 0:
@@ -201,7 +209,6 @@ def dcls_forward_parity(
     its Q8.8 output bit-for-bit. The returned ``bit_exact`` flag is the evidence
     that the learnable-delay kernel is hardware-faithful across the whole stack.
     """
-
     n_taps = len(spikes)
     if n_taps == 0:
         raise ValueError("at least one tap is required")

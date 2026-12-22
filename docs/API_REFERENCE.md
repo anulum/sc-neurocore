@@ -53530,7 +53530,7 @@ backend the server never runs in its own process
 (:data:`IN_PROCESS_REFUSED_BACKENDS`), in which case ``available`` reflects
 its declared support rather than a live probe.
 
-### Function `dcls_benchmark()`
+### Function `dcls_benchmark(record)`
 Return the recorded multi-backend throughput benchmark, or ``None``.
 
 These are pre-measured numbers from ``benchmarks/results`` — a CPU-shielded
@@ -53538,6 +53538,19 @@ run on a known host — not a live timing, so the Studio reports honest,
 reproducible figures with their measurement context rather than noisy
 per-request samples. Backends are ordered fastest-measured-first; Python is
 the 1x reference floor.
+
+Parameters
+----------
+record : pathlib.Path, optional
+    The record written by ``benchmarks/bench_dcls_tent_kernel.py``. The
+    default is the one committed beside the source; an installed package has
+    none.
+
+Returns
+-------
+dict or None
+    The measurement context and one row per backend that ran, or ``None``
+    without a record.
 
 ### Function `dcls_kernel_info()`
 Describe the DCLS-max kernel: provenance, fixed-point contract, evidence.

@@ -334,6 +334,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures two more Studio modules, the DCLS kernel panel and the storage of training
+  configurations. New tests admit and restore an event declaration of exactly 64 MiB and refuse one byte more, read a
+  benchmark record with a backend that did not run, and refuse a preset override that drops the preset's layer names.
+  `dcls_benchmark` takes the path of the record to read.
+
 - Three licensed Studio guards gain tests of their invariants: the validation handler is registered for request
   validation errors alone, a model name outside the catalogue is refused before its co-simulation integrators are
   looked up, and the recording staging file is a blocking regular file that stores each write whole.

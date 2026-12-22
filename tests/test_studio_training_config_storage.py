@@ -35,14 +35,21 @@ from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_rows import StudioJobLedgerCorrupt
 from sc_neurocore.studio.platform.jobs_ledger_schema import LEDGER_FILENAME, SCHEMA_V1
+from sc_neurocore.studio.platform.training_config_storage import (
+    EVENT_DATA_MAX_BYTES,
+    prepare_training_config,
+    restore_training_config,
+)
 from sc_neurocore.studio.training_contract import resolve_training_config
 from tests.event_dataset_support import write_shd
 
 
-def _configuration(root: Path, count: int = 120) -> dict[str, object]:
+def _configuration(
+    root: Path, count: int = 120, version: str = "generated-format-fixture"
+) -> dict[str, object]:
     """Create actual SHD input whose portable declaration exceeds the row limit."""
     write_shd(root, {"train": [index % 6 for index in range(count)], "test": [6]})
-    manifest = build_manifest("shd", root, version="generated-format-fixture")
+    manifest = build_manifest("shd", root, version=version)
     contract = EventTrainingContract(
         manifest,
         group_split(manifest, fractions={"train": 0.7, "evaluation": 0.3}, seed=7),
@@ -107,6 +114,31 @@ def test_large_event_configuration_survives_reopen_without_relaxing_row_limit(
         assert reopened.record("job").training_config == config
     finally:
         reopened.close()
+
+
+def test_event_declaration_is_admitted_and_restored_up_to_its_custody_limit(
+    tmp_path: Path,
+) -> None:
+    """A declaration of exactly 64 MiB passes both ways, and one byte more is refused both ways.
+
+    The manifest's version is free text, so real recordings with a long version reach the
+    limit through the public resolver.
+    """
+    version = "v"
+    _, event_json = prepare_training_config(_configuration(tmp_path / "small", 12, version))
+    assert event_json is not None
+    fill = version * (1 + EVENT_DATA_MAX_BYTES - len(event_json.encode()))
+
+    compact, largest = prepare_training_config(_configuration(tmp_path / "limit", 12, fill))
+    assert largest is not None
+    assert len(largest.encode()) == EVENT_DATA_MAX_BYTES
+    stored = json.loads(compact)
+    assert restore_training_config(stored, largest)["event_data"] == json.loads(largest)
+
+    with pytest.raises(ValueError, match="exceeds the 64 MiB custody limit"):
+        prepare_training_config(_configuration(tmp_path / "over", 12, fill + version))
+    with pytest.raises(ValueError, match="stored event input data exceeds the custody limit"):
+        restore_training_config(stored, largest + " ")
 
 
 def test_altered_event_reference_is_reported_as_corruption(tmp_path: Path) -> None:

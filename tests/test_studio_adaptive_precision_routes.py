@@ -160,6 +160,21 @@ def test_preset_resolves_real_json_numbers_and_observes_route_limits(
         )
 
 
+def test_preset_override_keeps_the_type_of_the_value_it_replaces(client: TestClient) -> None:
+    """A preset that names its layers refuses an override that drops the names.
+
+    The endpoint itself accepts ``null`` for the names, so only the comparison with the
+    preset's own value refuses it.
+    """
+    weights = {"layer_weights": [[0.3, 0.7]], "layer_names": None}
+    assert client.post("/api/adaptive-precision/auto-tune", json=weights).status_code == 200
+    url = "/api/presets/fpga_precision/actions/auto_tune_adaptive_precision/resolve"
+    renamed = client.post(url, json={"overrides": {"layer_names": ["first", "second"]}})
+    assert renamed.status_code == 200
+    assert renamed.json()["payload"]["layer_names"] == ["first", "second"]
+    assert client.post(url, json={"overrides": {"layer_names": None}}).status_code == 422
+
+
 def test_batch_and_default_flow_use_the_same_preset_limits(client: TestClient) -> None:
     """Batch execution and fingerprinted flows also refuse an out-of-contract target."""
     overrides = {"auto_tune_adaptive_precision": {"target_error_percent": 11.0}}

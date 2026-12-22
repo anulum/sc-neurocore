@@ -124,6 +124,7 @@ def test_write_studio_evidence_bundle_includes_weight_restore_attach(tmp_path: P
     ("mutate", "match"),
     [
         (lambda p: p.__setitem__("schema_version", "wrong"), "schema is unsupported"),
+        (lambda p: p.__setitem__("status", "failed"), "must be completed"),
         (lambda p: p.__setitem__("mode", "hot_swap"), "mode is unsupported"),
         (
             lambda p: p.__setitem__("evidence_classification", "analysis"),

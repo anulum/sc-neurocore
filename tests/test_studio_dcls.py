@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -27,6 +28,10 @@ from sc_neurocore.studio.dcls import (
     dcls_kernel_info,
     dcls_tent_profile,
     probe_backends,
+)
+
+RECORDED_BENCHMARK = (
+    Path(__file__).resolve().parents[1] / "benchmarks" / "results" / "bench_dcls_tent_kernel.json"
 )
 
 
@@ -162,6 +167,30 @@ def test_benchmark_reports_fastest_first_speedups_with_context() -> None:
     python = next(b for b in bench["backends"] if b["backend"] == "python")
     assert python["speedup_over_python"] == pytest.approx(1.0)
     assert max(speedups) > 10  # the accelerated backends are an order faster
+
+
+def test_benchmark_is_absent_without_a_record_and_leaves_out_an_unused_backend(
+    tmp_path: Path,
+) -> None:
+    """Without a record the answer is None, and a backend that did not run gets no row.
+
+    The record is the committed one with Mojo entered the way the benchmark writes a backend
+    whose probe failed.
+    """
+    record = tmp_path / RECORDED_BENCHMARK.name
+    assert dcls_benchmark(record) is None
+
+    recorded = json.loads(RECORDED_BENCHMARK.read_text(encoding="utf-8"))
+    recorded["backends"]["mojo"] = {
+        "available": False,
+        "used": False,
+        "reason": "backend probe failed",
+    }
+    record.write_text(json.dumps(recorded), encoding="utf-8")
+    shown = dcls_benchmark(record)
+    assert shown is not None
+    assert [row["backend"] for row in shown["backends"]] == ["rust", "julia", "go", "python"]
+    assert shown["date_utc"] == recorded["date_utc"]
 
 
 def test_api_dcls_benchmark_endpoint(client: TestClient) -> None:
