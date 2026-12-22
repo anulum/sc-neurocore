@@ -6,24 +6,28 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Federated SC Learning with Bitstream-Level Differential Privacy
 
-"""Federated stochastic computing learning with in-domain DP.
+"""Federated learning with gradients sent as noisy stochastic bitstreams.
 
-Gradient exchange as noisy SC bitstreams: differential privacy noise is
-injected directly in the stochastic domain (bit-flip mechanism) rather than
-post-hoc Gaussian/Laplace on real-valued gradients. This enables provable
-privacy budgets on deterministic LFSR-encoded bitstreams.
+A client encodes each gradient as a bitstream and flips every bit with a fixed probability before it
+sends the stream. This is randomised response, so the privacy cost of a round follows from the flip
+probability and the number of bits; ``PrivacyAccountant`` adds it up. The bound assumes noise that
+nobody else can repeat and a clipping bound, as the pages of this module explain.
 
-Secure aggregation uses SHA-256 commitment + Pedersen-style secret sharing
-(compatible with the existing ZKP verifier in security/zkp.py).
+A client commits to its bitstreams, and the server checks them against the commitment before it takes
+their majority. The server sees the noisy bitstreams of every single client: this is no secure
+aggregation, and a commitment is no proof that the client computed its update honestly.
 
-Key components:
-- ``DPMechanism``: Bitstream-level DP noise (flip bits with calibrated probability)
-- ``PrivacyAccountant``: Rényi-DP composition tracker with (ε,δ) conversion
-- ``SecretShare``: Additive secret sharing over GF(2) for bitstream aggregation
-- ``CommitmentScheme``: SHA-256 commitment for verifiable aggregation
-- ``FederatedClient``: Local SC training step + DP gradient encoding
-- ``FederatedAggregator``: Secure aggregation server
-- ``FederatedRound``: Orchestrates one round of federated learning
+Components of a round:
+
+- ``DPMechanism``: the noise, flipping bits with a probability that follows from ε
+- ``PrivacyAccountant``: the Rényi cost of all rounds and its conversion to (ε, δ)
+- ``CommitmentScheme``: the SHA-256 commitment to the bitstreams of a client
+- ``FederatedClient``: the local training step and the encoding of its gradient
+- ``FederatedAggregator``: the majority of the bitstreams, outliers and the check of commitments
+- ``FederatedRound``: one round from training to the aggregated gradient
+
+``SecretShare`` divides a bitstream into shares whose XOR restores it. Like the other separate building
+blocks further down, no round uses it.
 """
 
 from __future__ import annotations
@@ -38,7 +42,7 @@ import numpy as np
 from sc_neurocore.security.commitment import array_commitment
 
 
-# ── LFSR-16 (bit-compatible with core_engine) ───────────────────────
+# ── LFSR-16 (bit-compatible with core_engine) ────────────────────────
 
 
 def _lfsr16_step(reg: int) -> int:
@@ -221,15 +225,15 @@ class PrivacyAccountant:
         return self.current_epsilon() >= self.target_epsilon
 
 
-# ── Secret Sharing (GF(2) additive) ─────────────────────────────────
+# ── Secret Sharing (GF(2) additive) ──────────────────────────────────
 
 
 @dataclass
 class SecretShare:
-    """Additive secret sharing over GF(2) for bitstream aggregation.
+    """Additive secret sharing over GF(2) for a bitstream.
 
-    Splits a bitstream into N shares such that XOR of all shares
-    recovers the original. Individual shares reveal nothing.
+    Splits a bitstream into N shares such that XOR of all shares recovers the original. Fewer than
+    all shares reveal nothing, if ``rng`` is unpredictable. ``FederatedRound`` does not use it.
     """
 
     num_parties: int = 3
@@ -270,19 +274,38 @@ class SecretShare:
 
 @dataclass
 class CommitmentScheme:
-    """SHA-256 commitment for verifiable aggregation.
+    """SHA-256 commitment to the bitstreams of a client.
 
-    Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.py.
+    Without a nonce it gives the same commitment as ``ZKPVerifier`` in ``security/zkp.py``. Neither is
+    a zero-knowledge proof: whoever checks a commitment receives the array.
     """
 
     @staticmethod
     def commit(data: np.ndarray[Any, Any], nonce: Optional[bytes] = None) -> str:
-        """Commit to the values, the element type and the shape of an array."""
+        """Commit to the values, the element type and the shape of an array.
+
+        Parameters
+        ----------
+        data : numpy.ndarray
+            Numbers or truth values.
+        nonce : bytes, optional
+            Random bytes that keep a guessable array from being found by trying.
+
+        Returns
+        -------
+        str
+            The digest in hexadecimal.
+
+        Raises
+        ------
+        ValueError
+            If the element type cannot be committed to; see ``array_commitment``.
+        """
         return array_commitment(data, nonce or b"")
 
     @staticmethod
     def verify(data: np.ndarray[Any, Any], commitment: str, nonce: Optional[bytes] = None) -> bool:
-        """Verify a commitment."""
+        """Tell whether an array and a nonce belong to a commitment."""
         return CommitmentScheme.commit(data, nonce) == commitment
 
     @staticmethod
@@ -394,11 +417,23 @@ class FederatedClient:
     def encode_gradients(
         self, gradients: np.ndarray[Any, Any], bounds: Optional[Tuple[float, float]] = None
     ) -> Tuple[List[np.ndarray[Any, Any]], str, float, float]:
-        """Encode gradients as privatised SC bitstreams + commitment.
+        """Encode gradients as noisy bitstreams and commit to them.
 
-        ``bounds`` is the range the streams refer to; without it the gradients' own range.
-        Returns: (bitstreams, commitment_hash, g_min, g_max). The nonce of the commitment stays in
-        ``nonce``: whoever checks the bitstreams against the commitment needs it.
+        The nonce of the commitment stays in ``nonce``: whoever checks the bitstreams against the
+        commitment needs it.
+
+        Parameters
+        ----------
+        gradients : numpy.ndarray
+            One value for each bitstream.
+        bounds : tuple of float, optional
+            The range the streams refer to; without it the gradients' own range, which the last two
+            results then disclose.
+
+        Returns
+        -------
+        tuple
+            The bitstreams, the commitment, and the lower and upper end of the range.
         """
         rng = self._draw()
         seeds = rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
@@ -417,7 +452,10 @@ class FederatedClient:
 
 @dataclass
 class FederatedAggregator:
-    """Secure aggregation server for federated SC bitstreams."""
+    """The server that combines the noisy bitstreams of the clients.
+
+    It receives the bitstreams of each client as they are; only the noise protects them.
+    """
 
     num_clients: int
     bitstream_length: int = 256
@@ -492,10 +530,26 @@ class FederatedAggregator:
     ) -> List[bool]:
         """Verify that submitted bitstreams match commitments.
 
-        A commitment covers the matrix with one bitstream in each row. Returns one result per client;
-        it is False for streams of different lengths or of another type than numbers, which no honest
-        client sends. Raises ``ValueError`` when the clients, the commitments and the nonces are not
-        equally many, because a client would then go unchecked.
+        Parameters
+        ----------
+        client_bitstreams : list of list of numpy.ndarray
+            The bitstreams of each client. A commitment covers the matrix with one stream in each row.
+        commitments : list of str
+            The commitment of each client.
+        nonces : list of bytes, optional
+            The nonce of each client; None if no commitment has one.
+
+        Returns
+        -------
+        list of bool
+            One result for each client. It is False for streams of different lengths or of another
+            type than numbers, which no honest client sends.
+
+        Raises
+        ------
+        ValueError
+            If the clients, the commitments and the nonces are not equally many, because a client
+            would then go unchecked.
         """
         counts = [len(client_bitstreams), len(commitments)]
         if nonces is not None:
@@ -594,10 +648,26 @@ class FederatedRound:
     ) -> Optional[np.ndarray[Any, Any]]:
         """Execute one federated round.
 
-        Returns aggregated gradient if privacy budget allows, None otherwise. A round that would
-        pass the target does not start: no client trains and nothing is sent. Raises ``ValueError``
-        when the bitstreams of a client do not match its commitment; the round then aggregates
-        nothing, but its privacy budget is spent, because the bitstreams have left the clients.
+        Parameters
+        ----------
+        data_per_client : list of numpy.ndarray
+            The features of each client, one row for each example.
+        labels_per_client : list of numpy.ndarray
+            The labels of each client.
+        client_weights : list of float, optional
+            The weight of each client's bits in the majority; equal weights by default.
+
+        Returns
+        -------
+        numpy.ndarray or None
+            The aggregated gradient, or None for a round that would pass the target of the
+            accountant. Such a round does not start: no client trains and nothing is sent.
+
+        Raises
+        ------
+        ValueError
+            If the bitstreams of a client do not match its commitment. The round then aggregates
+            nothing, but its privacy budget is spent, because the bitstreams have left the clients.
         """
         # Client subsampling
         if self.sampling_rate < 1.0:
@@ -706,7 +776,7 @@ class FederatedRound:
         }
 
 
-# ── DP Certificate (Gap 1) ──────────────────────────────────────────
+# ── DP Certificate ───────────────────────────────────────────────────
 
 
 @dataclass
@@ -770,7 +840,7 @@ class DPCertificate:
         return bool(self.epsilon <= self.accountant_state.get("target_epsilon", float("inf")))
 
 
-# ── Gradient Compression (Gap 2) ────────────────────────────────────
+# ── Gradient Compression ─────────────────────────────────────────────
 
 
 def stochastic_quantize(
@@ -796,7 +866,7 @@ def stochastic_quantize(
     return dequantized
 
 
-# ── Adaptive Epsilon Scheduling (Gap 3) ──────────────────────────────
+# ── Adaptive Epsilon Scheduling ──────────────────────────────────────
 
 
 @dataclass
@@ -831,7 +901,7 @@ class AdaptiveEpsilonScheduler:
         return self.current_epsilon
 
 
-# ── Byzantine-Robust Aggregation (Gap 4) ─────────────────────────────
+# ── Byzantine-Robust Aggregation ─────────────────────────────────────
 
 
 def krum_select(
@@ -883,7 +953,7 @@ def trimmed_mean(
     return trimmed_mean
 
 
-# ── FedProx Proximal Term (Gap 5) ────────────────────────────────────
+# ── FedProx Proximal Term ────────────────────────────────────────────
 
 
 def fedprox_gradient(
@@ -900,7 +970,7 @@ def fedprox_gradient(
     return corrected
 
 
-# ── Momentum / Error Feedback (Gap 8) ────────────────────────────────
+# ── Momentum / Error Feedback ────────────────────────────────────────
 
 
 @dataclass
@@ -925,7 +995,7 @@ class ErrorFeedback:
         self.residual = original - sparse
 
 
-# ── Privacy Amplification by Subsampling (Gap 9) ─────────────────────
+# ── Privacy Amplification by Subsampling ─────────────────────────────
 
 
 def amplified_epsilon(
@@ -944,7 +1014,7 @@ def amplified_epsilon(
     return math.log(1 + sampling_rate * (math.exp(base_epsilon) - 1))
 
 
-# ── Audit Log (Gap 10) ──────────────────────────────────────────────
+# ── Audit Log ────────────────────────────────────────────────────────
 
 
 @dataclass

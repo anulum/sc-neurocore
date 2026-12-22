@@ -1040,6 +1040,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The description of the federated module no longer claims a secure aggregation, a Pedersen-style secret sharing or a
+  zero-knowledge proof. The server sees the noisy bitstreams of each client, and the round does not use `SecretShare`.
+
 - The audit log of federated learning has an entry for a round that a false commitment stops, with the clients it
   refuses. Such a round costs privacy like every other, and the log did not show it. Its `grad_norm` is `None`.
 

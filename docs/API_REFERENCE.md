@@ -26268,10 +26268,10 @@ search for a better order takes place.
   - Return whether the privacy budget is exhausted.
 
 ### Class `SecretShare`
-Additive secret sharing over GF(2) for bitstream aggregation.
+Additive secret sharing over GF(2) for a bitstream.
 
-Splits a bitstream into N shares such that XOR of all shares
-recovers the original. Individual shares reveal nothing.
+Splits a bitstream into N shares such that XOR of all shares recovers the original. Fewer than
+all shares reveal nothing, if ``rng`` is unpredictable. ``FederatedRound`` does not use it.
 
 - **split**(bitstream, rng)
   - Split bitstream into additive GF(2) shares.
@@ -26281,14 +26281,15 @@ recovers the original. Individual shares reveal nothing.
   - Verify that shares reconstruct correctly.
 
 ### Class `CommitmentScheme`
-SHA-256 commitment for verifiable aggregation.
+SHA-256 commitment to the bitstreams of a client.
 
-Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.py.
+Without a nonce it gives the same commitment as ``ZKPVerifier`` in ``security/zkp.py``. Neither is
+a zero-knowledge proof: whoever checks a commitment receives the array.
 
 - **commit**(data, nonce)
   - Commit to the values, the element type and the shape of an array.
 - **verify**(data, commitment, nonce)
-  - Verify a commitment.
+  - Tell whether an array and a nonce belong to a commitment.
 - **generate_nonce**(rng)
   - Return 32 random bytes from the operating system.
 
@@ -26312,10 +26313,12 @@ because whoever checks the commitment receives it.
 - **local_train**(data, labels, lr)
   - Simulate one local training step (gradient computation).
 - **encode_gradients**(gradients, bounds)
-  - Encode gradients as privatised SC bitstreams + commitment.
+  - Encode gradients as noisy bitstreams and commit to them.
 
 ### Class `FederatedAggregator`
-Secure aggregation server for federated SC bitstreams.
+The server that combines the noisy bitstreams of the clients.
+
+It receives the bitstreams of each client as they are; only the noise protects them.
 
 - **aggregate_bitstreams**(client_bitstreams, weights)
   - Weighted majority-vote aggregation of SC bitstreams.
