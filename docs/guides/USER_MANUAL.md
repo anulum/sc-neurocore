@@ -442,8 +442,8 @@ print(f"{len(stack)} layers, coherence of the first: {metrics['l1']:.3f}")
 
 ## 13. Private data
 
-`DPSNN` adds calibrated noise to spikes, and the federated module lets several participants train without
-sending their data. Both state the privacy cost they account for, and both have conditions that you must
+`SpikeLevelDP` puts random noise on a spike raster, and the federated module lets several participants train
+without sending their data. Both state the privacy cost they account for, and both have conditions that you must
 meet. Read [Privacy](../api/privacy.md) and [Federated learning](../api/federated.md) before you use them on
 data about people.
 
