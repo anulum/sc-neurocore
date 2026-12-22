@@ -967,6 +967,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Stop on a Studio training run whose record is purged in the same moment now answers that the run was not found. The
+  Studio answered with a server error. It happened when the state of the run was unknown, so the storage service refused
+  the cancellation, and an administrator purged the run before Stop asked how it had ended.
+
 - A Studio training run no longer ends without a result on some processors without AVX-512. The MKL library in
   PyTorch picks its vector code at the first call. When several threads made that call at once, one of them could
   enter the AVX-512 code, and the system ended the training process. The run now computes one number on one thread

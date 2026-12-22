@@ -97,3 +97,28 @@ def test_a_run_that_changes_while_it_is_stopped_is_reported_as_it_became(
         assert stop_training(JOB, manager) == {"job_id": JOB, "status": reported}
     assert "cancel" in authority.seen
     assert ledger.record(JOB).status == meanwhile
+
+
+def test_a_run_of_unknown_state_that_is_removed_while_it_is_stopped_is_not_found(
+    manager: IsolatedJobManager, ledger: StudioJobLedger, authority: Authority
+) -> None:
+    """The run is found to have ended, and is purged, between the refusal and Stop's question."""
+    _admit_run(ledger)
+
+    def compete(served: StudioJobLedger) -> None:
+        """Lose sight of the run ahead of its cancellation; end and purge it ahead of the rest."""
+        if authority.seen[-1] == "cancel":
+            served.transition(JOB, "unknown")
+        elif "cancel" in authority.seen and "purge" not in authority.seen:
+            served.transition(JOB, "interrupted")
+            SharedJobAdmission(served, max_concurrent=1, max_queued=0).release(
+                job_id=JOB, supervisor=supervisor_identity()
+            )
+            with request_on("/api/studio/audit/quarantine/archive/purge"):
+                assert manager.purge_terminal_record(JOB).status == "interrupted"
+
+    authority.before = compete
+    with request_on("/api/training/stop"):
+        assert stop_training(JOB, manager) == {"error": f"Job {JOB} not found"}
+    assert authority.seen.count("purge") == 1
+    assert ledger.list_records() == ()

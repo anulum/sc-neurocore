@@ -180,16 +180,21 @@ def _stop_training(
         job.stop()
     if job_manager is None:
         return {"job_id": job_id, "status": "stopping"}
+    without_record: dict[str, Any] = (
+        {"error": f"Job {job_id} not found"}
+        if job is None
+        else {"job_id": job_id, "status": "stopping"}
+    )
     try:
         record = job_manager.cancel(job_id)
     except KeyError:
-        return (
-            {"error": f"Job {job_id} not found"}
-            if job is None
-            else {"job_id": job_id, "status": "stopping"}
-        )
+        return without_record
     except StudioJobRejected:
-        record = job_manager.record(job_id)
+        try:
+            record = job_manager.record(job_id)
+        except KeyError:
+            # The run had ended, and its record was purged after the refusal.
+            return without_record
         if record.kind != "training" or record.status not in TERMINAL_STATUSES | {"unknown"}:
             # Named invariant (owner ruling 2026-12-18): a cancellation is refused only for a job
             # of unknown state, and the ledger lets such a job change to nothing but an end.
