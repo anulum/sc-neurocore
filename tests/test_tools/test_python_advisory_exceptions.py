@@ -21,6 +21,7 @@ from tools.security_scan.python_advisory_exceptions import (
     PythonAdvisoryException,
     apply_python_exceptions,
     ci_only_lock,
+    development_lock,
     load_python_exceptions,
     review_findings,
     unaccepted_findings,
@@ -102,13 +103,13 @@ def _dependency(
 def test_the_committed_table_is_valid_for_its_review_period() -> None:
     """The repository's records validate until their own review date."""
     records = load_python_exceptions(REPO / EXCEPTION_FILE, today=date(2026, 12, 22))
-    assert {record.advisory for record in records} == {
-        "PYSEC-2026-4403",
-        "PYSEC-2026-4404",
-        "PYSEC-2026-4405",
-        "PYSEC-2026-4406",
+    assert {(record.package, record.lock, record.advisory) for record in records} == {
+        ("orjson", "requirements/ci-optics.txt", "PYSEC-2026-4403"),
+        ("orjson", "requirements/ci-optics.txt", "PYSEC-2026-4404"),
+        ("orjson", "requirements/ci-optics.txt", "PYSEC-2026-4405"),
+        ("orjson", "requirements/ci-optics.txt", "PYSEC-2026-4406"),
+        ("pillow", "requirements/workstation.txt", "CVE-2026-137940"),
     }
-    assert {record.lock for record in records} == {"requirements/ci-optics.txt"}
 
 
 def test_an_unfixed_ci_only_finding_is_accepted_by_identifier_or_alias() -> None:
@@ -134,7 +135,7 @@ def test_an_unfixed_ci_only_finding_is_accepted_by_identifier_or_alias() -> None
         (_dependency(fix_versions=["3.13.1"]), "now lists a fixed release"),
         (
             _dependency(profiles=["requirements/ci-optics.txt", "requirements/runtime.txt"]),
-            "outside CI locks",
+            "in another lock",
         ),
         ({**_dependency(), "version": "3.12.0"}, "matches no locked finding"),
         ({**_dependency(), "vulns": [{"id": "PYSEC-2026-9", "fix_versions": []}]}, "no locked"),
@@ -155,7 +156,7 @@ def test_another_version_in_a_runtime_lock_or_another_ci_lock_blocks() -> None:
     """Every lock pinning the package must be CI-only, and the record must name its lock."""
     runtime = {**_dependency(), "version": "3.12.0", "profiles": ["requirements/runtime.txt"]}
     accepted, errors = apply_python_exceptions([_dependency(), runtime], (_RECORD,))
-    assert accepted == [] and len(errors) == 1 and "outside CI locks" in errors[0]
+    assert accepted == [] and len(errors) == 1 and "in another lock" in errors[0]
     other_lock = PythonAdvisoryException(
         lock="requirements/ci-quantum.txt",
         package=_RECORD.package,
@@ -172,8 +173,13 @@ def test_another_version_in_a_runtime_lock_or_another_ci_lock_blocks() -> None:
     ("changes", "message"),
     [
         ({"reason": "vendor_fix_unreleased"}, "reason is unsupported"),
-        ({"lock": "requirements/runtime.txt"}, "CI-only lock"),
-        ({"lock": "requirements/../ci-optics.txt"}, "CI-only lock"),
+        ({"lock": "requirements/runtime.txt"}, "not covered by its reason"),
+        ({"lock": "requirements/workstation.txt"}, "not covered by its reason"),
+        ({"lock": "requirements/../ci-optics.txt"}, "not covered by its reason"),
+        (
+            {"lock": "requirements/runtime.txt", "reason": "development_fix_unreleased"},
+            "not covered by its reason",
+        ),
         ({"advisory": "not-an-advisory"}, "identifier is invalid"),
         ({"package": "OrJSON"}, "must be canonical"),
         ({"review_by": "2026-12-10"}, "renewed review"),
@@ -199,6 +205,28 @@ def test_the_table_shape_and_duplicates_are_refused(tmp_path: Path) -> None:
         load_python_exceptions(path, today=_TODAY)
     assert ci_only_lock("requirements/ci-optics.txt")
     assert not ci_only_lock("requirements/ci-.txt")
+
+
+def test_a_development_record_covers_the_workstation_but_no_released_profile(
+    tmp_path: Path,
+) -> None:
+    """The wider reason reaches the contributor's lock, and stops at every other one."""
+    path = _table(
+        tmp_path / "table.toml",
+        lock="requirements/workstation.txt",
+        reason="development_fix_unreleased",
+    )
+    records = load_python_exceptions(path, today=_TODAY)
+    locks = ["requirements/ci-optics.txt", "requirements/workstation.txt"]
+    accepted, errors = apply_python_exceptions([_dependency(profiles=locks)], records)
+    assert errors == []
+    assert unaccepted_findings([_dependency(profiles=locks)], accepted) == []
+    for released in ("runtime", "release", "build", "hub"):
+        assert not development_lock(f"requirements/{released}.txt")
+        widened = _dependency(profiles=[*locks, f"requirements/{released}.txt"])
+        accepted, errors = apply_python_exceptions([widened], records)
+        assert accepted == []
+        assert len(errors) == 1 and "in another lock" in errors[0]
 
 
 def _checkout(root: Path, table: str | None) -> Path:
@@ -233,18 +261,27 @@ def test_the_committed_records_accept_the_open_findings_and_nothing_else(tmp_pat
         for number in (4403, 4404, 4405, 4406)
     ]
     orjson = {**_dependency(), "vulns": found}
-    accepted, errors = review_findings(committed, [orjson], today=day)
-    assert errors == [] and len(accepted) == 4
-    assert unaccepted_findings([orjson], accepted) == []
+    pillow = {
+        "name": "pillow",
+        "version": "13.0.0",
+        "vulns": [
+            {"id": "GHSA-rr9w-vmjp-9cg9", "fix_versions": [], "aliases": ["CVE-2026-137940"]}
+        ],
+        "profiles": ["requirements/ci-optics.txt", "requirements/workstation.txt"],
+    }
+    accepted, errors = review_findings(committed, [orjson, pillow], today=day)
+    assert errors == [] and len(accepted) == 5
+    assert unaccepted_findings([orjson, pillow], accepted) == []
 
     new = {"id": "PYSEC-2026-9999", "fix_versions": [], "aliases": []}
     widened = {**orjson, "vulns": [*found, new]}
-    accepted, errors = review_findings(committed, [widened], today=day)
+    accepted, errors = review_findings(committed, [widened, pillow], today=day)
     assert errors == []
-    assert unaccepted_findings([widened], accepted) == ["orjson 3.13.0 PYSEC-2026-9999"]
+    assert unaccepted_findings([widened, pillow], accepted) == ["orjson 3.13.0 PYSEC-2026-9999"]
 
-    accepted, errors = review_findings(committed, [{**orjson, "vulns": found[:3]}], today=day)
-    assert len(accepted) == 3 and len(errors) == 1
+    fewer = {**orjson, "vulns": found[:3]}
+    accepted, errors = review_findings(committed, [fewer, pillow], today=day)
+    assert len(accepted) == 4 and len(errors) == 1
 
     unreviewed = _checkout(tmp_path / "unreviewed", None)
     assert review_findings(unreviewed, [orjson]) == ([], [])

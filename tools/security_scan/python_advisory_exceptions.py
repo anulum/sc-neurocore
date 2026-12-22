@@ -6,25 +6,30 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PyPI advisories on CI-only locks without a released fix
 
-"""Accept a named PyPI advisory only on a CI-only lock while no fixed release exists.
+"""Accept a named PyPI advisory outside the released profiles while no fixed release exists.
 
-One reason exists. ``ci_only_fix_unreleased`` accepts one pip-audit advisory on one
-package of one lock, until its review date and for at most two weeks per review, when:
+A record accepts one pip-audit advisory on one package of one lock, until its review date
+and for at most two weeks per review, when:
 
-- every committed lock that pins the package is a CI-only ``requirements/ci-*.txt``
-  lock, so no installation, release, build or workstation profile carries it;
+- every committed lock that pins the package is one its reason covers;
 - the record names that exact locked version, and its lock is one of those locks;
 - pip-audit reports the advisory, by identifier or alias, with no fixed version.
 
+Two reasons exist. ``ci_only_fix_unreleased`` covers the CI-only ``requirements/ci-*.txt``
+locks. ``development_fix_unreleased`` covers these and ``requirements/workstation.txt``,
+the environment of a contributor. Neither covers an installation, release or build profile.
+
 Every other finding still blocks the audit. A record that matches no finding, a
 record whose advisory now lists a fixed version, and a record whose package also
-appears in a non-CI lock block it too, so a stale or widened record cannot stay.
+appears in a lock its reason does not cover block it too, so a stale or widened record
+cannot stay.
 """
 
 from __future__ import annotations
 
 import re
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -34,7 +39,6 @@ from packaging.utils import canonicalize_name
 
 EXCEPTION_FILE = Path("tools/security_scan/python_advisory_exceptions.toml")
 REVIEW_WINDOW = timedelta(days=14)
-_REASON = "ci_only_fix_unreleased"
 _FIELDS = frozenset({"lock", "package", "version", "advisory", "reason", "review_by", "rationale"})
 _ADVISORY = re.compile(
     r"PYSEC-[0-9]{4}-[0-9]+|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|CVE-[0-9]{4}-[0-9]{4,}"
@@ -44,7 +48,7 @@ _CI_LOCK = re.compile(r"requirements/ci-[a-z0-9]+(?:-[a-z0-9]+)*\.txt")
 
 @dataclass(frozen=True)
 class PythonAdvisoryException:
-    """One reviewed advisory on one locked package of one CI-only lock."""
+    """One reviewed advisory on one locked package of one lock that is not released."""
 
     lock: str
     package: str
@@ -52,6 +56,7 @@ class PythonAdvisoryException:
     advisory: str
     review_by: date
     rationale: str
+    reason: str = "ci_only_fix_unreleased"
 
 
 def ci_only_lock(path: str) -> bool:
@@ -68,6 +73,29 @@ def ci_only_lock(path: str) -> bool:
         True for ``requirements/ci-*.txt``.
     """
     return _CI_LOCK.fullmatch(path) is not None
+
+
+def development_lock(path: str) -> bool:
+    """Tell whether a committed lock path names a CI or a contributor's profile.
+
+    Parameters
+    ----------
+    path : str
+        Repository-relative lock path.
+
+    Returns
+    -------
+    bool
+        True for ``requirements/ci-*.txt`` and ``requirements/workstation.txt``.
+    """
+    return path == "requirements/workstation.txt" or ci_only_lock(path)
+
+
+#: The locks each reason covers.
+_REASONS: dict[str, Callable[[str], bool]] = {
+    "ci_only_fix_unreleased": ci_only_lock,
+    "development_fix_unreleased": development_lock,
+}
 
 
 def load_python_exceptions(
@@ -107,10 +135,11 @@ def load_python_exceptions(
             or any(not isinstance(value, str) or not value.strip() for value in row.values())
         ):
             raise ValueError("Python advisory exception fields are invalid.")
-        if row["reason"] != _REASON:
+        covers = _REASONS.get(row["reason"])
+        if covers is None:
             raise ValueError("Python advisory exception reason is unsupported.")
-        if not ci_only_lock(row["lock"]):
-            raise ValueError("Python advisory exception lock must be a CI-only lock.")
+        if not covers(row["lock"]):
+            raise ValueError("Python advisory exception lock is not covered by its reason.")
         if _ADVISORY.fullmatch(row["advisory"]) is None:
             raise ValueError("Python advisory identifier is invalid.")
         if canonicalize_name(row["package"]) != row["package"]:
@@ -130,6 +159,7 @@ def load_python_exceptions(
                 advisory=row["advisory"],
                 review_by=review_by,
                 rationale=row["rationale"],
+                reason=row["reason"],
             )
         )
     return tuple(records)
@@ -138,7 +168,7 @@ def load_python_exceptions(
 def apply_python_exceptions(
     dependencies: list[dict[str, Any]], records: tuple[PythonAdvisoryException, ...]
 ) -> tuple[list[dict[str, str]], list[str]]:
-    """Match each record to exactly one unfixed finding of a CI-only locked package.
+    """Match each record to exactly one unfixed finding of a package its reason covers.
 
     Parameters
     ----------
@@ -152,7 +182,7 @@ def apply_python_exceptions(
     -------
     tuple of list
         The accepted findings, and one blocking error for each record that matches
-        no finding, matches a fixed advisory or covers a package in a non-CI lock.
+        no finding, matches a fixed advisory or covers a package in another lock.
     """
     accepted: list[dict[str, str]] = []
     errors: list[str] = []
@@ -175,8 +205,8 @@ def apply_python_exceptions(
             if canonicalize_name(str(candidate["name"])) == record.package
             for profile in candidate["profiles"]
         }
-        if not all(ci_only_lock(profile) for profile in pinned):
-            errors.append(f"Python advisory exception covers a package outside CI locks: {label}.")
+        if not all(_REASONS[record.reason](profile) for profile in pinned):
+            errors.append(f"Python advisory exception covers a package in another lock: {label}.")
             continue
         findings = [
             vuln

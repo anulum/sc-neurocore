@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — PyPI advisories on CI-only locks without a released fix
+# SC-NeuroCore — PyPI advisories without a released fix, outside the released profiles
 
 # orjson 3.13.0 is pinned only by requirements/ci-optics.txt, where gdsfactory requires it for
 # the optics CI lane. The four advisories below were published on 2026-12-08 and 2026-12-10
@@ -53,3 +53,17 @@ advisory = "PYSEC-2026-4406"
 reason = "ci_only_fix_unreleased"
 review_by = "2027-01-05"
 rationale = "Heap overflow in orjson.dumps closing nested arrays; no fixed release; CI-only."
+
+# Pillow through 13.0.0: ImageMath divides INT32_MIN by -1 and the process crashes. Published on
+# 2026-12-21. The fix is on Pillow's main branch (f1d7ae175) and is due with 13.1.0, planned for
+# 2027-01-02. Matplotlib, imageio, scikit-image and the MNIST lane require Pillow; sc_neurocore
+# calls no ImageMath function. Only CI locks and the workstation lock pin it. Owner decision,
+# 2026-12-22: accepted until 2027-01-05. Raise Pillow in all four locks when 13.1.0 is out.
+[[exception]]
+lock = "requirements/workstation.txt"
+package = "pillow"
+version = "13.0.0"
+advisory = "CVE-2026-137940"
+reason = "development_fix_unreleased"
+review_by = "2027-01-05"
+rationale = "Crash in ImageMath division; no fixed release; no released profile pins Pillow."
