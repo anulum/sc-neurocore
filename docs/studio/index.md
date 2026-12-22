@@ -60,6 +60,13 @@ HTTP 422 `Invalid input` response; unexpected internal failures use HTTP 500
 details. Environment collection, timing, backend selection and parity rules
 are unchanged.
 
+## Refused requests
+
+When the service refuses a request because a value has the wrong form, the
+Studio names every such field and the rule it breaks, for example
+`dt: Input should be greater than 0`. Several faults are separated by
+semicolons. A place inside a field is written with dots, as in `params.tau`.
+
 ## Share links
 
 **Share link** copies a link carrying the selected model, the current, the duration

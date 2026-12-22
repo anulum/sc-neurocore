@@ -84,12 +84,29 @@ export class StudioRequestError extends Error {
 }
 
 /**
+ * Say one fault in the shape of a request.
+ *
+ * @param fault - An entry of the list the server refuses such a request with.
+ * @returns The field and the rule it breaks, or nothing when the entry has no rule.
+ */
+function shapeFault(fault: unknown): string {
+  if (typeof fault !== "object" || fault === null) return "";
+  const { loc, msg } = fault as { loc?: unknown; msg?: unknown };
+  if (typeof msg !== "string") return "";
+  // The place starts with the part of the request ("body", "query"), which means nothing to the reader.
+  const field = Array.isArray(loc) ? loc.slice(1).join(".") : "";
+  return field && msg ? `${field}: ${msg}` : msg;
+}
+
+/**
  * Read a displayable sentence out of a server's `detail`.
  *
  * A numerical model failure arrives as structured fields (`model`, `backend`,
  * `step`, `time_ms`, `diagnostic`) under the code `model_simulation_failed`;
  * the Studio showed only that code. It is now said in full. A refusal with
- * several reasons lists them under `errors`, and all of them are said.
+ * several reasons lists them under `errors`, and all of them are said. A
+ * request of a refused shape arrives as a list with the place (`loc`) and the
+ * rule (`msg`) of every fault, and each is said with the field it is about.
  *
  * @param detail - The `detail` field, of any shape.
  * @param status - The HTTP status, used when the detail says nothing usable.
@@ -99,7 +116,10 @@ export function errorMessage(detail: unknown, status: number): string {
   if (typeof detail === "string" && detail.length > 0) {
     return detail;
   }
-  if (typeof detail === "object" && detail !== null) {
+  if (Array.isArray(detail)) {
+    const faults = detail.map(shapeFault).filter((fault) => fault.length > 0);
+    if (faults.length > 0) return faults.join("; ");
+  } else if (typeof detail === "object" && detail !== null) {
     const record = detail as Record<string, unknown>;
     if (record.error === "model_simulation_failed") {
       const model = typeof record.model === "string" ? record.model : "The model";

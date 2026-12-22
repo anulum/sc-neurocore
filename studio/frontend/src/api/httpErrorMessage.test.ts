@@ -43,6 +43,18 @@ describe("server error sentences", () => {
     expect(errorMessage({ errors: [null, ""] }, 422)).toBe("422");
     expect(errorMessage({ errors: "not a list" }, 422)).toBe("422");
   });
+
+  it("says every fault in the shape of a request with its field, and the status when none can be read", () => {
+    expect(errorMessage([
+      { type: "greater_than", loc: ["body", "dt"], msg: "Input should be greater than 0" },
+      { type: "float_type", loc: ["body", "populations", 1, "size"], msg: "Input should be a valid number" },
+      { type: "missing", loc: ["body"], msg: "Field required" },
+      { type: "value_error", msg: "The place is not given" },
+    ], 422)).toBe("dt: Input should be greater than 0; populations.1.size: Input should be a valid number; "
+      + "Field required; The place is not given");
+    expect(errorMessage([{ loc: ["body", "dt"], msg: "" }, { loc: ["body", "dt"] }, null, "text"], 422)).toBe("422");
+    expect(errorMessage([], 422)).toBe("422");
+  });
 });
 
 describe("actual HTTP seed transport", () => {
@@ -57,6 +69,9 @@ describe("actual HTTP seed transport", () => {
       if (request.url === "/api/proxy-error") {
         response.writeHead(503, "Service Unavailable");
         response.end("<html>proxy unavailable</html>");
+      } else if (request.url === "/api/bare-error") {
+        response.writeHead(502, { "Content-Type": "application/json" });
+        response.end(body);
       } else if (request.url === "/api/refused") {
         response.writeHead(422, { "Content-Type": "application/json" });
         response.end('{"detail":{"reason":"model seed refused","seed":9223372036854775807}}');
@@ -94,5 +109,9 @@ describe("actual HTTP seed transport", () => {
       detail: { reason: "model seed refused", seed: 9223372036854775807n },
     });
     await expect(get("/proxy-error")).rejects.toMatchObject({ message: "Service Unavailable", status: 503 });
+    // An answer in JSON that is no object has no detail to read, so the status is all there is to say.
+    for (const answer of [null, "gateway"]) {
+      await expect(post("/bare-error", answer)).rejects.toMatchObject({ message: "502", status: 502, detail: undefined });
+    }
   });
 });

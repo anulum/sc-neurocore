@@ -133,9 +133,7 @@
     },
     "src/api/http.ts": {
       "statements": 100,
-      "branches": 97.43,
-      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
-      "todo": "Run a workbench action against the installed backend and verify distinct feedback for transport interruption and a normal service refusal."
+      "branches": 100
     },
     "src/api/modelsApi.ts": {
       "statements": 93.1,
