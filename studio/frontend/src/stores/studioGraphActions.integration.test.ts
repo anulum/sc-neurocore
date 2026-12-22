@@ -513,7 +513,13 @@ describe("the network's files", () => {
     get().updatePopulation(first, { count: 0 });
     await get().exportGraphNIR();
     expect(get().error).toMatch(/count/);
+    get().updatePopulation(first, { count: 0, model: "NoSuchNeuron" });
+    await get().validateGraphAction();
+    useStudioStore.setState({ error: null });
     await get().exportGraphNotebook();
+    const reasons = get().graphIssues.map(({ message }) => message);
+    expect(reasons.length).toBeGreaterThan(1);
+    expect(get().error).toBe(reasons.join("; "));
     expect(saved).toEqual([]);
     expect(get().graphNotice).toBeNull();
   }, 60_000);

@@ -35,6 +35,14 @@ describe("server error sentences", () => {
     expect(errorMessage("plain detail", 400)).toBe("plain detail");
     expect(errorMessage(null, 503)).toBe("503");
   });
+
+  it("says every reason of a refusal that lists several, and the status when none can be read", () => {
+    expect(errorMessage({ errors: ["dt must be positive", "", 7, "duration must be positive"] }, 422))
+      .toBe("dt must be positive; duration must be positive");
+    expect(errorMessage({ reason: "archive refused", errors: ["row 3"] }, 422)).toBe("archive refused");
+    expect(errorMessage({ errors: [null, ""] }, 422)).toBe("422");
+    expect(errorMessage({ errors: "not a list" }, 422)).toBe("422");
+  });
 });
 
 describe("actual HTTP seed transport", () => {

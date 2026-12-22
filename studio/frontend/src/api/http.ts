@@ -88,7 +88,8 @@ export class StudioRequestError extends Error {
  *
  * A numerical model failure arrives as structured fields (`model`, `backend`,
  * `step`, `time_ms`, `diagnostic`) under the code `model_simulation_failed`;
- * the Studio showed only that code. It is now said in full.
+ * the Studio showed only that code. It is now said in full. A refusal with
+ * several reasons lists them under `errors`, and all of them are said.
  *
  * @param detail - The `detail` field, of any shape.
  * @param status - The HTTP status, used when the detail says nothing usable.
@@ -114,6 +115,10 @@ export function errorMessage(detail: unknown, status: number): string {
       if (typeof value === "string" && value.length > 0) {
         return value;
       }
+    }
+    if (Array.isArray(record.errors)) {
+      const reasons = record.errors.filter((reason) => typeof reason === "string" && reason.length > 0);
+      if (reasons.length > 0) return reasons.join("; ");
     }
   }
   return `${status}`;

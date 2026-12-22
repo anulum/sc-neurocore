@@ -967,6 +967,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio says why the service refuses to write a network notebook or to restore an audit archive. These refusals list
+  their reasons, and the page showed only the status, "422".
+
 - The network canvas says when the list of population models cannot be loaded, and why. The failure was silent, and the
   population editor offered no model to change to.
 

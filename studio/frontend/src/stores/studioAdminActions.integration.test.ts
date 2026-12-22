@@ -182,6 +182,17 @@ describe("audit", () => {
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
   }, 60_000);
 
+  it("restores nothing from an archive that was changed, and gives the service's reasons", async () => {
+    const { archive, manifest } = await archiveQuarantine();
+    const changed = { ...archive, archive_id: "another" };
+    await get().validateAuditQuarantineArchive(changed, manifest);
+    const reasons = get().auditArchiveValidation?.errors ?? [];
+    expect(reasons.length).toBeGreaterThan(0);
+    await get().restoreAuditQuarantineArchive(changed, manifest);
+    expect(get().auditError).toBe(reasons.join("; "));
+    expect(get()).toMatchObject({ auditLoading: false, auditArchiveRestore: null });
+  }, 60_000);
+
   it("purges by the retention plan and reads the plan again", async () => {
     const { jobId: older } = await archiveQuarantine();
     const { jobId: newest } = await archiveQuarantine();
