@@ -21,8 +21,11 @@ import { PROGRESS_OPEN_TIMEOUT_MS } from "./studioCharacterize";
 
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
-/** The kind of a client's frame is in the low half of its first byte; this one submits a text. */
+/** The kind of a client's frame is in the low half of its first byte: one submits a text, the other ends the socket. */
 const TEXT_FRAME = 1;
+const CLOSE_FRAME = 8;
+/** The service's last frame: it ends the socket itself after a result, in good order (1000). */
+const GOODBYE = Buffer.from([0x88, 2, 0x03, 0xe8]);
 /** A service's frame that closes the socket in good order, since it is going away (1001). */
 const GOING_AWAY = Buffer.from([0x88, 2, 0x03, 0xe9]);
 /** Where Node's own fetch looks for the address that relative requests belong to. */
@@ -39,12 +42,15 @@ interface Conditions {
   socket: "passed" | "refused" | "held" | "closed" | "cut" | "garbled";
   /** Whether the service's frames wait until released. */
   frames: "passed" | "held";
+  /** Whether the service's own end of the socket waits until released. */
+  goodbye: "passed" | "held";
   /** The HTTP answer: the service's own, the same held until released, an empty object, or none. */
   answer: "passed" | "held" | "empty" | "none";
 }
-let conditions: Conditions = { socket: "passed", frames: "passed", answer: "passed" };
-/** What the relay saw: sockets asked for, runs submitted over one, signs of life, sockets that ended, and runs asked for over HTTP. */
-const nothingSeen = () => ({ sockets: 0, submitted: 0, alive: 0, ended: 0, http: 0 });
+const usual: Conditions = { socket: "passed", frames: "passed", goodbye: "passed", answer: "passed" };
+let conditions = { ...usual };
+/** What the relay saw: sockets asked for, runs submitted over one, signs of life, sockets the page let go of or that ended, and runs asked for over HTTP. */
+const nothingSeen = () => ({ sockets: 0, submitted: 0, alive: 0, letGo: 0, ended: 0, http: 0 });
 /** Each case counts for itself: a socket of an earlier case may end only now. */
 let seen = nothingSeen();
 /** Lets go of whatever the relay holds. */
@@ -64,7 +70,9 @@ function passSocket(head: string, client: Duplex, port: number): void {
   const counted = seen;
   let submitted = false;
   client.on("data", (bytes: Buffer) => {
-    if (!submitted && ((bytes[0] ?? 0) & 0x0f) === TEXT_FRAME) {
+    const kind = (bytes[0] ?? 0) & 0x0f;
+    if (kind === CLOSE_FRAME) counted.letGo += 1;
+    if (!submitted && kind === TEXT_FRAME) {
       submitted = true;
       counted.submitted += 1;
       if (conditions.socket === "closed") { client.end(GOING_AWAY); service.destroy(); return; }
@@ -74,7 +82,7 @@ function passSocket(head: string, client: Duplex, port: number): void {
     service.write(bytes);
   });
   const waiting: Buffer[] = [];
-  let answered = false, holding = false;
+  let answered = false, holding = false, parting = false;
   service.on("data", (bytes: Buffer) => {
     if (bytes.includes('"heartbeat"')) counted.alive += 1;
     // The first bytes accept the socket; the frames of the run come after them.
@@ -83,9 +91,13 @@ function passSocket(head: string, client: Duplex, port: number): void {
       held.push(() => { holding = false; conditions.frames = "passed"; for (const each of waiting.splice(0)) client.write(each); });
     }
     answered = true;
-    if (holding) waiting.push(bytes); else client.write(bytes);
+    if (conditions.goodbye === "held" && bytes.subarray(-GOODBYE.length).equals(GOODBYE)) {
+      parting = true;
+      held.push(() => { client.write(GOODBYE); });
+      client.write(bytes.subarray(0, -GOODBYE.length));
+    } else if (holding) waiting.push(bytes); else client.write(bytes);
   });
-  service.on("end", () => { if (holding) held.push(() => { client.end(); }); else client.end(); });
+  service.on("end", () => { if (holding || parting) held.push(() => { client.end(); }); else client.end(); });
   service.on("error", () => { client.destroy(); });
   client.on("end", () => { service.end(); });
 }
@@ -136,7 +148,7 @@ beforeAll(async () => {
 }, 90_000);
 
 beforeEach(() => {
-  conditions = { socket: "passed", frames: "passed", answer: "passed" };
+  conditions = { ...usual };
   seen = nothingSeen();
   useStudioStore.setState({
     sourceMode: "model", selectedModelName: "IntegerQIFNeuron", modelParams: { a: 1 }, current: 100, dt: 1, duration: 32,
@@ -292,6 +304,22 @@ describe("over the progress socket", () => {
     expect(seen).toMatchObject({ sockets: 1, submitted: 1, http: 0 });
   }, 60_000);
 
+  it("lets go of the socket itself once it has the result, or the source was changed", async () => {
+    // The service ends the socket too; its end is held back, so that only the page's own can be seen.
+    conditions.goodbye = "held";
+    await characterised();
+    await expect.poll(() => seen.letGo, { timeout: 30_000, interval: 10 }).toBe(1);
+    expect(held).not.toHaveLength(0);
+    release();
+
+    seen = nothingSeen();
+    const stop = atProgress((percent) => percent > 0, otherSource);
+    get().runCharacterize();
+    await ended();
+    stop();
+    await expect.poll(() => seen.letGo, { timeout: 30_000, interval: 10 }).toBe(1);
+  }, 90_000);
+
   it("leaves a result alone when its socket ends afterwards", async () => {
     await characterised();
     const completed = get();
@@ -328,13 +356,17 @@ describe("over HTTP", () => {
   }, 60_000);
 
   it("runs when the socket has not opened in time, and lets go of that socket", async () => {
-    conditions.socket = "held";
+    Object.assign(conditions, { socket: "held", answer: "held" });
     const started = performance.now();
     get().runCharacterize();
     await expect.poll(() => seen.http, { timeout: 30_000, interval: 10 }).toBe(1);
     // A timer may fire a moment before its time by another clock.
     expect(performance.now() - started).toBeGreaterThan(PROGRESS_OPEN_TIMEOUT_MS - 20);
+    // The socket goes at once, and not only when the result is there.
     await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
+    expect(get().isSimulating).toBe(true);
+    await expect.poll(() => held.length, { timeout: 30_000, interval: 10 }).toBe(2);
+    release();
     await ended();
     expect(get().charResult).not.toBeNull();
     expect(seen).toMatchObject({ sockets: 1, submitted: 0, http: 1 });
@@ -349,6 +381,16 @@ describe("over HTTP", () => {
     await ended();
     await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
     expect(get()).toMatchObject(nothingShown);
+    expect(seen).toMatchObject({ submitted: 0, http: 0 });
+  }, 60_000);
+
+  it("runs nothing when the source was changed and the socket never opens", async () => {
+    conditions.socket = "held";
+    get().runCharacterize();
+    otherSource();
+    await ended();
+    expect(get()).toMatchObject(nothingShown);
+    await expect.poll(() => seen.ended, { timeout: 30_000, interval: 10 }).toBe(1);
     expect(seen).toMatchObject({ submitted: 0, http: 0 });
   }, 60_000);
 
@@ -422,12 +464,16 @@ describe("events that were already on their way", () => {
       message: (frame: object) => { onmessage?.call(socket, new MessageEvent("message", { data: JSON.stringify(frame) })); },
       error: () => { onerror?.call(socket, new Event("error")); },
       close: () => { onclose?.call(socket, new CloseEvent("close")); },
+      /** The handlers the page still has on the socket. */
+      left: () => [socket.onopen, socket.onmessage, socket.onerror, socket.onclose].filter((handler) => handler !== null),
     };
   }
 
   it("leaves a later run and its result alone when an earlier one's end arrives", async () => {
     const earlier = startKept();
+    expect(earlier.left()).toHaveLength(4);
     await ended();
+    expect(earlier.left()).toEqual([]);
     const completed = get();
     expect(completed.charResult).not.toBeNull();
     earlier.close();
@@ -444,13 +490,30 @@ describe("events that were already on their way", () => {
     expect(seen).toMatchObject({ submitted: 2, http: 0 });
   }, 90_000);
 
+  it("does not take a dropped run up again when its source comes back", async () => {
+    conditions.frames = "held";
+    const dropped = startKept();
+    await expect.poll(() => seen.submitted, { timeout: 30_000, interval: 10 }).toBe(1);
+    otherSource();
+    dropped.message({ type: "progress", pct: 40, msg: "late" });
+    expect(get()).toMatchObject(nothingShown);
+    useStudioStore.setState({ sourceMode: "model" });
+    const left = get();
+    dropped.message({ type: "progress", pct: 60, msg: "later" });
+    dropped.message({ type: "error", msg: "later still" });
+    expect(get()).toBe(left);
+  }, 60_000);
+
   it("runs once over HTTP, whatever still arrives from the socket it gave up", async () => {
     conditions.socket = "held";
     const socket = startKept();
     socket.error();
+    // The run turns to HTTP at once, without waiting for the opening limit.
+    expect(socket.left()).toEqual([]);
     socket.error();
     socket.close();
     socket.open();
+    socket.close();
     socket.message({ type: "error", msg: "obsolete" });
     await ended();
     expect(get().error).toBeNull();
