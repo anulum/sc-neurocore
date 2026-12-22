@@ -14,6 +14,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Security
 
+- The locks move PyYAML to 6.0.5. Up to 6.0.4, a long base-60 integer in a YAML document costs time that grows with the
+  square of its length, also through the safe loader (CVE-2026-142207). `MindDescriptionLanguage.decode` reads YAML with
+  the PyYAML you have installed: if you decode documents from others, install PyYAML 6.0.5 or newer. Without it, the
+  decoder's limit of 1 MiB per document is the only bound on that time.
+
 - The four reviewed orjson 3.13.0 advisories of the CI optics lock (PYSEC-2026-4403 to PYSEC-2026-4406) are
   accepted until 2026-12-25. The review of 2026-12-18 found no fixed release: 3.13.0 is still the latest, and OSV
   lists only a fix commit for PYSEC-2026-4406. The optics lock is still the only one that pins orjson, and
