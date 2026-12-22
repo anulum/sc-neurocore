@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5793
+    "test_files": 5794
   },
   "documentation": {
     "public_pages": [
@@ -6867,6 +6867,7 @@
       "tests/test_native_equation_scheduling.py",
       "tests/test_native_equation_source.py",
       "tests/test_native_lane_requirement_gate.py",
+      "tests/test_native_library_load_order.py",
       "tests/test_native_program.py",
       "tests/test_nested_comparison_values.py",
       "tests/test_network/test_projection.py",

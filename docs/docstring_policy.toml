@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5790
+expected_file_count = 5791
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -83,6 +83,10 @@ rationale = "Run the demonstration of the experimental modules as a user does."
 [[file]]
 path = "tests/test_federated/test_federated_sc_round_sequences.py"
 rationale = "Whatever rounds follow each other, the budget holds and every round that ran is accounted for."
+
+[[file]]
+path = "tests/test_native_library_load_order.py"
+rationale = "HDF5 and Julia in one test process"
 
 [[file]]
 path = "tests/test_quantum_cognition_cli_memory_discipline.py"

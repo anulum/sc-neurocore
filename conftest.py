@@ -4,14 +4,16 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Import paths and load order of native libraries for every test run
 
 """Root conftest — makes src/ and bridge/ importable and starts JuliaCall first.
 
-JuliaCall starts before any test module can import Torch. It is left
+JuliaCall starts before any test module can import Torch, and after HDF5. It is left
 uninitialised when starting it would resolve a Julia project that the run did
 not ask to provision, so collecting tests never rewrites a shared project.
 """
 
+import contextlib
 import importlib
 import importlib.util
 import os
@@ -33,6 +35,9 @@ def _preload_juliacall_before_torch() -> str | None:
     JuliaCall documents a crash risk when Torch is imported first. Pytest
     collects all modules in one interpreter, so a Torch-focused test collected
     before a Julia parity test can put the process into that unsafe order.
+    HDF5 comes before Julia: an ``h5py`` built from source links the HDF5 library
+    of the distribution, which needs the distribution's ``libcurl``. Once Julia
+    has loaded its own ``libcurl``, that HDF5 library is refused.
     A Julia project that the import would resolve again is left untouched
     unless the run requires Julia; the returned notice then says why.
     """
@@ -41,6 +46,10 @@ def _preload_juliacall_before_torch() -> str | None:
     from tests.julia_requirement import disable_unrequested_julia_resolution
 
     notice = disable_unrequested_julia_resolution(os.environ)
+    if notice is None and importlib.util.find_spec("h5py") is not None:
+        # A broken h5py is reported by the tests that need it.
+        with contextlib.suppress(ImportError):
+            importlib.import_module("h5py")
     try:
         importlib.import_module("juliacall")
     except Exception:

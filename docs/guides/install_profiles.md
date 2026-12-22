@@ -245,6 +245,11 @@ had no wheel for it on 2026-12-22, so `pip` builds them from source:
 | `h5py` 3.16.0 | `studio`, `nir`, `sonata`, `interop-snntorch`, `interop-sinabs`, `full` | A C compiler and the HDF5 headers, for example `libhdf5-dev` and `pkg-config` on Debian and Ubuntu |
 | `numexpr` 2.14.2, through PyTables | `neuroml` | A C++ compiler |
 
+An `h5py` built this way uses the HDF5 library of the system. The one of Debian and
+Ubuntu needs the system's `libcurl`, and Julia brings its own. Import `h5py` before the
+first computation in Julia: later, the same process refuses it with
+``version `CURL_OPENSSL_4' not found``.
+
 On Python 3.14 every extra installs from wheels. The Studio desktop bundle and the
 locked workstation environment use CPython 3.14.
 
