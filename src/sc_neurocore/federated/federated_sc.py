@@ -167,7 +167,7 @@ class PrivacyAccountant:
     def consume_round(self, mechanism: DPMechanism, bitstream_length: int) -> bool:
         """Account for one round. Returns True if budget remains."""
         eps_1 = mechanism.per_bit_epsilon()
-        # RDP of randomized response at order alpha
+        # RDP of randomised response at order alpha
         rdp_step = (
             (self.alpha / (self.alpha - 1))
             * math.log(
@@ -697,10 +697,10 @@ def stochastic_quantize(
     levels: int,
     rng: np.random.Generator,
 ) -> np.ndarray[Any, Any]:
-    """Stochastic quantization to reduce communication bits.
+    """Stochastic quantisation to reduce communication bits.
 
-    Quantizes each gradient to one of ``levels`` levels with
-    unbiased randomized rounding. E[Q(g)] = g.
+    Quantises each gradient to one of ``levels`` levels with
+    unbiased randomised rounding. E[Q(g)] = g.
     """
     g_min, g_max = gradients.min(), gradients.max()
     span = g_max - g_min

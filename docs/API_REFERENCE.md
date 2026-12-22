@@ -26406,10 +26406,10 @@ Each client is independently included with probability ``sampling_rate``.
 This provides privacy amplification by a factor of O(sampling_rate).
 
 ### Function `stochastic_quantize(gradients, levels, rng)`
-Stochastic quantization to reduce communication bits.
+Stochastic quantisation to reduce communication bits.
 
-Quantizes each gradient to one of ``levels`` levels with
-unbiased randomized rounding. E&#91;Q(g)&#93; = g.
+Quantises each gradient to one of ``levels`` levels with
+unbiased randomised rounding. E&#91;Q(g)&#93; = g.
 
 ### Function `krum_select(client_vectors, num_byzantine)`
 Multi-Krum selection: find the vector closest to most others.
