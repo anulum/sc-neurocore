@@ -35,9 +35,17 @@ def _lower_bounds(project_file: str) -> dict[str, Version]:
     return bounds
 
 
+def _workflow() -> dict[str, Any]:
+    """Return ``ci.yml``."""
+    workflow: dict[str, Any] = yaml.safe_load(
+        (ROOT / ".github/workflows/ci.yml").read_text("utf-8")
+    )
+    return workflow
+
+
 def _job() -> dict[str, Any]:
     """Return the ``minimum-dependencies`` job of ``ci.yml``."""
-    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text("utf-8"))["jobs"]
+    jobs = _workflow()["jobs"]
     assert "minimum-dependencies" in jobs["build"]["needs"]
     job: dict[str, Any] = jobs["minimum-dependencies"]
     return job
@@ -63,6 +71,14 @@ def test_ci_tests_the_base_package_on_that_lock_alone() -> None:
     assert len(selected) >= 10
     for pattern in selected:
         assert list(ROOT.glob(pattern)), pattern
+
+
+def test_the_job_requires_no_lane_that_it_does_not_install() -> None:
+    """``ci.yml`` requires the engine and each language lane of its jobs; this one has none."""
+    required = {name for name in _workflow()["env"] if name.startswith("SC_NEUROCORE_REQUIRE_")}
+    assert "SC_NEUROCORE_REQUIRE_ENGINE" in required
+    settings = _job()["steps"][-1]["env"]
+    assert {name for name, value in settings.items() if value == "0"} == required
 
 
 def test_the_guide_states_the_bounds() -> None:

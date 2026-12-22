@@ -4210,6 +4210,11 @@ jobs:
         env:
           PYTHONPATH: src
           OPENBLAS_NUM_THREADS: "1" # one worker per core already; more threads only wait for each other
+          # The base package has neither the engine nor a language lane; their tests skip here.
+          SC_NEUROCORE_REQUIRE_ENGINE: "0"
+          SC_NEUROCORE_REQUIRE_JULIA: "0"
+          SC_NEUROCORE_REQUIRE_GO: "0"
+          SC_NEUROCORE_REQUIRE_MOJO: "0"
         run: >-
           python -m pytest -q -n auto
           tests/test_autofit_*.py
