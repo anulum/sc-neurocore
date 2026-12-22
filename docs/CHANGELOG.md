@@ -990,6 +990,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   a damaged Q-format in a stored workspace, and says why it failed. Such a run ended without a message before and
   left the Studio busy.
 
+- The Studio again checks for an empty answer when it loads a model's details, and says that the service sent none. An
+  earlier check had ended the selection without a word and was later removed; the page then showed only an internal
+  JavaScript error.
+
 - The Studio says when the equation templates, a chosen model or a chosen experiment cannot be loaded, and why. Before,
   the page showed nothing. The template list has its own retry, like the model and experiment libraries.
 

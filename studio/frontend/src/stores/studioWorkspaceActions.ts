@@ -169,10 +169,6 @@ export function createStudioWorkspaceActions(
     const version = ++modelSelectionVersion;
     const edits = currentEdits;
     set({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
-    // No `detail === null` guard: the route's contract does not allow one, and
-    // the guard that used to be here defended a single field of a response that
-    // nothing validates. Response validation at the API boundary is recorded as
-    // its own unit.
     const detail = await fetchSelectedDetail(name, version);
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;

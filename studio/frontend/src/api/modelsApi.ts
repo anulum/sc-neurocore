@@ -38,11 +38,18 @@ export const fetchModels = () => get<ModelSummary[]>("/models");
 /**
  * Read one model's full contract: parameters, ranges, states and provenance.
  *
+ * An empty answer is refused here, before anything reads a field of it, so that whoever asked can say what is missing
+ * instead of naming the field it failed on.
+ *
  * @param name - The model's catalogue name.
  * @returns Everything needed to configure and run it.
+ * @throws {Error} When the service answers with nothing.
  */
-export const fetchModelDetail = (name: string) =>
-  get<ModelDetail>(`/models/${encodeURIComponent(name)}`);
+export const fetchModelDetail = async (name: string): Promise<ModelDetail> => {
+  const detail = await get<ModelDetail | null>(`/models/${encodeURIComponent(name)}`);
+  if (detail === null) throw new Error("The service sent no details for this model");
+  return detail;
+};
 
 /**
  * Read the facets the catalogue can be filtered by.

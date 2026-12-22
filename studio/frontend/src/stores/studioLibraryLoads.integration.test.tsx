@@ -8,6 +8,7 @@
 
 // @vitest-environment happy-dom
 
+import { createServer as createHttpServer, get as httpGet, type Server } from "node:http";
 import { createServer } from "node:net";
 
 import type { Window } from "happy-dom";
@@ -250,6 +251,65 @@ describe("a choice the service cannot answer", () => {
     await get().loadPreset("fpga_precision");
     expect(get().error).toBe(`The experiment fpga_precision could not be loaded (${await refusal("/api/presets/fpga_precision")}).`);
   }, 60_000);
+});
+
+describe("a service that answers a model's details with nothing", () => {
+  const nothing = "The service sent no details for this model";
+  let relay: Server | undefined;
+  let relayed = "";
+
+  // The live service refuses an unknown model and never answers one with null, so a relay before it does: the list of
+  // models is the service's own, and every other answer is an empty one.
+  beforeAll(async () => {
+    const listening = createHttpServer((incoming, outgoing) => {
+      if (incoming.url === "/api/models") {
+        httpGet(`${origin}/api/models`, (list) => { outgoing.writeHead(list.statusCode ?? 502, list.headers); list.pipe(outgoing); });
+      } else {
+        outgoing.writeHead(200, { "Content-Type": "application/json" });
+        outgoing.end("null");
+      }
+    });
+    relay = listening;
+    await new Promise<void>((resolve) => { listening.listen(0, "127.0.0.1", resolve); });
+    const address = listening.address();
+    if (address === null || typeof address === "string") throw new Error("The relay has no port.");
+    relayed = `http://127.0.0.1:${String(address.port)}`;
+  });
+  afterAll(async () => {
+    relay?.closeAllConnections();
+    await new Promise((resolve) => { if (relay === undefined) resolve(undefined); else relay.close(resolve); });
+  });
+
+  it("says so for a chosen model, and runs nothing", async () => {
+    dom.happyDOM.setURL(relayed);
+    await get().selectModel("AdExNeuron");
+    expect(get()).toMatchObject({
+      selectedModelName: "AdExNeuron", modelDetail: null, isSimulating: false,
+      error: `The model AdExNeuron could not be loaded (${nothing}).`,
+    });
+    expect(posts).toEqual([]);
+  }, 60_000);
+
+  it("says so beside the library for the model the catalogue opens with", async () => {
+    useStudioStore.setState({ sourceMode: "model", selectedModelName: "" });
+    dom.happyDOM.setURL(relayed);
+    await get().loadModels();
+    expect(get().models.length).toBeGreaterThan(0);
+    expect(get()).toMatchObject({ selectedModelName: get().models[0]?.name, modelDetail: null, modelsError: nothing, error: null });
+    expect(posts).toEqual([]);
+  }, 60_000);
+
+  it("says so for the model of a restored session, and keeps the session's settings", async () => {
+    await get().selectModel("PerfectIntegratorNeuron");
+    get().setModelParam("v_threshold", 1.5);
+    expect(get().saveSession("answered with nothing").status).toBe("ok");
+    await get().selectModel("AdExNeuron");
+    dom.happyDOM.setURL(relayed);
+    get().loadSession("answered with nothing");
+    await expect.poll(() => get().error, { timeout: 30_000, interval: 50 }).toBe(nothing);
+    expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", isSimulating: false });
+    expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
+  }, 90_000);
 });
 
 describe("two choices, the later one answered first", () => {
