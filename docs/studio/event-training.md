@@ -319,10 +319,12 @@ need to change when the artifact budget changes.
 Exact resume transfers the complete verified source checkpoint and its
 metadata as seed inputs. Set the trusted aggregate seed budget for both files
 on the API boundary and storage authority; it is independent of the frame and
-output artifact ceilings. Seeds travel in bounded frames under the original
-deadline. The worker verifies their complete digests against the restore plan
-before loading saved model, optimiser and RNG state. Changing the source
-manifest, split or encoder is refused rather than treated as exact resume.
+output artifact ceilings. Files that exceed it are refused with HTTP 422 and
+"Studio job seed input exceeds configured size limit." Seeds travel in bounded
+frames under the original deadline. The worker verifies their complete digests
+against the restore plan before loading saved model, optimiser and RNG state.
+Changing the source manifest, split or encoder is refused rather than treated
+as exact resume.
 
 When an isolated API generation disappears, the worker lifetime guard stops
 its registered process group. Authority reconciliation marks a job

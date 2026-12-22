@@ -133,6 +133,9 @@ class IsolatedJobManager:
         """Admit a named process job and supervise its launched worker here."""
         if kind not in self._allowed_kinds:
             raise StudioJobRefused(f"Studio job kind '{kind}' is not allowed.")
+        seeds = dict(seed_inputs or {})
+        if sum(len(data) for data in seeds.values()) > self._configuration.max_seed_bytes:
+            raise StudioJobRefused("Studio job seed input exceeds configured size limit.")
         delegation = _delegation()
         job = submit_named(
             self._configuration,
@@ -145,7 +148,7 @@ class IsolatedJobManager:
             timeout_seconds=(
                 self._default_timeout_seconds if timeout_seconds is None else timeout_seconds
             ),
-            seed_inputs=dict(seed_inputs or {}),
+            seed_inputs=seeds,
             workspace=workspace,
             idempotency_key=idempotency_key,
             experiment_sha256=experiment_sha256,

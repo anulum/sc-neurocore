@@ -954,6 +954,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A restore of training weights that is larger than the seed budget of the separate storage service now says so. The
+  Studio answered "Invalid input", as if the request were wrong. It gives the same sentence as without a separate
+  storage: "Studio job seed input exceeds configured size limit."
+
 - A full job queue is no longer blamed on the caller. When all four job slots and the 32 places behind them are taken,
   the Studio answered a valid training, analysis, scan, fit, compile or synthesis request with "Invalid input" or an
   internal error. These routes now answer HTTP 503 with `job_queue_full` and the counts, as the graph and recording
