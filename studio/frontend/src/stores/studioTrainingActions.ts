@@ -107,6 +107,24 @@ export function createStudioTrainingActions(
   let trainingListVersion = 0;
   let importVersion = 0;
 
+  /**
+   * Identify the settings a run would start under, or tell the reader why they cannot be.
+   *
+   * Asked before anything starts, so a refusal sends nothing and leaves the run on screen as it was.
+   *
+   * @param config - The training settings.
+   * @param fallback - What to say when the refusal has no text of its own.
+   * @returns The key a finished run is compared by, or `null` once the refusal is shown.
+   */
+  const identifyTraining = (config: StudioState["trainingConfig"], fallback: string): string | null => {
+    try {
+      return studioTrainingKey(config);
+    } catch (error: unknown) {
+      set(trainingFailureState(error, fallback));
+      return null;
+    }
+  };
+
   const observeTrainingStream = (jobId: string): void => {
     trainingStream?.close();
     const version = trainingSelectionVersion;
@@ -248,13 +266,15 @@ export function createStudioTrainingActions(
   startTraining: async () => {
     const s = get();
     if (s.trainingStatus === "running") return;
+    const trainingExperimentKey = identifyTraining(s.trainingConfig, "Training start failed");
+    if (trainingExperimentKey === null) return;
     // Recorded at the start rather than at the end: what makes a finished run
     // stale is a change to what was trained, and the reader can change that
     // while the run is going.
     const version = ++trainingSelectionVersion;
     trainingStream?.close();
     trainingStream = null;
-    set({ ...trainingStartState(), trainingExperimentKey: studioTrainingKey(s.trainingConfig) });
+    set({ ...trainingStartState(), trainingExperimentKey });
     try {
       const result = await apiStartTraining(trainingRequestBody(s.trainingConfig));
       if (version !== trainingSelectionVersion) {
@@ -379,6 +399,8 @@ export function createStudioTrainingActions(
       return;
     }
     if (["starting", "running", "stopping", "unknown", "disconnected"].includes(s.trainingStatus)) return;
+    const trainingExperimentKey = identifyTraining(s.trainingConfig, "Training weight attach failed");
+    if (trainingExperimentKey === null) return;
     const version = ++trainingSelectionVersion;
     trainingStream?.close();
     trainingStream = null;
@@ -399,7 +421,7 @@ export function createStudioTrainingActions(
       set({
         ...trainingStartState(), ...trainingStartedState(attach.job_id),
         ...trainingWeightAttachLoadedState(attach),
-        trainingExperimentKey: studioTrainingKey(s.trainingConfig),
+        trainingExperimentKey,
         trainingObservedConfig: s.trainingConfig,
       });
       observeTrainingStream(attach.job_id);

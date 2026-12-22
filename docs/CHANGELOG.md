@@ -912,6 +912,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio refuses to start a training run, or to attach trained weights, under settings it cannot identify, such as an
+  infinite learning rate, and says why. A start ended without a message before, and an attach was reported as failed
+  although the service was running it.
+
 - The Studio workbench stays on screen when an equation cannot be identified, for example after half of a surrogate
   pair was pasted into it. The page went blank before. It now names the refusal until the equation is corrected.
 
