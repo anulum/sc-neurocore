@@ -81,6 +81,12 @@ Heaviside spike function:
 | straight_through | Bengio et al. 2013 | identity |
 | triangular | Esser et al. 2016 | max(0, 1 - |x|/width) / width |
 
+The form asks the service for these functions and for the target profiles of a
+conversion run when the Training view opens. If one of the lists cannot be
+loaded, the page says so and gives the reason. A list loaded before stays;
+without one the form offers the six functions above and no target. Open the
+view again to retry.
+
 ### Neuron Cell Types
 
 The training backend uses sc-neurocore's 11 PyTorch-compatible spiking

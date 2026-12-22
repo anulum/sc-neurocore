@@ -20,6 +20,7 @@ import {
   attachTrainingWeights as apiAttachTrainingWeights,
   attachTrainingWeightsLive as apiAttachTrainingWeightsLive,
 } from "../api/client";
+import { failureText } from "../failureText";
 import { parseTrainingCheckpointPayload } from "../trainingCheckpoint";
 import { verifyTrainingWeightArtifactBlob } from "../trainingRestore";
 import {
@@ -207,13 +208,17 @@ export function createStudioTrainingActions(
     try {
       const trainingSurrogates = await apiFetchSurrogates();
       set(trainingSurrogatesLoadedState(trainingSurrogates));
-    } catch { /* non-critical */ }
+    } catch (error) {
+      set({ error: `The surrogate functions could not be loaded (${failureText(error)}). Open the Training view again to retry.` });
+    }
   },
 
   loadTargetProfiles: async () => {
     try {
       set({ trainingTargetProfiles: readTrainingTargetProfiles(await apiFetchTargetProfiles()) });
-    } catch { /* non-critical: the form still offers no target */ }
+    } catch (error) {
+      set({ error: `The target profiles could not be loaded (${failureText(error)}). Open the Training view again to retry.` });
+    }
   },
 
   loadTrainingJobs: async () => {

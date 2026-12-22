@@ -14,8 +14,6 @@ import {
   attachTrainingWeightsLive,
   downloadTrainingCheckpoint,
   fetchStudioJobArtifact,
-  fetchSurrogates,
-  fetchTargetProfiles,
   fetchTrainingJobs,
   fetchTrainingStatus,
   importTrainingCheckpoint,
@@ -27,11 +25,9 @@ import {
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { parseTrainingCheckpointPayload } from "../trainingCheckpoint";
 import { trainingCheckpointExportPlan, trainingWeightRestoreVerificationExportPlan } from "../trainingExports";
-import { readTrainingTargetProfiles } from "../trainingRequest";
 import { verifyTrainingWeightArtifactBlob } from "../trainingRestore";
 import {
   trainingCheckpointImportedState,
-  trainingSurrogatesLoadedState,
   trainingWeightLiveAttachLoadedState,
   trainingWeightMaterializationLoadedState,
   trainingWeightRestoreVerificationLoadedState,
@@ -50,8 +46,6 @@ vi.mock("../api/client", async () => {
     attachTrainingWeightsLive: vi.fn(),
     downloadTrainingCheckpoint: vi.fn(),
     fetchStudioJobArtifact: vi.fn(),
-    fetchSurrogates: vi.fn(),
-    fetchTargetProfiles: vi.fn(),
     fetchTrainingJobs: vi.fn(),
     fetchTrainingStatus: vi.fn(),
     importTrainingCheckpoint: vi.fn(),
@@ -72,10 +66,6 @@ vi.mock("../trainingCheckpoint", async () => {
 vi.mock("../trainingExports", async () => {
   const actual = await vi.importActual<typeof import("../trainingExports")>("../trainingExports");
   return { ...actual, trainingCheckpointExportPlan: vi.fn(), trainingWeightRestoreVerificationExportPlan: vi.fn() };
-});
-vi.mock("../trainingRequest", async () => {
-  const actual = await vi.importActual<typeof import("../trainingRequest")>("../trainingRequest");
-  return { ...actual, readTrainingTargetProfiles: vi.fn() };
 });
 vi.mock("../trainingRestore", async () => {
   const actual = await vi.importActual<typeof import("../trainingRestore")>("../trainingRestore");
@@ -152,30 +142,6 @@ async function following(id = "sj_1", value = "running") {
   await made.store.getState().selectTrainingJob(id);
   return made;
 }
-
-describe("surrogates and target profiles", () => {
-  it("loads the surrogates, and treats a failure as not critical", async () => {
-    const { store } = studioStore();
-    const surrogates = answer(fetchSurrogates, [{ name: "fast_sigmoid" }]);
-    vi.mocked(fetchSurrogates).mockResolvedValueOnce(surrogates).mockRejectedValueOnce(new Error("offline"));
-    await store.getState().loadSurrogates();
-    expect(store.getState()).toMatchObject(trainingSurrogatesLoadedState(surrogates));
-    await store.getState().loadSurrogates();
-    expect(store.getState().error).toBeNull();
-  });
-
-  it("loads the target profiles the request reader accepts, and offers none on a failure", async () => {
-    const { store } = studioStore();
-    vi.mocked(fetchTargetProfiles).mockResolvedValueOnce(answer(fetchTargetProfiles, {}));
-    vi.mocked(readTrainingTargetProfiles).mockReturnValueOnce(["loihi2"] as unknown as ReturnType<typeof readTrainingTargetProfiles>);
-    await store.getState().loadTargetProfiles();
-    expect(store.getState().trainingTargetProfiles).toEqual(["loihi2"]);
-    vi.mocked(fetchTargetProfiles).mockRejectedValueOnce(new Error("offline"));
-    await store.getState().loadTargetProfiles();
-    expect(store.getState().trainingTargetProfiles).toEqual(["loihi2"]);
-    expect(store.getState().error).toBeNull();
-  });
-});
 
 describe("the job list", () => {
   it("selects the newest job when nothing is selected and nothing runs", async () => {
