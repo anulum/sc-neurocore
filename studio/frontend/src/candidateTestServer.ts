@@ -118,7 +118,7 @@ export async function startCandidateTestServer(
     "origins=(origin, sys.argv[4]) if sys.argv[4] else (origin,)",
     "limits=dict(job_default_timeout_seconds=float(sys.argv[5])) if sys.argv[5] else {}",
     "print(json.dumps({'port':sock.getsockname()[1]}),flush=True)",
-    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, **auth, **limits)), fd=sock.fileno(), log_level='warning')",
+    "uvicorn.run(create_app(StudioRuntimeSettings(job_root_path=sys.argv[1]+'/jobs', audit_log_path=sys.argv[1]+'/audit.jsonl', benchmark_databank_path=sys.argv[1]+'/benchmarks.jsonl', cors_allowed_origins=origins, websocket_allowed_origins=origins, **auth, **limits)), fd=sock.fileno(), log_level='warning')",
   ].join("\n");
   const child = spawn(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", [
     "-u", "-c", code, root, browserPassword === undefined ? "local" : "users", JSON.stringify(firstAccountRoles), browserOrigin ?? "",
