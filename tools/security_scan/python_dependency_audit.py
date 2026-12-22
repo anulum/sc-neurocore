@@ -18,6 +18,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from dataclasses import asdict
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +90,36 @@ def validate_dependency_report(
     if set(found) != expected:
         raise ValueError("Dependency audit does not cover the exact requested versions.")
     return found
+
+
+def settle_report(repo_root: Path, report: dict[str, Any], *, today: date | None = None) -> None:
+    """Write the coverage and the verdict of a finished audit into its report.
+
+    Parameters
+    ----------
+    repo_root : pathlib.Path
+        Repository whose table of reviewed records applies.
+    report : dict
+        Report with the ``errors``, ``profiles`` and ``dependencies`` of the run. The keys
+        ``coverage_complete``, ``exception_errors``, ``accepted_advisories`` and ``passed`` are set.
+        An audit passes only when every profile is covered without an error, no record is in error
+        and every finding is accepted.
+    today : datetime.date or None
+        The day of the review; None takes the current day.
+    """
+    report["coverage_complete"] = (
+        bool(report["profiles"])
+        and not report["errors"]
+        and all(profile["coverage_complete"] for profile in report["profiles"])
+    )
+    accepted, exception_errors = review_findings(repo_root, report["dependencies"], today=today)
+    report["exception_errors"] = exception_errors
+    report["accepted_advisories"] = accepted
+    report["passed"] = (
+        report["coverage_complete"]
+        and not exception_errors
+        and not unaccepted_findings(report["dependencies"], accepted)
+    )
 
 
 def run_dependency_audit(
@@ -244,19 +275,7 @@ def run_dependency_audit(
         report["errors"].append("Python audit inputs changed during execution.")
     report["dependencies"] = [dependencies[k] for k in sorted(dependencies)]
     report["constraints"] = {CONSTRAINT_INPUT: snapshot.get(CONSTRAINT_INPUT)}
-    report["coverage_complete"] = (
-        bool(profiles)
-        and not report["errors"]
-        and all(p["coverage_complete"] for p in report["profiles"])
-    )
-    accepted, exception_errors = review_findings(repo_root, report["dependencies"])
-    report["exception_errors"] = exception_errors
-    report["accepted_advisories"] = accepted
-    report["passed"] = (
-        report["coverage_complete"]
-        and not report["exception_errors"]
-        and not unaccepted_findings(report["dependencies"], accepted)
-    )
+    settle_report(repo_root, report)
     (security / "pip_audit.json").write_text(
         json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
