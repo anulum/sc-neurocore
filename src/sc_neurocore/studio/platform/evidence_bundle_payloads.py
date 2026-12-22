@@ -47,7 +47,6 @@ def _json_object(payload: Mapping[str, object], error_message: str) -> dict[str,
 
 def _project_workspace_payload(payload: Mapping[str, object]) -> dict[str, JsonValue]:
     """Validate a saved Studio project payload before bundle export."""
-
     result = _json_object(payload, "Studio project payload must be JSON.")
     name = result.get("name")
     if not isinstance(name, str) or not name:
@@ -130,9 +129,15 @@ def _weight_restore_payload(payload: Mapping[str, object]) -> dict[str, JsonValu
 
     result = _json_object(payload, "Studio weight-restore payload must be JSON.")
     validate_training_weight_restore_evidence(result)
-    if result.get("evidence_classification") != validate_studio_evidence_classification("training"):
+    expected = validate_studio_evidence_classification("training")
+    # Named invariant (owner ruling 2026-12-18): the restore evidence validator above has
+    # already refused every other classification, which the bundle tests pin.
+    if result.get("evidence_classification") != expected:  # pragma: no cover - named invariant
         raise ValueError("Studio weight-restore payload must be classified as training evidence.")
-    if result.get("status") != validate_studio_evidence_status("completed"):
+    completed = validate_studio_evidence_status("completed")
+    # Named invariant (owner ruling 2026-12-18): the same validator has already refused
+    # every other status, which the bundle tests pin.
+    if result.get("status") != completed:  # pragma: no cover - named invariant
         raise ValueError("Studio weight-restore payload must have completed evidence status.")
     return result
 
@@ -146,11 +151,17 @@ def _weight_restore_attach_payload(payload: Mapping[str, object]) -> dict[str, J
 
     result = _json_object(payload, "Studio weight-restore attach payload must be JSON.")
     validate_training_weight_restore_attach_evidence(result)
-    if result.get("evidence_classification") != validate_studio_evidence_classification("training"):
+    expected = validate_studio_evidence_classification("training")
+    # Named invariant (owner ruling 2026-12-18): the attach evidence validator above has
+    # already refused every other classification, which the bundle tests pin.
+    if result.get("evidence_classification") != expected:  # pragma: no cover - named invariant
         raise ValueError(
             "Studio weight-restore attach payload must be classified as training evidence."
         )
-    if result.get("status") != validate_studio_evidence_status("completed"):
+    completed = validate_studio_evidence_status("completed")
+    # Named invariant (owner ruling 2026-12-18): the same validator has already refused
+    # every other status, which the bundle tests pin.
+    if result.get("status") != completed:  # pragma: no cover - named invariant
         raise ValueError(
             "Studio weight-restore attach payload must have completed evidence status."
         )

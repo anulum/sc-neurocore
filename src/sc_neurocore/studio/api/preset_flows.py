@@ -80,9 +80,17 @@ def _build_default_flow_plan_payload(preset_id: str) -> dict[str, Any]:
         endpoint = action.get("endpoint")
         method = action.get("method")
         template = action.get("payload_template")
-        if not isinstance(action_id, str) or not isinstance(endpoint, str):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue has a text id, which the preset catalogue test pins.
+        if not isinstance(action_id, str):  # pragma: no cover - named invariant
             continue
-        if not isinstance(template, dict):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue names an endpoint the execute route runs, which the same test pins.
+        if not isinstance(endpoint, str):  # pragma: no cover - named invariant
+            continue  # pragma: no cover
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue defines a dict payload template, which the preset catalogue test pins.
+        if not isinstance(template, dict):  # pragma: no cover - named invariant
             raise ValueError(f"action '{action_id}' does not define a payload template")
         plan_actions.append(
             {
@@ -128,10 +136,14 @@ def _execute_default_flow_with_overrides(
     action_order: list[str] = []
     for action in actions:
         action_id = action.get("id")
-        if not isinstance(action_id, str):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue has a text id, which the preset catalogue test pins.
+        if not isinstance(action_id, str):  # pragma: no cover - named invariant
             continue
         template = action.get("payload_template")
-        if not isinstance(template, dict):
+        # Named invariant (owner ruling 2026-12-18): every action of the static preset
+        # catalogue defines a dict payload template, which the preset catalogue test pins.
+        if not isinstance(template, dict):  # pragma: no cover - named invariant
             raise ValueError(f"action '{action_id}' does not define a payload template")
         overrides = action_overrides.get(action_id, {})
         resolved = _resolve_action_payload(preset_id, action_id, action, template, overrides)

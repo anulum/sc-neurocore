@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5756
+expected_file_count = 5757
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -120,6 +120,10 @@ rationale = "Describe native DVS decoder selection, owned output, and subprocess
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"
 rationale = "Describe the authenticated recording routes, request fields, and artifact delivery."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py"
+rationale = "Validate every payload an evidence bundle takes in and rebuild it as plain JSON."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/policy_routes.py"

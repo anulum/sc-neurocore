@@ -334,6 +334,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the Studio default-flow routes and the evidence bundle's payload checks. Their guards
+  that no input reaches stay in the code under licensed pragmas, each below its named invariant, and the coverage
+  debt page registers them.
+
 - The coverage union measures two more Studio modules, the DCLS kernel panel and the storage of training
   configurations. New tests admit and restore an event declaration of exactly 64 MiB and refuse one byte more, read a
   benchmark record with a backend that did not run, and refuse a preset override that drops the preset's layer names.
