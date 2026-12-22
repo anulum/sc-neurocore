@@ -193,6 +193,42 @@ it("withdraws completion on a stale sweep choice without submitting", async () =
   expect(complete()).toBe(false);
 }, 180_000);
 
+/** Settings the experiment key refuses, written through the store's own actions, and the refusal the reader sees. */
+const UNSEALABLE = [
+  ["an equation holding an unpaired surrogate", () => { get().setEquations([`dv/dt = -v ${String.fromCharCode(0xd800)}`]); },
+    "A sealable string must not contain an unpaired surrogate."],
+  ["an infinite drive current", () => { get().setCurrent(Number.POSITIVE_INFINITY); }, "Infinity is not a sealable JSON number."],
+] as const;
+
+it.each(UNSEALABLE)("reports %s and submits nothing", async (_, write, refusal) => {
+  await get().runFICurve();
+  expect(complete()).toBe(true);
+  const oldResult = get().fiResult;
+  write();
+  await settle();
+  submitted.length = 0;
+  await expect(get().runFICurve()).resolves.toBeUndefined();
+  expect(submitted).toStrictEqual([]);
+  expect(get().error).toBe(refusal);
+  expect(get().isSimulating).toBe(false);
+  // The earlier curve stays on screen but no longer counts as this experiment's completed analysis.
+  expect(get().analysisExperimentKey).toBeNull();
+  expect(get().fiResult).toBe(oldResult);
+}, 180_000);
+
+it.each(UNSEALABLE)("ends a running analysis with the refusal of %s", async (_, write, refusal) => {
+  const admitted = holdAdmission();
+  const run = get().runFICurve();
+  await admitted.reached;
+  write();
+  admitted.release();
+  await expect(run).resolves.toBeUndefined();
+  expect(get().error).toBe(refusal);
+  expect(get().isSimulating).toBe(false);
+  expect(get().analysisExperimentKey).toBeNull();
+  expect(get().fiResult).toBeNull();
+}, 180_000);
+
 it.each(["completed", "failed"] as const)("does not land a late %s analysis on a different source", async (status) => {
   if (status === "failed") await writeFailingEquation();
   const admitted = holdAdmission();

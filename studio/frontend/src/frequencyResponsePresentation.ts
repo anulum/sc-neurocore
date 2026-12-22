@@ -18,19 +18,15 @@ const STATUS_LABELS: Readonly<Record<FrequencyResponsePointStatus, string>> = {
   measured: "Measured",
 };
 
-/** The words for each phase reference the service declares. */
-const PHASE_REFERENCE_LABELS: Record<FreqResponse["phase_reference"], string> = {
-  "signed-drive-maximum": "signed drive maximum",
-};
-
 /**
  * Name the phase convention of this actual result.
  *
- * @param result - The measured sweep.
+ * @param result - The measured sweep, including older stored forms.
  * @returns The reference for the phase label.
  */
 export function frequencyPhaseLabel(result: FreqResponse): string {
-  return PHASE_REFERENCE_LABELS[result.phase_reference];
+  return result.phase_reference === "signed-drive-maximum"
+    ? "signed drive maximum" : "positive sine peak (legacy)";
 }
 
 /**
@@ -82,7 +78,7 @@ export function frequencyResponseArtefact(
     frequency, result.cycles[i], result.samples_per_period?.[i], result.point_status?.[i],
     result.rates[i], result.modulation_hz[i], result.gain[i], result.phase_lag_deg[i],
     result.phase_quantization_deg?.[i], result.vector_strength[i],
-    result.phase_reference, result.minimum_phase_vector_strength,
+    result.phase_reference ?? "positive-sine-peak", result.minimum_phase_vector_strength,
     result.bias, result.depth,
   ].join(","));
   return {

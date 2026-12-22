@@ -125,7 +125,7 @@ export type StudioAnalysisJobRunnerResult =
       kind: AnalysisJobKind | null;
       state: AnalysisJobViewState | null;
       startPatch: StudioAnalysisStartStatePatch | null;
-      failurePatch: StudioAnalysisFailureStatePatch | null;
+      failurePatch: StudioAnalysisFailureStatePatch;
     };
 
 /**
@@ -147,7 +147,8 @@ function selectionKind(selection: AnalysisJobSelection): AnalysisJobKind {
  * @param input - The simulation configuration and the analysis to run.
  * @param options - The API, the poll interval, and the seams a caller may
  *   replace. `applyPatch` is called with the start patch before submitting and
- *   with the result or failure patch at the end, so a store follows the job
+ *   with the result or failure patch at the end; a request refused before
+ *   submission has only the failure patch. A store follows the job this way
  *   without this module importing one.
  * @returns The patch and the terminal state, or the refusal with the stage it
  *   happened at.
@@ -159,6 +160,8 @@ export async function runStudioAnalysisJob(
   const kind = selectionKind(input.selection);
   const built = buildAnalysisJobRequest(input.simulation, input.selection);
   if (!built.ok) {
+    const failurePatch = studioAnalysisFailureState(built.error);
+    options.applyPatch?.(failurePatch);
     return {
       ok: false,
       error: built.error,
@@ -166,7 +169,7 @@ export async function runStudioAnalysisJob(
       kind,
       state: null,
       startPatch: null,
-      failurePatch: null,
+      failurePatch,
     };
   }
 

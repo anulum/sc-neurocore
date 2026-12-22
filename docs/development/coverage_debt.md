@@ -70,6 +70,16 @@ is measured.
 
 ## Code removed as provably useless
 
+Rows under `studio/frontend` name the TypeScript source of the Studio.
+
 | File | Function | Removed code | Proof |
 |---|---|---|---|
 | `src/sc_neurocore/studio/model_introspection.py` | `_classify_fields` | The second branch for known state variables, `elif name in _KNOWN_STATE_VARS` | The first condition of the same chain is `name in _KNOWN_STATE_VARS or ...`, so it takes every name the branch could take. The name is a local string and the set never changes. On all 185 registered models and 2,652 constructed field names, the classifier with the branch and the one without it gave the same result, and the branch ran 0 times. |
+| `studio/frontend/src/analysisJobRecordValidation.ts` | `validateAnalysisJobReceipt` | The arm for `job_id_mismatch` | The arm gave the text `analysis_job_receipt_job_id_mismatch`. The general form, `analysis_job_receipt_` followed by the job error, gives the same text for the same error. |
+| `studio/frontend/src/stores/studioWorkspaceActions.ts` | `loadPreset` | The check that a chosen preset's run settings are not null | `presetSelection` is the only place a selection is made. It fills the field with `modelPresetRuntimeState`, which returns an object on its only path, and the field's type excludes null. |
+| `studio/frontend/src/viewDescriptions.ts` | `describeSensitivity` | `?? 0` on an elasticity | The list is filtered to rows whose elasticity is not null in the statement before. |
+| `studio/frontend/src/viewDescriptions.ts` | `describeFrequency` | `?? null` on a frequency and `?? 0` on a measured gain | The index runs below the length of the frequency list it reads, and a measured point carries its own gain. |
+| `studio/frontend/src/viewDescriptions.ts` | `describeIsi` | `?? -Infinity` and `?? 0` on the busiest bin | The bin's index is 0 or one the same loop has already visited in the same list, and the count is read only when the list holds an interval. |
+| `studio/frontend/src/viewDescriptions.ts` | `describeIsi` | The null checks of the interval mean and coefficient of variation | `SpikeStats` has two forms: all three interval statistics are null, or none is. Every simulation, comparison and multi-model answer passes `readSimulateResponse`, which refuses any other form. |
+| `studio/frontend/src/analysisJobSession.ts` | `createAnalysisJobSession` | The closed check inside `apply` | Each call of `apply` directly follows a check of the generation or of the disposal, with no wait between them, and a disposal advances the generation. |
+| `studio/frontend/src/components/ModelBrowser.tsx` | `ModelBrowser` | The check in the scan control's click handler | The control is disabled on the same condition, and the scan session it calls refuses a start on that condition again. |

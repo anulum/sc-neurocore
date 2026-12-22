@@ -147,7 +147,9 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome.state).toBeNull();
     expect(submit).not.toHaveBeenCalled();
     expect(fetchJob).not.toHaveBeenCalled();
-    expect(applyPatch).not.toHaveBeenCalled();
+    // The refusal reaches the store as its only patch, so the reader sees why nothing ran.
+    expect(outcome.failurePatch.error).toBe("analysis_request_dt_invalid");
+    expect(applyPatch.mock.calls).toEqual([[outcome.failurePatch]]);
   });
 
   it("runs pending→running→completed and sinks the fi_curve patch", async () => {
@@ -250,7 +252,7 @@ describe("runStudioAnalysisJob", () => {
     }
     expect(outcome.stage).toBe("session");
     expect(outcome.state?.phase).toBe("malformed");
-    expect(outcome.failurePatch?.isSimulating).toBe(false);
+    expect(outcome.failurePatch.isSimulating).toBe(false);
     expect(patches[0]).toMatchObject({ isSimulating: true });
     expect(patches[patches.length - 1]).toMatchObject({ isSimulating: false });
   });
@@ -344,7 +346,7 @@ describe("runStudioAnalysisJob", () => {
       return;
     }
     expect(outcome.stage).toBe("session");
-    expect(outcome.failurePatch?.isSimulating).toBe(false);
+    expect(outcome.failurePatch.isSimulating).toBe(false);
   });
 });
 

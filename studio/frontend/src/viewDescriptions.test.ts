@@ -38,6 +38,7 @@ import {
   VIEW_TABLE_ROW_LIMIT,
   type ViewResults,
 } from "./viewDescriptions";
+import { studioSTAResultState } from "./studioAnalysisState";
 
 /**
  * A run with the fields the descriptions read.
@@ -121,6 +122,13 @@ describe("describeBifurcation", () => {
     expect(d.table.rows[0]?.[1]).toBe("not classified");
     expect(d.sentence).toContain("no point was classified");
   });
+
+  it("names no range for an empty sweep and no extrema for a value without its list", () => {
+    const empty = { param_name: "a", param_values: [], attractors: [] } as unknown as BifurcationResponse;
+    expect(describeBifurcation(empty).sentence).toContain("Extrema of the first state swept over a in 0 points: ");
+    const short = { param_name: "a", param_values: [1, 2], attractors: [[1]] } as unknown as BifurcationResponse;
+    expect(describeBifurcation(short).table.rows[1]).toEqual(["2", "not classified", "0", "none", "none"]);
+  });
 });
 
 describe("describeHeatmap", () => {
@@ -188,6 +196,36 @@ describe("describeSta", () => {
     const d = describeSta({ variable: "v", time_ms: [-2, -1, 0, 1], average: [-60, -55, 10, -65], n_spikes: 3 });
     expect(d.sentence).toBe("Average of v around 3 spikes, from -2 to 1 ms relative to the spike: from -65 to 10, highest at 0 ms.");
   });
+
+  it("says there is no finite value when finite samples sum past the largest number", () => {
+    // Every sample is finite; three of them together are not, so the average the Studio computes is infinite.
+    const patch = studioSTAResultState(run({
+      time: [10, 20, 30, 40, 50, 60], states: { v: new Array<number>(6).fill(1.7e308) }, spikes: [2, 3, 4],
+      spike_count: 3, dt: 10, n_steps: 6,
+    }));
+    if (patch === null) throw new Error("Expected an average of three spikes");
+    expect(patch.staResult.average).toEqual([Infinity, Infinity]);
+    expect(describeSta(patch.staResult).sentence)
+      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: no finite value.");
+  });
+
+  it("places the highest point among the finite values when only some of them overflow", () => {
+    const patch = studioSTAResultState(run({
+      time: [10, 20, 30, 40, 50, 60, 70, 80], states: { v: [-50, -50, 1.7e308, -50, 1.7e308, -50, 1.7e308, -50] },
+      spikes: [2, 4, 6], spike_count: 3, dt: 10, n_steps: 8,
+    }));
+    if (patch === null) throw new Error("Expected an average of three spikes");
+    expect(patch.staResult.average).toEqual([-50, Infinity]);
+    expect(describeSta(patch.staResult).sentence)
+      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: from -50 to -50, highest at -10 ms.");
+  });
+
+  it("marks a time without its average and an average without its times", () => {
+    const short = describeSta({ variable: "v", time_ms: [-1, 0], average: [-60], n_spikes: 3 });
+    expect(short.table.rows).toEqual([["-1", "-60"], ["0", "none"]]);
+    expect(describeSta({ variable: "v", time_ms: [], average: [-60], n_spikes: 3 }).sentence)
+      .toBe("Average of v around 3 spikes, from none to none ms relative to the spike: from -60 to -60, highest at none ms.");
+  });
 });
 
 describe("describeFrequency", () => {
@@ -245,6 +283,21 @@ describe("describeFrequency", () => {
   it("says when no frequency could be measured", () => {
     const none = { ...sweep, gain: [null, null, null] } as FreqResponse;
     expect(describeFrequency(none).sentence).toContain("No drive frequency fits a whole cycle in this run.");
+  });
+
+  it("names the positive sine peak for a result stored before results named their phase reference", () => {
+    const stored: FreqResponse = { ...sweep };
+    delete stored.phase_reference;
+    expect(describeFrequency(stored).sentence).toContain("Phase lag relative to the positive sine peak (legacy) is 12° to 75°.");
+  });
+
+  it("leaves out a range or a mean rate the result does not hold", () => {
+    const empty = describeFrequency({ ...sweep, frequencies_hz: [] });
+    expect(empty.sentence).toContain("sin 2πft) in 0 points, 0 measured.");
+    const partial = describeFrequency({ ...sweep, rates: [null, null, null], gain: [null, 8], cycles: [0, 2] });
+    expect(partial.sentence).toContain("in 3 points, 1 measured. Gain highest 8 Hz per unit at 10 Hz");
+    expect(partial.sentence).not.toContain("Mean rate");
+    expect(partial.table.rows[2]?.slice(0, 2)).toEqual(["100", "0"]);
   });
 });
 
@@ -330,6 +383,15 @@ describe("describeIsi", () => {
       "Interspike-interval histogram of 8 intervals: mean 4 ms, CV 0.25; most intervals (5) between 4 and 6 ms.",
     );
     expect(describeIsi(run({ stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null } }))).toBeNull();
+  });
+
+  it("names no busiest bin without an interval and marks an edge the histogram lacks", () => {
+    const stats = { rate_hz: 250, isi_mean_ms: 4, isi_cv: 0.25 };
+    expect(describeIsi(run({ stats: { ...stats, isi_histogram: { counts: [0, 0], edges: [2, 4, 6] } } }))?.sentence)
+      .toBe("Interspike-interval histogram of 0 intervals: mean 4 ms, CV 0.25.");
+    const short = describeIsi(run({ stats: { ...stats, isi_histogram: { counts: [1, 5], edges: [2] } } }));
+    expect(short?.sentence).toContain("most intervals (5) between none and none ms.");
+    expect(short?.table.rows).toEqual([["2", "none", "1"], ["none", "none", "5"]]);
   });
 });
 

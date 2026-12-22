@@ -48,7 +48,6 @@ import {
 } from "./characterisationPresentation";
 import { saturatedPopulations, saturationWarning } from "./networkSaturation";
 import { at } from "./arrayAt";
-import { readFrequencyMeasurement } from "./analysisResponseReader";
 import { heatmapMeasurements, heatmapRate } from "./heatmapMeasurements";
 import { fiDomain, formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
@@ -168,9 +167,7 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
   const points = bif.param_values.length;
   const tally = { fixed: 0, oscillating: 0, insufficient: 0 };
   const rows = bif.param_values.map((value, i) => {
-    // The result reader refuses a sweep whose extrema and values differ in
-    // length, so every value has its own list.
-    const extrema = at(bif.attractors, i);
+    const extrema = bif.attractors[i] ?? [];
     // The server classifies each point; a point it did not classify is not
     // guessed at from the number of extrema.
     const kind = kinds[i];
@@ -182,9 +179,7 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
       : kind === "extrema" ? "extrema" : "not classified";
     return [r(value), label, String(extrema.length), r(span?.min ?? null), r(span?.max ?? null)];
   });
-  // The job reader requires a nonempty sweep of finite parameter values.
-  const low = Math.min(...bif.param_values);
-  const high = Math.max(...bif.param_values);
+  const span = extent(bif.param_values);
   const variable = bif.variable ?? "the first state";
   const parts = [
     tally.fixed > 0 ? `${count(tally.fixed, "point")} ${tally.fixed === 1 ? "settles" : "settle"} to a fixed point` : "",
@@ -195,7 +190,7 @@ export function describeBifurcation(bif: BifurcationResponse): ViewDescription {
   ].filter((part) => part !== "");
   return {
     sentence: `Extrema of ${variable} swept over ${bif.param_name}` +
-      ` from ${r(low)} to ${r(high)}` +
+      (span === null ? "" : ` from ${r(span.min)} to ${r(span.max)}`) +
       ` in ${count(points, "point")}${bif.protocol ? ` under a ${bif.protocol} drive` : ""}: ` +
       `${parts.length > 0 ? parts.join("; ") : "no point was classified"}. ` +
       "This is a sampled sweep, not a numerical continuation.",
@@ -271,20 +266,20 @@ export function describeSensitivity(sens: SensitivityResponse): ViewDescription 
  * @returns The description.
  */
 export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
-  // The average is built with one time per sample.
-  // The average holds one finite value per time sample, at least one each side of the spike, so every read is in
-  // range: its values are means of a full-resolution trace, which the service writes without NaN or Infinity.
+  // Finite samples can still sum past the largest number, so an average may hold values that are not finite.
+  // The range and its highest point are those of the finite ones.
   const { variable } = sta;
-  let peak = 0;
-  sta.average.forEach((value, i) => { if (value > at(sta.average, peak)) peak = i; });
+  const span = extent(sta.average);
+  const first = sta.time_ms[0];
+  const last = sta.time_ms.at(-1);
   return {
-    sentence: `Average of ${variable} around ${count(sta.n_spikes, "spike")}, from ${r(at(sta.time_ms, 0))} to ` +
-      `${r(at(sta.time_ms, sta.time_ms.length - 1))} ms relative to the spike: ` +
-      `from ${r(Math.min(...sta.average))} to ${r(at(sta.average, peak))}, highest at ${r(at(sta.time_ms, peak))} ms.`,
+    sentence: `Average of ${variable} around ${count(sta.n_spikes, "spike")}, from ${r(first ?? null)} to ` +
+      `${r(last ?? null)} ms relative to the spike: ${span === null ? "no finite value" :
+        `from ${r(span.min)} to ${r(span.max)}, highest at ${r(sta.time_ms[sta.average.indexOf(span.max)] ?? null)} ms`}.`,
     table: {
       caption: `Average of ${variable} by time relative to the spike`,
       columns: ["Time (ms)", `Mean ${variable}`],
-      rows: capped(sta.time_ms.map((t, i) => [r(t), r(at(sta.average, i))]), 2),
+      rows: capped(sta.time_ms.map((t, i) => [r(t), r(sta.average[i] ?? null)]), 2),
     },
   };
 }
@@ -297,14 +292,14 @@ export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
  */
 export function describeFrequency(freq: FreqResponse): ViewDescription {
   const n = freq.frequencies_hz.length;
-  const measured: { index: number; gain: number; rate: number }[] = [];
+  const measured: { index: number; gain: number }[] = [];
   for (let i = 0; i < n; i += 1) {
-    const point = readFrequencyMeasurement(freq, i);
-    if (point !== null) measured.push({ index: i, ...point });
+    const gain = freq.gain[i];
+    if (gain !== null && gain !== undefined) measured.push({ index: i, gain });
   }
-  // The answer was read before it got here: at least three finite frequencies in non-decreasing order.
+  const span = extent(freq.frequencies_hz);
   const drive = `Frequency response to I = ${r(freq.bias)} · (1 + ${r(freq.depth)} · sin 2πft)` +
-    ` from ${r(at(freq.frequencies_hz, 0))} to ${r(at(freq.frequencies_hz, n - 1))} Hz` +
+    (span === null ? "" : ` from ${r(span.min)} to ${r(span.max)} Hz`) +
     ` in ${count(n, "point")}, ${String(measured.length)} measured`;
   let sentence: string;
   if (measured.length === 0) {
@@ -314,11 +309,12 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
     const lo = measured.reduce((best, point) => (point.gain < best.gain ? point : best));
     const lags = extent(measured.map(({ index }) => freq.phase_lag_deg[index])
       .filter((v): v is number => v !== null && v !== undefined));
-    const rates = measured.map(point => point.rate);
+    const rates = extent(measured.map(({ index }) => freq.rates[index])
+      .filter((v): v is number => v !== null && v !== undefined));
     sentence = `${drive}. Gain highest ${r(hi.gain)} Hz per unit at ${r(at(freq.frequencies_hz, hi.index))} Hz, ` +
       `lowest ${r(lo.gain)} at ${r(at(freq.frequencies_hz, lo.index))} Hz` +
       (lags === null ? "" : `. Phase lag relative to the ${frequencyPhaseLabel(freq)} is ${r(lags.min)}° to ${r(lags.max)}°`) +
-      `. Mean rate ${r(Math.min(...rates))} to ${r(Math.max(...rates))} Hz.`;
+      (rates === null ? "" : `. Mean rate ${r(rates.min)} to ${r(rates.max)} Hz`) + ".";
   }
   const cell = (value: number | null | undefined) => (value === null || value === undefined ? "—" : r(value));
   return {
@@ -329,7 +325,7 @@ export function describeFrequency(freq: FreqResponse): ViewDescription {
         "Gain (Hz per unit)", "Phase lag (°)", "Vector strength", "Samples per period",
         "Phase half-step (°)", "Status"],
       rows: capped(Array.from({ length: n }, (_, i) => [
-        r(at(freq.frequencies_hz, i)), String(at(freq.cycles, i)), cell(freq.rates[i]),
+        r(at(freq.frequencies_hz, i)), String(freq.cycles[i] ?? 0), cell(freq.rates[i]),
         cell(freq.modulation_hz[i]), cell(freq.gain[i]), cell(freq.phase_lag_deg[i]), cell(freq.vector_strength[i]),
         cell(freq.samples_per_period?.[i]), cell(freq.phase_quantization_deg?.[i]),
         frequencyPointLabel(freq.point_status?.[i]),
@@ -446,20 +442,20 @@ export function describeNetwork(net: NetworkResult): ViewDescription {
 export function describeIsi(result: SimulateResponse): ViewDescription | null {
   const { stats } = result;
   if (stats.isi_histogram === null) return null;
-  // Read statistics carry the mean and the CV with every histogram, bin at least one interval and have one more edge
-  // than counts (analysisResponseReader), so the mode and its edges are in range.
+  // The type of read statistics gives every histogram a mean and a CV; the bins themselves are still read with care.
   const histogram = stats.isi_histogram;
   const total = histogram.counts.reduce((a, b) => a + b, 0);
   let mode = 0;
   histogram.counts.forEach((c, i) => { if (c > at(histogram.counts, mode)) mode = i; });
   return {
     sentence: `Interspike-interval histogram of ${count(total, "interval")}: mean ${r(stats.isi_mean_ms)} ms, ` +
-      `CV ${r(stats.isi_cv)}; most intervals (${String(at(histogram.counts, mode))}) between ` +
-      `${r(at(histogram.edges, mode))} and ${r(at(histogram.edges, mode + 1))} ms.`,
+      `CV ${r(stats.isi_cv)}` +
+      (total === 0 ? "." : `; most intervals (${String(at(histogram.counts, mode))}) between ` +
+        `${r(histogram.edges[mode] ?? null)} and ${r(histogram.edges[mode + 1] ?? null)} ms.`),
     table: {
       caption: "Interspike intervals per bin",
       columns: ["From (ms)", "To (ms)", "Intervals"],
-      rows: capped(histogram.counts.map((c, i) => [r(at(histogram.edges, i)), r(at(histogram.edges, i + 1)), String(c)]), 3),
+      rows: capped(histogram.counts.map((c, i) => [r(histogram.edges[i] ?? null), r(histogram.edges[i + 1] ?? null), String(c)]), 3),
     },
   };
 }

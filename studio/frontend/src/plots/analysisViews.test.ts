@@ -328,6 +328,16 @@ describe("drawFrequencyResponseView", () => {
     expect(drewNonFinite(recording)).toBe(false);
   });
 
+  it("names the positive sine peak for a result stored before results named their phase reference", () => {
+    const recording = mockPlotContext();
+    const stored: FreqResponse = { ...sweep };
+    delete stored.phase_reference;
+
+    drawFrequencyResponseView(recording.ctx, FRAME, stored);
+
+    expect(recording.texts.map((entry) => entry.text)).toContain("phase lag (°) · positive sine peak (legacy)");
+  });
+
   it("explains phase without drawing a stroke across an unavailable estimate", () => {
     const recording = mockPlotContext();
     drawFrequencyResponseView(recording.ctx, FRAME, {
