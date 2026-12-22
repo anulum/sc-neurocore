@@ -20,6 +20,7 @@ import { exportStudioTrace } from "./studioTraceActions";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { simulationConfigInput } from "./studioHeavyAnalysis";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
+import { studioStageExperimentKey } from "./studioStageFailure";
 
 /**
  * The experiment export actions: generating the Python script that reproduces the experiment, with
@@ -70,7 +71,7 @@ export function createStudioExportActions(
       patch = studioAnalysisErrorState(studioAnalysisFailureState(e).error);
     }
     if (generation !== latestGeneration) return;
-    if (codeExperimentKey !== null && codeExperimentKey !== studioExperimentKey(simulationConfigInput(get()))) return;
+    if (codeExperimentKey !== null && codeExperimentKey !== studioStageExperimentKey(get())) return;
     set(patch);
   },
 

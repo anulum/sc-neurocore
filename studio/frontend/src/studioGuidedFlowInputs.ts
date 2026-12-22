@@ -47,14 +47,14 @@ import { studioBundleIsCurrent } from "./studioBundleContext";
 
 import type { GuidedFlowInputs, GuidedFlowStepKey } from "./guidedFlowState";
 import {
-  studioExperimentKey,
+  studioKeyOrNull,
   studioPrecisionKey,
   studioResultIsCurrent,
   studioTrainingKey,
 } from "./studioExperimentKey";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
-import { currentStudioStageFailure } from "./stores/studioStageFailure";
+import { currentStudioStageFailure, studioStageExperimentKey } from "./stores/studioStageFailure";
 
 /**
  * What the reader has decided, which no result can tell us.
@@ -77,7 +77,7 @@ export function studioGuidedFlowInputs(
   state: StudioGuidedFlowSource,
   decisions: StudioGuidedFlowDecisions,
 ): GuidedFlowInputs {
-  const currentExperimentKey = studioExperimentKey(studioSimulationConfigInput(state));
+  const currentExperimentKey = studioStageExperimentKey(state);
   const analysisResults = [
     state.fiResult,
     state.bifResult,
@@ -93,7 +93,7 @@ export function studioGuidedFlowInputs(
       && studioResultIsCurrent(state.analysisExperimentKey, currentExperimentKey))
       || (state.precResult !== null && studioResultIsCurrent(
         state.analysisExperimentKey,
-        studioPrecisionKey(studioSimulationConfigInput(state), state.modelQFormat),
+        studioKeyOrNull(() => studioPrecisionKey(studioSimulationConfigInput(state), state.modelQFormat)),
       )),
     compileComplete: state.compileTraceability !== null,
     cosimApplicable: state.sourceMode === "model",
@@ -111,7 +111,7 @@ export function studioGuidedFlowInputs(
     trainingComplete: state.trainingStatus === "completed"
       && studioResultIsCurrent(
         state.trainingExperimentKey,
-        studioTrainingKey(state.trainingConfig),
+        studioKeyOrNull(() => studioTrainingKey(state.trainingConfig)),
       ),
     trainingSkipped: decisions.trainingSkipped,
     failures: studioGuidedFlowFailures(state, currentExperimentKey),
@@ -122,13 +122,14 @@ export function studioGuidedFlowInputs(
  * Why each stage's latest attempt for the current experiment failed.
  *
  * @param state - The store's current state.
- * @param currentExperimentKey - The experiment the store now describes.
+ * @param currentExperimentKey - The experiment the store now describes, or
+ *   `null` when its settings cannot be identified.
  * @returns The failure message per failed stage; a recorded failure comes
  *   first, a failure read from a result fills a stage it left empty.
  */
 export function studioGuidedFlowFailures(
   state: StudioGuidedFlowSource,
-  currentExperimentKey: string,
+  currentExperimentKey: string | null,
 ): Partial<Record<GuidedFlowStepKey, string>> {
   const failures: Partial<Record<GuidedFlowStepKey, string>> = {};
   const recorded = currentStudioStageFailure(state, currentExperimentKey);
@@ -136,7 +137,7 @@ export function studioGuidedFlowFailures(
     failures[recorded.stage] = recorded.message;
   }
   if ((state.trainingStatus === "failed" || state.trainingStatus === "interrupted")
-    && studioResultIsCurrent(state.trainingExperimentKey, studioTrainingKey(state.trainingConfig))) {
+    && studioResultIsCurrent(state.trainingExperimentKey, studioKeyOrNull(() => studioTrainingKey(state.trainingConfig)))) {
     failures.train ??= `Training run ${state.trainingStatus}`;
   }
   if (state.cosimResult !== null && !hasCosimParity(state.cosimResult)

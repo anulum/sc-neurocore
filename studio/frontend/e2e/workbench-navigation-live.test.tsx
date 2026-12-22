@@ -139,3 +139,68 @@ it("navigates the saved design, chooses hardware without launching tools and run
     await server.stop();
   }
 }, 110_000);
+
+it("stays on screen while an equation cannot be identified and runs again once it is corrected", async () => {
+  const { loader } = await import("@monaco-editor/react");
+  const monaco = await import("monaco-editor");
+  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
+  const originalLanes = lanes.defaultValue;
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const settings = dom.happyDOM.settings.fetch;
+  const originalHeaders = settings.requestHeaders;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  // React's documented test-environment flag, so act() flushes the page's updates.
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    // Load the installed editor without the raster overview in happy-dom.
+    lanes.defaultValue = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    loader.config({ monaco });
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+    await settle();
+    act(() => { get().setSourceMode("ode"); });
+    await settle();
+    await act(async () => { await get().runSimulation(); await get().runCodegen(); });
+    await settle();
+    expect(get().codeExperimentKey).not.toBeNull();
+    expect(host.querySelector("#studio-title")).not.toBeNull();
+    const written = [...get().equations];
+
+    // A reader can paste half of a surrogate pair. It has no UTF-8 form, so the experiment has no key.
+    act(() => { get().setEquations([...written, `# ${String.fromCharCode(0xd800)}`]); });
+    await settle();
+    expect(host.querySelector("#studio-title")).not.toBeNull();
+    // The edit schedules a simulation, whose refusal is what the reader is told.
+    await expect.poll(async () => { await settle(); return host.textContent; }, { timeout: 20_000, interval: 100 })
+      .toContain("A sealable string must not contain an unpaired surrogate.");
+    expect(host.querySelector("#studio-title")).not.toBeNull();
+
+    act(() => { get().setEquations(written); });
+    await settle();
+    await act(async () => { await get().runSimulation(); });
+    expect(get().error).toBeNull();
+    expect(host.textContent).not.toContain("unpaired surrogate");
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    lanes.defaultValue = originalLanes;
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else Reflect.deleteProperty(navigator, "clipboard");
+    settings.requestHeaders = originalHeaders;
+    localStorage.removeItem("sc-studio-onboarding-dismissed");
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 110_000);

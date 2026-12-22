@@ -7,7 +7,6 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { precisionFormat } from "./studioSimulationConfig";
-import { studioExperimentKey } from "./studioExperimentKey";
 import { studioSeedSweepContext } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
@@ -63,7 +62,7 @@ import { buildProjectEvidenceModel } from "./projectEvidence";
 import { computeGuidedFlowState } from "./guidedFlowState";
 import type { GuidedFlowCapabilityMap, GuidedFlowInputs } from "./guidedFlowState";
 import { buildGuidedRunController } from "./guidedRunController";
-import { currentStudioStageFailure } from "./stores/studioStageFailure";
+import { currentStudioStageFailure, studioStageExperimentKey, studioStageFailureIsStale } from "./stores/studioStageFailure";
 import { buildOperatorWorkbenchState } from "./operatorWorkbenchState";
 import type { OperatorWorkbenchEvidenceTarget } from "./operatorWorkbenchState";
 import { buildStudioReadinessModel } from "./studioReadiness";
@@ -139,7 +138,7 @@ export default function App() {
   const analysisKind: AnalysisJobKind = s.activeTab === "bifurcation" ? "bifurcation" : s.activeTab === "heatmap" ? "heatmap" : s.activeTab === "sensitivity" ? "sensitivity" : "fi_curve";
   const analysisPanel: PanelKey = analysisKind === "fi_curve" ? "fi-curve" : analysisKind;
   const simulation = studioSimulationConfigInput(s);
-  const currentCode = s.codeExperimentKey !== null && s.codeExperimentKey === studioExperimentKey(simulation);
+  const currentCode = s.codeExperimentKey !== null && s.codeExperimentKey === studioStageExperimentKey(s);
   const showCode = s.activeTab === "code" && currentCode;
   const analysisJob = useStudioAnalysisJobIntegration({
     simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, seedSweep,
@@ -608,7 +607,8 @@ export default function App() {
       )}
       {(["projectSaveNotice", "error", "shareNotice"] as const).map(field => {
         const message = field === "projectSaveNotice" ? s.projectSaveNotice?.message : s[field];
-        if (field === "error" && s.stageFailure?.message === message && currentStudioStageFailure(s) === null) return null;
+        if (field === "error" && s.stageFailure !== null && s.stageFailure.message === message
+          && studioStageFailureIsStale(s.stageFailure, s)) return null;
         return message && (
           <div className="error-banner" role="alert" key={field}>
             {message}{" "}

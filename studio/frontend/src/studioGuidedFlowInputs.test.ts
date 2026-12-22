@@ -313,6 +313,33 @@ describe("synthesis completion", () => {
   });
 });
 
+describe("settings that cannot be identified", () => {
+  const unsealable = String.fromCharCode(0xd800);
+
+  it.each<[string, Partial<StudioGuidedFlowSource>]>([
+    ["an equation with an unpaired surrogate", { sourceMode: "ode", equations: [`dv/dt = -v ${unsealable}`] }],
+    ["an infinite drive", { current: Number.POSITIVE_INFINITY }],
+  ])("complete nothing and throw nothing for %s", (_, change) => {
+    const recorded = "the key of an earlier experiment";
+    const state = source({
+      ...change, result: {} as SimulateResponse, resultExperimentKey: recorded, analysisExperimentKey: recorded,
+      fiResult: {} as StudioGuidedFlowSource["fiResult"], precResult: {} as StudioGuidedFlowSource["precResult"],
+      stageFailure: { stage: "simulate", message: "an earlier failure", experimentKey: recorded },
+    });
+    const inputs = studioGuidedFlowInputs(state, { evidenceExportSatisfied: false, trainingSkipped: false });
+    expect(inputs).toMatchObject({ simulationComplete: false, analysisComplete: false });
+    expect(inputs.failures).toEqual({});
+  });
+
+  it.each(["completed", "failed"] as const)("does not count a %s training under a rate that is not a number", (trainingStatus) => {
+    const state = source({ trainingStatus, trainingExperimentKey: "the key of an earlier training",
+      trainingConfig: { ...TRAINING_CONFIG, lr: Number.NaN } });
+    const inputs = studioGuidedFlowInputs(state, { evidenceExportSatisfied: false, trainingSkipped: false });
+    expect(inputs.trainingComplete).toBe(false);
+    expect(inputs.failures).toEqual({});
+  });
+});
+
 describe("the rules this module carries unchanged", () => {
   it("counts a catalogue model as selected only once one is named", () => {
     expect(derive(source({ selectedModelName: "" })).modelSelected).toBe(false);

@@ -183,6 +183,22 @@ describe("the Python script", () => {
     });
     expect(get().activeTab).toBe("code");
   }, 120_000);
+
+  it("drops the script of an equation that can no longer be identified when it arrives", async () => {
+    useStudioStore.setState({ sourceMode: "ode" });
+    let arrived!: () => void;
+    const reached = new Promise<void>((resolve) => { arrived = resolve; });
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    hold = { path: "/api/codegen", arrived, gate, release };
+    const writing = get().runCodegen();
+    await reached;
+    get().setEquations([`dv/dt = -v ${String.fromCharCode(0xd800)}`]);
+    release();
+    await expect(writing).resolves.toBeUndefined();
+    expect(get().codeExperimentKey).toBeNull();
+    expect(requests.filter((request) => request.line === "POST /api/codegen")).toHaveLength(1);
+  }, 120_000);
 });
 
 describe("the replay pack and notebook", () => {

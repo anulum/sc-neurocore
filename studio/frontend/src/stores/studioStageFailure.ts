@@ -20,7 +20,7 @@
 
 import type { GuidedFlowStepKey } from "../guidedFlowState";
 import { canonicalSealText } from "../evidenceSeal";
-import { studioExperimentKey } from "../studioExperimentKey";
+import { studioExperimentKey, studioKeyOrNull } from "../studioExperimentKey";
 import {
   studioSimulationConfigInput,
   type StudioSimulationConfigSource,
@@ -50,11 +50,7 @@ export interface StudioStageFailureSource extends StudioSimulationConfigSource {
  *   failure recorded under `null` then matches no experiment and is not shown.
  */
 export function studioStageExperimentKey(state: StudioSimulationConfigSource): string | null {
-  try {
-    return studioExperimentKey(studioSimulationConfigInput(state));
-  } catch {
-    return null;
-  }
+  return studioKeyOrNull(() => studioExperimentKey(studioSimulationConfigInput(state)));
 }
 
 /**
@@ -86,6 +82,20 @@ export function currentStudioStageFailure(
   const failure = state.stageFailure;
   return failure !== null && experimentKey !== null
     && failure.experimentKey === stageInputKey(failure.stage, state, experimentKey) ? failure : null;
+}
+
+/**
+ * Whether a recorded failure is about inputs the reader has since changed.
+ *
+ * Inputs that cannot be identified have no key. A failure recorded for them
+ * is still about them while they have none, so the reader is told why.
+ *
+ * @param failure - The recorded failure.
+ * @param state - The live workspace.
+ * @returns Whether its message no longer describes the workspace.
+ */
+export function studioStageFailureIsStale(failure: StudioStageFailure, state: StudioStageFailureSource): boolean {
+  return failure.experimentKey !== stageInputKey(failure.stage, state, studioStageExperimentKey(state));
 }
 
 /**

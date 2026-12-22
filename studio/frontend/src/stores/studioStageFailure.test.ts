@@ -14,6 +14,7 @@ import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { studioInitialData } from "./studioInitialState";
 import {
   studioStageExperimentKey,
+  studioStageFailureIsStale,
   studioStageOutcomeState,
   studioStageSet,
 } from "./studioStageFailure";
@@ -134,5 +135,32 @@ describe("stage failure records", () => {
 
     store.getState().recordStageOutcome("export", null);
     expect(store.getState().stageFailure).toBeNull();
+  });
+});
+
+describe("a recorded failure's message", () => {
+  /** A store whose simulation really failed under the given equation. */
+  async function failedUnder(equation: string) {
+    const store = studioStore();
+    store.setState({ sourceMode: "ode", equations: [equation] });
+    await store.getState().runSimulation();
+    const failure = store.getState().stageFailure;
+    if (failure === null) throw new Error("Expected a recorded failure");
+    return { store, failure };
+  }
+
+  it("goes stale once the experiment it is about has changed", async () => {
+    const { store, failure } = await failedUnder("dv/dt = -v");
+    expect(studioStageFailureIsStale(failure, store.getState())).toBe(false);
+    store.setState({ equations: ["dv/dt = -2 * v"] });
+    expect(studioStageFailureIsStale(failure, store.getState())).toBe(true);
+  });
+
+  it("stays while the settings still cannot be identified and goes stale once they can", async () => {
+    const { store, failure } = await failedUnder(`dv/dt = -v ${String.fromCharCode(0xd800)}`);
+    expect(failure).toMatchObject({ message: "A sealable string must not contain an unpaired surrogate.", experimentKey: null });
+    expect(studioStageFailureIsStale(failure, store.getState())).toBe(false);
+    store.setState({ equations: ["dv/dt = -v"] });
+    expect(studioStageFailureIsStale(failure, store.getState())).toBe(true);
   });
 });

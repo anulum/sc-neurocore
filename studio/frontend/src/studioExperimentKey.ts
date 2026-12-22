@@ -81,6 +81,24 @@ export function studioPrecisionKey(input: StudioSimulationConfigInput, qFormat: 
 }
 
 /**
+ * Derive a key, or give `null` when the inputs cannot be identified.
+ *
+ * A key refuses what the server could not seal either, such as an equation
+ * with an unpaired surrogate or an infinite drive. A reader may type one, so
+ * what is drawn from a key must not end with it.
+ *
+ * @param derive - Computes the key.
+ * @returns The key, or `null` when the inputs have none.
+ */
+export function studioKeyOrNull(derive: () => string): string | null {
+  try {
+    return derive();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Whether a result recorded under `recorded` still describes `current`.
  *
  * A result with no recorded key is not current: it predates this mechanism, or
@@ -88,10 +106,11 @@ export function studioPrecisionKey(input: StudioSimulationConfigInput, qFormat: 
  * workflow has no evidence that it belongs to the configuration on screen.
  *
  * @param recorded - The key recorded when the result was applied.
- * @param current - The key the configuration resolves to now.
+ * @param current - The key the configuration resolves to now, or `null` when
+ *   it cannot be identified; no result then describes it.
  * @returns Whether the result may be treated as describing the current run.
  */
-export function studioResultIsCurrent(recorded: string | null, current: string): boolean {
+export function studioResultIsCurrent(recorded: string | null, current: string | null): boolean {
   return recorded !== null && recorded === current;
 }
 

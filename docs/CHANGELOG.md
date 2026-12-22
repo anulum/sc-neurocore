@@ -912,6 +912,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio workbench stays on screen when an equation cannot be identified, for example after half of a surrogate
+  pair was pasted into it. The page went blank before. It now names the refusal until the equation is corrected.
+
 - Studio reports settings it cannot identify, such as an equation holding an unpaired surrogate or an infinite
   drive, when a heavy analysis (f-I curve, bifurcation, heat map, sensitivity) is started or is running. Since
   17 December such a run ended without a message, and a setting changed to one of these during a run left the Studio
