@@ -545,7 +545,7 @@ units. An interval without events still produces all its rows. A cell
 at row `i`, column `j` represents tick `first_tick + i * ticks_per_row`
 and unit `unit_ids[j]` in the report. Read occupied cells in row-major
 order to recover the selected sequence. The recording has no sample rate.
-For modeled seconds, consult the original timebase. Ordinal steps have no
+For modelled seconds, consult the original timebase. Ordinal steps have no
 implied duration in seconds.
 
 For a completely silent capture, keep the empty `events.jsonl` file.
@@ -603,7 +603,7 @@ HDF5 support. Each receiver exports the logical payload. The tests compare
 the recordings byte for byte and check each recovered tick and unit ID
 against the original JSON lines in order, including events at the same
 tick. They also check the sender report, receiver name and SHA-256 of
-the exported bytes. The installed codec artifacts retain both conversion
+the exported bytes. The installed codec artefacts retain both conversion
 reports and both verification results. The binary payloads are temporary.
 
 ### Read verified events with Spike Log
@@ -785,10 +785,12 @@ base installations. They add the optional HDF5 reader and use a small
 synthetic SHD file with a bin collision and a spike at a frame boundary.
 The Python-only installation and the Rust engine must produce identical
 AER files. Each reads the other’s file and checks its report against the
-source. The installed codec artifacts include both conversion reports
+source. The installed codec artefacts include both conversion reports
 (`codecs-shd-python.json` and `codecs-shd-rust.json`) and the two replay
 results (`codecs-shd-python-rust.json` and `codecs-shd-rust-python.json`).
-The tests need no dataset download.
+The tests need no dataset download. On Python 3.15 they end before this
+exchange, because h5py has no wheel for that version yet, and the artefacts
+of that version hold none of these four files.
 
 ## Exchange an SCPN datastream
 
