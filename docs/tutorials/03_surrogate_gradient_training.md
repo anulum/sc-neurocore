@@ -229,13 +229,15 @@ deployment:
 
 ```python
 sc_weights = model.to_sc_weights()
-for i, w in enumerate(sc_weights):
+for i, layer in enumerate(sc_weights):
+    w = layer["weight"]
     print(f"Layer {i}: {tuple(w.shape)}, range [{w.min():.4f}, {w.max():.4f}]")
 ```
 
 Each weight matrix is min-max scaled per layer. These [0,1] values map directly
 to bitstream probabilities in `SCDenseLayer` and the Verilog RTL dot-product
-units.
+units. `layer["weight_scale"]` and `layer["weight_offset"]` restore the trained
+weights: `trained = w * weight_scale + weight_offset`.
 
 ## Float vs SC inference comparison
 
@@ -249,7 +251,7 @@ from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
 _, float_acc = evaluate(model, test_loader, T, device=device)
 print(f"Float accuracy: {float_acc:.1%}")
 
-sc_w = sc_weights[0].cpu().numpy()  # first layer weights [n_hidden, n_input]
+sc_w = sc_weights[0]["weight"].cpu().numpy()  # first layer weights [n_hidden, n_input]
 sample = X_te[0].numpy()
 
 layer = SCDenseLayer(

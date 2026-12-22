@@ -18,6 +18,7 @@ import argparse
 import json
 import platform
 import time
+from collections.abc import Sequence
 from pathlib import Path
 
 import torch
@@ -28,46 +29,104 @@ from sc_neurocore.training.snn_modules import ConvSpikingNet
 from sc_neurocore.training.losses import spike_count_loss
 
 
-def train_conv_epoch(model, loader, optimizer, T, device):
+Batches = DataLoader[tuple[torch.Tensor, torch.Tensor]]
+
+
+def train_conv_epoch(
+    model: ConvSpikingNet,
+    loader: Batches,
+    optimizer: torch.optim.Optimizer,
+    timesteps: int,
+    device: str,
+) -> tuple[float, float]:
+    """Train the network once on every batch.
+
+    Parameters
+    ----------
+    model : ConvSpikingNet
+        Network to train.
+    loader : DataLoader
+        Batches of images and labels.
+    optimizer : torch.optim.Optimizer
+        Optimiser of the network's parameters.
+    timesteps : int
+        Steps for which each image is shown.
+    device : str
+        Device of the network.
+
+    Returns
+    -------
+    tuple of float
+        Mean loss and accuracy over the samples.
+    """
     model.train()
-    total_loss = correct = total = 0
+    total_loss = 0.0
+    correct = total = 0
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
-        x = images.unsqueeze(0).expand(T, -1, -1, -1, -1)
+        x = images.unsqueeze(0).expand(timesteps, -1, -1, -1, -1)
         spike_counts, _ = model(x)
         loss = spike_count_loss(spike_counts, labels)
         optimizer.zero_grad()
-        loss.backward()
+        torch.autograd.backward(loss)
         optimizer.step()
         total_loss += loss.item() * labels.shape[0]
-        correct += (spike_counts.argmax(1) == labels).sum().item()
+        correct += int((spike_counts.argmax(1) == labels).sum())
         total += labels.shape[0]
     return total_loss / total, correct / total
 
 
 @torch.no_grad()
-def eval_conv(model, loader, T, device):
+def eval_conv(
+    model: ConvSpikingNet, loader: Batches, timesteps: int, device: str
+) -> tuple[float, float]:
+    """Measure the network on every batch.
+
+    Parameters
+    ----------
+    model : ConvSpikingNet
+        Trained network.
+    loader : DataLoader
+        Batches of images and labels.
+    timesteps : int
+        Steps for which each image is shown.
+    device : str
+        Device of the network.
+
+    Returns
+    -------
+    tuple of float
+        Mean loss and accuracy over the samples.
+    """
     model.eval()
-    total_loss = correct = total = 0
+    total_loss = 0.0
+    correct = total = 0
     for images, labels in loader:
         images, labels = images.to(device), labels.to(device)
-        x = images.unsqueeze(0).expand(T, -1, -1, -1, -1)
+        x = images.unsqueeze(0).expand(timesteps, -1, -1, -1, -1)
         spike_counts, _ = model(x)
         loss = spike_count_loss(spike_counts, labels)
         total_loss += loss.item() * labels.shape[0]
-        correct += (spike_counts.argmax(1) == labels).sum().item()
+        correct += int((spike_counts.argmax(1) == labels).sum())
         total += labels.shape[0]
     return total_loss / total, correct / total
 
 
-def main():
+def main(argv: Sequence[str] | None = None) -> None:
+    """Train, test and save the network with its metadata.
+
+    Parameters
+    ----------
+    argv : sequence of str, optional
+        Command line without the program name; ``sys.argv`` if not given.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--timesteps", type=int, default=25)
     parser.add_argument("--output", default="weights/conv_spiking_net_mnist.pt")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     transform = transforms.Compose(
@@ -108,7 +167,7 @@ def main():
     torch.save(
         {
             "model_state_dict": model.state_dict(),
-            "sc_weights": [w.cpu().numpy() for w in sc_weights],
+            "sc_weights": [layer["weight"].cpu() for layer in sc_weights],
             "test_accuracy": float(test_acc),
             "best_accuracy": float(best_acc),
             "n_params": n_params,
@@ -139,7 +198,7 @@ def main():
         "torch_version": torch.__version__,
     }
     meta_path = out.with_suffix(".metadata.json")
-    meta_path.write_text(json.dumps(meta, indent=2))
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(f"Saved: {out} + {meta_path}")
 
 

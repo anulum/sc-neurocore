@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5802
+expected_file_count = 5807
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23239,3 +23239,23 @@ rationale = "Name the training interface and its need for PyTorch."
 [[file]]
 path = "src/sc_neurocore/training/sc_weight_export.py"
 rationale = "Describe the exported weights, their scale and their refusals."
+
+[[file]]
+path = "examples/12_load_pretrained_model.py"
+rationale = "Describe the pretrained MNIST example and the digest that it needs."
+
+[[file]]
+path = "examples/mnist_surrogate/train.py"
+rationale = "Describe the surrogate-gradient training example on MNIST."
+
+[[file]]
+path = "tests/test_examples_mnist_scripts.py"
+rationale = "Run the MNIST tool and examples on a small data set."
+
+[[file]]
+path = "tools/train_pretrained_mnist.py"
+rationale = "Describe the training of the shipped MNIST checkpoint."
+
+[[file]]
+path = "tests/test_examples_pretrained_checkpoint_contract.py"
+rationale = "Load the shipped checkpoint and refuse files with other content."

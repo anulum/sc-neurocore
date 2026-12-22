@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5818
+    "test_files": 5819
   },
   "documentation": {
     "public_pages": [
@@ -5171,6 +5171,7 @@
       "tests/test_evolution_engine_binding_runtime.py",
       "tests/test_exact_numeric_diagnostics.py",
       "tests/test_exact_randn.py",
+      "tests/test_examples_mnist_scripts.py",
       "tests/test_examples_nir_to_fpga.py",
       "tests/test_examples_power_comparison.py",
       "tests/test_examples_pretrained_checkpoint_contract.py",

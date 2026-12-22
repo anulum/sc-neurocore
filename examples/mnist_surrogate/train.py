@@ -27,7 +27,8 @@ from torchvision import datasets, transforms
 from sc_neurocore.training import SpikingNet, evaluate, train_epoch
 
 
-def main():
+def main() -> None:
+    """Train the network, report its accuracy and export its weights."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--batch-size", type=int, default=128)
@@ -90,8 +91,8 @@ def main():
 
     sc_weights = model.to_sc_weights()
     print(f"\nSC deployment: {len(sc_weights)} weight matrices exported to [0,1] range")
-    for i, w in enumerate(sc_weights):
-        print(f"  Layer {i}: {tuple(w.shape)}")
+    for i, layer in enumerate(sc_weights):
+        print(f"  Layer {i}: {tuple(layer['weight'].shape)}")
 
 
 if __name__ == "__main__":

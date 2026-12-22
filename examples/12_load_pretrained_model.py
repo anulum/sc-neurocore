@@ -14,6 +14,12 @@ Demonstrates:
 3. Extracting SC-normalized weights for bitstream deployment
 
 Requires: torch, torchvision
+
+Usage:
+    python examples/12_load_pretrained_model.py --checkpoint-sha256 SHA256
+
+The digest of the shipped checkpoint stands in ``security/model_data_license_matrix.json``
+at the entry ``model_weights/conv-spiking-net-mnist``.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
+from typing import Any
 
 try:
     import torch
@@ -39,7 +46,7 @@ def _require_valid_checkpoint_sha256(digest: str) -> str:
     return digest
 
 
-def _require_checkpoint_schema(payload: object) -> dict[str, object]:
+def _require_checkpoint_schema(payload: object) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError("checkpoint payload must be a dictionary")
     state = payload.get("model_state_dict")
@@ -66,7 +73,24 @@ def _require_checkpoint_schema(payload: object) -> dict[str, object]:
     return payload
 
 
-def load_pretrained(weights_dir: Path | None = None, *, checkpoint_sha256: str):
+def load_pretrained(
+    weights_dir: Path | None = None, *, checkpoint_sha256: str
+) -> tuple[ConvSpikingNet, dict[str, Any]]:
+    """Load the network from a checkpoint whose digest is known.
+
+    Parameters
+    ----------
+    weights_dir : Path, optional
+        Directory of ``conv_spiking_net_mnist.pt``; ``weights`` of the repository if not
+        given.
+    checkpoint_sha256 : str
+        Expected SHA-256 of the file.
+
+    Returns
+    -------
+    tuple of ConvSpikingNet and dict
+        The network in evaluation mode and the content of the checkpoint.
+    """
     if weights_dir is None:
         weights_dir = Path(__file__).resolve().parent.parent / "weights"
     ckpt_path = weights_dir / "conv_spiking_net_mnist.pt"
@@ -87,7 +111,14 @@ def load_pretrained(weights_dir: Path | None = None, *, checkpoint_sha256: str):
     return model, checkpoint
 
 
-def main(argv: list[str] | None = None):
+def main(argv: list[str] | None = None) -> None:
+    """Classify the first 100 test images and print the exported weights.
+
+    Parameters
+    ----------
+    argv : list of str, optional
+        Command line without the program name; ``sys.argv`` if not given.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--weights-dir",
@@ -135,8 +166,12 @@ def main(argv: list[str] | None = None):
     )
 
     sc_weights = model.to_sc_weights()
-    for i, w in enumerate(sc_weights):
-        print(f"  SC weight {i}: shape={tuple(w.shape)}, range=[{w.min():.3f}, {w.max():.3f}]")
+    for i, layer in enumerate(sc_weights):
+        w, scale, offset = layer["weight"], layer["weight_scale"], layer["weight_offset"]
+        print(
+            f"  SC weight {i}: shape={tuple(w.shape)}, range=[{w.min():.3f}, {w.max():.3f}], "
+            f"trained weight = value * {scale:.3f} + {offset:.3f}"
+        )
 
 
 if __name__ == "__main__":

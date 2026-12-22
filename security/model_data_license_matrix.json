@@ -26,7 +26,7 @@
       "source_uri": "https://github.com/anulum/sc-neurocore/blob/main/weights/conv_spiking_net_mnist.pt",
       "provenance": {
         "source": "repository-artifacts/weights/conv_spiking_net_mnist.pt",
-        "sha256": "177dde9f60365ffcdb8b922f1692e6c08dc9ee483cc6c86173a06a4efa02c2cf",
+        "sha256": "51588b055f7666c16dca178aaa93b8ed5cb48912285b70973e5ce4ce168e8e25",
         "hash_type": "artifact-sha256"
       },
       "redistribution_status": "restricted",

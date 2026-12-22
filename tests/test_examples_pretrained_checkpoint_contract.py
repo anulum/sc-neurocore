@@ -6,13 +6,18 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Pretrained example checkpoint trust-boundary tests
 
+"""Load checkpoints with the pretrained example: the shipped file, and files that it refuses."""
+
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import os
+from pathlib import Path
 import subprocess
 import sys
-from pathlib import Path
+from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -25,109 +30,101 @@ import torch
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO_ROOT / "examples" / "12_load_pretrained_model.py"
+SHIPPED = REPO_ROOT / "weights" / "conv_spiking_net_mnist.pt"
 
 
-def _load_module():
+@pytest.fixture(scope="module")
+def example() -> ModuleType:
+    """Return the example as a module; its file name is no Python identifier."""
     spec = importlib.util.spec_from_file_location("scn_pretrained_example", MODULE_PATH)
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Failed to load pretrained example module")
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
+def _digest(path: Path) -> str:
+    """Return the SHA-256 of a file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_the_shipped_checkpoint_loads_without_pickled_objects(example: ModuleType) -> None:
+    """The file holds tensors only, and its exported weights are those of its network."""
+    content = torch.load(SHIPPED, map_location="cpu", weights_only=True)
+
+    model, checkpoint = example.load_pretrained(checkpoint_sha256=_digest(SHIPPED))
+
+    assert not model.training
+    assert checkpoint["n_params"] == sum(p.numel() for p in model.parameters())
+    assert content["best_accuracy"] == checkpoint["best_accuracy"]
+    exported = [layer["weight"] for layer in model.to_sc_weights()]
+    assert len(content["sc_weights"]) == len(exported) == 4
+    for stored, weight in zip(content["sc_weights"], exported, strict=True):
+        assert torch.equal(stored, weight)
+
+
 @pytest.mark.parametrize("bad_digest", ["", "abc123", "g" * 64, "F" * 63])
-def test_pretrained_example_rejects_invalid_digest_format(bad_digest: str) -> None:
-    module = _load_module()
+def test_a_digest_of_another_form_is_refused(example: ModuleType, bad_digest: str) -> None:
+    """A digest has exactly 64 hexadecimal characters."""
     with pytest.raises(ValueError, match="checkpoint_sha256 must be exactly 64 hexadecimal"):
-        module._require_valid_checkpoint_sha256(bad_digest)
+        example.load_pretrained(checkpoint_sha256=bad_digest)
 
 
-def test_pretrained_example_rejects_non_dict_checkpoint_schema() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="checkpoint payload must be a dictionary"):
-        module._require_checkpoint_schema(None)
+def test_a_folder_without_a_checkpoint_is_refused(example: ModuleType, tmp_path: Path) -> None:
+    """The message names the tool that trains the checkpoint."""
+    with pytest.raises(FileNotFoundError, match="python tools/train_pretrained_mnist.py"):
+        example.load_pretrained(tmp_path, checkpoint_sha256="0" * 64)
 
 
-def test_pretrained_example_rejects_missing_state_dict_schema() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="model_state_dict"):
-        module._require_checkpoint_schema({"best_accuracy": 0.97})
+_VALID: dict[str, Any] = {
+    "model_state_dict": {"layer.weight": torch.zeros(1)},
+    "best_accuracy": 0.5,
+    "n_params": 1,
+    "sc_weights": [torch.zeros(1)],
+}
 
 
-def test_pretrained_example_rejects_non_numeric_accuracy() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="best_accuracy"):
-        module._require_checkpoint_schema(
-            {
-                "model_state_dict": {"layer.weight": torch.zeros(1, dtype=torch.float32)},
-                "best_accuracy": "not-a-number",
-            }
-        )
+@pytest.mark.parametrize(
+    ("payload", "message"),
+    [
+        (None, "checkpoint payload must be a dictionary"),
+        ({"best_accuracy": 0.97}, "'model_state_dict'. must be a non-empty dictionary"),
+        ({**_VALID, "model_state_dict": {}}, "'model_state_dict'. must be a non-empty dictionary"),
+        ({**_VALID, "best_accuracy": "not-a-number"}, "'best_accuracy'. must be numeric"),
+        ({**_VALID, "best_accuracy": float("nan")}, "'best_accuracy'. must be finite"),
+        ({**_VALID, "best_accuracy": -0.1}, r"'best_accuracy'. must be within \[0, 1\]"),
+        ({**_VALID, "best_accuracy": 1.1}, r"'best_accuracy'. must be within \[0, 1\]"),
+        ({**_VALID, "n_params": None}, "'n_params'. must be a positive integer"),
+        ({**_VALID, "n_params": 0}, "'n_params'. must be a positive integer"),
+        ({**_VALID, "sc_weights": "bad"}, "'sc_weights'. must be a list"),
+        ({**_VALID, "sc_weights": [torch.zeros(1), 3]}, r"'sc_weights'.\[1\] must be a torch"),
+    ],
+)
+def test_a_checkpoint_with_other_content_is_refused(
+    example: ModuleType, tmp_path: Path, payload: object, message: str
+) -> None:
+    """Each entry that the example reads is checked before a network is built."""
+    path = tmp_path / "conv_spiking_net_mnist.pt"
+    torch.save(payload, path)
+
+    with pytest.raises(ValueError, match=message):
+        example.load_pretrained(tmp_path, checkpoint_sha256=_digest(path))
 
 
-@pytest.mark.parametrize("bad_accuracy", [-0.1, 1.1])
-def test_pretrained_example_rejects_accuracy_outside_closed_interval(bad_accuracy: float) -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="within \\[0, 1\\]"):
-        module._require_checkpoint_schema(
-            {
-                "model_state_dict": {"layer.weight": torch.zeros(1, dtype=torch.float32)},
-                "best_accuracy": bad_accuracy,
-                "n_params": 1,
-                "sc_weights": [torch.zeros(1, dtype=torch.float32)],
-            }
-        )
-
-
-def test_pretrained_example_rejects_missing_positive_n_params() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="n_params"):
-        module._require_checkpoint_schema(
-            {
-                "model_state_dict": {"layer.weight": torch.zeros(1, dtype=torch.float32)},
-                "best_accuracy": 0.5,
-                "sc_weights": [torch.zeros(1, dtype=torch.float32)],
-            }
-        )
-
-
-def test_pretrained_example_rejects_non_list_sc_weights() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="sc_weights"):
-        module._require_checkpoint_schema(
-            {
-                "model_state_dict": {"layer.weight": torch.zeros(1, dtype=torch.float32)},
-                "best_accuracy": 0.5,
-                "n_params": 1,
-                "sc_weights": "bad",
-            }
-        )
-
-
-def test_pretrained_example_rejects_non_tensor_sc_weight_entry() -> None:
-    module = _load_module()
-    with pytest.raises(ValueError, match="must be a torch.Tensor"):
-        module._require_checkpoint_schema(
-            {
-                "model_state_dict": {"layer.weight": torch.zeros(1, dtype=torch.float32)},
-                "best_accuracy": 0.5,
-                "n_params": 1,
-                "sc_weights": [object()],
-            }
-        )
-
-
-def test_pretrained_example_cli_requires_checkpoint_sha256(tmp_path: Path) -> None:
-    env = os.environ.copy()
-    env["PYTHONPATH"] = f"{REPO_ROOT / 'src'}:{REPO_ROOT}:{env.get('PYTHONPATH', '')}".rstrip(":")
+def test_the_command_line_requires_the_digest(tmp_path: Path) -> None:
+    """Without the digest the example ends before it reads a file."""
+    path = os.pathsep.join(
+        [str(REPO_ROOT / "src"), str(REPO_ROOT), os.environ.get("PYTHONPATH", "")]
+    )
     result = subprocess.run(
         [sys.executable, str(MODULE_PATH)],
         cwd=tmp_path,
-        env=env,
+        env={**os.environ, "PYTHONPATH": path.rstrip(os.pathsep)},
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
+
     assert result.returncode == 2
     assert "--checkpoint-sha256" in result.stderr
