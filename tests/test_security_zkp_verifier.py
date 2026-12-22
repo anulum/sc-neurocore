@@ -1,19 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestZKPVerifier from former test_security.py
+# SC-NeuroCore — Tests of the bitstream commitment and its opening
 
-"""Focused suite: TestZKPVerifier from former test_security.py."""
+"""A bitstream commitment, the challenge that follows from it and the check of its opening."""
 
 from __future__ import annotations
 
 import numpy as np
-from tests.security_support import (
-    ZKPVerifier,
-)
+
+from sc_neurocore.security.zkp import ZKPVerifier
 
 
 class TestZKPVerifier:

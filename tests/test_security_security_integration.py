@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSecurityIntegration from former test_security.py
+# SC-NeuroCore — Tests that join several security modules
 
-"""Focused suite: TestSecurityIntegration from former test_security.py."""
+"""The security modules used together, on a layer of the library."""
 
 from __future__ import annotations
 
 import numpy as np
+
+from sc_neurocore.layers.vectorized_layer import VectorizedSCLayer
 from sc_neurocore.security.ethics import (
     ActionRequest,
     AsimovGovernor,
@@ -23,9 +25,6 @@ from sc_neurocore.security.watermark import (
 )
 from sc_neurocore.security.zkp import (
     ZKPVerifier,
-)
-from tests.security_support import (
-    MockLayer,
 )
 
 
@@ -50,7 +49,7 @@ class TestSecurityIntegration:
 
     def test_watermark_survives_zkp_verification(self) -> None:
         """Test that watermarked weights can be ZKP-committed."""
-        layer = MockLayer(n_neurons=5, n_inputs=8)
+        layer = VectorizedSCLayer(n_inputs=8, n_neurons=5, length=64, use_gpu=False, seed=7)
         trigger = np.array([1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0])
 
         # Inject watermark

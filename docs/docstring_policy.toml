@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5795
+expected_file_count = 5794
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -18407,10 +18407,6 @@ path = "tests/test_spike_profiler_spike_profiler_basic.py"
 rationale = "Exercise SC-NeuroCore: spike profiler spike profiler basic."
 
 [[file]]
-path = "tests/security_support.py"
-rationale = "Provide the mock layers of the security tests and put the source path first before importing the security modules."
-
-[[file]]
 path = "tests/test_qat_lsq_lsq_gradients.py"
 rationale = "Exercise SC-NeuroCore: qat lsq lsq gradients."
 
@@ -18548,15 +18544,15 @@ rationale = "Exercise SC-NeuroCore: scnir schema stream validation."
 
 [[file]]
 path = "tests/test_security_asimov_governor.py"
-rationale = "Exercise SC-NeuroCore: security asimov governor."
+rationale = "The action governor refuses by the first law an action breaks."
 
 [[file]]
 path = "tests/test_security_digital_immune_system.py"
-rationale = "Exercise SC-NeuroCore: security digital immune system."
+rationale = "The anomaly detector learns its own patterns and reports what is far from all of them."
 
 [[file]]
 path = "tests/test_security_security_integration.py"
-rationale = "Exercise SC-NeuroCore: security security integration."
+rationale = "The security modules work together on a real layer."
 
 [[file]]
 path = "tests/test_security_side_channel_benchmark_benchmark_contracts.py"
@@ -18576,11 +18572,11 @@ rationale = "Exercise SC-NeuroCore: security side channel benchmark write path r
 
 [[file]]
 path = "tests/test_security_watermark_injector.py"
-rationale = "Exercise SC-NeuroCore: security watermark injector."
+rationale = "A watermark changes one neuron of a real layer, takes effect at once and can be measured."
 
 [[file]]
 path = "tests/test_security_zkp_verifier.py"
-rationale = "Exercise SC-NeuroCore: security zkp verifier."
+rationale = "A bitstream opening is accepted only for its own commitment, challenge and value."
 
 [[file]]
 path = "tests/spike_stats_sorting_quality_support.py"
