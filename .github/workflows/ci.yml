@@ -832,14 +832,14 @@ jobs:
       matrix:
         python-minor: ["3.14", "3.15"]
         shard-index: ${{ fromJSON(needs.test-timing-baseline.outputs.shard-indices) }}
-        # Exact interpreter patch pins shrink the setup-python mutable-manifest
-        # surface (actions/python-versions is fetched at runtime with no
-        # per-artifact digest — accepted + tracked residual, see
-        # docs/internal/ci_supply_chain_residuals.md). `python-minor` keeps the
-        # branch-protection-required job name `test (3.14)` stable across patch
-        # bumps through `coverage-union`. CPython 3.14 runs the complete
-        # instrumented suite across eight shards; CPython 3.15 runs the same
-        # suite without instrumentation, and `compatibility-union` reports it.
+        # The interpreters are pinned to exact patch releases. One limit is
+        # accepted: setup-python reads the release list of actions/python-versions
+        # at run time and compares no digest of the archive it downloads.
+        # `python-minor` keeps the job name `test (3.14)`, which the branch
+        # protection requires, stable across patch bumps through
+        # `coverage-union`. CPython 3.14 runs the complete instrumented suite
+        # across eight shards; CPython 3.15 runs the same suite without
+        # instrumentation, and `compatibility-union` reports it.
         # `primary` selects native desktop/browser admission, not the other
         # exact gates.
         include:
@@ -950,7 +950,7 @@ jobs:
       # Go toolchain for the c-shared accel backends. Must match accel/go/go.mod's
       # `go 1.27.5` (and release.yml / security-scanners.yml). A mismatched
       # version makes `go build` reject the module under GOTOOLCHAIN=local.
-      # The builder also sets GOTOOLCHAIN=auto. TIER 0: real builds.
+      # The builder also sets GOTOOLCHAIN=auto. These are real builds.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5"
@@ -964,13 +964,12 @@ jobs:
       # shadows the CI setup-python, breaking every later `python`/`pip` step.
       # Instead expose only `mojo` via a wrapper that delegates to `pixi run`,
       # keeping the CI Python primary even after the editable pip install.
-      # TIER 0: real Mojo builds, not skips.
+      # These are real Mojo builds, not skips.
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
           # Pin the pixi executable to an exact release (the default `latest`
-          # downloads/executes a moving target). Residual: the pinned release is
-          # still fetched from the official prefix-dev endpoint without a
-          # per-artifact digest — accepted + tracked (ci_supply_chain_residuals).
+          # downloads/executes a moving target). One limit is accepted: the action
+          # downloads that release from prefix-dev without comparing a digest.
           pixi-version: v0.86.0
           manifest-path: src/sc_neurocore/accel/mojo/pixi.toml
           # setup-pixi caches the in-tree .pixi directory. Keep the locked
@@ -1185,7 +1184,7 @@ jobs:
       # benchmark test fails with "lib<name>.so is not built". Invoke the
       # pinned pixi wrapper by path: the dev install also provides a Python
       # `mojo` executable, so PATH lookup can select a different toolchain.
-      # TIER 0: real backend builds, not skips.
+      # These are real backend builds, not skips.
       # --require lists the strict backends whose absence is a hard RuntimeError
       # (not a graceful skip), so a missing toolchain fails CI loudly.
       - name: Build accelerator backends (Go + Mojo)
@@ -1335,7 +1334,7 @@ jobs:
           python -m coverage report --show-missing
 
       - name: Coverage exclusion ratchet
-        # Tier 0: a coverage exclusion (pragma, pattern match, omitted file or inventory
+        # A coverage exclusion (pragma, pattern match, omitted file or inventory
         # entry) may only be removed. The base is the pull request base, the previous main
         # commit for a push to main, or the merge base with main for any other ref, and the
         # ratchet runs as that base records it, so a candidate cannot weaken its own check.
