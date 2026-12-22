@@ -243,6 +243,30 @@ class TestFederatedRound:
         assert result is not None
         np.testing.assert_allclose(result, updates[0], atol=0.05)
 
+    def test_a_range_stated_after_the_commitment_changes_nothing(self) -> None:
+        """The commitment does not cover a range, so the round decodes with its own."""
+
+        class Stretch(FederatedClient):
+            """A participant who sends its honest bitstreams and claims a wider range for them."""
+
+            def encode_gradients(
+                self, gradients: np.ndarray, bounds: tuple[float, float] | None = None
+            ) -> tuple[list[np.ndarray], str, float, float]:
+                """Commit like every client and then multiply the ends of the range by 100."""
+                streams, commitment, low, high = super().encode_gradients(gradients, bounds)
+                return streams, commitment, 100 * low, 100 * high
+
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        results = []
+        for participant in (FederatedClient, Stretch):
+            fr = self._make_round()
+            fr.clients[0] = participant(client_id=0, encoder=fr.clients[0].encoder)
+            results.append(fr.run(data, labels))
+        assert results[0] is not None and results[1] is not None
+        np.testing.assert_array_equal(results[1], results[0])
+
     def test_only_a_clipped_round_can_be_certified(self) -> None:
         """Without a clipping bound the true range is sent, which no epsilon covers."""
         rng = np.random.default_rng(42)
