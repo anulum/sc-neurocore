@@ -129,7 +129,11 @@ const lists = [
   { label: "Target profile list", action: "loadTargetProfiles", field: "trainingTargetProfiles", error: "trainingTargetProfilesError", path: "/api/training/target-profiles" },
   { label: "Project list", action: "listServerProjects", field: "serverProjects", error: "serverProjectsError", path: "/api/project/list" },
   { label: "Deleted project list", action: "listDeletedServerProjects", field: "deletedProjects", error: "deletedProjectsError", path: "/api/project/deleted" },
+  { label: "Synthesis tool list", action: "checkSynthTools", field: "toolsAvailable", error: "toolsAvailableError", path: "/api/synth/tools-status" },
 ] as const;
+
+/** How many entries a list has: the tools are listed by name, everything else in order. */
+const count = (entries: object | null) => Object.keys(entries ?? {}).length;
 
 describe.each(lists)("the notice of the $label", ({ label, action, field, error, path }) => {
   const name = label.toLowerCase();
@@ -138,7 +142,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     act(() => { root.render(<ListLoadNotices />); });
     await act(() => get()[action]());
     const entries = get()[field];
-    expect(entries.length).toBeGreaterThan(0);
+    expect(count(entries)).toBeGreaterThan(0);
     expect(notices()).toEqual([]);
 
     dom.happyDOM.setURL(gone);
@@ -153,7 +157,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     expect(notices()).toEqual([notice]);
 
     dom.happyDOM.setURL(origin);
-    useStudioStore.setState({ [field]: [] });
+    useStudioStore.setState({ [field]: initial[field] });
     await press(`Retry ${name}`);
     expect(notices()).toEqual([]);
     expect(get()[field]).toEqual(entries);
@@ -178,7 +182,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     await get()[action]();
     await older;
     stop();
-    expect(get()[field].length).toBeGreaterThan(0);
+    expect(count(get()[field])).toBeGreaterThan(0);
     expect(shown.filter((text) => text !== null)).toEqual([]);
     expect(get().error).toBeNull();
   }, 60_000);
@@ -193,7 +197,7 @@ describe.each(lists)("the notice of the $label", ({ label, action, field, error,
     release();
     await older;
     expect(get()[error]).toBe(reported);
-    expect(get()[field]).toEqual([]);
+    expect(get()[field]).toEqual(initial[field]);
   }, 60_000);
 });
 

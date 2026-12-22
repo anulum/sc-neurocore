@@ -11,7 +11,8 @@ import type { StudioState } from "./studioTypes";
 
 /** The state that holds why a list could not be loaded, one for each list. */
 type ListError =
-  "graphModelsError" | "trainingSurrogatesError" | "trainingTargetProfilesError" | "serverProjectsError" | "deletedProjectsError";
+  "graphModelsError" | "trainingSurrogatesError" | "trainingTargetProfilesError" | "serverProjectsError" | "deletedProjectsError"
+  | "toolsAvailableError";
 
 /**
  * Bind the loading of one list to the store.

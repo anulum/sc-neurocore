@@ -181,6 +181,8 @@ export interface StudioState {
   latestSynthesisJobId: string | null;
   latestMultiTargetSynthesisJobId: string | null;
   toolsAvailable: Record<string, SynthToolInfo> | null;
+  /** Failure of the list of synthesis tools, shown apart from other errors with a retry of its own. */
+  toolsAvailableError: string | null;
   /** Candidate model drafts the workspace holds, each exactly as typed. */
   candidates: StudioCandidateDraft[];
   graphPopulations: PopulationNode[];

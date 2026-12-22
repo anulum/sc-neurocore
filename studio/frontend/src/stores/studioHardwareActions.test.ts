@@ -242,13 +242,14 @@ describe("estimating resources", () => {
 });
 
 describe("checking the synthesis tools", () => {
-  it("records which tools the service has, and keeps them when a later check cannot reach it", async () => {
+  it("records which tools the service has, and keeps them, with the reason, when a later check cannot reach it", async () => {
     await get().checkSynthTools();
     const tools = get().toolsAvailable;
     expect(tools).toEqual(await callService("GET", "/api/synth/tools-status"));
     dom.happyDOM.setURL(stoppedOrigin);
     await get().checkSynthTools();
     expect(get().toolsAvailable).toBe(tools);
+    expect(get().toolsAvailableError).toMatch(/\S/);
     expect(get().error).toBeNull();
   }, 120_000);
 });

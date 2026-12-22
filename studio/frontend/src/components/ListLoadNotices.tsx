@@ -23,6 +23,7 @@ const LISTS = [
   { label: "Target profile list", error: "trainingTargetProfilesError", load: "loadTargetProfiles", dismissible: true },
   { label: "Project list", error: "serverProjectsError", load: "listServerProjects", dismissible: true },
   { label: "Deleted project list", error: "deletedProjectsError", load: "listDeletedServerProjects", dismissible: true },
+  { label: "Synthesis tool list", error: "toolsAvailableError", load: "checkSynthTools", dismissible: true },
 ] as const;
 
 /**

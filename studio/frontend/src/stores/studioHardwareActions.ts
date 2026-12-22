@@ -26,6 +26,7 @@ import {
   synthesisToolStatusLoadedState,
 } from "../synthesisStoreState";
 import { runStoreCompile } from "./studioCompile";
+import { listLoad } from "./studioListLoad";
 import { runStoreSynthesis } from "./studioSynthesis";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
@@ -141,11 +142,7 @@ export function createStudioHardwareActions(
       && current.irText === s.irText && current.synthTarget === s.synthTarget) set(patch);
   },
 
-  checkSynthTools: async () => {
-    try {
-      const toolsAvailable = await fetchSynthTools();
-      set(synthesisToolStatusLoadedState(toolsAvailable));
-    } catch { /* tools check is non-critical */ }
-  },
+  checkSynthTools: listLoad(set, "toolsAvailableError",
+    async () => synthesisToolStatusLoadedState(await fetchSynthTools())),
   };
 }

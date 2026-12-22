@@ -165,6 +165,8 @@ nextpnr-ice40 --version
 The `/api/synth/tools-status` endpoint reports which tools are available.
 The dashboard shows green/grey indicators for each tool, with version
 strings when available.
+If the check fails, a notice at the top of the page gives the reason and a
+**Retry** button. Indicators from an earlier check stay and may be out of date.
 
 ## Target Provenance
 
