@@ -222,16 +222,6 @@ async function documents(): Promise<{ archive: string; manifest: string }> {
   return { archive: await read("archive.json"), manifest: await read("manifest.json") };
 }
 
-it("the log is called unhealthy, with its reason, while it holds rows the service cannot verify", async () => {
-  const audit = () => [...host.querySelectorAll(".admin-section")].find((part) => part.querySelector("h2")?.textContent === "Audit");
-  const health = () => [...audit()?.querySelectorAll(".admin-metrics > div") ?? []].map((figure) => figure.textContent).find((text) => text.startsWith("Health"));
-  expect(health()).toBe("Healthunknown");
-  await get().loadAuditStatus();
-  await shows(() => health() !== "Healthunknown");
-  expect(health()).toBe("Healthunhealthy");
-  expect(audit()?.querySelector(".admin-warning")?.textContent).toBe(get().auditStatus?.last_error);
-}, 60_000);
-
 describe("the audit archives", () => {
   it("say what was archived, checked, restored and purged, figure by figure", async () => {
     const none = {

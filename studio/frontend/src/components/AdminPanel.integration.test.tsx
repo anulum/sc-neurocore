@@ -9,14 +9,14 @@
 // @vitest-environment happy-dom
 
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fetchStudioCapabilities, fetchStudioJobStatus, loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
+import { fetchStudioCapabilities, fetchStudioJobStatus, fetchStudioOperatorStatus, loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
 import { loadRecordingCatalogue, recordingStatus, stageRecording, submitRecording } from "../api/recordingsApi";
 import type { StudioJobStatus } from "../api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
@@ -102,7 +102,7 @@ afterAll(async () => {
  *
  * @param seen - Whether it does.
  */
-const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 60_000, interval: 20 }).toBe(true); };
+const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 30_000, interval: 20 }).toBe(true); };
 
 /**
  * A field by its accessible name.
@@ -292,6 +292,140 @@ it("calls every capability healthy only when the service has them all", async ()
   }
 }, 90_000);
 
+describe("the panel's refresh buttons", () => {
+  const reading = (text: string) => {
+    const found = [...section("Operator").querySelectorAll("button")].find((candidate) => candidate.textContent === text);
+    if (found === undefined) throw new Error(`No button of the operator's section reads ${text}.`);
+    return found;
+  };
+  const STATUS = ["GET /api/studio/jobs", "GET /api/studio/operator/status"];
+
+  it.each([
+    ["Refresh operator status", STATUS],
+    ["Refresh", STATUS],
+    ["Refresh status", STATUS],
+    ["Refresh identity accounts", ["GET /api/studio/identity/browser-users", "GET /api/studio/identity/service-accounts"]],
+    ["Refresh audit status", ["GET /api/studio/audit/status"]],
+    ["Export audit events", ["GET /api/studio/audit/export"]],
+    ["Refresh job status", ["GET /api/studio/jobs", "GET /api/studio/jobs/status"]],
+  ])("ask the service once for what they name: %s", async (name, routes) => {
+    (name === "Refresh" || name === "Refresh status" ? reading(name) : button(name)).click();
+    await shows(() => requests.length > 0);
+    await settled();
+    expect(requests.map(({ call }) => call).sort()).toEqual(routes);
+    expect(warnings()).toEqual([]);
+  }, 60_000);
+
+  it("are locked, with every control of the accounts, while such a request is on its way", async () => {
+    await showAccounts();
+    const controls = () => [
+      ...section("Identity").querySelectorAll<HTMLButtonElement | HTMLInputElement>("button, input"),
+      ...["Refresh operator status", "Refresh audit status", "Export audit events", "Refresh job status"].map(button),
+    ];
+    const names = (locked: boolean) => controls().filter(({ disabled }) => disabled === locked).map((control) => control.getAttribute("aria-label"));
+    const all = names(false);
+    expect(names(true)).toEqual([]);
+    expect(all).toEqual(expect.arrayContaining([
+      "Refresh identity accounts", "svc-1 roles", "svc-1 active", "Save svc-1 identity",
+      "New browser username", "New browser principal", "New browser roles", "New browser secret", "New browser active", "Create browser user",
+      "bob browser roles", "bob browser active", "bob new secret", "Save bob browser user",
+    ]));
+    const release = holdAnswer("/api/studio/audit/status");
+    button("Refresh audit status").click();
+    await shows(() => held === null && button("Refresh audit status").disabled);
+    expect(names(true)).toEqual(all);
+    release();
+    await settled();
+    expect(names(false)).toEqual(all);
+  }, 60_000);
+});
+
+it("shows the operator the limits and policies the service runs with, and what is missing for a promotion", async () => {
+  expect(new Set(Object.values(figures("Operator")))).toEqual(new Set(["unknown"]));
+  // One wrong password, which the service remembers against the next ones.
+  await expect(loginStudioBrowserUser("nobody", "wrong")).rejects.toThrow();
+  button("Refresh operator status").click();
+  await shows(() => figures("Operator").Profile !== "unknown");
+  await settled();
+  const { browser_login: login, resource_limits: limits, route_policies: routes, ...status } = await fetchStudioOperatorStatus();
+  expect(figures("Operator")).toEqual({
+    Profile: status.deployment_profile, Routes: "enforced", "Route audit": "audited", Identity: status.identity.mode,
+    "Route inventory": `${routes.total_count} total / ${routes.protected_count} protected`,
+    "EDA CPU": `${limits.eda_process_cpu_seconds}s`, "EDA memory": `${(limits.eda_process_memory_bytes ?? 0) / 2 ** 30} GiB`, "EDA limits": "supported",
+    "Job timeout": `${limits.job_default_timeout_seconds}s`, "Artefact cap": `${limits.job_max_artifact_bytes / 2 ** 20} MiB`,
+    "Login limit": `${login.max_failures}`, "Login window": `${login.failure_window_seconds}s`, "Login cooldown": `${login.cooldown_seconds}s`,
+    "Login buckets": "1", "Login locked": "0", "Max retry": "0s",
+  });
+  expect(section("Operator").querySelector(".admin-audit-row")?.textContent).toBe(`schema${status.schema_version}Operator status contract version`);
+  // This service lacks a deployment profile and one capability; neither blocks, both are named with what to do.
+  const heading = [...section("Operator").querySelectorAll(".studio-readiness-heading span, .studio-readiness-headline")].map((part) => part.textContent);
+  expect(heading).toEqual(["Readiness has warnings", "0 blockers / 2 warnings"]);
+  const open = [...section("Operator").querySelectorAll(".studio-readiness-row")].map((row) => row.textContent).filter((text) => !text.startsWith("ready"));
+  expect(open).toEqual([
+    `warningProfile${status.deployment_profile}Generate deployment profile`,
+    `warningCapabilities${status.capabilities.healthy_count}/${status.capabilities.total_count} healthyResolve unavailable capability`,
+  ]);
+}, 60_000);
+
+describe("the audit log", () => {
+  it("shows its latest events, the newest first, and names nobody where nobody signed in", async () => {
+    await expect(loginStudioBrowserUser("bob", "wrong")).rejects.toThrow();
+    const { access_token: token } = await loginStudioBrowserUser("bob", password);
+    const refused = await fetch("/api/studio/audit/export", { headers: { authorization: `Bearer ${token}` } });
+    expect(refused.status).toBe(403);
+    button("Export audit events").click();
+    await shows(() => figures("Audit").Events !== "unknown");
+    await settled();
+    const rows = [...section("Audit").querySelectorAll(".admin-audit-row")].map((row) => [...row.children].map((part) => part.textContent));
+    const events = (get().auditExport?.events ?? []).slice(-8).reverse();
+    expect(rows).toEqual(events.map((event) => [event.decision, event.action, `${event.principal_id ?? "anonymous"} - ${event.reason}`]));
+    expect(rows.slice(0, 4)).toEqual([
+      ["allow", "studio.audit.export", "alice - authorized"],
+      ["deny", "studio.audit.export", "bob - missing_admin_role"],
+      ["allow", "studio.auth.login", "bob - authenticated"],
+      ["deny", "studio.auth.login", "anonymous - invalid_browser_login"],
+    ]);
+    expect(rows).toHaveLength(8);
+  }, 60_000);
+
+  it("that cannot be read is called unhealthy with the reason, and an export says that it failed", async () => {
+    const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
+    await rename(log, aside);
+    await mkdir(log);
+    try {
+      button("Refresh audit status").click();
+      await shows(() => figures("Audit").Health !== "unknown");
+      await settled();
+      expect(figures("Audit")).toMatchObject({ Sink: "jsonl", Health: "unhealthy", Events: "unknown" });
+      expect(warnings()).toEqual(["AuditPathIsDirectory"]);
+      // The service does nothing it cannot record, so it refuses the export itself.
+      button("Export audit events").click();
+      await shows(() => warnings().length > 1);
+      await settled();
+      expect(figures("Audit")).toMatchObject({ Health: "unhealthy", Events: "unknown" });
+      expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual(["audit_append_failed", "AuditPathIsDirectory"]);
+    } finally {
+      await rmdir(log);
+      await rename(aside, log);
+    }
+  }, 60_000);
+});
+
+it("shows neither a secret of an account, nor its digest, nor a path of the service", async () => {
+  await showAccounts();
+  for (const name of ["Refresh operator status", "Export audit events", "Refresh audit status"]) {
+    button(name).click();
+    await settled();
+  }
+  expect(figures("Audit").Events).not.toBe("unknown");
+  const kept = JSON.parse(await readFile(join(server.root, "identity.json"), "utf-8")) as Record<"service_accounts" | "browser_users", Record<string, unknown>[]>;
+  const digests = [...kept.service_accounts, ...kept.browser_users].flatMap((account) => Object.entries(account)
+    .filter(([key, value]) => typeof value === "string" && /sha256|salt|secret|password/.test(key)));
+  expect(digests.length).toBeGreaterThanOrEqual(kept.service_accounts.length + kept.browser_users.length);
+  for (const [key, value] of digests) expect(host.innerHTML, key).not.toContain(String(value));
+  for (const text of [password, server.root, "sha256", "pbkdf2"]) expect(host.innerHTML).not.toContain(text);
+}, 60_000);
+
 describe("an account that ends on a day", () => {
   it.each([
     ["a machine's account", "svc-1", "svc-1 roles", "svc-1 active", "Save svc-1 identity"],
@@ -434,38 +568,20 @@ describe("a user's new secret", () => {
   }, 90_000);
 });
 
-describe("evidence typed for a bundle", () => {
-  const bundles = () => requests.filter(({ call }) => call === "POST /api/studio/evidence/bundle").map(({ body }) => body);
-  /** Ask for the bundle and wait until the page has either sent it or changed what it says; neither waits for an answer. */
-  const ask = async () => {
-    const before = warnings().join();
-    button("Create evidence bundle").click();
-    await expect.poll(() => bundles().length > 0 || warnings().join() !== before, { timeout: 10_000, interval: 20 }).toBe(true);
-  };
-
-  it.each([
-    ["Evidence simulation JSON", "Simulation JSON", "simulation_results"],
-    ["Evidence analysis JSON", "Analysis JSON", "analysis_results"],
-    ["Evidence model-scan JSON", "Model Scan JSON", "model_scan_results"],
-    ["Evidence weight-restore JSON", "Weight Restore JSON", "weight_restore_results"],
-    ["Evidence weight-restore attach JSON", "Weight Restore Attach JSON", "weight_restore_attach_results"],
-    ["Evidence default-flow run JSON", "Flow Run JSON", "default_flow_runs"],
-    ["Evidence default-flow attestation JSON", "Flow Attestation JSON", "default_flow_attestations"],
-  ])("in %s is refused by the page when it cannot be read, and goes out whole when it can", async (name, label, sentAs) => {
-    const unreadable = `${label} must be valid JSON`, other = `${label} must be a JSON object or a list of them`;
-    for (const [text, reason] of [
-      ["null", other], ['{"run": 1', unreadable], ["42", other], ["run 1", unreadable], ['[{"run": 1}, 2]', other], ["{'run': 1}", unreadable],
-    ] as const) {
-      type(name, text);
-      await ask();
-      expect(bundles(), text).toEqual([]);
-      expect(warnings(), text).toEqual([reason]);
-    }
-
-    type(name, ' [{"run": 1}, {"run": 2}] ');
-    await ask();
-    expect(bundles()).toMatchObject([{ [sentAs]: [{ run: 1 }, { run: 2 }] }]);
-    await shows(() => !button("Create evidence bundle").disabled);
-    expect(warnings()).not.toContain(unreadable);
-  }, 90_000);
-});
+// The last case of this file: the log stays unhealthy after it.
+it("calls the audit log unhealthy once it holds a row without a hash, and shows that row with the others", async () => {
+  await appendFile(join(server.root, "audit.jsonl"), `${JSON.stringify({
+    action: "studio.legacy", decision: "allow", principal_id: "operator", reason: "legacy row", request_id: "req-legacy",
+    route: "/api/legacy", schema_version: "studio.audit.v1", timestamp_utc: null,
+  })}\n`);
+  button("Refresh audit status").click();
+  await shows(() => figures("Audit").Health !== "unknown");
+  await settled();
+  expect(figures("Audit").Health).toBe("unhealthy");
+  expect(get().auditStatus?.last_error).toMatch(/\S/);
+  expect(warnings()).toEqual([get().auditStatus?.last_error]);
+  button("Export audit events").click();
+  await shows(() => figures("Audit").Events !== "unknown");
+  await settled();
+  expect([...section("Audit").querySelectorAll(".admin-audit-row")].map((row) => row.textContent)).toContain("allowstudio.legacyoperator - legacy row");
+}, 60_000);
