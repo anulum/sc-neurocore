@@ -448,7 +448,6 @@ omit = [
     # interfaces/ccw_bridge.py is a pure-stdlib+numpy data-transformation bridge,
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # PyTorch training: these modules still have lines this gate does not reach; the others are measured.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/loops.py",
     # --- Requires optional heavy deps (torch, JAX, nir) ---
     "*/conversion/*",                                                  # ANN-to-SNN (torch)
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py", # PyTorch QAT (requires torch)

@@ -10,8 +10,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Any, Callable, Tuple
+from collections.abc import Callable, Sequence
+import re
+from typing import Any
 import warnings
 
 import torch
@@ -20,80 +21,111 @@ from torch.utils.data import DataLoader
 from .losses import spike_count_loss
 
 
-def _parse_cuda_arch(arch: str) -> tuple[int, int] | None:
-    """Parse a PyTorch CUDA architecture token such as ``sm_86``."""
-    if not arch.startswith("sm_"):
-        return None
-    digits = arch.removeprefix("sm_")
-    if len(digits) < 2 or not digits.isdigit():
-        return None
-    return int(digits[:-1]), int(digits[-1])
+_CUDA_ARCHITECTURE = re.compile(r"sm_(\d+)(\d)")
 
 
-def _cuda_arch_is_supported(
-    device_capability: tuple[int, int], build_arches: Sequence[str]
-) -> bool:
-    """Return whether the PyTorch build supports a CUDA compute capability."""
-    device_major, device_minor = device_capability
-    for arch in build_arches:
-        parsed = _parse_cuda_arch(arch)
-        if parsed is None:
-            continue
-        arch_major, arch_minor = parsed
-        if device_major == arch_major and device_minor >= arch_minor:
-            return True
-    return False
+def build_has_kernels(architecture: str, build: Sequence[str]) -> bool:
+    """Return whether a build of PyTorch has kernels for a graphics card.
 
+    Kernels for a CUDA compute capability run on every card of the same major version
+    and of an equal or higher minor version. Kernels for an AMD card run on the
+    architecture for which they were made only.
 
-def _cuda_device_capability(index: int) -> tuple[int, int] | None:
-    """Return CUDA compute capability without surfacing PyTorch warning noise."""
-    try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            properties = torch.cuda.get_device_properties(index)
-    except (AssertionError, RuntimeError):
-        return None
-    major = getattr(properties, "major", None)
-    minor = getattr(properties, "minor", None)
-    if not isinstance(major, int) or not isinstance(minor, int):
-        return None
-    return major, minor
+    Parameters
+    ----------
+    architecture : str
+        Architecture of the card, for example ``sm_61`` or ``gfx1030``.
+    build : sequence of str
+        Architectures of the build, as ``torch.cuda.get_arch_list()`` names them.
 
-
-def _cuda_device_supported(index: int) -> bool:
-    """Return whether a CUDA device is supported by the installed PyTorch build."""
-    capability = _cuda_device_capability(index)
-    if capability is None:
-        return False
-    return _cuda_arch_is_supported(capability, torch.cuda.get_arch_list())
+    Returns
+    -------
+    bool
+        Whether a computation on the card can start.
+    """
+    card = _CUDA_ARCHITECTURE.fullmatch(architecture)
+    if card is None:
+        return architecture in build
+    kernels = [found for name in build if (found := _CUDA_ARCHITECTURE.fullmatch(name))]
+    return any(found[1] == card[1] and found[2] <= card[2] for found in kernels)
 
 
 def _device_usable(device: torch.device) -> bool:
-    """Return whether a Torch device can execute a minimal tensor operation."""
+    """Return whether the device has kernels, computes a sum and gives it back.
+
+    The architecture is compared first: with ROCm, a sum on a card without kernels does
+    not raise an error but ends the process.
+    """
     try:
-        probe = torch.empty(1, device=device)
-        probe.fill_(1)
-        if device.type == "cuda":
-            torch.cuda.synchronize(device)
-        return bool(probe.cpu().item() == 1)
+        with warnings.catch_warnings():
+            # PyTorch warns of a card for which its build has no kernels.
+            warnings.simplefilter("ignore")
+            card = torch.cuda.get_device_properties(device) if device.type == "cuda" else None
+            served = card is None or build_has_kernels(
+                card.gcnArchName.split(":")[0]
+                if torch.version.hip
+                else f"sm_{card.major}{card.minor}",
+                torch.cuda.get_arch_list(),
+            )
+            return served and torch.ones(1, device=device).add(1).item() == 2
     except (AssertionError, RuntimeError):
         return False
 
 
 def auto_device() -> torch.device:
-    """Select a usable supported device in priority order: CUDA, MPS, CPU."""
-    if torch.cuda.is_available():
-        for index in range(torch.cuda.device_count()):
-            if not _cuda_device_supported(index):
-                continue
-            cuda_device = torch.device("cuda", index)
-            if _device_usable(cuda_device):
-                return cuda_device
-    if hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
-        mps_device = torch.device("mps")
-        if _device_usable(mps_device):
-            return mps_device
-    return torch.device("cpu")
+    """Select the first device that computes: the CUDA devices in order, MPS, the CPU.
+
+    A graphics card for which the installed build of PyTorch has no kernels is passed
+    over without a warning. Every other device is tried with a small sum.
+
+    Returns
+    -------
+    torch.device
+        The device, with its index for CUDA.
+
+    Notes
+    -----
+    A build of PyTorch for ROCm calls its devices CUDA devices too.
+    """
+    cards = torch.cuda.device_count() if torch.cuda.is_available() else 0
+    names = [*(f"cuda:{index}" for index in range(cards)), "mps", "cpu"]
+    return next(device for device in map(torch.device, names) if _device_usable(device))
+
+
+def _run_epoch(
+    model: torch.nn.Module,
+    loader: DataLoader[Any],
+    n_timesteps: int,
+    loss_fn: Callable[..., torch.Tensor],
+    device: str | torch.device,
+    flatten_input: bool,
+    after_batch: Callable[[torch.Tensor], None],
+) -> tuple[float, float]:
+    """Return mean loss and accuracy over all samples; ``after_batch`` gets each loss."""
+    if n_timesteps < 1:
+        raise ValueError(f"n_timesteps must be at least 1, got {n_timesteps}")
+    total_loss = 0.0
+    correct = 0
+    total = 0
+
+    for data, targets in loader:
+        data, targets = data.to(device), targets.to(device)
+        if not torch.isfinite(data).all():
+            raise ValueError("the loader gave a sample with NaN or infinity")
+        if flatten_input:
+            data = data.reshape(data.shape[0], -1)
+        # Prepend time dimension: (batch, ...) -> (T, batch, ...)
+        spike_counts, _ = model(data.expand(n_timesteps, *data.shape))
+        loss = loss_fn(spike_counts, targets)
+        after_batch(loss)
+
+        total_loss += loss.item() * targets.shape[0]
+        correct += int((spike_counts.argmax(dim=1) == targets).sum().item())
+        total += targets.shape[0]
+
+    if total == 0:
+        raise ValueError("the loader gave no sample")
+    return total_loss / total, correct / total
 
 
 def train_epoch(
@@ -105,41 +137,51 @@ def train_epoch(
     device: str | torch.device = "cpu",
     max_grad_norm: float | None = None,
     flatten_input: bool = True,
-) -> Tuple[float, float]:
-    """One training epoch. Returns (avg_loss, accuracy).
+) -> tuple[float, float]:
+    """Train a network with every batch of a loader once.
 
     Parameters
     ----------
+    model : torch.nn.Module
+        Network that takes ``(n_timesteps, batch, ...)`` and returns spike counts of shape
+        ``(batch, n_classes)`` and a second value, which is not used. It is set to training
+        mode and must be on ``device``.
+    loader : DataLoader
+        Batches of samples and classes.
+    optimizer : torch.optim.Optimizer
+        Optimiser of the parameters of ``model``.
+    n_timesteps : int
+        Number of time steps for which each sample is presented.
+    loss_fn : callable
+        Function of spike counts and classes that returns the mean loss of the batch.
+    device : str or torch.device
+        Device to which each batch is moved.
+    max_grad_norm : float, optional
+        Largest norm of all gradients together; they are not clipped if not given.
     flatten_input : bool
-        If True (default), flatten data to (batch, features) for feedforward SNNs.
-        Set to False for convolutional models that need spatial dimensions.
+        Whether each sample becomes a vector. A convolutional network needs ``False``.
+
+    Returns
+    -------
+    tuple of float
+        Mean loss and share of correct classes over all samples. Each batch is judged
+        before its own update.
+
+    Raises
+    ------
+    ValueError
+        If ``n_timesteps`` is below one, a sample is not finite or the loader is empty.
     """
-    model.train()
-    total_loss = 0.0
-    correct = 0
-    total = 0
 
-    for data, targets in loader:
-        data, targets = data.to(device), targets.to(device)
-        if flatten_input:
-            data = data.view(data.shape[0], -1)
-        # Prepend time dimension: (batch, ...) -> (T, batch, ...)
-        data = data.unsqueeze(0).expand(n_timesteps, *data.shape)
-
-        spike_counts, _ = model(data)
-        loss = loss_fn(spike_counts, targets)
-
+    def _update(loss: torch.Tensor) -> None:
         optimizer.zero_grad()
-        loss.backward()
+        torch.autograd.backward(loss)
         if max_grad_norm is not None:
             torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
         optimizer.step()
 
-        total_loss += loss.item() * targets.shape[0]
-        correct += (spike_counts.argmax(dim=1) == targets).sum().item()
-        total += targets.shape[0]
-
-    return total_loss / total, correct / total
+    model.train()
+    return _run_epoch(model, loader, n_timesteps, loss_fn, device, flatten_input, _update)
 
 
 @torch.no_grad()
@@ -148,26 +190,35 @@ def evaluate(
     loader: DataLoader[Any],
     n_timesteps: int,
     loss_fn: Callable[..., torch.Tensor] = spike_count_loss,
-    device: str = "cpu",
+    device: str | torch.device = "cpu",
     flatten_input: bool = True,
-) -> Tuple[float, float]:
-    """Evaluate model. Returns (avg_loss, accuracy)."""
+) -> tuple[float, float]:
+    """Measure a network on every batch of a loader, without gradients.
+
+    Parameters
+    ----------
+    model : torch.nn.Module
+        Network as for :func:`train_epoch`. It is set to evaluation mode and stays in it.
+    loader : DataLoader
+        Batches of samples and classes.
+    n_timesteps : int
+        Number of time steps for which each sample is presented.
+    loss_fn : callable
+        Function of spike counts and classes that returns the mean loss of the batch.
+    device : str or torch.device
+        Device to which each batch is moved.
+    flatten_input : bool
+        Whether each sample becomes a vector. A convolutional network needs ``False``.
+
+    Returns
+    -------
+    tuple of float
+        Mean loss and share of correct classes over all samples.
+
+    Raises
+    ------
+    ValueError
+        If ``n_timesteps`` is below one, a sample is not finite or the loader is empty.
+    """
     model.eval()
-    total_loss = 0.0
-    correct = 0
-    total = 0
-
-    for data, targets in loader:
-        data, targets = data.to(device), targets.to(device)
-        if flatten_input:
-            data = data.view(data.shape[0], -1)
-        data = data.unsqueeze(0).expand(n_timesteps, *data.shape)
-
-        spike_counts, _ = model(data)
-        loss = loss_fn(spike_counts, targets)
-
-        total_loss += loss.item() * targets.shape[0]
-        correct += (spike_counts.argmax(dim=1) == targets).sum().item()
-        total += targets.shape[0]
-
-    return total_loss / total, correct / total
+    return _run_epoch(model, loader, n_timesteps, loss_fn, device, flatten_input, lambda _: None)

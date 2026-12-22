@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5815
+    "test_files": 5812
   },
   "documentation": {
     "public_pages": [
@@ -8950,9 +8950,6 @@
       "tests/test_topology_winding_number.py",
       "tests/test_torch_bridge_fidelity.py",
       "tests/test_torch_bridge_runtime_contract.py",
-      "tests/test_torch_training_end_to_end.py",
-      "tests/test_torch_training_has_torch.py",
-      "tests/test_torch_training_training_loops.py",
       "tests/test_training/__init__.py",
       "tests/test_training/test_cells.py",
       "tests/test_training/test_delay_linear.py",
@@ -8960,6 +8957,7 @@
       "tests/test_training/test_loops.py",
       "tests/test_training/test_losses.py",
       "tests/test_training/test_networks.py",
+      "tests/test_training/test_package_without_torch.py",
       "tests/test_training/test_sc_correlation_regularizers.py",
       "tests/test_training/test_sc_estimators.py",
       "tests/test_training/test_sc_streams.py",
@@ -9189,7 +9187,6 @@
       "tests/toolchain_support.py",
       "tests/topology_backends_support.py",
       "tests/topology_generators_support.py",
-      "tests/torch_training_support.py",
       "tests/transfer_support.py",
       "tests/variability_edge_cases_support.py",
       "tests/verify_dois_support.py",

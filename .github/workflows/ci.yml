@@ -3810,7 +3810,9 @@ jobs:
              src/sc_neurocore/_native/libautonomous_learning.so
 
       - name: Run training tests
-        run: pytest tests/test_torch_training_*.py -v
+        run: >-
+          pytest -v tests/test_training/test_loops.py tests/test_training/test_networks.py
+          tests/test_training/test_package_without_torch.py tests/test_training/test_surrogate.py
 
   storage-identity-acceptance:
     # Studio's API and storage identities must differ, so the boundary between

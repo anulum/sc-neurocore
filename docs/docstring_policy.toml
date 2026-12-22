@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5803
+expected_file_count = 5802
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -5834,10 +5834,6 @@ rationale = "Test module with maintained docstrings and strict typing (RIGOR QA 
 [[file]]
 path = "tests/test_universal_dsl_universal_neuron_simulation.py"
 rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/torch_training_support.py"
-rationale = "Shared test support with maintained docstrings and strict typing (RIGOR QA debt)."
 
 [[file]]
 path = "src/sc_neurocore/training/snn_modules.py"
@@ -19035,18 +19031,6 @@ path = "tests/test_tcbo_demo_tcbo_demo_engine.py"
 rationale = "Exercise SC-NeuroCore: tcbo demo tcbo demo engine."
 
 [[file]]
-path = "tests/test_torch_training_end_to_end.py"
-rationale = "Exercise SC-NeuroCore: torch training end to end."
-
-[[file]]
-path = "tests/test_torch_training_has_torch.py"
-rationale = "Exercise SC-NeuroCore: torch training has torch."
-
-[[file]]
-path = "tests/test_torch_training_training_loops.py"
-rationale = "Exercise SC-NeuroCore: torch training training loops."
-
-[[file]]
 path = "tests/test_variability_edge_cases_allan_factor_edge.py"
 rationale = "Exercise SC-NeuroCore: variability edge cases allan factor edge."
 
@@ -23243,3 +23227,15 @@ rationale = "Tell training runs from the job that restores their weights."
 [[file]]
 path = "tests/test_training/test_surrogate.py"
 rationale = "Compare each surrogate gradient with the derivative of its smooth function."
+
+[[file]]
+path = "tests/test_training/test_package_without_torch.py"
+rationale = "Import the training package with and without PyTorch."
+
+[[file]]
+path = "src/sc_neurocore/training/loops.py"
+rationale = "Train and evaluate networks and choose the device that computes."
+
+[[file]]
+path = "tests/test_training/test_loops.py"
+rationale = "Compare the training loops with a calculation by hand."

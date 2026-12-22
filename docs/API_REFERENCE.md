@@ -68530,20 +68530,102 @@ rng_seed : int
 
 ## Module `training.loops`
 
-### Function `auto_device()`
-Select a usable supported device in priority order: CUDA, MPS, CPU.
+### Function `build_has_kernels(architecture, build)`
+Return whether a build of PyTorch has kernels for a graphics card.
 
-### Function `train_epoch(model, loader, optimizer, n_timesteps, loss_fn, device, max_grad_norm, flatten_input)`
-One training epoch. Returns (avg_loss, accuracy).
+Kernels for a CUDA compute capability run on every card of the same major version
+and of an equal or higher minor version. Kernels for an AMD card run on the
+architecture for which they were made only.
 
 Parameters
 ----------
+architecture : str
+    Architecture of the card, for example ``sm_61`` or ``gfx1030``.
+build : sequence of str
+    Architectures of the build, as ``torch.cuda.get_arch_list()`` names them.
+
+Returns
+-------
+bool
+    Whether a computation on the card can start.
+
+### Function `auto_device()`
+Select the first device that computes: the CUDA devices in order, MPS, the CPU.
+
+A graphics card for which the installed build of PyTorch has no kernels is passed
+over without a warning. Every other device is tried with a small sum.
+
+Returns
+-------
+torch.device
+    The device, with its index for CUDA.
+
+Notes
+-----
+A build of PyTorch for ROCm calls its devices CUDA devices too.
+
+### Function `train_epoch(model, loader, optimizer, n_timesteps, loss_fn, device, max_grad_norm, flatten_input)`
+Train a network with every batch of a loader once.
+
+Parameters
+----------
+model : torch.nn.Module
+    Network that takes ``(n_timesteps, batch, ...)`` and returns spike counts of shape
+    ``(batch, n_classes)`` and a second value, which is not used. It is set to training
+    mode and must be on ``device``.
+loader : DataLoader
+    Batches of samples and classes.
+optimizer : torch.optim.Optimizer
+    Optimiser of the parameters of ``model``.
+n_timesteps : int
+    Number of time steps for which each sample is presented.
+loss_fn : callable
+    Function of spike counts and classes that returns the mean loss of the batch.
+device : str or torch.device
+    Device to which each batch is moved.
+max_grad_norm : float, optional
+    Largest norm of all gradients together; they are not clipped if not given.
 flatten_input : bool
-    If True (default), flatten data to (batch, features) for feedforward SNNs.
-    Set to False for convolutional models that need spatial dimensions.
+    Whether each sample becomes a vector. A convolutional network needs ``False``.
+
+Returns
+-------
+tuple of float
+    Mean loss and share of correct classes over all samples. Each batch is judged
+    before its own update.
+
+Raises
+------
+ValueError
+    If ``n_timesteps`` is below one, a sample is not finite or the loader is empty.
 
 ### Function `evaluate(model, loader, n_timesteps, loss_fn, device, flatten_input)`
-Evaluate model. Returns (avg_loss, accuracy).
+Measure a network on every batch of a loader, without gradients.
+
+Parameters
+----------
+model : torch.nn.Module
+    Network as for :func:`train_epoch`. It is set to evaluation mode and stays in it.
+loader : DataLoader
+    Batches of samples and classes.
+n_timesteps : int
+    Number of time steps for which each sample is presented.
+loss_fn : callable
+    Function of spike counts and classes that returns the mean loss of the batch.
+device : str or torch.device
+    Device to which each batch is moved.
+flatten_input : bool
+    Whether each sample becomes a vector. A convolutional network needs ``False``.
+
+Returns
+-------
+tuple of float
+    Mean loss and share of correct classes over all samples.
+
+Raises
+------
+ValueError
+    If ``n_timesteps`` is below one, a sample is not finite or the loader is empty.
 
 ---
 

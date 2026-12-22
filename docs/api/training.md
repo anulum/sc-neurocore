@@ -200,7 +200,9 @@ default parameters:
   grow with the steepness, as that of `superspike`, since the scale of the gradient
   adds up over layers and time steps.
 - `triangular` keeps the area of the triangle at one, so its largest gradient is
-  `1 / width`. At `width=1.0` this is the function of the citation.
+  `1 / width`. At `width=1.0` this is the function of the citation. A neuron whose
+  membrane stays farther than `width` below its threshold gets no gradient and stays
+  silent; choose the width as large as that distance.
 - A slope, beta, alpha or width that is not positive and finite raises `ValueError`.
 - The advice on speed and stability above is general experience from the literature.
   It does not rest on a recorded run of this repository.
@@ -735,6 +737,24 @@ device = auto_device()  # torch.device('cuda:N'), ('mps'), or ('cpu')
 Passing `device="cuda"` directly to `train_epoch` or `evaluate` bypasses that
 selector; use it when the PyTorch wheel supports the target GPU.
 
+**Changed on 2026-12-22.** A build of PyTorch for ROCm, whose devices are CUDA devices
+to PyTorch, names its architectures `gfx1030` and so on. The selector knew names of the
+form `sm_61` only and never chose an AMD card; it compares both forms now.
+`build_has_kernels(architecture, build)` in `sc_neurocore.training.loops` gives the
+answer for one card. A card with kernels is then tried with a small sum.
+
+The choice on real cards, one PyTorch build at a time:
+
+| Card | Build | Choice |
+|---|---|---|
+| GeForce GTX 1070 Ti, `sm_61` | 2.14.1+cu126 | `cuda:0` |
+| GeForce GTX 1070 Ti, `sm_61` | 2.15.0+cu132, no kernels | `cpu` |
+| Radeon RX 6600 XT, set to report `gfx1030` | 2.10.0+rocm7.1 | `cuda:0`, before `cpu` |
+| Radeon RX 6600 XT, `gfx1032` | 2.10.0+rocm7.1, no kernels | `cpu` |
+
+A computation on the last card would end the process with a segmentation fault. MPS was
+not run: no such device was available.
+
 ### train_epoch
 
 One full pass through the training set. Handles timestep expansion,
@@ -767,6 +787,11 @@ from sc_neurocore.training import evaluate
 
 val_loss, val_acc = evaluate(model, test_loader, n_timesteps=25, device="cuda")
 ```
+
+Both functions return the mean loss and the accuracy over the samples, not over the
+batches. They raise `ValueError` for `n_timesteps` below one, for a loader without
+samples and for a sample with NaN or infinity. The model stays in evaluation mode after
+`evaluate`.
 
 ---
 

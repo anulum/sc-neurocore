@@ -10663,7 +10663,7 @@
         "numeric": [
           "torch calls"
         ],
-        "operators": 6,
+        "operators": 3,
         "basis": "a"
       },
       "stubs": [
@@ -10671,7 +10671,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/loops.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "42/52",
+          "verbatim_line_share": "31/52",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10680,7 +10680,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/training/loops.jl",
           "rule": "header",
-          "verbatim_line_share": "38/65",
+          "verbatim_line_share": "27/65",
           "loaders": [],
           "named_by": [],
           "declared": null
