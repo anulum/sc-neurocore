@@ -92,7 +92,7 @@ def test_a_measurement_leaves_only_the_builds_of_others(
     caches = set()
     for _ in range(3):
         measured = measure_rust_findings(root, "Cargo.toml", parser=parser)
-        assert [case.identity for case in measured.cases] == ["/fn:plain"]
+        assert [case.identity for case in measured.cases] == ["/function:plain"]
         assert _libraries(build_folder) == ordinary
         caches.add(_incremental_caches(build_folder))
     assert len(caches) == 1
