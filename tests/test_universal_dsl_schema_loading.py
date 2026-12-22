@@ -1,26 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSchemaLoading from former test_universal_dsl.py
+# SC-NeuroCore — Neuron schema loading tests
 
-"""Focused suite: TestSchemaLoading from former test_universal_dsl.py."""
+"""Load the bundled neuron schemas and files of a caller, and refuse what is not a schema."""
 
 from __future__ import annotations
 
-import pytest
+import json
+from pathlib import Path
+import subprocess
 import sys
-from _pytest.monkeypatch import (
-    MonkeyPatch,
-)
-from pathlib import (
-    Path,
-)
-from sc_neurocore.neurons.universal_dsl import (
-    load_schema,
-)
+
+import pytest
+
+from sc_neurocore.neurons.universal_dsl import load_schema
 
 
 class TestSchemaLoading:
@@ -80,46 +77,44 @@ class TestSchemaLoading:
         with pytest.raises(FileNotFoundError):
             load_schema("nonexistent_model_xyz")
 
-    def test_unsupported_format_raises(self) -> None:
+    def test_unsupported_format_raises(self, tmp_path: Path) -> None:
         """Check that a schema file with a YAML suffix is refused."""
-        # Create a temp file with unsupported extension
-        import tempfile
-
-        with tempfile.NamedTemporaryFile(suffix=".yaml", delete=False) as f:
-            f.write(b"test: true")
-            path = f.name
+        path = tmp_path / "schema.yaml"
+        path.write_text("test: true", encoding="utf-8")
         with pytest.raises(ValueError, match="Unsupported schema format"):
             load_schema(path)
-        Path(path).unlink()
 
     def test_explicit_missing_schema_path_raises(self, tmp_path: Path) -> None:
         """Check that a missing explicit schema path raises ``FileNotFoundError``."""
         with pytest.raises(FileNotFoundError, match="Schema file not found"):
             load_schema(tmp_path / "missing.json")
 
-    def test_toml_loader_uses_tomli_on_python_pre_311(
-        self,
-        monkeypatch: MonkeyPatch,
-        tmp_path: Path,
-    ) -> None:
-        """Check that TOML loading still works when Python reports version 3.10."""
+    def test_toml_loader_reads_the_same_schema_through_tomli(self, tmp_path: Path) -> None:
+        """Check that the loader's ``tomli`` path reads what ``tomllib`` reads.
+
+        No supported Python takes that path by itself, so an interpreter of its own reports
+        version 3.10 to the loader. It imports ``tomli`` first: the compiled package holds
+        only the code for the Python that really runs.
+        """
         schema_path = tmp_path / "fallback.toml"
         schema_path.write_text(
-            "\n".join(
-                (
-                    "[metadata]",
-                    "schema_version = 1",
-                    'name = "Fallback"',
-                    "[state]",
-                    "v = 0.0",
-                    "[dynamics]",
-                    'v = "I"',
-                )
-            ),
+            '[metadata]\nschema_version = 1\nname = "Fallback"\n'
+            '[state]\nv = 0.0\n[dynamics]\nv = "I"\n',
             encoding="utf-8",
         )
-        monkeypatch.setattr(sys, "version_info", (3, 10))
-
-        schema = load_schema(schema_path)
-
-        assert schema["metadata"]["name"] == "Fallback"
+        code = (
+            "import json, sys, tomli\n"
+            "from sc_neurocore.neurons.universal_dsl import load_schema\n"
+            "sys.modules.pop('tomllib', None)\n"
+            "sys.version_info = (3, 10)\n"
+            "schema = load_schema(sys.argv[1])\n"
+            "print(json.dumps([schema, 'tomllib' in sys.modules]))\n"
+        )
+        loaded = subprocess.run(
+            [sys.executable, "-c", code, str(schema_path)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert loaded.returncode == 0, loaded.stderr
+        assert json.loads(loaded.stdout) == [load_schema(schema_path), False]
