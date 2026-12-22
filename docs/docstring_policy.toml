@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5762
+expected_file_count = 5766
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -161,6 +161,22 @@ rationale = "Document bounded recording upload admission and validation."
 [[file]]
 path = "src/sc_neurocore/studio/platform/storage_admission_digest.py"
 rationale = "Specify the digest that binds a storage admission to its request."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/storage_admission_client.py"
+rationale = "The API's side of a named job submission to the storage service, bounded before any byte is sent."
+
+[[file]]
+path = "tests/test_studio_storage_admission_client.py"
+rationale = "Named job submission from the production sender to the real service preparation, with its refusals."
+
+[[file]]
+path = "tests/test_studio_storage_artifact_seal.py"
+rationale = "Sealed artefacts are private, read-only and exactly as declared."
+
+[[file]]
+path = "tests/test_studio_storage_recording_artifact_client.py"
+rationale = "Recording download from a storage peer over a real socket, accepted only as the receipt declares it."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/storage_artifact_seal.py"

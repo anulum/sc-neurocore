@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryCo
 from sc_neurocore.studio.platform.storage_named_admission import prepare_named_admission
 from sc_neurocore.studio.platform.storage_peer import write_verified_frame
 from sc_neurocore.studio.platform.storage_record_protocol import StorageRequester
+from sc_neurocore.studio.platform.training_config_storage import EVENT_DATA_MAX_BYTES
 
 
 def _configuration(
@@ -417,4 +418,22 @@ def test_unauthenticated_or_unreviewed_intent_never_reaches_service(
                 configuration=_configuration(tmp_path),
             )
         assert writer.fileno() == -1
+        assert reader.recv(1) == b""
+
+
+def test_metadata_beyond_the_event_custody_limit_is_not_sent(tmp_path: Path) -> None:
+    """A request larger than its metadata and two event declarations leaves no byte on the wire."""
+    configuration = _configuration(tmp_path)
+    limit = configuration.max_metadata_bytes + 2 * EVENT_DATA_MAX_BYTES
+    # JSON writes the null character with six bytes, so the text itself stays small.
+    request = _request().model_copy(update={"payload": {"model": "\0" * (limit // 6)}})
+    reader, writer = socket.socketpair()
+    with reader, writer:
+        with pytest.raises(ValueError, match="exceeds event custody limit"):
+            send_named_admission_request(
+                writer,
+                request=request,
+                seed_inputs={"input/data.bin": b"ab"},
+                configuration=configuration,
+            )
         assert reader.recv(1) == b""

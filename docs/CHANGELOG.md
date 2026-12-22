@@ -339,6 +339,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures four clients of the Studio's storage service: job submission, recording upload, recording
+  download and the writer that seals an artefact.
+
 - The coverage union measures the Studio's release check and its verification of downloaded training weights. The
   release check takes an optional operating system name, for which it judges whether the ceilings of the synthesis
   tools can be enforced.

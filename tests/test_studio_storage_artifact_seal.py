@@ -22,11 +22,13 @@ JOB = "sj_" + "5" * 16
 
 
 def _digest(payload: bytes) -> str:
+    """Return the SHA-256 digest of ``payload``."""
     return hashlib.sha256(payload).hexdigest()
 
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
+    """Return a private authority root."""
     authority = tmp_path / "authority"
     authority.mkdir(mode=0o700)
     return authority
@@ -102,3 +104,17 @@ def test_directories_open_to_others_are_refused(root: Path, shared: str) -> None
         pytest.raises(PermissionError, match="not private"),
     ):
         writer.seal("reports/summary.json", b"{}", sha256=_digest(b"{}"))
+
+
+@pytest.mark.parametrize(
+    ("chunks", "reason"),
+    [((b"ab", b"cd"), "exceeds its declaration"), ((b"ab",), "differs from its declaration")],
+    ids=["longer", "shorter"],
+)
+def test_a_stream_of_another_length_than_declared_seals_nothing(
+    root: Path, chunks: tuple[bytes, ...], reason: str
+) -> None:
+    """Neither the final file nor its partial copy stays behind a stream of another length."""
+    with SealedArtifactWriter(root, JOB) as writer, pytest.raises(ValueError, match=reason):
+        writer.seal_stream("result.bin", chunks, size=3, sha256=_digest(b"abc"))
+    assert list((root / JOB).iterdir()) == []
