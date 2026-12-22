@@ -21,6 +21,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- The spike noise states what it protects: the value of one entry of a raster, at cost ε, and not a whole recording or a
+  person. `SpikeLevelDP(mechanism="subsampling")` reports an infinite `per_step_epsilon`, because dropping spikes hides
+  none of those that remain; it reported ε. `seed=None` draws noise that nobody can repeat. The reference page and
+  tutorial 62 promised protection of training samples, with figures nobody had measured; both are rewritten.
+
 - `DPMechanism.total_epsilon` states a bound that holds. It left out the second term of advanced composition, so for 256
   bits at ε = 1 it gave 77 where the bound is 256. It also takes the failure probability `delta`, which was fixed.
 

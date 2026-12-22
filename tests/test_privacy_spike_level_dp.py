@@ -10,8 +10,13 @@
 
 from __future__ import annotations
 
+import math
+from itertools import product
+
 import numpy as np
+import pytest
 from sc_neurocore.privacy import (
+    PrivacyAccountant,
     SpikeLevelDP,
 )
 
@@ -60,8 +65,6 @@ class TestSpikeLevelDP:
 
     def test_unknown_mechanism(self) -> None:
         """An unknown mechanism name is rejected."""
-        import pytest
-
         with pytest.raises(ValueError):
             SpikeLevelDP(mechanism="unknown")
 
@@ -71,3 +74,36 @@ class TestSpikeLevelDP:
         spikes = np.array([1, 0, 1, 1, 0], dtype=np.int8)
         private = dp.privatize(spikes)
         assert private.shape == (5,)
+
+    @pytest.mark.parametrize("epsilon", [0.1, 1.0, 5.0])
+    def test_epsilon_covers_one_spike_and_no_more(self, epsilon: float) -> None:
+        """The largest ratio of output probabilities is e^epsilon for one changed spike, e^(3 epsilon) for three."""
+        flip = SpikeLevelDP(epsilon=epsilon).flip_prob
+
+        def chance(output: tuple[int, ...], spikes: tuple[int, ...]) -> float:
+            return math.prod(flip if a != b else 1 - flip for a, b in zip(output, spikes))
+
+        outputs = list(product((0, 1), repeat=3))
+        for other, changed in (((1, 0, 0), 1), ((1, 1, 1), 3)):
+            worst = max(chance(output, other) / chance(output, (0, 0, 0)) for output in outputs)
+            assert math.log(worst) == pytest.approx(changed * epsilon)
+
+    def test_subsampling_costs_everything(self) -> None:
+        """A spike that comes through proves a spike, so the budget is gone after one step."""
+        dp = SpikeLevelDP(epsilon=0.1, mechanism="subsampling")
+        silent = dp.privatize(np.zeros((100, 10), dtype=np.int8))
+        assert not silent.any()
+        assert dp.privatize(np.ones((100, 10), dtype=np.int8)).any()
+        accountant = PrivacyAccountant(target_epsilon=1e300)
+        accountant.record_step(dp.per_step_epsilon)
+        assert accountant.budget_exhausted
+
+    def test_without_a_seed_the_noise_does_not_repeat(self) -> None:
+        """A fixed seed repeats the noise; None draws a new one."""
+        spikes = np.zeros((100, 10), dtype=np.int8)
+
+        def noise(seed: int | None) -> bytes:
+            return SpikeLevelDP(seed=seed).privatize(spikes).tobytes()
+
+        assert noise(7) == noise(7)
+        assert noise(None) != noise(None)

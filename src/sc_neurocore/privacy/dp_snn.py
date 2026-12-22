@@ -6,18 +6,17 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Differential privacy for spiking neural networks
 
-"""Spike-level differential privacy: add privacy noise at the spike domain.
+"""Noise on single spikes, a sum of the privacy it costs, and a simple membership test.
 
-Standard DP-SGD adds Gaussian noise to gradients. For SNNs, we exploit
-the binary nature of spikes: add/remove spikes stochastically to provide
-(epsilon, delta)-differential privacy. More natural than gradient noise,
-preserves spike sparsity.
-
-No SNN framework has built-in differential privacy.
+Randomised response flips each entry of a spike raster with a known probability. That hides the
+value of one entry: two rasters that differ in one spike give any output with a probability ratio of
+at most e^epsilon. It does not hide a whole recording. Rasters that differ in k spikes have the
+ratio e^(k*epsilon), so a recording of T steps and N neurons costs up to T*N*epsilon.
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -29,8 +28,8 @@ import numpy as np
 class PrivacyAccountant:
     """Track cumulative privacy budget across training steps.
 
-    Uses simple composition theorem: total epsilon = sum of per-step epsilons.
-    For tighter bounds, use Renyi DP (future extension).
+    Adds the epsilons of the steps (basic composition). The sum holds for the unit the steps protect:
+    one spike for ``SpikeLevelDP.per_step_epsilon``.
 
     Parameters
     ----------
@@ -52,17 +51,21 @@ class PrivacyAccountant:
 
     @property
     def spent_epsilon(self) -> float:
+        """Sum of the recorded epsilons."""
         return self._spent_epsilon
 
     @property
     def remaining_epsilon(self) -> float:
+        """Part of the target that is left, never below 0."""
         return max(0.0, self.target_epsilon - self._spent_epsilon)
 
     @property
     def budget_exhausted(self) -> bool:
+        """Whether the recorded steps have reached the target."""
         return self._spent_epsilon >= self.target_epsilon
 
     def summary(self) -> str:
+        """Return the spent and the target budget as one line."""
         return (
             f"Privacy: epsilon={self._spent_epsilon:.4f}/{self.target_epsilon} "
             f"({self._steps} steps), delta={self.target_delta}"
@@ -70,24 +73,28 @@ class PrivacyAccountant:
 
 
 class SpikeLevelDP:
-    """Spike-level differential privacy mechanism.
+    """Random noise on the entries of a spike raster.
 
-    Adds stochastic spike noise to provide (epsilon, delta)-DP.
-    Two mechanisms:
-    - Spike randomized response: each spike independently flipped with probability p
-    - Spike subsampling: randomly drop spikes with probability 1-q
+    ``"randomized_response"`` flips each entry with probability 1/(1+e^epsilon) and gives
+    epsilon-differential privacy for one entry. ``"subsampling"`` drops each spike with that
+    probability and gives none: a spike that comes through proves that there was one.
 
     Parameters
     ----------
     epsilon : float
-        Per-step privacy budget.
+        Sets the noise: a smaller value changes more entries.
     mechanism : str
-        'randomized_response' or 'subsampling'.
-    seed : int
+        ``"randomized_response"`` or ``"subsampling"``.
+    seed : int or None
+        Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed seed
+        is for tests and simulations only. ``None`` takes the seed from the operating system.
     """
 
     def __init__(
-        self, epsilon: float = 1.0, mechanism: str = "randomized_response", seed: int = 42
+        self,
+        epsilon: float = 1.0,
+        mechanism: str = "randomized_response",
+        seed: int | None = 42,
     ) -> None:
         self.epsilon = epsilon
         self.mechanism = mechanism
@@ -95,16 +102,16 @@ class SpikeLevelDP:
 
         # Compute noise parameter from epsilon
         if mechanism == "randomized_response":
-            # Randomized response: flip each bit with probability p = 1/(1+e^epsilon)
+            # Randomised response: flip each bit with probability p = 1/(1+e^epsilon)
             self.flip_prob = 1.0 / (1.0 + np.exp(epsilon))
         elif mechanism == "subsampling":
-            # Poisson subsampling: keep each spike with probability q = e^epsilon / (1+e^epsilon)
+            # Keep each spike with probability q = e^epsilon / (1+e^epsilon)
             self.keep_prob = np.exp(epsilon) / (1.0 + np.exp(epsilon))
         else:
             raise ValueError(f"Unknown mechanism '{mechanism}'")
 
     def privatize(self, spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Apply DP mechanism to a spike tensor.
+        """Put the noise on a spike tensor.
 
         Parameters
         ----------
@@ -114,7 +121,7 @@ class SpikeLevelDP:
         Returns
         -------
         ndarray, same shape
-            Privatized spikes.
+            Spikes with noise.
         """
         if self.mechanism == "randomized_response":
             flip_mask = self._rng.random(spikes.shape) < self.flip_prob
@@ -128,16 +135,16 @@ class SpikeLevelDP:
 
     @property
     def per_step_epsilon(self) -> float:
-        return self.epsilon
+        """Privacy cost of one call for one entry; infinite for subsampling, which protects nothing."""
+        return math.inf if self.mechanism == "subsampling" else self.epsilon
 
 
 class MembershipAudit:
     """Audit SNN for membership inference vulnerability.
 
-    Given a trained model (as a callable), test whether it leaks
-    information about training data membership. Uses shadow model
-    methodology: compare model confidence on training vs non-training
-    samples.
+    Tries one simple attack on a trained model: call a sample a member when the mean magnitude of the
+    output is above the midpoint of the two groups. A high accuracy shows a leak. A low one shows only
+    that this attack fails, not that the model is safe.
 
     Parameters
     ----------
@@ -165,7 +172,7 @@ class MembershipAudit:
         Returns
         -------
         dict with:
-            - accuracy: membership inference accuracy (0.5 = no leakage, 1.0 = full leak)
+            - accuracy: share of samples the attack puts in the right group (0.5 = guessing)
             - member_confidence: mean output magnitude for members
             - non_member_confidence: mean output magnitude for non-members
             - vulnerable: bool, True if accuracy > 0.6

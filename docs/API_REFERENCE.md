@@ -43472,8 +43472,8 @@ Standard and Reinforcement Learning loops for SC Networks.
 ### Class `PrivacyAccountant`
 Track cumulative privacy budget across training steps.
 
-Uses simple composition theorem: total epsilon = sum of per-step epsilons.
-For tighter bounds, use Renyi DP (future extension).
+Adds the epsilons of the steps (basic composition). The sum holds for the unit the steps protect:
+one spike for ``SpikeLevelDP.per_step_epsilon``.
 
 Parameters
 ----------
@@ -43485,38 +43485,43 @@ target_delta : float
 - **record_step**(step_epsilon)
   - Record privacy cost of one training step.
 - **spent_epsilon**()
+  - Sum of the recorded epsilons.
 - **remaining_epsilon**()
+  - Part of the target that is left, never below 0.
 - **budget_exhausted**()
+  - Whether the recorded steps have reached the target.
 - **summary**()
+  - Return the spent and the target budget as one line.
 
 ### Class `SpikeLevelDP`
-Spike-level differential privacy mechanism.
+Random noise on the entries of a spike raster.
 
-Adds stochastic spike noise to provide (epsilon, delta)-DP.
-Two mechanisms:
-- Spike randomized response: each spike independently flipped with probability p
-- Spike subsampling: randomly drop spikes with probability 1-q
+``"randomized_response"`` flips each entry with probability 1/(1+e^epsilon) and gives
+epsilon-differential privacy for one entry. ``"subsampling"`` drops each spike with that
+probability and gives none: a spike that comes through proves that there was one.
 
 Parameters
 ----------
 epsilon : float
-    Per-step privacy budget.
+    Sets the noise: a smaller value changes more entries.
 mechanism : str
-    'randomized_response' or 'subsampling'.
-seed : int
+    ``"randomized_response"`` or ``"subsampling"``.
+seed : int or None
+    Seed of the noise. Whoever knows it can draw the same noise and take it away, so a fixed seed
+    is for tests and simulations only. ``None`` takes the seed from the operating system.
 
 - **__init__**(epsilon, mechanism, seed)
 - **privatize**(spikes)
-  - Apply DP mechanism to a spike tensor.
+  - Put the noise on a spike tensor.
 - **per_step_epsilon**()
+  - Privacy cost of one call for one entry; infinite for subsampling, which protects nothing.
 
 ### Class `MembershipAudit`
 Audit SNN for membership inference vulnerability.
 
-Given a trained model (as a callable), test whether it leaks
-information about training data membership. Uses shadow model
-methodology: compare model confidence on training vs non-training
-samples.
+Tries one simple attack on a trained model: call a sample a member when the mean magnitude of the
+output is above the midpoint of the two groups. A high accuracy shows a leak. A low one shows only
+that this attack fails, not that the model is safe.
 
 Parameters
 ----------

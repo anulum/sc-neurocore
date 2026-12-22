@@ -1,37 +1,45 @@
-# Differential Privacy — Spike-Level DP
+# Spike Noise and Privacy Accounting
 
-Spike-level differential privacy: add privacy noise at the spike domain instead of the gradient domain. Exploits the binary nature of spikes for more natural DP mechanisms.
+Random noise on single spikes, a sum of its privacy cost, a simple membership test, and governance
+contracts for deployments with personal data.
 
-## Why Spike-Level DP?
+## What the noise covers
 
-Standard DP-SGD adds Gaussian noise to gradients (continuous, high-dimensional). For SNNs, spikes are already binary — we can use mechanisms designed for binary data:
+| Mechanism | What it does | Cost for one entry |
+|-----------|--------------|--------------------|
+| `"randomized_response"` | Flips each entry with probability `p = 1/(1+e^ε)` | ε |
+| `"subsampling"` | Drops each spike with probability `p = 1/(1+e^ε)` | Infinite: a spike that comes through proves a spike |
 
-| Mechanism | How It Works | Privacy Cost |
-|-----------|-------------|-------------|
-| Randomized Response | Flip each bit with probability `p = 1/(1+e^ε)` | ε per bit |
-| Poisson Subsampling | Keep each spike with probability `q = e^ε/(1+e^ε)` | ε per step |
+ε covers the value of one entry of the raster. Rasters that differ in k entries cost k·ε, so a whole
+recording of T steps and N neurons costs up to T·N·ε. This module does not protect whole recordings or
+persons.
 
 ## Components
 
-- **`SpikeLevelDP`** — Main DP mechanism.
+- **`SpikeLevelDP`**: the noise.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
-| `epsilon` | 1.0 | Per-step privacy budget |
-| `mechanism` | "randomized_response" | DP mechanism |
+| `epsilon` | 1.0 | Sets the noise: a smaller value changes more entries |
+| `mechanism` | `"randomized_response"` | One of the two mechanisms above |
+| `seed` | 42 | A fixed seed repeats the noise, for tests; `None` takes a seed from the operating system |
 
-Methods: `privatize(spikes)` — apply DP noise to a spike tensor.
+`privatize(spikes)` returns the raster with noise. `per_step_epsilon` is the cost of one call.
 
-- **`PrivacyAccountant`** — Track cumulative privacy budget.
+- **`PrivacyAccountant`**: adds up the cost.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
 | `target_epsilon` | 1.0 | Total privacy budget |
-| `target_delta` | 1e-5 | Failure probability |
+| `target_delta` | 1e-5 | Failure probability, reported and not used in the sum |
 
-Properties: `spent_epsilon`, `remaining_epsilon`, `budget_exhausted`. Methods: `record_step(step_epsilon)`, `summary()`.
+Properties: `spent_epsilon`, `remaining_epsilon`, `budget_exhausted`. Methods:
+`record_step(step_epsilon)`, `summary()`.
 
-- **`MembershipAudit`** — Audit SNN for membership inference vulnerability. Compares model confidence on training vs non-training samples. Returns accuracy (0.5 = no leakage, 1.0 = full leak), `vulnerable` flag if accuracy > 0.6.
+- **`MembershipAudit`**: tries one simple attack. It calls a sample a member of the training data when
+  the output is larger than the midpoint of both groups. `accuracy` is the share it gets right (0.5 is
+  guessing), and `vulnerable` is true above 0.6. A low accuracy shows that this attack fails, not that
+  the model is safe.
 
 ## Governance Contracts
 
@@ -42,7 +50,7 @@ model artefacts leave a controlled environment.
 | Contract | Purpose |
 |----------|---------|
 | `ConsentBoundary` | Participant identity, legal basis, telemetry consent, allowed purposes, consent token, and issue timestamp. |
-| `RetentionPolicy` | Raw-stream, model-artifact, and audit-log retention windows bounded by one maximum horizon. |
+| `RetentionPolicy` | Raw-stream, model-artefact and audit-log retention windows bounded by one maximum horizon. |
 | `RedactionPolicy` | Field-level redaction activation, protected fields, and replacement marker. |
 | `TelemetryPolicy` | Telemetry enablement, sink name, and sampling interval. |
 | `ProvenanceRecord` | Artefact URI, hash algorithm, hash value, artefact type, and source system. |
@@ -53,46 +61,76 @@ model artefacts leave a controlled environment.
 ```python
 from sc_neurocore.privacy import GovernanceContract
 
+manifest = {
+    "consent_boundary": {
+        "participant_id": "subject-001",
+        "consent_basis": "informed_consent",
+        "allow_telemetry": True,
+        "allowed_purposes": ["training", "telemetry"],
+        "consent_token": "token-001",
+        "issued_at_unix": 1735689600,
+    },
+    "retention_policy": {
+        "raw_stream_days": 30,
+        "model_artifacts_days": 365,
+        "audit_log_days": 90,
+        "max_days": 3650,
+    },
+    "redaction_policy": {"enabled": True, "fields": ["patient_id"], "replacement": "***"},
+    "telemetry": {"enabled": True, "sink": "local-bundle", "sampling_interval_ms": 250},
+    "provenance": [
+        {
+            "artifact_type": "model",
+            "artifact_uri": "file://models/model-v1.scn",
+            "hash_algorithm": "sha256",
+            "artifact_hash": "0123456789abcdef" * 4,
+            "source_system": "git",
+        }
+    ],
+    "integrator": {
+        "name": "hospital-integrator",
+        "contact": "security@hospital.example",
+        "responsibilities": ["remove_patient_identifiers"],
+        "release_approval_required": True,
+    },
+    "features": {
+        "enable_differential_privacy": False,
+        "enable_federated_learning": False,
+        "enable_telemetry_logging": True,
+        "audit_enabled": True,
+        "audit_flags": ["telemetry"],
+    },
+}
 contract = GovernanceContract.from_dict(manifest)
 assert contract.active_features() == ("telemetry_logging",)
 signed_manifest = contract.to_dict()
 ```
 
 The governance surface is intentionally dependency-free and does not have a
-polyglot compute counterpart. It is covered by the responsibility-specific
-`tests/test_privacy_governance_*.py` suites with 100% statement coverage,
-99.36% branch-aware isolated coverage, and strict type checking.
+polyglot compute counterpart. The suites `tests/test_privacy_governance_*.py` test it.
 
 ## Usage
 
 ```python
-from sc_neurocore.privacy.dp_snn import SpikeLevelDP, PrivacyAccountant, MembershipAudit
 import numpy as np
+from sc_neurocore.privacy import MembershipAudit, PrivacyAccountant, SpikeLevelDP
 
-# Apply DP to spike outputs
-dp = SpikeLevelDP(epsilon=1.0, mechanism="randomized_response")
-spikes = np.random.randint(0, 2, (100, 64)).astype(np.int8)
-private_spikes = dp.privatize(spikes)
+rng = np.random.default_rng(42)
+spikes = rng.integers(0, 2, (100, 64)).astype(np.int8)
 
-# Track privacy budget
+dp = SpikeLevelDP(epsilon=1.0, seed=None)
 accountant = PrivacyAccountant(target_epsilon=10.0)
-for step in range(100):
-    accountant.record_step(dp.per_step_epsilon)
-    if accountant.budget_exhausted:
-        print(f"Budget exhausted at step {step}")
-        break
+noisy_spikes = dp.privatize(spikes)
+accountant.record_step(dp.per_step_epsilon)
 print(accountant.summary())
 
-# Membership inference audit
-def model_fn(x):
-    return np.random.randn(10)  # your model here
-
-auditor = MembershipAudit(run_fn=model_fn)
-result = auditor.audit(member_samples, non_member_samples)
-print(f"MI accuracy: {result['accuracy']:.2f}, vulnerable: {result['vulnerable']}")
+members = [rng.random((100, 64)) for _ in range(20)]
+others = [rng.random((100, 64)) for _ in range(20)]
+result = MembershipAudit(run_fn=lambda sample: sample.mean(axis=0)).audit(members, others)
+print(f"Accuracy of the attack: {result['accuracy']:.2f}")
 ```
 
-See [Tutorial 62: Differential Privacy](../tutorials/62_privacy.md).
+See [Tutorial 62](../tutorials/62_privacy.md).
 
 ::: sc_neurocore.privacy
     options:
