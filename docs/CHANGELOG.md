@@ -960,6 +960,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- Studio now says when its project list cannot be loaded, and that the list shown may be out of date. The Refresh
+  button of the projects had failed without a word. A save stands even if the list after it cannot be read.
+
 - A restore of training weights that is larger than the seed budget of the separate storage service now says so. The
   Studio answered "Invalid input", as if the request were wrong. It gives the same sentence as without a separate
   storage: "Studio job seed input exceeds configured size limit."

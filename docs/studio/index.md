@@ -231,6 +231,10 @@ Studio, choose **Deleted**, then **restore** beside the project. Open the
 restored revision to resume work. Both lists refresh together after a deletion
 or restoration. Earlier refreshes cannot overwrite the updated lists.
 
+If the project list cannot be loaded, Studio says so and gives the reason. The
+list on screen stays and may be out of date; choose **Refresh** to load it
+again. A project you have just saved or branched is saved even then.
+
 The project evidence button exports the revision on your save receipt, even
 if another editor has saved a newer revision. Opening a project clears the
 previous save receipt. A delayed save still appears in the project list

@@ -162,10 +162,15 @@ export function createStudioProjectActions(
 
   listServerProjects: async () => {
     const version = ++activeListVersion;
+    let patch: Partial<StudioState>;
     try {
-      const serverProjects = await apiListProjects();
-      if (version === activeListVersion) set(studioProjectListLoadedState(serverProjects));
-    } catch { /* non-critical */ }
+      patch = studioProjectListLoadedState(await apiListProjects());
+    } catch (e) {
+      // The list also follows a save or a branch, which stands whatever becomes of the list.
+      const { error } = studioProjectFailureState(e, "no reason given");
+      patch = { error: `The project list could not be loaded (${error}). The list shown may be out of date.` };
+    }
+    if (version === activeListVersion) set(patch);
   },
 
   deleteServerProject: async (name) => {
