@@ -64,6 +64,7 @@ export interface JobStatusLoadedStatePatch {
   auditLoading: false;
   jobRecords: StudioJobRecord[];
   jobStatus: StudioJobStatus;
+  operatorStatus: StudioOperatorStatus | null;
 }
 
 /** Both identity listings arrived; they are always read as a pair. */
@@ -125,19 +126,26 @@ export function adminFailureState(
 /**
  * Record the job status and its records.
  *
+ * The operator status on the page tells of the jobs as well, and the panel and
+ * the readiness list read it there. This newer answer takes that place, so that
+ * they do not go on showing the older one.
+ *
  * @param jobStatus - The queue's status.
  * @param jobList - The job listing from the same refresh.
+ * @param operatorStatus - The operator status on the page, or `null`.
  * @returns The patch.
  */
 export function jobStatusLoadedState(
   jobStatus: StudioJobStatus,
   jobList: StudioJobListResponse,
+  operatorStatus: StudioOperatorStatus | null,
 ): JobStatusLoadedStatePatch {
   return {
     auditError: null,
     auditLoading: false,
     jobRecords: jobList.jobs,
     jobStatus,
+    operatorStatus: operatorStatus === null ? null : { ...operatorStatus, jobs: jobStatus },
   };
 }
 

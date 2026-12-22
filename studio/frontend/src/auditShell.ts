@@ -72,6 +72,7 @@ export interface AuditStatusLoadedStatePatch {
   auditError: null;
   auditLoading: false;
   auditStatus: StudioAuditStatus;
+  operatorStatus: StudioOperatorStatus | null;
 }
 
 /** The audit export arrived. */
@@ -262,16 +263,23 @@ export function auditLoadingState(): AuditLoadingStatePatch {
 /**
  * Record an audit status that arrived.
  *
+ * The operator status on the page tells of the audit log as well, and the panel
+ * and the readiness list read it there. This newer answer takes that place, so
+ * that they do not go on showing the older one.
+ *
  * @param auditStatus - The status.
+ * @param operatorStatus - The operator status on the page, or `null`.
  * @returns The patch.
  */
 export function auditStatusLoadedState(
   auditStatus: StudioAuditStatus,
+  operatorStatus: StudioOperatorStatus | null,
 ): AuditStatusLoadedStatePatch {
   return {
     auditError: null,
     auditLoading: false,
     auditStatus,
+    operatorStatus: operatorStatus === null ? null : { ...operatorStatus, audit: auditStatus },
   };
 }
 

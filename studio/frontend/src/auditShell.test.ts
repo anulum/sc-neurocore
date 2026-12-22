@@ -206,10 +206,11 @@ describe("audit shell state contract", () => {
   it("builds audit status success state patches", () => {
     const status = auditStatus({ healthy: false, last_error: "sink offline" });
 
-    expect(auditStatusLoadedState(status)).toEqual({
+    expect(auditStatusLoadedState(status, null)).toEqual({
       auditError: null,
       auditLoading: false,
       auditStatus: status,
+      operatorStatus: null,
     });
   });
 

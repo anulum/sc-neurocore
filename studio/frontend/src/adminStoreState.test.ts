@@ -213,12 +213,10 @@ describe("admin store state helpers", () => {
     const status = jobStatus({ completed_count: 4 });
     const jobs = jobList();
 
-    expect(jobStatusLoadedState(status, jobs)).toEqual({
-      auditError: null,
-      auditLoading: false,
-      jobRecords: jobs.jobs,
-      jobStatus: status,
-    });
+    const loaded = { auditError: null, auditLoading: false, jobRecords: jobs.jobs, jobStatus: status };
+    expect(jobStatusLoadedState(status, jobs, null)).toEqual({ ...loaded, operatorStatus: null });
+    const operator = operatorStatus();
+    expect(jobStatusLoadedState(status, jobs, operator)).toEqual({ ...loaded, operatorStatus: { ...operator, jobs: status } });
   });
 
   it("builds identity account refresh and mutation patches", () => {

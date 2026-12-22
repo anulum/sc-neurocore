@@ -440,6 +440,64 @@ it("shows the operator the limits and policies the service runs with, and what i
   ]);
 }, 60_000);
 
+/**
+ * Do something while the service cannot reach its audit log.
+ *
+ * @param work - What to do meanwhile.
+ */
+async function withoutAuditLog(work: () => Promise<void>): Promise<void> {
+  const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
+  await rename(log, aside);
+  await mkdir(log);
+  try { await work(); } finally {
+    await rmdir(log);
+    await rename(aside, log);
+  }
+}
+
+describe("a newer answer about one part of the operator's status", () => {
+  /** The rows of the readiness list by their labels: how each stands, its value and what to do. */
+  const readiness = () => Object.fromEntries([...host.querySelectorAll(".studio-readiness-row")].map((row): [string, string[]] => {
+    const [stands, label, ...rest] = [...row.children].map((part) => part.textContent);
+    return [label ?? "", [stands ?? "", ...rest]];
+  }));
+  beforeEach(async () => {
+    button("Refresh operator status").click();
+    await shows(() => figures("Jobs").Health !== "unknown");
+    await settled();
+  });
+
+  it("replaces the figures of the jobs, also in the readiness list", async () => {
+    const before = figures("Jobs"), others = readiness();
+    const { signal } = new AbortController();
+    const header = `${"{'descr': '<i2', 'fortran_order': False, 'shape': (4, 2), }".padEnd(117)}\n`;
+    const small = new File([Uint8Array.of(0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, header.length, 0), header, Int16Array.of(1, 2, 3, 4, 5, 6, 7, 8)], "small.npy");
+    const staged = await stageRecording(small, "npy", await loadRecordingCatalogue(signal), signal, () => undefined);
+    const { job_id } = await submitRecording("inspect", staged, {}, signal);
+    await jobReaches(() => recordingStatus(job_id, signal), "completed");
+    button("Refresh job status").click();
+    await shows(() => figures("Jobs").Completed !== before.Completed);
+    await settled();
+    const status = await fetchStudioJobStatus();
+    expect(status.completed_count).toBe(Number(before.Completed) + 1);
+    expect(figures("Jobs")).toMatchObject(queue(status));
+    expect(readiness()).toEqual({ ...others, Jobs: [others.Jobs?.[0], `${status.completed_count} complete / 0 active`, others.Jobs?.[2]] });
+  }, 90_000);
+
+  it("replaces the health of the audit log, also in the readiness list", async () => {
+    const others = readiness();
+    expect(figures("Audit").Health).toBe("ready");
+    expect(others.Audit).toEqual(["ready", "jsonl healthy", "Export audit bundle"]);
+    await withoutAuditLog(async () => {
+      button("Refresh audit status").click();
+      await shows(() => figures("Audit").Health !== "ready");
+      await settled();
+      expect(figures("Audit").Health).toBe("unhealthy");
+      expect(readiness()).toEqual({ ...others, Audit: ["warning", "unhealthy", "Repair audit sink"] });
+    });
+  }, 60_000);
+});
+
 describe("the audit log", () => {
   it("shows its latest events, the newest first, and names nobody where nobody signed in", async () => {
     await expect(loginStudioBrowserUser("bob", "wrong")).rejects.toThrow();
@@ -462,10 +520,7 @@ describe("the audit log", () => {
   }, 60_000);
 
   it("that cannot be read is called unhealthy with the reason, and an export says that it failed", async () => {
-    const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
-    await rename(log, aside);
-    await mkdir(log);
-    try {
+    await withoutAuditLog(async () => {
       button("Refresh audit status").click();
       await shows(() => figures("Audit").Health !== "unknown");
       await settled();
@@ -477,10 +532,7 @@ describe("the audit log", () => {
       await settled();
       expect(figures("Audit")).toMatchObject({ Health: "unhealthy", Events: "unknown" });
       expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual(["audit_append_failed", "AuditPathIsDirectory"]);
-    } finally {
-      await rmdir(log);
-      await rename(aside, log);
-    }
+    });
   }, 60_000);
 });
 

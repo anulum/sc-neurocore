@@ -529,6 +529,8 @@ runtime features:
   the service has not been asked for, so an unasked service is not taken for a
   healthy one. **Status** tells the audit log's health, **Export** its counts
   and latest actions, and the job section's **Status** the queue's figures.
+  Each answer replaces what the panel and the Readiness section showed of that
+  part before, also when it came with the operator status.
 - The Admin panel Jobs section shows how many jobs run, wait, completed, failed,
   timed out, were interrupted or have an unknown outcome, how many submissions a
   full queue refused, and how many purges are unfinished. Below the figures it

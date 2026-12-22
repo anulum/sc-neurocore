@@ -123,7 +123,7 @@ export function createStudioAdminActions(
     set(auditLoadingState());
     try {
       const auditStatus = await fetchStudioAuditStatus();
-      set(auditStatusLoadedState(auditStatus));
+      set(auditStatusLoadedState(auditStatus, get().operatorStatus));
     } catch (error: unknown) {
       set(auditFailureState(error, "Audit status check failed"));
     }
@@ -220,7 +220,7 @@ export function createStudioAdminActions(
         fetchStudioJobStatus(),
         fetchStudioJobs(),
       ]);
-      set(jobStatusLoadedState(jobStatus, jobList));
+      set(jobStatusLoadedState(jobStatus, jobList, get().operatorStatus));
     } catch (error: unknown) {
       set(adminFailureState(error, "Job status check failed"));
     }
