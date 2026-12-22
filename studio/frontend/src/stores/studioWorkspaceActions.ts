@@ -256,6 +256,8 @@ export function createStudioWorkspaceActions(
       switch (step.kind) {
         case "choose-model":
           await get().selectModel(step.modelName);
+          break;
+        case "apply-run-settings":
           set(step.runtime);
           break;
         case "set-equations":

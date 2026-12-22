@@ -111,17 +111,17 @@ export interface StudioPresetSelection {
   action: StudioPresetPostLoadAction;
   modelName: string | null;
   /**
-   * Always present. presetSelection is the only place a selection is made, and it fills
-   * this through modelPresetRuntimeState, which gives the Studio's default current, duration
-   * and protocol for whatever a preset omits.
+   * The run settings, or null for a selection that brings none. presetSelection always fills
+   * them, with the Studio's default current, duration and protocol for whatever a preset omits.
    */
-  modelRuntimeState: ModelPresetRuntimeStatePatch;
+  modelRuntimeState: ModelPresetRuntimeStatePatch | null;
   odeState: OdePresetSelectedStatePatch | null;
 }
 
 /** One thing the Studio does, in order, to load a preset. */
 export type StudioPresetLoadStep =
-  | { kind: "choose-model"; modelName: string; runtime: ModelPresetRuntimeStatePatch }
+  | { kind: "choose-model"; modelName: string }
+  | { kind: "apply-run-settings"; runtime: ModelPresetRuntimeStatePatch }
   | { kind: "set-equations"; state: OdePresetSelectedStatePatch }
   | { kind: "run-fi-curve" }
   | { kind: "run-precision" }
@@ -274,10 +274,11 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
 /**
  * The steps that load a preset, in the order the Studio takes them.
  *
- * A model preset chooses its model and then applies its run settings; an
- * equation preset sets its equations; a preset with neither changes no
- * experiment. Every preset then runs what it suggests: the f-I curve, the
- * precision comparison, or a simulation shown in the view it names.
+ * A model preset chooses its model and then applies its run settings, and
+ * keeps the model's own when it brings none; an equation preset sets its
+ * equations; a preset with neither changes no experiment. Every preset then
+ * runs what it suggests: the f-I curve, the precision comparison, or a
+ * simulation shown in the view it names.
  *
  * @param selection - What the preset selects (presetSelection).
  * @returns The steps.
@@ -285,7 +286,10 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
 export function presetLoadSteps(selection: StudioPresetSelection): StudioPresetLoadStep[] {
   const steps: StudioPresetLoadStep[] = [];
   if (selection.modelName !== null) {
-    steps.push({ kind: "choose-model", modelName: selection.modelName, runtime: selection.modelRuntimeState });
+    steps.push({ kind: "choose-model", modelName: selection.modelName });
+    if (selection.modelRuntimeState !== null) {
+      steps.push({ kind: "apply-run-settings", runtime: selection.modelRuntimeState });
+    }
   } else if (selection.odeState !== null) {
     steps.push({ kind: "set-equations", state: selection.odeState });
   }

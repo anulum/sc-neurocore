@@ -280,8 +280,18 @@ describe("the steps that load a preset", () => {
     expect(presetLoadSteps(presetSelection({
       mode: "model", model_name: "HodgkinHuxleyNeuron", current: 42, duration: 350, protocol: "ramp", suggested_view: "fi-curve",
     }))).toEqual([
-      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron", runtime: { current: 42, duration: 350, protocol: "ramp" } },
+      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron" },
+      { kind: "apply-run-settings", runtime: { current: 42, duration: 350, protocol: "ramp" } },
       { kind: "run-fi-curve" },
+    ]);
+  });
+
+  it("chooses the model and leaves its run settings alone when the selection brings none", () => {
+    expect(presetLoadSteps({
+      action: { kind: "simulate", activeTab: "trace" }, modelName: "HodgkinHuxleyNeuron", modelRuntimeState: null, odeState: null,
+    })).toEqual([
+      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron" },
+      { kind: "open-and-run", activeTab: "trace" },
     ]);
   });
 

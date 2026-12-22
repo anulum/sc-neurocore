@@ -123,6 +123,19 @@ export function canSubmitModelScanJob(state: ModelScanJobViewState): boolean {
 }
 
 /**
+ * Answer a click on the scan control.
+ *
+ * The control is disabled while a scan runs, and the session refuses a second
+ * start. This check stands between the two, so a click that still arrives asks
+ * the session for nothing.
+ *
+ * @param scan - Whether a scan may be started, and how to start one.
+ */
+export function startScanWhenPermitted(scan: { canSubmit: boolean; startScan: () => void }): void {
+  if (scan.canSubmit) scan.startScan();
+}
+
+/**
  * Name a phase for the control's button.
  *
  * The idle label is `Scan` rather than `idle`, because the control is a button

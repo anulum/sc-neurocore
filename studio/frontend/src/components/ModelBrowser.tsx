@@ -19,6 +19,7 @@ import {
     type ModelScanMetadata,
     type ModelSummary,
 } from "../api/client";
+import { startScanWhenPermitted } from "../modelScanJob";
 import { useModelScanJob } from "../useModelScanJob";
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip, {
@@ -396,7 +397,7 @@ export default function ModelBrowser() {
                 <button
                     type="button"
                     data-testid="model-scan-job-button"
-                    onClick={modelScan.startScan}
+                    onClick={() => { startScanWhenPermitted(modelScan); }}
                     disabled={!modelScan.canSubmit}
                     aria-busy={modelScan.busy}
                     style={{

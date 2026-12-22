@@ -16,6 +16,7 @@ import {
   isModelScanJobBusy,
   modelScanJobPhaseLabel,
   reduceModelScanJob,
+  startScanWhenPermitted,
   validateModelScanJobResult,
 } from "./modelScanJob";
 
@@ -123,6 +124,17 @@ describe("validateModelScanJobResult", () => {
         },
       }).ok,
     ).toBe(false);
+  });
+});
+
+describe("startScanWhenPermitted", () => {
+  it.each([
+    { canSubmit: true, starts: 1 },
+    { canSubmit: false, starts: 0 },
+  ])("asks for $starts scan(s) when a start is permitted: $canSubmit", ({ canSubmit, starts }) => {
+    let asked = 0;
+    startScanWhenPermitted({ canSubmit, startScan: () => { asked += 1; } });
+    expect(asked).toBe(starts);
   });
 });
 

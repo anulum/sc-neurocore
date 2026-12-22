@@ -952,6 +952,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   a damaged Q-format in a stored workspace, and says why it failed. Such a run ended without a message before and
   left the Studio busy.
 
+- The Studio again checks that a preset brings run settings before it applies them, and that a scan may start before a
+  click on the scan control asks for one. Both checks had been removed only to raise coverage.
+
 - The Studio's description of an interval histogram again leaves out a mean or a coefficient of variation that is
   missing instead of naming it as "none". The checks had been removed only to raise coverage.
 
