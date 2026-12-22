@@ -21,6 +21,7 @@ from sc_neurocore.federated.federated_sc import (
     FederatedRound,
     PrivacyAccountant,
     SCGradientEncoder,
+    poisson_subsample,
 )
 
 
@@ -143,6 +144,28 @@ class TestFederatedRound:
         result = fr.run(data, labels, client_weights=[0.5, 0.3, 0.2])
         assert result is not None
         assert len(result) == 3
+
+    def test_the_weights_of_a_subsampled_round_are_those_of_its_clients(self) -> None:
+        """A round over a sample gives what a round over just these clients gives."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(10)]
+        labels = [rng.standard_normal(10) for _ in range(10)]
+        weights = [float(2 ** (7 * i % 10)) for i in range(10)]
+        fr = self._make_round(num_clients=10, sampling_rate=0.5, clip_norm=1.0)
+        chosen = [
+            client.client_id
+            for client in poisson_subsample(fr.clients, 0.5, np.random.default_rng(1))
+        ]
+        assert chosen != list(range(len(chosen)))
+        alone = self._make_round(num_clients=10, clip_norm=1.0)
+        alone.clients = [alone.clients[i] for i in chosen]
+        expected = alone.run(
+            [data[i] for i in chosen],
+            [labels[i] for i in chosen],
+            client_weights=[weights[i] for i in chosen],
+        )
+        assert expected is not None
+        np.testing.assert_array_equal(fr.run(data, labels, client_weights=weights), expected)
 
     def test_audit_log_integration(self) -> None:
         """Two rounds are written to the audit log in order."""
