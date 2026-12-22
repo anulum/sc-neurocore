@@ -54,12 +54,11 @@ class TestZKPVerifier:
 
         assert ch1 == ch2
 
-    def test_generate_challenge_in_range(self) -> None:
-        """Challenge index should be in valid range (0-9)."""
-        for i in range(100):
-            commitment = f"{i:064x}"
-            challenge = ZKPVerifier.generate_challenge(commitment)
-            assert 0 <= challenge < 10
+    def test_the_first_eight_digits_select_one_of_ten_positions(self) -> None:
+        """The challenge is the last decimal digit of the number they form."""
+        for number in (0, 7, 9, 10, 19, 4_294_967_295):
+            commitment = f"{number:08x}" + "f" * 56
+            assert ZKPVerifier.generate_challenge(commitment) == int(str(number)[-1])
 
     def test_a_stream_shorter_than_the_challenge_range_can_be_opened(self) -> None:
         """The challenge counts on from the start of a stream with fewer than ten entries."""
@@ -134,5 +133,5 @@ class TestZKPVerifier:
         commitment = ZKPVerifier.commit(empty)
         challenge = ZKPVerifier.generate_challenge(commitment)
         assert ZKPVerifier.verify(commitment, challenge, 0, empty) is False
-        for text in ("", "not a digest", "záväzok"):
+        for text in ("", "not a digest", "záväzok", "\ud800"):
             assert ZKPVerifier.verify(text, 0, 1, np.array([1], dtype=np.uint8)) is False

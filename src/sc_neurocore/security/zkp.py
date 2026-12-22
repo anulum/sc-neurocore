@@ -103,7 +103,8 @@ class ZKPVerifier:
             If the entries of the opened stream are neither numbers nor truth values.
         """
         opened = ZKPVerifier.commit(bitstream_slice)
-        if not hmac.compare_digest(opened.encode(), commitment.encode()):
+        # A text received as JSON can hold half a surrogate pair, which has no UTF-8 form.
+        if not hmac.compare_digest(opened.encode(), commitment.encode(errors="surrogatepass")):
             return False
         if bitstream_slice.size == 0 or challenge_idx != ZKPVerifier.generate_challenge(commitment):
             return False

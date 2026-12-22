@@ -21,6 +21,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `ZKPVerifier.verify` refuses a commitment text with half a surrogate pair. JSON can deliver one, and the check stopped
+  with `UnicodeEncodeError`.
+
 - `array_commitment` refuses long doubles. They contain unused bytes, so an honest opening of an equal array was refused.
 
 - The nonce of a client's commitment comes from the operating system. It came from the generator of the privacy noise,
