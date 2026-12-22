@@ -68,12 +68,16 @@ In a deployment that requires sign-in, Studio reloads this status after
 restoring your session. Signing out clears the previous session's operator
 status and evidence links. Sign in and use **Refresh** to read the current status.
 
-If the model or experiment library cannot load, Studio shows a separate alert
+If the model, experiment or template library cannot load, Studio shows a separate alert
 with a **Retry** button for that library. Previously loaded entries remain
 visible and may be out of date. A successful retry replaces the list and clears
 its alert; retrying the model library also retries an initial model-detail
 request that failed. A library refresh does not switch an equation experiment
 to a catalogue model.
+
+If one model or experiment cannot load, Studio names it and gives the reason;
+choose it again to retry. If you have chosen something else meanwhile, Studio
+does not report the failure.
 
 To use a different port:
 
