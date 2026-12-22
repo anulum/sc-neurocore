@@ -212,7 +212,8 @@ class Authority:
 
     def _serve_inner(self, channel: socket.socket, frame: bytes) -> None:
         try:
-            self._handle(channel, frame)
+            with channel:
+                self._handle(channel, frame)
         except BaseException as exc:
             self.failures.append(exc)
         finally:
