@@ -350,4 +350,4 @@ populations are then distributed over the processes.
 - [SC for Neuroscientists](SC_FOR_NEUROSCIENTISTS.md) — if you know Brian2/NEST
 - [SC for ML Engineers](SC_FOR_ML_ENGINEERS.md) — if you know PyTorch/JAX
 - [SC for Hardware Engineers](SC_FOR_HARDWARE_ENGINEERS.md) — if you know Verilog/VHDL
-- [User Manual](USER_MANUAL.md)
+- [User Manual](USER_MANUAL.md) — the whole library once, with the output of every example

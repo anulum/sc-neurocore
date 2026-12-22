@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 GUIDES = Path(__file__).resolve().parents[1] / "docs/guides"
-PAGES = ("getting-started.md",)
+PAGES = ("getting-started.md", "USER_MANUAL.md")
 #: An example and, below it, the output it states.
 EXAMPLE = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
 

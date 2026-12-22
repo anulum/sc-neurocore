@@ -401,6 +401,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The user manual, `docs/guides/USER_MANUAL.md`, is written anew for version 4.3.0. The former text described classes
+  and hardware figures that the library does not have. Every example shows its output and is run by a test.
+  `tests/test_docs_user_manual.py` fails after a change of the version until the manual has been reviewed again.
+
 - The coverage union measures the four modules of the storage service that listen, dispatch, hold the service's folders
   and deliver commands to a live worker. The hosted job with two operating-system accounts now proves that the service
   holds no folder below one that the API's account owns, and that the API writes no command into another account's folder.

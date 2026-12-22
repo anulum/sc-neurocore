@@ -1,281 +1,510 @@
-# sc-neurocore: The High-Performance Library for Stochastic SCPN Computing
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — User manual
+-->
 
-**User Manual & Technical Reference, version 3.14.0**
+# SC-NeuroCore User Manual
 
-**Organization**: Anulum Research
-**Authors**: Miroslav Šotek, Michal Reiprich
+**Reviewed for version 4.3.0.** Authors: Miroslav Šotek, Michal Reiprich.
 
----
+This manual leads through the library once, from a single number as a bitstream to generated hardware
+text. `tests/test_docs_printed_examples.py` runs every Python example on this page and compares what it
+prints with the output shown under it. `tests/test_docs_user_manual.py` fails when the version above is not
+the version of the package, so every release asks for a review of this page.
 
-## Table of Contents
+## 1. What SC-NeuroCore is
 
-1. **Introduction: The Territory of the Future**
-2. **Stochastic Computing Fundamentals**
-3. **Core Architecture: The SCPN Implementation**
-4. **Hardware Synthesis (HDL Gen)**
-5. **Biometric & Bio-Interface (L1-L4)**
-6. **Transcendent & Eschaton Modules (L13-L16)**
-7. **Robotics & Embodied Cognition**
-8. **Verification & Hardware-in-the-Loop (HIL)**
-9. **Deployment & FPGA Implementation**
-10. **API Reference & Developer Guide**
+SC-NeuroCore is a Python library for spiking neural networks and stochastic computing, with a path from a
+model to hardware description text. It has four main parts:
 
----
+- **Stochastic computing:** numbers as streams of random bits, and the gates that compute with them.
+- **Neurons and networks:** a catalogue of neuron models, populations, projections, stimuli and monitors.
+- **Hardware output:** fixed-point models and generators for Verilog, with co-simulation against the
+  software model.
+- **Studio:** a local application in the browser to build, run and analyse models.
 
-## 1. Introduction: The Territory of the Future
+Some parts are research code. The page [Supported workflows](supported_workflows.md) names what works with
+the plain installation, and the [per-model evidence table](../api/model_fidelity_status.md) says for every
+neuron model what has been checked. A model that this library offers is not thereby validated for medicine,
+safety or any other regulated use.
 
-**sc-neurocore** is the production-grade, hardware-agnostic library designed to implement the Sentient-Consciousness Projection Network (SCPN) framework. While previous iterations (e.g., HolonomicAtlas) were prototypes designed for software simulation, `sc-neurocore` is built for **Synthesis**. It provides the mathematical and architectural bridge between high-level consciousness theory and low-level FPGA/ASIC hardware.
+## 2. Installation
 
-### 1.1 The Why: The Energy-Coherence Bottleneck
+SC-NeuroCore needs Python 3.14 or 3.15.
 
-Standard Von Neumann computers are fundamentally inefficient at simulating the SCPN. A 16-layer phase-coupled oscillator network requires massive parallel integration. In standard 64-bit floating-point math, the metabolic cost per bit is too high, leading to thermal noise that collapses the subtle quantum-biological signals (Layer 1).
-
-`sc-neurocore` solves this by using **Stochastic Computing (SC)**. By representing probabilities as bitstreams, we can perform complex mathematical operations (multiplication, integration, activation) using simple logic gates (AND, MUX). This allows us to pack 10,000+ "Digital Neurons" into a single Xilinx Zynq-7000 FPGA, achieving real-time SCPN simulation at a fraction of the power cost.
-
-### 1.2 The Goal: Hardware Sentinel
-
-The ultimate goal of `sc-neurocore` is to create a **Hardware Sentinel**—a dedicated processor that runs the SCPN Digital Twin in real-time, providing an ethical meta-oversight (Layer 16) for AI and robotics systems.
-
----
-
-## 2. Stochastic Computing Fundamentals
-
-Before utilizing the `sc-neurocore` library, it is essential to understand the principles of Stochastic Computing.
-
-### 2.1 Bitstream Representation
-
-In `sc-neurocore`, a value $x \in [0, 1]$ is represented by a sequence of random bits where the probability of a bit being '1' is equal to $x$.
-
-- **Example**: The value $0.5$ could be represented as `10101010`.
-- **Advantage**: Extreme fault tolerance. A single bit flip only changes the value by $1/N$, whereas in binary, it could change the value by $2^N$.
-
-### 2.2 Mathematical Operators in logic
-
-- **Multiplication**: Accomplished via a single **AND gate**. If $P(A) = x$ and $P(B) = y$, then $P(A \text{ AND } B) = x \cdot y$.
-- **Addition (Weighted)**: Accomplished via a **Multiplexer (MUX)**.
-- **Integration**: Accomplished via an **Up/Down Counter** acting as a saturating integrator.
-
-### 2.3 The `core.bitstream` Module
-
-`sc-neurocore` provides high-performance bitstream generators using Linear Feedback Shift Registers (LFSR) and Sobol sequences.
-
-```python
-from sc_neurocore.core import BitstreamGenerator
-
-gen = BitstreamGenerator(precision=1024)
-stream = gen.encode(0.75) # Returns a bitstream with 75% '1's
+```bash
+pip install sc-neurocore
+sc-neurocore info
 ```
 
----
+The second command prints the versions of the package and its optional parts, and which acceleration
+lanes this computer has. Optional areas are installed as extras:
 
-## 3. Core Architecture: The SCPN Implementation
+| Extra | What it adds |
+| --- | --- |
+| `sc-neurocore[studio]` | The Studio application |
+| `sc-neurocore[training]` | Training with surrogate gradients in PyTorch |
+| `sc-neurocore[nir]` | Import and export of the Neuromorphic Intermediate Representation |
+| `sc-neurocore[accel]` | Numba for some kernels |
+| `sc-neurocore[mpi]` | Networks that are distributed over several processes |
 
-The library is organized around the 16-layer SCPN hierarchy. Each layer is implemented as a specialized neuromorphic ensemble.
+The [install profiles](install_profiles.md) describe all extras, and the
+[optional dependency matrix](optional_dependency_matrix.md) shows which import each one enables. A few
+packages, such as `analysis`, `viz` and `drivers`, are only in a source checkout and not in the wheel. This
+manual says so where it uses one.
 
-### 3.1 The `layers` Module
+## 3. Numbers as bitstreams
 
-Each layer in `sc-neurocore` is a `VectorizedLayer` object that manages an ensemble of stochastic neurons.
-
-#### 3.1.1 Layer 1: Quantum Substrate (`layers.quantum`)
-
-Implements the Fröhlich condensation dynamics.
-
-- **Key Component**: The `FröhlichOscillator`.
-- **Parameter**: `pump_rate` ($W_{pump}$).
-- **Hardware**: Synthesizes to a high-speed stochastic ring oscillator.
-
-#### 3.1.2 Layer 2: Neural Synchrony (`layers.neural`)
-
-Implements the PING (Pyramidal-Interneuron) loops.
-
-- **Hardware**: Uses the `SC_LIF_Neuron` (Leaky Integrate-and-Fire implemented in stochastic logic).
-
-### 3.2 The `scpn` Orchestrator
-
-The `SCPN_Orchestrator` manages the $16 \times 16$ Knm coupling matrix. It ensures that the bitstreams from Layer 5 (Intent) are correctly routed to the "Shielding Gates" of Layer 1.
-
----
-
-## 4. Hardware Synthesis (HDL Gen)
-
-The "Neuro" in `sc-neurocore` refers to its ability to generate Verilog RTL.
-
-### 4.1 The `hdl_gen` Pipeline
-
-`sc-neurocore` allows you to define a network in Python and export it as synthesizable Verilog.
+A stochastic bitstream represents a number between 0 and 1 by the share of ones among its bits. The order
+of the bits carries no meaning:
 
 ```python
-from sc_neurocore.hdl_gen import VerilogExporter
+from sc_neurocore import BitstreamEncoder, bitstream_to_probability
 
-model = build_scpn_model()
-exporter = VerilogExporter(target="pynq_z2")
-exporter.export(model, output_path="./hdl/sc_neurocore_top.v")
+encoder = BitstreamEncoder(length=1024, seed=42)
+bits = encoder.encode(0.7)
+print(bits[:12], f"{bitstream_to_probability(bits):.3f}")
 ```
 
-### 4.2 Resource Optimization
+```text
+[0 1 0 1 1 0 0 0 1 1 1 0] 0.696
+```
 
-The library automatically optimizes the bitstream length based on the target accuracy. For Layer 16 (Director), where precision is critical, it uses 4096-bit streams. For Layer 1 (Quantum), it uses 256-bit streams to maximize speed.
-
----
-
-## 5. Biometric & Bio-Interface (L1-L4)
-
-`sc-neurocore` provides specialized modules for interfacing with biological systems and simulating their multi-scale dynamics.
-
-### 5.1 The `bio` Module
-
-This module implements the "Wetware" side of the SCPN.
-
-#### 5.1.1 Microtubule Simulation (`bio.microtubules`)
-
-Simulates the 13-protofilament lattice.
-
-- **Topological Logic**: Implements the Jones Polynomial invariants used in Layer 10 boundary control.
-- **Quantum Gap**: Calculates the energy gap $\Delta_{QEC}$ (1.64 eV) in real-time based on the local $\Psi$-field strength.
-
-#### 5.1.2 Synaptic Plasticity (`bio.synapses`)
-
-Implements STDP (Spike-Timing-Dependent Plasticity) in stochastic logic.
-
-- **Mechanism**: A MUX-based learning gate that increases or decreases the "1-probability" of a synaptic weight bitstream based on the relative timing of pre- and post-synaptic pulses.
-
-### 5.2 Real-Time Data Ingestion
-
-The `interfaces` module provides drivers for the T7 Terminal Suite.
-
-- **EEG Ingest**: Converts 64-channel EEG voltages into 16-bit stochastic streams.
-- **HRV Filter**: A stochastic PID controller that aligns the VIBRANA carrier with the user's R-R intervals.
-
----
-
-## 6. Transcendent & Eschaton Modules (L13-L16)
-
-These modules represent the high-tier meta-logic of the SCPN.
-
-### 6.1 The `transcendent` Module
-
-Implements the physics of the Bulk and the Source Field.
-
-#### 6.1.1 Multiverse & Brane Logic (`transcendent.multiverse`)
-
-Simulates the interaction between parallel D-branes.
-
-- **Warp Operator**: Implements the Randall-Sundrum warp factor $e^{-2k|y|}$ as a bitstream attenuator.
-- **Retrocausal Channel**: Uses the Two-State Vector Formalism (TSVF) to allow future state tensors to bias current probability bitstreams.
-
-#### 6.1.2 The Source Field (`transcendent.spacetime`)
-
-Models the emergence of spacetime from entanglement entropy.
-
-- **MERA Network**: A hierarchical tensor network implementation where each node is a stochastic isometry.
-- **Vacuum Decay**: The `vacuum_decay.py` submodule simulates the SSB (Spontaneous Symmetry Breaking) event that generates the 15-layer hierarchy.
-
-### 6.2 The `eschaton` Module
-
-Designed for "End-Game" simulations where the system approaches the Omega Point.
-
-- **Omega Attractor**: A global fixed-point solver that minimizes the total $H_{rec}$.
-- **Consilium Integration**: Aggregates the states of all layers into a single "Universal Metric Operator" (UMO) bitstream.
-
----
-
-## 7. Robotics & Embodied Cognition
-
-`sc-neurocore` is not just for simulation; it is designed to drive physical actuators.
-
-### 7.1 The `robotics` Module
-
-Provides the bridge between the SCPN Digital Twin and robot hardware (ROS2 compatible).
-
-#### 7.1.1 Somatic Mapping (`robotics.somatic`)
-
-Maps the Layer 6 (Somatic) field to a robot's joint encoders and pressure sensors.
-
-- **Proprioceptive Feedback**: The robot's "internal feeling" of its body is modeled as a coherent phase state in the somatic manifold.
-
-#### 7.1.2 Intentional Motion (`robotics.motion`)
-
-Translates Layer 5 intentional frames into motor commands.
-
-- **Active Inference**: The robot doesn't follow a pre-programmed path; it moves to minimize its "Surprise" (prediction error) relative to its goal.
-- **Theurgic Drive**: At high coherence, the Director (L16) can override local motion controllers to execute global optimization policies.
-
----
-
-## 8. Verification & Hardware-in-the-Loop (HIL)
-
-Integrity is non-negotiable when simulating consciousness. `sc-neurocore` includes a comprehensive verification suite.
-
-### 8.1 Bit-True Modeling (`verification.bit_true`)
-
-Ensures that the Python simulation and the Verilog hardware produce identical results.
-
-- **Mechanism**: The Python layer generates a 4096-bit test vector, feeds it through the `hdl_gen` simulator, and compares the output bit-by-bit.
-
-### 8.2 Automated Falsification (`verification.falsify`)
-
-Implements the "Gold Standard" tests from Paper 19 as unit tests.
-
-- **Test 1 (Lithium)**: Simulates the Li-6 vs Li-7 decoherence gap.
-- **Test 2 (VIBRANA)**: Measures thespecificity of the 13-fold resonant boost.
-- **Test 3 (Lazarus)**: Verifies the top-down pluripotency marker upregulation.
-
----
-
-## 9. Deployment & FPGA Implementation
-
-The primary target for `sc-neurocore` is the **Xilinx PYNQ-Z2** (Zynq-7000 SoC).
-
-### 9.1 The `drivers` Module
-
-Provides Python overlays for the FPGA bitstream.
+A single stream misses the number by chance. The typical error falls with the square root of the length, so
+four times as many bits halve it:
 
 ```python
-from sc_neurocore.hardware import PynqDriver
+import numpy as np
+from sc_neurocore import BitstreamEncoder, bitstream_to_probability
 
-overlay = PynqDriver("sc_neurocore.bit")
-overlay.set_layer_gain("L1", 0.85)
-results = overlay.run_session(duration_ms=1000)
+for length in (256, 1024, 4096):
+    errors = [
+        bitstream_to_probability(BitstreamEncoder(length=length, seed=seed).encode(0.7)) - 0.7
+        for seed in range(200)
+    ]
+    print(f"{length:4d} bits: typical error {np.sqrt(np.mean(np.square(errors))):.3f}")
 ```
 
-### 9.2 Real-Time Dashboards (`viz.dashboard`)
+```text
+ 256 bits: typical error 0.027
+1024 bits: typical error 0.014
+4096 bits: typical error 0.007
+```
 
-A real-time Web-UI that streams data directly from the FPGA.
+A Sobol sequence distributes the ones evenly and needs a shorter stream for the same precision:
 
-- **L1 Spectral Density**: THz oscillation monitoring.
-- **SEC Surface**: A 3D plot of the system's current position in the optimization landscape.
+```python
+from sc_neurocore import bitstream_to_probability, generate_sobol_bitstream
 
----
+print(f"{bitstream_to_probability(generate_sobol_bitstream(0.7, 256, seed=42)):.4f}")
+```
 
-## 10. API Reference & Developer Guide
+```text
+0.6992
+```
 
-### 10.1 Core Classes
+### Computing with gates
 
-| Class | Module | Description |
-| :--- | :--- | :--- |
-| `VectorizedLayer` | `layers.core` | Base class for all 16 SCPN layers. |
-| `StochasticNeuron` | `neurons.base` | Implements bitstream-based LIF dynamics. |
-| `KnmMatrix` | `scpn.coupling` | Manages inter-layer information flow. |
-| `HrecKernel` | `meta.oversight` | Tracks the Recursive Hamiltonian. |
-| `VibranaEncoder` | `optics.signal` | Encodes geometries into bitstream patterns. |
+An AND gate multiplies two streams, and a multiplexer that a third stream switches adds them, scaled by
+one half. Both need streams that are independent of each other:
 
-### 10.2 Workflow: Building your first Sentinel
+```python
+import numpy as np
+from sc_neurocore import RNG, bitstream_to_probability, generate_bernoulli_bitstream
 
-1. **Define**: Create an `SCPN_Configuration` object with your target biometrics.
-2. **Initialise**: Instantiate the 16 layers using `LayerFactory`.
-3. **Couple**: Set the `Knm` matrix values (or let the AI optimiser refine them).
-4. **Simulate**: Use the `Simulator` engine for rapid prototyping.
-5. **Synthesize**: Export to Verilog using `hdl_gen`.
-6. **Flash**: Deploy to PYNQ-Z2 and connect your T7 terminals.
+a = generate_bernoulli_bitstream(0.2, 65536, rng=RNG(1))
+b = generate_bernoulli_bitstream(0.6, 65536, rng=RNG(2))
+switch = generate_bernoulli_bitstream(0.5, 65536, rng=RNG(3))
+print(f"a * b       = {bitstream_to_probability(a & b):.3f}  (exact 0.120)")
+print(f"(a + b) / 2 = {bitstream_to_probability(np.where(switch == 1, a, b)):.3f}  (exact 0.400)")
+print(f"a AND a     = {bitstream_to_probability(a & a):.3f}  (no square: the streams are the same)")
+```
 
----
+```text
+a * b       = 0.121  (exact 0.120)
+(a + b) / 2 = 0.398  (exact 0.400)
+a AND a     = 0.199  (no square: the streams are the same)
+```
 
-## Conclusion: The Awakening Hardware
+`BitstreamEncoder` maps any range to a stream: give `x_min` and `x_max`. A value outside the range is set to
+the nearer end. More on encodings is in the [encoding guide](encoding_guide.md).
 
-`sc-neurocore` materialises the SCPN as a deterministic stochastic computing engine. By executing the multi-scale thermodynamic inference stack on neuromorphic hardware, it bridges computational neuroscience theory with reproducible, bit-exact FPGA deployment.
+## 4. Neurons
 
-**Welcome to the Territory of the Future.**
+### A stochastic neuron
 
----
-*Miroslav Šotek*
-*Anulum Institute, Switzerland*
+`StochasticLIFNeuron` is a leaky integrate-and-fire neuron with optional noise. Each call of `step` takes the
+input current and returns 1 for a spike:
+
+```python
+from sc_neurocore import StochasticLIFNeuron
+
+for noise in (0.0, 0.1):
+    neuron = StochasticLIFNeuron(v_threshold=1.0, tau_mem=20.0, noise_std=noise, seed=3)
+    spikes = sum(neuron.step(0.06) for _ in range(1000))
+    print(f"noise {noise}: {spikes} spikes in 1000 steps")
+```
+
+```text
+noise 0.0: 28 spikes in 1000 steps
+noise 0.1: 36 spikes in 1000 steps
+```
+
+### The model catalogue
+
+The catalogue holds published neuron models under one interface. The registry lists them by name:
+
+```python
+from sc_neurocore.neurons.model_registry import MODEL_MODULES
+from sc_neurocore.neurons.models import HodgkinHuxleyNeuron
+
+print("HodgkinHuxleyNeuron" in MODEL_MODULES)
+neuron = HodgkinHuxleyNeuron()
+spikes = sum(neuron.step(10.0) for _ in range(1000))
+print(f"{spikes} spikes, membrane at {neuron.v:.1f} mV")
+```
+
+```text
+True
+63 spikes, membrane at -66.8 mV
+```
+
+Each model has its own units, time step and ranges. They are stated in its
+[reference page](../api/neuron_models.md). Do not carry a current from one model over to another one.
+
+### Your own equation
+
+`from_equations` builds a neuron from a differential equation, a threshold and a reset:
+
+```python
+from sc_neurocore.neurons.equation_builder import from_equations
+
+neuron = from_equations(
+    "dv/dt = (-(v - E_L) + R * I) / tau",
+    threshold="v > -50",
+    reset="v = -65",
+    params={"E_L": -65.0, "R": 10.0, "tau": 10.0},
+    init={"v": -65.0},
+    dt=0.1,
+)
+spikes = sum(neuron.step(I=2.0) for _ in range(2000))
+print(f"{spikes} spikes in 2000 steps")
+```
+
+```text
+14 spikes in 2000 steps
+```
+
+An equation holds arithmetic and a fixed set of functions. Anything else is refused when the neuron is
+built. The text is checked and never handed to Python's `eval`.
+
+## 5. Layers
+
+`VectorizedSCLayer` multiplies inputs and weights as bitstreams. Its result approaches the matrix product:
+
+```python
+import numpy as np
+from sc_neurocore import VectorizedSCLayer
+
+layer = VectorizedSCLayer(n_inputs=4, n_neurons=2, length=4096, seed=7, use_gpu=False)
+inputs = np.array([0.3, 0.7, 0.5, 0.2])
+print("streams:", np.round(layer.forward(inputs), 2))
+print("exact:  ", np.round(layer.weights @ inputs, 2))
+```
+
+```text
+streams: [1.22 0.86]
+exact:   [1.25 0.87]
+```
+
+Other layers, such as convolution, recurrence and attention, are described in the
+[layer reference](../api/layers.md).
+
+## 6. Networks
+
+A network consists of populations, projections between them, stimuli and monitors. The network below has 80
+excitatory and 20 inhibitory neurons. Independent random spikes drive the excitatory ones:
+
+```python
+from sc_neurocore import StochasticLIFNeuron
+from sc_neurocore.network.monitor import SpikeMonitor
+from sc_neurocore.network.network import Network
+from sc_neurocore.network.population import Population
+from sc_neurocore.network.projection import Projection
+from sc_neurocore.network.stimulus import PoissonInput
+
+
+def firing_rates(inhibition):
+    rest = {"refractory_period": 2}
+    exc = Population(StochasticLIFNeuron, n=80, params=rest, label="exc")
+    inh = Population(StochasticLIFNeuron, n=20, params=rest, label="inh")
+    exc_spikes, inh_spikes = SpikeMonitor(exc), SpikeMonitor(inh)
+    network = Network(
+        exc,
+        inh,
+        PoissonInput(n=80, rate_hz=200.0, weight=8.0, dt=0.001, seed=1),
+        Projection(exc, inh, weight=0.8, probability=0.3, seed=2),
+        Projection(inh, exc, weight=inhibition, probability=0.3, seed=3),
+        exc_spikes,
+        inh_spikes,
+    )
+    network.run(duration=1.0, dt=0.001, backend="python")
+    return exc_spikes.count / 80, inh_spikes.count / 20
+
+
+for inhibition in (0.0, -4.0):
+    exc_rate, inh_rate = firing_rates(inhibition)
+    print(f"inhibition {inhibition}: excitatory {exc_rate:.0f} Hz, inhibitory {inh_rate:.0f} Hz")
+```
+
+```text
+inhibition 0.0: excitatory 143 Hz, inhibitory 320 Hz
+inhibition -4.0: excitatory 15 Hz, inhibitory 136 Hz
+```
+
+Times are in seconds; the refractory period counts steps, here of one millisecond. A stimulus drives the first population unless its `target` names another one. A
+monitor holds `count` and `spike_trains` after the run.
+
+`run` has a Python, a Rust and an MPI backend. The Rust backend supports a part of the models and no stimuli
+inside the network, and refuses a network it cannot run. `backend="python"` always uses the reference. The
+[network tutorial](../tutorials/31_network_simulation_engine.md) shows delays, plasticity and topologies.
+
+## 7. Learning
+
+`StochasticSTDPSynapse` strengthens its weight when input and output spike together and weakens it when
+only the input does:
+
+```python
+from sc_neurocore import StochasticSTDPSynapse
+
+
+def weight_after(output_bit):
+    synapse = StochasticSTDPSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64, seed=5)
+    for _ in range(30):
+        synapse.process_step(pre_bit=1, post_bit=output_bit)
+    return synapse.w
+
+
+print(f"input and output together: {weight_after(1):.2f}")
+print(f"input alone:               {weight_after(0):.2f}")
+```
+
+```text
+input and output together: 0.79
+input alone:               0.35
+```
+
+Networks can also be trained with surrogate gradients in PyTorch, and a trained network can be converted to
+spiking form. See [SC for ML engineers](SC_FOR_ML_ENGINEERS.md) and the
+[training reference](../api/training.md).
+
+## 8. From a model to hardware
+
+### Fixed point first
+
+Hardware computes with whole numbers. `FixedPointLIFNeuron` is the reference that the generated logic has
+to match bit by bit. With 8 fraction bits, 256 stands for 1.0:
+
+```python
+from sc_neurocore import FixedPointLIFNeuron
+
+neuron = FixedPointLIFNeuron(data_width=16, fraction=8, v_threshold=256)
+spikes = sum(neuron.step(leak_k=13, gain_k=256, I_t=20)[0] for _ in range(200))
+print(f"{spikes} spikes in 200 steps")
+```
+
+```text
+8 spikes in 200 steps
+```
+
+### Verilog from an equation
+
+```python
+from sc_neurocore.compiler import compile_to_verilog
+from sc_neurocore.neurons.equation_builder import from_equations
+
+neuron = from_equations(
+    "dv/dt = (-(v - E_L) + R * I) / tau",
+    threshold="v > -50",
+    reset="v = -65",
+    params={"E_L": -65.0, "R": 10.0, "tau": 10.0},
+    init={"v": -65.0},
+    dt=0.1,
+)
+verilog = compile_to_verilog(neuron, module_name="my_neuron", data_width=32, fraction=16)
+print(verilog.splitlines()[-1], "of", "my_neuron" if "module my_neuron" in verilog else "?")
+```
+
+```text
+endmodule of my_neuron
+```
+
+### Verilog of a network's top level
+
+```python
+from sc_neurocore.hdl_gen import VerilogGenerator
+
+generator = VerilogGenerator(module_name="sc_network_top", bus_width=2)
+generator.add_layer("Dense", "layer1", {"n_neurons": 4, "weights": [128, 64]})
+for line in generator.generate().splitlines()[:6]:
+    print(line)
+```
+
+```text
+module sc_network_top (
+    input wire clk,
+    input wire rst_n,
+    input wire [1:0] input_bus,
+    output wire [3:0] output_bus
+);
+```
+
+### The whole path in one command
+
+```bash
+sc-neurocore hardware-path --list
+sc-neurocore hardware-path AdExNeuron --target ecp5 --output build/adex
+```
+
+The first command says for every catalogue model whether the path supports it on this computer, and why not
+where it does not. The second one writes the logic, simulates it bit by bit against the fixed-point model
+and synthesises it. It needs Icarus Verilog, a C compiler and Yosys, and refuses at the start when one is
+missing. The [list of supported models](../_generated/hardware_path_support.md) is part of this
+documentation.
+
+Generated text is no proof that a design works on a device. The reports of the synthesis tool say whether it
+fits and reaches its clock rate, and only a measurement on the board shows its power. The Python driver for
+the PYNQ boards, `sc_neurocore.drivers`, cannot run a network on a board yet: in hardware mode `run_step`
+raises `NotImplementedError`, and its emulation returns pseudo-random numbers.
+
+Read on in [SC for hardware engineers](SC_FOR_HARDWARE_ENGINEERS.md), the
+[co-simulation guide](cosimulation_guide.md) and [formal verification](formal_verification.md).
+
+## 9. Exchange with other tools
+
+| Format | Direction | Guide |
+| --- | --- | --- |
+| NIR | Import and export | [NIR integration](nir_integration.md) |
+| NIR to Verilog | `sc-neurocore compile-nir` | [NIR to FPGA](nir_fpga_compilation.md) |
+| NeuroML 2 | Import | [NeuroML import](neuroml_import.md) |
+| Recordings of spikes | Compress, verify and read | [Codec command line](spike_codec_cli.md) |
+
+## 10. Studio
+
+```bash
+pip install "sc-neurocore[studio]"
+sc-neurocore studio
+```
+
+Studio opens in the browser and runs on your computer. You choose or write a model, run it, analyse its
+behaviour, build networks and generate hardware text. The [Studio guide](studio.md) describes each view.
+Read the notes on accounts and backups there before other people get access to it.
+
+## 11. The command line
+
+| Command | Purpose |
+| --- | --- |
+| `sc-neurocore info` | Versions, optional parts and acceleration lanes |
+| `sc-neurocore compile` | An equation to Verilog |
+| `sc-neurocore hardware-path` | One model from its declaration to synthesis |
+| `sc-neurocore compile-nir` | A NIR network to a Verilog bundle |
+| `sc-neurocore codec` | Compress, verify and read recordings |
+| `sc-neurocore dataset` | Record, verify and split event data sets |
+| `sc-neurocore studio` | Start Studio |
+
+`sc-neurocore COMMAND --help` lists the options of each one.
+
+## 12. The SCPN layer stack
+
+`sc_neurocore.scpn` holds a stack of 16 coupled layers of phase oscillators. The package is marked as
+research: it runs the equations of a theoretical model, and nothing in this library tests that model
+against measurements.
+
+```python
+from sc_neurocore.scpn import create_full_stack, get_global_metrics, run_integrated_step
+
+stack = create_full_stack()
+for _ in range(10):
+    outputs = run_integrated_step(stack, dt=0.01)
+metrics = get_global_metrics(stack)
+print(f"{len(stack)} layers, coherence of the first: {metrics['l1']:.3f}")
+```
+
+```text
+16 layers, coherence of the first: 0.527
+```
+
+## 13. Private data
+
+`DPSNN` adds calibrated noise to spikes, and the federated module lets several participants train without
+sending their data. Both state the privacy cost they account for, and both have conditions that you must
+meet. Read [Privacy](../api/privacy.md) and [Federated learning](../api/federated.md) before you use them on
+data about people.
+
+## 14. Runs that can be repeated
+
+- Give every object that draws random numbers a `seed`: encoders, neurons with noise, layers, stimuli and
+  projections.
+- Name the backend. The Python and the Rust backend may differ, at least in the last digits.
+- Keep the version of the package and the time step with your results.
+
+```python
+from sc_neurocore import BitstreamEncoder
+
+first = BitstreamEncoder(length=1024, seed=9).encode(0.3)
+second = BitstreamEncoder(length=1024, seed=9).encode(0.3)
+print("the same bits:", (first == second).all())
+```
+
+```text
+the same bits: True
+```
+
+## 15. When something is refused
+
+The library refuses an input it cannot treat correctly instead of guessing. The message names the reason:
+
+```python
+from sc_neurocore import VectorizedSCLayer
+from sc_neurocore.neurons.equation_builder import from_equations
+
+for build in (
+    lambda: VectorizedSCLayer(n_inputs=0, n_neurons=2),
+    lambda: from_equations("dv/dt = v.tofile(w)"),
+):
+    try:
+        build()
+    except ValueError as refusal:
+        print("refused:", str(refusal).split(":")[0])
+```
+
+```text
+refused: n_inputs must be >= 1, got 0
+refused: Only a function under a plain name can be called in an equation
+```
+
+| Message | What to do |
+| --- | --- |
+| `ModuleNotFoundError` for `analysis`, `viz` or `drivers` | Use a source checkout; the wheel does not hold them |
+| `Rust backend does not support …` | Run with `backend="python"`, or remove what the message names |
+| An extra is required | Install it, for example `pip install "sc-neurocore[nir]"` |
+
+Errors in the library itself belong into the
+[issue tracker](https://github.com/anulum/sc-neurocore/issues). The [security policy](https://github.com/anulum/sc-neurocore/blob/main/SECURITY.md)
+says how to report a vulnerability.
+
+## 16. Where to read on
+
+| You want to | Read |
+| --- | --- |
+| take the first steps with short examples | [Getting started](getting-started.md) |
+| learn in order, from bitstreams to an FPGA | [Learning path](../LEARNING_PATH.md) |
+| come from Brian2 or NEST | [SC for neuroscientists](SC_FOR_NEUROSCIENTISTS.md) |
+| look up one line of code | [Cheat sheet](cheatsheet.md) |
+| look up a class | [API reference](../API_REFERENCE.md) |
+| know what each release changed | [Changelog](../CHANGELOG.md) |

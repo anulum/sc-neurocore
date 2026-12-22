@@ -70,7 +70,7 @@ layer = SCDenseLayer(
 layer.run(T=200)
 trains = layer.get_spike_trains()  # (8, 200)
 
-# High-performance vectorized layer (packed bitwise ops)
+# High-performance vectorised layer (packed bitwise ops)
 fast = VectorizedSCLayer(n_inputs=16, n_neurons=32, length=512)
 rates = fast.forward(np.random.rand(16))  # (32,) firing rates
 ```
@@ -110,7 +110,7 @@ rsyn.apply_reward(1.0)  # delayed reward signal
 |----------|---------------|
 | [Surrogate Gradient Training](tutorials/03_surrogate_gradient_training.md) | Gradient-based SNN training with PyTorch |
 | [Online Learning with STDP](tutorials/08_online_learning_stdp.md) | STDP, R-STDP, eligibility traces |
-| [User Manual](guides/USER_MANUAL.md) | Learning rules, training loops |
+| [User Manual](guides/USER_MANUAL.md) | The whole library once, from a bitstream to Verilog; every example shows its output |
 
 **Checkpoint**: You can train a network to classify a simple pattern
 using either STDP or surrogate gradients.
@@ -140,7 +140,7 @@ implement a reservoir computing benchmark.
 ## Level 5 — Performance & Acceleration (1 h)
 
 **Goal**: Use the Rust engine, GPU backend, and packed-bitstream
-vectorization for production-grade throughput.
+vectorisation for production-grade throughput.
 
 | Resource | What you learn |
 |----------|---------------|
@@ -156,11 +156,11 @@ vectorization for production-grade throughput.
 
 ## Level 6 — Hardware Deployment (2 h)
 
-**Goal**: Synthesize SC neuron designs onto an FPGA.
+**Goal**: Synthesise SC neuron designs onto an FPGA.
 
 | Resource | What you learn |
 |----------|---------------|
-| [FPGA in 20 Minutes](tutorials/fpga_in_20_minutes.md) | Yosys synthesis, Verilator simulation, resource utilization |
+| [FPGA in 20 Minutes](tutorials/fpga_in_20_minutes.md) | Yosys synthesis, Verilator simulation, resource utilisation |
 | [Hardware Co-simulation](tutorials/09_hardware_cosimulation.md) | Python ↔ Verilog cycle-exact verification |
 | [Fixed-Point Arithmetic](tutorials/13_fixed_point_design.md) | Q8.8 format, overflow, weight export |
 | [Network Export & Deployment](tutorials/14_network_export_deployment.md) | Rust, FPGA, and checkpoint export |
@@ -168,8 +168,8 @@ vectorization for production-grade throughput.
 | [FPGA Toolchain Guide](hardware/FPGA_TOOLCHAIN_GUIDE.md) | Yosys + sv2v + nextpnr setup |
 | [Hardware Manual](hardware/SC_NEUROCORE_HARDWARE_MANUAL.md) | Pin-level specification for each Verilog module |
 
-**Checkpoint**: You can synthesize `sc_lif_neuron.v` with Yosys,
-verify it with Verilator, and read the resource utilization report.
+**Checkpoint**: You can synthesise `sc_lif_neuron.v` with Yosys,
+verify it with Verilator, and read the resource utilisation report.
 
 ---
 
