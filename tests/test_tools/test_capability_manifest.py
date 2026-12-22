@@ -13,6 +13,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -363,6 +364,73 @@ def test_untracked_work_does_not_change_the_counts_until_it_is_staged(
         subprocess.run(["git", "add", package], cwd=repo, check=True, timeout=30)
         with pytest.raises(RuntimeError, match="missing a domain: \\['foreign_package'\\]"):
             tool.build_capability_manifest(repo, config)
+
+
+@pytest.mark.parametrize(
+    ("place", "named"),
+    [
+        ("repository", ()),
+        ("repository", ("--git-dir=.git", "--work-tree=.")),
+        ("linked", ()),
+    ],
+    ids=["own tree", "own tree, named to Git", "linked worktree"],
+)
+def test_the_check_reads_the_index_as_a_hook_of_every_kind_of_tree(
+    tmp_path: Path, place: str, named: tuple[str, ...]
+) -> None:
+    """Let Git start the check as its hook where it hands the hook nothing, both folders or one.
+
+    A hook of a linked worktree gets ``GIT_DIR`` and no tree, and one of a tree named to
+    Git gets both as they were written. A commit that changes no count passes although an
+    untracked test lies in the tree; a commit with one more test is refused.
+    """
+    environment = {name: text for name, text in os.environ.items() if not name.startswith("GIT_")}
+    environment |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+    def run(tree: Path, *command: str) -> subprocess.CompletedProcess[str]:
+        """Run a command in a tree, with no setting of an enclosing hook or of the user."""
+        return subprocess.run(
+            command, cwd=tree, env=environment, capture_output=True, text=True, timeout=60
+        )
+
+    repo = tmp_path / "repository"
+    _write_portable_fixture(repo)
+    _write_file(
+        repo / "tools/architecture_map.toml",
+        'version = "fixture"\npipeline_stages = []\nbackends = []\ninterfaces = []\n'
+        "wire_formats = []\ncross_repo = []\nboundaries = []\n\n"
+        '[capabilities.domains]\nmodelling = ["models"]\n\n[capabilities.status]\n',
+    )
+    tool = (sys.executable, str(_repo_root() / "tools/capability_manifest.py"))
+    check = (*tool, "--repo", ".", "--config", "tools/capability_manifest.toml")
+    for command in (
+        ("git", "init", "--quiet", "--initial-branch=main"),
+        ("git", "config", "user.name", "Fixture"),
+        ("git", "config", "user.email", "fixture@example.invalid"),
+        ("git", "add", "--all"),
+        check,
+        ("git", "add", "--all"),
+        ("git", "commit", "--quiet", "--message", "Portable fixture"),
+        ("git", "worktree", "add", "--quiet", "--detach", str(tmp_path / "linked")),
+    ):
+        done = run(repo, *command)
+        assert done.returncode == 0, done.stderr
+    hook = repo / ".git/hooks/pre-commit"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_bytes(f"#!/bin/sh\nexec {shlex.join((*check, '--check'))}\n".encode())
+    hook.chmod(0o755)
+    tree = tmp_path / place
+
+    _write_file(tree / "tests/test_foreign.py", "def test_foreign() -> None:\n    pass\n")
+    _write_file(tree / "NOTES.md", "# Notes\n")
+    run(tree, "git", "add", "NOTES.md")
+    unchanged = run(tree, "git", *named, "commit", "--message", "Add notes")
+    assert unchanged.returncode == 0, unchanged.stderr
+
+    run(tree, "git", "add", "tests/test_foreign.py")
+    counted = run(tree, "git", *named, "commit", "--message", "Add a test")
+    assert counted.returncode != 0
+    assert "stale" in counted.stdout + counted.stderr
 
 
 @contextmanager

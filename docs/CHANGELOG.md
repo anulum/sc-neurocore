@@ -997,6 +997,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - Studio says why the service refuses to write a network notebook or to restore an audit archive. These refusals list
   their reasons, and the page showed only the status, "422".
 
+- `tools/capability_manifest.py --check` can run as a pre-commit hook in a linked Git worktree. Git gives such a hook its
+  folder and not the tree, so the check took every package for absent and refused each commit.
+
 - The Training view says when its list of surrogate functions or target profiles cannot be loaded, with the reason and
   how to retry. Before, the failure was silent: the form offered no target for a conversion run and did not say why.
 

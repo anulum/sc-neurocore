@@ -722,6 +722,20 @@ def _markdown_docs(
     ]
 
 
+def _hook_environment() -> dict[str, str]:
+    """Return the environment with the folders of an enclosing Git command made absolute.
+
+    Git gives the hook of a linked worktree ``GIT_DIR`` and no ``GIT_WORK_TREE``, or a
+    relative one: the tree is then the folder the hook started in. ``git -C`` changes that
+    folder, and Git would take the folder it lists for the top of the tree.
+    """
+    environment = dict(os.environ)
+    if "GIT_DIR" in environment:
+        environment["GIT_DIR"] = os.path.abspath(environment["GIT_DIR"])
+        environment["GIT_WORK_TREE"] = os.path.abspath(environment.get("GIT_WORK_TREE", "."))
+    return environment
+
+
 def _index_listing(root: Path) -> frozenset[str] | None:
     """Return the files below ``root`` that the Git index records, or None outside Git.
 
@@ -734,6 +748,7 @@ def _index_listing(root: Path) -> frozenset[str] | None:
             ["git", "-C", str(root), "ls-files", "--cached", "-z"],
             capture_output=True,
             check=False,
+            env=_hook_environment(),
             timeout=60,
         )
     except (OSError, subprocess.SubprocessError):
