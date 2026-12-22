@@ -8,17 +8,19 @@
 
 """Commit to a spike bitstream and check the stream that is later opened against it.
 
-The commitment is the SHA-256 digest of the stream. Whoever holds only the digest cannot be handed
-another stream afterwards, because the opened one must have the same digest. The opening hands over
+The commitment is a SHA-256 digest that covers the stream, its data type and its shape. Whoever holds
+only the digest cannot be handed another stream afterwards, because the opened one must have the same
+digest. The opening hands over
 the whole stream, so the check is **not** zero-knowledge, and a digest of a short or guessable
 stream can be found by trying all candidates.
 """
 
-import hashlib
 import hmac
 from typing import Any
 
 import numpy as np
+
+from sc_neurocore.security.commitment import array_commitment
 
 #: Number of positions a challenge can ask for.
 _CHALLENGE_POSITIONS = 10
@@ -38,15 +40,19 @@ class ZKPVerifier:
         Parameters
         ----------
         bitstream : numpy.ndarray
-            The stream. Its bytes are hashed, so the same bits in another data type have another
-            commitment.
+            The stream. The same bits in another data type or shape have another commitment.
 
         Returns
         -------
         str
             The SHA-256 digest in hexadecimal.
+
+        Raises
+        ------
+        ValueError
+            If the entries are neither numbers nor truth values.
         """
-        return hashlib.sha256(bitstream.tobytes()).hexdigest()
+        return array_commitment(bitstream)
 
     @staticmethod
     def generate_challenge(commitment: str) -> int:
@@ -83,13 +89,18 @@ class ZKPVerifier:
             The value the prover states for that position. In a stream with fewer than ten entries
             the position counts on from the start.
         bitstream_slice : numpy.ndarray
-            The opened stream, complete and in the data type it was committed in.
+            The opened stream, complete and in the data type and shape it was committed in.
 
         Returns
         -------
         bool
             ``True`` only when the stream has this commitment, the challenge belongs to it and the
             stream holds the revealed value at that position.
+
+        Raises
+        ------
+        ValueError
+            If the entries of the opened stream are neither numbers nor truth values.
         """
         opened = ZKPVerifier.commit(bitstream_slice)
         if not hmac.compare_digest(opened.encode(), commitment.encode()):

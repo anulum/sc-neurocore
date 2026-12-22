@@ -26277,10 +26277,10 @@ recovers the original. Individual shares reveal nothing.
 ### Class `CommitmentScheme`
 SHA-256 commitment for verifiable aggregation.
 
-Compatible with the ZKPVerifier in security/zkp.py.
+Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.py.
 
 - **commit**(data, nonce)
-  - Create a binding commitment to data.
+  - Commit to the values, the element type and the shape of an array.
 - **verify**(data, commitment, nonce)
   - Verify a commitment.
 - **generate_nonce**(rng)
@@ -47530,6 +47530,32 @@ Load a metadata checkpoint through pickle only after SHA-256 verification.
 
 Use this only for legacy internal checkpoints whose dictionaries contain
 non-state-dict metadata and cannot yet be represented by ``weights_only``.
+
+---
+
+## Module `security.commitment`
+
+### Function `array_commitment(data, nonce)`
+Return the SHA-256 commitment to an array of numbers or truth values.
+
+Parameters
+----------
+data : numpy.ndarray
+    The array. Its element type, its shape and its entries in C order are hashed.
+nonce : bytes, optional
+    Random bytes that keep a short or guessable array from being found by trying all
+    candidates. Whoever checks the opening needs them as well.
+
+Returns
+-------
+str
+    The digest in hexadecimal.
+
+Raises
+------
+ValueError
+    If the entries are neither numbers nor truth values. The bytes of such an array can be
+    addresses of Python objects, which say nothing about its content.
 
 ---
 

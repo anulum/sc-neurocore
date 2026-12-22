@@ -29,4 +29,6 @@ detection, model watermarking, and hash commitments to spike bitstreams.
 
 ## Bitstream Commitment
 
+::: sc_neurocore.security.commitment
+
 ::: sc_neurocore.security.zkp

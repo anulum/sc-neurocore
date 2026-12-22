@@ -28,12 +28,13 @@ Key components:
 
 from __future__ import annotations
 
-import hashlib
 import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+
+from sc_neurocore.security.commitment import array_commitment
 
 
 # ── LFSR-16 (bit-compatible with core_engine) ───────────────────────
@@ -245,16 +246,13 @@ class SecretShare:
 class CommitmentScheme:
     """SHA-256 commitment for verifiable aggregation.
 
-    Compatible with the ZKPVerifier in security/zkp.py.
+    Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.py.
     """
 
     @staticmethod
     def commit(data: np.ndarray[Any, Any], nonce: Optional[bytes] = None) -> str:
-        """Create a binding commitment to data."""
-        payload = data.tobytes()
-        if nonce is not None:
-            payload = nonce + payload
-        return hashlib.sha256(payload).hexdigest()
+        """Commit to the values, the element type and the shape of an array."""
+        return array_commitment(data, nonce or b"")
 
     @staticmethod
     def verify(data: np.ndarray[Any, Any], commitment: str, nonce: Optional[bytes] = None) -> bool:
