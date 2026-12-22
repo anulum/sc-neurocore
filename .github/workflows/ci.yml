@@ -2122,6 +2122,7 @@ jobs:
           export COVERAGE_FILE="$namespace/.coverage"
           python -m pytest -q --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
             tests/test_studio_fits_routes.py tests/test_studio_fit_jobs.py \
+            tests/test_studio_full_job_queue.py \
             --cov --cov-config=tests/studio_fitting_routes.coveragerc --cov-report=term-missing \
             --cov-report="json:$namespace/coverage.json"
 
@@ -2287,6 +2288,7 @@ jobs:
             tests/test_studio_app_policy_and_audit_audit_log_status.py \
             tests/test_studio_evidence_bundle_routes.py \
             tests/test_studio_evidence_process.py \
+            tests/test_studio_full_job_queue.py \
             --cov --cov-config=tests/studio_audit_routes.coveragerc \
             --cov-report=term-missing --cov-report="json:$audit_results/coverage.json" \
             --basetemp="$audit_results/pytest" --junitxml="$audit_results/cases.xml"
@@ -2751,6 +2753,7 @@ jobs:
             tests/test_studio_candidate_run.py \
             tests/test_studio_candidate_api_refusals.py \
             tests/test_studio_candidate_diff_refusals.py \
+            tests/test_studio_full_job_queue.py \
             tests/test_studio_storage_named_tasks.py \
             tests/test_studio_storage_named_admission.py \
             tests/test_studio_storage_artifact_read.py \
@@ -2837,6 +2840,7 @@ jobs:
             tests/test_studio_evidence_bundle_routes.py \
             tests/test_studio_catalogue_drive_defaults.py \
             tests/test_studio_sweep_span_refusals.py \
+            tests/test_studio_full_job_queue.py \
             tests/test_studio_endpoints_sensitivity.py -q \
             --cov --cov-config=tests/studio_evidence_process.coveragerc \
             --cov-branch --cov-report=term-missing

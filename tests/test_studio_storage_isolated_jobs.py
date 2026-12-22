@@ -121,6 +121,7 @@ def _submit(
     workspace: str | None = None,
     timeout_seconds: float | None = None,
     training_config: dict[str, object] | None = None,
+    seed_inputs: dict[str, bytes] | None = None,
 ) -> str:
     return manager.submit_process_task(
         kind=kind,
@@ -132,6 +133,7 @@ def _submit(
         workspace=workspace,
         timeout_seconds=timeout_seconds,
         training_config=training_config,
+        seed_inputs=seed_inputs,
     ).job_id
 
 
@@ -197,6 +199,12 @@ def test_nothing_is_done_for_nobody_or_outside_the_reviewed_contract(
         (
             lambda: _submit(manager, SIMULATE, training_config={"epochs": 1}),
             "Training configuration snapshot does not match the process payload.",
+        ),
+        (  # Each of the two files fits the budget; together they are one byte too long.
+            lambda: _submit(
+                manager, SIMULATE, seed_inputs={"a.npy": b"0" * (1 << 15), "b.npy": bytes(32769)}
+            ),
+            "Studio job seed input exceeds configured size limit.",
         ),
     )
     with request_on(ANALYSIS):

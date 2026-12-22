@@ -16,8 +16,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+
+from sc_neurocore.studio.api.catalogue import build_catalogue_router
+from sc_neurocore.studio.api.runtime import build_studio_api_context
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.models import list_models
 from sc_neurocore.studio.platform import StudioRuntimeSettings
@@ -206,6 +210,28 @@ def test_http_and_stream_scan_admit_only_the_weighted_catalogue(
         assert [row["name"] for row in payload["models"]] == [
             row["name"] for row in client.get("/api/models").json()
         ]
+
+
+def test_a_manager_that_takes_no_scans_refuses_the_job_with_its_reason(tmp_path: Path) -> None:
+    """The caller of the job route learns why the manager refused, and no job is recorded."""
+    application = FastAPI()
+    context = build_studio_api_context(
+        application, StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))
+    )
+    context.studio_job_manager = StudioJobManager(
+        root=tmp_path / "compiler",
+        allowed_kinds=frozenset({"compiler"}),
+        default_timeout_seconds=30.0,
+    )
+    application.include_router(build_catalogue_router(context))
+
+    response = TestClient(application).post("/api/models/scan/jobs")
+
+    assert (response.status_code, response.json()) == (
+        422,
+        {"detail": "Studio job kind 'model_scan' is not allowed."},
+    )
+    assert context.studio_job_manager.list_records() == ()
 
 
 def test_model_scan_job_route_polls_to_completed_with_model_scan_schema(
