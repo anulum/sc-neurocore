@@ -18,12 +18,16 @@ category and a conductance model whose state names carry a parameter prefix.
 
 Not reached, by design: the introspection branches for inputs no registered
 model has (an unreadable constructor signature, variadic or non-numeric
-constructor keywords, an unusable class-level step). They are documented in the
-unit's exception register rather than reached through constructed classes.
+constructor keywords, an unusable class-level step). They stay in the code under
+licensed pragmas, two tests here hold that no registered model needs them, and
+the coverage debt page registers them.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import importlib
+import inspect
 import json
 import math
 import os
@@ -126,6 +130,39 @@ def test_the_plain_class_model_lists_its_numeric_constructor_keywords(
     ]
     # None of its keywords is a state variable, so the membrane voltage stands in.
     assert (detail["state_var_names"], detail["state_defaults"]) == (["v"], [-65.0])
+
+
+def _registered_class(name: str) -> type:
+    """Import the class of a registered model."""
+    module = importlib.import_module(f"sc_neurocore.neurons.models.{MODEL_MODULES[name]}")
+    found: type = getattr(module, name)
+    return found
+
+
+def test_every_registered_plain_class_takes_only_numbers() -> None:
+    """No registered class needs a constructor argument that the catalogue would leave out."""
+    plain = [
+        name for name in MODEL_MODULES if not dataclasses.is_dataclass(_registered_class(name))
+    ]
+    assert PLAIN in plain
+    for name in plain:
+        for argument in inspect.signature(_registered_class(name)).parameters.values():
+            assert argument.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD, (name, argument)
+            assert argument.name != "self", name
+            assert type(argument.default) in {int, float}, (name, argument)
+
+
+def test_every_step_fixed_on_a_registered_class_is_positive() -> None:
+    """A step that belongs to the class is a real time base."""
+    steps = {
+        name: step
+        for name in MODEL_MODULES
+        if isinstance(
+            step := inspect.getattr_static(_registered_class(name), "dt", None), (int, float)
+        )
+    }
+    assert FIXED_STEP in steps
+    assert all(math.isfinite(step) and step > 0.0 for step in steps.values()), steps
 
 
 def test_a_fixed_class_step_is_the_listed_time_base(without_descriptors: dict[str, Any]) -> None:

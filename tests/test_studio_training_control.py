@@ -11,11 +11,13 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import cast
+from typing import cast, get_args
 
 import pytest
 
@@ -25,6 +27,10 @@ from sc_neurocore.studio.platform.jobs import (
     StudioJobManager,
     StudioJobRecord,
 )
+from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
+from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.jobs_models import StudioJobStatus
+from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.training import (
     TrainingJob,
     _register_job,
@@ -300,3 +306,85 @@ def test_proxy_reconciliation_updates_each_terminal_state_and_checkpoint(
     assert synthesized_events[0]["event"] == "completed"
     assert synthesized_events[0]["data"] == {"val_accuracy": 0.8}
     assert isinstance(synthesized_events[0]["timestamp"], float)
+
+
+_SUPERVISOR = """
+import sys, time
+from pathlib import Path
+from sc_neurocore.studio.platform.jobs import StudioJobManager
+
+manager = StudioJobManager(
+    root=Path(sys.argv[1]),
+    allowed_kinds=frozenset({"training"}),
+    default_timeout_seconds=600.0,
+)
+record = manager.submit(
+    kind="training", owner="studio-training", request_id=None, task=lambda _: time.sleep(600)
+)
+while manager.record(record.job_id).status != "running":
+    time.sleep(0.01)
+print(record.job_id, flush=True)
+time.sleep(600)
+"""
+
+
+@pytest.mark.parametrize("state", get_args(StudioJobStatus))
+def test_every_recorded_state_has_a_training_status(tmp_path: Path, state: StudioJobStatus) -> None:
+    """Whatever state the ledger records for a run, the page is told a name for it."""
+    manager = _manager(tmp_path / "jobs")
+    ledger = StudioJobLedger(root=tmp_path / "jobs")
+    job_id = "sj_00000000000000aa"
+    SharedJobAdmission(ledger, max_concurrent=1, max_queued=0).admit(
+        job_id=job_id,
+        kind="training",
+        actor="training-control-test",
+        workspace="default",
+        request_id=None,
+        idempotency_key=None,
+        experiment_sha256=None,
+        admission=None,
+        execution_model="process",
+        supervisor=supervisor_identity(),
+    )
+    path: tuple[StudioJobStatus, ...] = ("running", state) if state == "completed" else (state,)
+    for step in path:
+        if step != ledger.record(job_id).status:
+            ledger.transition(job_id, step)
+    assert manager.record(job_id).status == state
+
+    status = get_training_status(job_id, manager)["status"]
+
+    assert isinstance(status, str)
+    assert status
+    ledger.close()
+
+
+def test_a_run_whose_supervisor_was_killed_is_reported_as_interrupted(tmp_path: Path) -> None:
+    """The page's proxy takes over that the run was interrupted, with the ledger's reason.
+
+    A separate process supervises a running training job and is killed. A manager that opens
+    the same ledger finds the supervisor gone, and Stop then reports the end already reached.
+    """
+    root = tmp_path / "abandoned"
+    supervisor = subprocess.Popen(
+        [sys.executable, "-c", _SUPERVISOR, str(root)], stdout=subprocess.PIPE, text=True
+    )
+    try:
+        assert supervisor.stdout is not None
+        job_id = supervisor.stdout.readline().strip()
+        assert job_id
+    finally:
+        supervisor.kill()
+        supervisor.communicate(timeout=30.0)
+
+    manager = _manager(root)
+    record = manager.record(job_id)
+    assert record.status == "interrupted"
+    proxy = _register_proxy(record)
+
+    status = get_training_status(job_id, manager)
+
+    assert (proxy.status, proxy.error) == ("interrupted", record.error)
+    assert status["status"] == "interrupted"
+    assert record.error is not None and "supervisor holding the lease is gone" in record.error
+    assert stop_training(job_id, manager) == {"job_id": job_id, "status": "interrupted"}

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5776
+expected_file_count = 5778
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -83,6 +83,14 @@ rationale = "Process execution, custody and refusals of Studio analysis jobs."
 [[file]]
 path = "tests/test_studio_full_job_queue.py"
 rationale = "Every submitting Studio route names a full job queue to the caller."
+
+[[file]]
+path = "tests/test_studio_training_control.py"
+rationale = "Status, Stop and checkpoint of training runs through the page's proxy and the ledger."
+
+[[file]]
+path = "tests/test_studio_training_stop_isolated.py"
+rationale = "Stop of a training run whose recorded state another writer changes in the same moment."
 
 [[file]]
 path = "tests/test_studio_training_weight_isolated_limits.py"

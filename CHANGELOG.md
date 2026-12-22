@@ -339,6 +339,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the routes that restore and attach training weights, the control of training runs, the
+  equation compiler and the introspection of models. With them the weight routes answer a full job queue like every
+  other route, with HTTP 503 and the counts instead of 422. New tests suspend a real restore worker, kill the supervisor
+  of a run, change a run's state in the middle of Stop and compile without the engine. Eight guards that no input
+  reaches stay in the code under licensed pragmas, and the coverage debt page registers them.
+
 - The coverage union counts what only a second identity reaches. The hosted job that runs the Studio's storage
   service and its API as two accounts hands over its measurement, and the union fails without it. With it the storage
   connection, the record client, the worker launcher and the reader of the identity file leave the omit list. New tests

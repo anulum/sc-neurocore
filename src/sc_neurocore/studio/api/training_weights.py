@@ -34,6 +34,7 @@ from sc_neurocore.studio.platform import (
     StudioJobArtifactUnavailable,
     build_training_weight_restore_plan,
 )
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.training import (
     get_training_status,
@@ -55,7 +56,7 @@ def _training_request(function: Callable[_P, _R]) -> Callable[_P, _R]:
         """Run a lifecycle request through its typed refusal boundary."""
         try:
             return function(*args, **kwargs)
-        except HTTPException:
+        except (HTTPException, StudioJobQueueFull):
             raise
         except (TrainingRefusal, StudioJobRefused) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
@@ -100,12 +101,14 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
                 status_code=409,
                 detail="training_weight_checkpoint_unavailable",
             )
-        source_status = status_payload.get("status")
-        if not isinstance(source_status, str) or not source_status:
+        state = status_payload.get("status")
+        # Named invariant (owner ruling 2026-12-18): the status comes from the job's record, whose
+        # state is one of a closed list, and each of them has a name here.
+        if not isinstance(state, str) or not state:  # pragma: no cover - named invariant
             raise HTTPException(status_code=409, detail="training_status_unavailable")
         restore_plan = build_training_weight_restore_plan(
             source_job_id=source_job_id,
-            source_status=source_status,
+            source_status=state,
             weight_checkpoint=weight_checkpoint,
             expected_config_sha256=restore_request.expected_config_sha256,
         )
@@ -139,7 +142,7 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
             task_path=(
                 "sc_neurocore.studio.api.training_weight_jobs:execute_training_weight_restore_task"
             ),
-            payload={"restore_plan": restore_plan_payload, "source_status": source_status},
+            payload={"restore_plan": restore_plan_payload, "source_status": state},
             seed_inputs={
                 RESTORE_METADATA_SEED: metadata_payload,
                 RESTORE_WEIGHTS_SEED: weights_payload,
@@ -197,7 +200,9 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
             "training_weight_artifact_unavailable",
         }:
             raise HTTPException(status_code=409, detail=error)
-        if error is not None:
+        # Named invariant (owner ruling 2026-12-18): each refusal the attach function names is
+        # answered above, so an error that reaches this line was added without its answer.
+        if error is not None:  # pragma: no cover - named invariant
             raise HTTPException(status_code=500, detail="training_weight_attach_failed")
         return result
 
@@ -235,7 +240,9 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
             "architecture_incompatible",
         }:
             raise HTTPException(status_code=409, detail=error)
-        if error is not None:
+        # Named invariant (owner ruling 2026-12-18): each refusal the attach function names is
+        # answered above, so an error that reaches this line was added without its answer.
+        if error is not None:  # pragma: no cover - named invariant
             raise HTTPException(status_code=500, detail="training_weight_attach_failed")
         return result
 

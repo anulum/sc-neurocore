@@ -214,74 +214,49 @@
    "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
    "function": "receive_storage_seed_files",
    "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3"
-  }
- ],
- "licences_pending": [
+  },
   {
    "path": "src/sc_neurocore/studio/_training_control.py",
    "function": "_stop_training",
-   "code_sha256": "e49b5c7a9e738d485bc77b54d9906a928859295bcd805a4600efcb51f1588e9e",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "e49b5c7a9e738d485bc77b54d9906a928859295bcd805a4600efcb51f1588e9e"
   },
   {
    "path": "src/sc_neurocore/studio/api/training_weights.py",
    "function": "api_studio_training_weight_restore",
-   "code_sha256": "f5889bb16067dc1d0abafb835763230599102954a009e7edc0af2bd67cbca90b",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "f5889bb16067dc1d0abafb835763230599102954a009e7edc0af2bd67cbca90b"
   },
   {
    "path": "src/sc_neurocore/studio/api/training_weights.py",
    "function": "api_studio_training_weight_restore_attach",
-   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe"
   },
   {
    "path": "src/sc_neurocore/studio/api/training_weights.py",
    "function": "api_studio_training_weight_restore_attach_live",
-   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe"
   },
   {
    "path": "src/sc_neurocore/studio/model_introspection.py",
    "function": "_model_field_specs",
-   "code_sha256": "523720b99bce2e8416a174be9e17a02f7dc28e44deaaa11b32124713ed3c3efa",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "523720b99bce2e8416a174be9e17a02f7dc28e44deaaa11b32124713ed3c3efa"
   },
   {
    "path": "src/sc_neurocore/studio/model_introspection.py",
    "function": "_model_field_specs",
-   "code_sha256": "f86e547db7d146784f979fc5a41acd7af63e849f22bb8658b596764ad5d669cf",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "f86e547db7d146784f979fc5a41acd7af63e849f22bb8658b596764ad5d669cf"
   },
   {
    "path": "src/sc_neurocore/studio/model_introspection.py",
    "function": "_model_field_specs",
-   "code_sha256": "7d972e013f1c5f8437e4122c99f7b87d99b5b26323df8d3d8287dd143a59ef23",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "7d972e013f1c5f8437e4122c99f7b87d99b5b26323df8d3d8287dd143a59ef23"
   },
   {
    "path": "src/sc_neurocore/studio/model_introspection.py",
    "function": "_fixed_step_attribute",
-   "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f"
   }
  ],
+ "licences_pending": [],
  "omit_licences_pending": [],
  "pragmas": [
   {
@@ -690,6 +665,11 @@
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
   },
   {
+   "path": "src/sc_neurocore/studio/_training_control.py",
+   "function": "_stop_training",
+   "code_sha256": "e49b5c7a9e738d485bc77b54d9906a928859295bcd805a4600efcb51f1588e9e"
+  },
+  {
    "path": "src/sc_neurocore/studio/_training_datasets.py",
    "function": "_seed_everything",
    "code_sha256": "e1dc5d8fac63e2560e26ebbef2485b079aa9bb58074cee0fbb3e432eab2f7269"
@@ -773,6 +753,41 @@
    "path": "src/sc_neurocore/studio/api/presets.py",
    "function": "fn",
    "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore",
+   "code_sha256": "f5889bb16067dc1d0abafb835763230599102954a009e7edc0af2bd67cbca90b"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore_attach",
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore_attach_live",
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "523720b99bce2e8416a174be9e17a02f7dc28e44deaaa11b32124713ed3c3efa"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "f86e547db7d146784f979fc5a41acd7af63e849f22bb8658b596764ad5d669cf"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "7d972e013f1c5f8437e4122c99f7b87d99b5b26323df8d3d8287dd143a59ef23"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_fixed_step_attribute",
+   "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f"
   },
   {
    "path": "src/sc_neurocore/studio/model_scan.py",
@@ -1117,10 +1132,6 @@
   "*/experiments/*",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/equation_ir.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_control.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_introspection.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/api/training_weights.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/__main__.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/archive.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/backend.py",

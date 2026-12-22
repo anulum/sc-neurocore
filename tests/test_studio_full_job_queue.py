@@ -29,6 +29,7 @@ from sc_neurocore.studio.platform import (
     StudioJobContext,
     StudioJobManager,
     StudioRuntimeSettings,
+    write_training_weight_checkpoint,
 )
 from sc_neurocore.studio.platform.jobs_admission import (
     DEFAULT_MAX_CONCURRENT_JOBS,
@@ -38,6 +39,7 @@ from tests.studio_candidate_support import adex_candidate
 from tests.studio_compiler_support import LIF_IR_REQUEST
 from tests.test_studio_fits_routes import _body as fit_request
 
+_TRAINING: dict[str, Any] = {"dataset": "synthetic", "hidden": [16], "epochs": 1}
 _LIF: dict[str, Any] = {
     "equations": ["dv/dt = (-v + I)/tau_m"],
     "threshold": "v > 1",
@@ -47,11 +49,14 @@ _LIF: dict[str, Any] = {
 }
 _VERILOG = "module sc_leaf(input wire a, output wire b); assign b = a; endmodule"
 
-#: One valid request for each kind of route that submits a job.
+#: One valid request for each kind of route that submits a job. "SOURCE" stands for a training
+#: job that has published its weights.
 REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
-    "training": (
-        "/api/training/start",
-        {"dataset": "synthetic", "hidden": [16], "epochs": 1},
+    "training": ("/api/training/start", _TRAINING),
+    "weight-restore": ("/api/studio/training/weight-restore", {"source_job_id": "SOURCE"}),
+    "weight-attach": (
+        "/api/studio/training/weight-restore/attach",
+        {"source_job_id": "SOURCE", "config": _TRAINING},
     ),
     "analysis": (
         "/api/analysis/jobs",
@@ -93,9 +98,28 @@ REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
 }
 
 
+def _published_weights(manager: StudioJobManager) -> str:
+    """Return a completed training job that published a weight checkpoint."""
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        checkpoint = write_training_weight_checkpoint(
+            context,
+            weights_payload=b"weights",
+            config=_TRAINING,
+            architecture="64->16->10",
+            parameter_count=8,
+            final_metrics={"val_accuracy": 0.5},
+        )
+        return {"training_status": "completed", "weight_checkpoint": checkpoint.to_public_dict()}
+
+    submitted = manager.submit(kind="training", owner="studio-training", request_id=None, task=task)
+    assert manager.wait(submitted.job_id, timeout_seconds=30.0).status == "completed"
+    return submitted.job_id
+
+
 @pytest.fixture(scope="module")
-def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
-    """Yield a Studio whose running slots and queue places are all taken."""
+def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[TestClient, str]]:
+    """Yield a Studio whose running slots and queue places are taken, and a job with weights."""
     root = tmp_path_factory.mktemp("full")
     settings = StudioRuntimeSettings(
         job_root_path=str(root / "jobs"), audit_log_path=str(root / "audit" / "studio.jsonl")
@@ -110,6 +134,7 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as client:
         manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
+        source = _published_weights(manager)
         holders = [
             threading.Thread(
                 target=manager.submit,
@@ -124,7 +149,7 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient
             while client.get("/api/studio/jobs/status").json()["admission"]["queued"] != 32:
                 assert time.monotonic() < deadline, "the queue did not fill"
                 time.sleep(0.05)
-            yield client
+            yield client, source
         finally:
             release.set()
             for holder in holders:
@@ -132,11 +157,16 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient
 
 
 @pytest.mark.parametrize("name", REQUESTS)
-def test_a_full_queue_is_named_to_the_caller(full_studio: TestClient, name: str) -> None:
+def test_a_full_queue_is_named_to_the_caller(
+    full_studio: tuple[TestClient, str], name: str
+) -> None:
     """The answer carries the counts of the full queue under a status that invites a retry."""
+    client, source = full_studio
     path, body = REQUESTS[name]
-    before = full_studio.get("/api/studio/jobs/status").json()["admission"]
-    response = full_studio.post(path, json=body)
+    if "source_job_id" in body:
+        body = {**body, "source_job_id": source}
+    before = client.get("/api/studio/jobs/status").json()["admission"]
+    response = client.post(path, json=body)
     assert response.status_code == 503, response.text
     assert response.json()["detail"] == {
         "error": "job_queue_full",
@@ -145,5 +175,5 @@ def test_a_full_queue_is_named_to_the_caller(full_studio: TestClient, name: str)
         "reason": "Studio job queue is full: 4 running, 32 queued, limit 32.",
         "running": DEFAULT_MAX_CONCURRENT_JOBS,
     }
-    after = full_studio.get("/api/studio/jobs/status").json()["admission"]
+    after = client.get("/api/studio/jobs/status").json()["admission"]
     assert after == {**before, "refused": before["refused"] + 1}

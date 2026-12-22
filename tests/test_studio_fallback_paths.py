@@ -14,7 +14,8 @@ that is possible:
 
 * an interpreter whose site-packages hold everything except the engine
   package, as an installation without the optional engine has: the network
-  module declares the simulator unavailable and the E-I network runs on NumPy;
+  module declares the simulator unavailable, the E-I network runs on NumPy and
+  the compiler routes name the missing dependency;
 * a package tree whose Python modules are links to the repository's own files,
   so their execution is recorded against them, but whose model descriptor
   directory is a real copy with real damage: an unparsable file, a file the
@@ -146,6 +147,42 @@ def test_without_the_engine_package_the_network_runs_on_numpy(without_engine: Pa
         "declared": "Studio Rust E-I network simulator unavailable",
         "populations": [4, 2],
         "lengths": [3, 3, 3],
+    }
+
+
+_COMPILER_WITHOUT_ENGINE = """
+import importlib.util, json
+from sc_neurocore.studio import equation_ir
+from sc_neurocore.studio.equation_ir_schema import EquationIRTextRequest
+
+try:
+    equation_ir.verify_equation_ir(EquationIRTextRequest(ir_text="graph"))
+except equation_ir.EquationIRRefusal as refused:
+    answer = [refused.status_code, refused.stage, refused.code, refused.message]
+print(json.dumps({
+    "origin": equation_ir.__file__,
+    "engine": importlib.util.find_spec("sc_neurocore_engine") is not None,
+    "refusal": answer,
+}))
+"""
+
+
+def test_without_the_engine_package_the_compiler_names_the_missing_dependency(
+    without_engine: Path,
+) -> None:
+    """An installation without the engine cannot read IR text, which is not the caller's fault."""
+    result = _child(
+        _COMPILER_WITHOUT_ENGINE, [REPOSITORY / "src", without_engine], without_site=True
+    )
+    assert result == {
+        "origin": str(PACKAGE / "studio" / "equation_ir.py"),
+        "engine": False,
+        "refusal": [
+            503,
+            "structure",
+            "dependency_unavailable",
+            "A required compiler dependency is unavailable.",
+        ],
     }
 
 

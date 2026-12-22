@@ -95,17 +95,24 @@ def _model_field_specs(cls: type) -> list[tuple[str, float]]:
         return specs
     try:
         signature = inspect.signature(cls)
-    except (TypeError, ValueError):
+    # Named invariant (owner ruling 2026-12-18): every registered model is a Python class, whose
+    # constructor signature can be read.
+    except (TypeError, ValueError):  # pragma: no cover - named invariant
         return []
     plain: list[tuple[str, float]] = []
     for pname, param in signature.parameters.items():
-        if pname == "self" or param.kind in (
+        # Named invariant (owner ruling 2026-12-18): no registered plain class collects free
+        # arguments, and the signature of a class leaves ``self`` out.
+        if pname == "self" or param.kind in (  # pragma: no cover - named invariant
             inspect.Parameter.VAR_POSITIONAL,
             inspect.Parameter.VAR_KEYWORD,
         ):
             continue
         default = param.default
-        if isinstance(default, bool) or not isinstance(default, (int, float)):
+        numeric = isinstance(default, (int, float)) and not isinstance(default, bool)
+        # Named invariant (owner ruling 2026-12-18): every constructor argument of a registered plain
+        # class has a number for its default.
+        if not numeric:  # pragma: no cover - named invariant
             continue
         plain.append((pname, float(default)))
     return plain
@@ -123,7 +130,9 @@ def _fixed_step_attribute(cls: type) -> float | None:
     if isinstance(attribute, bool) or not isinstance(attribute, (int, float)):
         return None
     value = float(attribute)
-    if not math.isfinite(value) or value <= 0.0:
+    # Named invariant (owner ruling 2026-12-18): every step that a registered model fixes on its
+    # class is finite and positive.
+    if not math.isfinite(value) or value <= 0.0:  # pragma: no cover - named invariant
         return None
     return value
 

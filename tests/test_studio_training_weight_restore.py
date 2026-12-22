@@ -37,7 +37,6 @@ def _build_client(tmp_path: Path) -> TestClient:
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=10.0,
     )
     app = create_app(settings)
     return TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})

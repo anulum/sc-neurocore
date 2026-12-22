@@ -191,7 +191,9 @@ def _stop_training(
     except StudioJobRejected:
         record = job_manager.record(job_id)
         if record.kind != "training" or record.status not in TERMINAL_STATUSES | {"unknown"}:
-            raise
+            # Named invariant (owner ruling 2026-12-18): a cancellation is refused only for a job
+            # of unknown state, and the ledger lets such a job change to nothing but an end.
+            raise  # pragma: no cover - named invariant
     if record.status == "unknown":
         return {"job_id": job_id, "status": "unknown"}
     if record.status in TERMINAL_STATUSES:
