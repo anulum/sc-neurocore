@@ -313,6 +313,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Changed
 
+- The coverage inventory records owner licences for 33 lines of Studio guards that no input reaches. One of them, the
+  storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
+  their pragmas in the changes that follow.
+
 - The coverage union measures seven more Studio modules (model compile configuration, trace projection, model scan,
   evidence bundle, worker seed staging and the training event and stream modules). Each guard no real input can reach
   carries the pragma the owner licensed for it, below a comment naming its invariant, and a test now holds each

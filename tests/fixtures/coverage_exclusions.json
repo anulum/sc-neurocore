@@ -101,7 +101,272 @@
    "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
   }
  ],
- "licences_pending": [],
+ "licences_pending": [
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+   "function": "receive_storage_seed_files",
+   "code_sha256": "6cbdc30f9fffab5154ae58a3e80f5152372fa9abad83146b09918f360e5c4af3",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_seed_files.py",
+   "function": "receive_storage_seed_files",
+   "code_sha256": "552c466c7cb0782c0250088f0edf84c1fc2a0cc0f1b92449da6b204279162a94",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_build_default_flow_plan_payload",
+   "code_sha256": "4dc617e430a7b09f29007347a5f301174206c640c99ca491e0d130d46cd2c657",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_build_default_flow_plan_payload",
+   "code_sha256": "2f57d222ffc6b88d52478a6ed308305523081dab7b6c44cfb59648b906f75adf",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_build_default_flow_plan_payload",
+   "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_build_default_flow_plan_payload",
+   "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_execute_default_flow_with_overrides",
+   "code_sha256": "4dc617e430a7b09f29007347a5f301174206c640c99ca491e0d130d46cd2c657",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/preset_flows.py",
+   "function": "_execute_default_flow_with_overrides",
+   "code_sha256": "5269309752b6e42290c3c4d496c0635c9b635660bc5f25346c107bb47604a877",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+   "function": "_weight_restore_payload",
+   "code_sha256": "980afbf2823fbbb817339744cfdf122e6d46b05cb6d1a4111e5430a708086d9e",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+   "function": "_weight_restore_payload",
+   "code_sha256": "3996cf594d8251e8c5b9de46fde31b34c15d73d4e8169b084476540edca67f2d",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+   "function": "_weight_restore_attach_payload",
+   "code_sha256": "980afbf2823fbbb817339744cfdf122e6d46b05cb6d1a4111e5430a708086d9e",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/evidence_bundle_payloads.py",
+   "function": "_weight_restore_attach_payload",
+   "code_sha256": "3996cf594d8251e8c5b9de46fde31b34c15d73d4e8169b084476540edca67f2d",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/_training_job.py",
+   "function": "_accumulate_spike_counts",
+   "code_sha256": "d1d272b03ef6b1bc28d27aced89bf331a24057e3024e43c9497308ecc74ce7fe",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
+   "function": "_result_mapping",
+   "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/preflight.py",
+   "function": "_resource_limits_check",
+   "code_sha256": "811a1e3f816db05daaafcaa26023474e29aab80e6920cbd3d45ec2d9d659255c",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/preflight.py",
+   "function": "_environment_variable_for_check",
+   "code_sha256": "84f5a4fae545cd5834243f26163419f8588d40b2decc011de61f0122f02ba866",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_peer.py",
+   "function": "require_storage_supervisor_identity",
+   "code_sha256": "ea3254034c6d47f05327a6bdbb8988a62b85210055c3e4166f76f5676ce2ce9e",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_recording_endpoint.py",
+   "function": "_perform",
+   "code_sha256": "cdc6dca80f93aeafd5fba310b2e3afced29080a28dbbedc4cb5956713abbb912",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_recording_endpoint.py",
+   "function": "serve_recording_stage",
+   "code_sha256": "7d40b869ffb71741d8f9e25d44e8281f08329fea203842d8d7e51f990a265e69",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/storage_recording_seed.py",
+   "function": "serve_recording_seed",
+   "code_sha256": "7d40b869ffb71741d8f9e25d44e8281f08329fea203842d8d7e51f990a265e69",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/training_weights.py",
+   "function": "materialize_training_weight_payload",
+   "code_sha256": "fe5fd0e6a26b9f6c5b0e7db3c2c156211f89dfdb0f165ac124206b4e71472ab3",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/training_weights.py",
+   "function": "training_architecture_fingerprint",
+   "code_sha256": "676da3fb592fb8fbb97ac76196204d28c8d57a738e3cf9fd48861099f5fa4d6a",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/training_weights.py",
+   "function": "_verify_artifact_payload",
+   "code_sha256": "4707d64c2e88fcb372fab79eceb363c3b45df4354d2c7df06f67ed286e3ff0e2",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/training_weights.py",
+   "function": "_verify_artifact_payload",
+   "code_sha256": "34f6ddb124d9fbc43850afb081582da16ee43121317320039b97191f5a3ec445",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/platform/training_weights.py",
+   "function": "_required_artifact_dict",
+   "code_sha256": "ad5f69b612024bf36f99736763e71cbdfe8b769cc369127147710513591bf1a8",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/_training_control.py",
+   "function": "_stop_training",
+   "code_sha256": "e49b5c7a9e738d485bc77b54d9906a928859295bcd805a4600efcb51f1588e9e",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore",
+   "code_sha256": "f5889bb16067dc1d0abafb835763230599102954a009e7edc0af2bd67cbca90b",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore_attach",
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/training_weights.py",
+   "function": "api_studio_training_weight_restore_attach_live",
+   "code_sha256": "c7eb1a9c607bafb52637a44a927de67da184982e8fc492fd7bce1a499742cfbe",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "523720b99bce2e8416a174be9e17a02f7dc28e44deaaa11b32124713ed3c3efa",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "f86e547db7d146784f979fc5a41acd7af63e849f22bb8658b596764ad5d669cf",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_model_field_specs",
+   "code_sha256": "7d972e013f1c5f8437e4122c99f7b87d99b5b26323df8d3d8287dd143a59ef23",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/model_introspection.py",
+   "function": "_fixed_step_attribute",
+   "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  }
+ ],
  "omit_licences_pending": [],
  "pragmas": [
   {
