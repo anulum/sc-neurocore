@@ -1,131 +1,153 @@
-# Tutorial 66: SNN Compiler Optimisation Passes
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Tutorial 66: optimiser passes for spiking networks
+-->
 
-Optimise SNN computation graphs before hardware deployment. Dead
-neuron elimination, layer fusion, and redundancy removal reduce
-parameter count and FPGA resource usage without retraining.
+# Tutorial 66: Optimiser Passes for Spiking Networks
 
-## Why Optimise
+A trained network can hold neurons that do no work. The optimiser removes them before you generate hardware from
+the network, so that the design has fewer weights to store. This tutorial shows the three passes and what each of
+them can change.
 
-Trained SNNs contain waste:
+The output under each example is what the example prints. `tests/test_docs_printed_examples.py` compares it.
 
-- **Dead neurons:** never fire during validation → zero contribution
-- **Redundant neurons:** identical weight patterns → mergeable
-- **Silent layers:** consecutive layers where activity drops to near-zero → fusible
+## Describe the network
 
-Removing these reduces FPGA LUTs, BRAMs, and power without accuracy loss.
-
-## Build a Computation Graph
+`SNNGraph` is a list of layers. The weights of a layer have one row for each neuron and one column for each input.
+The firing rates come from a run of the network on data that resembles its later use.
 
 ```python
 import numpy as np
-from sc_neurocore.snn_optimizer import SNNGraph, LayerNode, optimize
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, optimize
 
 rng = np.random.default_rng(42)
+hidden = rng.normal(0.0, 0.1, size=(64, 100))
+hidden[40] = hidden[8]  # two neurons with the same weights
+rates = rng.uniform(0.02, 0.2, size=64)
+rates[:6] = 0.0  # six neurons never fired
 
-# Simulate trained weights and firing rates
-weights_h1 = rng.standard_normal((784, 256)).astype(np.float32) * 0.05
-weights_h2 = rng.standard_normal((256, 64)).astype(np.float32) * 0.1
-weights_out = rng.standard_normal((64, 10)).astype(np.float32) * 0.2
-
-# Firing rates measured during validation
-rates_h1 = rng.random(256).astype(np.float32) * 0.2
-rates_h1[:30] = 0.0  # 30 dead neurons
-rates_h2 = rng.random(64).astype(np.float32) * 0.15
-rates_out = rng.random(10).astype(np.float32) * 0.5
-
-graph = SNNGraph(layers=[
-    LayerNode("hidden1", 784, 256, weights_h1, firing_rates=rates_h1),
-    LayerNode("hidden2", 256, 64, weights_h2, firing_rates=rates_h2),
-    LayerNode("output", 64, 10, weights_out, firing_rates=rates_out),
-])
-
-print(f"Original: {graph.total_params:,} parameters")
-```
-
-## Run All Optimisation Passes
-
-```python
-optimized, report = optimize(graph)
+graph = SNNGraph(
+    layers=[
+        LayerNode("hidden", 100, 64, hidden, firing_rates=rates),
+        LayerNode("output", 64, 10, rng.normal(0.0, 0.2, size=(10, 64))),
+    ]
+)
+smaller, report = optimize(graph)
 print(report.summary())
-# SNN Optimizer Report:
-#   dead_neuron_elimination: removed 30 neurons (hidden1)
-#   redundancy_elimination: merged 8 neuron pairs (hidden2)
-#   layer_fusion: no fusible layers found
-#   Parameters: 215,104 → 142,890 (1.51× compression)
-#   Accuracy impact: 0.0% (dead neurons had zero contribution)
 ```
 
-## Available Passes
+```text
+SNN Optimizer: 7040 -> 6270 params (1.12x compression)
+  Neurons: 74 -> 67
+  [dead_neuron_elimination] removed 6 neurons, fused 0 layers
+  [redundancy_elimination] removed 1 neurons, fused 0 layers
+  [layer_fusion] removed 0 neurons, fused 0 layers
+```
 
-| Pass | What It Does | Accuracy Impact | Resource Savings |
-|------|-------------|-----------------|------------------|
-| `dead_neuron_elimination` | Remove neurons with zero firing rate | Zero | Proportional to dead count |
-| `redundancy_elimination` | Merge neurons with cosine similarity >0.99 | Minimal (<0.1%) | ~5-15% typical |
-| `layer_fusion` | Merge adjacent layers where one has <1% activity | Minimal | Reduces layer count |
+`optimize` works on a copy. The given graph stays as it is.
 
-### Dead Neuron Elimination
+## The passes
 
-The most impactful pass. In practice, 10-30% of neurons in a trained
-SNN never fire during validation — their weights were learned but the
-thresholds prevent activation. Removing them is free accuracy:
+| Pass | What it removes | When the output stays the same |
+| --- | --- | --- |
+| `dead_neuron_elimination` | Neurons with a firing rate of at most 0.001 | They never fire on the later data either |
+| `redundancy_elimination` | Neurons whose weights nearly equal those of another one | The weights are equal and the neurons draw no noise of their own |
+| `layer_fusion` | Layers without a threshold (`neuron_type="linear"`) | Always, up to rounding |
+
+The last layer holds the outputs of the network. No pass removes neurons from it.
+
+### Dead neurons
+
+A neuron that did not fire on your data can fire on other data. Measure the rates on data that covers the later use,
+and compare the accuracy of both networks before you replace one by the other.
+
+### Neurons with the same weights
+
+Two neurons with equal weights receive the same input and fire together. One of them stays, and the next layer adds
+the outgoing weights of both:
 
 ```python
-optimized, report = optimize(graph, passes=["dead_neuron_elimination"])
-print(f"Dead neurons removed: {report.dead_neurons_removed}")
-print(f"Params: {graph.total_params:,} → {optimized.total_params:,}")
+import numpy as np
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, redundancy_elimination
+
+graph = SNNGraph(
+    layers=[
+        LayerNode("hidden", 2, 3, np.array([[0.6, 0.1], [0.6, 0.1], [1.2, 0.2]])),
+        LayerNode("output", 3, 1, np.array([[1.0, 0.9, 0.5]])),
+    ]
+)
+redundancy_elimination(graph)
+print(graph.layers[0].weights)
+print(graph.layers[1].weights)
 ```
 
-### Redundancy Elimination
+```text
+[[0.6 0.1]
+ [1.2 0.2]]
+[[1.9 0.5]]
+```
 
-Find neurons with near-identical weight vectors and merge them:
+The third neuron stays. Its weights point the same way, but they are twice as large, so it fires more often. For
+weights that are nearly equal the pass keeps their mean, and the output can change a little.
+`correlation_threshold` sets how close they have to be.
+
+### Linear layers
+
+A layer without a threshold hands on its weighted sum. Two matrix products then become one:
 
 ```python
-optimized, report = optimize(graph, passes=["redundancy_elimination"])
-print(f"Pairs merged: {report.redundant_pairs_merged}")
+import numpy as np
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, layer_fusion
+
+graph = SNNGraph(
+    layers=[
+        LayerNode("projection", 3, 2, np.array([[1.0, 0.0, 1.0], [0.0, 2.0, 0.0]]), "linear"),
+        LayerNode("spiking", 2, 2, np.array([[0.5, 0.5], [1.0, 0.0]])),
+    ]
+)
+layer_fusion(graph)
+print([layer.name for layer in graph.layers])
+print(graph.layers[0].weights)
 ```
 
-Two neurons with cosine similarity >0.99 produce nearly identical
-spike patterns. Replace both with one and double its output weight.
+```text
+['projection+spiking']
+[[0.5 1.  0.5]
+ [1.  0.  1. ]]
+```
 
-## Selective Passes
+A layer of spiking neurons is never fused, whether it fires or not. A silent layer passes nothing on, while the
+product of the weights would.
 
-Run only specific passes:
+## Choose the passes
+
+Name the passes in the order in which they shall run. Another name is refused:
 
 ```python
-# Only dead neuron elimination (safest, zero accuracy impact)
-optimized, report = optimize(graph, passes=["dead_neuron_elimination"])
+import numpy as np
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, optimize
 
-# All passes
-optimized, report = optimize(graph)  # runs all by default
+graph = SNNGraph(layers=[LayerNode("output", 2, 2, np.eye(2))])
+_, report = optimize(graph, passes=["dead_neuron_elimination"])
+print([result.name for result in report.pass_results])
+try:
+    optimize(graph, passes=["prune"])
+except ValueError as refusal:
+    print("refused:", str(refusal).split(";")[0])
 ```
 
-## Integration with Studio Pipeline
-
-```python
-# In the Studio:
-# 1. Train network in Training Monitor
-# 2. Validate → collect firing rates via SpikeMonitor
-# 3. Build SNNGraph from trained weights + rates
-# 4. Run optimizer passes
-# 5. Export optimised weights to the FPGA synthesis view
-# 6. Synthesise → see resource reduction
-
-# The Pipeline button on Canvas can include optimisation automatically
+```text
+['dead_neuron_elimination']
+refused: unknown optimiser pass 'prune'
 ```
 
-## Before vs After (MNIST Example)
+## What a smaller network saves
 
-| Metric | Before | After Optimisation |
-|--------|--------|-------------------|
-| Parameters | 215,104 | 142,890 |
-| Hidden neurons | 256 + 64 | 226 + 56 |
-| LUTs (iCE40) | ~4,800 | ~3,200 |
-| Accuracy | 97.2% | 97.2% (unchanged) |
-
-## References
-
-- Li et al. (2022). "Exploring Lottery Ticket Hypothesis in Spiking
-  Neural Networks." ECCV 2022.
-- Rathi & Roy (2021). "DIET-SNN: A Low-Latency Spiking Neural Network
-  with Direct Input Encoding and Leakage and Threshold Optimization."
-  IEEE TNNLS.
+The report counts weights and neurons. How many logic cells, memory blocks or milliwatts a design saves depends on the
+device and on the generated architecture: generate the hardware for both networks and compare the reports of the
+synthesis tool. The [hardware guide](../guides/SC_FOR_HARDWARE_ENGINEERS.md) shows the way there.

@@ -4,68 +4,103 @@
 # Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestRedundancyElimination from former test_snn_optimizer.py
+# SC-NeuroCore — Tests of the merging of neurons with the same weights
 
-"""Focused suite: TestRedundancyElimination from former test_snn_optimizer.py."""
+"""Neurons that repeat another one go, and the next layer receives the same input as before."""
 
 from __future__ import annotations
 
 import warnings
 
 import numpy as np
-from sc_neurocore.snn_optimizer import (
-    LayerNode,
-    redundancy_elimination,
-    SNNGraph,
-)
-from tests.snn_optimizer_support import (
-    _make_graph,
-)
+import pytest
+
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, redundancy_elimination
+from tests.snn_optimizer_support import run, three_layers
+
+
+def two_layers(hidden: np.ndarray, out: np.ndarray) -> SNNGraph:
+    """Build a network from the weights of its hidden layer and of its output layer."""
+    return SNNGraph(
+        layers=[
+            LayerNode("h", hidden.shape[1], len(hidden), hidden.copy()),
+            LayerNode("out", len(hidden), len(out), out.copy()),
+        ]
+    )
 
 
 class TestRedundancyElimination:
-    """Merging neurons with identical weights."""
+    """Merging neurons with nearly the same weights."""
 
     def test_merges_identical(self) -> None:
-        """Identical neurons are merged."""
-        w = np.random.randn(1, 4)
-        # 3 identical neurons
-        weights = np.vstack([w, w, w + 0.001 * np.random.randn(1, 4)])
-        g = SNNGraph(
-            layers=[
-                LayerNode("h", 4, 3, weights, firing_rates=np.full(3, 0.1)),
-                LayerNode("out", 3, 1, np.random.randn(1, 3), firing_rates=np.full(1, 0.1)),
-            ]
-        )
+        """Two equal neurons and a nearly equal one become one with the mean of their weights."""
+        rng = np.random.default_rng(1)
+        first = rng.standard_normal(4)
+        hidden = np.stack([first, first, first + 0.001 * rng.standard_normal(4)])
+        g = two_layers(hidden, np.array([[1.0, 0.9, 0.5]]))
+        g.layers[0].firing_rates = np.array([0.1, 0.2, 0.3])
         result = redundancy_elimination(g, correlation_threshold=0.99)
-        assert result.neurons_removed >= 1
+        assert result.neurons_removed == 2
+        np.testing.assert_allclose(g.layers[0].weights, [hidden.mean(axis=0)])
+        np.testing.assert_allclose(g.layers[1].weights, [[2.4]])
+        np.testing.assert_array_equal(g.layers[0].firing_rates, [0.1])
+        assert (g.layers[0].n_neurons, g.layers[1].n_inputs) == (1, 1)
+        assert (result.params_before, result.params_after) == (15, 5)
+
+    def test_merging_equal_neurons_keeps_the_output(self) -> None:
+        """The spikes of the output are the same when repeated neurons are merged."""
+        g = three_layers()
+        g.layers[0].weights[[3, 6]] = g.layers[0].weights[0]
+        g.layers[1].weights[2] = g.layers[1].weights[1]
+        before = run(g)[-1]
+        assert redundancy_elimination(g).neurons_removed == 3
+        assert [layer.n_neurons for layer in g.layers] == [6, 3, 2]
+        assert before.any()
+        np.testing.assert_array_equal(run(g)[-1], before)
 
     def test_no_redundancy(self) -> None:
         """Distinct neurons are kept."""
-        g = _make_graph()
-        result = redundancy_elimination(g)
-        assert result.neurons_removed == 0
+        assert redundancy_elimination(three_layers()).neurons_removed == 0
+
+    @pytest.mark.parametrize("factor", [0.5, 2.0, -1.0])
+    def test_the_same_direction_is_not_the_same_neuron(self, factor: float) -> None:
+        """A neuron with twice the weights fires more often, and one with opposite weights never."""
+        g = two_layers(np.array([[0.3, 0.4], [0.3 * factor, 0.4 * factor]]), np.array([[1.0, 1.0]]))
+        assert redundancy_elimination(g).neurons_removed == 0
 
     def test_a_neuron_merged_once_is_not_merged_again(self) -> None:
         """A neuron already merged into an earlier keeper is skipped by a later, similar one.
 
-        Neuron 2 (at 7 degrees) correlates above 0.99 with neuron 0 (0 degrees) and with neuron 1
-        (14 degrees), while neurons 0 and 1 do not correlate that well; it is merged once, into neuron 0.
+        Neuron 2 (at 7 degrees) is above 0.99 with neuron 0 (0 degrees) and with neuron 1 (14
+        degrees), while neurons 0 and 1 are not that close; it is merged once, into neuron 0.
         """
         angles = np.radians([0.0, 14.0, 7.0])
         weights = np.stack([np.cos(angles), np.sin(angles)], axis=1)
-        graph = SNNGraph(layers=[LayerNode("hidden", 2, 3, weights.copy())])
-        result = redundancy_elimination(graph, correlation_threshold=0.99)
+        g = two_layers(weights, np.array([[1.0, 10.0, 100.0]]))
+        result = redundancy_elimination(g, correlation_threshold=0.99)
         assert result.neurons_removed == 1
-        np.testing.assert_allclose(graph.layers[0].weights[0], (weights[0] + weights[2]) / 2.0)
-        np.testing.assert_allclose(graph.layers[0].weights[1], weights[1])
+        np.testing.assert_allclose(g.layers[0].weights[0], (weights[0] + weights[2]) / 2.0)
+        np.testing.assert_allclose(g.layers[0].weights[1], weights[1])
+        np.testing.assert_allclose(g.layers[1].weights, [[101.0, 10.0]])
 
     def test_zero_weight_neurons_are_skipped_without_dividing(self) -> None:
-        """Neurons whose weights are all zero have no direction: they are neither merged nor divided by."""
-        weights = np.array([[0.0, 0.0], [0.0, 0.0], [1.0, 0.0]])
-        graph = SNNGraph(layers=[LayerNode("hidden", 2, 3, weights)])
+        """Neurons whose weights are all zero have no direction: they are not merged."""
+        g = two_layers(np.array([[0.0, 0.0], [0.0, 0.0], [1.0, 0.0]]), np.ones((1, 3)))
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            result = redundancy_elimination(graph)
+            result = redundancy_elimination(g)
         assert result.neurons_removed == 0
-        assert graph.layers[0].n_neurons == 3
+        assert g.layers[0].n_neurons == 3
+
+    def test_whole_numbers_are_averaged_without_rounding(self) -> None:
+        """The mean of nearly equal integer weights is not cut to an integer."""
+        g = two_layers(np.array([[100, 100], [101, 100]]), np.array([[1, 2]]))
+        assert redundancy_elimination(g, correlation_threshold=0.98).neurons_removed == 1
+        np.testing.assert_allclose(g.layers[0].weights, [[100.5, 100.0]])
+        np.testing.assert_array_equal(g.layers[1].weights, [[3]])
+
+    def test_equal_outputs_stay(self) -> None:
+        """The outputs of a network keep their number and their order."""
+        g = two_layers(np.eye(2), np.array([[1.0, 2.0], [1.0, 2.0]]))
+        assert redundancy_elimination(g).neurons_removed == 0
+        assert g.layers[-1].n_neurons == 2

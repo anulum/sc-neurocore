@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5797
+expected_file_count = 5798
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -43,6 +43,10 @@ rationale = "Commit to an array so that nothing else can be opened in its place.
 [[file]]
 path = "src/sc_neurocore/security/zkp.py"
 rationale = "Commit to a spike bitstream and check the stream that is later opened against it."
+
+[[file]]
+path = "src/sc_neurocore/snn_optimizer/__init__.py"
+rationale = "Optimisation passes for SNN computation graphs."
 
 [[file]]
 path = "src/sc_neurocore/spike_codec/waveform_compression.py"

@@ -48217,6 +48217,9 @@ Usage::
 ### Class `LayerNode`
 One layer in the SNN computation graph.
 
+``weights`` has one row for each neuron and one column for each input. ``neuron_type`` names the
+model of the neurons; ``"linear"`` stands for a layer that has no threshold and no spikes.
+
 - **n_params**()
   - Number of weights in the layer.
 
@@ -48231,11 +48234,11 @@ SNN computation graph: sequence of layers.
   - Return a copy whose layers hold copies of the weights and firing rates.
 
 ### Class `PassResult`
-Result of one optimization pass.
+Result of one optimisation pass.
 
 
 ### Class `OptimizationReport`
-Report from running all optimization passes.
+Report from running all optimisation passes.
 
 - **compression_ratio**()
   - Parameters before over parameters after; 0 when no parameter remains.
@@ -48243,39 +48246,85 @@ Report from running all optimization passes.
   - Return a text summary: the totals, then one line per pass.
 
 ### Function `dead_neuron_elimination(graph, threshold)`
-Remove neurons that never fire (firing rate below threshold).
+Remove neurons that never fire.
 
-Requires firing_rates to be set on each layer (from profiling).
-Removes rows from weight matrices and corresponding columns from
-the next layer's weight matrix.
-
-### Function `layer_fusion(graph)`
-Fuse adjacent linear layers with compatible dimensions.
-
-If two consecutive layers have no nonlinearity between them
-(both LIF with same type), fuse W2 @ W1 into a single layer.
-Caveat: this is valid only when the intermediate layer has
-effectively linear behavior (high threshold, no spikes).
-
-### Function `redundancy_elimination(graph, correlation_threshold)`
-Merge neurons with near-identical weight vectors.
-
-If two neurons in the same layer have weight correlation > threshold,
-merge them: keep one, remove the other, scale outgoing weights by 2.
-
-### Function `optimize(graph, passes)`
-Run optimization passes on an SNN graph.
+A neuron without spikes adds nothing to the next layer, so its row and its column in the next
+layer go together. A neuron that fires less than ``threshold`` but more than never is removed as
+well, and its few spikes are lost. The last layer keeps all neurons.
 
 Parameters
 ----------
 graph : SNNGraph
-passes : list of str, optional
-    Pass names to run. Default: all passes.
-    Options: 'dead_neuron_elimination', 'layer_fusion', 'redundancy_elimination'
+    The network, changed in place. A layer without ``firing_rates`` is left alone.
+threshold : float
+    Highest firing rate of a neuron that is removed.
 
 Returns
 -------
-(optimized_graph, OptimizationReport)
+PassResult
+    The number of removed neurons and of parameters before and after.
+
+### Function `layer_fusion(graph)`
+Multiply each linear layer into the layer that follows it.
+
+A layer with ``neuron_type="linear"`` hands on its weighted sum, so ``W2 @ (W1 @ x)`` equals
+``(W2 @ W1) @ x`` and one layer does the work of both. A layer of spiking neurons is never fused:
+its threshold stands between the two products, also when it does not fire, because a silent layer
+passes nothing on and the product of the weights would.
+
+Parameters
+----------
+graph : SNNGraph
+    The network, changed in place.
+
+Returns
+-------
+PassResult
+    The number of fused layers and of parameters before and after.
+
+### Function `redundancy_elimination(graph, correlation_threshold)`
+Merge neurons of a layer whose weights are nearly the same.
+
+Neurons with equal weights receive the same input and fire together. One of them stays, and the
+next layer adds the outgoing weights of the others to those of the one that stays. The merge is
+exact for equal weights, as long as the neurons draw no noise of their own. For nearly equal ones
+it is an approximation, which takes the mean of their weights. The last layer keeps all neurons.
+
+Parameters
+----------
+graph : SNNGraph
+    The network, changed in place.
+correlation_threshold : float
+    Two neurons are merged when the product of their weight vectors, divided by the larger of the
+    two squared lengths, exceeds this value. It is 1 for equal vectors, and vectors that point the
+    same way but differ in length give the ratio of the lengths.
+
+Returns
+-------
+PassResult
+    The number of removed neurons and of parameters before and after.
+
+### Function `optimize(graph, passes)`
+Run optimisation passes on a copy of an SNN graph.
+
+Parameters
+----------
+graph : SNNGraph
+    The network; it stays as it is.
+passes : list of str, optional
+    Names of the passes in the order in which they run: ``"dead_neuron_elimination"``,
+    ``"redundancy_elimination"`` and ``"layer_fusion"``. Without a list all three run, in this
+    order.
+
+Returns
+-------
+tuple of SNNGraph and OptimizationReport
+    The optimised network and what each pass did.
+
+Raises
+------
+ValueError
+    If a pass has another name than these three.
 
 ---
 

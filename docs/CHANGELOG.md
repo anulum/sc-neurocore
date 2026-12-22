@@ -1047,6 +1047,15 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `snn_optimizer.redundancy_elimination` adds the outgoing weights of merged neurons to the neuron that stays. It
+  dropped them. Neurons whose weights point the same way but differ in length are no longer merged.
+
+- `snn_optimizer.layer_fusion` fuses layers with `neuron_type="linear"` only. It fused spiking layers that hardly fire,
+  and input then passed a layer that had stopped it.
+
+- The optimiser never removes neurons from the last layer of a network, and `optimize` raises `ValueError` for an
+  unknown pass, which it ignored.
+
 - The guide `docs/guides/getting-started.md` holds examples that run, each with its output. It names the current lower
   bounds of NumPy and SciPy and says that the PYNQ driver cannot transfer data to a board yet.
   `tests/test_docs_printed_examples.py` runs the examples and compares their output with the page.

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SNN computation graph optimizer
 
-"""LLVM-style optimization passes for SNN computation graphs."""
+"""Optimisation passes for SNN computation graphs."""
 
 from .passes import (
     SNNGraph,

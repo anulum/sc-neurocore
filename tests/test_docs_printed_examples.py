@@ -16,8 +16,13 @@ from pathlib import Path
 
 import pytest
 
-GUIDES = Path(__file__).resolve().parents[1] / "docs/guides"
-PAGES = ("getting-started.md", "USER_MANUAL.md")
+DOCS = Path(__file__).resolve().parents[1] / "docs"
+PAGES = (
+    "guides/getting-started.md",
+    "guides/USER_MANUAL.md",
+    "api/snn_optimizer.md",
+    "tutorials/66_snn_optimizer.md",
+)
 #: An example and, below it, the output it states.
 EXAMPLE = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
 
@@ -26,7 +31,7 @@ def examples() -> list[object]:
     """Return the source and the stated output of each example, named after page and line."""
     found: list[object] = []
     for name in PAGES:
-        text = (GUIDES / name).read_text(encoding="utf-8")
+        text = (DOCS / name).read_text(encoding="utf-8")
         for match in EXAMPLE.finditer(text):
             line = len(text[: match.start(1)].splitlines())
             found.append(pytest.param(match[1], match[2], id=f"{name}:{line}"))
@@ -48,6 +53,6 @@ def test_an_example_prints_what_the_page_states(
 @pytest.mark.parametrize("name", PAGES)
 def test_no_example_of_a_page_is_overlooked(name: str) -> None:
     """Every Python block is found, also when somebody indents it or writes the fence differently."""
-    text = (GUIDES / name).read_text(encoding="utf-8")
+    text = (DOCS / name).read_text(encoding="utf-8")
     blocks = len(re.findall(r"^\s*(?:`{3,}|~{3,})\s*(?:python|py)\b", text, re.M | re.I))
     assert len(EXAMPLE.findall(text)) == blocks > 0

@@ -4,15 +4,13 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — SNN optimization passes
+# SC-NeuroCore — SNN optimisation passes
 
-"""Composable optimization passes for SNN computation graphs.
+"""Composable optimisation passes for SNN computation graphs.
 
-Like LLVM but for spiking networks: dead neuron elimination, layer fusion,
-redundancy elimination. Each pass operates on an SNNGraph IR, transforms
-it, and reports what changed.
-
-No SNN framework has an optimizer pass manager.
+Each pass takes an :class:`SNNGraph`, transforms it and reports what changed. The passes remove
+neurons that do not fire, neurons that repeat another one, and linear layers that can be multiplied
+into the next one. The last layer holds the outputs of the network and always keeps its neurons.
 """
 
 from __future__ import annotations
@@ -23,9 +21,17 @@ from typing import Any
 import numpy as np
 
 
+#: The ``neuron_type`` of a layer without spikes: each neuron hands on its weighted sum unchanged.
+LINEAR = "linear"
+
+
 @dataclass
 class LayerNode:
-    """One layer in the SNN computation graph."""
+    """One layer in the SNN computation graph.
+
+    ``weights`` has one row for each neuron and one column for each input. ``neuron_type`` names the
+    model of the neurons; ``"linear"`` stands for a layer that has no threshold and no spikes.
+    """
 
     name: str
     n_inputs: int
@@ -75,7 +81,7 @@ class SNNGraph:
 
 @dataclass
 class PassResult:
-    """Result of one optimization pass."""
+    """Result of one optimisation pass."""
 
     name: str
     neurons_removed: int = 0
@@ -86,7 +92,7 @@ class PassResult:
 
 @dataclass
 class OptimizationReport:
-    """Report from running all optimization passes."""
+    """Report from running all optimisation passes."""
 
     pass_results: list[PassResult] = field(default_factory=list)
     params_before: int = 0
@@ -117,182 +123,177 @@ class OptimizationReport:
 
 
 def dead_neuron_elimination(graph: SNNGraph, threshold: float = 0.001) -> PassResult:
-    """Remove neurons that never fire (firing rate below threshold).
+    """Remove neurons that never fire.
 
-    Requires firing_rates to be set on each layer (from profiling).
-    Removes rows from weight matrices and corresponding columns from
-    the next layer's weight matrix.
+    A neuron without spikes adds nothing to the next layer, so its row and its column in the next
+    layer go together. A neuron that fires less than ``threshold`` but more than never is removed as
+    well, and its few spikes are lost. The last layer keeps all neurons.
+
+    Parameters
+    ----------
+    graph : SNNGraph
+        The network, changed in place. A layer without ``firing_rates`` is left alone.
+    threshold : float
+        Highest firing rate of a neuron that is removed.
+
+    Returns
+    -------
+    PassResult
+        The number of removed neurons and of parameters before and after.
     """
     result = PassResult(name="dead_neuron_elimination", params_before=graph.total_params)
-    total_removed = 0
-
-    for i, layer in enumerate(graph.layers):
+    for layer, following in zip(graph.layers, graph.layers[1:]):
         if layer.firing_rates is None:
             continue
-
-        keep_mask = layer.firing_rates > threshold
-        if keep_mask.all():
-            continue
-
-        n_removed = int((~keep_mask).sum())
-        total_removed += n_removed
-
-        # Remove dead neurons from this layer
-        layer.weights = layer.weights[keep_mask]
-        layer.n_neurons = layer.weights.shape[0]
-        if layer.firing_rates is not None:
-            layer.firing_rates = layer.firing_rates[keep_mask]
-
-        # Remove corresponding input columns from next layer
-        if i + 1 < len(graph.layers):
-            next_layer = graph.layers[i + 1]
-            next_layer.weights = next_layer.weights[:, keep_mask]
-            next_layer.n_inputs = next_layer.weights.shape[1]
-
-    result.neurons_removed = total_removed
+        keep = layer.firing_rates > threshold
+        result.neurons_removed += int((~keep).sum())
+        _keep_neurons(layer, following, keep)
     result.params_after = graph.total_params
     return result
 
 
 def layer_fusion(graph: SNNGraph) -> PassResult:
-    """Fuse adjacent linear layers with compatible dimensions.
+    """Multiply each linear layer into the layer that follows it.
 
-    If two consecutive layers have no nonlinearity between them
-    (both LIF with same type), fuse W2 @ W1 into a single layer.
-    Caveat: this is valid only when the intermediate layer has
-    effectively linear behavior (high threshold, no spikes).
+    A layer with ``neuron_type="linear"`` hands on its weighted sum, so ``W2 @ (W1 @ x)`` equals
+    ``(W2 @ W1) @ x`` and one layer does the work of both. A layer of spiking neurons is never fused:
+    its threshold stands between the two products, also when it does not fire, because a silent layer
+    passes nothing on and the product of the weights would.
+
+    Parameters
+    ----------
+    graph : SNNGraph
+        The network, changed in place.
+
+    Returns
+    -------
+    PassResult
+        The number of fused layers and of parameters before and after.
     """
     result = PassResult(name="layer_fusion", params_before=graph.total_params)
-    fused = 0
-
     i = 0
     while i < len(graph.layers) - 1:
-        curr = graph.layers[i]
-        nxt = graph.layers[i + 1]
-
-        # Only fuse if intermediate layer has negligible firing
-        can_fuse = (
-            curr.firing_rates is not None
-            and curr.firing_rates.max() < 0.01
-            and curr.neuron_type == nxt.neuron_type
-        )
-
-        if can_fuse:
-            fused_weights = nxt.weights @ curr.weights
-            fused_node = LayerNode(
-                name=f"{curr.name}+{nxt.name}",
-                n_inputs=curr.n_inputs,
-                n_neurons=nxt.n_neurons,
-                weights=fused_weights,
-                neuron_type=nxt.neuron_type,
-                firing_rates=nxt.firing_rates,
-            )
-            graph.layers[i] = fused_node
-            graph.layers.pop(i + 1)
-            fused += 1
-        else:
+        linear, following = graph.layers[i], graph.layers[i + 1]
+        if linear.neuron_type != LINEAR:
             i += 1
-
-    result.layers_fused = fused
+            continue
+        graph.layers[i : i + 2] = [
+            LayerNode(
+                name=f"{linear.name}+{following.name}",
+                n_inputs=linear.n_inputs,
+                n_neurons=following.n_neurons,
+                weights=following.weights @ linear.weights,
+                neuron_type=following.neuron_type,
+                firing_rates=following.firing_rates,
+            )
+        ]
+        result.layers_fused += 1
     result.params_after = graph.total_params
     return result
 
 
 def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99) -> PassResult:
-    """Merge neurons with near-identical weight vectors.
+    """Merge neurons of a layer whose weights are nearly the same.
 
-    If two neurons in the same layer have weight correlation > threshold,
-    merge them: keep one, remove the other, scale outgoing weights by 2.
+    Neurons with equal weights receive the same input and fire together. One of them stays, and the
+    next layer adds the outgoing weights of the others to those of the one that stays. The merge is
+    exact for equal weights, as long as the neurons draw no noise of their own. For nearly equal ones
+    it is an approximation, which takes the mean of their weights. The last layer keeps all neurons.
+
+    Parameters
+    ----------
+    graph : SNNGraph
+        The network, changed in place.
+    correlation_threshold : float
+        Two neurons are merged when the product of their weight vectors, divided by the larger of the
+        two squared lengths, exceeds this value. It is 1 for equal vectors, and vectors that point the
+        same way but differ in length give the ratio of the lengths.
+
+    Returns
+    -------
+    PassResult
+        The number of removed neurons and of parameters before and after.
     """
     result = PassResult(name="redundancy_elimination", params_before=graph.total_params)
-    total_removed = 0
-
-    for i, layer in enumerate(graph.layers):
-        if layer.n_neurons < 2:
-            continue
-
-        W = layer.weights
+    for layer, following in zip(graph.layers, graph.layers[1:]):
+        products = layer.weights @ layer.weights.T
+        squares = np.diag(products)
+        larger = np.maximum.outer(squares, squares)
+        alike = products > correlation_threshold * larger
         keep = np.ones(layer.n_neurons, dtype=bool)
-        merged_into: dict[int, int] = {}
-
-        for a in range(layer.n_neurons):
-            if not keep[a]:
+        weights = layer.weights.astype(np.result_type(layer.weights, np.float32))
+        outgoing = following.weights.copy()
+        for first in range(layer.n_neurons):
+            if not keep[first] or squares[first] < 1e-20:
                 continue
-            for b in range(a + 1, layer.n_neurons):
-                if not keep[b]:
-                    continue
-                norms = np.linalg.norm(W[a]) * np.linalg.norm(W[b])
-                if norms < 1e-10:
-                    continue
-                corr = np.dot(W[a], W[b]) / norms
-                if corr > correlation_threshold:
-                    keep[b] = False
-                    merged_into[b] = a
-                    total_removed += 1
-
-        if total_removed == 0:
-            continue
-
-        # Scale weights of kept neurons that absorbed others
-        for removed, keeper in merged_into.items():
-            W[keeper] = (W[keeper] + W[removed]) / 2.0
-
-        layer.weights = W[keep]
-        layer.n_neurons = layer.weights.shape[0]
-        if layer.firing_rates is not None:
-            layer.firing_rates = layer.firing_rates[keep]
-
-        if i + 1 < len(graph.layers):
-            nxt = graph.layers[i + 1]
-            # Sum columns of removed neurons into their keepers
-            new_next_w = nxt.weights[:, keep]
-            nxt.weights = new_next_w
-            nxt.n_inputs = new_next_w.shape[1]
-
-    result.neurons_removed = total_removed
+            group = np.flatnonzero(alike[first] & keep & (np.arange(layer.n_neurons) >= first))
+            if len(group) > 1:
+                weights[first] = layer.weights[group].mean(axis=0)
+                outgoing[:, first] = following.weights[:, group].sum(axis=1)
+                keep[group[1:]] = False
+        if not keep.all():
+            result.neurons_removed += int((~keep).sum())
+            layer.weights, following.weights = weights, outgoing
+            _keep_neurons(layer, following, keep)
     result.params_after = graph.total_params
     return result
+
+
+def _keep_neurons(layer: LayerNode, following: LayerNode, keep: np.ndarray[Any, Any]) -> None:
+    """Drop the other neurons of a layer and the inputs that the next layer had from them."""
+    layer.weights = layer.weights[keep]
+    layer.n_neurons = layer.weights.shape[0]
+    if layer.firing_rates is not None:
+        layer.firing_rates = layer.firing_rates[keep]
+    following.weights = following.weights[:, keep]
+    following.n_inputs = following.weights.shape[1]
 
 
 def optimize(
     graph: SNNGraph,
     passes: list[str] | None = None,
 ) -> tuple[SNNGraph, OptimizationReport]:
-    """Run optimization passes on an SNN graph.
+    """Run optimisation passes on a copy of an SNN graph.
 
     Parameters
     ----------
     graph : SNNGraph
+        The network; it stays as it is.
     passes : list of str, optional
-        Pass names to run. Default: all passes.
-        Options: 'dead_neuron_elimination', 'layer_fusion', 'redundancy_elimination'
+        Names of the passes in the order in which they run: ``"dead_neuron_elimination"``,
+        ``"redundancy_elimination"`` and ``"layer_fusion"``. Without a list all three run, in this
+        order.
 
     Returns
     -------
-    (optimized_graph, OptimizationReport)
-    """
-    if passes is None:
-        passes = ["dead_neuron_elimination", "redundancy_elimination", "layer_fusion"]
+    tuple of SNNGraph and OptimizationReport
+        The optimised network and what each pass did.
 
+    Raises
+    ------
+    ValueError
+        If a pass has another name than these three.
+    """
     pass_map = {
         "dead_neuron_elimination": dead_neuron_elimination,
-        "layer_fusion": layer_fusion,
         "redundancy_elimination": redundancy_elimination,
+        "layer_fusion": layer_fusion,
     }
+    names = list(pass_map) if passes is None else passes
+    unknown = [name for name in names if name not in pass_map]
+    if unknown:
+        raise ValueError(
+            f"unknown optimiser pass {unknown[0]!r}; choose from {', '.join(pass_map)}"
+        )
 
     report = OptimizationReport(
         params_before=graph.total_params,
         neurons_before=graph.total_neurons,
     )
+    smaller = graph.copy()
+    for name in names:
+        report.pass_results.append(pass_map[name](smaller))
 
-    optimized = graph.copy()
-    for pass_name in passes:
-        fn = pass_map.get(pass_name)
-        if fn is None:
-            continue
-        result = fn(optimized)
-        report.pass_results.append(result)
-
-    report.params_after = optimized.total_params
-    report.neurons_after = optimized.total_neurons
-    return optimized, report
+    report.params_after = smaller.total_params
+    report.neurons_after = smaller.total_neurons
+    return smaller, report

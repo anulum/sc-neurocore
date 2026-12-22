@@ -2603,7 +2603,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/federated/federated_sc.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "161/485",
+      "verbatim_line_share": "145/485",
       "transcription_candidates": []
     },
     {
@@ -2813,7 +2813,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/identity/substrate.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "79/202",
+      "verbatim_line_share": "77/202",
       "transcription_candidates": []
     },
     {
@@ -6367,7 +6367,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/privacy/dp_snn.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "17/76",
+      "verbatim_line_share": "14/76",
       "transcription_candidates": []
     },
     {
@@ -7057,7 +7057,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/snn_optimizer/passes.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "96/184",
+      "verbatim_line_share": "52/184",
       "transcription_candidates": []
     },
     {

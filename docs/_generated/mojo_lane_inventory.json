@@ -399,7 +399,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/analysis.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "79/247",
+      "verbatim_line_share": "78/247",
       "transcription_candidates": []
     },
     {
@@ -1352,7 +1352,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/privacy/dp_snn.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "21/35",
+      "verbatim_line_share": "20/35",
       "transcription_candidates": []
     },
     {
@@ -1664,7 +1664,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/experiments/experimental_horizons_demo.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "28/31",
+      "verbatim_line_share": "25/31",
       "transcription_candidates": []
     },
     {
@@ -1754,7 +1754,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/federated/federated_sc.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "185/322",
+      "verbatim_line_share": "167/322",
       "transcription_candidates": []
     },
     {
@@ -3184,7 +3184,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/snn_optimizer/passes.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "112/136",
+      "verbatim_line_share": "46/136",
       "transcription_candidates": []
     },
     {
