@@ -8,23 +8,15 @@
 
 """Stop actual event training without losing its full declared input or custody."""
 
-import socket
+import threading
 import time
-from collections.abc import Sequence
 from typing import Literal
 
 import pytest
 
-from sc_neurocore.studio.platform import storage_generation_exchanges as exchanges
-from sc_neurocore.studio.platform import storage_generation_supervisor as supervisor_module
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_models import StudioJobRecord
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
-from sc_neurocore.studio.platform.storage_finish_client import exchange_finish as real_exchange
-from sc_neurocore.studio.platform.storage_finish_protocol import (
-    StorageFinishRequest,
-    StorageFinishResponse,
-)
 from sc_neurocore.studio.platform.storage_isolated_jobs import IsolatedJobManager
 from sc_neurocore.studio.platform.training_process import TRAINING_PROCESS_TASK
 from tests.studio_storage_generation_runs import authority as authority
@@ -36,41 +28,16 @@ from tests.test_studio_storage_event_training import event_config as event_confi
 from tests.test_studio_storage_isolated_jobs import manager as manager
 from tests.test_studio_storage_isolated_jobs import request_on
 
-#: Execution limit of the timeout case, in seconds, the same as cancellation's. The limit starts
-#: when the generation supervisor begins to watch the granted worker, so it also covers the
-#: worker's start-up and imports. Those take under 4 s on hosted runners (the whole cancel case
-#: took 3.2-4.1 s in every Python lane of CI run 44278946068) but up to about a minute on a
-#: host at load 50 (ML350, 2026-11-18), where a 10-second and then a 30-second limit lapsed
-#: before the first training event. So the case does not wait for the limit: once the worker
-#: is training, it moves the supervisor's clock past it (:class:`SupervisorClock`).
-TIMEOUT_CASE_SECONDS = 120.0
-
-
-class SupervisorClock:
-    """The generation supervisor's monotonic clock, which a test may move forward.
-
-    The supervisor reads ``time.monotonic`` to start the job's execution deadline and to check
-    it. A test that puts this clock in place of the supervisor module's ``time`` can let the
-    deadline lapse at a moment it chooses, after the worker's first training event, however
-    long the worker took to start. Every other module keeps the real clock.
-    """
-
-    def __init__(self) -> None:
-        self.advanced = 0.0
-
-    def monotonic(self) -> float:
-        """Return the real monotonic time plus the advance so far, in seconds."""
-        return time.monotonic() + self.advanced
-
-    def advance(self, seconds: float) -> None:
-        """Move the clock forward.
-
-        Parameters
-        ----------
-        seconds : float
-            How far to move it, in seconds.
-        """
-        self.advanced += seconds
+#: Execution limit of the timeout case, in seconds. It starts when the generation supervisor
+#: begins to watch the granted worker, so it also covers the worker's start-up and imports.
+#: Those take under 4 s on hosted runners (the whole cancel case took 3.2-4.1 s in every Python
+#: lane of CI run 44278946068) but up to about a minute on a host at load 50 (ML350, 2026-11-18).
+#: So the case does not depend on them: the storage authority is slow with the answer to the
+#: first heartbeat until the worker is training, and the supervisor, which waits for that
+#: answer, can find the limit reached only after it.
+TIMEOUT_CASE_SECONDS = 2.0
+#: How long the worker may take to its first training event.
+FIRST_EVENT_SECONDS = 60.0
 
 
 def exercise_event_stop(
@@ -81,7 +48,6 @@ def exercise_event_stop(
     mode: Literal["cancel", "timeout"],
     *,
     timeout_seconds: float = TIMEOUT_CASE_SECONDS,
-    clock: SupervisorClock | None = None,
 ) -> StudioJobRecord:
     """Stop a running worker and resolve a lost finish reply through real sockets.
 
@@ -98,10 +64,9 @@ def exercise_event_stop(
     mode :
         Explicit cancellation or expiration of the worker's execution deadline.
     timeout_seconds :
-        Execution budget for the timeout case; cancellation retains 120 seconds.
-    clock :
-        The supervisor's clock, in place, for the timeout case: once the worker is training,
-        it is moved past the budget so the deadline lapses then. Cancellation does not use it.
+        Execution budget for the timeout case, which lapses in real time; the manager's
+        exchange limit must then exceed the time to the first training event, because the
+        authority answers no heartbeat before it. Cancellation retains 120 seconds.
 
     Returns
     -------
@@ -110,6 +75,15 @@ def exercise_event_stop(
     """
     config = {**event_config, "epochs": 10000}
     authority.lose["finish"] = 1
+    training = threading.Event()
+
+    def slow_until_training(operation: str) -> None:
+        """Keep the supervisor waiting for its heartbeat until the worker trains."""
+        if operation == "heartbeat":
+            assert training.wait(2 * FIRST_EVENT_SECONDS)
+
+    if mode == "timeout":
+        authority.arriving = slow_until_training
     with request_on("/api/training/start"):
         submitted = manager.submit_process_task(
             kind="training",
@@ -121,7 +95,7 @@ def exercise_event_stop(
             training_config=config,
             timeout_seconds=timeout_seconds if mode == "timeout" else 120.0,
         )
-    deadline = time.monotonic() + 60
+    deadline = time.monotonic() + FIRST_EVENT_SECONDS
     with request_on("/api/studio/jobs", "GET"):
         while True:
             data, offset = manager.read_live_artifact_bytes(
@@ -148,9 +122,7 @@ def exercise_event_stop(
     )
     assert worker is not None
     assert not worker_group_stopped(str(worker[0]), str(worker[1]), int(worker[2]))
-    if mode == "timeout":
-        assert clock is not None, "the timeout case needs the supervisor's clock in place"
-        clock.advance(timeout_seconds)
+    training.set()
     with request_on("/api/training/stop"):
         if mode == "cancel":
             assert manager.cancel(submitted.job_id).status == "cancelling"
@@ -189,19 +161,25 @@ def exercise_event_stop(
     return finished
 
 
-@pytest.mark.parametrize("mode", ["cancel", "timeout"])
+@pytest.mark.parametrize(
+    ("mode", "manager"),
+    [
+        pytest.param("cancel", 10.0, id="cancel"),
+        pytest.param("timeout", 2 * FIRST_EVENT_SECONDS, id="timeout"),
+    ],
+    indirect=["manager"],
+)
 def test_actual_event_stop_retains_complete_snapshot_and_proves_group_reaped(
     manager: IsolatedJobManager,
     ledger: StudioJobLedger,
     authority: Authority,
     event_config: dict[str, object],
     mode: Literal["cancel", "timeout"],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Terminal stop, identical retry and lost reply retain one durable event job.
 
-    The timeout case lets the execution limit lapse once the worker is training, by moving the
-    supervisor's clock, so a slow start cannot expire the job before its first event.
+    In the timeout case the storage authority is slow until the worker is training, so a slow
+    start cannot expire the job before its first event.
 
     Parameters
     ----------
@@ -209,12 +187,8 @@ def test_actual_event_stop_retains_complete_snapshot_and_proves_group_reaped(
         The collaborators of :func:`exercise_event_stop`.
     mode :
         Explicit cancellation or expiration of the worker's execution deadline.
-    monkeypatch : pytest.MonkeyPatch
-        Puts the supervisor's clock in place for the case.
     """
-    clock = SupervisorClock()
-    monkeypatch.setattr(supervisor_module, "time", clock)
-    exercise_event_stop(manager, ledger, authority, event_config, mode, clock=clock)
+    exercise_event_stop(manager, ledger, authority, event_config, mode)
 
 
 def test_a_late_repeated_finish_is_awaited_before_the_finishes_are_counted(
@@ -222,46 +196,28 @@ def test_a_late_repeated_finish_is_awaited_before_the_finishes_are_counted(
     ledger: StudioJobLedger,
     authority: Authority,
     event_config: dict[str, object],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """The record is terminal once the first finish is applied, before its repeat arrives.
 
     The authority applies the first finish and drops its reply, so ``wait`` can return on the
     terminal record while the supervising generation is still sending the identical repeat.
-    Holding that repeat back for half a second makes the order certain: the stop is checked
-    only after the authority has seen both finishes.
+    An authority that is half a second slow in taking that repeat makes the order certain: the
+    stop is checked only after the authority has seen both finishes.
 
     Parameters
     ----------
     manager, ledger, authority, event_config :
         The collaborators of :func:`exercise_event_stop`.
-    monkeypatch : pytest.MonkeyPatch
-        Replaces the finish exchange with one that delays the second attempt.
     """
-    attempts: list[float] = []
+    stored: list[str] = []
 
-    def late_repeat(
-        channel: socket.socket,
-        request: StorageFinishRequest,
-        payloads: Sequence[bytes],
-        *,
-        expected_service_uid: int,
-        max_bytes: int,
-        deadline: float,
-    ) -> StorageFinishResponse:
-        attempts.append(time.monotonic())
-        if len(attempts) == 2:
-            time.sleep(0.5)
-            deadline += 0.5
-        return real_exchange(
-            channel,
-            request,
-            payloads,
-            expected_service_uid=expected_service_uid,
-            max_bytes=max_bytes,
-            deadline=deadline,
-        )
+    def slow_to_take_the_repeat(operation: str) -> None:
+        """Note the stored state when a finish arrives, and take the second one late."""
+        if operation == "finish":
+            stored.extend(record.status for record in ledger.list_records())
+            if len(stored) == 2:
+                time.sleep(0.5)
 
-    monkeypatch.setattr(exchanges, "exchange_finish", late_repeat)
+    authority.arriving = slow_to_take_the_repeat
     exercise_event_stop(manager, ledger, authority, event_config, "cancel")
-    assert len(attempts) == 2
+    assert stored == ["cancelling", "cancelled"]

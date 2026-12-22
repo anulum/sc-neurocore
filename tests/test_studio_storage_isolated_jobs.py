@@ -94,10 +94,16 @@ def _configuration(base: Path) -> StorageBoundaryConfiguration:
 
 
 @pytest.fixture
-def manager(base: Path, launcher: Launcher, authority: Authority) -> IsolatedJobManager:
-    """Bind the real authority and launcher to the public isolated jobs facade."""
+def manager(
+    base: Path, launcher: Launcher, authority: Authority, request: pytest.FixtureRequest
+) -> IsolatedJobManager:
+    """Bind the real authority and launcher to the public isolated jobs facade.
+
+    A case that is slow in answering on purpose gives its exchange limit, in seconds,
+    as the fixture's parameter.
+    """
     return IsolatedJobManager(
-        api_runtime(base, authority),
+        api_runtime(base, authority, transfer_timeout_seconds=getattr(request, "param", 10.0)),
         _configuration(base),
         allowed_kinds=frozenset({"analysis", "training"}),
         default_timeout_seconds=120.0,

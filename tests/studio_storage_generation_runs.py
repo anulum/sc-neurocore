@@ -108,6 +108,7 @@ def api_runtime(
     spool_root: Path | None = None,
     launcher_socket: Path | None = None,
     grant_timeout_seconds: float = 60.0,
+    transfer_timeout_seconds: float = 10.0,
     frame_max_bytes: int = FRAME,
 ) -> GenerationRuntime:
     """Build the API runtime that reaches the launcher and the storage authority."""
@@ -116,7 +117,7 @@ def api_runtime(
         spool_root=spool_root or base / "spool",
         storage_uid=os.getuid(),
         frame_max_bytes=frame_max_bytes,
-        transfer_timeout_seconds=10.0,
+        transfer_timeout_seconds=transfer_timeout_seconds,
         launcher_socket=launcher_socket or base / "sock" / "launcher.sock",
         launcher_uid=os.getuid(),
         worker_uid=os.getuid(),

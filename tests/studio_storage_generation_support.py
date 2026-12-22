@@ -90,6 +90,9 @@ class Authority:
         self.lose: dict[str, int] = {}
         #: One-shot corruption of a real acted-on response at the transport boundary.
         self.alter: dict[str, Callable[[bytes], bytes]] = {}
+        #: Runs with the name of each received operation before it is noted in ``seen``,
+        #: e.g. to be slow in taking it. The connection stays open meanwhile.
+        self.arriving: Callable[[str], None] | None = None
         #: Observe the final finish reply after forwarding it or before dropping it.
         self.observe_finish_reply: Callable[[StorageFinishResponse], None] | None = None
         self.seen: list[str] = []
@@ -129,6 +132,8 @@ class Authority:
                 )
                 operation = classify_storage_operation(frame)
                 name = operation if operation == "finish" else json.loads(frame)["operation"]
+                if self.arriving is not None:
+                    self.arriving(name)
                 losing = self._losing(name)
                 alter = self.alter.pop(name, None)
                 observe_finish = self.observe_finish_reply if operation == "finish" else None
@@ -228,7 +233,8 @@ class LauncherRelay:
 
     ``lose_reply`` drops the next replies of an operation after the launcher
     acted; ``lose_request`` drops requests before they reach it.
-    ``before_loss`` runs with the dropped reply before the connection closes.
+    ``before_request`` and ``before_reply`` run once, when the next request of an
+    operation goes to the launcher and when its reply goes back or is dropped.
     """
 
     def __init__(self, path: Path, target: Path) -> None:
@@ -236,7 +242,8 @@ class LauncherRelay:
         self.target = target
         self.lose_reply: dict[str, int] = {}
         self.lose_request: dict[str, int] = {}
-        self.before_loss: Callable[[LauncherResponse], None] | None = None
+        self.before_request: dict[str, Callable[[], None]] = {}
+        self.before_reply: dict[str, Callable[[LauncherResponse], None]] = {}
         self.seen: list[str] = []
         self.failures: list[BaseException] = []
         self._listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -271,14 +278,17 @@ class LauncherRelay:
         self.seen.append(request.operation)
         if self._take(self.lose_request, request.operation):
             return
+        if request.operation in self.before_request:
+            self.before_request.pop(request.operation)()
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as upstream:
             upstream.settimeout(_WIRE)
             upstream.connect(str(self.target))
             write_frame(upstream, raw, max_bytes=LAUNCHER_MESSAGE_MAX_BYTES, deadline=_deadline())
             reply = read_frame(upstream, max_bytes=LAUNCHER_MESSAGE_MAX_BYTES, deadline=_deadline())
+        if request.operation in self.before_reply:
+            act = self.before_reply.pop(request.operation)
+            act(decode_launcher_response(reply, request=request))
         if self._take(self.lose_reply, request.operation):
-            if self.before_loss is not None:
-                self.before_loss(decode_launcher_response(reply, request=request))
             return
         write_frame(client, reply, max_bytes=LAUNCHER_MESSAGE_MAX_BYTES, deadline=_deadline())
 

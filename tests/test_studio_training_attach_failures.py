@@ -16,7 +16,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
@@ -28,11 +28,11 @@ from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
     StudioJobContext,
     StudioJobManager,
-    StudioJobRejected,
     StudioRuntimeSettings,
     write_training_weight_checkpoint,
 )
 from sc_neurocore.studio.platform.training_weights import (
+    TRAINING_WEIGHT_ARTIFACT_PATH,
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
     TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH,
     training_architecture_fingerprint,
@@ -286,36 +286,35 @@ def test_live_attach_rejects_non_process_target_at_control_delivery(tmp_path: Pa
     assert response.json()["detail"] == "training_job_not_running"
 
 
-def test_live_attach_maps_control_delivery_race_to_conflict(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """A target stopping during delivery returns the stable conflict contract."""
-    weights = _weights_bytes()
+def test_live_attach_maps_control_delivery_race_to_conflict(tmp_path: Path) -> None:
+    """A target that stops while the request reads the weights gets nothing and is a conflict."""
     client = _build_client(tmp_path)
     manager = _manager(client)
     target_job_id = _process_target(manager)
-    source_job_id = _submit_source(manager, weights=weights, publish_artifacts=True)
+    source_job_id = _submit_source(manager, weights=_weights_bytes(), publish_artifacts=True)
+    running = [target_job_id]
+    ended: list[str] = []
 
-    def reject_control(
-        _job_id: str,
-        *,
-        command: Mapping[str, object],
-        seed_inputs: Mapping[str, bytes] | None = None,
-    ) -> None:
-        del command, seed_inputs
-        raise StudioJobRejected("Studio job stopped during control delivery.")
+    def stop_the_target(event: str, arguments: tuple[object, ...]) -> None:
+        """Stop the target once, when the request opens the source's weights."""
+        if (
+            running
+            and event == "open"
+            and str(arguments[0]).endswith(TRAINING_WEIGHT_ARTIFACT_PATH)
+        ):
+            target = running.pop()
+            manager.cancel(target)
+            ended.append(manager.wait(target, timeout_seconds=10.0).status)
 
-    monkeypatch.setattr(manager, "send_control_command", reject_control)
+    sys.addaudithook(stop_the_target)
     response = client.post(
         "/api/studio/training/weight-restore/attach/live",
         json={"target_job_id": target_job_id, "source_job_id": source_job_id},
     )
-    manager.cancel(target_job_id)
-    manager.wait(target_job_id, timeout_seconds=10.0)
+    delivered = [path.name for path in (tmp_path / "jobs" / target_job_id).rglob("*model_state*")]
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == "training_job_not_running"
+    assert (response.status_code, response.json()["detail"]) == (409, "training_job_not_running")
+    assert (ended, delivered) == (["cancelled"], [])
 
 
 def test_live_attach_rejects_another_architecture_started_here(tmp_path: Path) -> None:

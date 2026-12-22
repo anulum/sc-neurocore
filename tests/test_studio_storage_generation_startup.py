@@ -17,8 +17,13 @@ the three-identity proof belongs to the disposable container acceptance.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+import os
 from pathlib import Path
 import re
+import select
+import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -29,21 +34,11 @@ import pytest
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
 from sc_neurocore.studio.platform.jobs_process_state import process_exited
-from sc_neurocore.studio.platform.storage_generation_supervisor import (
-    GenerationSupervisor,
-    supervise_generation,
-)
+from sc_neurocore.studio.platform.storage_generation_supervisor import supervise_generation
 from sc_neurocore.studio.platform.storage_launcher_protocol import LauncherResponse
-from sc_neurocore.studio.platform.storage_worker_grant import (
-    WorkerExitedBeforeGrant,
-    WorkerGrantEndpoint,
-)
+from sc_neurocore.studio.platform.storage_worker_grant import GRANT_ENDPOINT_NAME
 from tests.studio_storage_generation_support import Authority, LauncherRelay
-from tests.studio_storage_launcher_support import (
-    Launcher,
-    shutdown,
-    start,
-)
+from tests.studio_storage_launcher_support import Launcher
 from tests.studio_storage_supervision_support import JOB, admit
 
 from tests.studio_storage_generation_runs import (
@@ -59,32 +54,76 @@ from tests.studio_storage_generation_runs import base as base
 from tests.studio_storage_generation_runs import launcher as launcher
 from tests.studio_storage_generation_runs import ledger as ledger
 
+#: How long a real process may take to reach the place a case waits for.
+REACHED_SECONDS = 60.0
+
+
+def _exited(pid: int) -> None:
+    """Wait until the process ``pid`` has ended."""
+    deadline = time.monotonic() + REACHED_SECONDS
+    while not process_exited(pid):
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+
+
+def _asked_for_the_grant() -> None:
+    """Wait until a connection waits at the grant endpoint, which this process listens on."""
+    deadline = time.monotonic() + REACHED_SECONDS
+    for name in os.listdir("/proc/self/fd"):
+        try:
+            if not os.readlink(f"/proc/self/fd/{name}").startswith("socket:"):
+                continue
+            held = socket.socket(fileno=os.dup(int(name)))
+        except OSError:  # closed by another thread since the folder was read
+            continue
+        with held:
+            listens = held.getsockopt(socket.SOL_SOCKET, socket.SO_ACCEPTCONN)
+            if listens and str(held.getsockname()).endswith(f"/{GRANT_ENDPOINT_NAME}"):
+                assert select.select([held], [], [], deadline - time.monotonic())[0]
+                return
+    raise AssertionError("this process holds no grant endpoint")
+
+
+@pytest.fixture
+def relay(base: Path, launcher: Launcher) -> Iterator[LauncherRelay]:
+    """Stand on the way between the supervisor and the real launcher for one test."""
+    between = LauncherRelay(base / "sock" / "relay.sock", launcher.socket_path)
+    try:
+        yield between
+    finally:
+        between.close()
+
+
+def _suspend_the_launched_worker(relay: LauncherRelay) -> list[int]:
+    """Suspend the next worker before the supervisor learns of it; its PID is then in the list."""
+    suspended: list[int] = []
+
+    def suspend(response: LauncherResponse) -> None:
+        """Suspend the process that the launcher names in its reply."""
+        assert response.pid is not None
+        os.kill(response.pid, signal.SIGSTOP)
+        suspended.append(response.pid)
+
+    relay.before_reply["launch"] = suspend
+    return suspended
+
 
 def test_a_worker_that_exited_before_its_grant_fails_the_unstarted_job(
-    base: Path, ledger: StudioJobLedger, authority: Authority
+    base: Path, relay: LauncherRelay, ledger: StudioJobLedger, authority: Authority
 ) -> None:
     """The launch reply is lost until the bootstrap has refused an unknown task."""
-    running = start(base)
-    relay = LauncherRelay(base / "sock" / "relay.sock", running.socket_path)
 
     def exited(response: LauncherResponse) -> None:
-        """Wait for the actual bootstrap to exit before dropping its reply."""
+        """Wait for the actual bootstrap to exit before its reply is dropped."""
         assert response.pid is not None
-        deadline = time.monotonic() + 60.0
-        while not process_exited(response.pid):
-            assert time.monotonic() < deadline
-            time.sleep(0.02)
+        _exited(response.pid)
 
-    try:
-        admit(ledger, supervisor=supervisor_identity())
-        relay.lose_reply["launch"] = 1
-        relay.before_loss = exited
-        runtime = api_runtime(base, authority, launcher_socket=relay.path)
-        job = analysis_job(SIMULATE, task="analysis.unknown")
-        sealed(supervise_generation(runtime, job, cancel=threading.Event()))
-    finally:
-        relay.close()
-        shutdown(running)
+    admit(ledger, supervisor=supervisor_identity())
+    relay.lose_reply["launch"] = 1
+    relay.before_reply["launch"] = exited
+    runtime = api_runtime(base, authority, launcher_socket=relay.path)
+    job = analysis_job(SIMULATE, task="analysis.unknown")
+    sealed(supervise_generation(runtime, job, cancel=threading.Event()))
     record = ledger.record(JOB)
     assert (record.status, record.error) == ("failed", "Studio process worker exited with 2.")
     assert record.public_error == "Studio process worker exited with 2."
@@ -123,78 +162,82 @@ def test_a_worker_that_exits_before_asking_for_its_grant_is_reported_as_such(
 
 
 def test_a_worker_that_asked_then_ended_is_reported_as_having_asked(
-    base: Path,
-    launcher: Launcher,
-    ledger: StudioJobLedger,
-    authority: Authority,
-    monkeypatch: pytest.MonkeyPatch,
+    base: Path, relay: LauncherRelay, ledger: StudioJobLedger, authority: Authority
 ) -> None:
     """A worker that connected for its grant and ended before it was given is told apart.
 
+    The worker is suspended until the supervisor, finding no connection, asks the launcher
+    about it. On the way of that question the worker goes on, connects and is killed, so its
+    connection waits at the endpoint when the launcher answers that it has stopped.
+
     Parameters
     ----------
     base : Path
         The test's namespace.
-    launcher : Launcher
-        The real launcher service.
+    relay : LauncherRelay
+        The way to the real launcher service.
     ledger : StudioJobLedger
         The real ledger.
     authority : Authority
         The real storage authority handlers.
-    monkeypatch : pytest.MonkeyPatch
-        Makes the grant end as the endpoint ends it for a connection left in the backlog.
     """
+    suspended = _suspend_the_launched_worker(relay)
 
-    def asked_then_ended(self: object, *args: object, **kwargs: object) -> str:
-        """End the grant as a worker that connected and then exited with 3 ends it."""
-        raise WorkerExitedBeforeGrant(3, requested=True)
+    def ask_and_end() -> None:
+        """Let the worker connect for its grant, then kill it."""
+        (worker,) = suspended
+        os.kill(worker, signal.SIGCONT)
+        _asked_for_the_grant()
+        os.kill(worker, signal.SIGKILL)
+        _exited(worker)
 
-    monkeypatch.setattr(WorkerGrantEndpoint, "grant", asked_then_ended)
+    relay.before_request["status"] = ask_and_end
     admit(ledger, supervisor=supervisor_identity())
-    runtime = api_runtime(base, authority)
+    runtime = api_runtime(
+        base,
+        authority,
+        launcher_socket=relay.path,
+        grant_timeout_seconds=2 * REACHED_SECONDS,
+        transfer_timeout_seconds=2 * REACHED_SECONDS,
+    )
     sealed(supervise_generation(runtime, analysis_job(SIMULATE), cancel=threading.Event()))
     record = ledger.record(JOB)
     expected = (
-        "Studio process worker exited with 3 after requesting its grant, before it was given."
+        "Studio process worker exited with -9 after requesting its grant, before it was given."
     )
     assert (record.status, record.error, record.public_error) == ("failed", expected, expected)
-    assert reservations(ledger) == []
+    assert (record.started_at_utc, workers(ledger), reservations(ledger)) == (None, 0, [])
 
 
-def test_a_worker_whose_exit_is_not_reported_is_waited_for_until_the_grant_deadline(
-    base: Path,
-    launcher: Launcher,
-    ledger: StudioJobLedger,
-    authority: Authority,
-    monkeypatch: pytest.MonkeyPatch,
+def test_a_worker_that_never_asks_is_waited_for_until_the_grant_deadline(
+    base: Path, relay: LauncherRelay, ledger: StudioJobLedger, authority: Authority
 ) -> None:
-    """Without the launcher's word that the worker is gone, the grant deadline still ends the wait.
+    """A worker that stays alive without connecting is stopped when the grant deadline ends.
 
     Parameters
     ----------
     base : Path
         The test's namespace.
-    launcher : Launcher
-        The real launcher service.
+    relay : LauncherRelay
+        The way to the real launcher service.
     ledger : StudioJobLedger
         The real ledger.
     authority : Authority
         The real storage authority handlers.
-    monkeypatch : pytest.MonkeyPatch
-        Makes the supervisor's question to the launcher answer that the worker still runs.
     """
-    monkeypatch.setattr(GenerationSupervisor, "_worker_exit_status", lambda self: None)
+    suspended = _suspend_the_launched_worker(relay)
     admit(ledger, supervisor=supervisor_identity())
-    runtime = api_runtime(base, authority, grant_timeout_seconds=3.0)
-    job = analysis_job(SIMULATE, task="analysis.unknown")
-    sealed(supervise_generation(runtime, job, cancel=threading.Event()))
+    runtime = api_runtime(base, authority, launcher_socket=relay.path, grant_timeout_seconds=3.0)
+    sealed(supervise_generation(runtime, analysis_job(SIMULATE), cancel=threading.Event()))
     record = ledger.record(JOB)
     assert record.status == "failed"
     assert record.error == (
         "Studio worker grant failed: launched worker did not request its grant in time"
     )
     assert record.public_error == "Studio worker grant failed."
-    assert reservations(ledger) == []
+    assert (record.started_at_utc, workers(ledger), reservations(ledger)) == (None, 0, [])
+    assert relay.seen.count("status") > 1
+    assert process_exited(suspended[0])
 
 
 @pytest.mark.parametrize(
@@ -291,11 +334,7 @@ def test_a_recording_job_without_its_requester_fails_before_any_launch(
 
 @pytest.mark.parametrize("fault", ["missing-spool", "long-endpoint", "endpoint-refused"])
 def test_staging_and_endpoint_failures_fail_before_any_launch(
-    base: Path,
-    ledger: StudioJobLedger,
-    authority: Authority,
-    fault: str,
-    monkeypatch: pytest.MonkeyPatch,
+    base: Path, ledger: StudioJobLedger, authority: Authority, fault: str
 ) -> None:
     """Nothing is launched when the spool or the grant endpoint cannot be prepared.
 
@@ -309,9 +348,7 @@ def test_staging_and_endpoint_failures_fail_before_any_launch(
         The real storage authority handlers.
     fault : str
         A missing spool, an endpoint path too long for a Unix socket, or an
-        endpoint that refuses to open for another reason (an entry already there).
-    monkeypatch : pytest.MonkeyPatch
-        Makes the endpoint refuse to open, for the last fault.
+        entry that already has the endpoint's name.
     """
     admit(ledger, supervisor=supervisor_identity())
     root = base / "absent"
@@ -320,12 +357,15 @@ def test_staging_and_endpoint_failures_fail_before_any_launch(
         root.mkdir(mode=0o750)
     if fault == "endpoint-refused":
         root = base / "spool"
+        staging = [root]
 
-        def refuse(self: object) -> None:
-            """Refuse as the endpoint does when an entry with its name is already there."""
-            raise FileExistsError("worker grant endpoint already exists")
+        def occupy(event: str, arguments: tuple[object, ...]) -> None:
+            """Put an entry with the endpoint's name beside the inputs while they are written."""
+            if staging and event == "open" and arguments[0] == "payload.json":
+                (inputs,) = staging.pop().glob("*/*/input")
+                (inputs.parent / GRANT_ENDPOINT_NAME).touch()
 
-        monkeypatch.setattr(WorkerGrantEndpoint, "open", refuse)
+        sys.addaudithook(occupy)
     runtime = api_runtime(base, authority, spool_root=root)
     sealed(supervise_generation(runtime, analysis_job(SIMULATE), cancel=threading.Event()))
     record = ledger.record(JOB)
