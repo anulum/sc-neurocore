@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5807
+expected_file_count = 5808
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23259,3 +23259,7 @@ rationale = "Describe the training of the shipped MNIST checkpoint."
 [[file]]
 path = "tests/test_examples_pretrained_checkpoint_contract.py"
 rationale = "Load the shipped checkpoint and refuse files with other content."
+
+[[file]]
+path = "tests/test_studio_training_runs_beside_restore.py"
+rationale = "Tell training runs from the job that restores their weights."

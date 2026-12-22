@@ -57,7 +57,10 @@ The stored JSON is canonical and capped at 4096 bytes; a malformed stored
 snapshot makes reads fail closed. Earlier jobs retain a null snapshot rather
 than a guessed configuration. `GET /api/training/jobs` reads the ledger when
 Studio has a configured manager, so a restarted API can list retained jobs in
-creation order. The historical local-thread facade still reads its in-memory
+creation order. The job that restores and verifies the weights of a run also has
+the kind `training`; it is no run, so the training routes neither list it nor
+answer for it, and `GET /api/studio/jobs/{job_id}` shows it to an administrator.
+The historical local-thread facade still reads its in-memory
 registry when called without a manager. This schema addition does not
 authorize a separate-UID worker or cross-user access.
 The complete job-record snapshot also carries the nullable field; the storage

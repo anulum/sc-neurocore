@@ -31,6 +31,7 @@ from sc_neurocore.studio.platform.training_checkpoint import (
     import_training_checkpoint_payload,
 )
 from sc_neurocore.studio.platform.training_evidence import build_training_evidence_summary
+from sc_neurocore.studio.platform.training_weights import is_training_run
 from sc_neurocore.studio.training_contract import resolve_training_config
 
 _jobs: dict[str, TrainingJob] = {}
@@ -63,7 +64,7 @@ def _training_job_accessible(
         except KeyError:
             record = None
         if record is not None:
-            return record.kind == "training" and _owner_allowed(
+            return is_training_run(record) and _owner_allowed(
                 record.owner, actor=actor, is_admin=is_admin
             )
     job = _get_registered_job(job_id)
@@ -145,7 +146,8 @@ def _stop_training(
     error: it would say the request had taken effect on a run nothing can
     still affect. The status the job actually reached is returned instead.
     With a manager, a persisted training record remains stoppable after the
-    process-local proxy is lost; a different job kind is not a training run.
+    process-local proxy is lost; another job, also the one that restores the
+    weights of a run, is not a training run.
 
     Parameters
     ----------
@@ -168,7 +170,7 @@ def _stop_training(
             if job is None or not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
                 return {"error": f"Job {job_id} not found"}
         else:
-            if record.kind != "training" or not _owner_allowed(
+            if not is_training_run(record) or not _owner_allowed(
                 record.owner, actor=actor, is_admin=is_admin
             ):
                 return {"error": f"Job {job_id} not found"}
@@ -222,7 +224,7 @@ def _get_training_status(
             except KeyError:
                 pass
             else:
-                if record.kind != "training" or not _owner_allowed(
+                if not is_training_run(record) or not _owner_allowed(
                     record.owner, actor=actor, is_admin=is_admin
                 ):
                     return {"error": f"Job {job_id} not found"}
@@ -240,7 +242,7 @@ def _get_training_status(
             if not _owner_allowed(job.owner, actor=actor, is_admin=is_admin):
                 return {"error": f"Job {job_id} not found"}
             return job._public_status()
-        if record.kind != "training" or not _owner_allowed(
+        if not is_training_run(record) or not _owner_allowed(
             record.owner, actor=actor, is_admin=is_admin
         ):
             return {"error": f"Job {job_id} not found"}
@@ -273,7 +275,7 @@ def _list_jobs(
                 "config": r.training_config,
             }
             for r in records
-            if r.kind == "training" and _owner_allowed(r.owner, actor=actor, is_admin=is_admin)
+            if is_training_run(r) and _owner_allowed(r.owner, actor=actor, is_admin=is_admin)
         ]
     with _jobs_lock:
         return [
@@ -299,7 +301,7 @@ def _export_training_checkpoint(
         except KeyError:
             pass
         else:
-            if record.kind != "training" or not _owner_allowed(
+            if not is_training_run(record) or not _owner_allowed(
                 record.owner, actor=actor, is_admin=is_admin
             ):
                 return {"error": f"Job {job_id} not found"}

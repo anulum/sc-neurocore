@@ -25,6 +25,7 @@ from sc_neurocore.studio._training_events import (
 from sc_neurocore.studio.platform.jobs_failures import public_job_error
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
+from sc_neurocore.studio.platform.training_weights import is_training_run
 
 
 def _frame(event: dict[str, object]) -> str:
@@ -81,7 +82,7 @@ def _stream_metrics(
                 except KeyError:
                     record = None
                 if record is not None and (
-                    record.kind != "training"
+                    not is_training_run(record)
                     or not _owner_allowed(record.owner, actor=actor, is_admin=is_admin)
                 ):
                     yield _frame({"event": "error", "data": {"message": "Job not found"}})

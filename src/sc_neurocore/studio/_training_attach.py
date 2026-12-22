@@ -26,6 +26,7 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_ARTIFACT_PATH,
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
     build_training_weight_restore_plan,
+    is_training_run,
     training_architecture_fingerprint,
 )
 from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
@@ -149,8 +150,8 @@ def _request_live_training_weight_attach(
         target_record = job_manager.record(target_job_id)
     except KeyError:
         return {"error": "training_job_not_found"}
-    # Another kind of job is no training run, as for its status, its stop and its checkpoint.
-    if target_record.kind != "training":
+    # Another job is no training run, as for its status, its stop and its checkpoint.
+    if not is_training_run(target_record):
         return {"error": "training_job_not_found"}
     if target_record.status != "running" or target_record.execution_model != "process":
         return {"error": "training_job_not_running"}

@@ -19,7 +19,11 @@ from dataclasses import dataclass
 from typing import cast
 
 from sc_neurocore.studio.platform.evidence_bundle import JsonValue
-from sc_neurocore.studio.platform.jobs import StudioJobArtifact, StudioJobContext
+from sc_neurocore.studio.platform.jobs import (
+    StudioJobArtifact,
+    StudioJobContext,
+    StudioJobRecord,
+)
 from sc_neurocore.studio.training_refusals import TrainingRefusal
 
 STUDIO_TRAINING_WEIGHT_CHECKPOINT_SCHEMA_VERSION = "studio.training.weight-checkpoint.v1"
@@ -38,6 +42,25 @@ TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH = "training/weight-restore
 TRAINING_WEIGHT_ARTIFACT_ROUTE_TEMPLATE = "/api/studio/jobs/{job_id}/artifacts/{artifact_path}"
 _SHA256_HEX_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 TrainingWeightStateLoader = Callable[[bytes], Mapping[str, object]]
+
+
+def is_training_run(record: StudioJobRecord) -> bool:
+    """Return whether a job trains a network.
+
+    The job that restores and verifies the weights of a run is recorded with the kind
+    ``training`` too, but it trains nothing and holds no configuration.
+
+    Parameters
+    ----------
+    record : StudioJobRecord
+        Record of the job.
+
+    Returns
+    -------
+    bool
+        True for a run, also for one that starts from attached weights.
+    """
+    return record.kind == "training" and record.owner != STUDIO_TRAINING_WEIGHT_RESTORE_OWNER
 
 
 @dataclass(frozen=True, slots=True)

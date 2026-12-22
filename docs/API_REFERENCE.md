@@ -64302,6 +64302,22 @@ schema_version:
 - **to_public_dict**()
   - Return path-free materialization metadata without tensor payloads.
 
+### Function `is_training_run(record)`
+Return whether a job trains a network.
+
+The job that restores and verifies the weights of a run is recorded with the kind
+``training`` too, but it trains nothing and holds no configuration.
+
+Parameters
+----------
+record : StudioJobRecord
+    Record of the job.
+
+Returns
+-------
+bool
+    True for a run, also for one that starts from attached weights.
+
 ### Function `write_training_weight_checkpoint(context, *, weights_payload, config, architecture, parameter_count, final_metrics)`
 Write binary training weights and path-free metadata artifacts.
 
