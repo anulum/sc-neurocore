@@ -195,7 +195,7 @@ Returns `(Vm, is_spiking)`.  The step pipeline:
 
 On successful spike, calls `spin_pool.apply_measurement(neuron_id, 1.0)` creating bidirectional quantum-classical feedback.
 
-### 4.3 NeuronProtocol Compatibility
+### 4.3 The methods a population calls
 
 | Method | sc-neurocore protocol |
 |--------|----------------------|
@@ -617,7 +617,7 @@ evidence, reproducible run packs, and separate public release criteria.
 
 ### 10.4 Population integration (P2)
 
-`HybridFisherPosnerLIF` implements `get_state()`, `reset_state()`, and `step()` matching `NeuronProtocol`, but is not yet registered in the `Population(model=...)` lazy registry.  This would enable `Population(model="HybridFisherPosnerLIF", n=100)` with automatic network integration.
+`HybridFisherPosnerLIF` implements `get_state()`, `reset_state()`, and `step()` as the neurons of a population do, but is not yet registered in the `Population(model=...)` lazy registry.  This would enable `Population(model="HybridFisherPosnerLIF", n=100)` with automatic network integration.
 
 ---
 

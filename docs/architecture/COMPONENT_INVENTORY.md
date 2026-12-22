@@ -175,7 +175,7 @@ that are planned but not yet implemented in this repository.
     - `VerilogGenerator`: Automated Verilog RTL generation.
     - `SpiceGenerator`: Analog SPICE netlist export.
 - **`profiling/`**
-    - `EnergyProfiler`: 45nm Energy (J) and CO2e estimation.
+    - `EnergyMetrics` and `track_energy`: energy (J) and CO2e estimated from operation counts at 45 nm.
 - **`security/`**
     - `WatermarkInjector`: Backdoor weight injection.
     - `ZKPVerifier`: SHA-256 commitment to a bitstream and the check of its full opening (not zero-knowledge).
@@ -192,7 +192,7 @@ that are planned but not yet implemented in this repository.
     - `PlanetarySensorGrid`: Global telemetry aggregation.
     - `SymbiosisProtocol`: Human-AI thought exchange protocol.
     - `InterstellarDTN`: Long-range delay-tolerant networking.
-    - `RealWorldInterfaces`: LSL and ROS2 mock bridges.
+    - `LSLBridge` and `ROS2Node`: neither is connected; the first returns random samples, the second sends nothing.
 - **`viz/`**
     - `WebVisualizer`: HTML5/Canvas network topology renderer.
     - `NeuroArtGenerator`: Generative AI for internal state expression.

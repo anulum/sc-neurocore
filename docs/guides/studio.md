@@ -337,7 +337,7 @@ library used by the recording.
 Use the same `spike_log_input` catalogue as for NWB, with a separate closure for
 each selected original. In the AEDAT 4.0 closure, add the raw SHA-256 of
 `aedat4.json` as `controls.aedat4`. This operator-selected JSON object has
-`source_limits` (the complete `Aedat4Limits` fields), `block_records`,
+`source_limits` (every limit of the AEDAT 4.0 conversion), `block_records`,
 `elapsed_ns`, `maximum_replay_bytes` and `maximum_audit_bytes`. Select the
 same limits that produced the approved conversion evidence. The recording
 ceiling must accommodate both the selected byte bounds and the complete ZIP.

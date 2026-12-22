@@ -213,7 +213,7 @@ Population(model: type | str, n: int,
 see `api/neurons.md`). The constructor instantiates `n` independent neuron
 objects with identical parameters and exposes:
 
-- `population.neurons` — `list[NeuronProtocol]` of length `n`
+- `population.neurons` — list of the `n` neuron objects
 - `population.voltages` — read-only `np.ndarray` view (kept in sync via
   `_sync_voltages`)
 - `population.step_all(currents, spike_gating=False)` — returns binary
