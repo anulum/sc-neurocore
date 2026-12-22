@@ -393,16 +393,19 @@ export interface StudioState {
   ) => Promise<void>;
   loadJobStatus: () => Promise<void>;
   loadIdentityServiceAccounts: () => Promise<void>;
-  createIdentityBrowserUser: (create: StudioIdentityBrowserUserCreate) => Promise<void>;
+  /** Create a user; it resolves to whether the service did and the person who asked is still signed in. */
+  createIdentityBrowserUser: (create: StudioIdentityBrowserUserCreate) => Promise<boolean>;
   updateIdentityServiceAccount: (
     principalId: string,
     update: { active: boolean; expires_at_utc: string | null; roles: string[] },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
+  /** Change a user; it resolves to whether the service did and the person who asked is still signed in. */
   updateIdentityBrowserUser: (
     username: string,
     update: { active: boolean; expires_at_utc: string | null; roles: string[] },
-  ) => Promise<void>;
-  rotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<void>;
+  ) => Promise<boolean>;
+  /** Give a user a new password; it resolves to whether the service did and the person who asked is still signed in. */
+  rotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<boolean>;
   loadOperatorStatus: () => Promise<void>;
   selectTemplate: (name: string) => void;
   /** Choose a model; `keepCurrent` leaves the current as it is where the model has a default of its own. */

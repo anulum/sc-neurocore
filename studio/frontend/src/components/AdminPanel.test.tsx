@@ -400,7 +400,7 @@ describe("AdminPanel", () => {
         model={model}
         onCreateAuditArchive={async () => undefined}
         onCreateEvidenceBundle={async () => undefined}
-        onCreateIdentityBrowserUser={async () => undefined}
+        onCreateIdentityBrowserUser={async () => true}
         onDownloadEvidenceArtifact={async () => undefined}
         onLoadAuditExport={async () => undefined}
         onLoadAuditArchiveRetention={async () => undefined}
@@ -410,9 +410,9 @@ describe("AdminPanel", () => {
         onLoadOperatorStatus={async () => undefined}
         onPurgeAuditArchiveRetention={async () => undefined}
         onRestoreAuditArchive={async () => undefined}
-        onRotateIdentityBrowserUserPassword={async () => undefined}
-        onUpdateIdentityBrowserUser={async () => undefined}
-        onUpdateIdentityServiceAccount={async () => undefined}
+        onRotateIdentityBrowserUserPassword={async () => true}
+        onUpdateIdentityBrowserUser={async () => true}
+        onUpdateIdentityServiceAccount={async () => true}
         onValidateAuditArchive={async () => undefined}
       />,
     );

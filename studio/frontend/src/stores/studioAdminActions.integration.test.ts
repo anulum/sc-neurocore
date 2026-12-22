@@ -282,6 +282,34 @@ describe("jobs, identities and the operator", () => {
     expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "ada" });
   }, 90_000);
 
+  it("tells whether an account was changed: made, refused, made but no longer to be read, or too late for who asked", async () => {
+    const own = { active: true, expires_at_utc: null, roles: ["studio.admin"] };
+    const next = randomUUID();
+    await get().createIdentityBrowserUser({ ...own, password: next, principal_id: "eve", username: "eve" });
+    expect(await get().updateIdentityBrowserUser("eve", { ...own, roles: [] })).toBe(false);
+    expect(get()).toMatchObject({ auditError: expect.stringMatching(/\S/) as string, auditLoading: false });
+    expect(await get().rotateIdentityBrowserUserPassword("eve", "short")).toBe(false);
+    expect(await get().createIdentityBrowserUser({ ...own, password: next, principal_id: "eve", username: "eve" })).toBe(false);
+    expect(await get().updateIdentityServiceAccount("nobody", own)).toBe(false);
+    expect(await get().updateIdentityBrowserUser("eve", own)).toBe(true);
+    expect(get().auditError).toBeNull();
+
+    // A person's own new password ends their sessions, so the page may not read the accounts any more.
+    await get().loginBrowserUser("eve", next);
+    expect(await get().rotateIdentityBrowserUserPassword("eve", randomUUID())).toBe(true);
+    expect(get().auditError).toMatch(/^The change was made, but the accounts could not be read again: \S/);
+    expect(get().auditLoading).toBe(false);
+
+    await get().loginBrowserUser("alice", password);
+    let release: () => void = () => undefined;
+    held = { path: "/api/studio/identity/browser-users/eve", until: new Promise((resolve) => { release = resolve; }) };
+    const late = get().updateIdentityBrowserUser("eve", { ...own, active: false });
+    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    await get().logoutBrowserUser();
+    release();
+    expect(await late).toBe(false);
+  }, 90_000);
+
   it("drops an answer that arrives after the operator has signed out", async () => {
     let release: () => void = () => undefined;
     held = { path: "/api/studio/audit/export", until: new Promise((resolve) => { release = resolve; }) };

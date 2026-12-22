@@ -32,7 +32,7 @@ export interface AdminPanelViewProps {
       roles: string[];
       username: string;
     },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onCreateAuditArchive: (limit: number) => Promise<void>;
   onCreateEvidenceBundle: (request: StudioEvidenceBundleRequest) => Promise<void>;
   onDownloadEvidenceArtifact: (relativePath: string) => Promise<void>;
@@ -47,15 +47,15 @@ export interface AdminPanelViewProps {
     archive: Record<string, unknown>,
     manifest: Record<string, unknown> | null,
   ) => Promise<void>;
-  onRotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<void>;
+  onRotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<boolean>;
   onUpdateIdentityServiceAccount: (
     principalId: string,
     update: { active: boolean; expires_at_utc: string | null; roles: string[] },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onUpdateIdentityBrowserUser: (
     username: string,
     update: { active: boolean; expires_at_utc: string | null; roles: string[] },
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onValidateAuditArchive: (
     archive: Record<string, unknown>,
     manifest: Record<string, unknown> | null,
@@ -110,6 +110,8 @@ export default function AdminPanelView({
   /**
    * Create a browser user, then clear the form for the next one.
    *
+   * A form the service refused stays as it was typed, so that it can be corrected.
+   *
    * @param event - The submission.
    */
   function submitBrowserUserCreate(event: SyntheticEvent<HTMLFormElement>) {
@@ -117,7 +119,7 @@ export default function AdminPanelView({
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     void (async () => {
-      await onCreateIdentityBrowserUser({
+      const created = await onCreateIdentityBrowserUser({
         active: form.get("active") === "on",
         expires_at_utc: null,
         password: formText(form.get("password")),
@@ -125,6 +127,7 @@ export default function AdminPanelView({
         roles: textList(form.get("roles")),
         username: formText(form.get("username")).trim(),
       });
+      if (!created) return;
       formElement.reset();
       const activeInput = formElement.elements.namedItem("active");
       if (activeInput instanceof HTMLInputElement) {
@@ -137,7 +140,9 @@ export default function AdminPanelView({
    * Change one browser user, rotating the password only if one was typed.
    *
    * The rotation is a second call rather than a field on the update, so a
-   * credential is never changed as a side effect of editing roles.
+   * credential is never changed as a side effect of editing roles. It follows
+   * only an update the service made: a refused one stays on the page with its
+   * reason, and the typed secret stays in its field.
    *
    * @param event - The submission.
    * @param user - The user being changed.
@@ -148,13 +153,12 @@ export default function AdminPanelView({
     const form = new FormData(formElement);
     const nextSecret = formText(form.get("newSecret"));
     void (async () => {
-      await onUpdateIdentityBrowserUser(user.username, identityUpdateFromForm(form, user.expiresAt));
-      if (nextSecret.length > 0) {
-        await onRotateIdentityBrowserUserPassword(user.username, nextSecret);
-        const secretInput = formElement.elements.namedItem("newSecret");
-        if (secretInput instanceof HTMLInputElement) {
-          secretInput.value = "";
-        }
+      const updated = await onUpdateIdentityBrowserUser(user.username, identityUpdateFromForm(form, user.expiresAt));
+      if (!updated || nextSecret.length === 0) return;
+      const rotated = await onRotateIdentityBrowserUserPassword(user.username, nextSecret);
+      const secretInput = formElement.elements.namedItem("newSecret");
+      if (rotated && secretInput instanceof HTMLInputElement) {
+        secretInput.value = "";
       }
     })();
   }

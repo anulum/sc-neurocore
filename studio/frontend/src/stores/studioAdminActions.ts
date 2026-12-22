@@ -69,18 +69,53 @@ export function createStudioAdminActions(
   /**
    * Accept a pending administrative response only in the browser session that started it.
    *
-   * @param work - The action with a session-bound writer.
+   * @param work - The action with a session-bound writer, which tells whether that session is still there.
    * @returns The original action signature, bound to the current session when called.
    */
-  function sessionAction<Args extends unknown[]>(
-    work: (set: typeof commit, ...args: Args) => Promise<void>,
-  ): (...args: Args) => Promise<void> {
+  function sessionAction<Args extends unknown[], Result>(
+    work: (set: (patch: Partial<StudioState>) => boolean, ...args: Args) => Promise<Result>,
+  ): (...args: Args) => Promise<Result> {
     return (...args) => {
       const owner = get().authSession;
       return work((patch) => {
-        if (get().authSession === owner) commit(patch);
+        if (get().authSession !== owner) return false;
+        commit(patch);
+        return true;
       }, ...args);
     };
+  }
+
+  /**
+   * Bind one change of an identity: ask for it, then read the accounts, the users and the audit export again.
+   *
+   * @param change - Asks the service for the change.
+   * @param failed - What to say when a refusal has no text of its own.
+   * @returns The action. It resolves to whether the page may go on from the change: the service made it, and
+   *   the person who asked is still signed in.
+   */
+  function identityChange<Args extends unknown[]>(
+    change: (...args: Args) => Promise<unknown>, failed: string,
+  ): (...args: Args) => Promise<boolean> {
+    return sessionAction(async (set, ...args: Args) => {
+      set(adminBusyState());
+      try {
+        await change(...args);
+      } catch (error: unknown) {
+        set(adminFailureState(error, failed));
+        return false;
+      }
+      try {
+        const [accountsResponse, usersResponse, auditExport] = await Promise.all([
+          fetchStudioIdentityServiceAccounts(),
+          fetchStudioIdentityBrowserUsers(),
+          fetchStudioAuditExport(100),
+        ]);
+        return set(identityAccountsMutatedState(accountsResponse, usersResponse, auditExport));
+      } catch (error: unknown) {
+        const { auditError } = adminFailureState(error, "Identity account check failed");
+        return set(adminFailureState(new Error(`The change was made, but the accounts could not be read again: ${auditError}`), failed));
+      }
+    });
   }
 
   return {
@@ -200,62 +235,13 @@ export function createStudioAdminActions(
       set(adminFailureState(error, "Identity account check failed"));
     }
   }),
-  createIdentityBrowserUser: sessionAction(async (set, create) => {
-    set(adminBusyState());
-    try {
-      await createStudioIdentityBrowserUser(create);
-      const [accountsResponse, usersResponse, auditExport] = await Promise.all([
-        fetchStudioIdentityServiceAccounts(),
-        fetchStudioIdentityBrowserUsers(),
-        fetchStudioAuditExport(100),
-      ]);
-      set(identityAccountsMutatedState(accountsResponse, usersResponse, auditExport));
-    } catch (error: unknown) {
-      set(adminFailureState(error, "Browser user creation failed"));
-    }
-  }),
-  updateIdentityServiceAccount: sessionAction(async (set, principalId, update) => {
-    set(adminBusyState());
-    try {
-      await updateStudioIdentityServiceAccount(principalId, update);
-      const [accountsResponse, usersResponse, auditExport] = await Promise.all([
-        fetchStudioIdentityServiceAccounts(),
-        fetchStudioIdentityBrowserUsers(),
-        fetchStudioAuditExport(100),
-      ]);
-      set(identityAccountsMutatedState(accountsResponse, usersResponse, auditExport));
-    } catch (error: unknown) {
-      set(adminFailureState(error, "Identity account update failed"));
-    }
-  }),
-  updateIdentityBrowserUser: sessionAction(async (set, username, update) => {
-    set(adminBusyState());
-    try {
-      await updateStudioIdentityBrowserUser(username, update);
-      const [accountsResponse, usersResponse, auditExport] = await Promise.all([
-        fetchStudioIdentityServiceAccounts(),
-        fetchStudioIdentityBrowserUsers(),
-        fetchStudioAuditExport(100),
-      ]);
-      set(identityAccountsMutatedState(accountsResponse, usersResponse, auditExport));
-    } catch (error: unknown) {
-      set(adminFailureState(error, "Browser user update failed"));
-    }
-  }),
-  rotateIdentityBrowserUserPassword: sessionAction(async (set, username, password) => {
-    set(adminBusyState());
-    try {
-      await rotateStudioIdentityBrowserUserPassword(username, { password });
-      const [accountsResponse, usersResponse, auditExport] = await Promise.all([
-        fetchStudioIdentityServiceAccounts(),
-        fetchStudioIdentityBrowserUsers(),
-        fetchStudioAuditExport(100),
-      ]);
-      set(identityAccountsMutatedState(accountsResponse, usersResponse, auditExport));
-    } catch (error: unknown) {
-      set(adminFailureState(error, "Browser user secret rotation failed"));
-    }
-  }),
+  createIdentityBrowserUser: identityChange(createStudioIdentityBrowserUser, "Browser user creation failed"),
+  updateIdentityServiceAccount: identityChange(updateStudioIdentityServiceAccount, "Identity account update failed"),
+  updateIdentityBrowserUser: identityChange(updateStudioIdentityBrowserUser, "Browser user update failed"),
+  rotateIdentityBrowserUserPassword: identityChange(
+    (username: string, password: string) => rotateStudioIdentityBrowserUserPassword(username, { password }),
+    "Browser user secret rotation failed",
+  ),
   loadOperatorStatus: sessionAction(async (set) => {
     set(adminBusyState());
     try {

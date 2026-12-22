@@ -16,7 +16,7 @@ import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { setStudioAuthToken } from "../api/client";
+import { loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import AdminPanel from "./AdminPanel";
@@ -30,6 +30,8 @@ const password = randomUUID();
 let server: CandidateTestServer;
 /** Every request as it leaves: its method and path, and the body it sends. */
 const requests: { call: string; body: unknown }[] = [];
+/** Holds the service's answer to the first request for a path, once set, until released. */
+let held: { path: string; until: Promise<void> } | null = null;
 let root: Root;
 let host: HTMLDivElement;
 
@@ -62,6 +64,13 @@ beforeAll(async () => {
       const text = request.method === "GET" ? "" : await request.clone().text();
       requests.push({ call: `${request.method} ${new URL(request.url).pathname}`, body: text === "" ? null : JSON.parse(text) as unknown });
     },
+    // Only the delivery of a real answer waits; nothing in it is read or changed.
+    afterAsyncResponse: async ({ request }) => {
+      if (held?.path !== new URL(request.url).pathname) return;
+      const { until } = held;
+      held = null;
+      await until;
+    },
   };
 }, 90_000);
 
@@ -79,6 +88,7 @@ beforeEach(async () => {
 }, 60_000);
 
 afterEach(() => {
+  held = null;
   root.unmount();
   document.body.replaceChildren();
   sessionStorage.clear();
@@ -142,8 +152,29 @@ const warnings = () => [...host.querySelectorAll(".admin-warning")].map((warning
 const settled = () => shows(() => !button("Refresh audit status").disabled && !get().auditLoading);
 /** The requests that change something. */
 const changes = () => requests.filter((request) => !request.call.startsWith("GET "));
+const USERS = "/api/studio/identity/browser-users";
 /** The day on which the two temporary accounts end. */
 const LAST_DAY = "2099-06-30T00:00:00Z";
+
+/**
+ * Hold the service's next answer to a path.
+ *
+ * @param path - The path.
+ * @returns Lets the answer through.
+ */
+function holdAnswer(path: string): () => void {
+  let release: () => void = () => undefined;
+  held = { path, until: new Promise((resolve) => { release = resolve; }) };
+  return release;
+}
+
+/** Show the accounts, and forget the requests that took. */
+async function showAccounts(): Promise<void> {
+  button("Refresh identity accounts").click();
+  await shows(() => host.querySelector('[aria-label="bob browser roles"]') !== null);
+  await settled();
+  requests.length = 0;
+}
 
 /**
  * An account as the service has it on disk.
@@ -160,22 +191,142 @@ async function stored(principal: string): Promise<IdentityOnDisk> {
 
 describe("an account that ends on a day", () => {
   it.each([
-    ["a machine's account", "svc-1", "svc-1 roles", "Save svc-1 identity"],
-    ["a user", "visitor", "visitor browser roles", "Save visitor browser user"],
-  ])("still ends on it after its roles were changed: %s", async (_kind, principal, roles, save) => {
-    button("Refresh identity accounts").click();
-    await shows(() => host.querySelector(`[aria-label="${roles}"]`) !== null);
-    await settled();
+    ["a machine's account", "svc-1", "svc-1 roles", "svc-1 active", "Save svc-1 identity"],
+    ["a user", "visitor", "visitor browser roles", "visitor browser active", "Save visitor browser user"],
+  ])("still ends on it after its roles and its activity were changed: %s", async (_kind, principal, roles, active, save) => {
+    await showAccounts();
     expect(await stored(principal)).toMatchObject({ roles: ["studio.viewer"], expires_at_utc: LAST_DAY });
-    type(roles, "studio.viewer, studio.operator");
+    type(roles, " studio.operator ,, studio.viewer, ");
+    field(active).click();
     button(save).click();
     await shows(() => changes().length === 1 && !get().auditLoading);
     expect(warnings()).toEqual([]);
-    expect(await stored(principal)).toMatchObject({ roles: ["studio.operator", "studio.viewer"], expires_at_utc: LAST_DAY });
+    expect(await stored(principal)).toMatchObject({ roles: ["studio.operator", "studio.viewer"], active: false, expires_at_utc: LAST_DAY });
     // The page shows the day, and an account without one as one that never ends.
     const ends = Object.fromEntries([...host.querySelectorAll("form.admin-identity-row")].map((row): [string, string] => [
       row.querySelector("strong")?.textContent ?? "", row.querySelector("small")?.textContent ?? "",
     ]));
     expect(ends).toMatchObject({ "svc-1": LAST_DAY, "svc-2": "never", visitor: `visitor - ${LAST_DAY}`, bob: "bob - never" });
+  }, 90_000);
+});
+
+it("tells an administrator who changed their own account that it was changed, though it can no longer be shown", async () => {
+  await showAccounts();
+  // A change of roles or activity ends the sessions of that person, so what the page reads next is refused.
+  button("Save alice browser user").click();
+  await shows(() => warnings().length > 0);
+  await settled();
+  expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/alice`]);
+  expect(warnings()[0]).toMatch(/^The change was made, but the accounts could not be read again: \S/);
+}, 90_000);
+
+describe("a new user", () => {
+  it("is created as the form reads, which is then empty for the next one", async () => {
+    const secret = randomUUID();
+    type("New browser username", " ada ");
+    type("New browser principal", " human-ada ");
+    type("New browser roles", "studio.viewer, studio.operator");
+    type("New browser secret", secret);
+    field("New browser active").click();
+    const release = holdAnswer(USERS);
+    button("Create browser user").click();
+    await shows(() => held === null);
+    // Until the service has answered, what was typed stays, and nobody can send it twice.
+    expect(field("New browser username").value).toBe(" ada ");
+    expect(button("Create browser user").disabled).toBe(true);
+    release();
+    await shows(() => field("New browser username").value === "");
+    await settled();
+    expect(warnings()).toEqual([]);
+    expect(await stored("human-ada")).toMatchObject({ username: "ada", roles: ["studio.operator", "studio.viewer"], active: false, expires_at_utc: null });
+    expect(["New browser principal", "New browser roles", "New browser secret"].map((name) => field(name).value)).toEqual(["", "studio.viewer", ""]);
+    expect(field("New browser active")).toHaveProperty("checked", true);
+    expect(host.querySelector('[aria-label="ada browser active"]')).toHaveProperty("checked", false);
+  }, 90_000);
+
+  it("the service refuses is told with the reason, and the form stays as it was typed", async () => {
+    type("New browser username", "bob");
+    type("New browser principal", "bob-again");
+    type("New browser roles", "studio.viewer, studio.operator");
+    type("New browser secret", password);
+    field("New browser active").click();
+    button("Create browser user").click();
+    await shows(() => warnings().length > 0);
+    await settled();
+    expect(changes().map((request) => request.call)).toEqual([`POST ${USERS}`]);
+    expect(["New browser username", "New browser principal", "New browser roles", "New browser secret"].map((name) => field(name).value))
+      .toEqual(["bob", "bob-again", "studio.viewer, studio.operator", password]);
+    expect(field("New browser active")).toHaveProperty("checked", false);
+  }, 90_000);
+});
+
+describe("a user's new secret", () => {
+  /** Whether bob can sign in with a password. */
+  const opens = async (secret: string) => loginStudioBrowserUser("bob", secret).then(() => true, () => false);
+
+  it("is not sent when none was typed, and goes out after the roles, whereupon its field is empty", async () => {
+    await showAccounts();
+    field("bob browser active").click();
+    button("Save bob browser user").click();
+    await shows(() => changes().length > 0);
+    await settled();
+    expect(changes()).toEqual([{ call: `PATCH ${USERS}/bob`, body: { active: false, expires_at_utc: null, roles: ["viewer"] } }]);
+
+    requests.length = 0;
+    const next = randomUUID();
+    field("bob browser active").click();
+    type("bob new secret", next);
+    const release = holdAnswer(`${USERS}/bob`);
+    button("Save bob browser user").click();
+    await shows(() => held === null);
+    expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/bob`]);
+    expect(field("bob new secret").value).toBe(next);
+    release();
+    await shows(() => field("bob new secret").value === "");
+    await settled();
+    expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/bob`, `POST ${USERS}/bob/password`]);
+    expect(warnings()).toEqual([]);
+    expect([await opens(password), await opens(next)]).toEqual([false, true]);
+    await get().rotateIdentityBrowserUserPassword("bob", password);
+  }, 90_000);
+
+  it("changes nothing when the roles are refused: the reason and the typed secret stay on the page", async () => {
+    await showAccounts();
+    const next = randomUUID();
+    type("bob browser roles", "");
+    type("bob new secret", next);
+    button("Save bob browser user").click();
+    await shows(() => warnings().length > 0);
+    await settled();
+    const told = warnings();
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    expect(changes().map((request) => request.call)).toEqual([`PATCH ${USERS}/bob`]);
+    expect(warnings()).toEqual(told);
+    expect(field("bob new secret").value).toBe(next);
+    expect([await opens(password), await opens(next)]).toEqual([true, false]);
+  }, 90_000);
+
+  it("that is refused itself stays in its field, with the reason on the page", async () => {
+    await showAccounts();
+    type("bob new secret", "too short");
+    button("Save bob browser user").click();
+    await shows(() => changes().length === 2 && warnings().length > 0);
+    await settled();
+    expect(warnings()[0]).toContain("at least 12 characters");
+    expect(field("bob new secret").value).toBe("too short");
+  }, 90_000);
+
+  it("is not sent once the person who typed it has signed out", async () => {
+    await showAccounts();
+    type("bob new secret", randomUUID());
+    const release = holdAnswer(`${USERS}/bob`);
+    button("Save bob browser user").click();
+    await shows(() => held === null);
+    await get().logoutBrowserUser();
+    requests.length = 0;
+    release();
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    expect(changes()).toEqual([]);
+    expect(await opens(password)).toBe(true);
   }, 90_000);
 });

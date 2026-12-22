@@ -41,7 +41,7 @@ type Actions = Omit<AdminPanelViewProps, "auditLoading" | "model">;
 const actions = {
   onCreateAuditArchive: vi.fn(async (_limit: number) => undefined),
   onCreateEvidenceBundle: vi.fn(async (_request: StudioEvidenceBundleRequest) => undefined),
-  onCreateIdentityBrowserUser: vi.fn(async (_create: Parameters<Actions["onCreateIdentityBrowserUser"]>[0]) => undefined),
+  onCreateIdentityBrowserUser: async () => true,
   onDownloadEvidenceArtifact: vi.fn(async (_relativePath: string) => undefined),
   onLoadAuditExport: vi.fn(async () => undefined),
   onLoadAuditArchiveRetention: vi.fn(async (_retainLatest: number) => undefined),
@@ -51,9 +51,9 @@ const actions = {
   onLoadOperatorStatus: vi.fn(async () => undefined),
   onPurgeAuditArchiveRetention: vi.fn(async (_retainLatest: number) => undefined),
   onRestoreAuditArchive: vi.fn(async (_archive: Record<string, unknown>, _manifest: Record<string, unknown> | null) => undefined),
-  onRotateIdentityBrowserUserPassword: vi.fn(async (_username: string, _password: string) => undefined),
-  onUpdateIdentityBrowserUser: vi.fn(async (_username: string, _update: Parameters<Actions["onUpdateIdentityBrowserUser"]>[1]) => undefined),
-  onUpdateIdentityServiceAccount: vi.fn(async (_principalId: string, _update: Parameters<Actions["onUpdateIdentityServiceAccount"]>[1]) => undefined),
+  onRotateIdentityBrowserUserPassword: async () => true,
+  onUpdateIdentityBrowserUser: async () => true,
+  onUpdateIdentityServiceAccount: async () => true,
   onValidateAuditArchive: vi.fn(async (_archive: Record<string, unknown>, _manifest: Record<string, unknown> | null) => undefined),
 } satisfies Actions;
 
@@ -62,8 +62,7 @@ let container: HTMLDivElement;
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  for (const action of Object.values(actions)) action.mockReset();
-  for (const action of Object.values(actions)) action.mockResolvedValue(undefined);
+  vi.resetAllMocks();
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -179,23 +178,6 @@ function warnings(): (string | null)[] {
   return [...container.querySelectorAll(".admin-warning")].map((item) => item.textContent);
 }
 
-/** A promise settled by hand. */
-interface Deferred {
-  promise: Promise<undefined>;
-  resolve: () => void;
-}
-
-/**
- * A promise the test settles when it chooses.
- *
- * @returns The promise and its settling hand.
- */
-function deferred(): Deferred {
-  let resolve: () => void = () => undefined;
-  const promise = new Promise<undefined>((done) => { resolve = () => { done(undefined); }; });
-  return { promise, resolve };
-}
-
 const BROWSER_USER = {
   active: false, activeLabel: "disabled" as const, expiresAt: "2030-01-01T00:00:00Z",
   principalId: "human-operator", rolesText: "studio.viewer", username: "operator",
@@ -225,79 +207,6 @@ describe("AdminPanelView", () => {
     expect(actions.onLoadAuditStatus).toHaveBeenCalledTimes(1);
     expect(actions.onLoadAuditExport).toHaveBeenCalledTimes(1);
     expect(actions.onLoadJobStatus).toHaveBeenCalledTimes(1);
-  });
-
-  it("saves a service account's roles and activity", async () => {
-    await render({
-      identityAccounts: [{ active: true, activeLabel: "active", expiresAt: null, principalId: "svc-admin", rolesText: "studio.admin, studio.viewer" }],
-    });
-    input("svc-admin roles").value = " studio.viewer ,, ";
-    input("svc-admin active").click();
-    await press(button("Save svc-admin identity"));
-    expect(actions.onUpdateIdentityServiceAccount).toHaveBeenCalledWith("svc-admin", {
-      active: false, expires_at_utc: null, roles: ["studio.viewer"],
-    });
-  });
-
-  it("creates a browser user, then clears the form for the next one with Active checked again", async () => {
-    await render();
-    input("New browser username").value = " ada ";
-    input("New browser principal").value = " human-ada ";
-    input("New browser roles").value = "studio.viewer, studio.operator";
-    input("New browser secret").value = "s3cret";
-    input("New browser active").click();
-    await press(button("Create browser user"));
-    expect(actions.onCreateIdentityBrowserUser).toHaveBeenCalledWith({
-      active: false,
-      expires_at_utc: null,
-      password: "s3cret",
-      principal_id: "human-ada",
-      roles: ["studio.viewer", "studio.operator"],
-      username: "ada",
-    });
-    expect(input("New browser username").value).toBe("");
-    expect(input("New browser secret").value).toBe("");
-    expect(input("New browser roles").value).toBe("studio.viewer");
-    expect(input("New browser active").checked).toBe(true);
-  });
-
-  it("leaves the create form as typed until the server has answered", async () => {
-    const pending = deferred();
-    actions.onCreateIdentityBrowserUser.mockReturnValueOnce(pending.promise);
-    await render();
-    input("New browser username").value = "ada";
-    input("New browser principal").value = "human-ada";
-    input("New browser secret").value = "s3cret";
-    await press(button("Create browser user"));
-    expect(input("New browser username").value).toBe("ada");
-    await act(async () => { pending.resolve(); await new Promise((done) => { setTimeout(done, 0); }); });
-    expect(input("New browser username").value).toBe("");
-  });
-
-  it("updates a browser user without touching its credential when no new secret is typed", async () => {
-    await render({ identityBrowserUsers: [BROWSER_USER] });
-    expect(container.textContent).toContain("human-operator - 2030-01-01T00:00:00Z");
-    input("operator browser roles").value = "studio.viewer, studio.admin";
-    input("operator browser active").click();
-    await press(button("Save operator browser user"));
-    expect(actions.onUpdateIdentityBrowserUser).toHaveBeenCalledWith("operator", {
-      active: true, expires_at_utc: "2030-01-01T00:00:00Z", roles: ["studio.viewer", "studio.admin"],
-    });
-    expect(actions.onRotateIdentityBrowserUserPassword).not.toHaveBeenCalled();
-  });
-
-  it("rotates a typed secret only after the update has landed, then empties the field", async () => {
-    const update = deferred();
-    actions.onUpdateIdentityBrowserUser.mockReturnValueOnce(update.promise);
-    await render({ identityBrowserUsers: [BROWSER_USER] });
-    input("operator new secret").value = "n3w-secret";
-    await press(button("Save operator browser user"));
-    expect(actions.onUpdateIdentityBrowserUser).toHaveBeenCalledTimes(1);
-    expect(actions.onRotateIdentityBrowserUserPassword).not.toHaveBeenCalled();
-    expect(input("operator new secret").value).toBe("n3w-secret");
-    await act(async () => { update.resolve(); await new Promise((done) => { setTimeout(done, 0); }); });
-    expect(actions.onRotateIdentityBrowserUserPassword).toHaveBeenCalledWith("operator", "n3w-secret");
-    expect(input("operator new secret").value).toBe("");
   });
 
   it("locks the identity and audit controls while such a request is on its way", async () => {
