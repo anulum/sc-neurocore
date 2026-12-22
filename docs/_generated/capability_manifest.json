@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5812
+    "test_files": 5808
   },
   "documentation": {
     "public_pages": [
@@ -3702,7 +3702,6 @@
       "tests/privacy_governance_support.py",
       "tests/public_api_support.py",
       "tests/qat_lsq_support.py",
-      "tests/qat_observers_support.py",
       "tests/qat_pact_support.py",
       "tests/qat_torch_support.py",
       "tests/qc_e2e_support.py",
@@ -7289,10 +7288,7 @@
       "tests/test_qat_lsq_lsq_per_channel.py",
       "tests/test_qat_lsq_lsq_quantizer_forward.py",
       "tests/test_qat_lsq_sum_to.py",
-      "tests/test_qat_observers_fake_quantize.py",
-      "tests/test_qat_observers_min_max_observer.py",
-      "tests/test_qat_observers_per_channel_min_max_observer.py",
-      "tests/test_qat_observers_quant_bounds.py",
+      "tests/test_qat_observers.py",
       "tests/test_qat_pact_pact_activation.py",
       "tests/test_qat_pact_pact_clip.py",
       "tests/test_qat_pact_round_ste.py",

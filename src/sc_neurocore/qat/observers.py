@@ -26,37 +26,34 @@ Both support a symmetric scheme (signed weights, ``zero_point == 0``) and an
 affine scheme (arbitrary ``[min, max]`` mapped onto the integer grid). The
 observed range is a running min/max across every :meth:`observe` call, so a
 calibration loop can stream batches through the observer before the scales are
-read once via :meth:`calculate_qparams`.
+read once via :meth:`calculate_qparams`. The range is part of the ``state_dict``, so a
+finished calibration can be stored and loaded into a new observer.
 """
 
 from __future__ import annotations
 
+import math
+from typing import Any
+
 import torch
 import torch.nn as nn
 
+from ._integer_grid import integer_bounds
 
-def _quant_bounds(n_bits: int, *, unsigned: bool) -> tuple[int, int]:
-    """Return the ``(qmin, qmax)`` integer grid bounds for a bit width.
 
-    Parameters
-    ----------
-    n_bits : int
-        Quantiser bit width (``>= 2``).
-    unsigned : bool
-        When ``True`` the grid is ``[0, 2**n_bits - 1]`` (e.g. post-ReLU
-        activations); when ``False`` it is the signed range
-        ``[-2**(n_bits-1), 2**(n_bits-1) - 1]`` (e.g. weights).
+def _checked(x: torch.Tensor) -> torch.Tensor:
+    """Return a calibration tensor without its graph, or refuse it if it has no range."""
+    x = x.detach()
+    if x.numel() == 0 or not bool(torch.isfinite(x).all()):
+        raise ValueError("an observed tensor must hold finite values and must not be empty")
+    return x
 
-    Returns
-    -------
-    tuple of (int, int)
-        The inclusive lower and upper integer codes.
-    """
-    if n_bits < 2:
-        raise ValueError(f"n_bits must be >= 2, got {n_bits}")
-    if unsigned:
-        return 0, (1 << n_bits) - 1
-    return -(1 << (n_bits - 1)), (1 << (n_bits - 1)) - 1
+
+def _checked_floor(eps: float) -> float:
+    """Return the smallest width of a range, which keeps a scale above zero."""
+    if not 0.0 < eps < math.inf:
+        raise ValueError(f"eps must be positive and finite, got {eps}")
+    return eps
 
 
 def _qparams_from_range(
@@ -68,48 +65,21 @@ def _qparams_from_range(
     unsigned: bool,
     eps: float,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Derive ``(scale, zero_point)`` from an observed value range.
-
-    Parameters
-    ----------
-    min_val, max_val : torch.Tensor
-        Observed minimum and maximum. Scalars for the per-tensor case or
-        1-D per-channel vectors; the returned tensors match their shape.
-    n_bits : int
-        Quantiser bit width.
-    symmetric : bool
-        When ``True`` the range is symmetrised about zero and the zero point
-        is pinned to the grid centre (``0`` for signed, the mid-code for
-        unsigned); when ``False`` an affine mapping of ``[min, max]`` is used.
-    unsigned : bool
-        Whether the integer grid is unsigned (see :func:`_quant_bounds`).
-    eps : float
-        Floor applied to the scale so a degenerate (zero-width) range cannot
-        produce a zero or non-finite scale.
-
-    Returns
-    -------
-    tuple of (torch.Tensor, torch.Tensor)
-        The per-element ``scale`` (float) and ``zero_point`` (float-valued but
-        integral) broadcastable against the quantised tensor.
-    """
-    qmin, qmax = _quant_bounds(n_bits, unsigned=unsigned)
-    # Always include zero in the observed range so it is exactly representable.
-    min_r = torch.minimum(min_val, torch.zeros_like(min_val))
-    max_r = torch.maximum(max_val, torch.zeros_like(max_val))
-
+    """Derive ``(scale, zero_point)`` from an observed range, each of its shape."""
+    qmin, qmax = integer_bounds(n_bits, unsigned=unsigned)
+    # Zero always belongs to the range, so that it is exactly representable.
+    low = min_val.clamp(max=0.0)
+    high = max_val.clamp(min=0.0)
     if symmetric:
-        abs_max = torch.maximum(min_r.abs(), max_r.abs()).clamp(min=eps)
-        if unsigned:
-            scale = abs_max / float(qmax)
-            zero_point = torch.zeros_like(scale)
-        else:
-            scale = abs_max / float(qmax)
-            zero_point = torch.zeros_like(scale)
-    else:
-        scale = ((max_r - min_r) / float(qmax - qmin)).clamp(min=eps)
-        zero_point = torch.round(float(qmin) - min_r / scale).clamp(qmin, qmax)
-    return scale, zero_point
+        if unsigned and bool((low < 0.0).any()):
+            raise ValueError(
+                "a symmetric unsigned grid starts at zero and cannot hold the negative values "
+                "that were observed; use symmetric=False or unsigned=False"
+            )
+        scale = torch.maximum(-low, high).clamp(min=eps) / qmax
+        return scale, torch.zeros_like(scale)
+    scale = (high - low).clamp(min=eps) / (qmax - qmin)
+    return scale, torch.round(qmin - low / scale).clamp(qmin, qmax)
 
 
 def fake_quantize(
@@ -135,7 +105,7 @@ def fake_quantize(
     scale, zero_point : torch.Tensor
         Quantiser parameters, broadcastable to ``x``.
     n_bits : int
-        Quantiser bit width.
+        Quantiser bit width from 2 to 24.
     unsigned : bool
         Whether the integer grid is unsigned.
 
@@ -143,8 +113,15 @@ def fake_quantize(
     -------
     torch.Tensor
         The de-quantised approximation of ``x`` on the integer grid.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24, or if a scale is not positive.
     """
-    qmin, qmax = _quant_bounds(n_bits, unsigned=unsigned)
+    qmin, qmax = integer_bounds(n_bits, unsigned=unsigned)
+    if not bool((scale > 0.0).all()):
+        raise ValueError("every scale must be positive")
     codes = torch.round(x / scale + zero_point).clamp(qmin, qmax)
     return (codes - zero_point) * scale
 
@@ -155,13 +132,25 @@ class MinMaxObserver(nn.Module):
     Parameters
     ----------
     n_bits : int
-        Quantiser bit width the derived scale targets.
+        Quantiser bit width the derived scale targets, from 2 to 24.
     symmetric : bool
         Use a symmetric (zero-centred) mapping — the default for weights.
     unsigned : bool
-        Target an unsigned integer grid (e.g. non-negative activations).
+        Target an unsigned integer grid (e.g. non-negative activations). Together with
+        ``symmetric`` the grid starts at zero, and a negative value in the range is
+        refused.
     eps : float
-        Scale floor guarding against a zero-width observed range.
+        Smallest width of a range; it keeps the scale of a tensor of zeros above zero.
+
+    Attributes
+    ----------
+    min_val, max_val : torch.Tensor
+        The range observed so far.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
     """
 
     min_val: torch.Tensor
@@ -175,11 +164,13 @@ class MinMaxObserver(nn.Module):
         unsigned: bool = False,
         eps: float = 1e-8,
     ) -> None:
+        """Check the grid and start with an empty range."""
         super().__init__()
+        integer_bounds(n_bits, unsigned=unsigned)
         self.n_bits = n_bits
         self.symmetric = symmetric
         self.unsigned = unsigned
-        self.eps = eps
+        self.eps = _checked_floor(eps)
         self.register_buffer("min_val", torch.tensor(float("inf")))
         self.register_buffer("max_val", torch.tensor(float("-inf")))
 
@@ -195,10 +186,15 @@ class MinMaxObserver(nn.Module):
         -------
         torch.Tensor
             ``x`` unchanged, so the observer can be dropped into a forward pass.
+
+        Raises
+        ------
+        ValueError
+            If ``x`` is empty or holds a value that is not finite.
         """
-        x = x.detach()
-        self.min_val = torch.minimum(self.min_val, x.min())
-        self.max_val = torch.maximum(self.max_val, x.max())
+        observed = _checked(x)
+        self.min_val = torch.minimum(self.min_val, observed.min())
+        self.max_val = torch.maximum(self.max_val, observed.max())
         return x
 
     def calculate_qparams(self) -> tuple[torch.Tensor, torch.Tensor]:
@@ -213,8 +209,10 @@ class MinMaxObserver(nn.Module):
         ------
         RuntimeError
             If no tensor has been observed yet.
+        ValueError
+            If a symmetric unsigned grid would have to hold negative values.
         """
-        if not torch.isfinite(self.min_val) or not torch.isfinite(self.max_val):
+        if bool(self.min_val > self.max_val):
             raise RuntimeError("MinMaxObserver.calculate_qparams called before any observation")
         return _qparams_from_range(
             self.min_val,
@@ -226,7 +224,23 @@ class MinMaxObserver(nn.Module):
         )
 
     def quantize(self, x: torch.Tensor) -> torch.Tensor:
-        """Fake-quantise ``x`` with the currently observed scale."""
+        """Fake-quantise ``x`` with the currently observed scale.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Tensor to fake-quantise.
+
+        Returns
+        -------
+        torch.Tensor
+            ``x`` on the integer grid, in its own units.
+
+        Raises
+        ------
+        RuntimeError
+            If no tensor has been observed yet.
+        """
         scale, zero_point = self.calculate_qparams()
         return fake_quantize(x, scale, zero_point, n_bits=self.n_bits, unsigned=self.unsigned)
 
@@ -242,15 +256,26 @@ class PerChannelMinMaxObserver(nn.Module):
     Parameters
     ----------
     n_bits : int
-        Quantiser bit width the derived scales target.
+        Quantiser bit width the derived scales target, from 2 to 24.
     ch_axis : int
-        Axis whose length is the channel count.
+        Axis whose length is the channel count; a negative one counts from the end.
     symmetric : bool
         Use a symmetric (zero-centred) mapping — the default for weights.
     unsigned : bool
-        Target an unsigned integer grid.
+        Target an unsigned integer grid. Together with ``symmetric`` the grid starts at
+        zero, and a negative value in the range is refused.
     eps : float
-        Scale floor guarding against a zero-width observed range.
+        Smallest width of a range; it keeps the scale of a channel of zeros above zero.
+
+    Attributes
+    ----------
+    min_vals, max_vals : torch.Tensor
+        The range of each channel observed so far; empty before the first tensor.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
     """
 
     min_vals: torch.Tensor
@@ -265,20 +290,26 @@ class PerChannelMinMaxObserver(nn.Module):
         unsigned: bool = False,
         eps: float = 1e-8,
     ) -> None:
+        """Check the grid and start with an empty range."""
         super().__init__()
+        integer_bounds(n_bits, unsigned=unsigned)
         self.n_bits = n_bits
         self.ch_axis = ch_axis
         self.symmetric = symmetric
         self.unsigned = unsigned
-        self.eps = eps
+        self.eps = _checked_floor(eps)
         self.register_buffer("min_vals", torch.empty(0))
         self.register_buffer("max_vals", torch.empty(0))
 
-    def _per_channel_min_max(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        """Collapse every axis except ``ch_axis`` to per-channel min and max."""
-        axis = self.ch_axis % x.dim()
-        moved = x.movedim(axis, 0).reshape(x.shape[axis], -1)
-        return moved.min(dim=1).values, moved.max(dim=1).values
+    def _load_from_state_dict(
+        self, state_dict: dict[str, Any], prefix: str, *args: Any, **kwargs: Any
+    ) -> None:
+        """Take the channel count of a stored calibration before the ranges are copied."""
+        for name in ("min_vals", "max_vals"):
+            stored = state_dict.get(prefix + name)
+            if stored is not None:
+                setattr(self, name, getattr(self, name).new_empty(stored.shape))
+        super()._load_from_state_dict(state_dict, prefix, *args, **kwargs)
 
     def observe(self, x: torch.Tensor) -> torch.Tensor:
         """Fold ``x`` into the running per-channel range and return it unchanged.
@@ -292,16 +323,29 @@ class PerChannelMinMaxObserver(nn.Module):
         -------
         torch.Tensor
             ``x`` unchanged.
+
+        Raises
+        ------
+        ValueError
+            If ``x`` is empty, holds a value that is not finite, or has another number of
+            channels than the tensors before it.
         """
-        x = x.detach()
-        cur_min, cur_max = self._per_channel_min_max(x)
+        channels = _checked(x).movedim(self.ch_axis, 0).reshape(x.shape[self.ch_axis], -1)
+        low, high = channels.amin(dim=1), channels.amax(dim=1)
         if self.min_vals.numel() == 0:
-            self.min_vals = cur_min
-            self.max_vals = cur_max
-        else:
-            self.min_vals = torch.minimum(self.min_vals, cur_min)
-            self.max_vals = torch.maximum(self.max_vals, cur_max)
+            self.min_vals, self.max_vals = low, high
+            return x
+        self._check_channels(low.numel())
+        self.min_vals = torch.minimum(self.min_vals, low)
+        self.max_vals = torch.maximum(self.max_vals, high)
         return x
+
+    def _check_channels(self, count: int) -> None:
+        """Refuse a tensor whose channels are not the observed ones."""
+        if count != self.min_vals.numel():
+            raise ValueError(
+                f"the tensor has {count} channels, the observed range {self.min_vals.numel()}"
+            )
 
     def calculate_qparams(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Return the per-channel ``(scale, zero_point)`` vectors.
@@ -315,6 +359,8 @@ class PerChannelMinMaxObserver(nn.Module):
         ------
         RuntimeError
             If no tensor has been observed yet.
+        ValueError
+            If a symmetric unsigned grid would have to hold negative values.
         """
         if self.min_vals.numel() == 0:
             raise RuntimeError(
@@ -329,17 +375,30 @@ class PerChannelMinMaxObserver(nn.Module):
             eps=self.eps,
         )
 
-    def _broadcast_shape(self, ndim: int) -> list[int]:
-        """Shape that reshapes a per-channel vector for broadcasting over ``ndim`` dims."""
-        axis = self.ch_axis % ndim
-        shape = [1] * ndim
-        shape[axis] = -1
-        return shape
-
     def quantize(self, x: torch.Tensor) -> torch.Tensor:
-        """Fake-quantise ``x`` with the observed per-channel scales."""
+        """Fake-quantise ``x`` with the observed per-channel scales.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Tensor with the observed number of channels along ``ch_axis``.
+
+        Returns
+        -------
+        torch.Tensor
+            ``x`` on the integer grid of each channel, in its own units.
+
+        Raises
+        ------
+        RuntimeError
+            If no tensor has been observed yet.
+        ValueError
+            If ``x`` has another number of channels than the observed tensors.
+        """
         scale, zero_point = self.calculate_qparams()
-        shape = self._broadcast_shape(x.dim())
+        self._check_channels(x.shape[self.ch_axis])
+        shape = [1] * x.dim()
+        shape[self.ch_axis] = -1
         return fake_quantize(
             x,
             scale.reshape(shape),

@@ -43819,6 +43819,32 @@ gradient_explosion_ratio : float
 
 ---
 
+## Module `qat._integer_grid`
+
+### Function `integer_bounds(n_bits, *, unsigned)`
+Return the lowest and the highest integer code of a bit width.
+
+Parameters
+----------
+n_bits : int
+    Bit width from 2 to 24. A ``float32`` number keeps 24 significant bits, so the
+    codes of a wider grid could not be told apart.
+unsigned : bool
+    ``True`` for the grid ``&#91;0, 2**n_bits - 1&#93;`` of values that are never negative,
+    ``False`` for the signed grid ``&#91;-2**(n_bits-1), 2**(n_bits-1) - 1&#93;``.
+
+Returns
+-------
+tuple of (int, int)
+    The inclusive bounds.
+
+Raises
+------
+ValueError
+    If the width is outside 2 to 24.
+
+---
+
 ## Module `qat.lsq`
 
 ### Class `LSQQuantizer`
@@ -43883,15 +43909,28 @@ Per-tensor running min/max range observer.
 Parameters
 ----------
 n_bits : int
-    Quantiser bit width the derived scale targets.
+    Quantiser bit width the derived scale targets, from 2 to 24.
 symmetric : bool
     Use a symmetric (zero-centred) mapping — the default for weights.
 unsigned : bool
-    Target an unsigned integer grid (e.g. non-negative activations).
+    Target an unsigned integer grid (e.g. non-negative activations). Together with
+    ``symmetric`` the grid starts at zero, and a negative value in the range is
+    refused.
 eps : float
-    Scale floor guarding against a zero-width observed range.
+    Smallest width of a range; it keeps the scale of a tensor of zeros above zero.
+
+Attributes
+----------
+min_val, max_val : torch.Tensor
+    The range observed so far.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
 
 - **__init__**(n_bits, \*, symmetric, unsigned, eps)
+  - Check the grid and start with an empty range.
 - **observe**(x)
   - Fold ``x`` into the running range and return it unchanged.
 - **calculate_qparams**()
@@ -43910,17 +43949,29 @@ per output neuron.
 Parameters
 ----------
 n_bits : int
-    Quantiser bit width the derived scales target.
+    Quantiser bit width the derived scales target, from 2 to 24.
 ch_axis : int
-    Axis whose length is the channel count.
+    Axis whose length is the channel count; a negative one counts from the end.
 symmetric : bool
     Use a symmetric (zero-centred) mapping — the default for weights.
 unsigned : bool
-    Target an unsigned integer grid.
+    Target an unsigned integer grid. Together with ``symmetric`` the grid starts at
+    zero, and a negative value in the range is refused.
 eps : float
-    Scale floor guarding against a zero-width observed range.
+    Smallest width of a range; it keeps the scale of a channel of zeros above zero.
+
+Attributes
+----------
+min_vals, max_vals : torch.Tensor
+    The range of each channel observed so far; empty before the first tensor.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if ``eps`` is not positive and finite.
 
 - **__init__**(n_bits, \*, ch_axis, symmetric, unsigned, eps)
+  - Check the grid and start with an empty range.
 - **observe**(x)
   - Fold ``x`` into the running per-channel range and return it unchanged.
 - **calculate_qparams**()
@@ -43944,7 +43995,7 @@ x : torch.Tensor
 scale, zero_point : torch.Tensor
     Quantiser parameters, broadcastable to ``x``.
 n_bits : int
-    Quantiser bit width.
+    Quantiser bit width from 2 to 24.
 unsigned : bool
     Whether the integer grid is unsigned.
 
@@ -43952,6 +44003,11 @@ Returns
 -------
 torch.Tensor
     The de-quantised approximation of ``x`` on the integer grid.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if a scale is not positive.
 
 ---
 

@@ -29,11 +29,17 @@ Training in this way makes the weights tolerate their own quantisation noise. At
 
 ### Learned quantisers (PyTorch)
 
+The PyTorch quantisers take bit widths from 2 to 24. A `float32` number keeps 24 significant bits, so a wider grid
+would have codes that cannot be told apart.
+
 Higher-accuracy quantisers that learn their parameters during training instead of fixing them from the running range:
 
 - **`LSQLinear` / `LSQQuantizer`** — Learned Step Size Quantization (Esser et al. 2020). The quantiser step size is a trainable parameter, per-tensor or per-output-channel, learned jointly with the weights. `export_quantized()` returns integer codes plus the learned step(s).
 - **`PACTActivation`** — PArameterized Clipping acTivation (Choi et al. 2018). A learnable clipping bound `alpha` bounds the activation range before uniform quantisation, so low-bit activations no longer need a hand-tuned clip.
 - **`MinMaxObserver` / `PerChannelMinMaxObserver`** — Range observers that turn calibration statistics into `(scale, zero_point)`, per-tensor or per-channel. Per-channel weight scales recover the accuracy a single per-tensor scale loses across channels of differing magnitude.
+  The range is part of the `state_dict`, so a calibration can be stored and loaded. A tensor that is empty or holds NaN
+  or infinity is refused, and so is a negative value on a grid that is symmetric and unsigned, because that grid starts
+  at zero; use `symmetric=False` for such data.
 - **`fake_quantize`** — Quantise/de-quantise helper (no STE) used to evaluate observer scales.
 - **`LSQPACTLIFNet`** — Feedforward LIF SNN wiring LSQ per-channel weight quantisation and a PACT-quantised analogue input end to end.
 

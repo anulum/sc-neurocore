@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5802
+expected_file_count = 5800
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -18371,22 +18371,6 @@ path = "tests/test_qat_lsq_sum_to.py"
 rationale = "Exercise SC-NeuroCore: qat lsq sum to."
 
 [[file]]
-path = "tests/test_qat_observers_fake_quantize.py"
-rationale = "Exercise SC-NeuroCore: qat observers fake quantize."
-
-[[file]]
-path = "tests/test_qat_observers_min_max_observer.py"
-rationale = "Exercise SC-NeuroCore: qat observers min max observer."
-
-[[file]]
-path = "tests/test_qat_observers_per_channel_min_max_observer.py"
-rationale = "Exercise SC-NeuroCore: qat observers per channel min max observer."
-
-[[file]]
-path = "tests/test_qat_observers_quant_bounds.py"
-rationale = "Exercise SC-NeuroCore: qat observers quant bounds."
-
-[[file]]
 path = "tests/test_qat_pact_pact_activation.py"
 rationale = "Exercise SC-NeuroCore: qat pact pact activation."
 
@@ -23239,3 +23223,11 @@ rationale = "Train and evaluate networks and choose the device that computes."
 [[file]]
 path = "tests/test_training/test_loops.py"
 rationale = "Compare the training loops with a calculation by hand."
+
+[[file]]
+path = "src/sc_neurocore/qat/_integer_grid.py"
+rationale = "Integer bounds shared by the quantisers of quantisation-aware training."
+
+[[file]]
+path = "tests/test_qat_observers.py"
+rationale = "Check ranges, scales and rounding of the quantisation observers against PyTorch."
