@@ -198,7 +198,7 @@ class DelayLinear(nn.Module):
             One delay for each synapse in the order of a dense projection: first the
             synapses of input 0 to every output, then those of input 1.
         """
-        return self.delays_int.T.reshape(-1).cpu().numpy().astype(np.float64)
+        return np.asarray(self.delays_int.T.reshape(-1).cpu().numpy(), dtype=np.float64)
 
     def extra_repr(self) -> str:
         """Return the sizes and the delay settings for ``repr``."""
