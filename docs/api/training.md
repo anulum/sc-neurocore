@@ -220,7 +220,9 @@ spike, v_next = cell(current, v)
 When `learn_beta=True`, beta is stored as `log(p/(1-p))` (logit) and
 projected through sigmoid to stay in (0, 1). When `learn_threshold=True`,
 threshold is stored as `log(threshold)` and projected through exp to stay
-positive.
+positive. A starting value that has no place there is refused: a learnt
+`beta` must lie in [0, 1] and a learnt `threshold` must be positive and
+finite.
 
 ### IFCell
 
@@ -260,6 +262,8 @@ suppress firing.
 v[t] = beta * v[t-1] + I[t]
 theta[t] = theta_0 + beta_adapt * a[t]
 a[t] = rho * a[t-1] + spike[t-1]
+spike[t] = H(v[t] - theta[t])
+v[t] -= spike[t] * theta_0
 ```
 
 ```python
@@ -270,7 +274,9 @@ spike, v_next, a_next = cell(current, v, a)
 
 The adaptation variable `a` tracks recent spiking history. `rho` controls
 how quickly adaptation decays (0.99 = slow adaptation, 0.9 = fast).
-`beta_adapt` scales the threshold shift.
+`beta_adapt` scales the threshold shift. A spike subtracts the constant
+`theta_0` from the membrane, as in the paper, not the shifted threshold. The
+cell has no refractory period; the paper uses one of 2 to 5 ms.
 
 ### ExpIFCell
 
@@ -279,7 +285,9 @@ a sharp voltage upstroke near threshold, modelling the sodium channel
 activation in cortical neurons.
 
 ```text
-v[t] = beta * v[t-1] + delta_T * exp((v[t-1] - v_rh) / delta_T) + I[t]
+v[t] = beta * v[t-1] + (1 - beta) * delta_T * exp((v[t-1] - v_rh) / delta_T) + I[t]
+spike[t] = H(v[t] - threshold)
+v[t] = 0 where the cell spiked
 ```
 
 ```python
@@ -289,8 +297,11 @@ spike, v_next = cell(current, v)
 ```
 
 `delta_t` controls the sharpness of the upstroke. `v_rh` is the rheobase
-(voltage where exponential term activates). The exp term is clamped at 5.0
-to prevent numerical overflow.
+(voltage where exponential term activates): the highest voltage that a constant
+input can hold without a spike. The smallest constant input that makes the cell
+fire is `(1 - beta) * (v_rh - delta_T)`, 0.03 with the values above. The exp
+term is clamped at 5.0 to prevent numerical overflow. `threshold` only says when
+the upstroke counts as a spike; keep it above `v_rh`.
 
 ### AdExCell
 
@@ -299,7 +310,10 @@ exponential upstroke with an adaptation current `w` that modulates firing
 patterns. Can reproduce tonic, adapting, bursting, and irregular spiking.
 
 ```text
-v[t] = beta * v[t-1] + delta_T * exp((v - v_rh) / delta_T) - w[t-1] + I[t]
+v[t] = v_rest + beta * (v[t-1] - v_rest)
+       + (1 - beta) * delta_T * exp((v[t-1] - v_rh) / delta_T) - w[t-1] + I[t]
+spike[t] = H(v[t] - threshold)
+v[t] = v_reset where the cell spiked
 w[t] = rho * w[t-1] + a * (v[t-1] - v_rest) + b * spike[t]
 ```
 
@@ -312,7 +326,17 @@ spike, v_next, w_next = cell(current, v, w)
 
 `a` couples membrane voltage to adaptation. `b` controls the spike-triggered
 adaptation increment. Together they determine the neuron's firing pattern
-class.
+class. `v_reset` is `v_rest` unless it is given; a value above `v_rh` starts the
+next upstroke at once, and the cell fires in bursts. With `beta=0.95`,
+`delta_t=0.1`, `v_rh=0.6`, `a=0` and a constant input of 0.05 the cell fires
+
+- tonically, every 27 steps, with `b=0`;
+- with intervals that grow from 31 to 43 steps, with `b=0.005`;
+- in bursts of about five spikes with pauses of about 120 steps, with `b=0.01`
+  and `v_reset=0.8`.
+
+`w` and the input are voltages per step: a current is divided by the capacitance
+and multiplied by the step length.
 
 ### LapicqueCell
 
@@ -334,6 +358,10 @@ spike, v_next = cell(current, v)
 
 `tau` is the membrane time constant (ms). `r` is the membrane resistance
 (MΩ). `dt` is the simulation timestep.
+
+Read again on 2026-12-22: at a spike this cell subtracts `threshold - v_rest`. It
+returns to `v_rest` when the membrane stood exactly at the threshold and keeps any
+excess. `SCLapicqueLIFNeuron` is the model that resets to a fixed voltage.
 
 ### AlphaCell
 
@@ -373,7 +401,9 @@ spike, a_next, v_next = cell(current, a, v)
 ### RecurrentLIFCell
 
 LIF with trainable recurrent weights. An orthogonal-initialized
-`nn.Linear` feeds previous spikes back as additional input.
+`nn.Linear` feeds previous spikes back as additional input. The inner cell
+`lif` is a module of its own: forward hooks, and with them `SpikeMonitor`, see
+its spikes.
 
 ```python
 from sc_neurocore.training import RecurrentLIFCell

@@ -180,7 +180,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
     block = document.split(BEGIN, 1)[1].split(END, 1)[0]
     for pattern in (
         "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/neurons/models/hindmarsh_rose.py",
-        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/snn_modules.py",
+        "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
         "*/conversion/*",
     ):
         assert f"| `{pattern}` |" in block

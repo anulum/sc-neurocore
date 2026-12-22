@@ -13,6 +13,7 @@ Train in float with PyTorch autograd, deploy to SC bitstreams via to_sc_weights(
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Any, Callable, List, Mapping, Sequence, Tuple, cast
 
@@ -135,12 +136,65 @@ def _apply_sc_weight_noise(
     return 2.0 * noisy - 1.0 if encoding == "bipolar" else noisy
 
 
+def _learnt_decay(beta: float) -> nn.Parameter:
+    """Store the log-odds of a decay factor; their sigmoid stays inside (0, 1)."""
+    if not 0.0 <= beta <= 1.0:
+        raise ValueError(f"a learnt beta must lie in [0, 1], got {beta}")
+    inside = max(min(beta, 1.0 - 1e-7), 1e-7)
+    return nn.Parameter(torch.tensor(math.log(inside / (1.0 - inside))))
+
+
+def _learnt_threshold(threshold: float) -> nn.Parameter:
+    """Store the logarithm of a threshold; its exponential stays positive."""
+    if not 0.0 < threshold < math.inf:
+        raise ValueError(f"a learnt threshold must be positive and finite, got {threshold}")
+    return nn.Parameter(torch.tensor(math.log(threshold)))
+
+
+def _exponential_upstroke(
+    v: torch.Tensor, beta: torch.Tensor, delta_t: float, v_rh: float
+) -> torch.Tensor:
+    """Return what the exponential term of Fourcaud-Trocmé et al. 2003 adds in one step.
+
+    The term is a drive like the leak, so one step takes the same share ``1 - beta`` of it.
+    """
+    exponent = torch.clamp((v - v_rh) / delta_t, max=5.0)
+    return (1.0 - beta) * delta_t * torch.exp(exponent)
+
+
+def _positive_slope(delta_t: float) -> float:
+    if not 0.0 < delta_t < math.inf:
+        raise ValueError(f"delta_t must be positive and finite, got {delta_t}")
+    return delta_t
+
+
 class LIFCell(nn.Module):
     """Single-step Leaky Integrate-and-Fire with surrogate backward.
 
-    v[t] = beta * v[t-1] + I[t]
-    spike[t] = H(v[t] - threshold)
-    v[t] -= spike[t] * threshold  (subtract reset)
+    One step computes::
+
+        v[t] = beta * v[t-1] + I[t]
+        spike[t] = H(v[t] - threshold)
+        v[t] -= spike[t] * threshold  (subtract reset)
+
+    Parameters
+    ----------
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not
+        positive and finite.
     """
 
     def __init__(
@@ -153,15 +207,13 @@ class LIFCell(nn.Module):
     ):
         super().__init__()
         if learn_beta:
-            # Store log-odds so sigmoid maps to (0, 1)
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
 
         if learn_threshold:
-            # Store log so exp maps to (0, inf)
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -200,7 +252,22 @@ class LIFCell(nn.Module):
 class IFCell(nn.Module):
     """Integrate-and-Fire (no leak, beta=1).
 
-    Simplest spiking model: v[t] = v[t-1] + I[t], fire when v >= threshold.
+    Simplest spiking model: v[t] = v[t-1] + I[t], fire when v > threshold, then subtract
+    the threshold.
+
+    Parameters
+    ----------
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``threshold`` is not positive and finite.
     """
 
     def __init__(
@@ -211,7 +278,7 @@ class IFCell(nn.Module):
     ):
         super().__init__()
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -242,8 +309,33 @@ class IFCell(nn.Module):
 class SynapticCell(nn.Module):
     """Dual-exponential synaptic LIF. Two state variables: synapse current + membrane.
 
-    i_syn[t] = alpha * i_syn[t-1] + I[t]
-    v[t] = beta * v[t-1] + i_syn[t]
+    One step computes::
+
+        i_syn[t] = alpha * i_syn[t-1] + I[t]
+        v[t] = beta * v[t-1] + i_syn[t]
+
+    A spike subtracts the threshold from the membrane.
+
+    Parameters
+    ----------
+    alpha : float
+        Decay of the synaptic current in one step.
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not
+        positive and finite.
     """
 
     def __init__(
@@ -258,13 +350,13 @@ class SynapticCell(nn.Module):
         super().__init__()
         self.alpha = alpha
         if learn_beta:
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
 
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -306,10 +398,25 @@ class SynapticCell(nn.Module):
 
 
 class ALIFCell(nn.Module):
-    """Adaptive LIF. Bellec et al. 2020.
+    """Adaptive LIF. Bellec et al. 2020, equations 6 and 8 to 10.
 
     Threshold adapts based on recent spiking: theta[t] = theta_0 + beta_adapt * a[t]
-    where a[t] = rho * a[t-1] + spike[t-1].
+    where a[t] = rho * a[t-1] + spike[t-1]. A spike subtracts the constant theta_0 from
+    the membrane, not the adapted threshold. The refractory period of the paper is left
+    to the caller.
+
+    Parameters
+    ----------
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Threshold ``theta_0`` without adaptation, also the reset step.
+    rho : float
+        Decay of the adaptation in one step.
+    beta_adapt : float
+        Rise of the threshold for each unit of adaptation.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
     """
 
     def __init__(
@@ -343,7 +450,7 @@ class ALIFCell(nn.Module):
         v_next = self.beta * v + current
         theta = self.threshold_0 + self.beta_adapt * a
         spike = self.surrogate_fn(v_next - theta)
-        v_next = v_next - spike.detach() * theta
+        v_next = v_next - spike.detach() * self.threshold_0
         a_next = self.rho * a + spike.detach()
         return spike, v_next, a_next
 
@@ -351,8 +458,38 @@ class ALIFCell(nn.Module):
 class ExpIFCell(nn.Module):
     """Exponential Integrate-and-Fire. Fourcaud-Trocmé et al. 2003.
 
-    v[t] = beta * v[t-1] + delta_T * exp((v[t-1] - v_rh) / delta_T) + I[t]
-    Exponential term creates sharp upstroke near threshold.
+    One step computes::
+
+        v[t] = beta * v[t-1] + (1 - beta) * delta_T * exp((v[t-1] - v_rh) / delta_T) + I[t]
+        spike[t] = H(v[t] - threshold)
+        v[t] = 0 where the cell spiked
+
+    Exponential term creates sharp upstroke near threshold. A constant input makes the
+    cell fire when it exceeds ``(1 - beta) * (v_rh - delta_T)``. The exponent is limited
+    to 5.
+
+    Parameters
+    ----------
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Voltage at which the upstroke counts as a spike; above ``v_rh``.
+    delta_t : float
+        Slope factor ``delta_T``: the voltage range of the upstroke.
+    v_rh : float
+        Highest voltage that a constant input can hold without a spike.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If ``delta_t`` is not positive and finite, a learnt ``beta`` lies outside [0, 1]
+        or a learnt ``threshold`` is not positive and finite.
     """
 
     def __init__(
@@ -367,14 +504,14 @@ class ExpIFCell(nn.Module):
     ):
         super().__init__()
         if learn_beta:
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
-        self.delta_t = delta_t
+        self.delta_t = _positive_slope(delta_t)
         self.v_rh = v_rh
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -403,18 +540,61 @@ class ExpIFCell(nn.Module):
         tuple of Tensor
             ``(spike, v_next)``; the spike carries the surrogate gradient.
         """
-        exp_term = self.delta_t * torch.exp(torch.clamp((v - self.v_rh) / self.delta_t, max=5.0))
-        v_next = self.beta * v + exp_term + current
+        beta = self.beta
+        upstroke = _exponential_upstroke(v, beta, self.delta_t, self.v_rh)
+        v_next = beta * v + upstroke + current
         spike = self.surrogate_fn(v_next - self.threshold)
-        v_next = v_next - spike.detach() * self.threshold
+        v_next = v_next * (1.0 - spike.detach())
         return spike, v_next
 
 
 class AdExCell(nn.Module):
     """Adaptive Exponential IF. Brette & Gerstner 2005.
 
-    v[t] = beta * v[t-1] + delta_T * exp((v - v_rh) / delta_T) - w[t-1] + I[t]
-    w[t] = rho * w[t-1] + a * (v[t-1] - v_rest) + b * spike[t]
+    One step computes::
+
+        v[t] = v_rest + beta * (v[t-1] - v_rest)
+               + (1 - beta) * delta_T * exp((v[t-1] - v_rh) / delta_T) - w[t-1] + I[t]
+        spike[t] = H(v[t] - threshold)
+        v[t] = v_reset where the cell spiked
+        w[t] = rho * w[t-1] + a * (v[t-1] - v_rest) + b * spike[t]
+
+    Input and adaptation are voltages per step. The exponent is limited to 5.
+
+    Parameters
+    ----------
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Voltage at which the upstroke counts as a spike; above ``v_rh``.
+    delta_t : float
+        Slope factor ``delta_T``: the voltage range of the upstroke.
+    v_rh : float
+        Highest voltage that a constant input can hold without a spike and adaptation.
+    a : float
+        Adaptation gained in one step for each unit of voltage above rest.
+    b : float
+        Adaptation gained with each spike.
+    rho : float
+        Decay of the adaptation in one step.
+    v_rest : float
+        Resting voltage of the leak.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+    v_reset : float, optional
+        Voltage after a spike, below ``threshold``; ``v_rest`` if not given. Values above
+        ``v_rh`` make the cell fire in bursts.
+
+    Raises
+    ------
+    ValueError
+        If ``delta_t`` is not positive and finite, ``v_reset`` is not below ``threshold``,
+        a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not positive
+        and finite.
     """
 
     def __init__(
@@ -430,21 +610,25 @@ class AdExCell(nn.Module):
         surrogate_fn: SurrogateFn = atan_surrogate,
         learn_beta: bool = False,
         learn_threshold: bool = False,
+        v_reset: float | None = None,
     ):
         super().__init__()
         if learn_beta:
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
-        self.delta_t = delta_t
+        self.delta_t = _positive_slope(delta_t)
         self.v_rh = v_rh
         self.a = a
         self.b = b
         self.rho = rho
         self.v_rest = v_rest
+        if v_reset is not None and not v_reset < threshold:
+            raise ValueError(f"v_reset must be below the threshold {threshold}, got {v_reset}")
+        self.v_reset = v_rest if v_reset is None else v_reset
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -478,11 +662,13 @@ class AdExCell(nn.Module):
         tuple of Tensor
             ``(spike, v_next, w_next)``; the spike carries the surrogate gradient.
         """
-        exp_term = self.delta_t * torch.exp(torch.clamp((v - self.v_rh) / self.delta_t, max=5.0))
-        v_next = self.beta * v + exp_term - w + current
+        beta = self.beta
+        upstroke = _exponential_upstroke(v, beta, self.delta_t, self.v_rh)
+        v_next = self.v_rest + beta * (v - self.v_rest) + upstroke - w + current
         spike = self.surrogate_fn(v_next - self.threshold)
-        v_next = v_next - spike.detach() * self.threshold
-        w_next = self.rho * w + self.a * (v - self.v_rest) + self.b * spike.detach()
+        fired = spike.detach()
+        v_next = v_next * (1.0 - fired) + self.v_reset * fired
+        w_next = self.rho * w + self.a * (v - self.v_rest) + self.b * fired
         return spike, v_next, w_next
 
 
@@ -494,7 +680,30 @@ class LapicqueCell(nn.Module):
     polarization-threshold experiment.
 
     tau * dv/dt = -(v - v_rest) + R * I
-    Discretised: v[t] = (1 - dt/tau) * v[t-1] + (R * dt / tau) * I[t]
+    Discretised: v[t] = v_rest + (1 - dt/tau) * (v[t-1] - v_rest) + (R * dt / tau) * I[t]
+    A spike subtracts ``threshold - v_rest``.
+
+    Parameters
+    ----------
+    tau : float
+        Membrane time constant.
+    r : float
+        Membrane resistance.
+    dt : float
+        Length of a step, in the unit of ``tau``.
+    threshold : float
+        Spike threshold.
+    v_rest : float
+        Resting voltage.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``threshold`` is not positive and finite.
     """
 
     def __init__(
@@ -512,7 +721,7 @@ class LapicqueCell(nn.Module):
         self.gain = r * dt / tau
         self.v_rest = v_rest
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -543,8 +752,36 @@ class LapicqueCell(nn.Module):
 class AlphaCell(nn.Module):
     """Alpha synapse neuron. Rall 1967.
 
-    Two-state alpha function: i_exc and i_inh with separate time constants.
-    v[t] = beta * v[t-1] + i_exc[t] - i_inh[t]
+    Two-state alpha function: i_exc and i_inh with separate time constants::
+
+        i_exc[t] = alpha_exc * i_exc[t-1] + I_exc[t]
+        i_inh[t] = alpha_inh * i_inh[t-1] + I_inh[t]
+        v[t] = beta * v[t-1] + i_exc[t] - i_inh[t]
+
+    A spike subtracts the threshold from the membrane.
+
+    Parameters
+    ----------
+    alpha_exc : float
+        Decay of the excitatory current in one step.
+    alpha_inh : float
+        Decay of the inhibitory current in one step.
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not
+        positive and finite.
     """
 
     def __init__(
@@ -561,13 +798,13 @@ class AlphaCell(nn.Module):
         self.alpha_exc = alpha_exc
         self.alpha_inh = alpha_inh
         if learn_beta:
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
 
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -614,9 +851,33 @@ class AlphaCell(nn.Module):
 class SecondOrderLIFCell(nn.Module):
     """Second-order LIF with inertial term. Dayan & Abbott 2001.
 
-    Adds a second state variable (acceleration) for smoother dynamics:
-    a[t] = alpha * a[t-1] + I[t]
-    v[t] = beta * v[t-1] + a[t]
+    Adds a second state variable (acceleration) for smoother dynamics::
+
+        a[t] = alpha * a[t-1] + I[t]
+        v[t] = beta * v[t-1] + a[t]
+
+    A spike subtracts the threshold from the membrane.
+
+    Parameters
+    ----------
+    alpha : float
+        Decay of the acceleration in one step.
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not
+        positive and finite.
     """
 
     def __init__(
@@ -631,13 +892,13 @@ class SecondOrderLIFCell(nn.Module):
         super().__init__()
         self.alpha = alpha
         if learn_beta:
-            self._beta_logit = nn.Parameter(torch.tensor(_logit(beta)))
+            self._beta_logit = _learnt_decay(beta)
         else:
             self.register_buffer("_beta_val", torch.tensor(beta))
         self._learn_beta = learn_beta
 
         if learn_threshold:
-            self._threshold_log = nn.Parameter(torch.tensor(float(threshold)).log())
+            self._threshold_log = _learnt_threshold(threshold)
         else:
             self.register_buffer("_threshold_val", torch.tensor(threshold))
         self._learn_threshold = learn_threshold
@@ -679,7 +940,32 @@ class SecondOrderLIFCell(nn.Module):
 
 
 class RecurrentLIFCell(nn.Module):
-    """LIF with trainable recurrent weights."""
+    """LIF with trainable recurrent weights.
+
+    The spikes of the previous step pass through ``recurrent``, an orthogonal matrix of
+    gain 0.5 at first, and add to the input of the inner cell ``lif``.
+
+    Parameters
+    ----------
+    n_neurons : int
+        Number of neurons.
+    beta : float
+        Membrane decay of one step.
+    threshold : float
+        Spike threshold.
+    surrogate_fn : callable
+        Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+    learn_beta : bool
+        Train the decay. It is stored as log-odds and stays inside (0, 1).
+    learn_threshold : bool
+        Train the threshold. It is stored as a logarithm and stays positive.
+
+    Raises
+    ------
+    ValueError
+        If a learnt ``beta`` lies outside [0, 1] or a learnt ``threshold`` is not
+        positive and finite.
+    """
 
     def __init__(
         self,
@@ -708,7 +994,8 @@ class RecurrentLIFCell(nn.Module):
         tuple of Tensor
             ``(spike, v_next)`` of the inner :class:`LIFCell`.
         """
-        return self.lif.forward(current + self.recurrent(spike_prev), v)
+        spike, v_next = self.lif(current + self.recurrent(spike_prev), v)
+        return spike, v_next
 
 
 def _hidden_layer_widths(n_hidden: int | Sequence[int], n_layers: int) -> Tuple[int, ...]:
@@ -729,11 +1016,13 @@ def _hidden_layer_widths(n_hidden: int | Sequence[int], n_layers: int) -> Tuple[
     Raises
     ------
     ValueError
-        A width is not a positive integer, or a sequence contradicts an
-        explicit ``n_layers``.
+        A width is not a positive integer, ``n_layers`` is negative, or a
+        sequence contradicts an explicit ``n_layers``.
     """
     if isinstance(n_hidden, bool):
         raise ValueError(f"n_hidden must be a width or a sequence of widths, got {n_hidden!r}.")
+    if n_layers < 0:
+        raise ValueError(f"n_layers must not be negative, got {n_layers}.")
     if isinstance(n_hidden, int):
         widths = (n_hidden,) * n_layers
     else:
@@ -773,7 +1062,7 @@ class SpikingNet(nn.Module):
         Hidden layer count when ``n_hidden`` is a single width. Ignored when
         ``n_hidden`` is a sequence, which already states how many layers there
         are; passing a contradicting value is refused rather than silently
-        resolved one way.
+        resolved one way. The default 2 beside a sequence counts as not given.
     beta : float
         Membrane decay for every cell.
     surrogate_fn : callable
@@ -784,8 +1073,9 @@ class SpikingNet(nn.Module):
     Raises
     ------
     ValueError
-        ``n_hidden`` names a non-positive width, or is a sequence whose
-        length contradicts an explicit ``n_layers``. An empty sequence is
+        ``n_hidden`` names a non-positive width, ``n_layers`` is negative, or
+        ``n_hidden`` is a sequence whose length contradicts an explicit
+        ``n_layers``. An empty sequence is
         accepted: it builds the direct input-to-output layer.
     """
 
@@ -985,11 +1275,3 @@ class ConvSpikingNet(nn.Module):
                 )
             layers.append(entry)
         return layers
-
-
-def _logit(p: float) -> float:
-    """Inverse sigmoid: logit(p) = log(p / (1 - p))."""
-    import math
-
-    p = max(min(p, 1.0 - 1e-7), 1e-7)
-    return math.log(p / (1.0 - p))

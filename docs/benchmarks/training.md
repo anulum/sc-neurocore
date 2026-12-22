@@ -18,7 +18,8 @@ SC-NeuroCore's training stack provides:
 - **6 surrogate gradient functions**: ATan, FastSigmoid, SuperSpike,
   Sigmoid, STE, Triangular (all from published literature)
 - **12 differentiable neuron cells**: LIF, IF, Synaptic, ALIF, ExpIF,
-  AdEx, Lapicque, Alpha, SecondOrder, Recurrent
+  AdEx, Lapicque, Alpha, SecondOrder, Recurrent; the count includes the two
+  networks below
 - **2 network architectures**: SpikingNet (feedforward), ConvSpikingNet
   (convolutional)
 - **3 spike encoders**: rate, latency, delta
@@ -241,6 +242,12 @@ All cells trained on sklearn digits (64→128→10, T=25, 10 epochs):
 **Note**: RecurrentLIFCell shows highest accuracy due to temporal
 context from recurrent connections. SynapticCell also benefits from
 temporal filtering of input.
+
+**Added on 2026-12-22**: the rows of ALIFCell, ExpIFCell and AdExCell were
+measured with earlier equations of these cells. The exponential term then lacked
+its share `1 - beta` of a step, the two exponential cells subtracted the threshold
+at a spike instead of returning to rest, and ALIFCell subtracted the adapted
+threshold. The rows wait for a new run with the repaired cells.
 
 **Cell complexity vs accuracy tradeoff**: More state variables (AlphaCell: 3,
 AdExCell: 2) don't necessarily increase accuracy on simple tasks. Choose

@@ -68999,9 +68999,30 @@ Deterministic export-time noise model for SC weight probabilities.
 ### Class `LIFCell`
 Single-step Leaky Integrate-and-Fire with surrogate backward.
 
-v&#91;t&#93; = beta * v&#91;t-1&#93; + I&#91;t&#93;
-spike&#91;t&#93; = H(v&#91;t&#93; - threshold)
-v&#91;t&#93; -= spike&#91;t&#93; * threshold  (subtract reset)
+One step computes::
+
+    v&#91;t&#93; = beta * v&#91;t-1&#93; + I&#91;t&#93;
+    spike&#91;t&#93; = H(v&#91;t&#93; - threshold)
+    v&#91;t&#93; -= spike&#91;t&#93; * threshold  (subtract reset)
+
+Parameters
+----------
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not
+    positive and finite.
 
 - **__init__**(beta, threshold, surrogate_fn, learn_beta, learn_threshold)
 - **beta**()
@@ -69014,7 +69035,22 @@ v&#91;t&#93; -= spike&#91;t&#93; * threshold  (subtract reset)
 ### Class `IFCell`
 Integrate-and-Fire (no leak, beta=1).
 
-Simplest spiking model: v&#91;t&#93; = v&#91;t-1&#93; + I&#91;t&#93;, fire when v >= threshold.
+Simplest spiking model: v&#91;t&#93; = v&#91;t-1&#93; + I&#91;t&#93;, fire when v > threshold, then subtract
+the threshold.
+
+Parameters
+----------
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``threshold`` is not positive and finite.
 
 - **__init__**(threshold, surrogate_fn, learn_threshold)
 - **threshold**()
@@ -69025,8 +69061,33 @@ Simplest spiking model: v&#91;t&#93; = v&#91;t-1&#93; + I&#91;t&#93;, fire when 
 ### Class `SynapticCell`
 Dual-exponential synaptic LIF. Two state variables: synapse current + membrane.
 
-i_syn&#91;t&#93; = alpha * i_syn&#91;t-1&#93; + I&#91;t&#93;
-v&#91;t&#93; = beta * v&#91;t-1&#93; + i_syn&#91;t&#93;
+One step computes::
+
+    i_syn&#91;t&#93; = alpha * i_syn&#91;t-1&#93; + I&#91;t&#93;
+    v&#91;t&#93; = beta * v&#91;t-1&#93; + i_syn&#91;t&#93;
+
+A spike subtracts the threshold from the membrane.
+
+Parameters
+----------
+alpha : float
+    Decay of the synaptic current in one step.
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not
+    positive and finite.
 
 - **__init__**(alpha, beta, threshold, surrogate_fn, learn_beta, learn_threshold)
 - **beta**()
@@ -69037,10 +69098,25 @@ v&#91;t&#93; = beta * v&#91;t-1&#93; + i_syn&#91;t&#93;
   - Advance the synaptic current and the membrane by one step.
 
 ### Class `ALIFCell`
-Adaptive LIF. Bellec et al. 2020.
+Adaptive LIF. Bellec et al. 2020, equations 6 and 8 to 10.
 
 Threshold adapts based on recent spiking: theta&#91;t&#93; = theta_0 + beta_adapt * a&#91;t&#93;
-where a&#91;t&#93; = rho * a&#91;t-1&#93; + spike&#91;t-1&#93;.
+where a&#91;t&#93; = rho * a&#91;t-1&#93; + spike&#91;t-1&#93;. A spike subtracts the constant theta_0 from
+the membrane, not the adapted threshold. The refractory period of the paper is left
+to the caller.
+
+Parameters
+----------
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Threshold ``theta_0`` without adaptation, also the reset step.
+rho : float
+    Decay of the adaptation in one step.
+beta_adapt : float
+    Rise of the threshold for each unit of adaptation.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
 
 - **__init__**(beta, threshold, rho, beta_adapt, surrogate_fn)
 - **forward**(current, v, a)
@@ -69049,8 +69125,38 @@ where a&#91;t&#93; = rho * a&#91;t-1&#93; + spike&#91;t-1&#93;.
 ### Class `ExpIFCell`
 Exponential Integrate-and-Fire. Fourcaud-Trocmé et al. 2003.
 
-v&#91;t&#93; = beta * v&#91;t-1&#93; + delta_T * exp((v&#91;t-1&#93; - v_rh) / delta_T) + I&#91;t&#93;
-Exponential term creates sharp upstroke near threshold.
+One step computes::
+
+    v&#91;t&#93; = beta * v&#91;t-1&#93; + (1 - beta) * delta_T * exp((v&#91;t-1&#93; - v_rh) / delta_T) + I&#91;t&#93;
+    spike&#91;t&#93; = H(v&#91;t&#93; - threshold)
+    v&#91;t&#93; = 0 where the cell spiked
+
+Exponential term creates sharp upstroke near threshold. A constant input makes the
+cell fire when it exceeds ``(1 - beta) * (v_rh - delta_T)``. The exponent is limited
+to 5.
+
+Parameters
+----------
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Voltage at which the upstroke counts as a spike; above ``v_rh``.
+delta_t : float
+    Slope factor ``delta_T``: the voltage range of the upstroke.
+v_rh : float
+    Highest voltage that a constant input can hold without a spike.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If ``delta_t`` is not positive and finite, a learnt ``beta`` lies outside &#91;0, 1&#93;
+    or a learnt ``threshold`` is not positive and finite.
 
 - **__init__**(beta, threshold, delta_t, v_rh, surrogate_fn, learn_beta, learn_threshold)
 - **beta**()
@@ -69063,10 +69169,52 @@ Exponential term creates sharp upstroke near threshold.
 ### Class `AdExCell`
 Adaptive Exponential IF. Brette & Gerstner 2005.
 
-v&#91;t&#93; = beta * v&#91;t-1&#93; + delta_T * exp((v - v_rh) / delta_T) - w&#91;t-1&#93; + I&#91;t&#93;
-w&#91;t&#93; = rho * w&#91;t-1&#93; + a * (v&#91;t-1&#93; - v_rest) + b * spike&#91;t&#93;
+One step computes::
 
-- **__init__**(beta, threshold, delta_t, v_rh, a, b, rho, v_rest, surrogate_fn, learn_beta, learn_threshold)
+    v&#91;t&#93; = v_rest + beta * (v&#91;t-1&#93; - v_rest)
+           + (1 - beta) * delta_T * exp((v&#91;t-1&#93; - v_rh) / delta_T) - w&#91;t-1&#93; + I&#91;t&#93;
+    spike&#91;t&#93; = H(v&#91;t&#93; - threshold)
+    v&#91;t&#93; = v_reset where the cell spiked
+    w&#91;t&#93; = rho * w&#91;t-1&#93; + a * (v&#91;t-1&#93; - v_rest) + b * spike&#91;t&#93;
+
+Input and adaptation are voltages per step. The exponent is limited to 5.
+
+Parameters
+----------
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Voltage at which the upstroke counts as a spike; above ``v_rh``.
+delta_t : float
+    Slope factor ``delta_T``: the voltage range of the upstroke.
+v_rh : float
+    Highest voltage that a constant input can hold without a spike and adaptation.
+a : float
+    Adaptation gained in one step for each unit of voltage above rest.
+b : float
+    Adaptation gained with each spike.
+rho : float
+    Decay of the adaptation in one step.
+v_rest : float
+    Resting voltage of the leak.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+v_reset : float, optional
+    Voltage after a spike, below ``threshold``; ``v_rest`` if not given. Values above
+    ``v_rh`` make the cell fire in bursts.
+
+Raises
+------
+ValueError
+    If ``delta_t`` is not positive and finite, ``v_reset`` is not below ``threshold``,
+    a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not positive
+    and finite.
+
+- **__init__**(beta, threshold, delta_t, v_rh, a, b, rho, v_rest, surrogate_fn, learn_beta, learn_threshold, v_reset)
 - **beta**()
   - Return the membrane decay factor: the sigmoid of the learnt logit, or the fixed value.
 - **threshold**()
@@ -69082,7 +69230,30 @@ compatibility convention; it is not the complete Lapicque 1907
 polarization-threshold experiment.
 
 tau * dv/dt = -(v - v_rest) + R * I
-Discretised: v&#91;t&#93; = (1 - dt/tau) * v&#91;t-1&#93; + (R * dt / tau) * I&#91;t&#93;
+Discretised: v&#91;t&#93; = v_rest + (1 - dt/tau) * (v&#91;t-1&#93; - v_rest) + (R * dt / tau) * I&#91;t&#93;
+A spike subtracts ``threshold - v_rest``.
+
+Parameters
+----------
+tau : float
+    Membrane time constant.
+r : float
+    Membrane resistance.
+dt : float
+    Length of a step, in the unit of ``tau``.
+threshold : float
+    Spike threshold.
+v_rest : float
+    Resting voltage.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``threshold`` is not positive and finite.
 
 - **__init__**(tau, r, dt, threshold, v_rest, surrogate_fn, learn_threshold)
 - **threshold**()
@@ -69093,8 +69264,36 @@ Discretised: v&#91;t&#93; = (1 - dt/tau) * v&#91;t-1&#93; + (R * dt / tau) * I&#
 ### Class `AlphaCell`
 Alpha synapse neuron. Rall 1967.
 
-Two-state alpha function: i_exc and i_inh with separate time constants.
-v&#91;t&#93; = beta * v&#91;t-1&#93; + i_exc&#91;t&#93; - i_inh&#91;t&#93;
+Two-state alpha function: i_exc and i_inh with separate time constants::
+
+    i_exc&#91;t&#93; = alpha_exc * i_exc&#91;t-1&#93; + I_exc&#91;t&#93;
+    i_inh&#91;t&#93; = alpha_inh * i_inh&#91;t-1&#93; + I_inh&#91;t&#93;
+    v&#91;t&#93; = beta * v&#91;t-1&#93; + i_exc&#91;t&#93; - i_inh&#91;t&#93;
+
+A spike subtracts the threshold from the membrane.
+
+Parameters
+----------
+alpha_exc : float
+    Decay of the excitatory current in one step.
+alpha_inh : float
+    Decay of the inhibitory current in one step.
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not
+    positive and finite.
 
 - **__init__**(alpha_exc, alpha_inh, beta, threshold, surrogate_fn, learn_beta, learn_threshold)
 - **beta**()
@@ -69107,9 +69306,33 @@ v&#91;t&#93; = beta * v&#91;t-1&#93; + i_exc&#91;t&#93; - i_inh&#91;t&#93;
 ### Class `SecondOrderLIFCell`
 Second-order LIF with inertial term. Dayan & Abbott 2001.
 
-Adds a second state variable (acceleration) for smoother dynamics:
-a&#91;t&#93; = alpha * a&#91;t-1&#93; + I&#91;t&#93;
-v&#91;t&#93; = beta * v&#91;t-1&#93; + a&#91;t&#93;
+Adds a second state variable (acceleration) for smoother dynamics::
+
+    a&#91;t&#93; = alpha * a&#91;t-1&#93; + I&#91;t&#93;
+    v&#91;t&#93; = beta * v&#91;t-1&#93; + a&#91;t&#93;
+
+A spike subtracts the threshold from the membrane.
+
+Parameters
+----------
+alpha : float
+    Decay of the acceleration in one step.
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not
+    positive and finite.
 
 - **__init__**(alpha, beta, threshold, surrogate_fn, learn_beta, learn_threshold)
 - **beta**()
@@ -69121,6 +69344,30 @@ v&#91;t&#93; = beta * v&#91;t-1&#93; + a&#91;t&#93;
 
 ### Class `RecurrentLIFCell`
 LIF with trainable recurrent weights.
+
+The spikes of the previous step pass through ``recurrent``, an orthogonal matrix of
+gain 0.5 at first, and add to the input of the inner cell ``lif``.
+
+Parameters
+----------
+n_neurons : int
+    Number of neurons.
+beta : float
+    Membrane decay of one step.
+threshold : float
+    Spike threshold.
+surrogate_fn : callable
+    Heaviside step with a surrogate gradient, applied to ``v - threshold``.
+learn_beta : bool
+    Train the decay. It is stored as log-odds and stays inside (0, 1).
+learn_threshold : bool
+    Train the threshold. It is stored as a logarithm and stays positive.
+
+Raises
+------
+ValueError
+    If a learnt ``beta`` lies outside &#91;0, 1&#93; or a learnt ``threshold`` is not
+    positive and finite.
 
 - **__init__**(n_neurons, beta, threshold, surrogate_fn, learn_beta, learn_threshold)
 - **forward**(current, v, spike_prev)
@@ -69146,7 +69393,7 @@ n_layers : int
     Hidden layer count when ``n_hidden`` is a single width. Ignored when
     ``n_hidden`` is a sequence, which already states how many layers there
     are; passing a contradicting value is refused rather than silently
-    resolved one way.
+    resolved one way. The default 2 beside a sequence counts as not given.
 beta : float
     Membrane decay for every cell.
 surrogate_fn : callable
@@ -69157,8 +69404,9 @@ learn_beta, learn_threshold : bool
 Raises
 ------
 ValueError
-    ``n_hidden`` names a non-positive width, or is a sequence whose
-    length contradicts an explicit ``n_layers``. An empty sequence is
+    ``n_hidden`` names a non-positive width, ``n_layers`` is negative, or
+    ``n_hidden`` is a sequence whose length contradicts an explicit
+    ``n_layers``. An empty sequence is
     accepted: it builds the direct input-to-output layer.
 
 - **__init__**(n_input, n_hidden, n_output, n_layers, beta, surrogate_fn, learn_beta, learn_threshold)

@@ -16,20 +16,8 @@ torch = pytest.importorskip("torch")
 import sc_neurocore.training.loops as training_loops
 from sc_neurocore.training import (
     HAS_TORCH,
-    # Cells
-    IFCell,
-    LIFCell,
-    ALIFCell,
-    SynapticCell,
-    RecurrentLIFCell,
-    ExpIFCell,
-    AdExCell,
-    LapicqueCell,
-    AlphaCell,
-    SecondOrderLIFCell,
     # Networks
     SpikingNet,
-    ConvSpikingNet,
     # Surrogate
     fast_sigmoid,
     superspike,
@@ -46,26 +34,13 @@ from sc_neurocore.training import (
     train_epoch,
     evaluate,
     # Utilities
-    model_info,
 )
 
 __all__ = [
-    "pytest",
     "torch",
     "training_loops",
     "HAS_TORCH",
-    "IFCell",
-    "LIFCell",
-    "ALIFCell",
-    "SynapticCell",
-    "RecurrentLIFCell",
-    "ExpIFCell",
-    "AdExCell",
-    "LapicqueCell",
-    "AlphaCell",
-    "SecondOrderLIFCell",
     "SpikingNet",
-    "ConvSpikingNet",
     "fast_sigmoid",
     "superspike",
     "atan_surrogate",
@@ -77,6 +52,5 @@ __all__ = [
     "auto_device",
     "train_epoch",
     "evaluate",
-    "model_info",
     "__all__",
 ]

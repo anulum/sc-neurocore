@@ -10743,7 +10743,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/snn_modules.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "62/134",
+          "verbatim_line_share": "60/134",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10752,7 +10752,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/training/snn_modules.jl",
           "rule": "header",
-          "verbatim_line_share": "59/239",
+          "verbatim_line_share": "58/239",
           "loaders": [],
           "named_by": [],
           "declared": null
