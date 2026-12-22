@@ -15,7 +15,7 @@ import { join } from "node:path";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
+import { downloadTrainingCheckpoint, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -677,6 +677,21 @@ describe("the runs of the service", () => {
       await stopTraining(started);
     }, 330_000);
   });
+
+  it("are let go when a checkpoint takes their place, even one of the same run", async () => {
+    const checkpoint = await (await downloadTrainingCheckpoint(running)).text();
+    const line = await wire();
+    try {
+      dom.happyDOM.setURL(line.origin);
+      await follow(running);
+      dom.happyDOM.setURL(origin);
+      expect(line.open()).toBe(1);
+      await get().importTrainingCheckpointText(checkpoint);
+      expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "checkpoint:running", trainingEpochs: [], error: null });
+      await expect.poll(line.open, { timeout: 30_000, interval: 20 }).toBe(0);
+      expect(get()).toMatchObject({ trainingStatus: "checkpoint:running", trainingEpochs: [], error: null });
+    } finally { dom.happyDOM.setURL(origin); await line.close(); }
+  }, 90_000);
 
   it("are let go when the reader signs out, with every answer still on its way", async () => {
     const line = await wire();

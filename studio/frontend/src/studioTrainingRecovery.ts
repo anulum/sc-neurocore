@@ -11,7 +11,7 @@ import { readTrainingPreregistration } from "./trainingPreregistration";
 import {
   CELL_DEFAULTS, CONVERSION_DATASETS, readTrainingModelKind, readTrainingTargetProfile,
 } from "./trainingRequest";
-import type { ResolvedTrainingConfig, TrainingJobSummary } from "./api/client";
+import type { ResolvedTrainingConfig, TrainingJobSummary, TrainingWeightAttachResult } from "./api/client";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 
 const TRAINING_STATUSES = new Set([
@@ -197,6 +197,29 @@ export function decodeTrainingStopResult(value: unknown, jobId: string): Trainin
     throw new Error("Training stop outcome is invalid");
   }
   return data.status as TrainingStopStatus;
+}
+
+/**
+ * Read a weight attachment only when it answers what was asked: these weights, a new run that has begun, and the mode.
+ *
+ * A warm start may leave its mode unsaid, as services did before a run could be resumed exactly.
+ *
+ * @param value - Candidate attachment response.
+ * @param sourceJobId - Run whose weights were asked for.
+ * @param mode - Operation that was asked for.
+ * @returns The verified attachment.
+ */
+export function decodeTrainingAttachment(
+  value: unknown,
+  sourceJobId: string,
+  mode: "warm_start" | "exact_resume",
+): TrainingWeightAttachResult {
+  const data = record(value);
+  if (data?.source_job_id !== sourceJobId || typeof data.job_id !== "string" || data.job_id.length === 0
+    || data.status !== "running" || ((mode === "exact_resume" || data.mode !== undefined) && data.mode !== mode)) {
+    throw new Error("Training attachment response does not identify the requested operation");
+  }
+  return data as unknown as TrainingWeightAttachResult;
 }
 
 /**

@@ -29,6 +29,7 @@ import {
 import {
   decodeTrainingJobSummaries,
   decodeTrainingRecoveryStatus,
+  decodeTrainingAttachment,
   decodeTrainingStopResult,
   isTrainingTerminalStatus,
   observedTrainingConfig,
@@ -400,18 +401,14 @@ export function createStudioTrainingActions(
     trainingStream = null;
     set({ trainingStatus: "starting", error: null });
     try {
-      const attach = await apiAttachTrainingWeights(
+      const answer = await apiAttachTrainingWeights(
         s.trainingJobId, trainingRequestBody(s.trainingConfig), undefined, mode,
       );
       if (version !== trainingSelectionVersion) {
         void get().loadTrainingJobs();
         return;
       }
-      if (attach.source_job_id !== s.trainingJobId || typeof attach.job_id !== "string"
-        || attach.job_id.length === 0 || attach.status !== "running"
-        || ((mode === "exact_resume" || attach.mode !== undefined) && attach.mode !== mode)) {
-        throw new Error("Training attachment response does not identify the requested operation");
-      }
+      const attach = decodeTrainingAttachment(answer, s.trainingJobId, mode);
       set({
         ...trainingStartState(), ...trainingStartedState(attach.job_id),
         ...trainingWeightAttachLoadedState(attach),

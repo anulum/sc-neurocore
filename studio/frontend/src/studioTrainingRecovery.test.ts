@@ -12,6 +12,7 @@ import eventData from "./studioEventTrainingData.fixture.json";
 import { setStudioAuthToken } from "./api/client";
 import { useStudioStore } from "./stores/studio";
 import {
+  decodeTrainingAttachment,
   decodeTrainingJobSummaries,
   decodeTrainingRecoveryStatus,
   decodeTrainingStopResult,
@@ -60,6 +61,40 @@ describe("retained Training Monitor recovery", () => {
     expect(decodeTrainingStopResult(
       { job_id: "sj_selected", status: "unknown" }, "sj_selected",
     )).toBe("unknown");
+  });
+
+  it("refuses a list of runs that is no list", () => {
+    expect(() => decodeTrainingJobSummaries({ jobs: [] })).toThrow("Training job list is invalid");
+  });
+
+  it.each([
+    ["no document", null], ["no name", { status: "completed", config: null }],
+    ["a name that leads elsewhere", { job_id: "sj_1/../sj_2", status: "completed", config: null }],
+    ["a status nobody knows", { job_id: "sj_1", status: "queued", config: null }],
+  ])("refuses a list with a run that has %s", (_, row) => {
+    expect(() => decodeTrainingJobSummaries([row])).toThrow("Training job list contains an invalid record");
+  });
+
+  const attached = { source_job_id: "sj_1", job_id: "sj_2", status: "running", architecture_fingerprint: "0f" };
+
+  it.each([
+    ["warm_start", attached], ["warm_start", { ...attached, mode: "warm_start" }], ["exact_resume", { ...attached, mode: "exact_resume" }],
+  ] as const)("reads a weight attachment that answers a %s", (mode, answer) => {
+    expect(decodeTrainingAttachment(answer, "sj_1", mode)).toEqual(answer);
+  });
+
+  // The service of this repository gives none of these answers, so they are written here as what they are: wrong data.
+  it.each([
+    ["weights of another run", "warm_start", { ...attached, source_job_id: "sj_other" }],
+    ["no name of the new run", "warm_start", { ...attached, job_id: 7 }],
+    ["an empty name of the new run", "warm_start", { ...attached, job_id: "" }],
+    ["a run that has not begun", "warm_start", { ...attached, status: "queued" }],
+    ["another mode", "warm_start", { ...attached, mode: "exact_resume" }],
+    ["an unsaid mode of an exact resume", "exact_resume", attached],
+    ["no document", "warm_start", null],
+  ] as const)("refuses a weight attachment with %s", (_, mode, answer) => {
+    expect(() => decodeTrainingAttachment(answer, "sj_1", mode))
+      .toThrow("Training attachment response does not identify the requested operation");
   });
 
   it("reads a conversion run's recorded kind and refuses cell settings it never used", () => {

@@ -1158,10 +1158,8 @@
       "todo": "Load local and service-provided training data in the actual training form and verify a failed load preserves the last valid source."
     },
     "src/studioTrainingRecovery.ts": {
-      "statements": 95.34,
-      "branches": 97.56,
-      "reason": "The default frontend cohort leaves 2 statements and 2 branches unexercised.",
-      "todo": "Reload during an actual training job and verify restoration of the job before displaying its eventual outcome."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioTrainingStream.ts": {
       "statements": 100,
