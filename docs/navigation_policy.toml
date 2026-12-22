@@ -53,15 +53,15 @@ expected_count = 15
 name = "supplemental-api-references"
 rationale = "Specialized API references linked from guides, tutorials, or the curated API index."
 patterns = [
-  "api/autonomous_learning.md",
-  "api/bridges/local_llm.md",
-  "api/compiler_service.md",
-  "api/model_zoo.md",
-  "api/quantum_cognition.md",
-  "api/rust-analysis-engine.md",
-  "api/rust-benchmarks.md",
-  "api/sc_inference.md",
-  "api/scpn_datastream.md",
+    "api/autonomous_learning.md",
+    "api/bridges/local_llm.md",
+    "api/compiler_service.md",
+    "api/model_zoo.md",
+    "api/quantum_cognition.md",
+    "api/rust-analysis-engine.md",
+    "api/rust-benchmarks.md",
+    "api/sc_inference.md",
+    "api/scpn_datastream.md",
 ]
 expected_count = 9
 
@@ -69,8 +69,8 @@ expected_count = 9
 name = "supplemental-kernel-references"
 rationale = "Specialized per-kernel reference pages (compiler and hardware) linked from the kernel and HDL documentation rather than placed directly in nav."
 patterns = [
-  "compiler/mixed_dense_kernel.md",
-  "hardware/adc_to_spike_kernel.md",
+    "compiler/mixed_dense_kernel.md",
+    "hardware/adc_to_spike_kernel.md",
 ]
 expected_count = 2
 
@@ -84,8 +84,8 @@ expected_count = 43
 name = "supplemental-benchmark-references"
 rationale = "Long-form benchmark references linked from benchmark and validation material."
 patterns = [
-  "benchmarks/ZENITH_BENCHMARKS.md",
-  "benchmarks/ZENITH_BENCHMARKS_GPU.md",
+    "benchmarks/ZENITH_BENCHMARKS.md",
+    "benchmarks/ZENITH_BENCHMARKS_GPU.md",
 ]
 expected_count = 2
 
@@ -105,8 +105,8 @@ expected_count = 1
 name = "top-level-performance-references"
 rationale = "Top-level hardware-benchmark and performance-index references linked from benchmark and validation material rather than placed directly in nav."
 patterns = [
-  "HARDWARE_BENCHMARK_REPORT.md",
-  "SC_NEUROCORE_PERFORMANCE_INDEX.md",
+    "HARDWARE_BENCHMARK_REPORT.md",
+    "SC_NEUROCORE_PERFORMANCE_INDEX.md",
 ]
 expected_count = 2
 
@@ -114,8 +114,8 @@ expected_count = 2
 name = "source-paper-provenance"
 rationale = "Source-paper index and our transcribed parameter notes — reference provenance for model parameters, kept outside task-oriented navigation."
 patterns = [
-  "source_papers/SOURCES.md",
-  "source_papers/parameters/chay_keizer_1983.md",
-  "source_papers/parameters/chay_keizer_minimal_2023.md",
+    "source_papers/SOURCES.md",
+    "source_papers/parameters/chay_keizer_1983.md",
+    "source_papers/parameters/chay_keizer_minimal_2023.md",
 ]
 expected_count = 3

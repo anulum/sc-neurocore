@@ -68,7 +68,13 @@ kind = "global_current"
 
 [receipt]
 run_hashes = ["input_sha256", "spike_sha256", "final_state_sha256"]
-window_statistics = ["excitatory_rate_hz", "inhibitory_rate_hz", "bump_angle_deg", "resultant_length", "circular_width_deg"]
+window_statistics = [
+    "excitatory_rate_hz",
+    "inhibitory_rate_hz",
+    "bump_angle_deg",
+    "resultant_length",
+    "circular_width_deg",
+]
 cross_runtime_exact = ["input_sha256", "spike_sha256", "excitatory_spikes", "inhibitory_spikes"]
 runtime_specific = ["final_state_sha256"]
 
@@ -84,7 +90,24 @@ input_surface = "sixteen indexed gate loads followed by one idle-only target sta
 latency_cycles = 16
 weight_quantization = "round-to-nearest from the live 16-target footprint"
 output_quantization = "single truncation after the complete Q32.32 sum"
-weight_lut_q1616 = [106168, 80982, 61755, 59755, 59714, 59714, 59714, 59714, 59714, 59714, 59714, 59714, 59714, 59755, 61755, 80982]
+weight_lut_q1616 = [
+    106168,
+    80982,
+    61755,
+    59755,
+    59714,
+    59714,
+    59714,
+    59714,
+    59714,
+    59714,
+    59714,
+    59714,
+    59714,
+    59755,
+    61755,
+    80982,
+]
 no_autapse = true
 integer_cosim_error_lsb = 0
 software_projection_error_claimed = false

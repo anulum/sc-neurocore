@@ -182,20 +182,20 @@ wire_format = "hil-telemetry"
 # --- Honest scope boundaries (SYSTEM_MAP §1, §7; audit) ---------------------
 [boundaries]
 executed = [
-  "SC inference rust/numpy bit-identical for fixed seed (accel/backend.py)",
-  "SHD pipeline synthesised for Zynq XC7Z020 without weights or delays: 990 LUT / 1.9% (committed OOC synthesis report for legacy sc_shd_top; not the cost with weights), co-simulation bit-exact",
-  "Event-driven SHD core and integrity-checked AXI4-Lite loader sc_shd_event_axi (P=8, including the BRAM and LUTRAM that hold the loaded weights and delays) synthesised and routed OOC on Zynq XC7Z020-1: 12,605 LUT (23.69%), 14,075 FF (13.23%), 21 BRAM tiles (19 RAMB36E1 + 4 RAMB18E1, 15.00%), 0 DSP, routed setup WNS -4.901 ns at 100 MHz (67.11 MHz Fmax estimated from the 100 MHz run's WNS; hold not closed out of context; board execution and power unmeasured)",
+    "SC inference rust/numpy bit-identical for fixed seed (accel/backend.py)",
+    "SHD pipeline synthesised for Zynq XC7Z020 without weights or delays: 990 LUT / 1.9% (committed OOC synthesis report for legacy sc_shd_top; not the cost with weights), co-simulation bit-exact",
+    "Event-driven SHD core and integrity-checked AXI4-Lite loader sc_shd_event_axi (P=8, including the BRAM and LUTRAM that hold the loaded weights and delays) synthesised and routed OOC on Zynq XC7Z020-1: 12,605 LUT (23.69%), 14,075 FF (13.23%), 21 BRAM tiles (19 RAMB36E1 + 4 RAMB18E1, 15.00%), 0 DSP, routed setup WNS -4.901 ns at 100 MHz (67.11 MHz Fmax estimated from the 100 MHz run's WNS; hold not closed out of context; board execution and power unmeasured)",
 ]
 bounded = [
-  "Network Rust/MPI paths cover a subset (plasticity/FIM/spike-gating are Python-only)",
-  "julia/go/mojo per-package surfaces are mixed research prototypes; generated scaffolds are not execution authority and require per-module compile/parity evidence",
+    "Network Rust/MPI paths cover a subset (plasticity/FIM/spike-gating are Python-only)",
+    "julia/go/mojo per-package surfaces are mixed research prototypes; generated scaffolds are not execution authority and require per-module compile/parity evidence",
 ]
 feasibility_only = [
-  "per-language speed multipliers asserted only in docstrings (e.g. Mojo 27-214x) lack stored measured artefacts",
-  "research-tier device-substrate models (spintronic LLG not integrated; photonic circuit symbolic)",
+    "per-language speed multipliers asserted only in docstrings (e.g. Mojo 27-214x) lack stored measured artefacts",
+    "research-tier device-substrate models (spintronic LLG not integrated; photonic circuit symbolic)",
 ]
 closed = [
-  "speculative sci-fi modules are NOT in src/ (confined to repo-root research/, not importable as sc_neurocore.*)",
+    "speculative sci-fi modules are NOT in src/ (confined to repo-root research/, not importable as sc_neurocore.*)",
 ]
 
 # --- Capability catalogue (SYSTEM_MAP §7) -----------------------------------
@@ -208,21 +208,121 @@ closed = [
 # "stub" / "feasibility-only" are directly-verified exceptions. The PRIVATE audit
 # (docs/internal/audit) holds the full per-component maturity ledger.
 [capabilities.domains]
-"SC substrate & arithmetic" = ["core", "math", "utils", "encoding", "conversion", "compression", "stochastic_doctor", "doctor", "solvers"]
+"SC substrate & arithmetic" = [
+    "core",
+    "math",
+    "utils",
+    "encoding",
+    "conversion",
+    "compression",
+    "stochastic_doctor",
+    "doctor",
+    "solvers",
+]
 "Spike coding & DSP" = ["spike_codec", "spike_dsp", "spike_norm", "spike_ode", "spike_gnn"]
 "Neurons & synapses" = ["neurons", "synapses", "sources", "recorders"]
-"Plasticity & continual learning" = ["learning", "meta_plasticity", "homeostasis", "online_learning", "continual", "contrastive", "few_shot", "transfer", "distillation"]
-"Network & dynamics" = ["network", "layers", "reservoir", "topology", "graphs", "ensembles", "residual", "temporal_hierarchy", "spatial", "event_driven", "fusion"]
+"Plasticity & continual learning" = [
+    "learning",
+    "meta_plasticity",
+    "homeostasis",
+    "online_learning",
+    "continual",
+    "contrastive",
+    "few_shot",
+    "transfer",
+    "distillation",
+]
+"Network & dynamics" = [
+    "network",
+    "layers",
+    "reservoir",
+    "topology",
+    "graphs",
+    "ensembles",
+    "residual",
+    "temporal_hierarchy",
+    "spatial",
+    "event_driven",
+    "fusion",
+]
 "SCPN integration" = ["scpn", "adapters"]
 "Hardware compiler & IR" = ["compiler", "chip_compiler", "ir", "hdl", "hdl_gen", "hardware"]
 "EDA / ASIC / verification" = ["asic_flow", "chiplet", "uvm_gen", "verification", "formal", "safety_cert"]
 "Acceleration & polyglot" = ["accel", "_native", "bridges"]
-"Interop, serving & deployment" = ["cli", "nir_bridge", "export", "datasets", "model_zoo", "models", "studio", "serve", "hub", "integrations", "interfaces", "comm", "federated", "hypervisor", "pipeline", "bci_studio", "federation"]
-"Training & optimisation" = ["training", "qat", "nas", "optimizer", "snn_optimizer", "augmentation", "autofit", "fitting"]
-"Neuromorphic substrates & physical I/O" = ["bio", "bioware", "memristor", "spintronic", "optics", "analog_bridge", "sensors", "drivers", "edge", "robotics", "world_model", "transformers", "hdc", "symbolic", "neuro_symbolic", "evo_substrate", "digital_twin", "audio"]
-"Analysis, explainability & profiling" = ["analysis", "spike_train_statistics", "explain", "explainability", "debug", "profiler", "profiling", "viz", "dashboard", "energy", "energy_accounting"]
+"Interop, serving & deployment" = [
+    "cli",
+    "nir_bridge",
+    "export",
+    "datasets",
+    "model_zoo",
+    "models",
+    "studio",
+    "serve",
+    "hub",
+    "integrations",
+    "interfaces",
+    "comm",
+    "federated",
+    "hypervisor",
+    "pipeline",
+    "bci_studio",
+    "federation",
+]
+"Training & optimisation" = [
+    "training",
+    "qat",
+    "nas",
+    "optimizer",
+    "snn_optimizer",
+    "augmentation",
+    "autofit",
+    "fitting",
+]
+"Neuromorphic substrates & physical I/O" = [
+    "bio",
+    "bioware",
+    "memristor",
+    "spintronic",
+    "optics",
+    "analog_bridge",
+    "sensors",
+    "drivers",
+    "edge",
+    "robotics",
+    "world_model",
+    "transformers",
+    "hdc",
+    "symbolic",
+    "neuro_symbolic",
+    "evo_substrate",
+    "digital_twin",
+    "audio",
+]
+"Analysis, explainability & profiling" = [
+    "analysis",
+    "spike_train_statistics",
+    "explain",
+    "explainability",
+    "debug",
+    "profiler",
+    "profiling",
+    "viz",
+    "dashboard",
+    "energy",
+    "energy_accounting",
+]
 "Quantum & cognition" = ["quantum", "quantum_cognition", "chaos", "physics"]
-"Safety, security & resilience" = ["security", "privacy", "resilience", "fault_injection", "identity", "control", "swarm", "sleep", "generative"]
+"Safety, security & resilience" = [
+    "security",
+    "privacy",
+    "resilience",
+    "fault_injection",
+    "identity",
+    "control",
+    "swarm",
+    "sleep",
+    "generative",
+]
 "Wire contracts & harnesses" = ["proto", "experimental", "experiments", "benchmarks"]
 
 # Status overrides (default is "library-only"). "wired" = on the main execution

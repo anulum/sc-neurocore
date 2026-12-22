@@ -33,39 +33,39 @@ extend-exclude = [
 
 [default.extend-words]
 # Author names in references
-Yau = "Yau"       # King-Wai Yau (retinal physiologist)
-Tung = "Tung"     # Henry C. Tung (Rauch-Tung-Striebel smoother, 1965)
+Yau = "Yau"   # King-Wai Yau (retinal physiologist)
+Tung = "Tung" # Henry C. Tung (Rauch-Tung-Striebel smoother, 1965)
 # Neuroscience terms
-anf = "anf"       # Auditory Nerve Fibre (variable name)
-Shal = "Shal"     # Kv4.x (Shal/Shaker) K+ channel gene family
-VOR = "VOR"       # Vestibulo-Ocular Reflex
+anf = "anf"   # Auditory Nerve Fibre (variable name)
+Shal = "Shal" # Kv4.x (Shal/Shaker) K+ channel gene family
+VOR = "VOR"   # Vestibulo-Ocular Reflex
 # Code identifiers
-systemc = "systemc"  # SystemC (hardware description language)
-Synopsys = "Synopsys"  # Synopsys Design Constraints (SDC) format
-lik = "lik"       # abbreviation for "likelihood" (log_lik, lik_out, etc.)
-aci = "aci"       # variable name: AdaptiveCheckpointInterval instance
-bve = "bve"       # einsum index label
-ment = "ment"     # suffix fragment in the content-indexer stemmer
-ful = "ful"       # suffix fragment in the content-indexer stemmer
+systemc = "systemc"   # SystemC (hardware description language)
+Synopsys = "Synopsys" # Synopsys Design Constraints (SDC) format
+lik = "lik"           # abbreviation for "likelihood" (log_lik, lik_out, etc.)
+aci = "aci"           # variable name: AdaptiveCheckpointInterval instance
+bve = "bve"           # einsum index label
+ment = "ment"         # suffix fragment in the content-indexer stemmer
+ful = "ful"           # suffix fragment in the content-indexer stemmer
 # Hardware / reliability acronyms
-aer = "aer"       # Address-Event Representation (neuromorphic event encoding)
-DED = "DED"       # Double-Error-Detection (SEC-DED ECC)
-ane = "ane"       # Apple Neural Engine profile identifier
-VALU = "VALU"     # AMD vector ALU block naming
-useed = "useed"   # Posit arithmetic useed term: 2^(2^es)
-evn = "evn"       # ECP5 EVN board identifier
-hace = "hace"     # Verilog hex literal 16'hACE1 (EscapeRate LFSR RNG seed), tokenised as "hace"
-KNW = "KNW"       # Lattice iCE40 primitive SB_RAM40_4KNW (negative-edge write clock)
-dout = "dout"     # Verilog data-out port name in synthesis test designs
-numer = "numer"   # Verilog signal fragment: abs_scc_numer and probe_scc_numer in hdl_gen/safety/safety_monitor.sv
-trian = "trian"   # deliberately misspelt label in a training-config refusal test
+aer = "aer"     # Address-Event Representation (neuromorphic event encoding)
+DED = "DED"     # Double-Error-Detection (SEC-DED ECC)
+ane = "ane"     # Apple Neural Engine profile identifier
+VALU = "VALU"   # AMD vector ALU block naming
+useed = "useed" # Posit arithmetic useed term: 2^(2^es)
+evn = "evn"     # ECP5 EVN board identifier
+hace = "hace"   # Verilog hex literal 16'hACE1 (EscapeRate LFSR RNG seed), tokenised as "hace"
+KNW = "KNW"     # Lattice iCE40 primitive SB_RAM40_4KNW (negative-edge write clock)
+dout = "dout"   # Verilog data-out port name in synthesis test designs
+numer = "numer" # Verilog signal fragment: abs_scc_numer and probe_scc_numer in hdl_gen/safety/safety_monitor.sv
+trian = "trian" # deliberately misspelt label in a training-config refusal test
 # Scientific journal abbreviations
 Reson = "Reson"   # Journal abbreviation, e.g. J. Magn. Reson.
 sur = "sur"       # French bibliography title word
 Dorp = "Dorp"     # Author name: van Dorp
 Collet = "Collet" # Author name: Pierre Collet
 # Cargo.lock / third-party crate descriptions
-THS = "THS"          # abbreviation in rand crate docs
+THS = "THS" # abbreviation in rand crate docs
 
 [default.extend-identifiers]
-nin = "nin"         # NumPy ufunc input-count attribute
+nin = "nin" # NumPy ufunc input-count attribute

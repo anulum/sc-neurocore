@@ -15,38 +15,38 @@ name = "sc-neurocore"
 version = "4.3.0"
 description = "Stochastic Computing SNN framework: NumPy + Rust SIMD + FPGA RTL."
 authors = [
-  { name = "Miroslav Šotek", email = "protoscience@anulum.li" }
+    { name = "Miroslav Šotek", email = "protoscience@anulum.li" },
 ]
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.14"
 keywords = [
-  "neuromorphic",
-  "stochastic-computing",
-  "fpga",
-  "spiking-neural-networks",
-  "hyper-dimensional-computing",
-  "rust",
-  "hardware-simulation",
-  "petri-nets",
+    "neuromorphic",
+    "stochastic-computing",
+    "fpga",
+    "spiking-neural-networks",
+    "hyper-dimensional-computing",
+    "rust",
+    "hardware-simulation",
+    "petri-nets",
 ]
 classifiers = [
-  "Development Status :: 4 - Beta",
-  "Intended Audience :: Science/Research",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.14",
-  "Programming Language :: Rust",
-  "Topic :: Scientific/Engineering :: Artificial Intelligence",
-  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
-  "Typing :: Typed",
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+    "Typing :: Typed",
 ]
 dependencies = [
-  "numpy>=1.24",
-  "scipy>=1.10",
-  "defusedxml>=0.7.1",
-  "tomli-w>=1.0",
-  "typing-extensions>=4.0,<5",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "defusedxml>=0.7.1",
+    "tomli-w>=1.0",
+    "typing-extensions>=4.0,<5",
 ]
 
 [project.urls]
@@ -85,76 +85,109 @@ hdc-reference = ["torch-hd==5.8.4"]
 # identical to accel/mojo/pixi.toml and the locked CI inputs. Mypy and Ruff are
 # pinned to the versions of requirements/lint.in, which the scanner manifest
 # and the typing runner's own version check name.
-dev = ["pytest", "pytest-cov", "pytest-xdist", "filelock", "hypothesis", "mypy==2.4.1", "ruff==0.17.5", "bandit", "pyyaml", "onnx", "pint>=0.23", "sympy>=1.12", "mojo==1.0.0; platform_system != 'Windows'", "tomli-w>=1.0"]
+dev = [
+    "pytest",
+    "pytest-cov",
+    "pytest-xdist",
+    "filelock",
+    "hypothesis",
+    "mypy==2.4.1",
+    "ruff==0.17.5",
+    "bandit",
+    "pyyaml",
+    "onnx",
+    "pint>=0.23",
+    "sympy>=1.12",
+    "mojo==1.0.0; platform_system != 'Windows'",
+    "tomli-w>=1.0",
+]
 dev-full = ["sc-neurocore[dev]", "jax", "jaxlib", "qiskit", "pennylane", "qiskit-aer", "qiskit-ibm-runtime"]
 accel = ["numba>=0.56"]
 gpu = ["cupy-cuda12x>=12.0"]
 hdl = ["pint>=0.23"]
-symbolic = ["sympy>=1.12"]  # exponential-Euler symbolic Jacobian (method="exp_euler")
+symbolic = ["sympy>=1.12"] # exponential-Euler symbolic Jacobian (method="exp_euler")
 license = ["httpx>=0.27"]
 full = [
-  "numba>=0.56",
-  "matplotlib>=3.5",
-  "networkx",
-  "onnx",
-  "torch>=2.0",
-  # nir 1.0.8 made Flatten.input_type mandatory. The bridge supplies it explicitly;
-  # keep the upper bound fail-closed until the next NIR schema line is validated.
-  "nir>=1.0,<1.0.9",
-  # The hosted job API needs FastAPI 0.141.1 for its discriminated request schemas and AnyIO
-  # 4.14.2 for its worker threads; the storage protocol needs Pydantic 2.12 for
-  # Field(exclude_if=...). With FastAPI 0.100 the application factory fails at start.
-  "fastapi>=0.141.1",
-  "anyio>=4.14.2,<5",
-  "pydantic>=2.12,<3",
-  "starlette>=1.6,<2",
-  # FastAPI 0.165.1 passes its OpenTelemetry logger arguments positionally; opentelemetry-api
-  # 1.46.0 made them keyword-only, so every Studio request fails. Keep the bound until FastAPI
-  # calls get_logger with keywords.
-  "opentelemetry-api>=1.44,<1.46",
-  "uvicorn[standard]>=0.20",
-  "httpx>=0.27",
-  "httpx2>=2.5,<3",
-  "PyWavelets>=1.4",
-  "zstandard>=0.22",
-  "scikit-learn>=1.3",
-  "pint>=0.23",
-  "sympy>=1.12",
-  "qiskit",
-  "pennylane",
-  "qiskit-aer",
-  "qiskit-ibm-runtime",
+    "numba>=0.56",
+    "matplotlib>=3.5",
+    "networkx",
+    "onnx",
+    "torch>=2.0",
+    # nir 1.0.8 made Flatten.input_type mandatory. The bridge supplies it explicitly;
+    # keep the upper bound fail-closed until the next NIR schema line is validated.
+    "nir>=1.0,<1.0.9",
+    # The hosted job API needs FastAPI 0.141.1 for its discriminated request schemas and AnyIO
+    # 4.14.2 for its worker threads; the storage protocol needs Pydantic 2.12 for
+    # Field(exclude_if=...). With FastAPI 0.100 the application factory fails at start.
+    "fastapi>=0.141.1",
+    "anyio>=4.14.2,<5",
+    "pydantic>=2.12,<3",
+    "starlette>=1.6,<2",
+    # FastAPI 0.165.1 passes its OpenTelemetry logger arguments positionally; opentelemetry-api
+    # 1.46.0 made them keyword-only, so every Studio request fails. Keep the bound until FastAPI
+    # calls get_logger with keywords.
+    "opentelemetry-api>=1.44,<1.46",
+    "uvicorn[standard]>=0.20",
+    "httpx>=0.27",
+    "httpx2>=2.5,<3",
+    "PyWavelets>=1.4",
+    "zstandard>=0.22",
+    "scikit-learn>=1.3",
+    "pint>=0.23",
+    "sympy>=1.12",
+    "qiskit",
+    "pennylane",
+    "qiskit-aer",
+    "qiskit-ibm-runtime",
 ]
 research = ["matplotlib>=3.5", "networkx", "onnx", "torch>=2.0"]
 chemistry = [
-  "ase>=3.23",
-  "basis-set-exchange>=0.10",
-  "cclib>=1.8",
-  "periodictable>=2.0",
+    "ase>=3.23",
+    "basis-set-exchange>=0.10",
+    "cclib>=1.8",
+    "periodictable>=2.0",
 ]
 training = ["torch>=2.0"]
 jax = ["jax", "jaxlib"]
 julia = ["juliacall>=0.9"]
 annealing = ["dwave-neal", "dimod"]
 quantum = ["qiskit", "pennylane", "qiskit-aer", "qiskit-ibm-runtime"]
-quantum-cognition = ["sc-neurocore[quantum]"]  # Fisher-Posner experimental layer
-nir = ["nir>=1.0,<1.0.9", "h5py>=3.0,<4"]  # nir 1.0.8 makes Flatten.input_type mandatory; supplied by nir_bridge.export; h5py: the interchange notes read NIR files directly
+quantum-cognition = ["sc-neurocore[quantum]"] # Fisher-Posner experimental layer
+nir = [
+    "nir>=1.0,<1.0.9",
+    "h5py>=3.0,<4",
+] # nir 1.0.8 makes Flatten.input_type mandatory; supplied by nir_bridge.export; h5py: the interchange notes read NIR files directly
 interop-snntorch = ["nir==1.0.8", "snntorch==1.0.0", "nirtorch==2.6", "torch>=2.0"]
 # Sinabs 3.1.3 requires nir<=1.0.4; NIRTorch 2.0.3+ requires nir>=1.0.6.
 # Keep this legacy reference profile separate from interop-snntorch.
 interop-sinabs = ["nir==1.0.4", "sinabs==3.1.3", "nirtorch==2.0.2", "torch>=2.0"]
-neuroml = ["libNeuroML>=0.6.7,<0.7"]  # write and schema-validate NeuroML 2 documents
-sonata = ["libsonata>=0.2.2,<0.3", "h5py>=3.0,<4"]  # read SONATA circuits through the reference library; h5py: the importer reads the HDF5 tables directly
+neuroml = ["libNeuroML>=0.6.7,<0.7"] # write and schema-validate NeuroML 2 documents
+sonata = [
+    "libsonata>=0.2.2,<0.3",
+    "h5py>=3.0,<4",
+] # read SONATA circuits through the reference library; h5py: the importer reads the HDF5 tables directly
 mpi = ["mpi4py>=3.0"]
-studio = ["fastapi>=0.141.1", "anyio>=4.14.2,<5", "pydantic>=2.12,<3", "starlette>=1.6,<2", "opentelemetry-api>=1.44,<1.46", "uvicorn[standard]>=0.20", "httpx>=0.27", "httpx2>=2.5,<3", "nir>=1.0,<1.0.9", "pint>=0.23", "sympy>=1.12"]  # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
+studio = [
+    "fastapi>=0.141.1",
+    "anyio>=4.14.2,<5",
+    "pydantic>=2.12,<3",
+    "starlette>=1.6,<2",
+    "opentelemetry-api>=1.44,<1.46",
+    "uvicorn[standard]>=0.20",
+    "httpx>=0.27",
+    "httpx2>=2.5,<3",
+    "nir>=1.0,<1.0.9",
+    "pint>=0.23",
+    "sympy>=1.12",
+] # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
 desktop = ["PySide6-WebEngine==6.12.0.140"]
-federation = ["scpn-studio-platform>=0.11.3,<0.12"]  # Hub federation vertical (sc_neurocore.federation)
+federation = ["scpn-studio-platform>=0.11.3,<0.12"] # Hub federation vertical (sc_neurocore.federation)
 docs = [
-  "mkdocs>=1.6",
-  "mkdocs-material>=9.5",
-  "mkdocstrings[python]>=0.25",
-  "sphinx>=8,<10",
-  "furo>=2024.8.6",
+    "mkdocs>=1.6",
+    "mkdocs-material>=9.5",
+    "mkdocstrings[python]>=0.25",
+    "sphinx>=8,<10",
+    "furo>=2024.8.6",
 ]
 compression = ["PyWavelets>=1.4", "zstandard>=0.22"]
 optics = ["gdsfactory>=9.0"]
@@ -164,22 +197,38 @@ units = ["pint>=0.23"]
 [tool.setuptools.packages.find]
 where = ["src"]
 exclude = [
-    "sc_neurocore.audio", "sc_neurocore.audio.*",
-    "sc_neurocore.generative", "sc_neurocore.generative.*",
-    "sc_neurocore.world_model", "sc_neurocore.world_model.*",
-    "sc_neurocore.dashboard", "sc_neurocore.dashboard.*",
-    "sc_neurocore.viz", "sc_neurocore.viz.*",
-    "sc_neurocore.analysis", "sc_neurocore.analysis.*",
-    "sc_neurocore.experiments", "sc_neurocore.experiments.*",
-    "sc_neurocore.drivers", "sc_neurocore.drivers.*",
-    "sc_neurocore.interfaces", "sc_neurocore.interfaces.*",
-    "sc_neurocore.swarm", "sc_neurocore.swarm.*",
-    "sc_neurocore.sleep", "sc_neurocore.sleep.*",
-    "sc_neurocore.optics", "sc_neurocore.optics.*",
-    "sc_neurocore.chaos", "sc_neurocore.chaos.*",
-    "sc_neurocore.bio", "sc_neurocore.bio.*",
-    "sc_neurocore.robotics", "sc_neurocore.robotics.*",
-    "sc_neurocore.physics", "sc_neurocore.physics.*",
+    "sc_neurocore.audio",
+    "sc_neurocore.audio.*",
+    "sc_neurocore.generative",
+    "sc_neurocore.generative.*",
+    "sc_neurocore.world_model",
+    "sc_neurocore.world_model.*",
+    "sc_neurocore.dashboard",
+    "sc_neurocore.dashboard.*",
+    "sc_neurocore.viz",
+    "sc_neurocore.viz.*",
+    "sc_neurocore.analysis",
+    "sc_neurocore.analysis.*",
+    "sc_neurocore.experiments",
+    "sc_neurocore.experiments.*",
+    "sc_neurocore.drivers",
+    "sc_neurocore.drivers.*",
+    "sc_neurocore.interfaces",
+    "sc_neurocore.interfaces.*",
+    "sc_neurocore.swarm",
+    "sc_neurocore.swarm.*",
+    "sc_neurocore.sleep",
+    "sc_neurocore.sleep.*",
+    "sc_neurocore.optics",
+    "sc_neurocore.optics.*",
+    "sc_neurocore.chaos",
+    "sc_neurocore.chaos.*",
+    "sc_neurocore.bio",
+    "sc_neurocore.bio.*",
+    "sc_neurocore.robotics",
+    "sc_neurocore.robotics.*",
+    "sc_neurocore.physics",
+    "sc_neurocore.physics.*",
 ]
 
 [tool.setuptools.cmdclass]
@@ -187,45 +236,45 @@ build_py = "build_support.BuildStudioResources"
 
 [tool.setuptools.package-data]
 sc_neurocore = [
-  "py.typed",
-  "juliapkg.json",
-  "accel/measured_backend_orders.json",
-  "accel/julia/datasets/*.jl",
-  "accel/julia/conversion/*.jl",
-  "accel/julia/neurons/adaptive_threshold_if.jl",
-  "accel/mojo/kernels/ann_to_snn*.mojo",
-  "accel/mojo/kernels/qcfs.mojo",
-  "accel/mojo/kernels/adaptive_threshold_if.mojo",
-  "accel/mojo/adaptive_threshold_if/*.mojo",
-  "accel/go/go.mod",
-  "accel/go/adaptive_threshold_if/*.go",
-  "accel/go/adaptive_threshold_if/abi.h",
-  "accel/go/conversion/*.go",
-  "accel/go/conversion/cshared/*.go",
-  "accel/go/conversion/cshared/abi.h",
-  "accel/go/conversion/qcfscshared/*.go",
-  "accel/rust/safety/ann_to_snn*.rs",
-  "accel/rust/safety/if_native/src/*.rs",
-  "accel/rust/safety/if_native/Cargo.toml",
-  "accel/rust/safety/if_native/Cargo.lock",
-  "accel/rust/safety/qcfs.rs",
-  "accel/rust/safety/adaptive_threshold_if.rs",
-  "accel/rust/safety/qcfs_native/src/*.rs",
-  "accel/rust/safety/qcfs_native/Cargo.toml",
-  "accel/rust/safety/qcfs_native/Cargo.lock",
-  "model_zoo/weights/*.npz",
-  "hardware/*.v",
-  "hdl/primitives/*.v",
-  "hdl/primitives/ice40/*.v",
-  "hdl_gen/safety/*.sv",
-  "hdl_gen/openroad_flow/*.sh",
-  "neurons/model_schemas/*.json",
-  "neurons/model_schemas/*.toml",
-  "neurons/reference_trace_data/*.json",
-  "neurons/reference_receipts/*.json",
-  "neurons/model_descriptors/*.toml",
-  "studio/verified_readiness.json",
-  "studio/desktop/icon.svg",
+    "py.typed",
+    "juliapkg.json",
+    "accel/measured_backend_orders.json",
+    "accel/julia/datasets/*.jl",
+    "accel/julia/conversion/*.jl",
+    "accel/julia/neurons/adaptive_threshold_if.jl",
+    "accel/mojo/kernels/ann_to_snn*.mojo",
+    "accel/mojo/kernels/qcfs.mojo",
+    "accel/mojo/kernels/adaptive_threshold_if.mojo",
+    "accel/mojo/adaptive_threshold_if/*.mojo",
+    "accel/go/go.mod",
+    "accel/go/adaptive_threshold_if/*.go",
+    "accel/go/adaptive_threshold_if/abi.h",
+    "accel/go/conversion/*.go",
+    "accel/go/conversion/cshared/*.go",
+    "accel/go/conversion/cshared/abi.h",
+    "accel/go/conversion/qcfscshared/*.go",
+    "accel/rust/safety/ann_to_snn*.rs",
+    "accel/rust/safety/if_native/src/*.rs",
+    "accel/rust/safety/if_native/Cargo.toml",
+    "accel/rust/safety/if_native/Cargo.lock",
+    "accel/rust/safety/qcfs.rs",
+    "accel/rust/safety/adaptive_threshold_if.rs",
+    "accel/rust/safety/qcfs_native/src/*.rs",
+    "accel/rust/safety/qcfs_native/Cargo.toml",
+    "accel/rust/safety/qcfs_native/Cargo.lock",
+    "model_zoo/weights/*.npz",
+    "hardware/*.v",
+    "hdl/primitives/*.v",
+    "hdl/primitives/ice40/*.v",
+    "hdl_gen/safety/*.sv",
+    "hdl_gen/openroad_flow/*.sh",
+    "neurons/model_schemas/*.json",
+    "neurons/model_schemas/*.toml",
+    "neurons/reference_trace_data/*.json",
+    "neurons/reference_receipts/*.json",
+    "neurons/model_descriptors/*.toml",
+    "studio/verified_readiness.json",
+    "studio/desktop/icon.svg",
 ]
 
 [tool.deptry]
@@ -254,16 +303,47 @@ optional_dependencies_dev_groups = ["dev", "dev-full", "docs"]
 
 [tool.deptry.per_rule_ignores]
 DEP001 = [
-  "dwave", "gdstk", "lava", "llm", "meep", "nupack", "psutil", "pynq", "sc_neurocore_engine",
-  "scpn_cross_layer_integration_L1_L7", "scpn_evo2_real_interface", "scpn_opentrions_verify",
-  "setuptools", "tomli", "tonic", "torchvision", "wandb", "watchdog",
+    "dwave",
+    "gdstk",
+    "lava",
+    "llm",
+    "meep",
+    "nupack",
+    "psutil",
+    "pynq",
+    "sc_neurocore_engine",
+    "scpn_cross_layer_integration_L1_L7",
+    "scpn_evo2_real_interface",
+    "scpn_opentrions_verify",
+    "setuptools",
+    "tomli",
+    "tonic",
+    "torchvision",
+    "wandb",
+    "watchdog",
 ]
 DEP002 = [
-  "ase", "basis-set-exchange", "cclib", "dwave-neal", "httpx2", "jaxlib", "libNeuroML", "networkx",
-  "nirtorch", "opentelemetry-api", "periodictable", "sinabs", "torch-hd",
+    "ase",
+    "basis-set-exchange",
+    "cclib",
+    "dwave-neal",
+    "httpx2",
+    "jaxlib",
+    "libNeuroML",
+    "networkx",
+    "nirtorch",
+    "opentelemetry-api",
+    "periodictable",
+    "sinabs",
+    "torch-hd",
 ]
 DEP003 = [
-  "gdstk", "psutil", "sc_neurocore_engine", "setuptools", "tomli", "torchvision",
+    "gdstk",
+    "psutil",
+    "sc_neurocore_engine",
+    "setuptools",
+    "tomli",
+    "torchvision",
 ]
 
 [tool.pytest.ini_options]
@@ -285,9 +365,9 @@ relative_files = true
 # variable and reads every rule in its unset form.
 omit = [
     # --- Requires external hardware/services ---
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum/hardware_bridge.py",     # IBM Quantum hardware
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/bridge_adapter.py",  # Optional PennyLane
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",    # Intel Loihi hardware
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum/hardware_bridge.py",          # IBM Quantum hardware
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/bridge_adapter.py", # Optional PennyLane
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",         # Intel Loihi hardware
     # safety_cert/_vivado_runner.py only finds, starts and waits on Vivado, which hosted runners lack;
     # every refusal and measurement of the Vivado route is measured on recorded real runs. Pinned omit
     # (owner, 2026-12-01): tests/test_vivado_ci_contract.py holds it to this one path and to the module
@@ -296,31 +376,31 @@ omit = [
     # interfaces/ccw_bridge.py is a pure-stdlib+numpy data-transformation bridge,
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # --- Requires optional heavy deps (torch, JAX, nir) ---
-    "*/training/*",                     # PyTorch training pipeline
-    "*/conversion/*",                   # ANN-to-SNN (torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py",              # PyTorch QAT (requires torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/lsq.py",                    # Learned Step Size Quantization (requires torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/pact.py",                   # PACT clipping activation (requires torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/observers.py",              # Quantisation observers (requires torch)
+    "*/training/*",                                                    # PyTorch training pipeline
+    "*/conversion/*",                                                  # ANN-to-SNN (torch)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py", # PyTorch QAT (requires torch)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/lsq.py",       # Learned Step Size Quantization (requires torch)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/pact.py",      # PACT clipping activation (requires torch)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/observers.py", # Quantisation observers (requires torch)
     # core/bipolar.py is now covered (tests/test_bipolar_sc.py, 100%); no longer omitted.
     # adapters/neuroml.py is a pure-stdlib (xml.etree) importer, now covered
     # (tests/test_neuroml_import.py, 100%); no longer omitted.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/adapters/sonata.py",            # SONATA HDF5 importer (requires optional h5py)
-    "*/src/sc_neurocore/nir_bridge/[efghinpqs]*.py",  # NIR interop (nir package); the package __init__ is measured
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",           # JAX GPU backend
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",      # JAX dense layer
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",  # Optional Julia backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py",  # Optional Julia backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/scpn/__init__.py",   # Optional Julia backend shim (DCLS tent)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/adapters/sonata.py",                   # SONATA HDF5 importer (requires optional h5py)
+    "*/src/sc_neurocore/nir_bridge/[efghinpqs]*.py",                                       # NIR interop (nir package); the package __init__ is measured
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/jax_backend.py",                 # JAX GPU backend
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/layers/jax_dense_layer.py",            # JAX dense layer
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/neurons/__init__.py",      # Optional Julia backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/solvers/__init__.py",      # Optional Julia backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/scpn/__init__.py",         # Optional Julia backend shim (DCLS tent)
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/mixed_dense/__init__.py",  # Optional Julia backend shim (mixed dense)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/adc_to_spike/__init__.py",  # Optional Julia backend shim (ADC-to-spike)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/rk4_neurons/__init__.py",  # Optional Go backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/dcls_tent/__init__.py",  # Optional Go backend shim (DCLS tent)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/mixed_dense/__init__.py",  # Optional Go backend shim (mixed dense)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/adc_to_spike/__init__.py",  # Optional Go backend shim (ADC-to-spike)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py",  # Optional Mojo backend shim
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/dcls_tent/__init__.py",  # Optional Mojo backend shim (DCLS tent)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/mixed_dense/__init__.py",  # Optional Mojo backend shim (mixed dense)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/julia/adc_to_spike/__init__.py", # Optional Julia backend shim (ADC-to-spike)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/rk4_neurons/__init__.py",     # Optional Go backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/dcls_tent/__init__.py",       # Optional Go backend shim (DCLS tent)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/mixed_dense/__init__.py",     # Optional Go backend shim (mixed dense)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/go/adc_to_spike/__init__.py",    # Optional Go backend shim (ADC-to-spike)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py",   # Optional Mojo backend shim
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/dcls_tent/__init__.py",     # Optional Mojo backend shim (DCLS tent)
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/mixed_dense/__init__.py",   # Optional Mojo backend shim (mixed dense)
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/accel/mojo/adc_to_spike/__init__.py",  # Optional Mojo backend shim (ADC-to-spike)
     # --- Neuron model files below 100 % in the measured union (114 of 177) ---
     # Listed one by one; every other neurons/models/ file is measured and must stay at 100 %.
@@ -457,7 +537,7 @@ omit = [
     # drivers/*.py are pure-Python PYNQ/twin drivers, now covered
     # (tests/test_pynq_driver.py, test_physical_twin_*.py, test_verify_hardware_link.py, 100%);
     # no longer omitted.
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py",  # filesystem daemon, integration-tested outside unit CI
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py", # filesystem daemon, integration-tested outside unit CI
     # audio/adaptive_engine.py + audio/evs_engine.py are now covered
     # (test_adaptive_audio.py, test_audio_evs_contracts.py, ...); no longer omitted.
     # sleep/report_generator.py + sleep/sleep_optimizer.py are now covered
@@ -503,7 +583,7 @@ omit = [
 ]
 
 [tool.coverage.report]
-fail_under = 100  # Exact retained aggregate: 65,373/65,373 statements at tip 2e6118ba5.
+fail_under = 100 # Exact retained aggregate: 65,373/65,373 statements at tip 2e6118ba5.
 # Report the repository source tree only. Distribution acceptance tests import an
 # extracted wheel copy of the package from a temporary directory. Subprocess
 # measurement records those copies by package name; they are not repository source
@@ -539,15 +619,28 @@ exclude = ["scripts", "research", "experiments", "examples", "cosim", "bridge", 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
 ignore = [
-  "E501",   # line too long (ruff format handles formatting)
-  "E402",   # module-level import not at top (test files use mid-file imports)
-  "E741",   # ambiguous variable name (I is standard for current in physics)
-  "I001",   # import sorting (not enforced yet, ~500 pre-existing violations)
-  "UP006", "UP007", "UP015", "UP031", "UP035", "UP037", "UP045",  # typing modernization + open() mode arg
-  "F841",   # unused variable (many in demo/experiment scripts)
-  "SIM102", "SIM105", "SIM108",  # style simplifications
-  "B007",   # unused loop control variable
-  "B017", "B018", "B023", "B028", "B904", "B905",  # minor bugbear rules
+    "E501",   # line too long (ruff format handles formatting)
+    "E402",   # module-level import not at top (test files use mid-file imports)
+    "E741",   # ambiguous variable name (I is standard for current in physics)
+    "I001",   # import sorting (not enforced yet, ~500 pre-existing violations)
+    "UP006",
+    "UP007",
+    "UP015",
+    "UP031",
+    "UP035",
+    "UP037",
+    "UP045",  # typing modernization + open() mode arg
+    "F841",   # unused variable (many in demo/experiment scripts)
+    "SIM102",
+    "SIM105",
+    "SIM108", # style simplifications
+    "B007",   # unused loop control variable
+    "B017",
+    "B018",
+    "B023",
+    "B028",
+    "B904",
+    "B905",   # minor bugbear rules
 ]
 
 # NumPy-convention docstrings (BROADCAST_2026-06-17). `D` is not yet in the global
@@ -575,7 +668,62 @@ ignore_missing_imports = false
 
 # External untyped third-party dependencies — no upstream stubs available.
 [[tool.mypy.overrides]]
-module = ['cupy.*', 'cupyx.*', 'mpi4py.*', 'numba.*', 'matplotlib.*', 'scipy.*', 'sklearn.*', 'networkx.*', 'onnx.*', 'torch.*', 'torchvision.*', 'gym.*', 'flask.*', 'scpn_evo2_real_interface.*', 'scpn_opentrions_verify.*', 'scpn_cross_layer_integration_L1_L7.*', 'jax.*', 'qiskit.*', 'pennylane.*', 'qiskit_aer.*', 'qiskit_ibm_runtime.*', 'psutil.*', 'watchdog.*', 'pytest.*', 'llm.*', 'fastapi.*', 'uvicorn.*', 'starlette.*', 'pydantic.*', 'httpx.*', 'nir.*', 'h5py.*', 'orjson.*', 'sc_neurocore_engine.*', 'tonic.*', 'lava.*', 'wandb.*', 'yaml.*', 'serial.*', 'usb.*', 'zstandard.*', 'pywt.*', 'juliacall.*', 'gdsfactory.*', 'meep.*', 'gdstk.*', 'dimod.*', 'dwave.*', 'nupack.*', 'sympy.*', 'neuroml.*', 'libsonata.*', 'snntorch.*', 'spikingjelly.*']
+module = [
+    'cupy.*',
+    'cupyx.*',
+    'mpi4py.*',
+    'numba.*',
+    'matplotlib.*',
+    'scipy.*',
+    'sklearn.*',
+    'networkx.*',
+    'onnx.*',
+    'torch.*',
+    'torchvision.*',
+    'gym.*',
+    'flask.*',
+    'scpn_evo2_real_interface.*',
+    'scpn_opentrions_verify.*',
+    'scpn_cross_layer_integration_L1_L7.*',
+    'jax.*',
+    'qiskit.*',
+    'pennylane.*',
+    'qiskit_aer.*',
+    'qiskit_ibm_runtime.*',
+    'psutil.*',
+    'watchdog.*',
+    'pytest.*',
+    'llm.*',
+    'fastapi.*',
+    'uvicorn.*',
+    'starlette.*',
+    'pydantic.*',
+    'httpx.*',
+    'nir.*',
+    'h5py.*',
+    'orjson.*',
+    'sc_neurocore_engine.*',
+    'tonic.*',
+    'lava.*',
+    'wandb.*',
+    'yaml.*',
+    'serial.*',
+    'usb.*',
+    'zstandard.*',
+    'pywt.*',
+    'juliacall.*',
+    'gdsfactory.*',
+    'meep.*',
+    'gdstk.*',
+    'dimod.*',
+    'dwave.*',
+    'nupack.*',
+    'sympy.*',
+    'neuroml.*',
+    'libsonata.*',
+    'snntorch.*',
+    'spikingjelly.*',
+]
 ignore_missing_imports = true
 
 # Strict-typing burn-down ledger — COMPLETE (2026-06-21). Package-wide
@@ -591,7 +739,17 @@ ignore_missing_imports = true
 # Exception rationale: the archived §1.4 closeout documents the missing upstream stubs.
 [[tool.mypy.overrides]]
 # torch subclasses: without torch (the CI lint job installs none) the base is Any.
-module = ['sc_neurocore.training.*', 'sc_neurocore.qat.*', 'sc_neurocore.conversion.*', 'sc_neurocore.studio.event_training_data', 'sc_neurocore.accel.jax_backend', 'sc_neurocore.accel.jit_kernels', 'sc_neurocore.nas.*', 'sc_neurocore._native.*', 'sc_neurocore.quantum_cognition.fs_watcher']
+module = [
+    'sc_neurocore.training.*',
+    'sc_neurocore.qat.*',
+    'sc_neurocore.conversion.*',
+    'sc_neurocore.studio.event_training_data',
+    'sc_neurocore.accel.jax_backend',
+    'sc_neurocore.accel.jit_kernels',
+    'sc_neurocore.nas.*',
+    'sc_neurocore._native.*',
+    'sc_neurocore.quantum_cognition.fs_watcher',
+]
 disallow_subclassing_any = false
 disallow_untyped_decorators = false
 disallow_untyped_calls = false

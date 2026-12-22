@@ -24,9 +24,9 @@ description = "SHA-256 content digests keyed by Lapicque source paths"
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
-  '''^benchmarks/results/bench_lapicque\.json$''',
-  '''^benchmarks/results/local_python_2026-06-17_lapicque_exact_flow\.json$''',
-  '''^tests/fixtures/engine_abi_default\.json$''',
+    '''^benchmarks/results/bench_lapicque\.json$''',
+    '''^benchmarks/results/local_python_2026-06-17_lapicque_exact_flow\.json$''',
+    '''^tests/fixtures/engine_abi_default\.json$''',
 ]
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']

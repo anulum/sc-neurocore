@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — TOML formatting configuration (taplo)
+
+# These files keep their bytes: measured evidence (benchmark results, backend orders, codec
+# records) holds the SHA-256 of each as it stands, and a change of layout alone would end that
+# match. Format a file and drop it from this list when its evidence is next recorded.
+exclude = [
+    "bridge/pyproject.toml",
+    "src/sc_neurocore/neurons/model_schemas/adex.toml",
+    "src/sc_neurocore/neurons/model_schemas/energy_lif.toml",
+    "src/sc_neurocore/neurons/model_schemas/larter_breakspear.toml",
+    "src/sc_neurocore/neurons/model_schemas/mckean.toml",
+    "src/sc_neurocore/neurons/model_schemas/nmda_neuron.toml",
+    "src/sc_neurocore/neurons/model_schemas/sc_decoupled_adaptation_ion_mass.toml",
+    "src/sc_neurocore/neurons/model_schemas/sc_normalized_energy_lif.toml",
+    "src/sc_neurocore/neurons/model_schemas/sc_sigma_delta_accumulator.toml",
+    "src/sc_neurocore/neurons/model_schemas/sc_triangular_mckean.toml",
+    "src/sc_neurocore/neurons/model_schemas/sc_wb_nmda_magnesium_block.toml",
+    "src/sc_neurocore/neurons/model_schemas/sigma_delta.toml",
+]
+
+[formatting]
+# Four-space indentation, as the Cargo and Python sources are written.
+indent_string = "    "
+# Arrays wrap past 120 columns, the limit the YAML files keep.
+column_width = 120
+# A multi-line array, such as one dependency per line, stays multi-line.
+array_auto_collapse = false

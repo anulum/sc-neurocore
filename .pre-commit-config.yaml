@@ -64,6 +64,13 @@ repos:
         entry: hadolint
         language: system
         files: '(^|/)Dockerfile(\.(?!md$)[a-z]+)?$'
+      # taplo 0.10.0, installed the same way; .taplo.toml holds the layout and names the files whose
+      # bytes are recorded in evidence.
+      - id: taplo
+        name: TOML format (taplo)
+        entry: taplo fmt --check
+        language: system
+        types: [toml]
       - id: docstring-policy-scope
         name: documentation policy scope
         entry: python -m tools.docstring_policy_guard

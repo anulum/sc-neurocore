@@ -76,5 +76,20 @@ jobs:
           chmod +x "$RUNNER_TEMP/hadolint/hadolint"
           echo "$RUNNER_TEMP/hadolint" >> "$GITHUB_PATH"
 
+      - name: Install the pinned taplo binary
+        # The release publishes no digest; this is the SHA-256 of the asset recorded at its first
+        # download, the same binary the workstations run.
+        env:
+          TAPLO_VERSION: "0.10.0"
+          TAPLO_SHA256: "8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156"
+        run: |
+          mkdir -p "$RUNNER_TEMP/taplo"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/taplo/taplo.gz" \
+            "https://github.com/tamasfe/taplo/releases/download/${TAPLO_VERSION}/taplo-linux-x86_64.gz"
+          echo "${TAPLO_SHA256}  $RUNNER_TEMP/taplo/taplo.gz" | sha256sum --check --strict
+          gunzip "$RUNNER_TEMP/taplo/taplo.gz"
+          chmod +x "$RUNNER_TEMP/taplo/taplo"
+          echo "$RUNNER_TEMP/taplo" >> "$GITHUB_PATH"
+
       - name: Run all hooks
         run: pre-commit run --show-diff-on-failure --color=always --all-files

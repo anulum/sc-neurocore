@@ -53,9 +53,21 @@ load_average_before = "7.75 7.94 8.92"
 "neurons::channels::persistent_na::tests::nap_performance_1k_steps" = [31.93, 27.86, 32.39, 29.75, 29.98]
 "neurons::channels::sk::tests::sk_performance_1k_steps" = [30.59, 27.24, 29.36, 29.79, 31.27]
 "neurons::channels::t_type_ca::tests::ttype_performance_1k_steps" = [36.59, 34.81, 39.39, 37.15, 32.64]
-"neurons::interneurons::cerebellar_basket_neuron::tests::basket_performance_5k_steps" = [82.86, 100.7, 111.9, 86.71, 106.0]
+"neurons::interneurons::cerebellar_basket_neuron::tests::basket_performance_5k_steps" = [
+    82.86,
+    100.7,
+    111.9,
+    86.71,
+    106.0,
+]
 "neurons::interneurons::chandelier_neuron::tests::chandelier_performance_5k_steps" = [94.14, 206.8, 72.6, 103.6, 100.2]
-"neurons::interneurons::martinotti_neuron::tests::martinotti_performance_10k_steps" = [118.0, 129.7, 123.6, 92.56, 110.8]
+"neurons::interneurons::martinotti_neuron::tests::martinotti_performance_10k_steps" = [
+    118.0,
+    129.7,
+    123.6,
+    92.56,
+    110.8,
+]
 "neurons::interneurons::pv_fast_spiking::tests::pv_performance_5k_steps" = [264.5, 307.7, 255.8, 267.1, 268.1]
 "neurons::interneurons::sst_neuron::tests::sst_performance_10k_steps" = [117.1, 192.1, 145.2, 182.7, 97.73]
 "neurons::interneurons::vip_neuron::tests::vip_performance_10k_steps" = [46.17, 45.79, 62.12, 61.92, 64.3]
@@ -89,9 +101,21 @@ load_average_before = "7.75 7.94 8.92"
 "neurons::channels::persistent_na::tests::nap_performance_1k_steps" = [26.0, 24.93, 30.68, 29.34, 26.41]
 "neurons::channels::sk::tests::sk_performance_1k_steps" = [23.17, 23.17, 28.14, 24.0, 23.47]
 "neurons::channels::t_type_ca::tests::ttype_performance_1k_steps" = [31.88, 32.58, 29.92, 37.59, 31.81]
-"neurons::interneurons::cerebellar_basket_neuron::tests::basket_performance_5k_steps" = [132.1, 124.8, 110.0, 116.5, 109.2]
+"neurons::interneurons::cerebellar_basket_neuron::tests::basket_performance_5k_steps" = [
+    132.1,
+    124.8,
+    110.0,
+    116.5,
+    109.2,
+]
 "neurons::interneurons::chandelier_neuron::tests::chandelier_performance_5k_steps" = [211.9, 136.6, 148.4, 152.1, 159.5]
-"neurons::interneurons::martinotti_neuron::tests::martinotti_performance_10k_steps" = [103.8, 136.5, 120.2, 95.86, 134.5]
+"neurons::interneurons::martinotti_neuron::tests::martinotti_performance_10k_steps" = [
+    103.8,
+    136.5,
+    120.2,
+    95.86,
+    134.5,
+]
 "neurons::interneurons::pv_fast_spiking::tests::pv_performance_5k_steps" = [360.6, 395.1, 357.7, 406.9, 393.5]
 "neurons::interneurons::sst_neuron::tests::sst_performance_10k_steps" = [171.3, 140.1, 139.3, 116.7, 126.3]
 "neurons::interneurons::vip_neuron::tests::vip_performance_10k_steps" = [87.41, 89.76, 87.89, 66.37, 73.55]
