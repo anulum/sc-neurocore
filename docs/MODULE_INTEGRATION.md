@@ -271,12 +271,12 @@ conformity.
 #### federated — Federated SC Learning
 
 - **Source:** `src/sc_neurocore/federated/federated_sc.py`
-- **Tests:** `tests/test_federated/test_federated_sc.py` — **93 tests**
+- **Tests:** `tests/test_federated/`
 - **Key Classes:**
-  - `FederatedCoordinator` — Privacy-preserving aggregation
-  - `SecureAggregator` — Secure multi-party computation
-  - `DifferentialPrivacy` — DP-SGD noise injection
-  - `ModelCompressor` — Communication-efficient compression
+  - `FederatedRound` — One round from training to the aggregated gradient
+  - `FederatedAggregator` — Majority of the bitstreams and the check of commitments
+  - `DPMechanism` / `PrivacyAccountant` — Bit flips and the privacy cost of all rounds
+  - `SecretShare` — Separate XOR sharing of a bitstream; no round uses it
 
 #### bci_studio — BCI Closed-Loop Control
 

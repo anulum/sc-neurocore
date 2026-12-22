@@ -1043,6 +1043,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The module integration page names the classes that the federated module has. It listed four classes and a test file
+  that do not exist.
+
 - The description of the federated module no longer claims a secure aggregation, a Pedersen-style secret sharing or a
   zero-knowledge proof. The server sees the noisy bitstreams of each client, and the round does not use `SecretShare`.
 
