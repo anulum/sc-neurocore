@@ -967,6 +967,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The network canvas offers the parameters of the model that is chosen. Changing a population's model in its editor
+  never asked for the new model's contract, and a late answer for an earlier population replaced the one shown; in
+  both cases the editor waited for good and offered no parameters.
+
 - Stop on a Studio training run whose record is purged in the same moment now answers that the run was not found. The
   Studio answered with a server error. It happened when the state of the run was unknown, so the storage service refused
   the cancellation, and an administrator purged the run before Stop asked how it had ended.

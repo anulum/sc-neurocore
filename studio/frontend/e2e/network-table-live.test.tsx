@@ -11,6 +11,7 @@ import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import { fetchGraphModels, graphModelContract } from "../src/api/client";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import NetworkCanvas from "../src/components/NetworkCanvas";
 import { useStudioStore } from "../src/stores/studio";
@@ -296,3 +297,67 @@ it("leaves a reopened session untouched when a pending copy completes", async ()
     state().deleteSession("before duplication");
   });
 }, 60_000);
+
+it("offers the parameters of a model chosen in the editor", async () => {
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const initial = useStudioStore.getState();
+  const settings = dom.happyDOM.settings.fetch;
+  const headers = settings.requestHeaders;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const click = (name: string) => {
+    const control = Array.from(container.querySelectorAll("button"))
+      .find((button) => (button.getAttribute("aria-label") ?? button.textContent.trim()) === name);
+    if (!control) throw new Error(`Missing ${name}`);
+    act(() => { control.click(); });
+  };
+  const offered = () => Array.from(container.querySelectorAll('input[id^="population-params-"]'), (input) => input.id);
+  const offers = async (model: string) => {
+    const { parameters } = await graphModelContract(model);
+    expect(parameters.length).toBeGreaterThan(0);
+    await act(async () => {
+      await expect.poll(offered, { timeout: 30_000 }).toEqual(parameters.map(({ name }) => `population-params-${name}`));
+    });
+  };
+  try {
+    dom.happyDOM.setURL(server.origin);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    // The first request makes a new service read every model; the page is not what is slow then.
+    expect(await fetchGraphModels()).toContain("AdExNeuron");
+    act(() => { root.render(<NetworkCanvas />); });
+    click("Table view");
+    click("+ Exc");
+    await act(async () => {
+      await expect.poll(() => useStudioStore.getState().graphPopulations.length, { timeout: 30_000 }).toBe(1);
+    });
+    const [population] = useStudioStore.getState().graphPopulations;
+    if (!population) throw new Error("A population is required");
+    click(`Edit population ${population.label}`);
+    await offers(population.model);
+
+    const select = container.querySelector<HTMLSelectElement>("#population-model");
+    if (!select) throw new Error("Missing the model");
+    await act(async () => {
+      await expect.poll(() => Array.from(select.options, (option) => option.value), { timeout: 30_000 }).toContain("AdExNeuron");
+    });
+    act(() => {
+      select.value = "AdExNeuron";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(useStudioStore.getState().graphPopulations[0]?.model).toBe("AdExNeuron");
+    await offers("AdExNeuron");
+    expect(useStudioStore.getState().error).toBeNull();
+  } finally {
+    act(() => { root.unmount(); });
+    container.remove();
+    await dom.happyDOM.waitUntilComplete();
+    settings.requestHeaders = headers;
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 120_000);

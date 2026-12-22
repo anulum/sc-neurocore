@@ -143,6 +143,8 @@ export function createStudioGraphActions(
 ): StudioGraphActions {
   // The adds of populations still waiting for the server, run one after another.
   let populationAdds: Promise<void> = Promise.resolve();
+  // The model contract asked for last. The editor shows one population, so an earlier answer has no reader.
+  let contractVersion = 0;
 
   return {
   loadGraphModels: async () => {
@@ -206,6 +208,10 @@ export function createStudioGraphActions(
       }
       return { ...patch, graphHistory: studioGraphEditRecordedFrom(s) };
     });
+    // The editor offers the parameters of the model just chosen, which only that model's contract names.
+    if (updates.model !== undefined && get().selectedPopulationId === id) {
+      void get().loadPopulationModelContract(updates.model);
+    }
   },
 
   undoGraphEdit: () => {
@@ -358,18 +364,21 @@ export function createStudioGraphActions(
   },
 
   loadPopulationModelContract: async (model) => {
+    const version = ++contractVersion;
     if (get().populationModelContract?.model === model) return;
+    let patch: Partial<StudioState>;
     try {
-      set({ populationModelContract: await apiGraphModelContract(model) });
+      patch = { populationModelContract: await apiGraphModelContract(model) };
     } catch (e) {
       // The parameters simply are not offered without their contract; the
       // identity and drive fields still are, and the failure is reported
       // rather than shown as a model with no parameters.
-      set({
+      patch = {
         ...studioGraphFailureState(e, `Model contract for ${model} could not be loaded`),
         populationModelContract: null,
-      });
+      };
     }
+    if (version === contractVersion) set(patch);
   },
 
   validateGraphAction: async () => {

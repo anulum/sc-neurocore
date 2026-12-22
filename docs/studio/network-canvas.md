@@ -121,8 +121,10 @@ should read why rather than conclude the editor is incomplete.
 
 Until the contract arrives the editor offers **no** parameters and says so;
 changing the model clears the previous model's overrides, which mean nothing to
-the new one and which the graph would refuse. A model this canvas cannot
-execute answers `404` and is not offered in the model list at all.
+the new one and which the graph would refuse, and asks for the new model's
+contract. The editor keeps to the population selected last: an answer for an
+earlier one changes nothing. A model this canvas cannot execute answers `404`
+and is not offered in the model list at all.
 
 A Python host can restrict its population picker to the models it supports.
 Pass the host's model names to `available_models` before creating a population.
