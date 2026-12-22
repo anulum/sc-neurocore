@@ -29,6 +29,7 @@ Key components:
 from __future__ import annotations
 
 import math
+import secrets
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -285,9 +286,12 @@ class CommitmentScheme:
         return CommitmentScheme.commit(data, nonce) == commitment
 
     @staticmethod
-    def generate_nonce(rng: np.random.Generator) -> bytes:
-        """Generate a random 32-byte nonce."""
-        return rng.bytes(32)
+    def generate_nonce(rng: Optional[np.random.Generator] = None) -> bytes:
+        """Return 32 random bytes from the operating system.
+
+        A nonce from ``rng`` can be repeated by whoever knows its seed. Use that in tests only.
+        """
+        return secrets.token_bytes(32) if rng is None else rng.bytes(32)
 
 
 # ── SC Gradient Encoder ──────────────────────────────────────────────
@@ -346,10 +350,11 @@ class SCGradientEncoder:
 class FederatedClient:
     """One participant in federated SC learning.
 
-    ``rng`` draws the noise, the encoder seeds and the nonce. Without one the client makes a
-    generator from its number, which repeats a simulation exactly and protects nothing: whoever
-    knows the number can draw the same noise and take it away. Give a real participant a generator
-    that nobody else can repeat, such as ``np.random.default_rng()``.
+    ``rng`` draws the noise and the encoder seeds. Without one the client makes a generator from its
+    number, which repeats a simulation exactly and protects nothing: whoever knows the number can
+    draw the same noise and take it away. Give a real participant a generator that nobody else can
+    repeat, such as ``np.random.default_rng()``. The nonce of a commitment never comes from ``rng``,
+    because whoever checks the commitment receives it.
     """
 
     client_id: int
@@ -402,7 +407,7 @@ class FederatedClient:
 
         # Commit to the privatised bitstreams
         concatenated = np.concatenate(bitstreams)
-        self.nonce = CommitmentScheme.generate_nonce(rng)
+        self.nonce = CommitmentScheme.generate_nonce()
         self.commitment = CommitmentScheme.commit(concatenated, self.nonce)
 
         return bitstreams, self.commitment, low, high

@@ -26290,7 +26290,7 @@ Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.
 - **verify**(data, commitment, nonce)
   - Verify a commitment.
 - **generate_nonce**(rng)
-  - Generate a random 32-byte nonce.
+  - Return 32 random bytes from the operating system.
 
 ### Class `SCGradientEncoder`
 Encodes real-valued gradients as SC bitstreams with DP noise.
@@ -26303,10 +26303,11 @@ Encodes real-valued gradients as SC bitstreams with DP noise.
 ### Class `FederatedClient`
 One participant in federated SC learning.
 
-``rng`` draws the noise, the encoder seeds and the nonce. Without one the client makes a
-generator from its number, which repeats a simulation exactly and protects nothing: whoever
-knows the number can draw the same noise and take it away. Give a real participant a generator
-that nobody else can repeat, such as ``np.random.default_rng()``.
+``rng`` draws the noise and the encoder seeds. Without one the client makes a generator from its
+number, which repeats a simulation exactly and protects nothing: whoever knows the number can
+draw the same noise and take it away. Give a real participant a generator that nobody else can
+repeat, such as ``np.random.default_rng()``. The nonce of a commitment never comes from ``rng``,
+because whoever checks the commitment receives it.
 
 - **local_train**(data, labels, lr)
   - Simulate one local training step (gradient computation).

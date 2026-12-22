@@ -70,13 +70,25 @@ class TestFederatedClient:
         encoder = SCGradientEncoder(bitstream_length=256, dp=DPMechanism(epsilon=1.0))
         update = np.array([0.1, -0.2, 0.3])
 
-        def sent(rng: np.random.Generator | None) -> tuple[bytes, bytes | None]:
+        def sent(rng: np.random.Generator | None) -> bytes:
             client = FederatedClient(client_id=5, encoder=encoder, rng=rng)
             streams, _, _, _ = client.encode_gradients(update)
-            return np.concatenate(streams).tobytes(), client.nonce
+            return np.concatenate(streams).tobytes()
 
         assert sent(None) == sent(None)
         assert sent(np.random.default_rng(1)) == sent(np.random.default_rng(1))
         assert (
             len({sent(None), sent(np.random.default_rng(1)), sent(np.random.default_rng(2))}) == 3
         )
+
+    def test_equal_generators_do_not_give_equal_nonces(self) -> None:
+        """The nonce says nothing about the noise, although the server receives it."""
+        encoder = SCGradientEncoder(bitstream_length=256, dp=DPMechanism(epsilon=1.0))
+        twins = [
+            FederatedClient(client_id=5, encoder=encoder, rng=np.random.default_rng(1))
+            for _ in range(2)
+        ]
+        updates = [twin.encode_gradients(np.array([0.1, -0.2])) for twin in twins]
+        assert np.array_equal(np.stack(updates[0][0]), np.stack(updates[1][0]))
+        assert twins[0].nonce != twins[1].nonce
+        assert updates[0][1] != updates[1][1]
