@@ -405,10 +405,9 @@ class FederatedClient:
         low, high = bounds or (float(gradients.min()), float(gradients.max()))
         bitstreams = self.encoder.encode(gradients, seeds, rng, (low, high))
 
-        # Commit to the privatised bitstreams
-        concatenated = np.concatenate(bitstreams)
+        # Commit to the privatised bitstreams and to where each of them begins
         self.nonce = CommitmentScheme.generate_nonce()
-        self.commitment = CommitmentScheme.commit(concatenated, self.nonce)
+        self.commitment = CommitmentScheme.commit(np.stack(bitstreams), self.nonce)
 
         return bitstreams, self.commitment, low, high
 
@@ -493,8 +492,10 @@ class FederatedAggregator:
     ) -> List[bool]:
         """Verify that submitted bitstreams match commitments.
 
-        Returns one result per client. Raises ``ValueError`` when the clients, the commitments and
-        the nonces are not equally many, because a client would then go unchecked.
+        A commitment covers the matrix with one bitstream in each row. Returns one result per client;
+        it is False for streams of different lengths or of another type than numbers, which no honest
+        client sends. Raises ``ValueError`` when the clients, the commitments and the nonces are not
+        equally many, because a client would then go unchecked.
         """
         counts = [len(client_bitstreams), len(commitments)]
         if nonces is not None:
@@ -502,10 +503,13 @@ class FederatedAggregator:
         if len(set(counts)) != 1:
             raise ValueError(f"updates, commitments and nonces differ in number: {counts}")
         salts = [None] * len(commitments) if nonces is None else nonces
-        return [
-            CommitmentScheme.verify(np.concatenate(streams), commitment, nonce)
-            for streams, commitment, nonce in zip(client_bitstreams, commitments, salts)
-        ]
+        results = []
+        for streams, commitment, nonce in zip(client_bitstreams, commitments, salts):
+            try:
+                results.append(CommitmentScheme.verify(np.stack(streams), commitment, nonce))
+            except ValueError:
+                results.append(False)
+        return results
 
 
 # ── Client Subsampling ───────────────────────────────────────────────

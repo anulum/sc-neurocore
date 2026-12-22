@@ -112,9 +112,45 @@ class TestFederatedAggregator:
         agg = FederatedAggregator(num_clients=2, bitstream_length=4)
         bs_a = [np.array([1, 0, 1, 1], dtype=np.uint8)]
         bs_b = [np.array([0, 1, 0, 0], dtype=np.uint8)]
-        good = CommitmentScheme.commit(np.concatenate(bs_a))
+        good = CommitmentScheme.commit(np.stack(bs_a))
         results = agg.verify_commitments([bs_a, bs_b], [good, "deadbeef"])
         assert results == [True, False]
+
+    def test_a_bit_cannot_move_from_one_gradient_to_the_next(self) -> None:
+        """The same bits in the same order, divided in another way, are another update."""
+        aggregator = FederatedAggregator(num_clients=1, bitstream_length=4)
+        bits = np.array([1, 0, 1, 1, 0, 0, 1, 0], dtype=np.uint8)
+        commitment = CommitmentScheme.commit(np.stack([bits[:4], bits[4:]]))
+        divisions = {
+            "as committed": [bits[:4], bits[4:]],
+            "one stream": [bits],
+            "four streams": [bits[:2], bits[2:4], bits[4:6], bits[6:]],
+            "unequal streams": [bits[:3], bits[3:]],
+        }
+        accepted = {
+            name: aggregator.verify_commitments([streams], [commitment])[0]
+            for name, streams in divisions.items()
+        }
+        assert accepted == {
+            "as committed": True,
+            "one stream": False,
+            "four streams": False,
+            "unequal streams": False,
+        }
+
+    @pytest.mark.parametrize(
+        "streams",
+        [[], [np.array([None, None], dtype=object)], [np.array(["1", "0"])]],
+        ids=["no stream", "objects", "text"],
+    )
+    def test_an_update_that_cannot_be_committed_to_names_its_client(
+        self, streams: list[np.ndarray]
+    ) -> None:
+        """The check answers for each client, so one unusable update does not hide the others."""
+        aggregator = FederatedAggregator(num_clients=2, bitstream_length=2)
+        honest = [np.array([1, 0], dtype=np.uint8)]
+        commitment = CommitmentScheme.commit(np.stack(honest))
+        assert aggregator.verify_commitments([honest, streams], [commitment] * 2) == [True, False]
 
     @pytest.mark.parametrize(
         ("committed", "nonces"),

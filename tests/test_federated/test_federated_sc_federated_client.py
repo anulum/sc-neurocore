@@ -59,7 +59,7 @@ class TestFederatedClient:
         client.encode_gradients(np.array([0.1, -0.2]))
         earlier = client.nonce
         streams, commitment, _, _ = client.encode_gradients(np.array([0.1, -0.2]))
-        sent = np.concatenate(streams)
+        sent = np.stack(streams)
         assert earlier is not None and client.nonce is not None
         assert CommitmentScheme.verify(sent, commitment, client.nonce) is True
         assert CommitmentScheme.verify(sent, commitment, earlier) is False

@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- The commitment of a federated update covers where each bitstream begins. It covered the bits in one row, so the server
+  accepted them divided in another way. An update that cannot be committed to now names its client instead of stopping
+  the check for all.
+
 - `ZKPVerifier.verify` refuses a commitment text with half a surrogate pair. JSON can deliver one, and the check stopped
   with `UnicodeEncodeError`.
 
