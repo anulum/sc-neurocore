@@ -251,7 +251,7 @@ dynamics. Long test suite runtime reflects 20K-step convergence tests.
 | RK4 hardening | 7 | default RK4, rejected unknown integrator, RK4/Euler divergence, cross-backend anchor, invalid-input/state preservation, Ca²⁺ non-negative |
 | **Total** | **19** | **ALL PASSED** |
 
-See `tests/test_model_de_schutter_purkinje.py`.
+See `tests/test_model_de_schutter_purkinje*.py`.
 
 ---
 
@@ -535,7 +535,7 @@ Rust engine, Rust safety, Go, Julia, and Mojo at the pinned spike anchor.
 | `src/sc_neurocore/accel/julia/neurons/de_schutter_purkinje.jl` | Julia RK4 mirror |
 | `src/sc_neurocore/accel/mojo/kernels/de_schutter_purkinje.mojo` | Mojo RK4 kernel |
 | `src/sc_neurocore/accel/rust/safety/de_schutter_purkinje.rs` | Rust safety mirror |
-| `tests/test_model_de_schutter_purkinje.py` | Python model and RK4 hardening tests |
+| `tests/test_model_de_schutter_purkinje*.py` | Python model and RK4 hardening tests |
 
 ---
 

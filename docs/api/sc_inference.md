@@ -49,7 +49,7 @@ surrenders them to a layer that re-packs internally.
 `sc_forward` is an unbiased estimator: for a single product the estimate lies
 within `3·sqrt(p(1−p)/length)` of `p = w·x` with high probability; for a dense row
 the error scales with the square root of the fan-in. The accepted contract
-(`tests/test_sc_forward.py`) is:
+(`tests/test_sc_forward*.py`) is:
 
 - per-output agreement with the dense float `weights @ input_probs` within the
   stochastic tolerance at `length = 4096`; and

@@ -297,7 +297,7 @@ is inherently more expensive than simple Euler integration.
 | Pipeline | 3 | Population creates, float return documented, deterministic |
 | **Total** | **18** | |
 
-See `tests/test_model_siegert.py`. No bugs found.
+See `tests/test_model_siegert*.py`. No bugs found.
 
 ---
 
@@ -512,7 +512,7 @@ print(f"Self-consistent rate: {r:.2f} Hz (converged in {iteration+1} iters)")
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/siegert.py` | ~60 | Python reference |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementation |
-| `tests/test_model_siegert.py` | ~200 | 18 tests |
+| `tests/test_model_siegert*.py` | 361 | 28 test functions |
 
 ---
 

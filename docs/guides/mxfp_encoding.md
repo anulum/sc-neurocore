@@ -567,7 +567,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3]:
 ### 8.9 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "mxfp"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "mxfp"
 ```
 
 ### 8.10 Troubleshooting

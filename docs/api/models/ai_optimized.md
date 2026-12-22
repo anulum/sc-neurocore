@@ -269,7 +269,7 @@ population-within-a-population.
 | MetaPlastic | 2 | meta-lr adapts, error-driven |
 | **Total** | **18** | |
 
-See `tests/test_model_ai_optimized.py`. No bugs found.
+See `tests/test_model_ai_optimized*.py`. No bugs found.
 
 ---
 
@@ -515,7 +515,7 @@ print(f"High attention: {high_attn} spikes")
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/ai_optimized.py` | ~350 | Python reference (8 models) |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementations |
-| `tests/test_model_ai_optimized.py` | ~500 | 58 tests |
+| `tests/test_model_ai_optimized*.py` | 217 | 12 test functions |
 
 ---
 

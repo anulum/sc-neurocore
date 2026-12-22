@@ -310,7 +310,7 @@ and comparisons. Comparable to standard LIF speed.
 | Pipeline | 4 | Population, Network spikes, Projection wiring, analysis |
 | **Total** | **48** | **PASSED in scoped validation** |
 
-See `tests/test_model_e_prop_alif.py`.
+See `tests/test_model_e_prop_alif*.py`.
 
 ---
 

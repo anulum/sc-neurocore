@@ -41,8 +41,8 @@ It installs `kani-verifier` 0.68.0 from crates.io with `cargo install --locked`,
 add the nightly that release needs, and runs `cargo kani` in `crates/core_engine`. The Kani project's
 GitHub Action is not used: it runs `dtolnay/rust-toolchain@stable` and `actions/checkout@v3` inside it,
 and the repository allows only actions pinned to a full commit, so the job could not start with it.
-`src/proofs.rs` states each property as an ordinary function, and a `#[kani::proof]` harness
-proves it for every input:
+`crates/core_engine/src/proofs.rs` states each property as an ordinary function, and a
+`#[kani::proof]` harness proves it for every input:
 
 | Harness | Property |
 |---|---|

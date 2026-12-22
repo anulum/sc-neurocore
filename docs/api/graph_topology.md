@@ -173,7 +173,7 @@ above N ≈ 100.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.topology import TopologyAnalyzer, TopologyReport` | `topology/__init__.py:10` | `tests/test_graph_topology.py` |
+| `from sc_neurocore.topology import TopologyAnalyzer, TopologyReport` | `topology/__init__.py:10` | `tests/test_graph_topology*.py` |
 | `TopologyReport.summary()` 4-line banner | direct method call | covered transitively |
 | `TopologyAnalyzer.analyze()` populates 11 fields | direct method call | `test_analyze_*` battery |
 
@@ -229,7 +229,7 @@ Algorithm cost is O(N²) for the dense `(A − expected)` step;
 acceptable for N ≤ 10³, slow above. The connected-components
 labeller is a Python BFS (also O(N²) worst case).
 
-Regression: `tests/test_graph_topology.py::TestModularity` (6
+Regression: `tests/test_graph_topology_modularity.py::TestModularity` (6
 tests).
 
 ---
@@ -248,7 +248,7 @@ The cap is now exposed as a constructor argument
 (`n_path_samples: int = 100`). Pass `n_path_samples=0` for full
 all-pairs (expensive at N >> 100), or any other positive integer
 to override the default. See §3.2 and the regression class
-`tests/test_graph_topology.py::TestPathSampleCap`.
+`tests/test_graph_topology_path_sample_cap.py::TestPathSampleCap`.
 
 ### 7.3 Naming overlap with `sc_neurocore.network.topology` (FIXED by task #40)
 
@@ -281,7 +281,7 @@ ranking from the degree distribution.
 ## 8. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_graph_topology.py -q
+PYTHONPATH=src python3 -m pytest tests/test_graph_topology*.py -q
 # 7 passed in 0.83s (verified 2026-04-17)
 ```
 

@@ -121,7 +121,7 @@ cargo test --manifest-path src/sc_neurocore/accel/rust/Cargo.toml \
   sigmoid_rate --lib -j 4
 
 PYTHONPATH=bridge:src:. .venv/bin/python -m pytest -q \
-  tests/test_model_sigmoid_rate.py \
+  tests/test_model_sigmoid_rate*.py \
   tests/test_cosim_sigmoid_rate.py \
   tests/test_sigmoid_rate_backend_loading.py \
   tests/test_sigmoid_rate_backends.py \

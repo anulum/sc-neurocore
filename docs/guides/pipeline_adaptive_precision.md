@@ -666,16 +666,16 @@ flowchart TD
 
 ```bash
 # Pipeline tests only
-python -m pytest tests/test_pipeline_stages.py -v
+python -m pytest tests/test_pipeline_stages*.py -v
 
 # Adaptive precision tests only
-python -m pytest tests/test_adaptive_runtime_precision.py -v
+python -m pytest tests/test_adaptive_runtime_precision*.py -v
 
 # Full regression (includes equation compiler + NIR)
-python -m pytest tests/test_equation_compiler.py \
-    tests/test_nir_fpga_pipeline.py \
-    tests/test_pipeline_stages.py \
-    tests/test_adaptive_runtime_precision.py -v
+python -m pytest tests/test_equation_compiler*.py \
+    tests/test_nir_fpga_pipeline*.py \
+    tests/test_pipeline_stages*.py \
+    tests/test_adaptive_runtime_precision*.py -v
 ```
 
 ---

@@ -283,7 +283,7 @@ and bit-identical rasters under identical `dt` and `duration_ms`
 ## 4. Verification vs Potjans
 
 The `TestPublishedFidelity` class in
-`tests/test_cortical_column.py` runs the model at the published
+`tests/test_cortical_column*.py` runs the model at the published
 lower-bound `scale = 0.1` with `scale_correction = True`,
 `bg_rate = 8.0`, `g_inh = 4.0`, `seed = 42`, simulates 600 ms at
 `dt = 0.1 ms`, drops the first 200 ms as burn-in and asserts

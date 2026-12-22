@@ -173,7 +173,7 @@ toolchain versions.
 
 | File | Verifies |
 | --- | --- |
-| `tests/test_dcls_tent_kernel.py` | Gate, single/batch contraction, saturation, validation, dispatch and fallback |
+| `tests/test_dcls_tent_kernel*.py` | Gate, single/batch contraction, saturation, validation, dispatch and fallback |
 | `tests/test_dcls_tent_kernel_parity.py` | Bit-exact parity of every built backend against the Python floor across deterministic, all-silent, saturating and large random workloads |
 | `engine/src/scpn/dcls.rs` (`#[cfg(test)]`) | Rust single + batch arithmetic, error boundaries and saturation |
 

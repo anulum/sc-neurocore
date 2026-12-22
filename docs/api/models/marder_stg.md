@@ -85,7 +85,7 @@ the upward `V` threshold crossing. Python↔Rust spike-count parity is covered b
 
 ## Test coverage
 
-`tests/test_model_marder_stg.py` — 49 tests: isolation (13-state evolution,
+`tests/test_model_marder_stg*.py`: isolation (13-state evolution,
 reset, determinism), endogenous bursting (fires at I=0, burst pattern, calcium
 accumulation, bounded voltage), f-I monotonicity, Nernst reversal, gating
 bounds, fail-closed safety contracts, time-step stability, and network/analysis

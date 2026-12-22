@@ -99,9 +99,9 @@ directory. Live parity tests exercise invalid-domain rejection and compare
 learned weights across the three language adapters. The source-bound benchmark
 also executes Torch, scalar Rust, batched Rust, and Rayon state paths.
 
-The deleted `src/sc_neurocore/accel/rust/safety/learning_bridge.rs` file was a
-non-dispatched transcript and is not a backend. Do not recreate a second Rust
-implementation in the safety-mirror crate. Add rule behavior and ABI changes to
+The safety-mirror crate once held a transcript of this bridge that nothing
+dispatched to; it was deleted and was never a backend. Do not recreate a second Rust
+implementation in the safety-mirror crate. Add rule behaviour and ABI changes to
 the authoritative `crates/autonomous_learning` crate, then update every
 maintained adapter and parity test in the same change.
 

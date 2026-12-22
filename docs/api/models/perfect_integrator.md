@@ -80,8 +80,7 @@ Focused evidence lives in
 `tests/test_perfect_integrator_backend_parity.py`,
 `tests/test_cosim_perfect_integrator.py`, and
 `tests/test_bench_perfect_integrator.py`. The split Python behavioural cohort is
-`tests/test_model_perfect_integrator_perfect_integrator_*.py`; the former
-monolithic `tests/test_model_perfect_integrator.py` path no longer exists.
+`tests/test_model_perfect_integrator_perfect_integrator_*.py`.
 
 ## Parameters and failure contract
 

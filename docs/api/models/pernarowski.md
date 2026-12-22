@@ -195,7 +195,7 @@ Focused evidence:
 tests/test_cosim_pernarowski_q1616_precision.py::TestQ1616Precision::test_pernarowski_q1616_parity
 tests/test_cosim_pernarowski_q1616_precision.py::test_yosys_synthesises_committed_rtl
 tests/test_reference_pernarowski.py
-tests/test_catalogue_formal.py::test_catalogue_formal_inventory_matches_perfect_count
+tests/test_catalogue_formal_emitter_inventory.py::test_catalogue_formal_inventory_matches_perfect_count
 ```
 
 ---

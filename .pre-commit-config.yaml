@@ -165,6 +165,14 @@ repos:
         language: system
         pass_filenames: false
         files: '^(src/sc_neurocore/.*\.py|docs/.*\.md|[^/]+\.md|tools/docs_import_check\.py)$'
+      # Every repository file that a documentation page names exists. A removed or renamed file can
+      # break any page, so the check runs with every commit.
+      - id: docs-paths
+        name: file names in the documentation
+        entry: python -m tools.docs_path_check
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: changelog-fragments
         name: changelog fragments are well formed
         entry: python tools/check_changelog_fragments.py

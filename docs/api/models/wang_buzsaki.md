@@ -374,7 +374,7 @@ Signature: `step(current: f64) → i32`.
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/wang_buzsaki.py` | 71 | Python reference |
 | `engine/src/neurons/biophysical/wang_buzsaki.rs` | (bounded) | Rust implementation |
-| `tests/test_model_wang_buzsaki.py` | ~250 | 19 tests |
+| `tests/test_model_wang_buzsaki*.py` | 394 | 26 test functions |
 
 ### Numerical considerations
 
@@ -454,7 +454,7 @@ cost is consistent across all biophysical models.
 | `wb_negative_no_crash` | Stable at I=−10 |
 | `wb_nan_no_panic` | No panic on NaN input |
 
-See `tests/test_model_wang_buzsaki.py` (Python) and
+See `tests/test_model_wang_buzsaki*.py` (Python) and
 `engine/src/neurons/biophysical/wang_buzsaki.rs` (Rust).
 
 ### Pipeline verification summary (measured 2026-04-04)

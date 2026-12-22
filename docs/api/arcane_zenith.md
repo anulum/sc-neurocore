@@ -565,7 +565,7 @@ constants back to the literature.
 ## Reference
 
 - Module: `src/sc_neurocore/arcane_zenith.py` (153 lines).
-- Tests: `tests/test_arcane_zenith/test_arcane_zenith.py` (32 tests
+- Tests: `tests/test_arcane_zenith/test_arcane_zenith*.py` (45 test functions
   covering sigmoid mapping, construction, step contract,
   biological-range invariants, ``step_from_bio_rates``,
   ``step_from_genome``, reset, state-dict round-trip, identity-drift

@@ -325,7 +325,7 @@ uses that generator instead of the global RNG.
 
 ### 6.4 Regression tests
 
-`tests/test_gamma_oscillation.py::TestPINGCircuitDeterminism` covers:
+`tests/test_gamma_oscillation_ping_circuit_determinism.py::TestPINGCircuitDeterminism` covers:
 
 | Test | What it asserts |
 |------|-----------------|
@@ -342,7 +342,7 @@ uses that generator instead of the global RNG.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.network import PINGCircuit` | `network/__init__.py:28` re-exports | `tests/test_gamma_oscillation.py` (smoke) |
+| `from sc_neurocore.network import PINGCircuit` | `network/__init__.py:28` re-exports | `tests/test_gamma_oscillation*.py` (smoke) |
 | `ping.step(drive, dt)` | one timestep | smoke test |
 | `ping.reset_state()` | re-randomise voltages | smoke test |
 
@@ -355,7 +355,7 @@ returned per-step; the user must record them in their own loop.
 ## 8. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_gamma_oscillation.py -q
+PYTHONPATH=src python3 -m pytest tests/test_gamma_oscillation*.py -q
 # 5 passed (verified 2026-04-17)
 ```
 

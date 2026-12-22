@@ -146,7 +146,7 @@ hardware deployment.
 
 ```bash
 PYTHONPATH=src:. .venv/bin/python -m pytest \
-  tests/test_model_poisson.py \
+  tests/test_model_poisson*.py \
   tests/test_poisson_backend_loading.py \
   tests/test_poisson_backends.py \
   tests/test_poisson_schema_dsl.py \

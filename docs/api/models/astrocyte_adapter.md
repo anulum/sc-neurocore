@@ -232,8 +232,8 @@ the runtime algorithm, so no new isolated benchmark artefact was generated.
 | End-to-end model contract | 28 | defaults, validation, threshold sensitivity, sustained IP3 drive, finite long-run state, Network, Projection, SpikeMonitor, spike statistics, deterministic traces |
 | **Total** | **36** | |
 
-See `tests/test_astrocyte_adapter.py` and
-`tests/test_model_astrocyte_adapter.py`. On 2026-06-27 the focused run passed
+See `tests/test_astrocyte_adapter*.py` and
+`tests/test_model_astrocyte_adapter*.py`. On 2026-06-27 the focused run passed
 with `38 passed` when combined with `tests/test_public_docstring_policy.py`;
 strict mypy reported no issues for the adapter source and both dedicated test
 files. Isolated pytest-cov for this adapter is currently blocked by the local

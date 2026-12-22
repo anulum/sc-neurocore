@@ -294,7 +294,7 @@ processes this in ~2 cycles per neuron.
 | Pipeline | 3 | Population creates, float TypeError documented, standalone int drive |
 | **Total** | **19** | |
 
-See `tests/test_model_spinnaker2.py`. No bugs found.
+See `tests/test_model_spinnaker2*.py`. No bugs found.
 
 ---
 

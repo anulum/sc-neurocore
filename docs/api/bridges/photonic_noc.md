@@ -210,7 +210,7 @@ the bottleneck for typical research-scale designs. For wafer-scale
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.bridges.photonic_noc import SCToPhotonic, ...` | `bridges/__init__.py` re-exports all 14 symbols | `tests/test_bridges/test_photonic_noc.py` |
+| `from sc_neurocore.bridges.photonic_noc import SCToPhotonic, ...` | `bridges/__init__.py` re-exports all 14 symbols | `tests/test_bridges/test_photonic_noc*.py` |
 | `SCToPhotonic.compile` → `WaveguideRouter.route` → `MZICompiler.compile_network` → `WDMAssigner.assign` | direct method calls in `compile()` body | end-to-end test in the suite |
 | `PowerBudgetAnalyzer.analyze` reads `design.waveguides + design.mzi_gates` | direct field access | dedicated power-budget tests |
 | `gdstk` GDSII export | soft-imported; wrapped in `if _HAS_GDSTK` | exporter tests skip when gdstk absent |
@@ -223,11 +223,11 @@ the bottleneck for typical research-scale designs. For wafer-scale
 ## 7. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_bridges/test_photonic_noc.py -q
+PYTHONPATH=src python3 -m pytest tests/test_bridges/test_photonic_noc*.py -q
 # (part of the 198-test bridges suite — verified 2026-04-17)
 ```
 
-`tests/test_bridges/test_photonic_noc.py` is 287 lines covering
+`tests/test_bridges/test_photonic_noc*.py` covers the
 construction of every dataclass, routing on small graphs, MZI
 compile of all 4 op strings, WDM assignment uniqueness, power-budget
 feasibility flag, crosstalk threshold check, and end-to-end
@@ -309,7 +309,7 @@ spacing). `assign()` raises `ValueError` when
 `len(signal_names) > max_channels` and the cap is non-zero.
 Pass `max_channels=0` to disable for multi-band (C+L+S) designs.
 Regression coverage:
-`tests/test_bridges/test_photonic_noc.py::TestWDMAssigner` — 5
+`tests/test_bridges/test_photonic_noc_wdm_assigner.py::TestWDMAssigner` — 5
 new cases (default cap=96, at-cap succeeds, above-cap raises,
 explicit smaller cap raises, cap=0 disables).
 

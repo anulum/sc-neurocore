@@ -82,7 +82,7 @@ Parity evidence: the Python reference and Rust PyO3 class produced measured `max
 
 ## Test evidence
 
-Module-specific evidence lives in `tests/test_model_prescott.py`. The suite checks:
+Module-specific evidence lives in `tests/test_model_prescott*.py`. The suite checks:
 
 - Deterministic RK4 reference separation from the former Euler candidate.
 - Invalid parameter rejection and state preservation on invalid runtime current, corrupted state, and non-finite derivative paths.
@@ -92,7 +92,7 @@ Module-specific evidence lives in `tests/test_model_prescott.py`. The suite chec
 Focused verification on 2026-06-01:
 
 ```bash
-PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_prescott.py -q
+PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_prescott*.py -q
 ```
 
 Evidence: 38 module-specific tests passed, and `src/sc_neurocore/neurons/models/prescott.py` reported 100% statement exercise in the focused run.

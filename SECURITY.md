@@ -136,7 +136,7 @@ equation-to-MLIR lowering, HDL-source lowering, and transfer-checkpoint inputs.
 Current release-blocking security checks:
 
 ```bash
-pytest tests/test_fuzz_*.py tests/test_hypothesis_properties.py -q
+pytest tests/test_fuzz_*.py tests/test_hypothesis_fuzz_*.py -q
 python tools/supply_chain_audit.py --strict
 bandit -r src/sc_neurocore/ -c pyproject.toml -q
 ```

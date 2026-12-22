@@ -215,8 +215,8 @@ Tracked as task #36.
 | `from sc_neurocore.exceptions import SCNeuroError, ...` | flat module export | `tests/test_exceptions.py` |
 | `SCEncodingError` raised by 12 encoder guards | direct raise in `utils/bitstreams.py` etc. | covered by encoder tests |
 | `SCDependencyError` raised by 7 optional-dep guards | direct raise in `accel/`, `quantum/`, `learning/` | each guard covered by an "if X not installed" test in the relevant suite |
-| `SCCompilerError` raised by 3 compiler guards | `compiler/pipeline.py` | `tests/test_pipeline.py` |
-| `SCHardwareError` raised by 2 sites | `drivers/sc_neurocore_driver.py:69`, `network/export.py:49` | indirect via `tests/test_pynq_driver.py` and FPGA-export tests |
+| `SCCompilerError` raised by 3 compiler guards | `compiler/pipeline.py` | `tests/test_compiler_pipeline_*.py` |
+| `SCHardwareError` raised by 2 sites | `drivers/sc_neurocore_driver.py:69`, `network/export.py:49` | indirect via `tests/test_pynq_driver*.py` and FPGA-export tests |
 | Subclass-of-base contract | `pytest.mark.parametrize` over 6 classes | `tests/test_exceptions.py::test_subclass_of_base` |
 
 Every exception class is at least importable; the 4 actively-raised

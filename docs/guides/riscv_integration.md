@@ -508,7 +508,7 @@ print('Custom base: PASS')
 ### 8.5 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "riscv"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "riscv"
 ```
 
 ### 8.6 Multi-Neuron SoC Pattern

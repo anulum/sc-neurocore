@@ -508,7 +508,7 @@ print(f"AdEx:  {adex_spikes} spikes (biological time)")
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/brainscales_adex.py` | ~65 | Python reference |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementation |
-| `tests/test_model_brainscales_adex.py` | ~180 | 14 tests |
+| `tests/test_model_brainscales_adex*.py` | 266 | 20 test functions |
 
 ---
 

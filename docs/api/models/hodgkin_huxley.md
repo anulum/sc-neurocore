@@ -336,7 +336,7 @@ MainenSejnowski (20 sub-steps but 2-compartment).
 | Pipeline | 4 | Population, Network+drive, Projection wiring, analysis (spike_count, firing_rate) |
 | **Total** | **24** | |
 
-See `tests/test_model_hodgkin_huxley.py`. No bugs found.
+See `tests/test_model_hodgkin_huxley*.py`. No bugs found.
 
 ---
 

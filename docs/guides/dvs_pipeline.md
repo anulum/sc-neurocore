@@ -458,7 +458,7 @@ for tw in [16, 24, 32, 48]:
 ### 8.6 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "dvs"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "dvs"
 ```
 
 ### 8.7 Troubleshooting

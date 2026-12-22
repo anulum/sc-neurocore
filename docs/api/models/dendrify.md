@@ -275,7 +275,7 @@ machine. Measured ~124K steps/s isolation throughput.
 | Pipeline | 3 | Population(n=10), Network+PoissonInput, spike_count analysis |
 | **Total** | **11** | **ALL PASSED (2.55s)** |
 
-See `tests/test_model_dendrify.py`.
+See `tests/test_model_dendrify*.py`.
 
 ---
 
@@ -509,7 +509,7 @@ Spikes: 1545, mean rate: 38.6 Hz
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/dendrify.py` | ~66 | Python reference |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementation |
-| `tests/test_model_dendrify.py` | ~150 | 11 tests |
+| `tests/test_model_dendrify*.py` | 204 | 12 test functions |
 
 ---
 

@@ -1157,13 +1157,13 @@ the combined focused verification gate is:
 ```bash
 PYTHONPATH=src .venv/bin/python -m coverage run --rcfile=/dev/null \
     --source=src/sc_neurocore/neurons -m pytest \
-    tests/test_equation_builder.py \
-    tests/test_equation_builder_adversarial.py \
+    tests/test_equation_builder*.py \
+    tests/test_equation_builder_adversarial*.py \
     tests/test_equation_units.py \
-    tests/test_equation_builder_coverage_contracts.py \
+    tests/test_equation_builder_contracts.py \
     tests/test_exp_euler_golden.py \
-    tests/test_edge_crossing_detection.py \
-    tests/test_universal_dsl.py \
+    tests/test_edge_crossing_detection*.py \
+    tests/test_universal_dsl*.py \
     tests/test_equation_namespace.py \
     tests/test_equation_safety_acceptance.py \
     tests/test_equation_safety_structure.py \
@@ -1181,7 +1181,7 @@ PYTHONPATH=src .venv/bin/python -m mypy --strict \
     src/sc_neurocore/neurons/equation_program.py \
     src/sc_neurocore/neurons/equation_safety.py \
     src/sc_neurocore/neurons/equation_units_runtime.py \
-    tests/test_equation_builder_coverage_contracts.py \
+    tests/test_equation_builder_contracts.py \
     tests/test_equation_namespace.py \
     tests/test_equation_safety_acceptance.py \
     tests/test_equation_safety_structure.py \
@@ -1718,14 +1718,14 @@ contract.
 ```bash
 python -m pytest \
   tests/test_verilog_compiler_architecture.py \
-  tests/test_verilog_compiler_contracts.py \
-  tests/test_equation_compiler.py \
+  tests/test_verilog_compiler_contracts*.py \
+  tests/test_equation_compiler*.py \
   tests/test_equation_compiler_cli.py \
-  tests/test_cosim_emitters.py \
+  tests/test_cosim_emitters*.py \
   tests/test_cosim_poisson.py \
   tests/test_folded_datapath.py \
   tests/test_pipeline_cosim.py \
-  tests/test_pipeline_stages.py
+  tests/test_pipeline_stages*.py
 
 python benchmarks/bench_verilog_compiler.py \
   --samples 25 --warmup 5 \
@@ -1838,7 +1838,7 @@ print('All deployment: PASS')
 ### 8.8 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v
 ```
 
 ### 8.9 CompilerPipeline Boundary Contract

@@ -67,7 +67,7 @@ all five states) matches at `1e-12` absolute.
 
 | Lane | Evidence | Result |
 |---|---|---|
-| Python golden | `tests/test_model_alpha.py` | exact reference |
+| Python golden | `tests/test_model_alpha*.py` | exact reference |
 | Rust engine (PyO3) | `tests/test_alpha_parity.py` | complete traces within `1e-12` |
 | Standalone Rust safety | `tests/test_alpha_rust_parity.py` | complete traces within `2e-15` |
 | Julia (juliacall) | `tests/test_alpha_julia_parity.py` | within `1e-12`; typed buffer failures atomic |
@@ -129,7 +129,7 @@ no production speed claim is made.
 rustc --edition 2021 --test \
   src/sc_neurocore/accel/rust/safety/alpha.rs -o /tmp/alpha && /tmp/alpha
 python -m pytest \
-  tests/test_model_alpha.py \
+  tests/test_model_alpha*.py \
   tests/test_alpha_dynamics.py \
   tests/test_alpha_backends.py \
   tests/test_alpha_parity.py \

@@ -276,7 +276,7 @@ Moderate speed — 6 exp() per step, no sub-stepping.
 | Pipeline | 4 | Population(n=5), Network+PoissonInput spikes, Projection(5→5) spikes, spike_count+firing_rate analysis |
 | **Total** | **12** | **ALL PASSED (10.38s)** |
 
-See `tests/test_model_durstewitz_dopamine.py`.
+See `tests/test_model_durstewitz_dopamine*.py`.
 
 ---
 
@@ -518,7 +518,7 @@ voltage-dependent). Python and Rust now produce equivalent traces.
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/durstewitz_dopamine.py` | 64 | Python reference |
 | `engine/src/neurons/biophysical/durstewitz_dopamine.rs` | (bounded) | Rust implementation |
-| `tests/test_model_durstewitz_dopamine.py` | 120 | 12 tests |
+| `tests/test_model_durstewitz_dopamine*.py` | 330 | 26 test functions |
 
 ---
 

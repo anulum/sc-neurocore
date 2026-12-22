@@ -101,7 +101,7 @@ The SRM0 exact-flow slice is covered by:
 
 | Surface | File | Validation |
 |---------|------|------------|
-| Python | `src/sc_neurocore/neurons/models/srm0.py` | `tests/test_model_srm0.py` |
+| Python | `src/sc_neurocore/neurons/models/srm0.py` | `tests/test_model_srm0*.py` |
 | Rust safety | `src/sc_neurocore/accel/rust/safety/srm0.rs` | `rustc --test` |
 | Go service | `src/sc_neurocore/accel/go/services/srm0.go` | `srm0_test.go` |
 | Julia kernel | `src/sc_neurocore/accel/julia/neurons/srm0.jl` | smoke step and benchmark |

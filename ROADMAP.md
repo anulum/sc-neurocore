@@ -23,7 +23,7 @@
   SCPN-QUANTUM-CONTROL and SCPN-PHASE-ORCHESTRATOR before claiming bridge
   readiness.
 - 2026-05-21: Hardened `safety_cert/safety_cert.py` and
-  `tests/test_safety_cert/test_safety_cert.py` with consolidated fail-closed
+  its tests with consolidated fail-closed
   validation updates across traceability, FMEDA aggregates, formal certificate
   state guards, certification-package checklist identity/contracts, evidence
   digest and uniqueness checks, cross-standard mapping/overlap integrity, WCET
@@ -483,7 +483,7 @@ and Anaconda package page exist. Moved to v3.12.
 
 Allow per-rule or per-synapse bit-width selection inside the plasticity update (e.g., 8-bit traces for ELIGENT, 16-bit for BCM). Native support over verifying surfaces.
 
-Progress (2026-05-21): Torch plasticity backend now supports fail-closed mixed-precision controls with scalar or per-synapse bit-width vectors (`mixed_precision_bits`, `weight_bits`, `trace_bits`, `eligibility_bits`, `theta_bits`, `act_avg_bits`) and explicit clip bounds. Coverage includes quantisation-grid assertions and malformed-spec rejection in `tests/test_learning/test_autonomous_learning.py`.
+Progress (2026-05-21): Torch plasticity backend now supports fail-closed mixed-precision controls with scalar or per-synapse bit-width vectors (`mixed_precision_bits`, `weight_bits`, `trace_bits`, `eligibility_bits`, `theta_bits`, `act_avg_bits`) and explicit clip bounds. Coverage includes quantisation-grid assertions and malformed-spec rejection in `tests/test_learning/test_autonomous_learning*.py`.
 
 ### Online meta-learning loop (ArcaneNeuron)
 

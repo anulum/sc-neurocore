@@ -7,7 +7,7 @@ of the paper and exposes every calibration constant explicitly.
 
 **Python:** `sc_neurocore.neurons.models.medvedev_map.MedvedevMapNeuron`
 
-**Rust engine:** `engine/src/neurons/maps.rs::MedvedevMapNeuron`
+**Rust engine:** `engine/src/neurons/medvedev_map.rs::MedvedevMapNeuron`
 
 **Reference:** G. S. Medvedev, *Reduction of a model of an excitable cell to a
 one-dimensional map*, Physica D 202 (2005), 37–59,

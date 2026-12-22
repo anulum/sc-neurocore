@@ -277,7 +277,7 @@ in 1ms.
 | Pipeline | 3 | Population, Network+drive, analysis (spike_count) |
 | **Total** | **23** | |
 
-See `tests/test_model_truenorth.py`. No bugs found.
+See `tests/test_model_truenorth*.py`. No bugs found.
 
 ---
 
@@ -496,7 +496,7 @@ for I in [1, 2, 5, 10, 20]:
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/truenorth.py` | ~33 | Python reference |
 | `engine/src/neurons/hardware/truenorth.rs` | 71 | Rust implementation and focused tests |
-| `tests/test_model_truenorth.py` | ~240 | 23 tests |
+| `tests/test_model_truenorth*.py` | 360 | 25 test functions |
 
 ---
 

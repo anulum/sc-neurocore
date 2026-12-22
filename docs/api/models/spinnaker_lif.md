@@ -299,7 +299,7 @@ polyglot surfaces for this model.
 | Pipeline | 5 | Population, Network+drive, Projection, analysis, determinism |
 | **Total** | **21** | |
 
-See `tests/test_model_spinnaker_lif.py`. No bugs found.
+See `tests/test_model_spinnaker_lif*.py`. No bugs found.
 
 ---
 

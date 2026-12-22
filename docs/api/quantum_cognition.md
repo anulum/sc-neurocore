@@ -426,7 +426,7 @@ end
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.quantum_cognition import *` | `__init__.py` re-exports 4 classes | `tests/test_quantum_cognition.py::TestPackageImport` |
+| `from sc_neurocore.quantum_cognition import *` | `__init__.py` re-exports 4 classes | `tests/test_quantum_cognition_package_import.py::TestPackageImport` |
 | `pip install sc-neurocore[quantum-cognition]` | Pulls `[quantum]` (Qiskit + PennyLane) | `pyproject.toml` line 94 |
 | `FisherPosnerQuantumBridge(backend="auto")` | Falls back to emulated without PennyLane | `test_init_emulated` |
 | `HybridFisherPosnerLIF.step()` → `spin_pool.apply_measurement()` | Bidirectional quantum-classical feedback | `test_spike_feedback_to_spin_pool` |
@@ -696,7 +696,7 @@ assert "\n" not in event
 
 ```bash
 # Focused quantum cognition suite
-PYTHONPATH=src python -m pytest tests/test_quantum_cognition.py -q
+PYTHONPATH=src python -m pytest tests/test_quantum_cognition*.py -q
 # 43 passed  (verified 2026-07-02)
 ```
 

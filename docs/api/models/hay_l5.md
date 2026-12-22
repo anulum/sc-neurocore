@@ -114,7 +114,7 @@ Calcium candidates are clipped to `>= 0` before the next sub-step.
 | Mojo kernel | `src/sc_neurocore/accel/mojo/kernels/hay_l5.mojo` |
 | Benchmark driver | `benchmarks/bench_model_hay_l5.py` |
 | Rust benchmark example | `engine/examples/bench_hay_l5_rk4.rs` |
-| Python tests | `tests/test_model_hay_l5.py` |
+| Python tests | `tests/test_model_hay_l5*.py` |
 
 ---
 
@@ -135,7 +135,7 @@ Calcium candidates are clipped to `>= 0` before the next sub-step.
 Focused verification command:
 
 ```bash
-PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_hay_l5.py -q
+PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_hay_l5*.py -q
 ```
 
 ---
@@ -227,7 +227,7 @@ print(rk4_spikes, euler_spikes)  # 1, 10
 
 Measured 2026-06-26:
 
-- `PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_hay_l5.py -q`
+- `PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_hay_l5*.py -q`
   passed: 53 tests.
 - Strict mypy passed on the Python model, tests, and benchmark driver.
 - Ruff passed on the changed Python files.

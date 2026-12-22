@@ -328,7 +328,7 @@ currently not on the roadmap.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.network import SpikeMonitor, ...` | `network/__init__.py:13-25` | `tests/test_network_monitors_stimulus.py` |
+| `from sc_neurocore.network import SpikeMonitor, ...` | `network/__init__.py:13-25` | `tests/test_network_monitors_stimulus*.py` |
 | `Network(..., spike_monitor)` registration | `Network.add` `isinstance` chain (`network.py:65`) | `TestSpikeMonitor::test_record_*` |
 | Python backend invokes `mon.record(spikes, t)` | `Network._record` (`network.py:229`) | `test_records_voltage` |
 | Rust backend invokes `mon.record_event(nid, t)` | `Network._run_rust` decode loop | `test_run_rust_decodes_voltages_and_spike_events` |
@@ -394,7 +394,7 @@ state and spike-bin trace data.
 ## 12. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_network_monitors_stimulus.py -q
+PYTHONPATH=src python3 -m pytest tests/test_network_monitors_stimulus*.py -q
 # 21 passed (verified 2026-04-17, suite runs in ~2 s including imports)
 ```
 

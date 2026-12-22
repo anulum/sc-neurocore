@@ -148,7 +148,7 @@ Malformed replies raise `ValueError`. Connection failures raise
 stdout, so library callers can silence or route them.
 
 Regression coverage:
-`tests/test_pynq_driver.py::TestPhysicalTwinBridge` verifies no stdout
+`tests/test_pynq_driver_physical_twin_bridge.py::TestPhysicalTwinBridge` verifies no stdout
 side effects, deterministic emulation, the compact JSON-line TCP
 contract, and fail-closed malformed hardware replies.
 
@@ -182,7 +182,7 @@ import state. The probe also accepts `extras: bool = True`
 and check only the FPGA subsystem.
 
 Regression coverage:
-`tests/test_pynq_driver.py::TestVerifyHardwareLink` (4 tests):
+`tests/test_pynq_driver_verify_hardware_link.py::TestVerifyHardwareLink`:
 extras=False FPGA-only output, extras=True full output, default
 is True, `verify_link` does not mutate `sys.path`.
 
@@ -219,7 +219,7 @@ EMULATION cleanly.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.drivers import SC_NeuroCore_Driver, ...` | `drivers/__init__.py:12-14` | `tests/test_pynq_driver.py` |
+| `from sc_neurocore.drivers import SC_NeuroCore_Driver, ...` | `drivers/__init__.py:12-14` | `tests/test_pynq_driver*.py` |
 | HARDWARE mode dispatch | `_connect_to_fpga` in `__init__` | `test_driver_hardware_mode_fails_without_fpga`, `test_driver_hardware_mode_uses_install_fallback_bitstream`, `test_driver_hardware_mode_rejects_overlay_without_expected_ip`, `test_driver_hardware_mode_wraps_overlay_runtime_errors` |
 | EMULATION mode dispatch | logger warning + skip hardware path | `test_driver_emulation_mode` |
 | `write_layer_params` AXI-Lite path | `getattr(overlay, ...)`, Q16.16 register writes | `test_driver_write_layer_params`, `test_driver_write_layer_params_hardware_q16_16_encoding`, `test_driver_write_layer_params_hardware_rejects_missing_layer` |
@@ -267,7 +267,7 @@ produce bitwise-identical output sequences regardless of the
 global numpy RNG state.
 
 Regression coverage:
-`tests/test_pynq_driver.py::TestRunStepDeterminism` (5 tests):
+`tests/test_pynq_driver_run_step_determinism.py::TestRunStepDeterminism`:
 same-seed first call, same-seed 50-step sequence, distinct seeds
 differ, global numpy seed does not leak in, default seed is 42.
 
@@ -287,7 +287,7 @@ surface, and now uses the narrow `# type: ignore[import-not-found]`
 marker required for hosts where PYNQ is unavailable.
 
 Regression coverage:
-`tests/test_pynq_driver.py::TestDriverSourceHygiene` asserts that the
+`tests/test_pynq_driver_driver_source_hygiene.py::TestDriverSourceHygiene` asserts that the
 driver source keeps the narrow marker and does not reintroduce the old
 broad `type: ignore` form.
 
@@ -309,7 +309,7 @@ verifies that absent layer IPs fail closed.
 ## 9. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_pynq_driver.py -v
+PYTHONPATH=src python3 -m pytest tests/test_pynq_driver*.py -v
 ```
 
 Coverage breakdown:

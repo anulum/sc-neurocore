@@ -656,7 +656,7 @@ label and cannot qualify publisher acceptance.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.datasets import load_nmnist, ...` | `__init__.py:8-9` re-export | `tests/test_datasets.py` |
+| `from sc_neurocore.datasets import load_nmnist, ...` | `__init__.py:8-9` re-export | `tests/test_datasets*.py` |
 | Synthetic fallback path | each loader checks `synthetic` first | `TestSyntheticLoaders` |
 | Real-data path | `_check_root` raises with download URL | `TestNMNISTRealLoader::test_load_nmnist_real_path`, etc. |
 | `_synthetic_event_dataset` calls `poisson_encode` | `loaders.py:56` | covered transitively |
@@ -700,8 +700,8 @@ change).
 The function now raises `ValueError` by default when any value is
 outside `[0, 1]`. Pass `strict=False` to keep the legacy silent-clip
 behaviour. Regression tests:
-`tests/test_datasets.py::TestLatencyEncodeStrict` (5 cases —
-above-1 raises, negative raises, strict=False keeps clip, boundary
+`tests/test_datasets_latency_encode_strict.py::TestLatencyEncodeStrict`
+(above-1 raises, negative raises, strict=False keeps clip, boundary
 values 0.0 / 1.0 accepted, interior values correctly ordered).
 
 ### 7.3 N-MNIST `_NMNIST_RES` constant is unused on the real path
@@ -735,7 +735,7 @@ constraint in the loader docstring.
 ## 8. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_datasets.py -q
+PYTHONPATH=src python3 -m pytest tests/test_datasets*.py -q
 # 23 passed in 10.04s (verified 2026-04-17)
 ```
 

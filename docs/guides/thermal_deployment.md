@@ -597,7 +597,7 @@ dvfs = generate_dvfs_controller(
 ### 8.9 E2E Thermal Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "thermal"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "thermal"
 ```
 
 ### 8.10 Troubleshooting

@@ -274,7 +274,7 @@ updates, no sub-stepping.
 | Pipeline | 2 | Population creates, float return documented |
 | **Total** | **25** | |
 
-See `tests/test_model_wendling.py`. No bugs found.
+See `tests/test_model_wendling*.py`. No bugs found.
 
 ---
 
@@ -501,7 +501,7 @@ for g_slow in [0.0, 10.0, 20.0, 40.0]:
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/wendling.py` | ~96 | Python reference |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementation |
-| `tests/test_model_wendling.py` | ~230 | 22 tests |
+| `tests/test_model_wendling*.py` | 407 | 23 test functions |
 
 ---
 

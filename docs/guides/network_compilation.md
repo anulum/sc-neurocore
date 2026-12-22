@@ -620,7 +620,7 @@ for layer in layers:
 ### 8.10 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "network"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "network"
 ```
 
 ---

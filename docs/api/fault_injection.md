@@ -241,25 +241,22 @@ follow-up #61 tracks adding it.
 
 ## 8. Test coverage
 
-Two test files cover this package:
+These files cover this package:
 
-| File | Tests | LOC | What it covers |
-|---|---:|---:|---|
-| `tests/test_fault_injection/test_fault_injection.py` | 22 | 212 | Unittest-style classes covering baseline utility fault-injection behaviour |
-| `tests/test_fault_injection/test_fault_injection_public_api.py` | 7 | new | Package re-export identity, `__all__` membership, enum/preset surface contracts |
-| `tests/test_fault_injection_module.py` | 59 | new | Production contracts for `RadiationProfile`, `FaultInjectionResult`, `ResilienceReport`, `FaultInjector.inject`, deterministic position injection, benchmark run/sweep guards, finite aggregate checks, and zero-BER no-op guarantees |
-| `tests/test_fault_injection/test_resilience_mode.py` | 7 | updated | Config/report/trial contracts, deterministic seeded behaviour, aggregate bound checks, and fail-closed input validation for resilience mode |
-| `tests/test_fault_injection/test_resilience_policy.py` | 21 | updated | Policy configuration/evaluate helper contracts, seeded observation/plan invariants, and bounded recommendation semantics |
-
-**Total: 116 tests** across injector, benchmark, resilience mode, policy, and
-public API contract surfaces.
+| Files | What they cover |
+|---|---|
+| `tests/test_fault_injection/test_fault_injection_*.py` | Unittest-style classes covering baseline utility fault-injection behaviour |
+| `tests/test_fault_injection/test_fault_injection_public_api.py` | Package re-export identity, `__all__` membership, enum/preset surface contracts |
+| `tests/test_fault_injection_module*.py` | Production contracts for `RadiationProfile`, `FaultInjectionResult`, `ResilienceReport`, `FaultInjector.inject`, deterministic position injection, benchmark run/sweep guards, finite aggregate checks, and zero-BER no-op guarantees |
+| `tests/test_fault_injection/test_resilience_mode*.py` | Config/report/trial contracts, deterministic seeded behaviour, aggregate bound checks, and fail-closed input validation for resilience mode |
+| `tests/test_fault_injection/test_resilience_policy*.py` | Policy configuration/evaluate helper contracts, seeded observation/plan invariants, and bounded recommendation semantics |
 
 ## 9. Audit completeness — 7-point rule
 
 | # | Criterion | Status | Notes |
 |---|-----------|--------|--------|
 | 1 | Pipeline wiring | ✅ PASS | All 6 symbols re-exported via `__init__.py`; verified by `test_fault_injection_public_api.py` |
-| 2 | Multi-angle tests | ✅ PASS | 29 tests across 2 files; covers fault models × radiation profiles × benchmark sweep |
+| 2 | Multi-angle tests | ✅ PASS | Covers fault models × radiation profiles × benchmark sweep |
 | 3 | Acceleration path | ✅ PASS | All 5 backends wired (Python + Rust + Julia + Go + Mojo). Mojo fastest on 4/5 ops (closes #69 for fault_injection) |
 | 4 | Benchmarks | ✅ PASS | `benchmarks/bench_fault_injection.py` committed; JSON in `benchmarks/results/` |
 | 5 | Performance docs | ✅ PASS | §7 with measured numbers from the benchmark |
@@ -340,6 +337,6 @@ tests pass; the 7 new public-API tests pass.
 
 This page was produced as part of the **Antigravity audit, batch
 B1, package 2** (per
-`docs/internal/antigravity_inventory_2026-04-17.md`). Package 1
+an internal inventory of 2026-04-17). Package 1
 was `safety_cert/`; package 3 (`chiplet/`) follows in subsequent
 batches.

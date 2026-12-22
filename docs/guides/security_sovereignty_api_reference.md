@@ -242,30 +242,12 @@ assert wm.verifiable and len(wm.watermark_hash) == 16
 
 ## 4. Test Suite — Refactored Intelligence and Platform Tests
 
-| Test Class | Tests | Coverage |
-|------------|------:|----------|
-| `TestMagnonicPlatforms` | 3 | All magnonic profiles |
-| `TestOrganicBioelectronic` | 2 | All OECT profiles |
-| `TestRiscVSovereign` | 5 | All RISC-V profiles |
-| `TestTotalCoverage` | 2 | ≥194 profiles, ≥38 classes |
-| `TestFromConstraints` | 3 | Basic, low-power, explicit-width |
-| `TestTrojanLint` | 2 | Clean + conditional trigger |
-| `TestSBOM` | 2 | Basic + with dependencies |
-| `TestHILCalibration` | 2 | Basic + custom ranges |
-| `TestDigitalTwin` | 1 | Code generation |
-| `TestUCIeMapper` | 1 | Lane assignment |
-| `TestSEUScrubber` | 2 | LEO + higher orbit comparison |
-| `TestIPObfuscation` | 2 | Default + custom key |
-| `TestWatermark` | 3 | Basic, deterministic, owner diff |
-| `TestSecuritySovereigntyIntegration` | 2 | E2E pipeline + space pipeline |
-| **Total** | **32** | |
-
 ```bash
 python -m pytest \
-  tests/test_platforms.py \
-  tests/test_intelligence_security_and_compliance.py \
-  tests/test_intelligence_digital_twin.py \
-  tests/test_intelligence_soc_and_chiplet.py \
+  tests/test_platforms*.py \
+  tests/test_intelligence_security_and_compliance*.py \
+  tests/test_intelligence_digital_twin*.py \
+  tests/test_intelligence_soc_and_chiplet*.py \
   -v
 ```
 

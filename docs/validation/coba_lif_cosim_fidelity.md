@@ -76,7 +76,7 @@ cargo test --manifest-path engine/Cargo.toml coba --no-default-features
 
 (cd src/sc_neurocore/accel/go && go test ./services -run COBALIF)
 
-PYTHONPATH=src:. .venv/bin/pytest -q tests/test_catalogue_formal.py
+PYTHONPATH=src:. .venv/bin/pytest -q tests/test_catalogue_formal*.py
 
 (cd hdl/formal/catalogue && sby -f sc_cobalifneuron.sby)
 

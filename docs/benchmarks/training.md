@@ -316,8 +316,8 @@ python examples/train_mnist.py --conv --epochs 10
 # With learnable dynamics
 python examples/train_mnist.py --conv --learn-beta --learn-threshold --epochs 20
 
-# Full test suite
-py -3.12 -m pytest tests/test_training.py -v
+# Tests of the training package
+python -m pytest tests/test_training -v
 ```
 
 Requires: `pip install sc-neurocore[research] torchvision`

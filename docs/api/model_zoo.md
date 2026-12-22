@@ -573,7 +573,7 @@ PoissonInput generation happens in Python and cannot be dispatched to Rust.
 | Cross-cutting | 70 | All 10 configs × 7 properties: populations≥2, projections≥1, monitors≥1, stimuli≥1, seed determinism, spike_count analysis, per-neuron ISI |
 | **Total** | **201** | |
 
-See `tests/test_model_zoo.py`.
+See `tests/test_model_zoo*.py`.
 
 ---
 

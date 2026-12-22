@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5792
+expected_file_count = 5794
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -143,6 +143,10 @@ rationale = "Exercise the fragment check on real folders with right and wrong fr
 [[file]]
 path = "tests/test_tools/test_docs_import_check.py"
 rationale = "Tests of the check of the imports in the documentation examples: every definition is documented."
+
+[[file]]
+path = "tests/test_tools/test_docs_path_check.py"
+rationale = "Tests of the check of file names in the documentation, against real repositories."
 
 [[file]]
 path = "tests/test_tools/test_generate_llms_txt.py"
@@ -427,6 +431,10 @@ rationale = "Tier-0 ratchet that refuses any coverage exclusion a trusted base r
 [[file]]
 path = "tools/docs_import_check.py"
 rationale = "Check of the imports in the documentation examples: every definition is documented."
+
+[[file]]
+path = "tools/docs_path_check.py"
+rationale = "Check that every repository file a documentation page names is held by Git."
 
 [[file]]
 path = "tools/generate_llms_txt.py"

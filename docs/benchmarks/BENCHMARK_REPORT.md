@@ -25,7 +25,7 @@
 
 ## Fused Dense, Fast PRNG, and Batch Forward Results
 
-Measured via `examples/03_benchmark_report.py` on this machine.
+Measured via `examples/10_benchmark_report.py` on this machine.
 
 | Operation | v2 (ms) | v3 (ms) | Speedup | Target |
 |-----------|---------|---------|---------|--------|

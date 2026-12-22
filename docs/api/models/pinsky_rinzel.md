@@ -103,7 +103,7 @@ the upward `V_s` threshold crossing.
 
 ## Test Coverage
 
-`tests/test_model_pinsky_rinzel.py` — 54 tests:
+`tests/test_model_pinsky_rinzel*.py`:
 
 | Category | What is verified |
 |----------|-----------------|

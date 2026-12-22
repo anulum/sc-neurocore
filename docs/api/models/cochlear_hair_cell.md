@@ -504,7 +504,7 @@ Decorated with `@dataclass`. Defined in
 | Test | What it verifies | Status |
 |------|-----------------|--------|
 | `tests/test_model_cochlear_hair_cell.py` | closed-form voltage relaxation, stable Boltzmann saturation, invalid runtime preservation, reset | PASS |
-| `tests/test_gap_models.py::TestCochlearHairCell` | legacy gap-model compatibility for defaults, displacement response, graded release, and reset | PASS |
+| `tests/test_model_cochlear_hair_cell_contracts.py` | defaults, displacement response, graded release, and reset | PASS |
 | Go service `TestCochlearHairCell*` | exact voltage update and invalid sentinel state preservation | PASS |
 | Rust engine `cochlear_*` tests | exact voltage update, displacement response, graded release, reset, and invalid-state preservation | PASS |
 | Rust safety `cochlear_hair_cell.rs` tests | exact voltage update and invalid sentinel state preservation | PASS |

@@ -515,7 +515,7 @@ print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (5 * 2.0):.1f} Hz")
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/booth_rinzel.py` | 110 | Python reference |
 | `engine/src/neurons/multi_compartment/booth_rinzel.rs` | (dedicated) | Rust implementation |
-| `tests/test_model_booth_rinzel.py` | ~150 | 15 tests |
+| `tests/test_model_booth_rinzel*.py` | 286 | 19 test functions |
 
 ---
 

@@ -345,8 +345,7 @@ Measured on the default 10-step sweep:
 | BrainScaleS-3 (`g_range=(0, 63)`) | 6 | 10 | 0.500 |
 | `g_range=(0, 100)`, `dac_res=10` | 10 | 10 | 0.049 |
 
-Numbers come from `tools/analog_bridge_bench.py`-equivalent inline
-reproduction at the end of §7; they are not cached literature values.
+Numbers come from the inline reproduction at the end of §7; they are not cached literature values.
 
 ### 6.3 Effective number of bits (ENOB)
 
@@ -392,7 +391,7 @@ The function guards two degenerate cases:
    `float(dac_res)` contract.
 
 Both fallbacks are covered by patch-based tests in
-`tests/test_analog_bridge/test_analog_bridge_extended.py`
+`tests/test_analog_bridge/test_analog_bridge_extended*.py`
 (`test_enob_zero_error_falls_back_to_nominal`,
 `test_enob_zero_range_falls_back_to_nominal`).
 
@@ -480,16 +479,15 @@ call at the AER boundary between the chip and the host.
 
 ## 9. Test surface
 
-The package ships with 30 tests across two files, all in
-`tests/test_analog_bridge/`:
+The tests of the package are in `tests/test_analog_bridge/`:
 
 | File | Class | Scope | # tests |
 |---|---|---|---|
-| `test_analog_bridge.py` | `TestQuantization` | `_quantize` min/max/midpoint, 0 / 1 saturation | 5 |
-| `test_analog_bridge.py` | `TestEmitConfig` | `SC_WEIGHT` + `LIF_MEMBRANE` paths, mixed node list | 6 |
-| `test_analog_bridge_extended.py` | `TestSubstrateProfiles` | package facade exports, BrainScaleS-3, DynapSE-2, profile constructor, legacy constructor | 5 |
-| `test_analog_bridge_extended.py` | `TestEventDrivenInterface` | bitstream-to-events, zero bitstream, current shape / positivity / decay, rate code (incl. empty) | 7 |
-| `test_analog_bridge_extended.py` | `TestCalibrationRoutine` | sweep length, sweep endpoints, max error positive, ENOB ≤ nominal, high-res vs low-res, ENOB zero-error fallback, ENOB zero-range fallback | 7 |
+| `test_analog_bridge_quantization.py` | `TestQuantization` | `_quantize` min/max/midpoint, 0 / 1 saturation | 5 |
+| `test_analog_bridge_emit_analog_config.py` | `TestEmitAnalogConfig` | `SC_WEIGHT` + `LIF_MEMBRANE` paths, mixed node list | 6 |
+| `test_analog_bridge_extended_substrate_profiles.py` | `TestSubstrateProfiles` | package facade exports, BrainScaleS-3, DynapSE-2, profile constructor, legacy constructor | 5 |
+| `test_analog_bridge_extended_event_driven_interface.py` | `TestEventDrivenInterface` | bitstream-to-events, zero bitstream, current shape / positivity / decay, rate code (incl. empty) | 7 |
+| `test_analog_bridge_extended_calibration_routine.py` | `TestCalibrationRoutine` | sweep length, sweep endpoints, max error positive, ENOB ≤ nominal, high-res vs low-res, ENOB zero-error fallback, ENOB zero-range fallback | 7 |
 
 Statement coverage is **100 %** (101/101 statements in
 `analog_bridge.py` + 3/3 in `__init__.py`), verified via

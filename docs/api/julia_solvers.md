@@ -488,13 +488,12 @@ JuliaFusionSolver().run_dynamics(steps=1000)
 Every Julia solver in §1 has a matching Rust implementation under
 ``src/sc_neurocore/neurons/models/`` (for Python-level orchestration)
 and ``engine/src/neurons/`` (for the SIMD hot path). The two stacks
-are maintained side-by-side so any SC-path divergence against the
-Julia trace is caught at test time. Correspondence table:
+are maintained side by side. Correspondence table:
 
 | §    | Julia solver             | Rust neuron                                                |
 | ---- | ------------------------ | ---------------------------------------------------------- |
 | §1   | ``solve_lif``            | ``FixedPointLIFNeuron``, ``LIFNeuron``, ``KLIFNeuron``     |
-| §2   | ``solve_izhikevich``     | ``Izhikevich`` (4-regime), ``ChattNeuron``, ``RSNeuron``   |
+| §2   | ``solve_izhikevich``     | ``Izhikevich`` (4-regime)                                  |
 | §3   | ``solve_hh``             | ``HodgkinHuxleyNeuron``, ``TraubMilesNeuron``              |
 | §4   | ``solve_sc_equilibrium`` | ``BitstreamAverager``                                       |
 | §5   | ``solve_fhn``            | ``FitzHughNagumoNeuron``, ``FitzHughRinzelNeuron``         |
@@ -505,17 +504,17 @@ Julia trace is caught at test time. Correspondence table:
 | §10  | ``solve_phase_field``    | ``KuramotoSolver``                                          |
 | §11  | ``solve_pc``             | ``PredictiveCodingNeuron``                                  |
 | §12  | ``solve_homeo``          | ``HomeostaticPlasticity`` (bioware)                         |
-| §13  | ``solve_quantum``        | ``QuantumBridge`` (quantum module)                          |
+| §13  | ``solve_quantum``        | none                                                        |
 | §14  | ``stdp_curve_eval``      | ``BiologicalSTDP`` (bioware), ``StdpSynapse`` (engine)      |
 
-Regression tests in ``tests/test_model_hh.py``,
-``tests/test_model_izhikevich.py``, etc. seed the Rust path with the
-same parameters as the Julia reference and assert mean firing rate
-within 5 % and spike count within ±2 over a 1-second window.
+The table names related models; it is not a measured comparison.
+``tests/test_accel/test_julia_fusion_solver.py`` checks that the solver script
+runs and that its failures are reported. No test compares a trace of these
+solvers with a trace of a Rust neuron.
 
-The memristor (§9) is a hardware-only bridge with no Python/Rust
-neuron wrapper; the Julia reference exists to validate the SPICE
-netlist emitted by ``src/sc_neurocore/hdl_gen/memristor_crossbar.py``.
+The memristor (§9) has no Python or Rust neuron wrapper. The SPICE netlists
+of memristor crossbars come from ``src/sc_neurocore/hdl_gen/spice_generator.py``;
+no test compares them with this solver.
 
 ## 8c. Reproducibility
 

@@ -116,7 +116,7 @@ differences versus the NumPy reference (workload below):
 | Go | 2.2e-10 | 8.3e-12 | 1.0e-09 |
 | Mojo | 1.9e-10 | 7.1e-12 | 4.5e-08 |
 
-The test suite (`tests/test_gpfa.py`) gates each backend's parity class on the
+The test suite (`tests/test_gpfa*.py`) gates each backend's parity class on the
 backend being built, so an environment missing (say) Julia or Mojo skips only
 those classes. The structured likelihood is additionally checked against a dense
 brute-force marginal covariance (agreement ~1e-11).

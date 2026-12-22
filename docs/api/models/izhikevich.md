@@ -345,7 +345,6 @@ The maintained pipeline touchpoints for this neuron are:
 | Mojo RK4 wrapper | `src/sc_neurocore/accel/mojo/rk4_neurons/__init__.py` | maintained Mojo parity entry point |
 | Benchmark harness | `benchmarks/bench_neuron_integrators.py` | cross-language parity and timing |
 | User guide | `docs/guides/neuron_integrator_paths.md` | integrator-wide explanation |
-| Audit evidence | `docs/internal/AUDIT_INDEX.md` | internal bounded F4 evidence |
 
 The user-facing Python API is the root contract. Backend wrappers must match
 the Python RK4 reference and must fail closed on invalid traces instead of
@@ -539,8 +538,7 @@ benchmark has been rerun on the current tree and the new artifact is recorded.
 This page documents the bounded `SCIzhikevichNeuron` hardening and RK4 parity
 evidence. It does not close the repository-wide audit item covering all neuron
 models that still need upgraded integrator evidence, benchmarks, and public
-performance documentation. That broader status remains tracked in
-`docs/internal/AUDIT_INDEX.md`.
+performance documentation.
 
 ## References
 

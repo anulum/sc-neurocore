@@ -565,7 +565,7 @@ uniform delay when the biological detail tolerates it.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.network import Network, Population, ...` | `__init__.py` re-exports 18 symbols | `tests/test_network_basic.py` |
+| `from sc_neurocore.network import Network, Population, ...` | `__init__.py` re-exports 18 symbols | `tests/test_network_basic*.py` |
 | `Population(model="LapicqueNeuron", n=...)` | exact string selects the source profile; SC-only parameters preserve legacy compatibility; `SCLapicqueLIFNeuron` is explicit | `tests/test_model_lapicque_source_contract.py` |
 | `net.run(backend="rust")` | imports `sc_neurocore_engine.NetworkRunner` lazily | `_get_rust_engine` (network.py:25) |
 | `net.run(backend="mpi")` | imports `mpi4py.MPI` lazily, raises if absent | `_require_mpi` (mpi_runner.py:36) |
@@ -583,7 +583,7 @@ runtime check. There are no orphan helpers.
 |---|-----------|--------|--------|
 | 1 | Pipeline wiring | ✅ PASS | All 18 public symbols wired; backend dispatcher complete |
 | 2 | Multi-angle tests | ⚠️ WARN | Network tests cover the orchestrator, monitors, topology, cortical column, gamma circuit, and 12 mocked-mpi4py MPIRunner paths including per-rank Rust dispatch. Real multi-rank coverage is still missing (task #17). `export.py` is covered by `tests/test_network_basic_export.py` and `tests/test_network_verilog_export_fidelity.py` (Icarus simulation against the Python neurons, Yosys elaboration, refusals). |
-| 3 | Rust path | ✅ PASS | `Network._run_rust` and the installed `sc_neurocore_engine==3.16.0` wheel are covered by `tests/test_rust_integration.py` plus the WC-E1 execution-path tests. Rust dispatch rejects `StateMonitor`, `RateMonitor`, `spike_gating`, and `fim_lambda` instead of silently skipping those Python-only semantics. `topology.py`, `_csr_matvec`/`_csr_delayed_matvec`, `update_plasticity` remain pure Python — task #13 tracks that separate Rustification gap. |
+| 3 | Rust path | ✅ PASS | `Network._run_rust` and the installed `sc_neurocore_engine==3.16.0` wheel are covered by `tests/test_rust_integration*.py` plus the WC-E1 execution-path tests. Rust dispatch rejects `StateMonitor`, `RateMonitor`, `spike_gating`, and `fim_lambda` instead of silently skipping those Python-only semantics. `topology.py`, `_csr_matvec`/`_csr_delayed_matvec`, `update_plasticity` remain pure Python — task #13 tracks that separate Rustification gap. |
 | 4 | Benchmarks | ✅ PASS | §6.1, §11, §11.1 measured this session. `benchmarks/sc_network_benchmark.py` covers the SC pipeline (encode/MAC/decode); its current [per-repetition report contract](../benchmarks/BENCHMARKS.md#stochastic-network-cli-records) is separate from network orchestration — that gap is now filled by §11. |
 | 5 | Performance docs | ✅ PASS | §11 + §6.1 + §11.1 |
 | 6 | Documentation page | ✅ PASS | This page |

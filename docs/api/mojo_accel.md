@@ -550,12 +550,11 @@ The invariants the Mojo kernels honour:
   (matches ``sc_neurocore.edge.bitstream.pack_bits``).
 - LFSR state stored as little-endian `UInt16`.
 
-The bench harness checks **timing**, not correctness; the correctness
-harness lives at ``tests/test_learning/test_learning_mojo_parity.py``
-which runs the Rust and Mojo kernels on the same ``pack_bits``
-input vector and asserts bit-exact equality on the output word
-array. Passing that parity test is a prerequisite for landing
-Mojo-backed kernels into the default ``accel/`` dispatch path.
+The bench harness checks **timing**, not correctness. The Mojo kernels that
+the package dispatches to have a parity test of their own, for example
+``tests/test_dcls_tent_kernel_parity.py`` and
+``tests/test_mixed_dense_kernel_parity.py``. The kernels of this section have
+none, so equality of the output is a requirement and not a measured result.
 
 ## 9. Limitations
 

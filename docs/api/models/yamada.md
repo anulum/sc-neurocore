@@ -301,7 +301,7 @@ Moderate speed — 4 exp() per step, no sub-stepping. Faster than HH
 | Validation | 58 | finite parameters, non-negative conductances, positive timescales, gate bounds, finite current, finite candidate update |
 | **Total** | **82** | |
 
-See `tests/test_model_yamada.py`. No bugs found.
+See `tests/test_model_yamada*.py`. No bugs found.
 
 ---
 
@@ -473,7 +473,7 @@ Signature: `step(current: f64) → i32`.
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/yamada.py` | 57 | Python reference |
 | `engine/src/neurons/biophysical/yamada.rs` | (bounded) | Rust implementation |
-| `tests/test_model_yamada.py` | ~200 | 23 tests |
+| `tests/test_model_yamada*.py` | 432 | 29 test functions |
 
 ---
 

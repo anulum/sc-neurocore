@@ -361,7 +361,7 @@
 - [Training Benchmarks](https://anulum.github.io/sc-neurocore/benchmarks/training/): Measured accuracy and performance results for SC-NeuroCore's PyTorch surrogate gradient training stack.
 - [Summary](https://anulum.github.io/sc-neurocore/benchmarks/BENCHMARKS/): Performance measurements for SC-NeuroCore.
 - [Rust Engine and Benchmark Evidence](https://anulum.github.io/sc-neurocore/benchmarks/rust_engine_evidence/): This text was part of the repository README until the README became a short landing page.
-- [Detailed Report](https://anulum.github.io/sc-neurocore/benchmarks/BENCHMARK_REPORT/): Measured via examples/03_benchmark_report.py on this machine.
+- [Detailed Report](https://anulum.github.io/sc-neurocore/benchmarks/BENCHMARK_REPORT/): Measured via examples/10_benchmark_report.py on this machine.
 - [External Formal Evidence](https://anulum.github.io/sc-neurocore/formal/external_results/): The formal workflow distinguishes native hosted proofs from independently attested external results.
 - [Implementation Summary](https://anulum.github.io/sc-neurocore/hardware/HARDWARE_IMPLEMENTATION_SUMMARY/): The Verilog hardware description for the sc-neurocore has been refined from scaffolds to a complete, synthesizable Register Transfer Level (RTL) design.
 - [Synthesis Results](https://anulum.github.io/sc-neurocore/hardware/SYNTHESIS_RESULTS/): Gate-level synthesis of SC-NeuroCore Verilog RTL modules.

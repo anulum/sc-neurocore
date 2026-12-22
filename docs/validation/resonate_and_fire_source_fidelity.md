@@ -158,7 +158,7 @@ TMPDIR="$TMPDIR" rustc --edition 2021 --test \
 "$BUILD_ROOT/bin/resonate_and_fire_safety_tests"
 
 TMPDIR="$TMPDIR" PYTHONPATH=$WHEEL_SITE:src:. python -m pytest -q \
-  tests/test_model_resonate_and_fire.py \
+  tests/test_model_resonate_and_fire*.py \
   tests/test_reference_resonate_fire.py \
   tests/test_resonate_and_fire_dynamics.py \
   tests/test_resonate_and_fire_backends.py \

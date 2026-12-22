@@ -191,6 +191,5 @@ counterpart (which claims are backed by an executed, still-fresh facet receipt, 
 name evidence that exists) is described in [readiness evidence](readiness_evidence.md) and
 generated into `docs/_generated/readiness_evidence_ledger.json`.
 
-The internal working tracker for the sweep (with per-unit close-out detail) is
-`docs/internal/POLYGLOT_STUB_REMEDIATION_BACKLOG.md` (developer-local, not published). This page is
-its public, per-model summary.
+The working tracker for the sweep, with the close-out detail of each unit, is internal and not
+published. This page is its public, per-model summary.

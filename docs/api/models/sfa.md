@@ -274,9 +274,9 @@ polyglot surfaces.
 Focused verification commands used for this hardening slice:
 
 ```bash
-ruff check src/sc_neurocore/neurons/models/sfa.py tests/test_model_sfa.py benchmarks/bench_model_sfa.py
+ruff check src/sc_neurocore/neurons/models/sfa.py tests/test_model_sfa*.py benchmarks/bench_model_sfa.py
 mypy --strict src/sc_neurocore/neurons/models/sfa.py benchmarks/bench_model_sfa.py
-pytest tests/test_model_sfa.py -q
+pytest tests/test_model_sfa*.py -q
 go test src/sc_neurocore/accel/go/services/sfa.go src/sc_neurocore/accel/go/services/sfa_test.go
 rustc --test src/sc_neurocore/accel/rust/safety/sfa.rs -o /tmp/sfa_safety_test && /tmp/sfa_safety_test
 python tools/benchmark_evidence_gate.py --manifest /tmp/sfa_gate.json --output /tmp/sfa_gate_report.json

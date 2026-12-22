@@ -73,8 +73,8 @@ constant and no `dt`, noise or refractory period; the Python model steps the sto
 | Recurrent layer | `SCRecurrentLayer` | `recurrent.rs::RecurrentLayer` | Done |
 | Learning layer | `SCLearningLayer` | `fusion.rs::LearningLayer` | Done |
 | Fusion layer | `SCFusionLayer` | `fusion.rs::FusionLayer` | Done |
-| Attention | `StochasticAttentionLayer` | `attention.rs` | Done |
-| Memristive | `MemristiveSCLayer` | `fusion.rs::MemristiveLayer` | Done |
+| Attention | `StochasticAttention` | `attention.rs` | Done |
+| Memristive | `MemristiveDenseLayer` | `fusion.rs::MemristiveLayer` | Done |
 
 ## Networks & Analysis
 

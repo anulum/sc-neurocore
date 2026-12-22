@@ -335,7 +335,7 @@ a new buffer.
 ## 7. Test surface
 
 The module ships with 24 multi-angle tests in
-`tests/test_native/test_array_guards.py`, organised into seven classes:
+`tests/test_native/test_array_guards*.py`, organised into seven classes:
 
 | Class | Scope | # tests |
 |---|---|---|

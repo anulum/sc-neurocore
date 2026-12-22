@@ -62,7 +62,7 @@ soma to `v_reset`.
 | Mojo kernel | `src/sc_neurocore/accel/mojo/kernels/neurogrid.mojo` |
 | Benchmark driver | `benchmarks/bench_model_neurogrid.py` |
 | Rust benchmark example | `engine/examples/bench_neurogrid_rk4.rs` |
-| Python tests | `tests/test_model_neurogrid.py` |
+| Python tests | `tests/test_model_neurogrid*.py` |
 
 ---
 
@@ -83,7 +83,7 @@ soma to `v_reset`.
 Focused verification command:
 
 ```bash
-PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_neurogrid.py -q
+PYTHONPATH=src .venv/bin/python -m pytest tests/test_model_neurogrid*.py -q
 ```
 
 ---

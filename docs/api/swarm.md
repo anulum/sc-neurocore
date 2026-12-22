@@ -464,10 +464,10 @@ the same effort would extend naturally to swarm.
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
 | `from sc_neurocore.swarm import SwarmAgent, ...` | `swarm/__init__.py:23-27` | `tests/test_swarm.py` |
-| `SwarmEvolver` injects weights into every agent | `evaluate_individual` (`neuroevolution_swarm.py`) | `tests/test_swarm_control.py::test_evolver_*` |
+| `SwarmEvolver` injects weights into every agent | `evaluate_individual` (`neuroevolution_swarm.py`) | `tests/test_swarm_control*.py::test_evolver_*` |
 | `SwarmEnvironment.step` builds sensory vector + calls agent.think + boundary | `swarm_env.py` | `tests/test_swarm.py` |
-| `CollectiveFields.update` runs diffusion + emotion sync + symbolic decay | `collective_fields.py` | `tests/test_swarm_fitness_contracts.py` |
-| `SwarmFitness.composite` reads positions / headings / targets / obstacles | `fitness.py` | `tests/test_swarm_fitness_contracts.py` |
+| `CollectiveFields.update` runs diffusion + emotion sync + symbolic decay | `collective_fields.py` | `tests/test_swarm_fitness_contracts*.py` |
+| `SwarmFitness.composite` reads positions / headings / targets / obstacles | `fitness.py` | `tests/test_swarm_fitness_contracts*.py` |
 
 Every public symbol terminates in a tested call site; no orphan
 helpers.
@@ -544,8 +544,8 @@ generation count, or add a fixed-seed evaluation pass at the end.
 ```bash
 PYTHONPATH=src python3 -m pytest \
     tests/test_swarm.py \
-    tests/test_swarm_control.py \
-    tests/test_swarm_fitness_contracts.py \
+    tests/test_swarm_control*.py \
+    tests/test_swarm_fitness_contracts*.py \
     tests/test_swarm_agent_evolver_contracts.py -q
 # 87 passed in 5.58s (verified 2026-07-02)
 ```

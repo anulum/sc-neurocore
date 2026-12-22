@@ -503,7 +503,7 @@ print('Comparison table: PASS')
 ### 8.5 E2E Pipeline Test
 
 ```bash
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "multi_target"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "multi_target"
 ```
 
 ### 8.6 Troubleshooting

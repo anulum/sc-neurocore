@@ -561,7 +561,7 @@ print('All modes: PASS')
 
 ```bash
 # Run the e2e test that covers the full formal pipeline
-python -m pytest tests/e2e/test_e2e_pipeline.py -v -k "formal"
+python -m pytest tests/e2e/test_e2e_pipeline*.py -v -k "formal"
 ```
 
 ### 8.7 Certification Evidence Extraction

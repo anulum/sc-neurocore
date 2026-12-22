@@ -130,9 +130,9 @@ From the repository root:
 
 ```bash
 PYTHONPATH=src:. .venv/bin/pytest -q \
-  tests/test_model_escape_rate.py \
-  tests/test_equation_builder.py \
-  tests/test_universal_dsl.py \
+  tests/test_model_escape_rate*.py \
+  tests/test_equation_builder*.py \
+  tests/test_universal_dsl*.py \
   tests/test_escape_rate_backend_loading.py \
   tests/test_escape_rate_backends.py \
   tests/test_reference_escape_rate.py \
@@ -141,7 +141,7 @@ PYTHONPATH=src:. .venv/bin/pytest -q \
 
 (cd src/sc_neurocore/accel/go && go test ./services -run EscapeRate)
 
-PYTHONPATH=src:. .venv/bin/pytest -q tests/test_catalogue_formal.py
+PYTHONPATH=src:. .venv/bin/pytest -q tests/test_catalogue_formal*.py
 
 (cd hdl/formal/catalogue && sby -f sc_escaperateneuron.sby)
 

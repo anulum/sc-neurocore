@@ -220,7 +220,7 @@ change is accepted.
 |---|-----------|--------|--------|
 | 1 | Pipeline wiring | ✅ PASS | 16 maintained Python source modules import all 44 constants; the import map is tested. |
 | 2 | Multi-angle tests | ✅ PASS | `tests/test_constants.py` asserts exact values, scalar types, ranges, Q8.8 consistency, source import adoption, the module docstring boundary, and the Izhikevich threshold comment. |
-| 3 | Rust path | ⚠️ WARN | Plain Python data; the Rust engine has its own constants in `engine/src/`. The two need to be kept in sync manually — if `LIF_V_THRESHOLD` here changes, `engine/src/neurons/lif.rs` must update too. No automated check exists. |
+| 3 | Rust path | ⚠️ WARN | Plain Python data; the Rust engine has its own constants in `engine/src/`. The two need to be kept in sync manually — if `LIF_V_THRESHOLD` here changes, the defaults of the LIF neurons in the engine must change too. No automated check exists. |
 | 4 | Benchmarks | N/A | Constants do not run code |
 | 5 | Performance docs | N/A | Same |
 | 6 | Documentation page | ✅ PASS | This page |
@@ -251,14 +251,12 @@ Closed. `tests/test_constants.py` now provides direct tests for:
 
 ### 7.3 Rust-side constants are not synchronised
 
-`engine/src/neurons/lif.rs` (and similar files) contain their own
+The LIF neurons of the engine (`engine/src/neurons/`) contain their own
 copies of the LIF defaults (`tau_mem = 20.0`, `v_threshold = 1.0`,
 etc.). If this Python file changes, the Rust file must change too —
 there is no build-time check that the two agree. A
 `build.rs`-style sync or a runtime parity test (Python value ==
 Rust value via PyO3) would close this.
-
-Tracked as task #38.
 
 ### 7.4 `IZH_SPIKE_THRESHOLD = 30.0` is the spike-detect peak, not an adaptive membrane threshold
 

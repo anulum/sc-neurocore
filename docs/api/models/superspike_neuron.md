@@ -283,7 +283,7 @@ in surrogate_grad() add minimal overhead.
 | Pipeline | 4 | Population, Network+drive, Projection, analysis |
 | **Total** | **24** | |
 
-See `tests/test_model_superspike_neuron.py`. No bugs found.
+See `tests/test_model_superspike_neuron*.py`. No bugs found.
 
 ---
 

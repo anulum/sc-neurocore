@@ -10,13 +10,9 @@
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 from typing import NamedTuple, cast
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python 3.10 CI path.
-    import tomli as tomllib  # type: ignore[no-redef]
 
 
 class DependencyRow(NamedTuple):
@@ -43,7 +39,7 @@ EXPECTED_ROWS = (
         distribution="gdsfactory>=9.0",
         declared_extra="optics",
         test_paths=(
-            "tests/test_optics/test_gdsii.py",
+            "tests/test_optics/test_gdsii_*.py",
             "tests/test_optics/test_photonic_emitter_branches.py",
             ".github/workflows/ci.yml",
         ),
@@ -63,7 +59,7 @@ EXPECTED_ROWS = (
         declared_extra="dev",
         test_paths=(
             "tests/test_export/test_onnx_exporter_protobuf_graph.py",
-            "tests/test_export/test_onnx_export.py",
+            "tests/test_export/test_onnx_export*.py",
             ".github/workflows/ci.yml",
         ),
     ),
@@ -151,7 +147,7 @@ def _matrix_text() -> str:
     )
 
 
-def _normalized_requirements(extra: str) -> set[str]:
+def _normalised_requirements(extra: str) -> set[str]:
     """Return requirement strings without environment markers for one extra."""
     optional = _optional_dependencies()
     requirements = optional[extra]
@@ -159,7 +155,7 @@ def _normalized_requirements(extra: str) -> set[str]:
 
 
 def test_optional_dependency_matrix_covers_audit_targets() -> None:
-    """Ensure every audited optional dependency appears in docs with evidence."""
+    """Every audited optional dependency is on the page with evidence that exists."""
     text = _matrix_text()
 
     for row in EXPECTED_ROWS:
@@ -167,6 +163,7 @@ def test_optional_dependency_matrix_covers_audit_targets() -> None:
         assert row.distribution in text
         for test_path in row.test_paths:
             assert test_path in text
+            assert list(_repo_root().glob(test_path)), f"{test_path} does not exist"
 
 
 def test_declared_optional_dependencies_match_pyproject() -> None:
@@ -179,7 +176,7 @@ def test_declared_optional_dependencies_match_pyproject() -> None:
             assert "Not declared in `pyproject.toml`" in text
             continue
         assert row.declared_extra in _optional_dependencies()
-        assert row.distribution in _normalized_requirements(row.declared_extra)
+        assert row.distribution in _normalised_requirements(row.declared_extra)
 
 
 def test_matrix_is_linked_from_install_profiles_and_nav() -> None:

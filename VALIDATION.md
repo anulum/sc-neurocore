@@ -334,12 +334,15 @@ phase-difference coupling. Tests verify:
 
 ## Holonomic Layer Adapters (L1–L16)
 
-Each adapter in `src/sc_neurocore/adapters/holonomic/` has a corresponding
-test file. Adapters implement the `HolonomicAdapter` protocol with:
+Each adapter in `src/sc_neurocore/adapters/holonomic/` implements the abstract
+class `BaseStochasticAdapter`:
 
-- `adapt()` — transform state through the layer
-- `inverse()` — reverse transform (where applicable)
-- Round-trip property: `inverse(adapt(x)) ≈ x` within tolerance
+- `encode()` — map a domain state to bitstreams
+- `step_jax()` — advance the layer by one time step
+- `decode()` — map bitstreams to the observables of the layer
+- `get_metrics()` — report the figures of the layer
+
+The contracts are held by `tests/test_holonomic_*.py`.
 
 ## HDL Verification
 

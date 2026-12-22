@@ -74,7 +74,7 @@ python tools/snn_memory_discipline_audit.py \
   --output docs/internal/snn_memory_discipline_audit.json
 ```
 
-Use `--repair` only for schema-only normalization of legacy records. The repair
+Use `--repair` only for schema-only normalisation of legacy records. The repair
 path preserves factual content by moving legacy `summary`, `commit`,
 `todo_rows_closed`, and `evidence` fields into canonical `content` and
 `source_ref` fields; it does not delete stimulus files.
@@ -82,8 +82,7 @@ path preserves factual content by moving legacy `summary`, `commit`,
 ### Systematic audit rerun
 
 `tests/test_tools/test_systematic_audit_rerun_contract.py` keeps the concrete
-findings from `docs/internal/audit_2026-07-04T1156_kimi_full.md` tied to
-repeatable repository checks. It verifies the `.env`, root `TODO`, and
+findings of an internal audit of 2026-07-04 tied to repeatable repository checks. It verifies the `.env`, root `TODO`, and
 `docs/internal/TODO.md` ignore rules, confirms that the internal TODO exists in
 the ignored location, reruns the direct-header SPDX audit, and reruns the
 SC-NeuroCore SNN memory-discipline audit against the shared stimulus directory.
@@ -478,6 +477,20 @@ fails when a name does not exist, and it counts the examples that Python cannot 
 
 The second one runs the examples of the pages in its list `PAGES`, each in an empty folder, and compares the output with
 the `text` block under the example. Add a page to the list when all of its examples run.
+
+### File names on the pages
+
+```bash
+python -m tools.docs_path_check
+```
+
+This is the commit hook `docs-paths`. It finds every file name on a Markdown page that begins with a folder of the
+repository, and it fails when Git holds no such file. A name may start from the root, from the folder of the page, from
+`docs/` or from `studio/frontend/`, and a pattern with `*` has to match a file. A name that stands for a file the reader
+writes is listed in `docs/docs_path_exceptions.toml` with its reason; an entry that no page needs any more fails the
+check too. Changelogs, archived pages, reports and the records of runs describe one day and are not read.
+
+When a file is renamed, split or removed, repair the pages that name it in the same commit.
 
 ### Page index for language models
 

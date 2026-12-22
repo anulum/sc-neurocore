@@ -126,6 +126,7 @@ PYTHONPATH=src .venv/bin/pytest -q \
   tests/test_glif_engine_binding.py tests/test_reference_glif.py \
   tests/test_cosim_glif_q3232.py
 cargo test --manifest-path engine/Cargo.toml glif --release
-cargo test --manifest-path src/sc_neurocore/accel/rust/safety/Cargo.toml glif --release
+tmp_bin=$(mktemp)
+rustc --edition=2021 --test src/sc_neurocore/accel/rust/safety/glif.rs -o "$tmp_bin" && "$tmp_bin"
 (cd hdl/formal/catalogue && sby -f sc_glif.sby)
 ```

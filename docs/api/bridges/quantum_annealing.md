@@ -309,7 +309,7 @@ PYTHONPATH=src:. python -m pytest \
   tests/test_bridges/test_quantum_annealing_qubo_model.py \
   tests/test_bridges/test_quantum_annealing_network_compilers.py \
   tests/test_bridges/test_quantum_annealing_bitstream_qubo.py \
-  tests/test_bridges/test_quantum_annealing_solvers_backends.py \
+  tests/test_bridges/test_quantum_annealing_solvers_backends*.py \
   tests/test_bridges/test_quantum_annealing_energy_landscape.py \
   tests/test_bridges/test_quantum_annealing_embedding_analysis.py \
   tests/test_bridges/test_quantum_annealing_sample_aggregation.py \

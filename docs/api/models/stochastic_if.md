@@ -259,7 +259,7 @@ The RNG call dominates the per-step cost.
 | Pipeline | 4 | Population, Network+drive, Projection wiring, analysis (spike_count, isi, firing_rate) |
 | **Total** | **21** | |
 
-See `tests/test_model_stochastic_if.py`. No bugs found.
+See `tests/test_model_stochastic_if*.py`. No bugs found.
 
 ---
 
@@ -512,7 +512,7 @@ and Rust. The statistical properties (rate, CV_ISI) match.
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/stochastic_if.py` | ~37 | Python reference |
 | `engine/src/neurons/special.rs` | (shared) | Rust implementation |
-| `tests/test_model_stochastic_if.py` | ~240 | 21 tests |
+| `tests/test_model_stochastic_if*.py` | 410 | 28 test functions |
 
 ---
 

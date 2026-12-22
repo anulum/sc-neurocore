@@ -53,7 +53,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `setuptools` | `src/build_support.py` | at module level | The build backend helper; `setuptools` is a build requirement, not a runtime one. |
 | `tomli` | `compiler/platforms/registry.py`, `conversion/if_julia_configuration.py`, `neurons/schema_validator.py`, `neurons/universal_dsl.py` | fallbacks | Fallbacks for Python before 3.11, which `requires-python = ">=3.14"` never reaches. Kept for now: co-simulation receipts bind three of these files, and the coverage exclusion ratchet admits only deletions in the omitted `if_julia_configuration.py`. Follow-up. |
 | `tonic` | `sensors/dvs.py` | inside a function, under a guard | The optional event-camera dataset loader. |
-| `torchvision` | `studio/_training_datasets.py` | inside a function, under a guard | The MNIST source; its absence is refused by name. |
+| `torchvision` | `src/sc_neurocore/studio/_training_datasets.py` | inside a function, under a guard | The MNIST source; its absence is refused by name. |
 | `wandb` | `learning/callbacks.py` | inside a function, under a guard | The optional experiment-logger callback. |
 | `watchdog` | `quantum_cognition/fs_watcher.py` | under a guard | Falls back to polling. |
 

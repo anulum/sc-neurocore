@@ -79,7 +79,7 @@ states) matches at `1e-12` absolute.
 
 | Lane | Evidence | Result |
 |---|---|---|
-| Python golden | `tests/test_model_adaptive_threshold_if.py` | exact reference |
+| Python golden | `tests/test_model_adaptive_threshold_if*.py` | exact reference |
 | Rust engine (PyO3) | `tests/test_adaptive_threshold_if_parity.py` | complete traces within `1e-12` |
 | Standalone Rust safety | `tests/test_adaptive_threshold_if_rust_parity.py` | complete traces within `2e-15` |
 | Julia (juliacall) | `tests/test_adaptive_threshold_if_julia_parity.py` | within `1e-12`; typed buffer failures atomic |
@@ -136,7 +136,7 @@ local regression evidence only; no production speed claim is made.
 rustc --edition 2021 --test \
   src/sc_neurocore/accel/rust/safety/adaptive_threshold_if.rs -o /tmp/atif && /tmp/atif
 python -m pytest \
-  tests/test_model_adaptive_threshold_if.py \
+  tests/test_model_adaptive_threshold_if*.py \
   tests/test_adaptive_threshold_if_dynamics.py \
   tests/test_adaptive_threshold_if_backends.py \
   tests/test_adaptive_threshold_if_parity.py \

@@ -781,8 +781,8 @@ compute surfaces retain their language-specific implementations and benchmarks.
 | parser/help/version | all command registrars and `sc_neurocore.cli:main` | `tests/test_cli_dispatch.py`, `tests/test_cli_architecture.py` |
 | equation compilation | equation builder/compiler, HLS, pipeline/adaptive precision, Yosys | `tests/test_cli_equation.py`, focused equation-compiler CLI tests |
 | NIR compilation | NIR bridge, FPGA compiler, SC-NIR writers and handoff audit | `tests/test_cli_nir.py`, `tests/cli_nir_test_support.py` |
-| deployment | trusted checkpoint loader, conversion, web/FPGA project adapters | `tests/test_cli_deploy.py` |
-| formal verification | network contracts, replay, SBY runner | `tests/test_cli_formal.py` |
+| deployment | trusted checkpoint loader, conversion, web/FPGA project adapters | `tests/test_cli_deploy*.py` |
+| formal verification | network contracts, replay, SBY runner | `tests/test_cli_formal*.py` |
 | SC-NIR operations | schema, conversion, compatibility, closure, HDL audit | `tests/test_cli_scnir.py` and focused `tests/test_scnir_*.py` CLI cases |
 | Studio | app factory and platform state APIs | `tests/test_cli_studio.py` and focused Studio CLI cases |
 | synthesis evidence | optimiser report reader/writer | `tests/test_cli_synthesis.py`, `tests/test_optimizer/test_synthesis_evidence_cli.py` |
@@ -864,13 +864,13 @@ python -m coverage run --branch --source=sc_neurocore.cli \
 COVERAGE_FILE=/tmp/sc_neurocore_cli.coverage \
 python -m coverage run --append --branch --source=sc_neurocore.cli \
   -m pytest -q \
-  tests/test_scnir_schema.py \
+  tests/test_scnir_schema*.py \
   tests/test_nir_bridge/test_scnir_export.py \
-  tests/test_scnir_handoff_audit.py \
-  tests/test_scnir_compatibility.py \
+  tests/test_scnir_handoff_audit*.py \
+  tests/test_scnir_compatibility*.py \
   tests/test_studio_backup_plan.py \
   tests/test_studio_deployment_profiles.py \
-  tests/test_studio_identity_bootstrap.py \
+  tests/test_studio_identity_bootstrap*.py \
   tests/test_optimizer/test_synthesis_evidence_cli.py \
   tests/test_equation_compiler_cli.py \
   -k cli

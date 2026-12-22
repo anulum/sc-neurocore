@@ -91,11 +91,11 @@ and `tests/test_contrastive_ssl_mojo_parity.py`:
 ## Validation and Benchmark Evidence
 
 The public Python API is covered by the module-specific
-`tests/test_contrastive.py` surface. The maintained polyglot mirrors are:
+`tests/test_contrastive*.py` surface. The maintained polyglot mirrors are:
 
 | Surface | Scope | Local check |
 |---------|-------|-------------|
-| Python | Public InfoNCE and CSDP contracts, validation guards, deterministic algebra | `pytest tests/test_contrastive.py` |
+| Python | Public InfoNCE and CSDP contracts, validation guards, deterministic algebra | `pytest tests/test_contrastive*.py` |
 | Julia lane | Dispatcher lane; InfoNCE, CSDP and goodness parity | `pytest tests/test_contrastive_ssl_julia_parity.py` |
 | Mojo lane | Dispatcher lane (C ABI); InfoNCE, CSDP and goodness parity | `pytest tests/test_contrastive_ssl_mojo_parity.py` |
 | Rust | Standalone safety mirror for row-wise InfoNCE and CSDP matrix updates; not a dispatcher lane | `rustc --edition=2021 --test src/sc_neurocore/accel/rust/safety/ssl.rs` |

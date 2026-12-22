@@ -499,35 +499,18 @@ with open("compilation_report.md", "w") as f:
 
 **Source**:
 
-- `tests/test_platforms.py`
-- `tests/test_intelligence_verification_and_safety.py`
-- `tests/test_intelligence_reporting.py`
-- `tests/test_intelligence_power_and_thermal.py`
-
-| Test Class | Tests | Coverage |
-|------------|------:|----------|
-| `TestOpticalProfiles` | 2 | `ayar_teraphy`, `intel_cpo` |
-| `TestAcousticProfiles` | 2 | `mit_phononic`, `caltech_mems_nn` |
-| `TestFluidicProfiles` | 2 | `stanford_microfluidic`, `eth_fluidic_logic` |
-| `TestSpaceProfiles` | 4 | `bae_rad750_sq`, `seakr_sbc`, `vorago_va10820`, `frontgrade_leon5` |
-| `TestCDCAnalysis` | 2 | Clean + multi-domain crossings |
-| `TestTOMLLoader` | 2 | Single + multi-profile loading |
-| `TestMultiDieFloorplan` | 2 | Normal + overflow scenarios |
-| `TestRegressionWatchdog` | 2 | Clean + regression detection |
-| `TestLicenseCompliance` | 2 | Default + SPDX match |
-| `TestPowerStateMachine` | 2 | Default + custom FSM states |
-| `TestPlatformDiscovery` | 2 | Register + discover |
-| `TestCompilationReport` | 2 | Basic + with carbon/reliability |
-| `TestExtensibilityIntegration` | 2 | Full-pipeline end-to-end |
-| **Total** | **28** | |
+- `tests/test_platforms*.py`
+- `tests/test_intelligence_verification_and_safety*.py`
+- `tests/test_intelligence_reporting*.py`
+- `tests/test_intelligence_power_and_thermal*.py`
 
 ```bash
 # Run all refactored extensibility tests
 python -m pytest \
-  tests/test_platforms.py \
-  tests/test_intelligence_verification_and_safety.py \
-  tests/test_intelligence_reporting.py \
-  tests/test_intelligence_power_and_thermal.py \
+  tests/test_platforms*.py \
+  tests/test_intelligence_verification_and_safety*.py \
+  tests/test_intelligence_reporting*.py \
+  tests/test_intelligence_power_and_thermal*.py \
   -v
 ```
 

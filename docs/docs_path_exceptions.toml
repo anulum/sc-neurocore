@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — File names in the documentation that stand for no tracked file
+
+# tools/docs_path_check.py refuses a file name on a page when Git holds no such file. A name listed
+# here is accepted for the reason given, and the check fails when no page needs the entry any more.
+
+[[name]]
+path = "benchmarks/results/cross_framework_1k_next.json"
+reason = "The command on the page writes this file."
+
+[[name]]
+path = "benchmarks/results/fpga_power_observations.json"
+reason = "The command in the cross-framework guide writes this file, and the optimiser page reads it."
+
+[[name]]
+path = "benchmarks/results/local_python_2026-06-04_dcls_cosim.json"
+reason = "The command on the page writes this file."
+
+[[name]]
+path = "benchmarks/results/local_python_quantum_annealing.json"
+reason = "The command on the page writes this file."
+
+[[name]]
+path = "docs/internal/TODO.md"
+reason = "The page describes the check that this private file stays out of Git."
+
+[[name]]
+path = "docs/internal/schema_gap_report_latest.md"
+reason = "The command on the page writes this file, which stays out of Git."
+
+[[name]]
+path = "docs/internal/snn_memory_discipline_audit.json"
+reason = "The command on the page writes this file, which stays out of Git."
+
+[[name]]
+path = "engine/target/criterion/*/new/estimates.json"
+reason = "Criterion writes these files when the reader runs the benchmarks."
+
+[[name]]
+path = "hdl/formal/my_module_formal.v"
+reason = "The tutorial asks the reader to create this file."
+
+[[name]]
+path = "tests/test_cosim_your_new_model.py"
+reason = "The guide asks the reader to create this file."
+
+[[name]]
+path = "tests/test_reference_your_new_model.py"
+reason = "The guide asks the reader to create this file."

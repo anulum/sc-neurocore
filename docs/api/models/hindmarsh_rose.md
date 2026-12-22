@@ -518,9 +518,9 @@ slowest of the polynomial models, so the speedups are the highest (24–37×).
 
 ## 8. Test Coverage
 
-### 8.1 Python Tests (30 total)
+### 8.1 Python Tests
 
-**File:** `tests/test_model_hindmarsh_rose.py` (28 tests)
+**Files:** `tests/test_model_hindmarsh_rose*.py`
 
 | Category | Tests | What is verified |
 |----------|------:|-----------------|
@@ -532,7 +532,7 @@ slowest of the polynomial models, so the speedups are the highest (24–37×).
 | Performance | 2 | Isolation throughput, network throughput |
 | Pipeline | 4 | Population, projection wiring, network spikes, analysis |
 
-**File:** `tests/test_new_neurons.py` (2 tests)
+**File:** `tests/test_new_neurons_hindmarsh_rose.py`
 
 | Test | What is verified |
 |------|-----------------|

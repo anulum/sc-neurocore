@@ -296,7 +296,7 @@ due to the additional exp() for the exact solution.
 | Validation | 33 | finite state/weights, positive scales, finite current before mutation |
 | **Total** | **54** | |
 
-See `tests/test_model_cfc.py`. No bugs found.
+See `tests/test_model_cfc*.py`. No bugs found.
 
 ---
 

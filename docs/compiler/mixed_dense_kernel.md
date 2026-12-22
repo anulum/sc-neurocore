@@ -76,6 +76,6 @@ speedup claim. The zero parity delta is independent of host load.
 
 | File | Verifies |
 | --- | --- |
-| `tests/test_mixed_dense_kernel.py` | Contraction, signed floor division, saturation, underflow, validation, accumulation bound, dispatch and fallback |
+| `tests/test_mixed_dense_kernel*.py` | Contraction, signed floor division, saturation, underflow, validation, accumulation bound, dispatch and fallback |
 | `tests/test_mixed_dense_kernel_parity.py` | Bit-exact parity of every built backend against the Python floor across deterministic, all-zero, saturating, underflow and large random workloads |
 | `engine/src/ir/qformat.rs` (`#[cfg(test)]`) | Rust batch arithmetic, signed floor division, overflow/underflow flags and shape validation |

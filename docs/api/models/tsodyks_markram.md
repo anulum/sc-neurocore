@@ -288,7 +288,7 @@ Fast model — no exp() per step, no sub-stepping. The STP update
 | Pipeline | 4 | Population, Network+drive, Projection, analysis |
 | **Total** | **23** | |
 
-See `tests/test_model_tsodyks_markram.py`. No bugs found.
+See `tests/test_model_tsodyks_markram*.py`. No bugs found.
 
 ---
 
@@ -494,7 +494,7 @@ therefore stays at rest; call `step` yourself to use it.
 |------|-------|-------------|
 | `src/sc_neurocore/neurons/models/tsodyks_markram.py` | ~50 | Python reference |
 | `engine/src/neurons/rate/tsodyks_markram.rs` | model-owned | Rust implementation |
-| `tests/test_model_tsodyks_markram.py` | ~200 | 23 tests |
+| `tests/test_model_tsodyks_markram*.py` | 335 | 23 test functions |
 
 ---
 

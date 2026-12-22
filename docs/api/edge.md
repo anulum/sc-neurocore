@@ -218,9 +218,8 @@ Python module is the design-space exploration surface. Any divergence
 between the two introduces silent drift — a network simulated in
 Python that no longer matches its MCU deployment. We therefore keep
 the same integer arithmetic, the same LFSR polynomial, the same Q16.16
-encoding, the same byte layout. `tests/test_edge/test_parity.py`
-asserts byte-identity on 1024-bit LFSR streams, Izhikevich spike
-trains, and weight blobs.
+encoding, the same byte layout. Each side has its own tests; section 10
+says what they do not show.
 
 ### 2.2 Why integer arithmetic everywhere
 
@@ -550,8 +549,8 @@ the shared host.
 
 The Rust crate `tinysc_riscv` under `crates/tinysc_riscv/` supplies
 MCU implementations of the externally visible surfaces below. Packed stream
-operations use the same logical length in Python and Rust. The parity rule
-is byte-exact for the packed words, encoder and weight blob:
+operations use the same logical length in Python and Rust. The rule is
+that the packed words, the encoder and the weight blob are equal byte for byte:
 
 | Surface             | Python type / function                        | Rust counterpart                              |
 | ------------------- | --------------------------------------------- | --------------------------------------------- |
@@ -560,11 +559,10 @@ is byte-exact for the packed words, encoder and weight blob:
 | Q16.16 Izhikevich   | `IzhikevichNeuron` + 4 presets                | `neuron::IzhikevichNeuron` + 4 presets        |
 | Weight blob         | `serialize_weights` / `deserialize_weights`   | `weights::load_zero_copy`                     |
 
-The parity tests live in `tests/test_edge/test_parity.py` and assert
-word-for-word equality on 1024-bit LFSR streams seeded at `0xACE1`,
-and byte-for-byte equality on a 2-layer `SCWL` blob. Any change to
-the Python representation that would break parity must include a
-matching Rust change in the same PR.
+The Python side is tested by `tests/test_edge/test_tinysc_ports_*.py`, the
+crate by its own unit tests (`cargo test` in `crates/tinysc_riscv`). No test
+runs both sides on one input yet, so the rule is a requirement for every
+change and not a measured result.
 
 The Python side additionally provides three surfaces with no Rust
 counterpart because they are R&D-only: :class:`SobolGenerator`

@@ -692,7 +692,7 @@ experiences, the same identity forms.
 | Pipeline | 5 | Population, Network+drive, Projection src→tgt, analysis, deterministic |
 | **Total** | **29** | Highest test count of any single model |
 
-See `tests/test_model_arcane_neuron.py` (296 lines). No bugs found.
+See `tests/test_model_arcane_neuron*.py`. No bugs found.
 
 ---
 
