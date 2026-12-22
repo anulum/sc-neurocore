@@ -116,6 +116,16 @@ class DPMechanism:
         The divergence of order ``alpha`` between the outputs for a 0 and for a 1 (Mironov,
         "Rényi Differential Privacy", 2017, Proposition 5). It is 0 when the output
         does not depend on the bit and infinite when no bit is flipped.
+
+        Parameters
+        ----------
+        alpha : float
+            Order of the divergence, larger than 1.
+
+        Returns
+        -------
+        float
+            The divergence. The costs of several bits add up at the same order.
         """
         eps = self.per_bit_epsilon()
         joined = float(np.logaddexp((alpha - 1) * eps, -alpha * eps))
@@ -127,6 +137,18 @@ class DPMechanism:
         The smaller of two bounds that hold for every ε: the sum over the bits, and advanced
         composition (Dwork and Roth, "The Algorithmic Foundations of Differential Privacy", 2014,
         Theorem 3.20), ε·√(2L·ln(1/δ)) + L·ε·(e^ε − 1).
+
+        Parameters
+        ----------
+        bitstream_length : int
+            Number L of released bits.
+        delta : float
+            Probability δ with which the bound may fail, between 0 and 1.
+
+        Returns
+        -------
+        float
+            The smaller bound.
         """
         eps_1 = self.per_bit_epsilon()
         basic = bitstream_length * eps_1
@@ -213,7 +235,20 @@ class PrivacyAccountant:
         return not self.is_exhausted()
 
     def allows(self, mechanism: DPMechanism, released_bits: int) -> bool:
-        """Return whether a round of this size would keep ε within the target."""
+        """Return whether a round of this size would keep ε within the target.
+
+        Parameters
+        ----------
+        mechanism : DPMechanism
+            The randomised response that the round would use.
+        released_bits : int
+            The number of all bits that one client would send in the round.
+
+        Returns
+        -------
+        bool
+            Whether the round fits. Nothing is charged; ``consume_round`` does that.
+        """
         planned = self.rdp_budget + mechanism.renyi_per_bit(self.alpha) * released_bits
         return self._epsilon(planned) <= self.target_epsilon
 
@@ -324,6 +359,16 @@ class CommitmentScheme:
         """Return 32 random bytes from the operating system.
 
         A nonce from ``rng`` can be repeated by whoever knows its seed. Use that in tests only.
+
+        Parameters
+        ----------
+        rng : numpy.random.Generator, optional
+            Source of the bytes in place of the operating system.
+
+        Returns
+        -------
+        bytes
+            The nonce.
         """
         return secrets.token_bytes(32) if rng is None else rng.bytes(32)
 
@@ -350,6 +395,22 @@ class SCGradientEncoder:
         1. Normalise gradients from ``bounds``, or from their own range, to [0, 1]
         2. LFSR-encode each element
         3. Apply DP bit-flip noise
+
+        Parameters
+        ----------
+        gradients : numpy.ndarray
+            One finite value for each stream.
+        seeds : numpy.ndarray
+            Seeds of the shift registers, taken in turn; of each the lower 16 bits count.
+        rng : numpy.random.Generator
+            Source of the noise.
+        bounds : tuple of float, optional
+            The range that becomes [0, 1]; without it the range of the gradients.
+
+        Returns
+        -------
+        list of numpy.ndarray
+            One stream of ``bitstream_length`` bits for each gradient.
         """
         g_min, g_max = bounds or (gradients.min(), gradients.max())
         span = g_max - g_min
@@ -1092,7 +1153,21 @@ class AuditLog:
         grad_norm: Optional[float],
         refused_clients: Sequence[int] = (),
     ) -> None:
-        """Record one federated round in the audit log."""
+        """Record one federated round in the audit log.
+
+        Parameters
+        ----------
+        round_number : int
+            Number of the round.
+        num_active : int
+            Number of clients that took part.
+        epsilon_consumed : float
+            The ε that all rounds together have cost.
+        grad_norm : float or None
+            Length of the aggregated gradient; None for a round that aggregated nothing.
+        refused_clients : sequence of int
+            Numbers of the clients whose bitstreams did not match their commitments.
+        """
         self.entries.append(
             AuditEntry(
                 round_number=round_number,
