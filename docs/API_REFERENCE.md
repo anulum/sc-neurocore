@@ -26379,13 +26379,17 @@ loss over rounds.
 ### Class `AuditEntry`
 Single audit log entry for one federated round.
 
+``refused_clients`` numbers the clients whose bitstreams did not match their commitments. They
+stop a round after it has cost privacy, so such a round has an entry too, without a gradient
+norm because nothing was aggregated.
+
 - **__post_init__**()
   - Stamp the audit entry with the current wall-clock time.
 
 ### Class `AuditLog`
 Per-round provenance record for regulatory compliance.
 
-- **log_round**(round_number, num_active, epsilon_consumed, grad_norm)
+- **log_round**(round_number, num_active, epsilon_consumed, grad_norm, refused_clients)
   - Record one federated round in the audit log.
 - **to_list**()
   - Return the audit log as a list of serialisable dictionaries.

@@ -1040,6 +1040,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The audit log of federated learning has an entry for a round that a false commitment stops, with the clients it
+  refuses. Such a round costs privacy like every other, and the log did not show it. Its `grad_norm` is `None`.
+
 - The page of the federated module has an example that runs. It imported three classes that do not exist. The page now
   says what the privacy cost covers, what it does not, and that the majority of bits is not the mean of the gradients.
 

@@ -40,6 +40,7 @@ class TestAuditLog:
         assert len(entries) == 2
         assert entries[0]["round"] == 1
         assert entries[1]["epsilon"] == 1.0
+        assert [entry["refused_clients"] for entry in entries] == [[], []]
 
     def test_max_epsilon(self) -> None:
         """The log reports the largest epsilon logged."""

@@ -182,7 +182,31 @@ class TestFederatedRound:
             fr.run(data, labels)
         assert fr.accountant.rounds_consumed == 1
         assert fr.convergence.grad_norms == []
-        assert log.total_rounds == 0
+        (entry,) = log.to_list()
+        assert entry["refused_clients"] == [7]
+        assert entry["grad_norm"] is None
+        assert (entry["round"], entry["active_clients"]) == (1, 3)
+        assert entry["epsilon"] == fr.accountant.current_epsilon()
+
+    def test_a_round_without_an_audit_log_stops_for_an_altered_update_too(self) -> None:
+        """The log only records the refusal; it does not decide it."""
+
+        class Silent(FederatedClient):
+            """A participant whose commitment belongs to no update."""
+
+            def encode_gradients(
+                self, gradients: np.ndarray, bounds: tuple[float, float] | None = None
+            ) -> tuple[list[np.ndarray], str, float, float]:
+                """Send the honest update with an empty commitment."""
+                streams, _, low, high = super().encode_gradients(gradients, bounds)
+                return streams, "", low, high
+
+        fr = self._make_round(num_clients=1)
+        fr.clients[0] = Silent(client_id=4, encoder=fr.clients[0].encoder)
+        rng = np.random.default_rng(42)
+        with pytest.raises(ValueError, match=r"clients \[4\] do not match their commitments"):
+            fr.run([rng.standard_normal((10, 3))], [rng.standard_normal(10)])
+        assert fr.accountant.rounds_consumed == 1
 
     def test_the_round_costs_every_bit_of_its_most_exposed_client(self) -> None:
         """Three gradients of 128 bits each are charged, by the noise of the client that adds least."""

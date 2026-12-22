@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 import secrets
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -652,6 +652,14 @@ class FederatedRound:
         verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
         altered = [client.client_id for client, matches in zip(active, verified) if not matches]
         if altered:
+            if self.audit_log is not None:
+                self.audit_log.log_round(
+                    round_number=self.round_number,
+                    num_active=len(active),
+                    epsilon_consumed=self.accountant.current_epsilon(),
+                    grad_norm=None,
+                    refused_clients=altered,
+                )
             raise ValueError(f"the bitstreams of clients {altered} do not match their commitments")
 
         # Select weights for active clients
@@ -941,13 +949,19 @@ def amplified_epsilon(
 
 @dataclass
 class AuditEntry:
-    """Single audit log entry for one federated round."""
+    """Single audit log entry for one federated round.
+
+    ``refused_clients`` numbers the clients whose bitstreams did not match their commitments. They
+    stop a round after it has cost privacy, so such a round has an entry too, without a gradient
+    norm because nothing was aggregated.
+    """
 
     round_number: int
     num_active_clients: int
     epsilon_consumed: float
-    grad_norm: float
+    grad_norm: Optional[float]
     timestamp: float = 0.0
+    refused_clients: Tuple[int, ...] = ()
 
     def __post_init__(self) -> None:
         """Stamp the audit entry with the current wall-clock time."""
@@ -968,7 +982,8 @@ class AuditLog:
         round_number: int,
         num_active: int,
         epsilon_consumed: float,
-        grad_norm: float,
+        grad_norm: Optional[float],
+        refused_clients: Sequence[int] = (),
     ) -> None:
         """Record one federated round in the audit log."""
         self.entries.append(
@@ -977,6 +992,7 @@ class AuditLog:
                 num_active_clients=num_active,
                 epsilon_consumed=epsilon_consumed,
                 grad_norm=grad_norm,
+                refused_clients=tuple(refused_clients),
             )
         )
 
@@ -989,6 +1005,7 @@ class AuditLog:
                 "epsilon": e.epsilon_consumed,
                 "grad_norm": e.grad_norm,
                 "timestamp": e.timestamp,
+                "refused_clients": list(e.refused_clients),
             }
             for e in self.entries
         ]
