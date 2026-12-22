@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sc_neurocore.studio.platform.policy import Principal
+from sc_neurocore.studio.setting_limits import require_duration
 
 UTC = timezone.utc
 
@@ -42,7 +43,6 @@ class StudioBrowserSessionIssue:
 
     def to_public_dict(self) -> dict[str, list[str] | str]:
         """Return the login response payload."""
-
         return {
             "access_token": self.bearer_token,
             "expires_at_utc": _format_utc(self.expires_at_utc),
@@ -80,8 +80,7 @@ class StudioBrowserSessionManager:
         clock: Callable[[], datetime] | None = None,
         token_factory: Callable[[], str] | None = None,
     ) -> None:
-        if ttl_seconds <= 0:
-            raise ValueError("Studio browser session TTL must be positive.")
+        require_duration(ttl_seconds, "Studio browser session TTL")
         self._ttl_seconds = ttl_seconds
         self._clock = clock or self._utc_now
         self._token_factory = token_factory or self._default_token
@@ -89,7 +88,6 @@ class StudioBrowserSessionManager:
 
     def issue(self, principal: Principal) -> StudioBrowserSessionIssue:
         """Issue a new browser session for an authenticated principal."""
-
         self._purge_expired()
         token = self._token_factory()
         token_hash = _token_hash(token)
@@ -112,7 +110,6 @@ class StudioBrowserSessionManager:
         authorization: str | None,
     ) -> StudioBrowserSessionResult:
         """Authenticate a bearer session from an HTTP ``Authorization`` header."""
-
         token = _bearer_token(authorization)
         if token is None:
             return StudioBrowserSessionResult(principal=None)
@@ -128,7 +125,6 @@ class StudioBrowserSessionManager:
 
     def revoke_authorization_header(self, authorization: str | None) -> bool:
         """Revoke a browser bearer session if the header contains one."""
-
         token = _bearer_token(authorization)
         if token is None:
             return False
@@ -138,7 +134,6 @@ class StudioBrowserSessionManager:
 
     def revoke_principal(self, principal_id: str) -> int:
         """Revoke all browser sessions for one principal identifier."""
-
         self._purge_expired()
         revoked = [
             token_hash
@@ -154,7 +149,6 @@ class StudioBrowserSessionManager:
         authorization: str | None,
     ) -> dict[str, bool | list[str] | str | None]:
         """Return the current session payload without token material."""
-
         result = self.authenticate_authorization_header(authorization)
         if result.principal is None:
             return {

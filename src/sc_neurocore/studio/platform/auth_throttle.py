@@ -17,6 +17,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from sc_neurocore.studio.setting_limits import require_duration
+
 UTC = timezone.utc
 THROTTLED_BROWSER_LOGIN_REASON = "browser_login_throttled"
 DEFAULT_STUDIO_BROWSER_LOGIN_MAX_BUCKETS_PER_CLIENT = 64
@@ -98,10 +100,8 @@ class StudioBrowserLoginThrottle:
     ) -> None:
         if max_failed_attempts <= 0:
             raise ValueError("Studio login throttle max failed attempts must be positive.")
-        if failure_window_seconds <= 0:
-            raise ValueError("Studio login throttle failure window must be positive.")
-        if cooldown_seconds <= 0:
-            raise ValueError("Studio login throttle cooldown must be positive.")
+        require_duration(failure_window_seconds, "Studio login throttle failure window")
+        require_duration(cooldown_seconds, "Studio login throttle cooldown")
         if max_buckets <= 0:
             raise ValueError("Studio login throttle bucket cap must be positive.")
         per_client_cap = (

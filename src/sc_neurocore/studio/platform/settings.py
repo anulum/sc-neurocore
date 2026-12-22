@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import ipaddress
-import math
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -48,6 +47,7 @@ from sc_neurocore.studio.platform.storage_launcher_client_settings import (
     parse_launcher_client,
 )
 from sc_neurocore.studio.platform.storage_mode import StudioStorageMode, parse_storage_mode
+from sc_neurocore.studio.setting_limits import require_address_space, require_duration
 
 StudioDeploymentProfile = Literal["development", "production"]
 
@@ -196,26 +196,21 @@ class StudioRuntimeSettings:
                 )
         if self.job_root_path is not None and not self.job_root_path.strip():
             raise ValueError("Studio job root path must not be empty.")
-        if (
-            not math.isfinite(self.job_default_timeout_seconds)
-            or self.job_default_timeout_seconds <= 0
-        ):
-            raise ValueError("Studio job timeout must be finite and positive.")
+        require_duration(self.job_default_timeout_seconds, "Studio job timeout")
         if self.job_max_artifact_bytes <= 0:
             raise ValueError("Studio job artifact size limit must be positive.")
         validate_evidence_input_limit(self.evidence_max_input_bytes)
-        if self.eda_process_cpu_seconds is not None and self.eda_process_cpu_seconds <= 0:
-            raise ValueError("Studio EDA process CPU limit must be positive.")
-        if self.eda_process_memory_bytes is not None and self.eda_process_memory_bytes <= 0:
-            raise ValueError("Studio EDA process memory limit must be positive.")
+        if self.eda_process_cpu_seconds is not None:
+            require_duration(self.eda_process_cpu_seconds, "Studio EDA process CPU limit")
+        if self.eda_process_memory_bytes is not None:
+            require_address_space(self.eda_process_memory_bytes, "Studio EDA process memory limit")
         if self.max_sync_analysis_steps_per_simulation <= 0:
             raise ValueError("Studio analysis steps-per-simulation budget must be positive.")
         if self.max_sync_analysis_total_steps <= 0:
             raise ValueError("Studio analysis total-steps budget must be positive.")
         if self.max_sync_analysis_simulations <= 0:
             raise ValueError("Studio analysis simulation-count budget must be positive.")
-        if self.browser_session_ttl_seconds <= 0:
-            raise ValueError("Studio browser session TTL must be positive.")
+        require_duration(self.browser_session_ttl_seconds, "Studio browser session TTL")
         if self.browser_login_max_failures <= 0:
             raise ValueError("Studio browser login max failures must be positive.")
         if self.browser_login_max_buckets <= 0:
@@ -227,10 +222,10 @@ class StudioRuntimeSettings:
                 raise ValueError(
                     "Studio browser login per-client bucket cap must not exceed bucket cap."
                 )
-        if self.browser_login_failure_window_seconds <= 0:
-            raise ValueError("Studio browser login failure window must be positive.")
-        if self.browser_login_cooldown_seconds <= 0:
-            raise ValueError("Studio browser login cooldown must be positive.")
+        require_duration(
+            self.browser_login_failure_window_seconds, "Studio browser login failure window"
+        )
+        require_duration(self.browser_login_cooldown_seconds, "Studio browser login cooldown")
         if self.audit_log_path is not None and not self.audit_log_path.strip():
             raise ValueError("Studio audit log path must not be empty.")
         if self.audit_rotation_bytes is not None and self.audit_rotation_bytes <= 0:

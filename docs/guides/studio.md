@@ -1434,7 +1434,11 @@ per-job working directories on an operator-selected disk, and tune
 `SC_NEUROCORE_STUDIO_JOB_MAX_ARTIFACT_BYTES` to cap each declared artifact
 written by a worker. Use `SC_NEUROCORE_STUDIO_EDA_PROCESS_CPU_SECONDS` and
 `SC_NEUROCORE_STUDIO_EDA_PROCESS_MEMORY_BYTES` to apply host-supported CPU and
-memory ceilings to Yosys and nextpnr child processes. The status payload is
+memory ceilings to Yosys and nextpnr child processes. Studio refuses to start,
+and `studio-preflight` fails, when a timeout, CPU limit, session lifetime, login
+window or login cooldown is not a positive number of seconds of at most 100
+years, or when the memory ceiling is not between 1 and 2^63 - 1 bytes. The
+refusal names the setting. The status payload is
 path-free and reports allowed job kinds plus active/completed/failed/timed-out
 counts. It also includes one `resource_profiles` entry per allowed job kind,
 recording the default timeout, per-artifact size ceiling, and supported

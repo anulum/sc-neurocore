@@ -31,6 +31,7 @@ import tempfile
 from pathlib import Path
 
 from sc_neurocore.studio.compile_traceability import validated_cosim_trace_digest
+from sc_neurocore.studio.setting_limits import require_address_space, require_duration
 from sc_neurocore.studio.synthesis_capacity import (
     capacity_device_name as capacity_device_name,
     capacity_sentence as capacity_sentence,
@@ -79,11 +80,11 @@ class EdaProcessLimits:
     address_space_bytes: int | None = None
 
     def __post_init__(self) -> None:
-        """Validate positive resource ceilings when they are configured."""
-        if self.cpu_seconds is not None and self.cpu_seconds <= 0:
-            raise ValueError("EDA process CPU limit must be positive.")
-        if self.address_space_bytes is not None and self.address_space_bytes <= 0:
-            raise ValueError("EDA process memory limit must be positive.")
+        """Refuse a configured ceiling that the child process could not be given."""
+        if self.cpu_seconds is not None:
+            require_duration(self.cpu_seconds, "EDA process CPU limit")
+        if self.address_space_bytes is not None:
+            require_address_space(self.address_space_bytes, "EDA process memory limit")
 
 
 @dataclass(frozen=True, slots=True)

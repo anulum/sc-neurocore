@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5829
+    "test_files": 5830
   },
   "documentation": {
     "public_pages": [
@@ -8428,6 +8428,7 @@
       "tests/test_studio_scratch_job_root.py",
       "tests/test_studio_security_csp_and_ws_auth.py",
       "tests/test_studio_seeded_clock_trials.py",
+      "tests/test_studio_setting_limits.py",
       "tests/test_studio_settings_and_sessions_refusals.py",
       "tests/test_studio_simulate_custody_http.py",
       "tests/test_studio_simulation_manifest.py",

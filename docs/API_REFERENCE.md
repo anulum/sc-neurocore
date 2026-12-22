@@ -65432,6 +65432,40 @@ ForeignRuntimeError
 
 ---
 
+## Module `studio.setting_limits`
+
+### Function `require_duration(seconds, name)`
+Refuse a duration that no clock, thread or process limit can hold.
+
+Parameters
+----------
+seconds : float
+    The configured duration.
+name : str
+    The setting's name, as the refusal should state it.
+
+Raises
+------
+ValueError
+    If the duration is not a number, not positive or longer than 100 years.
+
+### Function `require_address_space(size_bytes, name)`
+Refuse an address-space ceiling outside the range of a signed 64-bit size.
+
+Parameters
+----------
+size_bytes : int
+    The configured ceiling.
+name : str
+    The setting's name, as the refusal should state it.
+
+Raises
+------
+ValueError
+    If the ceiling is not positive or needs more than 63 bits.
+
+---
+
 ## Module `studio.simulation`
 
 ### Function `simulate(equations, threshold, reset, params, init, dt, duration, current, protocol, frequency_hz, seed, max_steps, bias, *, legacy_clock)`
@@ -65838,7 +65872,7 @@ address_space_bytes:
     helper.
 
 - **__post_init__**()
-  - Validate positive resource ceilings when they are configured.
+  - Refuse a configured ceiling that the child process could not be given.
 
 ### Class `SynthesisTerminalExecution`
 Public terminal report plus private implementation artifacts.
