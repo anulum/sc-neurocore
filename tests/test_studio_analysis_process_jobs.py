@@ -22,12 +22,12 @@ import time
 import pytest
 
 from sc_neurocore.studio.api.analysis_jobs import (
-    AnalysisJobValidationError,
     run_analysis_job_task,
     submit_analysis_job,
     validate_analysis_job_request,
 )
 from sc_neurocore.studio.api.schemas import AnalysisJobRequest
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_manager import StudioJobManager
 from sc_neurocore.studio.platform.jobs_worker_recovery import worker_group_stopped
 
@@ -306,7 +306,7 @@ threading.Event().wait(45.0)
                 assert held.record(job_id).status == "interrupted"
                 assert held.status().admission["running"] == 1
                 assert not worker_group_stopped(identity, boot_id, group_id)
-                with pytest.raises(AnalysisJobValidationError, match="analysis_job_rejected"):
+                with pytest.raises(StudioJobQueueFull, match="1 running, 0 queued, limit 0"):
                     submit_analysis_job(
                         held,
                         AnalysisJobRequest.model_validate(

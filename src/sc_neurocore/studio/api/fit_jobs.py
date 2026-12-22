@@ -32,6 +32,7 @@ from sc_neurocore.studio.api.fits import (
     refusal_message,
 )
 from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRecord, StudioJobRejected
 from sc_neurocore.studio.platform.policy_models import Principal
@@ -148,6 +149,8 @@ def build_fit_jobs_router(context: StudioApiContext) -> APIRouter:
                 experiment_sha256=canonical_sha256(document),
                 admission={"laboratory_task": operation},
             )
+        except StudioJobQueueFull:
+            raise
         except (ValueError, StudioJobRejected) as exc:
             raise _error(exc) from exc
         return {

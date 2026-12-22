@@ -51299,6 +51299,8 @@ Raises
 ------
 AnalysisJobValidationError
     The analysis input is invalid or job admission refuses the work.
+StudioJobQueueFull
+    Every job slot and queue place is taken; the request itself is valid.
 
 ---
 

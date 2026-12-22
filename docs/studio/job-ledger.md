@@ -364,6 +364,13 @@ counts that caused it. A refused submission never reaches the ledger — it did
 not happen. `GET /api/studio/jobs/status` reports `admission` with the running,
 queued, admitted and refused counts.
 
+Over HTTP the request was valid and can be repeated, so the answer is status
+`503` with `detail.error: "job_queue_full"`, `running`, `queued`, `limit` and a
+readable `reason`. Two kinds of route differ. The hosted-job route answers
+every refused admission with `409 hosted_job_admission_refused`, and the routes
+that restore or attach training weights answer `422` with the text of the
+refusal.
+
 Capacity belongs to the **shared job root**, not to each manager or API process.
 The first submission persists `max_concurrent_jobs` and `max_queued_jobs`.
 Opening an observer neither establishes nor changes these limits. A new

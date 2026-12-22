@@ -38,6 +38,7 @@ from sc_neurocore.studio.platform import (
     purge_studio_audit_quarantine_archive_prune_candidates,
     validate_studio_audit_quarantine_archive,
 )
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.project import load_project
 from sc_neurocore.studio.project_manifest import build_project_save_manifest
 
@@ -279,6 +280,8 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
             )
         except EvidenceInputLimitExceeded as exc:
             raise HTTPException(413, "studio_evidence_input_limit_exceeded") from exc
+        except StudioJobQueueFull:
+            raise
         except (KeyError, ValueError, OSError, StudioJobArtifactUnavailable) as exc:
             raise HTTPException(500, "studio_job_failed") from exc
         completed = studio_job_manager.wait(

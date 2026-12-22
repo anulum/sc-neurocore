@@ -20,7 +20,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from sc_neurocore.studio.api import build_studio_routers
-from sc_neurocore.studio.api.common import request_validation_error_handler
+from sc_neurocore.studio.api.common import (
+    job_queue_full_handler,
+    request_validation_error_handler,
+)
 from sc_neurocore.studio.api.frontend import mount_studio_api_docs, mount_studio_frontend
 from sc_neurocore.studio.api.runtime import (
     DEFAULT_STUDIO_JOB_KINDS,
@@ -69,6 +72,7 @@ from sc_neurocore.studio.api.schemas import (
 )
 from sc_neurocore.studio.api.security import install_studio_security_middleware
 from sc_neurocore.studio.platform import StudioRuntimeSettings
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 
 __all__ = [
     "AdaptivePrecisionAutoTuneRequest",
@@ -147,6 +151,7 @@ def create_app(runtime_settings: StudioRuntimeSettings | None = None) -> FastAPI
         lifespan=_close_job_manager_on_shutdown,
     )
     application.add_exception_handler(RequestValidationError, request_validation_error_handler)
+    application.add_exception_handler(StudioJobQueueFull, job_queue_full_handler)
     context = build_studio_api_context(application, runtime_settings)
     settings = context.settings
     if settings.deployment_profile == "development":

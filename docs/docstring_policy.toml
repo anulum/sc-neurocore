@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5772
+expected_file_count = 5775
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -77,6 +77,14 @@ path = "tests/test_tools/test_validate_configs.py"
 rationale = "Keep the configuration validator's structure and TOML checks documented for maintainers."
 
 [[file]]
+path = "tests/test_studio_analysis_process_jobs.py"
+rationale = "Process execution, custody and refusals of Studio analysis jobs."
+
+[[file]]
+path = "tests/test_studio_full_job_queue.py"
+rationale = "Every submitting Studio route names a full job queue to the caller."
+
+[[file]]
 path = "tests/test_verilog_compiler_config.py"
 rationale = "Describe fixed-point endpoints, precision diagnostics and generated threshold codes."
 
@@ -120,6 +128,10 @@ rationale = "Verify Studio precision admission and the emitted fixed-point words
 path = "src/sc_neurocore/accel/dvs_native.py"
 rationale = "Describe native DVS decoder selection, owned output, and subprocess cancellation and deadline behavior."
 
+
+[[file]]
+path = "src/sc_neurocore/studio/api/fit_jobs.py"
+rationale = "Laboratory fit and cohort jobs with their request limits and refusals."
 
 [[file]]
 path = "src/sc_neurocore/studio/api/recordings.py"

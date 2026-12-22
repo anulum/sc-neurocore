@@ -24,6 +24,7 @@ from sc_neurocore.studio.candidate_job_contract import (
     prepare_candidate_job,
 )
 from sc_neurocore.studio.candidate_run import CandidateRejected, CandidateRunRefused
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import (
     STUDIO_JOB_ID_PATTERN,
     StudioJobArtifactUnavailable,
@@ -112,6 +113,8 @@ def submit_candidate_job(
                 "projected_steps": admitted.projected_steps,
             },
         )
+    except StudioJobQueueFull:
+        raise
     except StudioJobRejected as exc:
         raise HTTPException(
             503,

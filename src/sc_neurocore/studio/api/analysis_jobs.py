@@ -45,6 +45,7 @@ from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
 from sc_neurocore.studio.platform.jobs_worker_refusals import HEATMAP_INCOMPLETE_MESSAGE
@@ -248,6 +249,8 @@ def submit_analysis_job(
     ------
     AnalysisJobValidationError
         The analysis input is invalid or job admission refuses the work.
+    StudioJobQueueFull
+        Every job slot and queue place is taken; the request itself is valid.
     """
     analysis, payload_dump, sim_count, duration, dt = validate_analysis_job_request(req)
 
@@ -263,6 +266,8 @@ def submit_analysis_job(
                 "parameter_order": list(payload_dump.get("params") or {}),
             },
         )
+    except StudioJobQueueFull:
+        raise
     except StudioJobRejected as exc:
         raise AnalysisJobValidationError("analysis_job_rejected") from exc
     return {

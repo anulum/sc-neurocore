@@ -949,6 +949,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A full job queue is no longer blamed on the caller. When all four job slots and the 32 places behind them are taken,
+  the Studio answered a valid training, analysis, scan, fit, compile or synthesis request with "Invalid input" or an
+  internal error. These routes now answer HTTP 503 with `job_queue_full` and the counts, as the graph and recording
+  routes did. The hosted-job route keeps its 409 and the two training weight routes their 422.
+
 - A live weight attach compares the two networks from the job records. It used to look the configurations up in the
   memory of the Studio process that answers, so after a restart, or with a second Studio on the same job root, a
   network of another shape was accepted at the route and refused only by the worker, and a correct attach was recorded

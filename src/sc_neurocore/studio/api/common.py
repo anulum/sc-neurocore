@@ -13,7 +13,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException
 from fastapi.encoders import jsonable_encoder
@@ -25,6 +25,7 @@ from sc_neurocore.compiler.precision_search import PrecisionTargetUnreachable
 from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
@@ -59,10 +60,13 @@ def _safe(fn: Callable[..., Any]) -> Any:
     Replay refusals preserve their schema/request stage and explanation as HTTP
     422, including missing full traces and the export byte limit.
     The NIR installation precondition carries its own HTTP 422 code and remedy.
+
+    A :class:`StudioJobQueueFull` passes through to :func:`job_queue_full_handler`.
+    It is a ``ValueError`` as well, and the request it refuses is valid.
     """
     try:
         return fn()
-    except HTTPException:
+    except (HTTPException, StudioJobQueueFull):
         raise
     except BenchmarkDatabankCapacityError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
@@ -101,6 +105,17 @@ def _json_safe(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_json_safe(item) for item in value]
     return value
+
+
+async def job_queue_full_handler(_request: Request, exc: Exception) -> Response:
+    """Return HTTP 503 with the counts of the full job queue.
+
+    Every slot and every place behind them was taken. Nothing was admitted or
+    recorded, the request itself is valid and the same request can be repeated,
+    so no route may answer it as invalid input or as an internal error.
+    """
+    detail = cast(StudioJobQueueFull, exc).to_public_detail()
+    return JSONResponse(status_code=503, content={"detail": detail})
 
 
 async def request_validation_error_handler(request: Request, exc: Exception) -> Response:

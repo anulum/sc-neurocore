@@ -57,6 +57,7 @@ from sc_neurocore.studio.models import (
     model_documentation,
     model_facets,
 )
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused, StudioJobRejected
 from sc_neurocore.studio.templates import get_template, list_templates
 
@@ -122,6 +123,8 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
                 task_path="sc_neurocore.studio.api.model_scan_jobs:execute_model_scan_process_task",
                 payload={"current": current, "duration": duration},
             )
+        except StudioJobQueueFull:
+            raise
         except StudioJobRejected as exc:
             detail = (
                 str(exc)

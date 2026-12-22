@@ -25,6 +25,7 @@ from sc_neurocore.studio.api.schemas import AnalysisJobRequest
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
+from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.policy_routes import (
     build_default_studio_route_policy_registry,
 )
@@ -57,6 +58,21 @@ def test_analysis_and_model_scan_job_routes_are_registered_in_route_policy() -> 
     assert analysis_job.audit_action == "studio.analysis.job"
 
 
+def test_a_manager_that_runs_no_analyses_refuses_one_by_its_public_code(tmp_path: Path) -> None:
+    """Every refusal other than a full queue keeps the one stable code of the analysis route."""
+    manager = StudioJobManager(
+        root=tmp_path, allowed_kinds=frozenset({"compiler"}), default_timeout_seconds=30.0
+    )
+    request = AnalysisJobRequest(
+        analysis="simulate",
+        payload={"equations": ["dv/dt = -v"], "duration": 1.0, "dt": 0.125},
+    )
+    with pytest.raises(AnalysisJobValidationError) as refused:
+        submit_analysis_job(manager, request)
+    assert refused.value.to_public_detail() == {"error": "analysis_job_rejected"}
+    assert manager.list_records() == ()
+
+
 def test_full_analysis_queue_refuses_submission_and_can_accept_retry(tmp_path: Path) -> None:
     """Keep the running job, omit the refusal from custody and allow the next submission."""
     manager = StudioJobManager(
@@ -78,9 +94,9 @@ def test_full_analysis_queue_refuses_submission_and_can_accept_retry(tmp_path: P
     )
     try:
         running = manager.submit(kind="analysis", owner="studio", request_id=None, task=hold_slot)
-        with pytest.raises(AnalysisJobValidationError) as refused:
+        with pytest.raises(StudioJobQueueFull) as refused:
             submit_analysis_job(manager, request)
-        assert refused.value.to_public_detail() == {"error": "analysis_job_rejected"}
+        assert (refused.value.running, refused.value.queued, refused.value.limit) == (1, 0, 0)
         assert [record.job_id for record in manager.list_records()] == [running.job_id]
         release.set()
         assert manager.wait(running.job_id, timeout_seconds=20.0).result == {"released": True}
