@@ -278,7 +278,8 @@ describe("the weights of a run", () => {
 
     useStudioStore.setState({ trainingJobId: finished });
     await get().materializeTrainingWeights();
-    useStudioStore.setState({ trainingJobId: running });
+    await get().loadTrainingJobs();
+    await get().selectTrainingJob(running);
     await get().liveAttachTrainingWeights();
     const attached = get().trainingWeightLiveAttach;
     expect(attached).toMatchObject({ target_job_id: running, source_job_id: finished });

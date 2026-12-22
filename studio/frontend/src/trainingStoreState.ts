@@ -50,7 +50,6 @@ export interface TrainingStartStatePatch {
   trainingStatus: "starting";
   trainingWeightRestorePlan: null;
   trainingWeightRestoreVerification: null;
-  trainingWeightMaterialization: null;
   trainingWeightAttach: null;
   trainingWeightLiveAttach: null;
 }
@@ -73,7 +72,6 @@ export interface TrainingRecoveredStatePatch {
   trainingExperimentKey: null;
   trainingWeightRestorePlan: null;
   trainingWeightRestoreVerification: null;
-  trainingWeightMaterialization: null;
   trainingWeightAttach: null;
   trainingWeightLiveAttach: null;
 }
@@ -119,6 +117,7 @@ export interface TrainingCheckpointImportedStatePatch extends Omit<TrainingRecov
   trainingEpochs: [];
   trainingJobId: string;
   trainingStatus: string;
+  trainingWeightMaterialization: null;
   trainingWeightRestorePlan: TrainingWeightRestorePlan | null;
   trainingWeightRestoreVerification: null;
 }
@@ -188,6 +187,9 @@ export function trainingSurrogatesLoadedState(
 /**
  * Clear the previous run and mark a new one as starting.
  *
+ * Restored weights stay: they name the run they came from, and they can be
+ * given to the run that starts here while it goes on.
+ *
  * @returns The patch.
  */
 export function trainingStartState(): TrainingStartStatePatch {
@@ -202,7 +204,6 @@ export function trainingStartState(): TrainingStartStatePatch {
     trainingStatus: "starting",
     trainingWeightRestorePlan: null,
     trainingWeightRestoreVerification: null,
-    trainingWeightMaterialization: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
   };
@@ -223,6 +224,9 @@ export function trainingStartedState(jobId: string): TrainingStartedStatePatch {
 
 /**
  * Observe a retained job while preserving the editable project configuration.
+ *
+ * Restored weights stay, as when a run starts: a run that goes on can only be
+ * given them once it has been chosen here.
  *
  * @param jobId - The retained job ID.
  * @param status - Fresh status from the job's own endpoint.
@@ -249,7 +253,6 @@ export function trainingRecoveredState(
     trainingExperimentKey: null,
     trainingWeightRestorePlan: null,
     trainingWeightRestoreVerification: null,
-    trainingWeightMaterialization: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
   };
@@ -346,6 +349,7 @@ export function trainingCheckpointImportedState(
     ...trainingRecoveredState(imported.source_job_id, `checkpoint:${imported.source_status}`, null),
     activeTab: "train",
     trainingConfig: { ...currentConfig, ...imported.config },
+    trainingWeightMaterialization: null,
     trainingWeightRestorePlan: imported.weight_restore_plan,
   };
 }

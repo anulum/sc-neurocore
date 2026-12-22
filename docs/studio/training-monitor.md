@@ -258,6 +258,13 @@ state dictionary never leaves the worker, so no raw weights reach the API
 response. The Training panel surfaces that materialization evidence after the
 operator triggers the restore.
 
+To give restored weights to a run that goes on, select the finished run in
+**Retained run** and press **Materialize weights**. Then select the running run,
+or start a new one, and press **Live attach**. The evidence of the restore stays
+on screen while you change runs and names its source; importing a checkpoint
+clears it. The service refuses the request until the process of the target run
+works, and it refuses weights of another architecture; the panel shows its reason.
+
 ## What a training request may ask for
 
 Every request is resolved against the training contract

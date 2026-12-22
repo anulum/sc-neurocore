@@ -129,7 +129,6 @@ describe("training store state helpers", () => {
       trainingStatus: "starting",
       trainingWeightRestorePlan: null,
       trainingWeightRestoreVerification: null,
-      trainingWeightMaterialization: null,
       trainingWeightAttach: null,
       trainingWeightLiveAttach: null,
     });
