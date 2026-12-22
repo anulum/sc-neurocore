@@ -6,7 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio experiment workspace actions
 
-import { fetchTemplates, fetchModels, fetchModelDetail, fetchPresets, fetchPreset } from "../api/client";
+import {
+  fetchTemplates, fetchModels, fetchModelDetail, fetchPresets, fetchPreset, type ModelDetail,
+} from "../api/client";
 import { failureText } from "../failureText";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { studioAnalysisFailureState } from "../studioAnalysisState";
@@ -82,9 +84,32 @@ export function createStudioWorkspaceActions(
   get: () => StudioState,
 ): StudioWorkspaceActionBinding {
   let modelSelectionVersion = 0;
+  /**
+   * Counts what the reader chose to experiment on. An experiment that is still loading gives way to a newer choice.
+   * The model the catalogue opens with is not the reader's choice, so it does not count.
+   */
+  let experimentChoice = 0;
+  /** The selection whose details are on their way, by its version, or null. */
+  let detailsPending: number | null = null;
   let modelsLoadVersion = 0;
   let presetsLoadVersion = 0;
   let templatesLoadVersion = 0;
+
+  /**
+   * Fetch the details of the model a selection is for, and mark them as on their way meanwhile.
+   *
+   * @param name - The model.
+   * @param version - The selection.
+   * @returns The details.
+   */
+  const fetchSelectedDetail = async (name: string, version: number): Promise<ModelDetail> => {
+    detailsPending = version;
+    try {
+      return await fetchModelDetail(name);
+    } finally {
+      if (detailsPending === version) detailsPending = null;
+    }
+  };
 
   /**
    * Fetch metadata for the restored model and bind its saved compiler options.
@@ -93,6 +118,7 @@ export function createStudioWorkspaceActions(
    */
   const runRestoredExperiment = (saved: SavedModelCompilerChoices): void => {
     const version = ++modelSelectionVersion;
+    experimentChoice += 1;
     const { sourceMode, selectedModelName } = get();
     if (sourceMode !== "model") {
       void get().runSimulation();
@@ -102,7 +128,7 @@ export function createStudioWorkspaceActions(
       set({ modelDetail: null });
       return;
     }
-    void fetchModelDetail(selectedModelName).then((detail) => {
+    void fetchSelectedDetail(selectedModelName, version).then((detail) => {
       if (version !== modelSelectionVersion) return;
       set({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });
       void get().runSimulation();
@@ -127,7 +153,7 @@ export function createStudioWorkspaceActions(
     // the guard that used to be here defended a single field of a response that
     // nothing validates. Response validation at the API boundary is recorded as
     // its own unit.
-    const detail = await fetchModelDetail(name);
+    const detail = await fetchSelectedDetail(name, version);
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;
     set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
@@ -138,6 +164,7 @@ export function createStudioWorkspaceActions(
   const actions: StudioWorkspaceActions = {
   setSourceMode: (m) => {
     const changed = get().sourceMode !== m;
+    if (changed) experimentChoice += 1;
     if (m === "ode") modelSelectionVersion += 1;
     set({ ...sourceModeState(m), ...compilerConfigurationInvalidatedState() });
     if (m === "model" && get().modelDetail === null && get().selectedModelName) {
@@ -236,8 +263,11 @@ export function createStudioWorkspaceActions(
       const state = get();
       set({ ...modelsLoadedState(models), modelsError: null });
       const firstModel = models[0];
-      if (firstModel !== undefined && state.sourceMode === "model"
-        && (!state.selectedModelName || (state.modelsError !== null && state.modelDetail === null))) {
+      // A model whose details are still on their way is not opened a second time: that would put its defaults over
+      // the settings of the experiment or session it is loading for.
+      const refused = state.modelsError !== null && state.modelDetail === null
+        && detailsPending !== modelSelectionVersion;
+      if (firstModel !== undefined && state.sourceMode === "model" && (!state.selectedModelName || refused)) {
         const selection = openModel(state.selectedModelName || firstModel.name);
         selectionVersion = modelSelectionVersion;
         await selection;
@@ -264,12 +294,14 @@ export function createStudioWorkspaceActions(
   selectTemplate: (name) => {
     const template = get().templates.find((candidate) => candidate.name === name);
     if (template === undefined) return;
+    experimentChoice += 1;
     modelSelectionVersion += 1;
     set({ ...templateSelectedState(template), ...compilerConfigurationInvalidatedState() });
     void get().runSimulation();
   },
 
   selectModel: async (name) => {
+    experimentChoice += 1;
     const opening = openModel(name);
     const version = modelSelectionVersion;
     try {
@@ -283,9 +315,12 @@ export function createStudioWorkspaceActions(
   },
 
   loadPreset: async (id) => {
+    const choice = ++experimentChoice;
     try {
       const preset = await fetchPreset(id);
       for (const step of presetLoadSteps(presetSelection(preset))) {
+        // The preset and its model each take time to arrive, and the reader may have chosen something else meanwhile.
+        if (choice !== experimentChoice) return;
         switch (step.kind) {
           case "choose-model":
             await openModel(step.modelName);
@@ -294,6 +329,7 @@ export function createStudioWorkspaceActions(
             set(step.runtime);
             break;
           case "set-equations":
+            modelSelectionVersion += 1;
             set({ ...step.state, ...compilerConfigurationInvalidatedState() });
             break;
           case "run-fi-curve":
@@ -309,7 +345,9 @@ export function createStudioWorkspaceActions(
         }
       }
     } catch (error: unknown) {
-      set({ error: `The experiment ${id} could not be loaded (${failureText(error)}).` });
+      if (choice === experimentChoice) {
+        set({ error: `The experiment ${id} could not be loaded (${failureText(error)}).` });
+      }
     }
   },
 

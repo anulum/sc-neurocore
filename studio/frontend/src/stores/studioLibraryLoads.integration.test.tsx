@@ -31,6 +31,8 @@ let server: CandidateTestServer | undefined;
 let origin = "", gone = "";
 /** The full address of every GET as it leaves; a change of address also makes the page ask a preflight question first. */
 const requests: string[] = [];
+/** The path of every POST as it leaves. */
+const posts: string[] = [];
 /** Holds the service's answer to the first request for a path, once set, until released. */
 let held: { path: string; until: Promise<void> } | null = null;
 
@@ -54,7 +56,10 @@ beforeAll(async () => {
   origin = server.origin;
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
-    beforeAsyncRequest: async ({ request }) => { if (request.method === "GET") requests.push(request.url); },
+    beforeAsyncRequest: async ({ request }) => {
+      if (request.method === "GET") requests.push(request.url);
+      if (request.method === "POST") posts.push(new URL(request.url).pathname);
+    },
     // Only the delivery of a real answer waits; nothing in it is read or changed.
     afterAsyncResponse: async ({ request }) => {
       if (held?.path !== new URL(request.url).pathname) return;
@@ -65,7 +70,7 @@ beforeAll(async () => {
   };
 }, 90_000);
 
-beforeEach(() => { requests.length = 0; dom.happyDOM.setURL(origin); });
+beforeEach(() => { requests.length = 0; posts.length = 0; localStorage.clear(); dom.happyDOM.setURL(origin); });
 afterEach(async () => {
   held = null;
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
@@ -245,6 +250,109 @@ describe("a choice the service cannot answer", () => {
     await get().loadPreset("fpga_precision");
     expect(get().error).toBe(`The experiment fpga_precision could not be loaded (${await refusal("/api/presets/fpga_precision")}).`);
   }, 60_000);
+});
+
+describe("two choices, the later one answered first", () => {
+  /**
+   * Wait until the page has asked for a path.
+   *
+   * @param path - The path.
+   */
+  const asked = async (path: string) => {
+    await expect.poll(() => requests.includes(`${origin}${path}`), { timeout: 30_000, interval: 20 }).toBe(true);
+  };
+
+  it("leaves a model its own run settings when an earlier experiment was still loading its model", async () => {
+    const release = holdAnswer("/api/models/HodgkinHuxleyNeuron");
+    const older = get().loadPreset("type1_vs_type2");
+    await asked("/api/models/HodgkinHuxleyNeuron");
+    await get().selectModel("PerfectIntegratorNeuron");
+    const { current, duration, protocol } = get();
+    expect(duration).not.toBe(300);
+    release();
+    await older;
+    expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
+    expect(get()).toMatchObject({ current, duration, protocol, error: null });
+    expect(posts).not.toContain("/api/analysis/jobs");
+  }, 90_000);
+
+  it("keeps the experiment chosen last", async () => {
+    const release = holdAnswer("/api/presets/type1_vs_type2");
+    const older = get().loadPreset("type1_vs_type2");
+    await get().loadPreset("fitzhugh_oscillator");
+    const { equations, activeTab } = get();
+    release();
+    await older;
+    expect(get()).toMatchObject({ sourceMode: "ode", equations, activeTab, selectedModelName: "" });
+    expect(activeTab).toBe("phase");
+    expect(requests).not.toContain(`${origin}/api/models/HodgkinHuxleyNeuron`);
+  }, 90_000);
+
+  it("keeps an equation experiment chosen while a model was still loading", async () => {
+    const release = holdAnswer("/api/models/ATypeKNeuron");
+    const older = get().selectModel("ATypeKNeuron");
+    await asked("/api/models/ATypeKNeuron");
+    await get().loadPreset("fitzhugh_oscillator");
+    const { equations } = get();
+    release();
+    await older;
+    expect(get()).toMatchObject({ sourceMode: "ode", equations, modelDetail: null });
+  }, 90_000);
+
+  it("keeps an experiment chosen before the catalogue opened with a model of its own", async () => {
+    const release = holdAnswer("/api/presets/fitzhugh_oscillator");
+    const chosen = get().loadPreset("fitzhugh_oscillator");
+    await get().loadModels();
+    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: get().models[0]?.name });
+    release();
+    await chosen;
+    expect(get()).toMatchObject({ sourceMode: "ode", activeTab: "phase" });
+  }, 90_000);
+
+  it("keeps an experiment's settings when the model library is retried while its model is loading", async () => {
+    const preset = await answer("/api/presets/type1_vs_type2");
+    requests.length = 0;
+    useStudioStore.setState({ modelsError: "An earlier failure" });
+    const release = holdAnswer("/api/models/HodgkinHuxleyNeuron");
+    const chosen = get().loadPreset("type1_vs_type2");
+    await asked("/api/models/HodgkinHuxleyNeuron");
+    await get().loadModels();
+    release();
+    await chosen;
+    expect(get()).toMatchObject({ modelsError: null, error: null, selectedModelName: "HodgkinHuxleyNeuron" });
+    expect(preset).toMatchObject({ current: get().current, duration: get().duration, protocol: get().protocol });
+    expect(get().duration).toBe(300);
+    expect(requests.filter((url) => url === `${origin}/api/models/HodgkinHuxleyNeuron`)).toHaveLength(1);
+  }, 90_000);
+
+  it("keeps a restored session's settings when the model library is retried while its model is loading", async () => {
+    await get().selectModel("PerfectIntegratorNeuron");
+    get().setModelParam("v_threshold", 1.5);
+    expect(get().saveSession("own threshold").status).toBe("ok");
+    await get().selectModel("AdExNeuron");
+    requests.length = 0;
+    useStudioStore.setState({ modelsError: "An earlier failure" });
+    const release = holdAnswer("/api/models/PerfectIntegratorNeuron");
+    get().loadSession("own threshold");
+    await asked("/api/models/PerfectIntegratorNeuron");
+    await get().loadModels();
+    release();
+    await expect.poll(() => get().modelDetail?.name, { timeout: 30_000, interval: 50 }).toBe("PerfectIntegratorNeuron");
+    expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
+    expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
+  }, 90_000);
+
+  it("says nothing about an experiment the reader has already replaced", async () => {
+    const shown: unknown[] = [];
+    const stop = useStudioStore.subscribe((state) => { shown.push(state.error); });
+    const release = holdAnswer("/api/presets/no-such-experiment");
+    const older = get().loadPreset("no-such-experiment");
+    await get().selectModel("PerfectIntegratorNeuron");
+    release();
+    await older;
+    stop();
+    expect(shown.filter((text) => text !== null)).toEqual([]);
+  }, 90_000);
 });
 
 it("shows a failed template library on the page and takes the list when the reader retries", async () => {

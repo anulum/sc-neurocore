@@ -955,6 +955,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - The Studio says when the equation templates, a chosen model or a chosen experiment cannot be loaded, and why. Before,
   the page showed nothing. The template list has its own retry, like the model and experiment libraries.
 
+- In the Studio, the later of two choices wins. An experiment still loading could give a newly chosen model its own
+  duration and protocol, or replace an experiment chosen after it, and a model still loading could replace an equation
+  experiment.
+
 - The Studio again checks that a preset brings run settings before it applies them, and that a scan may start before a
   click on the scan control asks for one. Both checks had been removed only to raise coverage.
 
