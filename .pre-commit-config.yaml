@@ -61,14 +61,15 @@ repos:
       # Lints Markdown with the [tool.pymarkdown] rules of pyproject.toml.
       - id: pymarkdown
         # Left out: the changelog and its copy on the site, which take the linter nearly
-        # twenty minutes and change in most commits; vendored crates; byte-for-byte records of past
-        # runs; pages written by scripts/generate_docs.py and tools/capability_manifest.py; the
-        # journal paper, whose sections are top-level headings by the journal's format; and the
-        # pull request form, whose headings sit under the request's title.
+        # twenty minutes; its fragments, which carry no heading; vendored crates; byte-for-byte
+        # records of past runs; pages written by scripts/generate_docs.py and
+        # tools/capability_manifest.py; the journal paper, whose sections are top-level headings
+        # by the journal's format; and the pull request form, whose headings sit under the
+        # request's title.
         exclude: |
           (?x)^(
             bridge/vendor/.*|results/posner_external_data/.*|docs/API_REFERENCE\.md|
-            docs/_generated/.*|(docs/)?CHANGELOG\.md|paper/paper\.md|\.github/pull_request_template\.md
+            docs/_generated/.*|(docs/)?CHANGELOG\.md|changelog\.d/\+.*|paper/paper\.md|\.github/pull_request_template\.md
           )$
 
   - repo: local
@@ -164,6 +165,12 @@ repos:
         language: system
         pass_filenames: false
         files: '^(src/sc_neurocore/.*\.py|docs/.*\.md|[^/]+\.md|tools/docs_import_check\.py)$'
+      - id: changelog-fragments
+        name: changelog fragments are well formed
+        entry: python tools/check_changelog_fragments.py
+        language: system
+        pass_filenames: false
+        files: '^(changelog\.d/.*|CHANGELOG\.md|pyproject\.toml|tools/check_changelog_fragments\.py)$'
       - id: coverage-scope-drift
         name: coverage scope drift
         entry: python -m tools.coverage_scope --check

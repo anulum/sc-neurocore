@@ -138,6 +138,15 @@ jobs:
         # (tools/sc_nc_split_map.json). Report mode exits 0; a malformed map exits 2.
         run: python tools/sc_nc_import_gate.py
 
+      - name: Changelog fragments
+        # The check reads [tool.towncrier] and needs no towncrier. The draft then renders every
+        # fragment with the locked towncrier, in an environment of its own, and writes nothing.
+        run: |
+          python tools/check_changelog_fragments.py
+          python -m venv "$RUNNER_TEMP/towncrier"
+          "$RUNNER_TEMP/towncrier/bin/python" -m pip install --require-hashes -r requirements/towncrier.txt
+          "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
+
       - name: API reference drift
         run: python scripts/generate_docs.py --check
 

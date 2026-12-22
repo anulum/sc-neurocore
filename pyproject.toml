@@ -353,6 +353,49 @@ testpaths = ["tests"]
 # deprecation warning before SC-NeuroCore tests run.
 addopts = ["-p", "no:nengo"]
 
+[tool.towncrier]
+# Unreleased changes are fragments in changelog.d; a release writes them into CHANGELOG.md.
+directory = "changelog.d"
+filename = "CHANGELOG.md"
+start_string = "<!-- towncrier release notes start -->\n"
+title_format = "## [{version}] - {project_date}"
+template = "changelog.d/template.md.j2"
+orphan_prefix = "+"
+issue_format = ""
+wrap = false
+ignore = ["README.md", "template.md.j2"]
+underlines = ["", "", ""]
+
+[[tool.towncrier.type]]
+directory = "security"
+name = "Security"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "added"
+name = "Added"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "changed"
+name = "Changed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "fixed"
+name = "Fixed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "removed"
+name = "Removed"
+showcontent = true
+
+[[tool.towncrier.type]]
+directory = "hygiene"
+name = "Repository hygiene"
+showcontent = true
+
 [tool.pymarkdown]
 # Rules of the Markdown hook. A page may open with a YAML header, as the paper and the white paper do.
 extensions.front-matter.enabled = true

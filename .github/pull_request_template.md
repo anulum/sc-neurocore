@@ -15,7 +15,7 @@
 
 ## Checklist
 
-- [ ] Changelog entry added (if user-visible)
+- [ ] Changelog fragment added in `changelog.d` (if user-visible)
 - [ ] Copyright header present on new files
 - [ ] SPDX-License-Identifier on new files
 - [ ] No new dependencies without prior discussion

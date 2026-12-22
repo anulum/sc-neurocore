@@ -577,7 +577,7 @@ docs(readme): update benchmark table for v3.8
 ## Submitting a Pull Request
 
 1. Run `make preflight` — every gate it runs must pass
-2. Add a changelog entry if the change is user-visible
+2. Add a changelog fragment if the change is user-visible; [changelog.d](changelog.d/README.md) says how
 3. Ensure SPDX headers are present on new files
 4. Open a PR against `main` with a clear description
 5. Reference any related issues

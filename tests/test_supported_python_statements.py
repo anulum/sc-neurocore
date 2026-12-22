@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HISTORICAL_FILES = frozenset(
     {"CHANGELOG.md", "docs/CHANGELOG.md", "docs/development/v3_migration.md"}
 )
-HISTORICAL_PREFIXES = ("docs/development/RELEASE_NOTES_", "docs/reports/")
+HISTORICAL_PREFIXES = ("changelog.d/", "docs/development/RELEASE_NOTES_", "docs/reports/")
 STATEMENTS = (
     re.compile(r"Python\s*\**\s*3\.(?P<low>\d+)\s*(?:–|—|-|to|through)\s*3\.(?P<high>\d+)"),
     re.compile(

@@ -10,12 +10,13 @@
 
 The documentation site and the release workflow (``release.yml``) read ``docs/CHANGELOG.md``.
 Edited separately from ``CHANGELOG.md``, the two files had diverged by hundreds of entries.
-Entries are written in ``CHANGELOG.md`` only and copied over. Each unreleased entry
-sits under one of the standard categories.
+Entries are written once, as a fragment in ``changelog.d``; a release writes them into
+``CHANGELOG.md``, which is copied over. Each fragment names one of the standard categories.
 """
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +48,10 @@ def test_every_changelog_entry_is_written_once() -> None:
             current = None
     if current is not None:
         entries.append(" ".join(" ".join(current).split()))
+    entries += [
+        " ".join(f"- {path.read_text(encoding='utf-8').split('-->', 1)[1]}".split())
+        for path in sorted((ROOT / "changelog.d").glob("+*.md"))
+    ]
     repeated = sorted({entry[:120] for entry in entries if entries.count(entry) > 1})
     assert entries and not repeated, repeated
 
@@ -54,44 +59,22 @@ def test_every_changelog_entry_is_written_once() -> None:
 CATEGORIES = ("Security", "Added", "Changed", "Fixed", "Removed", "Repository hygiene")
 
 
-def _unreleased_lines() -> list[str]:
-    """Return the lines of the ``[Unreleased]`` section of ``CHANGELOG.md``.
+def test_the_unreleased_section_holds_no_entry_of_its_own() -> None:
+    """Unreleased entries are fragments; the changelog only points to them.
 
-    Returns
-    -------
-    list[str]
-        The lines after the section's heading, up to the next release heading.
+    An entry written into the ``[Unreleased]`` section would stay above the section
+    towncrier writes at the release, outside the version that ships the change.
     """
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
     heading = "## [Unreleased]\n"
     start = text.index(heading) + len(heading)
-    end = text.find("\n## [", start)
-    return text[start : end if end >= 0 else len(text)].splitlines()
+    section = text[start : text.index("\n## [", start)].splitlines()
+    stray = [line for line in section if line.startswith(("- ", "#", "  "))]
+    assert not stray, f"write these as fragments in changelog.d: {stray}"
 
 
-def test_unreleased_entries_sit_under_the_standard_categories() -> None:
-    """Every unreleased entry sits under one standard category, in the standard order.
-
-    The categories are Security, Added, Changed, Fixed, Removed and Repository
-    hygiene. Each heading appears at most once and holds at least one entry, and
-    no entry comes before the first heading.
-    """
-    headings: list[str] = []
-    entries: dict[str, int] = {}
-    stray: list[str] = []
-    for line in _unreleased_lines():
-        if line.startswith("### "):
-            headings.append(line[4:].strip())
-            entries.setdefault(headings[-1], 0)
-        elif line.startswith("- "):
-            if headings:
-                entries[headings[-1]] += 1
-            else:
-                stray.append(line[:80])
-    unknown = [name for name in headings if name not in CATEGORIES]
-    assert not stray, f"entries before any category heading: {stray}"
-    assert not unknown, f"headings other than {CATEGORIES}: {unknown}"
-    in_order = sorted(set(headings), key=CATEGORIES.index)
-    assert headings == in_order, f"headings repeated or out of order: {headings}"
-    empty = [name for name, count in entries.items() if count == 0]
-    assert not empty, f"categories without an entry: {empty}"
+def test_the_fragment_types_are_the_standard_categories() -> None:
+    """The fragment types render the standard categories, in the standard order."""
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    types = config["tool"]["towncrier"]["type"]
+    assert tuple(entry["name"] for entry in types) == CATEGORIES

@@ -25,7 +25,7 @@ import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-SCANNED = ("docs", "engine/src", "src", "bridge", "CHANGELOG.md", "README.md")
+SCANNED = ("docs", "engine/src", "src", "bridge", "CHANGELOG.md", "README.md", "changelog.d")
 SUFFIXES = frozenset({".md", ".rs", ".py", ".toml", ".json", ".jl", ".go", ".mojo"})
 ALIAS = re.compile(r"[Kk]ilinc[\s_&-]*[Bb]hatt\w*|KilincBhatt\w*")
 SURNAME = re.compile(r"\bBhatt\b")
