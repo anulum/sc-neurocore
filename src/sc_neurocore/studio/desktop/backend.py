@@ -88,7 +88,8 @@ def main() -> int:
             raise DesktopStartRefused("This installation has no built Studio interface.")
         digest = hashlib.sha256((interface / "index.html").read_bytes()).hexdigest()
         application = create_app()
-        manager = application.state.studio_job_manager
+        service: StudioJobService = application.state.studio_job_manager
+        manager = service
         with socket.socket(fileno=args.socket_fd) as listener:
             if (
                 listener.family != socket.AF_INET
@@ -128,7 +129,7 @@ def main() -> int:
             signal.signal(signal.SIGTERM, stop)
             signal.signal(signal.SIGINT, stop)
             server.run(sockets=[listener])
-        complete = _cancel_owned_jobs(manager)
+        complete = _cancel_owned_jobs(service)
         cleaned = True
         return 0 if complete else 1
     finally:

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5778
+expected_file_count = 5779
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -6153,6 +6153,10 @@ allow_missing = []
 path = "src/sc_neurocore/studio/desktop/runtime.py"
 require_module_docstring = true
 allow_missing = []
+
+[[file]]
+path = "tests/studio_desktop_owner_support.py"
+rationale = "A desktop launcher as a real process that a test observes and suspends from outside."
 
 [[file]]
 path = "tests/test_studio_desktop_runtime.py"

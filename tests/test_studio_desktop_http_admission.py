@@ -6,25 +6,41 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Desktop HTTP admission through real transport faults
 
-"""Exercise real HTTP refusal, elapsed admission deadlines and late cancellation."""
+"""Exercise real HTTP refusal, elapsed admission deadlines and late cancellation.
+
+The owner and the backend are real processes. Where the owner must meet a wrong, slow or late answer, the
+backend is suspended after it has served its real answers, and another process answers on the listening
+socket that the owner reserved.
+"""
 
 from __future__ import annotations
 
 import hashlib
-import http.client
 import json
+import os
 import socket
-import threading
 import time
-import urllib.request
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.runtime import DesktopBackend, DesktopInstance
+from tests.studio_desktop_owner_support import (
+    BackendProcess,
+    DesktopOwner,
+    accept_request,
+    backend_of,
+    exchange,
+    suspended,
+    wait_until,
+)
 from tests.test_studio_desktop_runtime import _environment, _request
+
+_HEALTH = "/api/health"
+_INTERFACE = "/studios/sc-neurocore/"
 
 
 @pytest.fixture
@@ -52,118 +68,161 @@ def admitted_profile(tmp_path: Path) -> tuple[dict[str, str], DesktopInstance, b
     return env, instance, configuration
 
 
+@dataclass(frozen=True, slots=True)
+class _Interposed:
+    """An owner about to meet answers that do not come from its backend.
+
+    Attributes
+    ----------
+    owner : DesktopOwner
+        Suspended owner, before its first request.
+    backend : BackendProcess
+        Suspended backend, whose readiness record the owner has not read yet.
+    listener : socket.socket
+        The listening socket the owner reserved.
+    answers : dict of str to bytes
+        What the backend answered on each path while it still ran.
+    """
+
+    owner: DesktopOwner
+    backend: BackendProcess
+    listener: socket.socket
+    answers: dict[str, bytes]
+
+
+@contextmanager
+def _interposed(
+    env: dict[str, str], origin: str, *, timeout_seconds: float = 120.0
+) -> Iterator[_Interposed]:
+    """Bring an owner to its first request while its backend stands still.
+
+    Parameters
+    ----------
+    env : dict of str to str
+        Admitted profile the owner starts again.
+    origin : str
+        Retained address of that profile.
+    timeout_seconds : float
+        Readiness deadline of the owner.
+
+    Yields
+    ------
+    _Interposed
+        Both processes, their socket and the real answers.
+    """
+    with DesktopOwner(env, timeout_seconds=timeout_seconds) as owner:
+        backend = owner.backend()
+        record = Path(f"/proc/{backend.pid}/fd/{backend.descriptor('--ready-fd')}")
+        pipe = os.readlink(record)
+
+        def written() -> bool:
+            """Tell whether the backend has written its record and closed the pipe."""
+            try:
+                return os.readlink(record) != pipe
+            except FileNotFoundError:
+                return True
+
+        with owner.listener(backend) as listener:
+            owner.suspend(owner.pid)
+            assert not written(), "The backend was ready before its owner stood still."
+            wait_until(written, "the backend wrote its record")
+            answers = {path: exchange(origin, path) for path in (_HEALTH, _INTERFACE)}
+            assert all(answer.startswith(b"HTTP/1.1 200 ") for answer in answers.values())
+            owner.suspend(backend.pid)
+            yield _Interposed(owner, backend, listener, answers)
+
+
+def _with_body(answer: bytes, body: bytes) -> bytes:
+    """Exchange the body of a real answer and state its length truthfully.
+
+    Parameters
+    ----------
+    answer : bytes
+        Complete answer of the backend.
+    body : bytes
+        Body to send instead.
+
+    Returns
+    -------
+    bytes
+        A well-formed answer with the other body.
+    """
+    status = answer.split(b"\r\n", 1)[0]
+    return status + b"\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body
+
+
+def _body(answer: bytes) -> bytes:
+    """Return the body of a complete answer.
+
+    Parameters
+    ----------
+    answer : bytes
+        Status line, headers and body.
+
+    Returns
+    -------
+    bytes
+        Everything after the headers.
+    """
+    return answer.partition(b"\r\n\r\n")[2]
+
+
 @pytest.mark.parametrize(
     "fault,message",
     [
         ("none", None),
-        ("health-json", "HTTP admission failed"),
-        ("health-status", "did not report healthy startup"),
-        ("ui-digest", "interface does not match this installation"),
+        ("health-json", "The Studio backend HTTP admission failed."),
+        ("health-status", "The Studio backend did not report healthy startup."),
+        (
+            "ui-digest",
+            "The served Studio interface does not match this installation.",
+        ),
     ],
 )
-def test_transport_corruption_refuses_the_real_application_and_retains_its_origin(
+def test_a_corrupted_answer_refuses_the_real_application_and_retains_its_origin(
     admitted_profile: tuple[dict[str, str], DesktopInstance, bytes],
-    monkeypatch: pytest.MonkeyPatch,
     fault: str,
     message: str | None,
 ) -> None:
-    """Forward actual application responses through a deliberately corrupting hop.
+    """Answer the owner with what its backend served, unchanged or corrupted.
 
     Parameters
     ----------
     admitted_profile : tuple[dict[str, str], DesktopInstance, bytes]
         Successfully admitted real profile, without a running backend.
-    monkeypatch : pytest.MonkeyPatch
-        Redirect only this owner's real socket connections through the local relay.
     fault : str
         Forward unchanged, or corrupt health JSON/status or served UI bytes.
     message : str or None
         Expected public refusal, or successful admission for the control case.
     """
     env, first, original = admitted_profile
-    target = ("127.0.0.1", int(first.origin.rsplit(":", 1)[1]))
-    responses: list[tuple[str, int, bytes, bytes]] = []
-    completed: list[str] = []
-
-    class Relay(BaseHTTPRequestHandler):
-        """Forward to the real backend and record original versus transmitted bytes."""
-
-        def do_GET(self) -> None:
-            """Fetch an actual response before applying the selected wire corruption."""
-            connection = http.client.HTTPConnection(*target, timeout=2)
-            try:
-                connection.request("GET", self.path)
-                response = connection.getresponse()
-                actual = response.read(1_048_577)
-                outgoing = actual
-                if self.path == "/api/health" and fault == "health-json":
-                    outgoing = b"{"
-                elif self.path == "/api/health" and fault == "health-status":
-                    outgoing = b'{"status":"warming"}'
-                elif self.path == "/studios/sc-neurocore/" and fault == "ui-digest":
-                    outgoing += b"\n"
-                responses.append((self.path, response.status, actual, outgoing))
-                self.send_response(response.status)
-                self.send_header("Content-Length", str(len(outgoing)))
-                self.send_header("Connection", "close")
-                self.end_headers()
-                self.wfile.write(outgoing)
-                self.wfile.flush()
-                completed.append(self.path)
-            finally:
-                connection.close()
-
-    relay = ThreadingHTTPServer(("127.0.0.1", 0), Relay)
-    relay_address = ("127.0.0.1", int(relay.server_address[1]))
-    relay_thread = threading.Thread(
-        target=lambda: relay.serve_forever(poll_interval=0.05), daemon=True
-    )
-    relay_thread.start()
-    normal_connection = socket.create_connection
-    owner_thread = threading.get_ident()
-
-    def connect(
-        address: tuple[str, int],
-        timeout: float | None = None,
-        source_address: tuple[str, int] | None = None,
-    ) -> socket.socket:
-        """Retain actual socket creation, redirecting only the owner's target hop."""
-        destination = (
-            relay_address
-            if address == target and threading.get_ident() == owner_thread
-            else address
-        )
-        return normal_connection(destination, timeout, source_address)
-
-    backend = DesktopBackend(env)
-    try:
-        with monkeypatch.context() as transport:
-            transport.setattr(socket, "create_connection", connect)
-            if message is None:
-                instance = backend.start()
-                assert instance.origin == first.origin
-                assert instance.ui_sha256 == first.ui_sha256
-            else:
-                with pytest.raises(DesktopStartRefused, match=message):
-                    backend.start()
-            assert (backend.paths.config / "desktop.json").read_bytes() == original
-    finally:
-        try:
-            report = backend.close()
-            assert report is not None and report.reaped and report.returncode == 0
-        finally:
-            relay.shutdown()
-            relay.server_close()
-            relay_thread.join(timeout=5)
-            assert not relay_thread.is_alive()
-    assert len(responses) == (2 if fault in {"none", "ui-digest"} else 1)
-    assert completed == [row[0] for row in responses]
-    assert all(row[1] == 200 for row in responses)
-    assert responses[0][0] == "/api/health" and json.loads(responses[0][2]) == {"status": "ok"}
-    if len(responses) == 2:
-        assert responses[1][0] == "/studios/sc-neurocore/"
-        assert hashlib.sha256(responses[1][2]).hexdigest() == first.ui_sha256
+    with _interposed(env, first.origin) as scene:
+        answers = scene.answers
+        assert json.loads(_body(answers[_HEALTH])) == {"status": "ok"}
+        interface = _body(answers[_INTERFACE])
+        assert hashlib.sha256(interface).hexdigest() == first.ui_sha256
+        if fault == "health-json":
+            answers[_HEALTH] = _with_body(answers[_HEALTH], b"{")
+        elif fault == "health-status":
+            answers[_HEALTH] = _with_body(answers[_HEALTH], b'{"status":"warming"}')
+        elif fault == "ui-digest":
+            answers[_INTERFACE] = _with_body(answers[_INTERFACE], interface + b"\n")
+        expected = [_HEALTH, _INTERFACE] if fault in {"none", "ui-digest"} else [_HEALTH]
+        scene.owner.resume(scene.owner.pid)
+        for path in expected:
+            connection, asked = accept_request(scene.listener)
+            with connection:
+                assert asked == path
+                connection.sendall(answers[path])
+        scene.owner.resume(scene.backend.pid)
+        outcome = scene.owner.outcome()
+    if message is None:
+        assert (outcome["origin"], outcome["ui_sha256"]) == (first.origin, first.ui_sha256)
+    else:
+        assert outcome["refused"] == message
+    assert (outcome["reaped"], outcome["returncode"]) == (True, 0)
     resumed = DesktopBackend(env)
+    assert (resumed.paths.config / "desktop.json").read_bytes() == original
     try:
         recovered = resumed.start()
         assert recovered.origin == first.origin
@@ -174,97 +233,100 @@ def test_transport_corruption_refuses_the_real_application_and_retains_its_origi
         assert collected is not None and collected.reaped and collected.returncode == 0
 
 
-@pytest.mark.parametrize("after_health", [False, True], ids=["before-http", "after-health"])
-def test_elapsed_http_admission_deadline_collects_the_real_backend(
+def test_a_deadline_that_passes_before_the_first_request_collects_the_real_backend(
     admitted_profile: tuple[dict[str, str], DesktopInstance, bytes],
-    monkeypatch: pytest.MonkeyPatch,
-    after_health: bool,
 ) -> None:
-    """Use actual elapsed time before HTTP admission or after a real health read.
+    """Suspend the owner between the backend's record and its first request.
 
     Parameters
     ----------
     admitted_profile : tuple[dict[str, str], DesktopInstance, bytes]
         Actual successfully retained origin and configuration.
-    monkeypatch : pytest.MonkeyPatch
-        Preserve the normal client operation while delaying its owner.
-    after_health : bool
-        Delay after real health bytes, or before the first actual HTTP request.
     """
-    env, _, original = admitted_profile
-    backend = DesktopBackend(env)
-    observed: list[bytes] = []
-    normal_opener = urllib.request.build_opener
-    normal_read = http.client.HTTPResponse.read
-    started = time.monotonic()
-
-    def delayed_opener(
-        *handlers: urllib.request.BaseHandler | type[urllib.request.BaseHandler],
-    ) -> urllib.request.OpenerDirector:
-        """Build the genuine opener after a real scheduling pause past the deadline."""
-        monkeypatch.setattr(urllib.request, "build_opener", normal_opener)
-        observed.append(b"before-http")
-        time.sleep(max(0.0, started + 35 - time.monotonic()))
-        return normal_opener(*handlers)
-
-    def delayed_read(response: http.client.HTTPResponse, amount: int | None = None) -> bytes:
-        """Return the actual health bytes after the owner resumes past its deadline."""
-        actual = normal_read(response, amount)
-        monkeypatch.setattr(http.client.HTTPResponse, "read", normal_read)
-        assert json.loads(actual) == {"status": "ok"}
-        observed.append(actual)
-        time.sleep(max(0.0, started + 35 - time.monotonic()))
-        return actual
-
-    if after_health:
-        monkeypatch.setattr(http.client.HTTPResponse, "read", delayed_read)
-    else:
-        monkeypatch.setattr(urllib.request, "build_opener", delayed_opener)
-    try:
-        with pytest.raises(DesktopStartRefused, match="readiness deadline expired"):
-            backend.start(timeout_seconds=30)
-        assert len(observed) == 1
-        assert (backend.paths.config / "desktop.json").read_bytes() == original
-    finally:
-        report = backend.close()
-        assert report is not None and report.reaped and report.returncode == 0
-    assert backend.returncode == 0
+    env, first, original = admitted_profile
+    with DesktopOwner(env, timeout_seconds=30.0, suspend=True) as owner:
+        backend = owner.backend()
+        wait_until(lambda: suspended(owner.pid), "the owner suspended itself")
+        assert time.monotonic() < owner.deadline
+        assert _request(first.origin, _HEALTH) == {"status": "ok"}
+        time.sleep(max(0.0, owner.deadline + 0.5 - time.monotonic()))
+        assert backend_of(owner.pid) == backend
+        owner.resume(owner.pid)
+        outcome = owner.outcome()
+    assert outcome == {
+        "refused": "The Studio backend readiness deadline expired.",
+        "reaped": True,
+        "returncode": 0,
+    }
+    assert (DesktopBackend(env).paths.config / "desktop.json").read_bytes() == original
 
 
-def test_cancellation_after_actual_ui_read_keeps_the_previous_origin(
+def test_a_deadline_that_passes_during_a_slow_health_answer_collects_the_real_backend(
     admitted_profile: tuple[dict[str, str], DesktopInstance, bytes],
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Cancel through the public owner after both actual HTTP admissions succeed.
+    """Send the real health answer byte by byte, so that it ends after the deadline.
+
+    Every pause is far below the time limit of one read, so only the deadline of the whole start can
+    refuse. The interface is not asked for any more.
+
+    Parameters
+    ----------
+    admitted_profile : tuple[dict[str, str], DesktopInstance, bytes]
+        Actual successfully retained origin and configuration.
+    """
+    env, first, original = admitted_profile
+    with _interposed(env, first.origin, timeout_seconds=30.0) as scene:
+        owner, answer = scene.owner, scene.answers[_HEALTH]
+        owner.resume(owner.pid)
+        connection, asked = accept_request(scene.listener)
+        assert asked == _HEALTH
+        pause = (owner.deadline + 1.0 - time.monotonic()) / len(answer)
+        assert 0.0 < pause < 1.0
+        with connection:
+            for position in range(len(answer)):
+                time.sleep(pause)
+                connection.sendall(answer[position : position + 1])
+        owner.resume(scene.backend.pid)
+        outcome = owner.outcome()
+        scene.listener.settimeout(0.0)
+        with pytest.raises(BlockingIOError):
+            scene.listener.accept()
+    assert outcome == {
+        "refused": "The Studio backend readiness deadline expired.",
+        "reaped": True,
+        "returncode": 0,
+    }
+    assert (DesktopBackend(env).paths.config / "desktop.json").read_bytes() == original
+
+
+def test_cancellation_during_the_last_answer_keeps_the_previous_origin(
+    admitted_profile: tuple[dict[str, str], DesktopInstance, bytes],
+) -> None:
+    """Cancel through the public owner while it waits for the interface.
+
+    The owner then receives the correct interface, and still does not start.
 
     Parameters
     ----------
     admitted_profile : tuple[dict[str, str], DesktopInstance, bytes]
         Real profile whose previously admitted configuration must survive cancellation.
-    monkeypatch : pytest.MonkeyPatch
-        Preserve actual HTTP reads and request cancellation after the served UI bytes.
     """
     env, first, original = admitted_profile
-    backend = DesktopBackend(env)
-    normal_read = http.client.HTTPResponse.read
-    observed: list[str] = []
-
-    def read_and_cancel(response: http.client.HTTPResponse, amount: int | None = None) -> bytes:
-        """Keep real response bytes and cancel only after the complete actual UI read."""
-        actual = normal_read(response, amount)
-        observed.append(response.geturl())
-        if response.geturl().endswith("/studios/sc-neurocore/"):
-            assert hashlib.sha256(actual).hexdigest() == first.ui_sha256
-            monkeypatch.setattr(http.client.HTTPResponse, "read", normal_read)
-            backend.cancel_startup()
-        return actual
-
-    monkeypatch.setattr(http.client.HTTPResponse, "read", read_and_cancel)
-    try:
-        with pytest.raises(DesktopStartRefused, match="startup was cancelled"):
-            backend.start()
-        assert observed == [first.origin + "/api/health", first.origin + "/studios/sc-neurocore/"]
-        assert (backend.paths.config / "desktop.json").read_bytes() == original
-    finally:
-        report = backend.close()
-        assert report is not None and report.reaped and report.returncode == 0
+    with _interposed(env, first.origin) as scene:
+        owner = scene.owner
+        owner.resume(owner.pid)
+        for path in (_HEALTH, _INTERFACE):
+            connection, asked = accept_request(scene.listener)
+            with connection:
+                assert asked == path
+                if path == _INTERFACE:
+                    owner.cancel()
+                connection.sendall(scene.answers[path])
+        owner.resume(scene.backend.pid)
+        outcome = owner.outcome()
+    assert outcome == {
+        "refused": "Studio startup was cancelled.",
+        "reaped": True,
+        "returncode": 0,
+    }
+    assert (DesktopBackend(env).paths.config / "desktop.json").read_bytes() == original

@@ -574,12 +574,10 @@ omit = [
     # --- Retained Studio omissions (source-rooted groups, recording modules measured) ---
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/__main__.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/archive.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/backend.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/bundle.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/install.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation_registration.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/runtime.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/webview.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/window.py",
     "*/src/sc_neurocore/studio/platform/storage_di*.py",

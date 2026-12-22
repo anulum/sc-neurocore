@@ -15,7 +15,6 @@ import hashlib
 import fcntl
 import inspect
 import os
-import secrets
 import socket
 import subprocess
 import sys
@@ -27,6 +26,7 @@ import pytest
 
 from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
+from tests.studio_desktop_owner_support import DesktopOwner, backend_of
 
 
 def _environment(root: Path) -> dict[str, str]:
@@ -208,28 +208,57 @@ def test_busy_profile_and_occupied_saved_port_preserve_other_server(tmp_path: Pa
     assert (backend.paths.config / "desktop.json").read_bytes() == before
 
 
-def test_leading_dash_readiness_nonce_reaches_actual_backend(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Admit a real backend when the entropy source produces a leading dash.
+def test_leading_dash_readiness_nonce_reaches_actual_backend(tmp_path: Path) -> None:
+    """Run the owner's own command with a nonce that begins with a dash.
+
+    One nonce in 64 begins with a dash. The command is the one a real owner built, read from the
+    process table, so an owner that passed the nonce as a separate argument would fail here.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
         Disposable user profile and actual backend state.
-    monkeypatch : pytest.MonkeyPatch
-        Constrain only the parent entropy input; the actual interpreter,
-        descriptor handshake and HTTP application still execute unchanged.
     """
-    monkeypatch.setattr(secrets, "token_urlsafe", lambda _length: "-" + "x" * 42)
-    backend = DesktopBackend(_environment(tmp_path))
+    env = _environment(tmp_path)
+    owner = DesktopBackend(env)
     try:
-        instance = backend.start()
-        assert _request(instance.origin, "/api/health") == {"status": "ok"}
+        instance = owner.start()
+        started = backend_of(os.getpid())
+        assert started is not None and started.pid == instance.pid
     finally:
-        report = backend.close()
-        assert report is not None and report.reaped, report
-        assert report.returncode == 0, (backend.paths.state / "backend.log").read_text()
+        report = owner.close()
+        assert report is not None and report.reaped and report.returncode == 0, report
+    nonce = started.command[-1].rpartition("=")[2]
+    assert len(nonce) == 43
+    dashed = "-" + "x" * 42
+    reader, writer = os.pipe()
+    with (
+        os.fdopen(reader, "rb") as readiness,
+        socket.create_server(("127.0.0.1", 0)) as listener,
+        (tmp_path / "backend.lock").open("a+b") as lock,
+    ):
+        origin = f"http://127.0.0.1:{listener.getsockname()[1]}"
+        command = [part.replace(nonce, dashed) for part in started.command]
+        for option, descriptor in (
+            ("--socket-fd", listener.fileno()),
+            ("--ready-fd", writer),
+            ("--lock-fd", lock.fileno()),
+        ):
+            command[command.index(option) + 1] = str(descriptor)
+        backend = subprocess.Popen(
+            command,
+            env=env,
+            pass_fds=(listener.fileno(), writer, lock.fileno()),
+            start_new_session=True,
+        )
+        os.close(writer)
+        try:
+            record = json.loads(readiness.readline())
+            assert (record["pid"], record["nonce"]) == (backend.pid, dashed)
+            assert _request(origin, "/api/health") == {"status": "ok"}
+        finally:
+            backend.terminate()
+            assert backend.wait(timeout=60) == 0
 
 
 @pytest.mark.parametrize(
@@ -243,16 +272,17 @@ def test_leading_dash_readiness_nonce_reaches_actual_backend(
     ids=["invalid-json", "non-object", "foreign-record", "oversized-record"],
 )
 def test_corrupted_readiness_collects_the_real_backend_and_allows_retry(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, prefix: bytes, message: str
+    tmp_path: Path, prefix: bytes, message: str
 ) -> None:
     """Refuse corrupted descriptor input while retaining actual process custody.
+
+    Another process of the same account writes into the readiness pipe while the backend is still
+    being started.
 
     Parameters
     ----------
     tmp_path : pathlib.Path
         Disposable persistent profile with an existing user document.
-    monkeypatch : pytest.MonkeyPatch
-        One-call OS pipe input hook, restored before the real child is spawned.
     prefix : bytes
         Malformed, mismatched or size-exhausting bytes written into the real pipe.
     message : str
@@ -261,25 +291,18 @@ def test_corrupted_readiness_collects_the_real_backend_and_allows_retry(
     env = _environment(tmp_path)
     retained = tmp_path / "home" / "retained.txt"
     retained.write_bytes(b"preserve work through readiness refusal\n")
-    normal_pipe = os.pipe
-    injected: list[tuple[int, int]] = []
-
-    def pipe_with_prefix() -> tuple[int, int]:
-        """Create the normal kernel pipe and prefix its actual input once."""
-        reader, writer = normal_pipe()
-        monkeypatch.setattr(os, "pipe", normal_pipe)
-        injected.append((reader, writer))
-        assert os.write(writer, prefix) == len(prefix)
-        return reader, writer
-
+    with DesktopOwner(env) as owner:
+        started = owner.backend()
+        pipe = os.open(f"/proc/{started.pid}/fd/{started.descriptor('--ready-fd')}", os.O_WRONLY)
+        try:
+            assert os.write(pipe, prefix) == len(prefix)
+        finally:
+            os.close(pipe)
+        outcome = owner.outcome()
+    assert message in str(outcome["refused"])
+    assert outcome["reaped"] is True and outcome["returncode"] is not None
+    assert not Path(f"/proc/{started.pid}").exists()
     backend = DesktopBackend(env)
-    monkeypatch.setattr(os, "pipe", pipe_with_prefix)
-    with pytest.raises(DesktopStartRefused, match=message):
-        backend.start()
-    assert len(injected) == 1 and os.pipe is normal_pipe
-    report = backend.close()
-    assert report is not None and report.reaped and report.returncode is not None
-    assert backend.returncode == report.returncode
     assert not (backend.paths.config / "desktop.json").exists()
     assert retained.read_bytes() == b"preserve work through readiness refusal\n"
     with (backend.paths.state / "backend.lock").open("a+b") as lock:
