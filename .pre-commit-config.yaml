@@ -171,6 +171,12 @@ repos:
         language: system
         pass_filenames: false
         files: '^(changelog\.d/.*|CHANGELOG\.md|pyproject\.toml|tools/check_changelog_fragments\.py)$'
+      - id: llms-txt
+        name: docs/llms.txt lists the pages of the site
+        entry: python tools/generate_llms_txt.py --check
+        language: system
+        pass_filenames: false
+        files: '^(mkdocs\.yml|docs/.*\.md|docs/llms\.txt|tools/generate_llms_txt\.py)$'
       - id: coverage-scope-drift
         name: coverage scope drift
         entry: python -m tools.coverage_scope --check

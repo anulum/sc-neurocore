@@ -1,0 +1,439 @@
+# SC-NeuroCore Documentation
+
+> Stochastic Computing Framework for Neuromorphic Hardware Design - 183 lazy-loaded Python model classes, 208 Rust PyO3 model wrappers, bit-true FPGA co-simulation
+
+## Documentation
+
+- [Home](https://anulum.github.io/sc-neurocore/): Stochastic computing and neuromorphic hardware co-design toolkit
+
+## Tutorials
+
+- [Getting Started](https://anulum.github.io/sc-neurocore/guides/getting-started/): This guide gets a new user from installation to the first useful SC-NeuroCore workflows.
+- [Learning Path](https://anulum.github.io/sc-neurocore/LEARNING_PATH/): A structured progression from first contact to FPGA deployment.
+- [Notebook Guide](https://anulum.github.io/sc-neurocore/guides/notebook_guide/): Complete index of the public Jupyter notebooks in notebooks/.
+- [Studio Quickstart](https://anulum.github.io/sc-neurocore/tutorials/studio_quickstart/): Run a catalogue neuron, compare an input change, then save and reproduce the experiment.
+- [SC Training Pipeline](https://anulum.github.io/sc-neurocore/tutorials/sc_training_pipeline/): First attempt at stochastic computing inference through an SNN trained on MNIST.
+- [SC Fundamentals](https://anulum.github.io/sc-neurocore/tutorials/01_stochastic_computing_fundamentals/): Stochastic computing (SC) encodes real-valued quantities as the probability of a 1-bit in a random bitstream.
+- [Building Your First SNN](https://anulum.github.io/sc-neurocore/tutorials/02_building_your_first_snn/): SC-NeuroCore implements spiking neural networks (SNNs) using stochastic computing (SC).
+- [Surrogate Gradient Training](https://anulum.github.io/sc-neurocore/tutorials/03_surrogate_gradient_training/): Spiking neurons fire when membrane voltage crosses a threshold — a Heaviside step function, whose derivative is zero everywhere except at the discontinuity (Dirac delta).
+- [Hyper-Dimensional Computing](https://anulum.github.io/sc-neurocore/tutorials/04_hyperdimensional_computing/): HDC (Hyper-Dimensional Computing), also called Vector Symbolic Architecture (VSA), represents symbols as random vectors in a d*-dimensional space (d* = 10 000 typical).
+- [FPGA Deployment in 20 Minutes](https://anulum.github.io/sc-neurocore/tutorials/fpga_in_20_minutes/): This tutorial walks through the full SC-NeuroCore pipeline: train a digit classifier in Python, simulate it with stochastic bitstreams (bit-exact match to RTL), export hardware artefacts, and…
+- [FPGA Deploy Cookbook](https://anulum.github.io/sc-neurocore/tutorials/fpga_deploy_cookbook/): This cookbook gives a short, toolchain-light path from a trained model artefact to a generated FPGA project.
+- [Rust Engine & Performance](https://anulum.github.io/sc-neurocore/tutorials/05_rust_engine_performance/): SC-NeuroCore ships a Rust backend (sc_neurocore_engine) with SIMD-accelerated popcount kernels and Rayon parallelism across neurons and inputs.
+- [Brunel Network Translation](https://anulum.github.io/sc-neurocore/tutorials/06_brunel_network_translation/): The Brunel (2000) balanced random network is the standard SNN benchmark: N excitatory and N/4 inhibitory LIF neurons, 10% random connectivity, Poisson external drive, asynchronous irregular (AI)…
+- [MNIST SC Classification](https://anulum.github.io/sc-neurocore/tutorials/07_mnist_sc_classification/): Classify handwritten digits using a two-layer SC spiking neural network.
+- [Online Learning (STDP)](https://anulum.github.io/sc-neurocore/tutorials/08_online_learning_stdp/): Train synapses using spike-timing-dependent plasticity — no backpropagation, no gradient computation, no external optimiser.
+- [Hardware Co-simulation](https://anulum.github.io/sc-neurocore/tutorials/09_hardware_cosimulation/): Verify that the Python neuron model and the Verilog RTL produce identical spike trains.
+- [Reservoir Computing](https://anulum.github.io/sc-neurocore/tutorials/10_reservoir_computing/): Build an Echo State Network (ESN) using stochastic computing recurrent layers.
+- [Multi-Scale Networks](https://anulum.github.io/sc-neurocore/tutorials/11_multi_scale_networks/): Build hierarchical SNN architectures that combine multiple neuron types, layer types, and timescales.
+- [Neuromorphic Signal Processing](https://anulum.github.io/sc-neurocore/tutorials/12_neuromorphic_signal_processing/): Process real-world signals (audio, sensor data, time series) using SC-NeuroCore's stochastic bitstream pipeline.
+- [Fixed-Point Arithmetic](https://anulum.github.io/sc-neurocore/tutorials/13_fixed_point_design/): Design and verify fixed-point neural networks that map directly to FPGA logic.
+- [Network Export & Deployment](https://anulum.github.io/sc-neurocore/tutorials/14_network_export_deployment/): Export trained SC-NeuroCore networks for deployment on different backends: Rust engine (CPU), FPGA (Verilog), and standard ML formats.
+- [Quantum-SC Hybrid Networks](https://anulum.github.io/sc-neurocore/tutorials/15_quantum_sc_hybrid/): Combine quantum circuits with stochastic computing neurons.
+- [Debugging SC Networks](https://anulum.github.io/sc-neurocore/tutorials/16_debugging_sc_networks/): Diagnose common failure modes in stochastic computing networks: silent accuracy loss, bitstream correlation, weight collapse, and performance bottlenecks.
+- [Custom Neuron Models](https://anulum.github.io/sc-neurocore/tutorials/17_custom_neuron_models/): Extend SC-NeuroCore with your own neuron dynamics.
+- [Ensemble Methods](https://anulum.github.io/sc-neurocore/tutorials/18_ensemble_methods/): Reduce stochastic computing noise by running multiple independent networks and aggregating their outputs.
+- [SC Theory Deep Dive](https://anulum.github.io/sc-neurocore/tutorials/19_sc_theory_deep_dive/): The mathematical foundations of stochastic computing, from Gaines (1969) to modern SC neural networks.
+- [Adapter Ecosystem](https://anulum.github.io/sc-neurocore/tutorials/20_adapter_ecosystem/): SC-NeuroCore provides 16 holonomic adapters that map between SCPN consciousness layers (L1–L16) and the stochastic computing substrate.
+- [Formal Verification](https://anulum.github.io/sc-neurocore/tutorials/21_formal_verification/): Formal verification proves that hardware properties hold for all possible inputs, not just a finite test set.
+- [Neuron Model Selection](https://anulum.github.io/sc-neurocore/tutorials/22_neuron_model_selection/): SC-NeuroCore currently exposes 159 lazy-loaded Python model classes across 154 Python model source modules, with 187 Rust PyO3 model wrappers in the optional engine.
+- [Spike Train Analysis](https://anulum.github.io/sc-neurocore/tutorials/23_spike_train_analysis/): SC-NeuroCore ships 127 spike train analysis functions across 23 modules, covering the combined scope of Elephant, PySpike, SpikeInterface, and NeuroTools.
+- [Biological Circuits](https://anulum.github.io/sc-neurocore/tutorials/24_biological_circuits/): SC-NeuroCore includes 7 ready-to-use biological circuit primitives that go beyond basic LIF neurons.
+- [SC→Quantum Bridge](https://anulum.github.io/sc-neurocore/tutorials/25_sc_quantum_bridge/): SC-NeuroCore includes a compiler that transpiles stochastic computing operations to quantum circuits.
+- [Predictive Coding](https://anulum.github.io/sc-neurocore/tutorials/26_predictive_coding/): SC-NeuroCore implements predictive coding with ZERO multiplications:
+- [Fault Tolerance](https://anulum.github.io/sc-neurocore/tutorials/27_fault_tolerance/): Stochastic computing has inherent fault tolerance: a single bit-flip in a bitstream changes the encoded probability by only $1/L$.
+- [Learning Rules Catalog](https://anulum.github.io/sc-neurocore/tutorials/28_learning_rules/): SC-NeuroCore ships 13 learning rules spanning Hebbian, gradient-based, reward-modulated, and meta-learning paradigms.
+- [SpikeInterface Import](https://anulum.github.io/sc-neurocore/tutorials/29_spikeinterface_import/): SC-NeuroCore includes a SpikeInterface adapter for importing real electrophysiology data into the SC simulation pipeline.
+- [NIR Bridge](https://anulum.github.io/sc-neurocore/tutorials/30_nir_bridge/): SC-NeuroCore implements the NIR (Neuromorphic Intermediate Representation) standard with 100% primitive coverage (18/18) and verified interop with Norse, snnTorch, SpikingJelly, Sinabs, and Rockpool.
+- [Network Simulation Engine](https://anulum.github.io/sc-neurocore/tutorials/31_network_simulation_engine/): SC-NeuroCore's network engine provides a Population-Projection-Network architecture with three backends (Python/NumPy, Rust NetworkRunner, MPI distributed).
+- [Identity Substrate](https://anulum.github.io/sc-neurocore/tutorials/32_identity_substrate/): The identity substrate is a persistent spiking neural network that maintains state across sessions.
+- [Equation-to-Verilog Compiler](https://anulum.github.io/sc-neurocore/tutorials/33_equation_to_verilog/): SC-NeuroCore lowers validated EquationNeuron models to fixed-point Verilog.
+- [ArcaneNeuron](https://anulum.github.io/sc-neurocore/tutorials/34_arcane_neuron/): ArcaneNeuron is the primary AI-optimised neuron model in SC-NeuroCore.
+- [Model Zoo](https://anulum.github.io/sc-neurocore/tutorials/35_model_zoo/): SC-NeuroCore ships 10 pre-built network configurations and 3 pre-trained weight sets.
+- [MPI Distributed Simulation](https://anulum.github.io/sc-neurocore/tutorials/36_mpi_distributed/): SC-NeuroCore supports billion-neuron simulations via MPI (Message Passing Interface).
+- [JAX Training](https://anulum.github.io/sc-neurocore/tutorials/37_jax_training/): SC-NeuroCore supports JAX for JIT-compiled, GPU-accelerated SNN training.
+- [ANN-to-SNN Conversion](https://anulum.github.io/sc-neurocore/tutorials/38_ann_to_snn_conversion/): SC-NeuroCore converts trained PyTorch ANNs to rate-coded spiking neural networks.
+- [Learnable Delays](https://anulum.github.io/sc-neurocore/tutorials/39_learnable_delays/): SC-NeuroCore supports trainable per-synapse delays in PyTorch surrogate gradient training.
+- [FPGA Deployment](https://anulum.github.io/sc-neurocore/tutorials/40_deploy_to_fpga/): sc-neurocore deploy scaffolds an FPGA synthesis project in one command: a generic LIF neuron module, the SC-NeuroCore HDL library and build scripts for Yosys or Vivado.
+- [Energy Estimation](https://anulum.github.io/sc-neurocore/tutorials/41_energy_estimation/): Predict FPGA resource usage, power consumption, and energy per inference in under one second — before running any synthesis tool.
+- [Spike Debugger](https://anulum.github.io/sc-neurocore/tutorials/42_spike_debugger/): When your SNN gives wrong answers, the spike debugger tells you where and why.
+- [Platform Profiler](https://anulum.github.io/sc-neurocore/tutorials/43_platform_profiler/): Which platform should you run your SNN on?
+- [Model Compression](https://anulum.github.io/sc-neurocore/tutorials/44_model_compression/): Trained SNN models are often too large for small FPGAs or edge neuromorphic chips.
+- [DVS Pipeline](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): Dynamic Vision Sensors (DVS) output asynchronous events instead of frames — each pixel independently reports brightness changes with microsecond resolution.
+- [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
+- [Auto-Fit](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): Record from a real neuron (or generate synthetic data).
+- [Digital Twin](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Train your SNN through simulated FPGA imperfections so it tolerates hardware mismatch at deployment time.
+- [Multimodal Fusion](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): Fuse spike trains from multiple sensors — DVS cameras, microphones, IMUs, tactile arrays — into a unified temporal representation for SNN processing.
+- [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): Route addressed spike events between software processes over UDP.
+- [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/tutorials/51_nas/): Neural Architecture Search (NAS) finds the optimal SNN architecture for your FPGA automatically.
+- [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Prove that your generated Verilog produces identical outputs to the Python simulation for ALL inputs — not just test vectors.
+- [Training Profiler](https://anulum.github.io/sc-neurocore/tutorials/53_spike_profiler/): Diagnose SNN training problems automatically.
+- [Spiking Transformers](https://anulum.github.io/sc-neurocore/tutorials/54_spikformer/): Transformers dominate sequence modelling, but their quadratic attention mechanism is expensive on hardware.
+- [O(1) Memory Training](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): Train SNNs on arbitrarily long sequences without running out of memory.
+- [Architecture Doctor](https://anulum.github.io/sc-neurocore/tutorials/56_architecture_doctor/): Diagnose your SNN architecture automatically.
+- [Spike Augmentation](https://anulum.github.io/sc-neurocore/tutorials/57_spike_augmentation/): Standard data augmentations (flip, rotate, crop) don't work on spike trains — they break temporal structure and timing relationships.
+- [Continual Learning](https://anulum.github.io/sc-neurocore/tutorials/58_continual_learning/): Build SNNs that keep learning after deployment without forgetting previous tasks.
+- [Chip Compiler](https://anulum.github.io/sc-neurocore/tutorials/59_chip_compiler/): Compile your SNN to any neuromorphic chip — Loihi 2, SpiNNaker2, Akida, BrainScaleS-2, Xylo, or custom ASICs.
+- [Temporal Verification](https://anulum.github.io/sc-neurocore/tutorials/60_temporal_verification/): Check temporal safety and liveness properties on a recorded spike raster, and get a counterexample when one fails.
+- [Explainability](https://anulum.github.io/sc-neurocore/tutorials/61_explainability/): Spiking neural networks make decisions through temporal spike patterns.
+- [Differential Privacy](https://anulum.github.io/sc-neurocore/tutorials/62_privacy/): Flip single spikes at random so that the result does not show for certain what any one of them was.
+- [Fault Resilience](https://anulum.github.io/sc-neurocore/tutorials/63_fault_resilience/): Test how your SNN degrades under hardware faults before deployment.
+- [Encoding Optimiser](https://anulum.github.io/sc-neurocore/tutorials/64_encoding_optimizer/): 7 spike encoding schemes convert continuous signals into spike trains.
+- [Event-Driven Simulation](https://anulum.github.io/sc-neurocore/tutorials/65_event_driven/): Clock-driven simulation updates every neuron at every timestep — O(N) per step regardless of activity.
+- [SNN Optimiser](https://anulum.github.io/sc-neurocore/tutorials/66_snn_optimizer/): A trained network can hold neurons that do no work.
+- [Spike-Domain DSP](https://anulum.github.io/sc-neurocore/tutorials/67_spike_dsp/): Process signals directly as spike trains — no analog-to-digital conversion needed.
+- [Homeostasis](https://anulum.github.io/sc-neurocore/tutorials/68_homeostasis/): Self-stabilising SNNs that maintain healthy activity levels without manual tuning.
+- [Multi-Timescale](https://anulum.github.io/sc-neurocore/tutorials/69_multi_timescale/): Different layers of a biological brain operate at different temporal resolutions: fast sensory processing (~1ms), medium cognitive integration (~10ms), slow decision-making (~100ms).
+- [Spike Codec](https://anulum.github.io/sc-neurocore/tutorials/70_spike_codec/): Compress spike trains for BCI telemetry, neural probes, neuromorphic routing, and independent streaming frames.
+- [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/tutorials/71_symbolic_reasoning/): Turing-complete computation using only spikes.
+- [Energy Accounting](https://anulum.github.io/sc-neurocore/tutorials/72_energy_accounting/): Map every spike in your SNN to a real energy cost on real hardware.
+- [Spike GNN](https://anulum.github.io/sc-neurocore/tutorials/73_spike_gnn/): Process graph-structured data with spike-based message passing.
+- [Auto-Critical Reservoir Computing](https://anulum.github.io/sc-neurocore/tutorials/74_reservoir/): Liquid State Machines (LSMs) and Echo State Networks use a fixed random recurrent network (reservoir) with only the readout layer trained.
+- [Spike Normalisation](https://anulum.github.io/sc-neurocore/tutorials/75_spike_norm/): Five SNN-specific batch normalisation variants that handle binary activations and temporal dynamics correctly.
+- [Knowledge Distillation](https://anulum.github.io/sc-neurocore/tutorials/76_distillation/): Transfer knowledge from a large, slow teacher SNN to a small, fast student SNN.
+- [Quantisation-Aware Training](https://anulum.github.io/sc-neurocore/tutorials/77_qat/): Standard SNN training uses float32/64 weights.
+- [Residual Blocks](https://anulum.github.io/sc-neurocore/tutorials/78_residual/): Build deep spiking networks (100+ layers) with two residual architectures that solve the vanishing spike problem: MS-ResNet (membrane shortcut) and SEW-ResNet (spike-element-wise addition).
+- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/tutorials/79_control/): Spike-domain control theory: PID controllers, Kalman filters, and LQR regulators implemented with population-coded spike representations.
+- [Contrastive SSL](https://anulum.github.io/sc-neurocore/tutorials/80_contrastive/): Train SNN representations without labelled data.
+- [Transfer Learning](https://anulum.github.io/sc-neurocore/tutorials/81_transfer/): Pretrain, save, load, freeze, and fine-tune an SNN checkpoint.
+- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/tutorials/82_spike_ode/): Continuous-depth SNN layers with adaptive ODE solvers.
+- [Topology Analysis](https://anulum.github.io/sc-neurocore/tutorials/83_topology/): Analyse the graph structure of your SNN: small-world coefficient, modularity, centrality, clustering, path lengths.
+- [Few-Shot Learning](https://anulum.github.io/sc-neurocore/tutorials/84_few_shot/): Learn from 1-5 examples using spike-timing plasticity, not gradient descent.
+
+## How-to Guides
+
+- [For Research Labs](https://anulum.github.io/sc-neurocore/guides/FOR_RESEARCH_LABS/): A streamlined setup guide for neuroscience, hardware, and ML research groups evaluating SC-NeuroCore for simulation, training, or FPGA deployment.
+- [Install Profiles](https://anulum.github.io/sc-neurocore/guides/install_profiles/): SC-NeuroCore keeps the default install small.
+- [Installation and Extras](https://anulum.github.io/sc-neurocore/guides/installation/): This text was part of the repository README until the README became a short landing page.
+- [More Ways In](https://anulum.github.io/sc-neurocore/guides/more_ways_in/): This text was part of the repository README until the README became a short landing page.
+- [Supported Workflows](https://anulum.github.io/sc-neurocore/guides/supported_workflows/): Four things you can do with pip install sc-neurocore and nothing else.
+- [Examples](https://anulum.github.io/sc-neurocore/guides/EXAMPLES/): This document provides runnable examples for the most common modules.
+- [Example Scripts](https://anulum.github.io/sc-neurocore/guides/example_scripts/): This text was part of the repository README until the README became a short landing page.
+- [Hardware-Software Co-Simulation](https://anulum.github.io/sc-neurocore/guides/hardware_cosimulation/): This text was part of the repository README until the README became a short landing page.
+- [Advanced Usage](https://anulum.github.io/sc-neurocore/guides/ADVANCED_USAGE_PATTERNS/): For readers who know the basic layers and networks.
+- [Performance Tuning](https://anulum.github.io/sc-neurocore/guides/PERFORMANCE_TUNING/): This page lists the settings that change SC-NeuroCore's precision and speed, and the evidence behind each one.
+- [Integration Guide](https://anulum.github.io/sc-neurocore/guides/INTEGRATION_GUIDE/): This guide connects SC-NeuroCore's Spiking Heidelberg Digits (SHD) inference core to a Xilinx PYNQ-Z2 board.
+- [NIR Integration](https://anulum.github.io/sc-neurocore/guides/nir_integration/): SC-NeuroCore provides an NIR bridge for supported graphs and a selected path toward FPGA synthesis.
+- [NeuroML Import](https://anulum.github.io/sc-neurocore/guides/neuroml_import/): Import neuron models from NeuroML 2 XML files into SC-NeuroCore.
+- [Recording Codec Commands](https://anulum.github.io/sc-neurocore/guides/spike_codec_cli/): The installed sc-neurocore codec command works with the same catalogue and packets as the Python API.
+- [NAS Guide](https://anulum.github.io/sc-neurocore/guides/nas_guide/): Find the best SNN architecture for your FPGA target automatically.
+- [Hardware Guide](https://anulum.github.io/sc-neurocore/hardware/HARDWARE_GUIDE/): This guide covers practical hardware workflows for sc-neurocore.
+- [Hardware Experiment Protocol](https://anulum.github.io/sc-neurocore/hardware/experiment_protocol/): A training run, a conversion loss report or a target calibration is not evidence of what a device does.
+- [FPGA Toolchain Guide](https://anulum.github.io/sc-neurocore/hardware/FPGA_TOOLCHAIN_GUIDE/): This document specifies every tool and board needed to synthesise, deploy, and profile SC-NeuroCore on FPGA hardware.
+
+## Reference
+
+- [Full Reference](https://anulum.github.io/sc-neurocore/api/API_REFERENCE/): This page is the maintained entry point for the public API reference.
+- [Command-Line Interface](https://anulum.github.io/sc-neurocore/api/cli/): The SC-NeuroCore command-line interface is an argparse package rooted at src/sc_neurocore/cli/.
+- [Self-Hosted Hub](https://anulum.github.io/sc-neurocore/api/hub/): The self-hosted hub generator writes an offline-first Docker Compose bundle for local SC-NeuroCore Studio and opt-in benchmark execution.
+- [Studio Federation](https://anulum.github.io/sc-neurocore/api/federation/): sc_neurocore.federation is the optional Hub-facing Studio federation surface.
+- [Network Simulation Engine](https://anulum.github.io/sc-neurocore/api/network/): This page covers the simulation engine — the declarative Network container, populations of neurons, sparse Projection connectivity (with delays + STDP), connectivity generators, spike/state/rate…
+- [Monitors &amp; Stimulus Sources](https://anulum.github.io/sc-neurocore/api/monitor/): This page covers the recording side (SpikeMonitor, StateMonitor, RateMonitor) and the stimulus side (TimedArray, PoissonInput, StepCurrent) of the network simulation engine.
+- [MPI Distributed Runner](https://anulum.github.io/sc-neurocore/api/mpi_runner/): MPIRunner provides distributed execution of a Network across MPI ranks.
+- [Cortical Column Microcircuit](https://anulum.github.io/sc-neurocore/api/cortical_column/): This page describes the published reference, the implementation choices, the public API surface and the empirical verification of the asynchronous-irregular state.
+- [Gamma Oscillation (PING)](https://anulum.github.io/sc-neurocore/api/gamma_oscillation/): PINGCircuit simulates a gamma rhythm that arises between pyramidal cells and inhibitory interneurons.
+- [Neuromorphic Swarm Control](https://anulum.github.io/sc-neurocore/api/swarm/): This page covers the entire swarm subpackage: SwarmAgent (sigmoid-pseudo-spike SNN per agent), SwarmEnvironment (2-D arena with obstacles + targets), CollectiveFields (chemical / emotional /…
+- [Neuromorphic Datasets](https://anulum.github.io/sc-neurocore/api/datasets/): This page covers the two encoders (poisson_encode, latency_encode), the three event-camera / cochlear loaders (load_nmnist, load_shd, load_dvs_cifar10), each of which can fall back to synthetic data…
+- [Hardware Drivers](https://anulum.github.io/sc-neurocore/api/drivers/): This page covers the three public symbols that drivers expose, what each one actually does, and what each one only claims to do.
+- [Framework Integrations (Lava/Loihi)](https://anulum.github.io/sc-neurocore/api/integrations/): This page covers the entire integrations subpackage: today that means the Lava bridge for deployment on Loihi 2 neuromorphic hardware (or the Lava CPU simulation).
+- [Exception Hierarchy](https://anulum.github.io/sc-neurocore/api/exceptions/): This page documents the full hierarchy, what each exception catches, which ones are actually used, and where in the codebase they fire.
+- [Named Constants](https://anulum.github.io/sc-neurocore/api/constants/): This page lists every constant, its provenance citation, and which ones are actually used.
+- [DNA Mapper](https://anulum.github.io/sc-neurocore/api/bridges/dna_mapper/): The dna_mapper compatibility façade is the primary molecular bridge in the SC-NeuroCore bridges package.
+- [Photonic NoC](https://anulum.github.io/sc-neurocore/api/bridges/photonic_noc/): This page covers one of three speculative hardware bridges.
+- [Stochastic Photonic Co-Design](https://anulum.github.io/sc-neurocore/api/bridges/photonic_codesign/): The stochastic photonic co-design loop connects four existing SC-NeuroCore surfaces:
+- [Quantum Annealing](https://anulum.github.io/sc-neurocore/api/bridges/quantum_annealing/): The bridge compiles stochastic-computing (SC) network structures into validated Ising and QUBO models.
+- [Neuron Model Catalogue](https://anulum.github.io/sc-neurocore/api/neuron_models/): SC-NeuroCore currently exposes 183 lazy-loaded Python model classes across 176 Python model source modules in src/sc_neurocore/neurons/models/, plus 208 Rust PyO3 model wrappers in the optional…
+- [Model Fidelity &amp; Polyglot Status](https://anulum.github.io/sc-neurocore/api/model_fidelity_status/): This page states, per model, which neuron models are polyglot-complete across the maintained software runtimes.
+- [Readiness Evidence](https://anulum.github.io/sc-neurocore/api/readiness_evidence/): A model descriptor declares readiness: validation.dynamics_faithful, validation.metric with validation.evidence, silicon.compiles, silicon.cosim_validated with silicon.cosim_evidence, and so on up…
+- [Model Profiles](https://anulum.github.io/sc-neurocore/api/model_profiles/): A bundled schema (src/sc_neurocore/neurons/model_schemas/<stem>.toml, with a JSON twin) states equations, state, parameters, a step, a threshold and a reset.
+- [SC Compte Working-Memory Network](https://anulum.github.io/sc-neurocore/api/sc_compte_wm_network/): SC-COMPTE-WM-NETWORK is the retained SC-NeuroCore network-level successor to the source-bounded CompteWMNeuron.
+- [Neurons](https://anulum.github.io/sc-neurocore/api/neurons/): Python-facing neuron models spanning classical integrate-and-fire dynamics, conductance-based cells, neural-mass models, maps, hardware-specific neurons, and differentiable training cells.
+- [Synapses](https://anulum.github.io/sc-neurocore/api/synapses/): Stochastic-computing synapses implement weighted connections between neurons using bitstream multiplication (AND gates).
+- [Layers](https://anulum.github.io/sc-neurocore/api/layers/): Pre-built layer compositions combining neurons, synapses, encoders, and recorders into reusable building blocks.
+- [Sources](https://anulum.github.io/sc-neurocore/api/sources/): Input current sources that drive neurons via SC-encoded bitstreams.
+- [Recorders](https://anulum.github.io/sc-neurocore/api/recorders/): Spike train recording and analysis utilities.
+- [Spike Train Analysis](https://anulum.github.io/sc-neurocore/api/analysis/): SC-NeuroCore includes a spike train analysis toolkit: sc_neurocore.analysis exports 127 functions and one class (SpikeToConceptMapper).
+- [Spike-Train Statistics Core](https://anulum.github.io/sc-neurocore/api/spike_train_statistics/): sc_neurocore.spike_train_statistics holds nine spike-train measures that ship in the wheel.
+- [GPFA (deterministic init + polyglot EM)](https://anulum.github.io/sc-neurocore/api/gpfa/): Gaussian Process Factor Analysis extracts smooth, low-dimensional latent trajectories from binned single-trial population spike counts via Expectation-Maximisation with squared-exponential…
+- [Utilities](https://anulum.github.io/sc-neurocore/api/utils/): Core utility modules for bitstream encoding/decoding, random number generation, and signal analysis.
+- [Acceleration](https://anulum.github.io/sc-neurocore/api/accel/): Backend modules for high-performance SC operations.
+- [Ensembles](https://anulum.github.io/sc-neurocore/api/ensembles/): Multi-model ensemble coordination for SNN networks.
+- [Solvers](https://anulum.github.io/sc-neurocore/api/solvers/): Combinatorial optimisation via SC-native Ising machines.
+- [Transformers](https://anulum.github.io/sc-neurocore/api/transformers/): SC-native transformer blocks built on stochastic attention.
+- [Neural Decoders (POYO+/POSSM/NDT3/CEBRA)](https://anulum.github.io/sc-neurocore/api/neural_decoders/): This module implements four publication-exact neural population decoders.
+- [Transcriptomic (scKGBERT/Geneformer)](https://anulum.github.io/sc-neurocore/api/transcriptomic/): Rank-value encoding (Theodoris et al.
+- [GPU Backend (wgpu)](https://anulum.github.io/sc-neurocore/api/gpu/): The GPU backend accelerates the SC-NeuroCore DenseLayer, which performs stochastic computing matrix-vector multiplication using Bernoulli-encoded bitstreams and AND+popcount accumulation.
+- [Dopamine STDP Synapse](https://anulum.github.io/sc-neurocore/api/dopamine_stdp/): Dopamine-gated STDP solves the distal reward problem: how can synapses that fired seconds before a reward know that they contributed to the rewarded behaviour?
+- [Short-Term Plasticity Synapse](https://anulum.github.io/sc-neurocore/api/short_term_plasticity/): Models use-dependent synaptic dynamics on ms-to-s timescales.
+- [Compiler](https://anulum.github.io/sc-neurocore/api/compiler/): Reference for the maintained SC-NeuroCore compiler surfaces documented here.
+- [Compiler Surface Policy](https://anulum.github.io/sc-neurocore/api/compiler_surface/): This page defines the root-level sc_neurocore.compiler API boundary.
+- [Standalone Function Units](https://anulum.github.io/sc-neurocore/compiler/standalone_function_units/): Generate a single combinational function through the public compiler API:
+- [Function Synthesis Diagnostics](https://anulum.github.io/sc-neurocore/compiler/function_synthesis/): The standalone function emitter isolates the equation compiler's existing fixed-point arithmetic in a combinational module.
+- [Adaptive Precision](https://anulum.github.io/sc-neurocore/api/adaptive_precision/): Per-layer adaptive bitstream length and per-synapse bit-width planning for mixed-precision SC networks.
+- [Export](https://anulum.github.io/sc-neurocore/api/export/): Model export to standard interchange formats.
+- [HDL Generation](https://anulum.github.io/sc-neurocore/api/hdl_gen/): Two cooperating paths out of the Python design space and into silicon:
+- [Training API](https://anulum.github.io/sc-neurocore/api/training/): GPU-accelerated SNN training with surrogate gradients and SC bitstream export.
+- [Delay Training](https://anulum.github.io/sc-neurocore/api/delay_training/): Trainable per-synapse delays for temporal coding in SNNs.
+- [ANN-to-SNN Conversion](https://anulum.github.io/sc-neurocore/api/conversion/): Convert trained PyTorch ANNs to rate-coded spiking neural networks.
+- [Identity Substrate](https://anulum.github.io/sc-neurocore/api/identity/): Persistent spiking neural network for identity continuity.
+- [AI-Optimised Neurons](https://anulum.github.io/sc-neurocore/api/ai_neurons/): Nine novel neuron models designed for AI workloads, not biological simulation.
+- [Energy Estimator](https://anulum.github.io/sc-neurocore/api/energy/): Pre-silicon FPGA resource and power estimation.
+- [Spike Debugger](https://anulum.github.io/sc-neurocore/api/debug/): Three complementary debug surfaces for stochastic-computing and spiking neural networks: an offline spike tracer + analyser for post-mortem divergence and causality analysis, a live bitstream…
+- [Streaming Server](https://anulum.github.io/sc-neurocore/api/serve/): An HTTP/JSON server that runs a network one time step per request.
+- [Platform Profiler](https://anulum.github.io/sc-neurocore/api/profiler/): Estimates of latency, power and energy of an SNN in Python, in Rust and on FPGAs.
+- [Model Compression](https://anulum.github.io/sc-neurocore/api/compression/): Weight pruning, structural pruning, stochastic-aware pruning, and quantisation for FPGA cost reduction.
+- [Resource Optimiser](https://anulum.github.io/sc-neurocore/api/optimizer/): The sc_neurocore.optimizer package exposes two optimisation surfaces:
+- [Auto-Fit](https://anulum.github.io/sc-neurocore/api/autofit/): Automatic neuron model fitting to experimental recordings.
+- [Digital Twin](https://anulum.github.io/sc-neurocore/api/digital_twin/): Simulate FPGA hardware imperfections during SNN training.
+- [Multimodal Fusion](https://anulum.github.io/sc-neurocore/api/fusion/): Fuse spike trains from multiple sensor modalities (vision/DVS, audio/cochlea, IMU) into a unified representation.
+- [NeuroBench](https://anulum.github.io/sc-neurocore/api/benchmarks/): NeuroBench-compatible standardised SNN evaluation framework.
+- [Spike Profiler](https://anulum.github.io/sc-neurocore/api/spike_profiler/): Live training diagnostics: dead neurons, gradient pathology, saturated layers, energy bottlenecks.
+- [O(1) Online Learning](https://anulum.github.io/sc-neurocore/api/online_learning/): Train SNNs on arbitrarily long sequences without BPTT memory overhead.
+- [Architecture Doctor](https://anulum.github.io/sc-neurocore/api/doctor/): Checks of an SNN architecture: coding efficiency, hardware fit and spike health, each with a suggestion.
+- [Spike Augmentation](https://anulum.github.io/sc-neurocore/api/augmentation/): Data augmentation for spike rasters: temporal jitter, spike dropout, rate scaling, polarity flips, background noise and hot pixels.
+- [Continual Learning](https://anulum.github.io/sc-neurocore/api/continual/): Train with backprop, deploy with local plasticity.
+- [SNN XAI](https://anulum.github.io/sc-neurocore/api/explain/): Multi-method spike-level explainability: attribution, saliency, causal importance.
+- [Differential Privacy](https://anulum.github.io/sc-neurocore/api/privacy/): Random noise on single spikes, a sum of its privacy cost, a simple membership test, and governance contracts for deployments with personal data.
+- [Fault Resilience](https://anulum.github.io/sc-neurocore/api/resilience/): Systematic fault injection and degradation analysis for SNN deployments.
+- [Encoding Zoo + Optimiser](https://anulum.github.io/sc-neurocore/api/encoding_zoo/): 7 encoding schemes + automatic selection based on data characteristics.
+- [Event-Driven](https://anulum.github.io/sc-neurocore/api/event_driven/): Event-driven simulation: only update neurons with pending events.
+- [SNN Optimiser](https://anulum.github.io/sc-neurocore/api/snn_optimizer/): Passes that remove neurons and layers without work from a spiking network: neurons that never fire, neurons that repeat another one, and linear layers that can be multiplied into the next one.
+- [Spike DSP](https://anulum.github.io/sc-neurocore/api/spike_dsp/): FIR/IIR filters, FFT, wavelet decomposition — all in spike domain.
+- [Spike Codec](https://anulum.github.io/sc-neurocore/api/spike_codec/): The catalogue covers eight families and 18 variants for binary spike rasters, numeric electrode waveforms, stateful lossless streams and detected events with band power.
+- [Spike Codec Wire Formats](https://anulum.github.io/sc-neurocore/reference/spike_codec_wire_formats/): This reference describes the current Python formats and the real Rust components used by those interfaces.
+- [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Graph neural networks where messages are spike trains instead of float vectors.
+- [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/api/symbolic/): Turing-complete symbolic computation using only spiking neurons.
+- [Energy Accounting](https://anulum.github.io/sc-neurocore/api/energy_accounting/): Per-spike, per-synapse, per-layer energy accounting mapped to hardware.
+- [Auto-Critical](https://anulum.github.io/sc-neurocore/api/reservoir/): Liquid State Machine with mean-field auto-criticality tuning.
+- [Spike Normalisation](https://anulum.github.io/sc-neurocore/api/spike_norm/): 5 SNN-specific batch normalisation variants that handle temporal dynamics and threshold interaction.
+- [Knowledge Distillation](https://anulum.github.io/sc-neurocore/api/distillation/): SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.
+- [QAT](https://anulum.github.io/sc-neurocore/api/qat/): Train SNNs through quantisation using straight-through estimators (STE).
+- [Residual Blocks](https://anulum.github.io/sc-neurocore/api/residual/): SNN residual blocks for building 400+ layer deep spiking networks.
+- [Contrastive SSL](https://anulum.github.io/sc-neurocore/api/contrastive/): Self-supervised learning for SNNs without labelled data.
+- [Transfer Learning](https://anulum.github.io/sc-neurocore/api/transfer/): The transfer package provides validated checkpoint serialisation plus layer freezing helpers for SNN transfer-learning workflows.
+- [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): Continuous-depth SNN layer combining adaptive ODE solvers with event-driven spike detection.
+- [Graph Topology](https://anulum.github.io/sc-neurocore/api/graph_topology/): This page covers the post-hoc graph metrics for an SNN connectivity matrix: clustering coefficient, average path length, small-world sigma, degree statistics, hub identification, degree assortativity.
+- [Meta-Learning](https://anulum.github.io/sc-neurocore/api/few_shot/): Learn from 1-5 examples using spike-timing plasticity instead of gradient descent.
+- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): Spike-domain control theory primitives.
+- [Homeostasis](https://anulum.github.io/sc-neurocore/api/homeostasis/): Homeostatic regulation: self-stabilising SNN without manual tuning.
+- [Multi-Timescale](https://anulum.github.io/sc-neurocore/api/temporal_hierarchy/): Per-synapse learnable time constants and multi-clock layer scheduling.
+- [Temporal Properties](https://anulum.github.io/sc-neurocore/api/temporal_properties/): Verify safety and liveness properties of SNN spike trains.
+- [Chip Compiler](https://anulum.github.io/sc-neurocore/api/chip_compiler/): Target-agnostic SNN compiler with built-in specs for Loihi 2, SynSense Xylo/Speck, BrainChip Akida, SpiNNaker2, and BrainScaleS-2.
+- [SC Intermediate Representation](https://anulum.github.io/sc-neurocore/api/sc-ir/): The Rust ir::printer::print and ir::parser::parse functions serialise the native compute graph.
+- [Equation Native IR](https://anulum.github.io/sc-neurocore/api/equation-native-ir/): compile_to_ir compiles an EquationNeuron into native integer arithmetic, comparisons, selections, function programs and state registers.
+- [Spiking Transformers](https://anulum.github.io/sc-neurocore/api/spikformer/): Spike-driven attention, state-space models, and CPG positional encoding.
+- [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/api/nas/): NSGA-II evolutionary search over SNN architectures under FPGA resource budgets.
+- [DVS Pipeline](https://anulum.github.io/sc-neurocore/api/sensors/): Event camera (DVS) data loading, preprocessing, spike encoding, and bit-true ADC-to-spike window encoding.
+- [AER-over-UDP](https://anulum.github.io/sc-neurocore/api/comm/): Open protocol for inter-FPGA spike routing.
+- [NIR Bridge](https://anulum.github.io/sc-neurocore/api/nir_bridge/): ::: sc_neurocore.nir_bridge options: show_root_heading: true members_order: source
+- [SC-NIR Metadata](https://anulum.github.io/sc-neurocore/api/scnir/): SC-NIR is the SC-NeuroCore metadata layer for stochastic-computing semantics that plain NIR does not encode.
+- [Adapters](https://anulum.github.io/sc-neurocore/api/adapters/): Domain-specific adapter layer.
+- [Audio](https://anulum.github.io/sc-neurocore/api/audio/): Audio entrainment pipeline: adaptive session engine, entrainment verification scoring (EVS), SSGF-based geometry-to-audio mapping, and per-user profile persistence.
+- [Bio](https://anulum.github.io/sc-neurocore/api/bio/): Biological computing interfaces: DNA-based weight storage, gene regulatory network modulation, and neuromodulatory dynamics (dopamine, serotonin, norepinephrine).
+- [Chaos](https://anulum.github.io/sc-neurocore/api/chaos/): Deterministic-chaos random number generators for stochastic computing bitstream encoding.
+- [Core Modules](https://anulum.github.io/sc-neurocore/api/core/): Central infrastructure: model definition language parser, simulation orchestrator, and tensor streaming for spike data.
+- [Dashboard](https://anulum.github.io/sc-neurocore/api/dashboard/): Text-based dashboard for monitoring spiking network simulations in the terminal.
+- [Generative](https://anulum.github.io/sc-neurocore/api/generative/): Spike-driven generative models: audio synthesis from neural activity, text generation via spiking language models, and 3D mesh generation.
+- [Graphs](https://anulum.github.io/sc-neurocore/api/graphs/): Event-based graph neural network layer for spike-graph message passing.
+- [HDC](https://anulum.github.io/sc-neurocore/api/hdc/): High-dimensional binary vector algebra for symbolic reasoning in spiking networks.
+- [HDC Semantic Contract](https://anulum.github.io/sc-neurocore/api/hdc_contract/): Reference-locked semantics for the sc_neurocore.hdc package.
+- [Interfaces](https://anulum.github.io/sc-neurocore/api/interfaces/): External I/O bridges: brain-computer interface protocols, CCW audio bridge, dynamic vision sensor input, and real-world actuator output.
+- [Learning](https://anulum.github.io/sc-neurocore/api/learning/): Training paradigms beyond single-node STDP: BPTT, truncated BPTT, eligibility traces, reward-modulated learning, meta-learning, homeostatic scaling, short-term plasticity, structural plasticity…
+- [Math](https://anulum.github.io/sc-neurocore/api/math/): Mathematical foundations: category theory, topological observables, and differential geometry on coupling graphs.
+- [Models](https://anulum.github.io/sc-neurocore/api/models/): Pre-built network architectures and model registry.
+- [SCIzhikevichNeuron](https://anulum.github.io/sc-neurocore/api/models/izhikevich/): This page documents the maintained software neuron, its validation contract, the explicit integrator choices, and the latest measured RK4 parity benchmark.
+- [Optics](https://anulum.github.io/sc-neurocore/api/optics/): End-to-end photonic stack for SC-NeuroCore: truly-random bitstream generation via laser interference, compilation of SC IR onto Mach-Zehnder cascades, FDTD co-simulation (1D absorbing boundary + 2D…
+- [Physics](https://anulum.github.io/sc-neurocore/api/physics/): Physics simulation using stochastic methods: heat equation via reflected Brownian Feynman-Kac paths and Wolfram Physics Project hypergraph evolution.
+- [Pipeline](https://anulum.github.io/sc-neurocore/api/pipeline/): Data ingestion and training orchestration for SNN workflows.
+- [Quantum](https://anulum.github.io/sc-neurocore/api/quantum/): Quantum-classical hybrid spiking layers: hardware backend bridge, hybrid quantum-spiking circuits, quantum error correction, noise modelling, and parameter-shift gradient optimisation.
+- [Robotics](https://anulum.github.io/sc-neurocore/api/robotics/): Spiking neural network primitives for robotic control: central pattern generation for locomotion and multi-agent spike-based swarm synchronisation.
+- [SCPN Layers](https://anulum.github.io/sc-neurocore/api/scpn/): Stochastic Coupled Phase-oscillator Network layer adapters.
+- [SCPN NeuroCore Bridge](https://anulum.github.io/sc-neurocore/api/scpn_neurocore/): scpn_neurocore is the canonical Python namespace for SC-NeuroCore bridge surfaces consumed by SCPN repositories.
+- [Sleep](https://anulum.github.io/sc-neurocore/api/sleep/): Closed-loop sleep entrainment: circadian rhythm optimisation, protocol library, session report generation, multi-objective sleep optimisation, and EEG-based stage detection.
+- [Spatial](https://anulum.github.io/sc-neurocore/api/spatial/): 3D spatial representations for spike-domain processing.
+- [Overview](https://anulum.github.io/sc-neurocore/api/world_model/): Three components: (1) online-learnable spike predictor for codec integration, (2) stochastic state-transition model, (3) greedy action planner.
+- [Predictive Model (LGSSM)](https://anulum.github.io/sc-neurocore/api/world_model/predictive_model/): sc_neurocore.world_model.predictive_model exposes filtering, smoothing, learning, and planning-compatible forecasts for a controlled linear Gaussian state-space model (LGSSM).
+- [Industrial Applications](https://anulum.github.io/sc-neurocore/api/industrial_applications/): Industrial application profiles map SC-NeuroCore modules to domain-specific hazards, standards, and evidence categories.
+- [Safety Certification](https://anulum.github.io/sc-neurocore/api/safety_cert/): The sc_neurocore.safety_cert package organises caller-supplied safety evidence.
+- [ASIC Flow](https://anulum.github.io/sc-neurocore/api/asic_flow/): The ASIC-flow package materialises deterministic Yosys, OpenROAD, OpenSTA, KLayout, Magic, and Netgen inputs for Sky130, GF180MCU, commercial-template, and custom process configurations.
+- [Fault Injection](https://anulum.github.io/sc-neurocore/api/fault_injection/): The sc_neurocore.fault_injection package quantifies how a SC-NeuroCore deployment degrades under single-event upsets (SEUs) and related transient/persistent faults — the dominant hardware failure…
+- [UVM Generator](https://anulum.github.io/sc-neurocore/api/uvm_gen/): The UVM generator turns a supported Verilog/SystemVerilog module header into a deterministic bundle of transaction, sequence, driver, monitor, scoreboard, coverage, agent, environment, top-level…
+- [Spintronic Mapper](https://anulum.github.io/sc-neurocore/api/spintronic/): Maps SC networks onto magnetic tunnel junction (MTJ) arrays.
+- [Chiplet Generator](https://anulum.github.io/sc-neurocore/api/chiplet/): sc_neurocore.chiplet maps partitioned neuron networks onto multiple dies.
+- [Memristor Mapper](https://anulum.github.io/sc-neurocore/api/memristor/): Memristive crossbar array mapper with non-linear conductance, device aging simulation, and power/area estimation.
+- [Analog Bridge](https://anulum.github.io/sc-neurocore/api/analog_bridge/): A DAC / ADC conversion layer between SC-NeuroCore's digital stochastic-computing world and the analog substrates of physical mixed-signal neuromorphic chips.
+- [Hypervisor](https://anulum.github.io/sc-neurocore/api/hypervisor/): Multi-tenant neuromorphic hypervisor.
+- [Digital Twin Sync](https://anulum.github.io/sc-neurocore/api/twinsync/): Time-warp optimistic simulation for SC digital twins.
+- [Evolutionary Substrate](https://anulum.github.io/sc-neurocore/api/evo_substrate/): Open-ended evolution of stochastic-computing neural networks: self-replicating organisms whose genomes encode topology, neuron kinetics, and plasticity parameters, mutate and recombine under safety…
+- [Meta-Plasticity](https://anulum.github.io/sc-neurocore/api/meta_plasticity/): Self-modifying plasticity rules.
+- [ArcaneZenith Cognitive Core](https://anulum.github.io/sc-neurocore/api/arcane_zenith/): A self-improving cognitive primitive that couples the three-compartment self-referential ArcaneNeuron to four reward-modulated plasticity rules.
+- [Bioware Interface](https://anulum.github.io/sc-neurocore/api/bioware/): sc_neurocore.bioware is an experimental research interface for moving a finite multi-electrode-array (MEA) frame through spike detection, Address-Event Representation (AER), stochastic bitstream…
+- [Federated SC](https://anulum.github.io/sc-neurocore/api/federated/): A simulation of federated learning with stochastic bitstreams.
+- [BCI Studio](https://anulum.github.io/sc-neurocore/api/bci_studio/): Brain-computer interface closed-loop control.
+- [Mojo SIMD Kernels](https://anulum.github.io/sc-neurocore/api/mojo_accel/): Optional Mojo acceleration layer for stochastic-computing hot paths.
+- [Julia ODE Solvers](https://anulum.github.io/sc-neurocore/api/julia_solvers/): Continuous-time reference solvers implemented in Julia via DifferentialEquations.jl + LinearAlgebra.
+- [Native FFI Array Guards](https://anulum.github.io/sc-neurocore/api/array_guards/): The zero-copy gatekeeper between NumPy arrays and the Rust / Mojo native extensions.
+- [Lean 4 Safety Proofs](https://anulum.github.io/sc-neurocore/api/formal/): Formal verification of the six safety invariants that SC-NeuroCore's hardware monitor (safety_monitor.sv) enforces at runtime.
+- [Network Formal Verification](https://anulum.github.io/sc-neurocore/api/formal_network_verification/): sc-neurocore formal verify-network emits a deterministic dense LIF fixture, SystemVerilog assertions, a SymbiYosys job file, and a validated JSON report for network-level rate, refractory…
+- [Machine-Checked RTL Equivalence](https://anulum.github.io/sc-neurocore/api/formal_equivalence/): Two complementary machine-checked flows share one SymbiYosys spine.
+- [AER Interconnect Router](https://anulum.github.io/sc-neurocore/api/edge/): Pure-Python port of the tinysc_riscv bare-metal crate: a complete SC inference runtime that runs on a RISC-V MCU without FPU, plus the AER UDP mesh router used for multi-FPGA deployments.
+- [Protobuf Schemas](https://anulum.github.io/sc-neurocore/api/proto/): Language-agnostic wire contracts for the multi-FPGA telemetry + Hardware-in-the-Loop (HIL) debugging surface.
+- [Explainability](https://anulum.github.io/sc-neurocore/api/explainability/): Bitstream-level explainability and causal attribution for SC decisions.
+- [Neuro-Symbolic](https://anulum.github.io/sc-neurocore/api/neuro_symbolic/): Predictive coding primitives with hyperdimensional symbol binding.
+- [Stochastic Doctor](https://anulum.github.io/sc-neurocore/api/stochastic_doctor/): Bitstream-level stochastic correlation analysis and diagnostics engine.
+- [Model Zoo (V2)](https://anulum.github.io/sc-neurocore/api/model_zoo_v2/): Plugin-based neuron model zoo with auto-Verilog generation and auto-documentation.
+- [Module Reference](https://anulum.github.io/sc-neurocore/MODULE_INTEGRATION/): This page lists the larger modules of the library, where their source and tests are, and the classes to start with.
+- [FMEA](https://anulum.github.io/sc-neurocore/safety/FMEA_SNN_COMPILER/): Failure Mode and Effects Analysis for the SC-NeuroCore IR compiler targeting safety-adjacent neuromorphic deployments.
+- [Traceability](https://anulum.github.io/sc-neurocore/safety/TRACEABILITY_MATRIX/): Maps SC-NeuroCore requirements to tests and formal verification properties.
+- [Hardware](https://anulum.github.io/sc-neurocore/api/hardware/): The sc_neurocore.hardware package provides device specifications, resource estimation, constraint checks, neuron-to-core mapping and deployment packaging.
+- [Security](https://anulum.github.io/sc-neurocore/api/security/): Safety and trust infrastructure: ethical constraint enforcement, immune-system anomaly detection, model watermarking, and hash commitments to spike bitstreams.
+- [Verification](https://anulum.github.io/sc-neurocore/api/verification/): Formal and functional verification utilities for SNN designs.
+- [Visualisation](https://anulum.github.io/sc-neurocore/api/viz/): 12 publication-quality spike train plots: raster, voltage, ISI, cross-correlogram, PSD, firing rate, phase portrait, population activity, instantaneous rate, spike comparison, network graph, weight…
+- [See research/README.md](https://anulum.github.io/sc-neurocore/api/research-speculative/): The research/ directory contains theoretical explorations and speculative modules that are **not part of the installable sc_neurocore package**.
+- [Rust Engine API](https://anulum.github.io/sc-neurocore/api/rust-engine/): The high-performance Rust engine provides SIMD-accelerated stochastic computing with SIMD-accelerated bitstream operations, IR compilation, and HDC support.
+- [API Cheatsheet](https://anulum.github.io/sc-neurocore/guides/cheatsheet/): One-liner reference for the most common SC-NeuroCore operations.
+- [Glossary](https://anulum.github.io/sc-neurocore/guides/glossary/): Domain-specific terms used throughout SC-NeuroCore documentation.
+- [FAQ](https://anulum.github.io/sc-neurocore/guides/faq/): SC-NeuroCore lazy-loads neuron model modules on first access.
+- [Technical Manual](https://anulum.github.io/sc-neurocore/guides/TECHNICAL_MANUAL/): This manual is the canonical, long-form reference for the sc-neurocore codebase.
+- [Optional Dependency Matrix](https://anulum.github.io/sc-neurocore/guides/optional_dependency_matrix/): The base package must stay usable without heavyweight accelerator, vendor, or interop stacks.
+- [Performance Gates](https://anulum.github.io/sc-neurocore/guides/performance_gates/): SC-NeuroCore keeps timing sanity checks out of the default pytest path.
+- [Hardware Manual](https://anulum.github.io/sc-neurocore/hardware/SC_NEUROCORE_HARDWARE_MANUAL/): The SC-NeuroCore is a custom hardware accelerator for the Sentient-Consciousness Projection Network (SCPN) framework.
+- [AER Priority Queue](https://anulum.github.io/sc-neurocore/hardware/aer_priority_queue/): sc_aer_priority_queue.v is the NEU-C.4 hardware-control queue for event-driven SC-NeuroCore designs.
+- [ADC-to-Spike Quantiser](https://anulum.github.io/sc-neurocore/hardware/adc_to_spike_quantiser/): The ADC-to-spike quantiser is the NEU-C.5 sensor-ingress block for converting sampled analogue probe data into AER events.
+- [CORDIV State Machine](https://anulum.github.io/sc-neurocore/hardware/sc_cordiv/): This page documents the CORDIV contract implemented for sc_neurocore.utils.bitstreams.sc_divide and aligned hardware hdl/sc_cordiv.v.
+- [DCLS RTL Contract](https://anulum.github.io/sc-neurocore/compiler/dcls_rtl/): SC-NeuroCore now has a synthesizable scalar DCLS path for delay-coded learnable-spike kernels.
+- [Zynq UltraScale+ Target](https://anulum.github.io/sc-neurocore/hardware/ultrascale_plus/): SC-NeuroCore now has an explicit Zynq UltraScale+ MPSoC target contract for the SystemVerilog emitter and Vivado project generator.
+- [Vivado CI Gates](https://anulum.github.io/sc-neurocore/hardware/vivado_ci_gates/): The default local and GitHub-hosted test lanes do not require Vivado.
+- [Timing-Aware Formal Properties](https://anulum.github.io/sc-neurocore/formal/timing_aware_properties/): SC-NeuroCore now carries a timing-aware formal framework for FPGA control loops.
+- [Lean Proofs of the Arithmetic Kernels](https://anulum.github.io/sc-neurocore/formal/lean_proofs/): formal/lean/ is a Lake project pinned to Lean 4.36.0 (formal/lean/lean-toolchain).
+- [Miri and Kani on the Core Engine](https://anulum.github.io/sc-neurocore/formal/rust_verification/): crates/core_engine is the C-FFI surface that Python (sc_neurocore._native.core_engine_bridge) and Go call for stochastic-computing arithmetic.
+
+## Explanation
+
+- [User Manual](https://anulum.github.io/sc-neurocore/guides/USER_MANUAL/): This manual leads through the library once, from a single number as a bitstream to generated hardware text.
+- [Layer-by-Layer Guide](https://anulum.github.io/sc-neurocore/guides/LAYER_BY_LAYER_GUIDE/): The sc_neurocore.neurons module provides several neuron models tailored for different layers of the SCPN.
+- [SC for Neuroscientists](https://anulum.github.io/sc-neurocore/guides/SC_FOR_NEUROSCIENTISTS/): A guide for computational neuroscientists familiar with Brian2, NEST, or NEURON who want to understand how SC-NeuroCore's approach differs and where it offers advantages.
+- [SC for Hardware Engineers](https://anulum.github.io/sc-neurocore/guides/SC_FOR_HARDWARE_ENGINEERS/): A guide for FPGA/ASIC designers who want to understand SC-NeuroCore's hardware architecture, synthesis flow, and design trade-offs.
+- [SC for ML Engineers](https://anulum.github.io/sc-neurocore/guides/SC_FOR_ML_ENGINEERS/): A guide for deep learning practitioners familiar with PyTorch/JAX who want to understand how SC-NeuroCore relates to conventional neural networks and where stochastic computing offers unique…
+- [Spike Codec Library](https://anulum.github.io/sc-neurocore/guides/bci_codec/): Two compression layers: raw waveform (10-bit ADC) and spike raster (binary).
+- [Encoding Guide](https://anulum.github.io/sc-neurocore/guides/encoding_guide/): SC-NeuroCore provides 7 spike encoding schemes.
+- [Stochastic Backpropagation](https://anulum.github.io/sc-neurocore/guides/stochastic_backprop/): SC-NeuroCore includes an experimental reference path for training through stochastic-computing design variables, not only through a floating-point model that is converted to bitstreams afterwards.
+- [Side-Channel Encoding](https://anulum.github.io/sc-neurocore/guides/side_channel_encoding/): SC-NeuroCore includes analytic tooling for stochastic-computing bitstreams whose switching activity should be inspected before deployment.
+- [Overview](https://anulum.github.io/sc-neurocore/architecture/architecture/): This page explains how SC-NeuroCore is built today and what the wider programme is meant to become.
+- [Package Architecture](https://anulum.github.io/sc-neurocore/architecture/package_architecture/): This text was part of the repository README until the README became a short landing page.
+- [Evidence](https://anulum.github.io/sc-neurocore/architecture/evidence/): SC-NeuroCore produces several kinds of evidence: records of what ran, comparisons between implementations, formal results, reports of design tools and benchmark artefacts.
+- [System Map](https://anulum.github.io/sc-neurocore/architecture/SYSTEM_MAP/): A three-tier stochastic-computing (SC) spiking-neural-network framework that takes a network defined in Python down to bit-true RTL on FPGA/ASIC silicon:
+- [Package Boundary Decision](https://anulum.github.io/sc-neurocore/architecture/package_boundary_decision/): This decision records the install and source-boundary state used by the current v4 pruning work.
+- [Component Inventory](https://anulum.github.io/sc-neurocore/architecture/COMPONENT_INVENTORY/): This document lists all components in the sc-neurocore framework, organised by domain.
+- [JOSS Paper (Preprint)](https://anulum.github.io/sc-neurocore/research/paper/): Miroslav Šotek · ORCID 0009-0009-3560-0851 · Anulum Research, Independent Researcher
+- [Neuromorphic Primer](https://anulum.github.io/sc-neurocore/research/NEUROMORPHIC_COMPUTING_PRIMER/): Traditional Artificial Intelligence (like Transformers or CNNs) operates on continuous numbers and high-precision floating-point arithmetic.
+- [V3.7 Adaptive Runtime Engine](https://anulum.github.io/sc-neurocore/research/SC_NEUROCORE_V3.7_ADAPTIVE_RUNTIME_ENGINE_STUDY/): © Concepts 1996–2026 Miroslav Šotek.
+
+## Evidence
+
+- [Reference Trace Harness](https://anulum.github.io/sc-neurocore/validation/reference_traces/): The reference-trace harness validates schema-driven neuron models against committed scalar feature contracts.
+- [Runtime State Conformance](https://anulum.github.io/sc-neurocore/validation/runtime_state_conformance/): A native lane returns arrays.
+- [COBA-LIF Fidelity](https://anulum.github.io/sc-neurocore/validation/coba_lif_cosim_fidelity/): This page records the source, executable parity, Python-to-Verilog co-simulation, reference-trace, benchmark, and formal evidence used to promote COBALIFNeuron to the polyglot-complete catalogue.
+- [EscapeRate Stochastic Fidelity](https://anulum.github.io/sc-neurocore/validation/escape_rate_stochastic_fidelity/): This page records the source, executable parity, seeded statistical reference, Python-to-Verilog co-simulation, benchmark, descriptor, and formal evidence used to promote EscapeRateNeuron to the…
+- [Poisson Stochastic Fidelity](https://anulum.github.io/sc-neurocore/validation/poisson_stochastic_fidelity/): This page records the source, executable parity, independent statistical reference, Python-to-Verilog co-simulation, benchmark, descriptor, and formal evidence used to promote PoissonNeuron to the…
+- [Transcendental Table Error (lut-v1)](https://anulum.github.io/sc-neurocore/validation/lut_accuracy_v1/): Generated by tools/lut_accuracy_report.py from sc_neurocore.compiler.lut_accuracy; tests/test_lut_accuracy_report.py fails when this file differs from what the code measures.
+- [Function Unit Error (v2)](https://anulum.github.io/sc-neurocore/validation/function_units_v2_accuracy/): Generated by tools/lut_accuracy_report.py from sc_neurocore.compiler.lut_accuracy (lowering="v2"); tests/test_lut_accuracy_report.py fails when this file differs from what the code measures.
+- [Circular CORDIC Accuracy](https://anulum.github.io/sc-neurocore/validation/cordic_accuracy/): The clocked circular unit operates on signed fixed-point codes.
+- [IQIF Source Fidelity](https://anulum.github.io/sc-neurocore/validation/iqif_source_fidelity/): This page records the source binding, independent recurrence, five-language parity, schema execution, Python-to-Verilog co-simulation, bounded formal job, and controlled benchmark used to promote…
+- [McCulloch-Pitts Source Fidelity](https://anulum.github.io/sc-neurocore/validation/mcculloch_pitts_source_fidelity/): This page records the primary-source rule, independent truth corpus, five-language parity, stateless schema execution, Python-to-Verilog co-simulation, bounded formal job, and source-bound benchmark…
+- [Sigmoid Rate Source Fidelity](https://anulum.github.io/sc-neurocore/validation/sigmoid_rate_source_fidelity/): This page records the scientific scope, finite-step equation, five-runtime parity, failure atomicity, and controlled benchmark used to promote SigmoidRateNeuron to the polyglot-complete catalogue.
+- [Threshold-linear Rate Source Fidelity](https://anulum.github.io/sc-neurocore/validation/threshold_linear_rate_source_fidelity/): This page records the scientific scope, algebraic equation, five-runtime parity, failure atomicity, and controlled benchmark used to promote ThresholdLinearRateNeuron to the polyglot-complete…
+- [Wilson-Cowan Source Fidelity](https://anulum.github.io/sc-neurocore/validation/wilson_cowan_source_fidelity/): This page records the scientific boundary, equations, five-runtime parity, failure atomicity, and controlled benchmark used to promote WilsonCowanUnit to the polyglot-complete catalogue.
+- [Jansen–Rit Source Fidelity](https://anulum.github.io/sc-neurocore/validation/jansen_rit_source_fidelity/): This page records the publication boundary, independent equation trace, five-runtime parity, failure atomicity, fixed-point envelope, and controlled benchmark used to promote JansenRitUnit.
+- [MPR Source Fidelity](https://anulum.github.io/sc-neurocore/validation/ermentrout_kopell_pop_source_fidelity/): This page records the publication boundary, independent equation trace, five-runtime parity, failure atomicity, fixed-point envelope, and controlled benchmark used to promote the legacy-named…
+- [Wong-Wang Source Fidelity](https://anulum.github.io/sc-neurocore/validation/wong_wang_source_fidelity/): This page records the source boundary, independent equation trace, five-runtime parity, failure atomicity, fixed-point envelope, and controlled benchmark used to promote WongWangUnit.
+- [Resonate-and-Fire Source Fidelity](https://anulum.github.io/sc-neurocore/validation/resonate_and_fire_source_fidelity/): This page records the publication boundary, independent trace, five-runtime parity, failure atomicity, generated-RTL envelope, bounded formal property, and controlled benchmark for…
+- [Adaptive-Threshold IF Source Fidelity](https://anulum.github.io/sc-neurocore/validation/adaptive_threshold_if_source_fidelity/): This page records exactly which parts of the primary literature the maintained AdaptiveThresholdIFNeuron implements, which parts it does not, and the executed evidence behind every claim.
+- [Alpha-Synapse LIF Source Fidelity](https://anulum.github.io/sc-neurocore/validation/alpha_source_fidelity/): This page records exactly which parts of the primary literature the maintained AlphaNeuron implements, which parts it does not, and the executed evidence behind every claim.
+- [Conductance Oscillator Co-Simulation Fidelity](https://anulum.github.io/sc-neurocore/validation/conductance_oscillator_cosim_fidelity/): This page records the measured Python-versus-Verilog co-simulation fidelity of the conductance-based edge-crossing oscillators enrolled in the all-models co-simulation harness, together with the…
+- [LIF f-I Curve](https://anulum.github.io/sc-neurocore/validation/lif_fi_curve/): Validates StochasticLIFNeuron (with noise disabled) against the analytical firing rate for a deterministic leaky integrate-and-fire neuron.
+- [Izhikevich 20 Patterns](https://anulum.github.io/sc-neurocore/validation/izhikevich_patterns/): Validates SCIzhikevichNeuron against the 20 electronic neuron types from Izhikevich (2003) Table 1 and Izhikevich (2004) extended patterns.
+- [Hodgkin-Huxley 1952](https://anulum.github.io/sc-neurocore/validation/hodgkin_huxley/): The direct source is Hodgkin and Huxley (1952), “A quantitative description of membrane current and its application to conduction and excitation in nerve,” DOI 10.1113/jphysiol.1952.sp004764.
+- [Brian2 Parity](https://anulum.github.io/sc-neurocore/validation/cross_framework_brian2/): Validates SC-NeuroCore LIF neuron dynamics against Brian2 (the de facto standard for computational neuroscience simulations).
+- [NeuroBench SHD](https://anulum.github.io/sc-neurocore/validation/neurobench_shd/): First measured accuracy on the Spiking Heidelberg Digits (SHD) task using SC-NeuroCore's SpikingNet with surrogate gradient training.
+- [Cross-Framework Comparison](https://anulum.github.io/sc-neurocore/benchmarks/cross_framework/): This page is an evidence index for framework comparisons across Python, Rust, and external SNN frameworks.
+- [Comparison](https://anulum.github.io/sc-neurocore/benchmarks/comparison/): Measured performance of SC-NeuroCore, each figure with the committed record it comes from, the host and the date.
+- [Training Benchmarks](https://anulum.github.io/sc-neurocore/benchmarks/training/): Measured accuracy and performance results for SC-NeuroCore's PyTorch surrogate gradient training stack.
+- [Summary](https://anulum.github.io/sc-neurocore/benchmarks/BENCHMARKS/): Performance measurements for SC-NeuroCore.
+- [Rust Engine and Benchmark Evidence](https://anulum.github.io/sc-neurocore/benchmarks/rust_engine_evidence/): This text was part of the repository README until the README became a short landing page.
+- [Detailed Report](https://anulum.github.io/sc-neurocore/benchmarks/BENCHMARK_REPORT/): Measured via examples/03_benchmark_report.py on this machine.
+- [External Formal Evidence](https://anulum.github.io/sc-neurocore/formal/external_results/): The formal workflow distinguishes native hosted proofs from independently attested external results.
+- [Implementation Summary](https://anulum.github.io/sc-neurocore/hardware/HARDWARE_IMPLEMENTATION_SUMMARY/): The Verilog hardware description for the sc-neurocore has been refined from scaffolds to a complete, synthesizable Register Transfer Level (RTL) design.
+- [Synthesis Results](https://anulum.github.io/sc-neurocore/hardware/SYNTHESIS_RESULTS/): Gate-level synthesis of SC-NeuroCore Verilog RTL modules.
+- [Capability Report](https://anulum.github.io/sc-neurocore/reports/SC_NEUROCORE_CAPABILITY_REPORT_v3.13/): Stochastic Computing Framework for Neuromorphic Hardware Design
+- [State Report](https://anulum.github.io/sc-neurocore/reports/SC_NEUROCORE_COMPREHENSIVE_STATE_REPORT_2026-02-01/): SC-NeuroCore is a stochastic computing framework that represents numerical values as probabilistic bitstreams for energy efficiency, fault tolerance, and computational scale.
+- [Remediation Plan](https://anulum.github.io/sc-neurocore/reports/SC_NEUROCORE_DISCREPANCY_REMEDIATION_PLAN_2026-02-11/): All agents merge only against 03_CODE/sc-neurocore and avoid 03_CODE/SCPN-Fusion-Core.
+- [Driver Manual](https://anulum.github.io/sc-neurocore/reports/SC_NEUROCORE_DRIVER_MANUAL/): The SC_NeuroCore_Driver is the primary software interface for controlling and monitoring the SC-NeuroCore FPGA hardware.
+
+## Studio (Experimental)
+
+- [Visual Studio](https://anulum.github.io/sc-neurocore/guides/studio/): The Studio is a web-based research workbench for designing, simulating, and analysing spiking neurons interactively.
+- [Start Here](https://anulum.github.io/sc-neurocore/studio/manual/): SNN Studio is the Visual SNN Design Studio in SC-NeuroCore.
+- [Install and Launch](https://anulum.github.io/sc-neurocore/studio/manual/installation/): The packaged browser interface does not need Node.js to run.
+- [First Experiment](https://anulum.github.io/sc-neurocore/studio/manual/first-experiment/): Goal: run one catalogue neuron, compare one deliberate input change, then save and export enough information to return to it.
+- [Experiments and Analysis](https://anulum.github.io/sc-neurocore/studio/manual/experiments/): Models runs a catalogue class with its declared constructor inputs and observable state.
+- [Networks and Training](https://anulum.github.io/sc-neurocore/studio/manual/networks-and-training/): The Network canvas is a graph of populations and projections.
+- [Projects, Recovery and Evidence](https://anulum.github.io/sc-neurocore/studio/manual/projects-and-evidence/): A project save is not a full backup of datasets, training tensors and every historical job artefact.
+- [Hardware and Target Catalogue](https://anulum.github.io/sc-neurocore/studio/manual/hardware/): Keep model, parameters, initial state, method, timestep, Q-format, generated source digest, tool versions and target together.
+- [Troubleshooting](https://anulum.github.io/sc-neurocore/studio/manual/troubleshooting/): Start by preserving the current project or export if the page still works.
+- [Glossary](https://anulum.github.io/sc-neurocore/studio/manual/glossary/): Return to the manual contents or first experiment.
+- [Overview](https://anulum.github.io/sc-neurocore/studio/): The Visual SNN Design Studio is a web interface for selected stages of the spiking neural network workflow: model design, network building, surrogate gradient training, SystemVerilog compilation…
+- [Compiler Inspector](https://anulum.github.io/sc-neurocore/studio/compiler-inspector/): The Compiler Inspector lowers the equations in the ODE playground through the native equation compiler.
+- [Hardware Numeric Contract](https://anulum.github.io/sc-neurocore/studio/numeric-contract/): The equation compiler turns a catalogue model into fixed-point RTL.
+- [Model Readiness Labels](https://anulum.github.io/sc-neurocore/studio/model-readiness/): A model's panel shows two kinds of tier, and they answer different questions.
+- [Synthesis Dashboard](https://anulum.github.io/sc-neurocore/studio/synthesis-dashboard/): The Synthesis Dashboard provides one-click FPGA synthesis from the Visual SNN Studio.
+- [Training Monitor](https://anulum.github.io/sc-neurocore/studio/training-monitor/): The Training Monitor provides live SNN training from the Studio web IDE.
+- [Performance Measurement](https://anulum.github.io/sc-neurocore/studio/performance-measurement/): The Studio puts a named mark on the browser's performance timeline each time it draws a measured result.
+- [Event Dataset Training](https://anulum.github.io/sc-neurocore/studio/event-training/): The training API accepts local N-MNIST, SHD and DVS-CIFAR10 recordings with an explicit manifest, group split and event encoder.
+- [Network Canvas](https://anulum.github.io/sc-neurocore/studio/network-canvas/): The Network Canvas is a visual editor for small spiking networks: add populations, connect them with projections, set their models, parameters, inputs, weights and delays, then run the graph.
+- [Integration & Projects](https://anulum.github.io/sc-neurocore/studio/integration/): Studio saves and restores persistent project workspaces.
+- [WebSocket Progress](https://anulum.github.io/sc-neurocore/studio/websocket-progress/): Long-running Studio operations (characterisation, heatmap, model scan) stream progress updates via WebSocket.
+- [ODE Equation Editor](https://anulum.github.io/sc-neurocore/studio/ode-editor/): The equation editor uses Monaco (the VS Code engine) with a custom language definition for neuron ODE equations.
+- [Candidate Models](https://anulum.github.io/sc-neurocore/studio/candidate-models/): A candidate is a proposed neuron model: one model written in the Universal DSL (sc_neurocore.neurons.universal_dsl) together with everything a reviewer needs to judge it.
+- [Parameter Fitting](https://anulum.github.io/sc-neurocore/studio/parameter-fitting/): sc_neurocore.fitting fits the parameters of a Universal DSL model — a catalogue model's canonical schema, or a candidate's model — to recorded responses, and states how far the fit can be trusted.
+- [SVG Vector Export](https://anulum.github.io/sc-neurocore/studio/svg-export/): Export simulation traces as publication-quality SVG vector graphics.
+- [Replay & Code Export](https://anulum.github.io/sc-neurocore/studio/replay-and-export/): The Studio exports an experiment in two forms.
+- [Evidence Verification](https://anulum.github.io/sc-neurocore/studio/evidence-verification/): An exported pack used to carry a digest of each file it contained.
+- [Job Ledger & Recovery](https://anulum.github.io/sc-neurocore/studio/job-ledger/): Studio jobs are recorded in job_ledger.sqlite3, inside the job root, beside the per-job sandbox directories it describes.
+- [Workspaces & Recovery](https://anulum.github.io/sc-neurocore/studio/workspaces/): A Studio workspace is an append-only list of revisions.
+- [Reviewing & Sharing](https://anulum.github.io/sc-neurocore/studio/collaboration/): This page is the working procedure for two researchers who review each other's Studio experiments: what the author hands over, how the reviewer checks it, where the review is written down, and what…
+- [Onboarding Tour](https://anulum.github.io/sc-neurocore/studio/onboarding/): On first visit, the Studio displays a guided tour introducing key features.
+- [Measured Behaviour Facet](https://anulum.github.io/sc-neurocore/studio/behaviour-facet/): Every model in the catalogue carries a measured behaviour facet: a small set of behavior_tags describing how it actually fired when probed across a sweep of constant-current drives.
+- [Catalogue Health](https://anulum.github.io/sc-neurocore/studio/catalogue-health/): The Studio catalogue lists every registered model, including a model whose metadata cannot be read.
+- [Model Discovery Provider](https://anulum.github.io/sc-neurocore/studio/model-provider/): Use the public read-only registry to discover model class identifiers and their implementation module basenames without loading every model:
+- [HDL Identifier Contract](https://anulum.github.io/sc-neurocore/studio/hdl-identifiers/): Studio validates names used in generated HDL through the public library API:
+- [Admin Identity & Audit](https://anulum.github.io/sc-neurocore/studio/admin-identity/): The Studio admin, audit, and identity-management endpoints are disabled until an identity store is configured.
+- [OpenAPI Contract](https://anulum.github.io/sc-neurocore/api/studio_openapi/): The Studio backend exposes its HTTP contract through FastAPI at /openapi.json.
+
+## Project
+
+- [Product Overview](https://anulum.github.io/sc-neurocore/product_overview/): SC-NeuroCore is a stochastic-computing and neuromorphic hardware co-design toolkit.
+- [Group and Project Map](https://anulum.github.io/sc-neurocore/ecosystem/): This programme connects models of spiking neurons, circuit design and hardware testing so teams can carry a design from an experiment to a result they can check and reproduce.
+- [Applications and Market](https://anulum.github.io/sc-neurocore/applications_and_market/): SC-NeuroCore addresses teams that need neuromorphic and stochastic-computing evidence, not just simulation demos.
+- [Competitive Landscape](https://anulum.github.io/sc-neurocore/COMPETITIVE_LANDSCAPE/): An honest comparison of SC-NeuroCore with peer frameworks.
+- [Pricing](https://anulum.github.io/sc-neurocore/pricing/): The public SC-NeuroCore package is available under AGPL-3.0-or-later.
+- [Audit Cadence](https://anulum.github.io/sc-neurocore/development/audit_cadence/): The Audit Cadence workflow runs on the first day of each month and can also be started manually from GitHub Actions.
+- [Maintenance Tools](https://anulum.github.io/sc-neurocore/development/maintenance_tools/): This page records repository maintenance tools that produce audit evidence but do not change runtime behaviour.
+- [CI/CD Workflows](https://anulum.github.io/sc-neurocore/development/ci_workflows/): This text was part of the repository README until the README became a short landing page.
+- [Coverage Debt](https://anulum.github.io/sc-neurocore/development/coverage_debt/): This page registers the Python source of src/sc_neurocore that no real test reaches, with the reason.
+- [Native Go MAT Statement Gate](https://anulum.github.io/sc-neurocore/development/native_go_coverage/): tools/go_mat_coverage.py checks the complete maintained Go MAT family using Go's real atomic counters.
+- [Security Hardening](https://anulum.github.io/sc-neurocore/development/security_hardening/): This page tracks current security hardening evidence and the remaining roadmap work.
+- [Threat Model](https://anulum.github.io/sc-neurocore/development/threat_model/): This page names what SC-NeuroCore protects, who could attack it, where the trust boundaries lie, and what stands at each boundary today.
+- [Declared Dependency Review](https://anulum.github.io/sc-neurocore/development/dependency_review/): deptry checks four things:
+- [Licensing](https://anulum.github.io/sc-neurocore/development/licensing/): SC-NeuroCore is licensed under AGPL-3.0-or-later.
+- [Security Scanner CI Packet](https://anulum.github.io/sc-neurocore/development/security_scanner_ci/): The security-scanner CI packet combines deterministic planning with executable scanner lanes.
+- [Dependency Audits](https://anulum.github.io/sc-neurocore/development/dependency_audits/): Dependency Lock Audit runs on every push and on every pull request to main.
+- [V3 Migration](https://anulum.github.io/sc-neurocore/development/v3_migration/): Rust-engine scaffolding is in place:
+- [Release Notes v4.3.0](https://anulum.github.io/sc-neurocore/development/RELEASE_NOTES_v4.3.0/): These notes are the GitHub Release text for v4.3.0.
+- [Release Notes v4.2.0](https://anulum.github.io/sc-neurocore/development/RELEASE_NOTES_v4.2.0/): These notes are the GitHub Release text for v4.2.0.
+- [Release Notes v4.1.0](https://anulum.github.io/sc-neurocore/development/RELEASE_NOTES_v4.1.0/): These notes are the GitHub Release text for v4.1.0.
+- [Release Notes v4.0.0](https://anulum.github.io/sc-neurocore/development/RELEASE_NOTES_v4.0.0/): These notes are the GitHub Release text for v4.0.0.
+- [Release Rollback](https://anulum.github.io/sc-neurocore/development/release_rollback/): A v* tag publishes to five channels at once: PyPI (sc-neurocore and sc-neurocore-engine), crates.io (sc_neurocore_engine), GHCR (ghcr.io/anulum/sc-neurocore) and the GitHub Release.
+- [Desktop Runtime Assembly](https://anulum.github.io/sc-neurocore/development/studio_desktop_assembly/): The wheel assembly command replaces the complete distribution set in an existing standalone Python build directory.
+- [Release Notes v2.0.0](https://anulum.github.io/sc-neurocore/development/RELEASE_NOTES_v2.0.0/): This release marks the transition of sc-neurocore from an experimental library to a Universal Stochastic Computing Platform.
+- [Changelog](https://anulum.github.io/sc-neurocore/CHANGELOG/): All notable changes to the sc-neurocore project will be documented in this file.

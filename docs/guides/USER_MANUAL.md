@@ -10,10 +10,11 @@ SC-NeuroCore — User manual
 
 # SC-NeuroCore User Manual
 
+This manual leads through the library once, from a single number as a bitstream to generated hardware text.
+
 **Reviewed for version 4.3.0.** Authors: Miroslav Šotek, Michal Reiprich.
 
-This manual leads through the library once, from a single number as a bitstream to generated hardware
-text. `tests/test_docs_printed_examples.py` runs every Python example on this page and compares what it
+`tests/test_docs_printed_examples.py` runs every Python example on this page and compares what it
 prints with the output shown under it. `tests/test_docs_user_manual.py` fails when the version above is not
 the version of the package, so every release asks for a review of this page.
 

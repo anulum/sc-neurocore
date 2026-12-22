@@ -147,6 +147,9 @@ jobs:
           "$RUNNER_TEMP/towncrier/bin/python" -m pip install --require-hashes -r requirements/towncrier.txt
           "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
 
+      - name: llms.txt drift
+        run: python tools/generate_llms_txt.py --check
+
       - name: API reference drift
         run: python scripts/generate_docs.py --check
 

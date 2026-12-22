@@ -479,6 +479,20 @@ fails when a name does not exist, and it counts the examples that Python cannot 
 The second one runs the examples of the pages in its list `PAGES`, each in an empty folder, and compares the output with
 the `text` block under the example. Add a page to the list when all of its examples run.
 
+### Page index for language models
+
+`docs/llms.txt` follows the [llms.txt proposal](https://llmstxt.org/): one line for every page of the site's navigation,
+with its address and its first sentence. The site serves it at `/llms.txt`. It is generated from `mkdocs.yml` and the
+pages:
+
+```bash
+python tools/generate_llms_txt.py --update
+python tools/generate_llms_txt.py --check
+```
+
+Run `--update` after a change to the navigation, to a page's title or to its first sentence. The commit hook and the
+lint job run `--check`, which fails when the committed file is out of date or a page has no usable first sentence.
+
 ### Split import gate
 
 The planned SC-NC extractions (see the [ecosystem page](../ecosystem.md)) can
