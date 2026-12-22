@@ -7,6 +7,9 @@
 // SC-NeuroCore — Workbench navigation with the live Studio service
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
+import { createHash } from "node:crypto";
+
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -196,6 +199,120 @@ it("stays on screen while an equation cannot be identified and runs again once i
     lanes.defaultValue = originalLanes;
     if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
     else Reflect.deleteProperty(navigator, "clipboard");
+    settings.requestHeaders = originalHeaders;
+    localStorage.removeItem("sc-studio-onboarding-dismissed");
+    host.remove();
+    useStudioStore.setState(initial, true);
+    vi.unstubAllGlobals();
+    await server.stop();
+  }
+}, 110_000);
+
+it("dismisses the notice of a link, opens the synthesis of a compiled design and hands out the evidence of its project", async () => {
+  const { loader } = await import("@monaco-editor/react");
+  const monaco = await import("monaco-editor");
+  const lanes = monaco.editor.EditorOptions.overviewRulerLanes;
+  const originalLanes = lanes.defaultValue;
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  const server = await startCandidateTestServer();
+  const dom = window as unknown as Window;
+  const previousURL = dom.location.href;
+  const get = useStudioStore.getState;
+  const initial = get();
+  const { fetch: settings, navigation } = dom.happyDOM.settings;
+  const originalHeaders = settings.requestHeaders, follows = { ...navigation };
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  /** The files the page saved, each read while its address was live. */
+  const saved: { name: string; bytes: Promise<ArrayBuffer> }[] = [];
+  const watch = (event: Event) => {
+    const anchor = event.target;
+    if (!(anchor instanceof HTMLAnchorElement) || anchor.download === "") return;
+    const payload = resolveObjectURL(anchor.href);
+    if (payload === undefined) throw new Error("The saved file has no content.");
+    saved.push({ name: anchor.download, bytes: payload.arrayBuffer() });
+  };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  try {
+    // Load the installed editor without the raster overview in happy-dom.
+    lanes.defaultValue = 0;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    loader.config({ monaco });
+    // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+    navigation.disableMainFrameNavigation = true;
+    navigation.disableFallbackToSetURL = true;
+    document.addEventListener("click", watch, true);
+    dom.happyDOM.setURL(`${server.origin}/#model=NoSuchNeuron`);
+    settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+      headers: { "sec-fetch-site": "same-origin" } }];
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+    act(() => { root.render(<App />); });
+    const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+    const part = (selector: string): Element => {
+      const found = host.querySelector(selector);
+      if (found === null) throw new Error(`The page has no ${selector}.`);
+      return found;
+    };
+    const click = (label: string, scope: Element = host) => {
+      const button = Array.from(scope.querySelectorAll("button")).find(item =>
+        item.textContent.trim() === label || item.getAttribute("aria-label") === label);
+      if (!button || button.disabled) throw new Error("Unavailable action " + label);
+      act(() => { button.click(); });
+    };
+    await settle();
+    expect(part('[data-testid="link-notice"]').textContent).toContain('This link opens "NoSuchNeuron", which this catalogue does not hold.');
+    click("Dismiss", part('[data-testid="link-notice"]'));
+    expect(host.querySelector('[data-testid="link-notice"]')).toBeNull();
+
+    act(() => { get().setSourceMode("ode"); });
+    await settle();
+    expect(part('[data-card="compile"] button').textContent).not.toBe("Open synthesis");
+    await act(async () => { await get().runCompile(); });
+    expect(get().compileTraceability).not.toBeNull();
+    click("Open synthesis", part('[data-card="compile"]'));
+    expect(get().activeTab).toBe("synth");
+    await settle();
+
+    const name = "handed-out-design";
+    click("Save project");
+    const field = part("dialog[open] input");
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, name);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    click("Save", part("dialog[open]"));
+    await settle();
+    expect(get().projectSaveResult).toMatchObject({ name, revision: 1 });
+    click(`Export ${name} project evidence bundle`);
+    await settle();
+    expect(get().projectEvidenceBundleError).toBeNull();
+    const bundle = get().projectEvidenceBundle;
+    expect(bundle).not.toBeNull();
+    expect(host.textContent).toContain(bundle?.bundle_id);
+    /** Save one artefact of the bundle by its button; its bytes must be the ones the bundle lists. */
+    const download = async (path: string): Promise<unknown> => {
+      saved.length = 0;
+      click(`Download project evidence artefact ${path}`);
+      // The page checks the bytes before it saves them, which the DOM does not count as work of its own.
+      await act(async () => { await expect.poll(() => saved.length, { timeout: 30_000 }).toBe(1); });
+      const bytes = new Uint8Array(await (saved[0]?.bytes ?? Promise.resolve(new ArrayBuffer(0))));
+      expect(createHash("sha256").update(bytes).digest("hex"))
+        .toBe(bundle?.artifacts.find(artifact => artifact.relative_path === path)?.sha256);
+      return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    };
+    expect(await download("evidence/project.json")).toMatchObject({ name, revision: 1, state: { equations: get().equations } });
+    expect(await download("evidence/command-replay.json")).toMatchObject({
+      method: "POST", note: `project ${name}`, request_sha256: get().projectSaveResult?.project_sha256, route: "/api/project/save",
+    });
+  } finally {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    document.removeEventListener("click", watch, true);
+    Object.assign(navigation, follows);
+    lanes.defaultValue = originalLanes;
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else Reflect.deleteProperty(navigator, "clipboard");
+    dom.happyDOM.setURL(previousURL);
     settings.requestHeaders = originalHeaders;
     localStorage.removeItem("sc-studio-onboarding-dismissed");
     host.remove();
