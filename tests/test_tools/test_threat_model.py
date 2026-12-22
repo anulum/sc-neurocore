@@ -56,7 +56,7 @@ def test_every_cited_control_is_a_tracked_file() -> None:
 
 
 def test_every_stride_class_and_boundary_is_covered() -> None:
-    """The page names the six STRIDE classes and has a control table for each of its five boundaries."""
+    """The page names the six STRIDE classes and has a control table for each of its six boundaries."""
     text = PAGE.read_text(encoding="utf-8").replace("**", "")
     for word in (
         "Spoofing",
@@ -68,8 +68,8 @@ def test_every_stride_class_and_boundary_is_covered() -> None:
     ):
         assert word in text, word
     boundaries = re.findall(r"^### \d\. ", text, flags=re.M)
-    assert len(boundaries) == 5
-    assert text.count("| Threat | Control |") == 5
+    assert len(boundaries) == 6
+    assert text.count("| Threat | Control |") == 6
     assert text.count("Residual risk:") >= 4
 
 

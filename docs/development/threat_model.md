@@ -28,6 +28,7 @@ release and whenever a boundary changes.
 | Model files and checkpoints a user loads | A crafted file must not run code. |
 | Generated HDL and compiled artefacts | A tampered netlist reaches hardware. |
 | The published packages and their provenance | Every downstream user installs them. |
+| The training data of each participant in a federated round | It never leaves the participant, but the update it sends can reveal something about it. |
 
 ## Who could attack
 
@@ -36,6 +37,8 @@ release and whenever a boundary changes.
 - **Another local user or process** on a shared machine, reaching a Studio port or a file.
 - **A network peer,** when an operator exposes a Studio or service port beyond loopback.
 - **The supply chain:** a compromised dependency, GitHub Action or build step.
+- **A participant or the server of a federated round:** a client that sends another update than it
+  committed to, or a server that reads the updates it receives.
 
 The project does not defend against an attacker who already runs code as the user.
 
@@ -93,6 +96,22 @@ a safety argument yet; documenting them and checking them under Miri is planned.
 
 **Residual risk:** the GitHub Release files and the PyPI files come from two separate builds that are
 not byte-identical; a reproducible build is planned.
+
+### 6. Federated learning between clients and their server
+
+The clients and the server run in one process here; whoever puts a network between them has to
+authenticate and encrypt it.
+
+| Threat | Control |
+|---|---|
+| I: the server learns about a participant's data from its update | Each bit is flipped at random before it is sent, and a round that would pass the privacy target does not start (`src/sc_neurocore/federated/federated_sc.py`). The bound needs a clipping norm and an unpredictable generator for each client; `docs/api/federated.md` states both conditions. |
+| T: an update that differs from the one a client committed to | The round checks every update against its SHA-256 commitment, which covers the values, their type and their arrangement (`src/sc_neurocore/security/commitment.py`), and stops when one does not match. |
+| T: one client that moves the common range of the others | With a clipping norm the range is fixed before the round, and no client can stretch it. Without one it follows from the updates of all clients. |
+| R: a stopped round that nobody can trace | The audit log records every round that ran, with its cost and the clients it refused. |
+
+**Residual risk:** a commitment does not show that a client computed its update honestly. The majority
+limits what a single client can change and does not withstand a majority of dishonest ones. The server
+sees the noisy update of each client: there is no secure aggregation.
 
 ## Out of scope
 
