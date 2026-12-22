@@ -110,6 +110,14 @@ correct Python ↔ Rust conversions.
   run with the test suite, and the Rust `proptest` suites
   (`engine/tests/prop_*.rs`) run with `cargo test` in the engine workflow on
   pushes and pull requests that touch the engine.
+- **The `neuroml` extra installs PyTables, which has an unfixed fault.** Reading
+  an attribute of a prepared HDF5 file with PyTables can run code
+  ([CVE-2026-134019](https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc)). On
+  2026-12-22 every published version was affected, up to 3.11.1. The extra
+  installs libNeuroML, and libNeuroML needs PyTables to read and write NeuroML in
+  HDF5 form. SC-NeuroCore itself imports neither of them: its importer reads XML
+  only. Until a fixed version exists, do not open an HDF5 file from a source that
+  you do not trust with libNeuroML, PyTables or `pandas.read_hdf`.
 - **No third-party security audit.** The codebase has not been reviewed by an
   external security firm.
 - **No CVE history.** No vulnerabilities have been reported to date.
@@ -122,7 +130,7 @@ integration, audit reports) are welcome.
 The repository has Python property-based fuzz coverage for high-risk
 structured inputs, including
 bitstream/IR parsing, NIR import, model-zoo `.npz` inputs, chip-spec JSON,
-optimizer evidence JSON, SCPN datastream JSON, Studio graph JSON,
+optimiser evidence JSON, SCPN datastream JSON, Studio graph JSON,
 equation-to-MLIR lowering, HDL-source lowering, and transfer-checkpoint inputs.
 
 Current release-blocking security checks:
