@@ -55,6 +55,11 @@ export function createStudioAuthActions(
   training: Pick<StudioTrainingActionBinding, "releaseTrainingSession">,
   versions: { person: number },
 ): StudioAuthActions {
+  /** Let go of what the signed-in person has asked for until now: no answer to it changes the page any more. */
+  const letGo = (): void => {
+    training.releaseTrainingSession();
+    versions.person += 1;
+  };
   return {
   loadAuthSession: async () => {
     const currentToken = syncStoredStudioAuthToken(setStudioAuthToken);
@@ -88,14 +93,15 @@ export function createStudioAuthActions(
     }
   },
   logoutBrowserUser: async () => {
-    training.releaseTrainingSession();
-    versions.person += 1;
+    letGo();
     set({ ...studioAuthLoadingState(), graphJobRecovery: null, graphSimResult: null });
     try {
       await logoutStudioBrowserUser();
     } catch (error: unknown) {
       set(studioAuthLogoutFailureState(error));
     } finally {
+      // Until now the page still had the token, so it could ask for more while the sign-out was on its way.
+      letGo();
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
       set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState(), ...trainingSignedOutState(), ...studioProjectSignedOutState() });

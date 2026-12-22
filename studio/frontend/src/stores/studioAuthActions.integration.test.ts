@@ -35,6 +35,8 @@ const requests: { call: string; token: string | null }[] = [];
 const calls = () => requests.map((request) => request.call);
 /** Holds the service's answer to the first request for a path, once set, until released. */
 let held: { path: string; until: Promise<void> } | null = null;
+/** Keeps the page's next request for a path on its way to the service, once set, until released. */
+let onItsWay: { path: string; until: Promise<void> } | null = null;
 
 const LOGIN = "/api/studio/auth/login", LOGOUT = "/api/studio/auth/logout", SESSION = "/api/studio/auth/session";
 
@@ -54,8 +56,12 @@ beforeAll(async () => {
       requests.push({
         call: `${request.method} ${new URL(request.url).pathname}`, token: request.headers.get("authorization"),
       });
+      if (onItsWay?.path !== new URL(request.url).pathname) return;
+      const { until } = onItsWay;
+      onItsWay = null;
+      await until;
     },
-    // Only the delivery of a real answer waits; nothing in it is read or changed.
+    // Only the way of a real request and the delivery of a real answer take longer; neither is changed.
     afterAsyncResponse: async ({ request }) => {
       if (held?.path !== new URL(request.url).pathname) return;
       const { until } = held;
@@ -74,6 +80,7 @@ beforeEach(() => {
 
 afterEach(() => {
   held = null;
+  onItsWay = null;
   sessionStorage.clear();
   setStudioAuthToken(null);
   useStudioStore.setState(initial, true);
@@ -104,6 +111,18 @@ async function sentToken(): Promise<string | null> {
 function holdAnswer(path: string): () => void {
   let release: () => void = () => undefined;
   held = { path, until: new Promise((resolve) => { release = resolve; }) };
+  return release;
+}
+
+/**
+ * Keep the page's next request for a path on its way.
+ *
+ * @param path - The path.
+ * @returns Lets the request reach the service.
+ */
+function holdRequest(path: string): () => void {
+  let release: () => void = () => undefined;
+  onItsWay = { path, until: new Promise((resolve) => { release = resolve; }) };
   return release;
 }
 
@@ -422,6 +441,37 @@ describe("signing out", () => {
       await get().liveAttachTrainingWeights();
       await signOutWith("trainingWeightLiveAttach");
     }, 270_000);
+
+    it("forgets as well what is asked for while it is on its way to the service", async () => {
+      await get().saveProjectToServer("kept");
+      for (const [path, action] of [
+        ["/api/project/list", get().listServerProjects],
+        ["/api/project/deleted", get().listDeletedServerProjects],
+        ["/api/project/load/kept", () => get().loadProjectFromServer("kept")],
+        ["/api/training/jobs", get().loadTrainingJobs],
+        [`/api/training/status/${source}`, () => get().selectTrainingJob(source)],
+        [RESTORE, get().materializeTrainingWeights],
+      ] as const) {
+        await get().loginBrowserUser("alice", password);
+        await get().loadTrainingJobs();
+        useStudioStore.setState({ projectRevision: null, trainingJobId: source });
+        requests.length = 0;
+        const arrive = holdRequest(LOGOUT);
+        const signingOut = get().logoutBrowserUser();
+        await asked(`POST ${LOGOUT}`);
+        // The service still knows the person, so it answers; the answer comes once they are gone.
+        const release = holdAnswer(path);
+        const late = action();
+        await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+        arrive();
+        await signingOut;
+        const left = get();
+        release();
+        await late;
+        expect(get(), path).toBe(left);
+        expectSignedOut();
+      }
+    }, 120_000);
 
     it("lets no late answer bring them back, nor a late refusal", async () => {
       /** Sign out while the answer to an action is on its way, and let it arrive after that. */
