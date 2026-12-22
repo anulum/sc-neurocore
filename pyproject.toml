@@ -570,7 +570,32 @@ omit = [
     # --- Hardware/IP packaging tooling ---
     # ip_xact.py is now covered (tests/test_ip_xact.py, 100%); no longer omitted.
     # --- Research and extended source modules ---
-    "*/experiments/*",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/__init__.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/advanced_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/agent_synergy_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/bitstream_drive.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/deep_research_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_adaptive_audio.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_param_sweep.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_pattern_classification.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_pattern_classification_3class.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_pattern_pca.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_poisson_spikes.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_sc_dense_layer.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_sc_pipeline.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_sleep_optimization.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_swarm_control.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demo_tcbo_consciousness.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/demonstration_convergence.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/exascale_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/l7_symbolic_coupling.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/learning_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/mega_advancements_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/quantum_neuromorphic_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/spatial_generative_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/system_level_demo.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",
+    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/whitepaper_benchmark.py",
     # drivers/*.py are pure-Python PYNQ/twin drivers, now covered
     # (tests/test_pynq_driver.py, test_physical_twin_*.py, test_verify_hardware_link.py, 100%);
     # no longer omitted.

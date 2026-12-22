@@ -362,6 +362,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - The coverage gate measures the SONATA importer and 20 more modules of the NIR bridge. They were left out because they
   need `h5py` and `nir`, which CI has installed for some time. Ten modules of the bridge remain outside, each by name.
 
+- The coverage gate measures the demo of the experimental modules. The other 26 files of `sc_neurocore.experiments` are
+  still left out, now each by name instead of through one glob.
+
 - The coverage union measures the routes that restore and attach training weights, the control of training runs, the
   equation compiler and the introspection of models. With them the weight routes answer a full job queue like every
   other route, with HTTP 503 and the counts instead of 422. New tests suspend a real restore worker, kill the supervisor

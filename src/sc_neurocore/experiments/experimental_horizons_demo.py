@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Experimental Horizons Demo
 
+"""Show the photonic, DNA storage, swarm and commitment modules on small inputs."""
+
 import numpy as np
 import sys
 import os
@@ -20,6 +22,7 @@ from sc_neurocore.layers.sc_learning_layer import SCLearningLayer
 
 
 def run_horizons_demo() -> None:
+    """Run each module once and print what it returns."""
     print("--- EXPERIMENTAL HORIZONS DEMO ---")
 
     # 1. Photonic

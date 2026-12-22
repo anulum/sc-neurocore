@@ -25365,6 +25365,8 @@ Return *n_samples* of simulated EEG voltage for *stage*.
 ## Module `experiments.experimental_horizons_demo`
 
 ### Function `run_horizons_demo()`
+Run each module once and print what it returns.
+
 ---
 
 ## Module `experiments.l7_symbolic_coupling`
