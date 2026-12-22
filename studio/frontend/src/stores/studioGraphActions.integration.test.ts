@@ -290,6 +290,30 @@ describe("what the service refuses about the network", () => {
     expect(get().graphErrors).toEqual([]);
   }, 60_000);
 
+  it.each([
+    ["duration", "its control has", () => { get().setDuration(0); }, () => { get().setDuration(5); }],
+    ["dt", "its control has", () => { get().setDt(0); }, () => { get().setDt(0.1); }],
+    // The model brings a time step of its own.
+    ["dt", "a chosen model has", () => { get().setDt(0); }, () => { void get().selectModel("AdExNeuron"); }],
+  ] as const)("about the run's %s goes once %s changed it", async (setting, _, spoil, change) => {
+    await populationsOf("AdExNeuron");
+    spoil();
+    await get().validateGraphAction();
+    expect(get().graphErrors).toEqual([expect.stringContaining(`Graph ${setting} must be`)]);
+    change();
+    await expect.poll(() => get().graphErrors, { timeout: 30_000, interval: 10 }).toEqual([]);
+    expect(get().graphIssues).toEqual([]);
+  }, 60_000);
+
+  it("is not asked about again for a population that only moves on the canvas", async () => {
+    const [first] = await refusedPopulation();
+    requests.length = 0;
+    get().updatePopulation(first, { position: { x: 40, y: 80 } });
+    await dom.happyDOM.waitUntilComplete();
+    expect(requests).toEqual([]);
+    expect(refused()).toEqual([`${first}.count`]);
+  }, 60_000);
+
   it("goes with the projection it was about", async () => {
     const [first = "", second = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
     await get().addProjection(first, second);
@@ -339,6 +363,20 @@ describe("what the service refuses about the network", () => {
     get().removePopulation(first);
     await dom.happyDOM.waitUntilComplete();
     expect(get().graphErrors).toEqual([]);
+  }, 60_000);
+
+  it("is dropped, not asked about again, when a saved session is opened", async () => {
+    const [first = ""] = await populationsOf("AdExNeuron");
+    get().saveSession("sound network");
+    get().updatePopulation(first, { count: 0 });
+    await get().validateGraphAction();
+    expect(refused()).toEqual([`${first}.count`]);
+    requests.length = 0;
+    get().loadSession("sound network");
+    await dom.happyDOM.waitUntilComplete();
+    expect(asked(CHECK)).toBe(0);
+    expect(get().graphErrors).toEqual([]);
+    get().deleteSession("sound network");
   }, 60_000);
 
   it("stays with the workspace it was about when another one is opened", async () => {

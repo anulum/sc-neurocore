@@ -148,8 +148,6 @@ export function createStudioGraphActions(
   let contractVersion = 0;
   // The check of the network asked for last. The answer to an earlier one is about a network edited since.
   let checkVersion = 0;
-  /** Ask again about a refusal on view: the change just made may have taken away what was refused. */
-  const checkRefusalAgain = () => { if (get().graphErrors.length > 0) void get().validateGraphAction(); };
 
   return {
   loadGraphModels: async () => {
@@ -204,7 +202,6 @@ export function createStudioGraphActions(
         selectedProjectionId: survives ? s.selectedProjectionId : null,
       };
     });
-    checkRefusalAgain();
   },
 
   updatePopulation: (id, updates) => {
@@ -227,7 +224,6 @@ export function createStudioGraphActions(
       const step = graphUndone(s.graphHistory, studioGraphSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
-    checkRefusalAgain();
   },
 
   redoGraphEdit: () => {
@@ -235,7 +231,6 @@ export function createStudioGraphActions(
       const step = graphRedone(s.graphHistory, studioGraphSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
-    checkRefusalAgain();
   },
 
   addProjection: async (sourceId, targetId) => {
@@ -267,7 +262,6 @@ export function createStudioGraphActions(
         selectedProjectionId: s.selectedProjectionId === id ? null : s.selectedProjectionId,
       };
     });
-    checkRefusalAgain();
   },
 
   updateProjection: (id, updates) => {
@@ -475,7 +469,6 @@ export function createStudioGraphActions(
     try {
       const imported = await apiImportNIR(await networkNirImportRequest(file));
       set({ ...studioGraphImportedState(imported.graph), graphNotice: networkNirImportNotice(imported) });
-      checkRefusalAgain();
     } catch (e) { set(studioGraphFailureState(e, "Graph NIR import failed")); }
   },
 

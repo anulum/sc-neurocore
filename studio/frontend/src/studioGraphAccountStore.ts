@@ -36,6 +36,9 @@ export function graphInputsChanged(before: StudioState, patch: Partial<StudioSta
 /**
  * Clear account-owned graph state before subscribers or saves can observe another account.
  *
+ * Every change of the store passes here, so what was said about the network ends here as well: a
+ * result is dropped once its inputs change, and a refusal on view is checked again.
+ *
  * @param initialize - Actual Studio store initializer and actions.
  * @returns Initializer guarding actions and the public setState boundary.
  */
@@ -62,6 +65,10 @@ export function withGraphAccountState(initialize: StateCreator<StudioState>): St
       }
       if (replace === true) set({ ...before, ...patch }, true);
       else set(patch);
+      // A refusal on view is about the network as it was, and this change may have taken its cause away.
+      if (before.graphErrors.length > 0 && !("graphErrors" in next) && graphInputsChanged(before, next)) {
+        void get().validateGraphAction();
+      }
     };
     api.setState = setForAccount;
     return initialize(setForAccount, get, api);

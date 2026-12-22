@@ -974,6 +974,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A refusal of the network goes when the run's duration or time step is corrected, also by choosing a model. It stayed
+  until the next edit of the network.
+
 - Studio says why the service refuses to write a network notebook or to restore an audit archive. These refusals list
   their reasons, and the page showed only the status, "422".
 
