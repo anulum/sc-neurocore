@@ -1997,8 +1997,9 @@ jobs:
             tests/test_studio_workspace_revisions.py \
             tests/test_studio_workspace_catalogue_recovery.py \
             tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
-            tests/test_studio_workspace_security.py::test_project_routes_enforce_owner_or_admin_acls_across_full_lifecycle\
-            tests/test_studio_workspace_security.py::test_restore_refuses_traversal_tokens_with_422_and_preserves_locks\
+            tests/test_studio_workspace_security.py \
+            tests/test_studio_workspace_listing.py \
+            tests/test_studio_released_coverage_paths.py \
             tests/test_studio_conflicting_edit_branch.py \
             'tests/test_studio_graph_id_boundary.py::test_a_population_id_outside_the_rule_is_refused[leading-digit]' \
             'tests/test_studio_graph_id_boundary.py::test_a_projection_id_outside_the_rule_is_refused[verilog-keyword]'\
@@ -2028,12 +2029,13 @@ jobs:
           # Retain separate statement and branch floors and the existing exclusion counts.
           floors = {
               f"{root}/api/design.py": ((222, 222), (42, 42), 0),
-              f"{root}/network_graph_spec.py": ((490, 490), (184, 184), 0),
-              f"{root}/project.py": ((186, 186), (46, 46), 0),
+              f"{root}/network_graph_spec.py": ((493, 493), (184, 184), 0),
+              f"{root}/project.py": ((173, 173), (42, 42), 0),
               f"{root}/project_manifest.py": ((34, 34), (0, 0), 0),
-              f"{root}/workspace_lifecycle.py": ((99, 106), (25, 30), 3),
-              f"{root}/workspace_schema.py": ((71, 71), (16, 16), 0),
-              f"{root}/workspace_store.py": ((220, 228), (55, 64), 0),
+              f"{root}/workspace_lifecycle.py": ((106, 106), (30, 30), 3),
+              f"{root}/workspace_listing.py": ((90, 90), (22, 22), 0),
+              f"{root}/workspace_schema.py": ((78, 78), (18, 18), 0),
+              f"{root}/workspace_store.py": ((210, 210), (50, 50), 0),
           }
           if not measured["meta"]["branch_coverage"] or measured["files"].keys() != floors.keys():
               raise SystemExit("Studio workspace coverage must measure every declared file with branches.")

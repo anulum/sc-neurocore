@@ -15,5 +15,6 @@ include =
     */src/sc_neurocore/studio/project.py
     */src/sc_neurocore/studio/project_manifest.py
     */src/sc_neurocore/studio/workspace_lifecycle.py
+    */src/sc_neurocore/studio/workspace_listing.py
     */src/sc_neurocore/studio/workspace_schema.py
     */src/sc_neurocore/studio/workspace_store.py
