@@ -55,9 +55,10 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  *
  * The server project actions: saving, branching a refused edit, loading, listing, deleting and
  * restoring projects. A save states the revision it was based on, and a save the server refuses as
- * stale keeps the edit so that it can be branched. Loading a project restores its state and shows
- * the restored experiment through runRestoredExperiment; a delete or a restore refreshes both the
- * list and the trash.
+ * stale keeps the edit so that it can be branched. What a person asked for stands at the service even
+ * when they sign out before the answer, but the answer changes nothing on the page any more. Loading a
+ * project restores its state and shows the restored experiment through runRestoredExperiment; a delete
+ * or a restore refreshes both the list and the trash.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
@@ -76,6 +77,15 @@ export function createStudioProjectActions(
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
   const person = (): number => versions.person;
+  /**
+   * Note who asks now.
+   *
+   * @returns Tells whether that person is still signed in.
+   */
+  const sameAsker = (): (() => boolean) => {
+    const asker = person();
+    return () => asker === person();
+  };
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
@@ -83,11 +93,13 @@ export function createStudioProjectActions(
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice, refusedEdit } = get();
     const workspace = versions.opened;
+    const awaited = sameAsker();
     const expected = studioProjectExpectedRevision(projectRevision, name);
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
       submitted = structuredClone(studioProjectSaveState(get()));
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
+      if (!awaited()) return;
       set(current => ({
         ...(workspace === versions.opened && studioProjectSavedState(projectSaveResult)),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
@@ -95,6 +107,7 @@ export function createStudioProjectActions(
       }));
       await get().listServerProjects();
     } catch (e) {
+      if (!awaited()) return;
       const { error, ...conflict } = studioProjectSaveFailureState(e, name, expected);
       if (e instanceof StudioRequestError && (e.status === 409 || e.status === 503)) {
         const rejected = conflict.refusedEdit && submitted
@@ -119,9 +132,11 @@ export function createStudioProjectActions(
   keepRefusedEdit: async (branchName) => {
     const { refusedEdit: pending, projectSaveNotice, keepingRefusedEdit } = get();
     if (!pending || keepingRefusedEdit) return;
+    const awaited = sameAsker();
     set({ keepingRefusedEdit: true, projectBranchMessage: null });
     try {
       const branch = await apiBranchRefusedEdit(pending.name, pending.state, pending.baseRevision, branchName);
+      if (!awaited()) return;
       set(current => ({
         ...(current.refusedEdit === pending && { projectBranchMessage: `Kept as "${branch.branched}".` }),
         refusedEdit: remainingFeedback(pending.name, pending, current.refusedEdit),
@@ -129,7 +144,7 @@ export function createStudioProjectActions(
       }));
       await get().listServerProjects();
     } catch (e) {
-      if (get().refusedEdit === pending) {
+      if (awaited() && get().refusedEdit === pending) {
         const message = e instanceof StudioRequestError && e.status === 409
           ? "That branch name is already in use. Enter an unused name and try again."
           : studioProjectFailureState(e, "Keeping the refused edit failed").error;
@@ -142,8 +157,8 @@ export function createStudioProjectActions(
 
   loadProjectFromServer: async (name, revision = null) => {
     const version = ++versions.load;
-    const asker = person();
-    const awaited = (): boolean => version === versions.load && asker === person();
+    const stillThere = sameAsker();
+    const awaited = (): boolean => version === versions.load && stillThere();
     try {
       const data = await apiLoadProject(name, revision);
       if (!awaited()) return;
@@ -168,20 +183,26 @@ export function createStudioProjectActions(
     async () => studioProjectListLoadedState(await apiListProjects()), person),
 
   deleteServerProject: async (name) => {
+    const awaited = sameAsker();
     try {
       await apiDeleteProject(name);
-      await refreshBoth();
-    } catch (e) { set(studioProjectFailureState(e, "Project delete failed")); }
+      if (awaited()) await refreshBoth();
+    } catch (e) {
+      if (awaited()) set(studioProjectFailureState(e, "Project delete failed"));
+    }
   },
 
   listDeletedServerProjects: listLoad(set, "deletedProjectsError",
     async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted), person),
 
   restoreDeletedServerProject: async (token) => {
+    const awaited = sameAsker();
     try {
       await apiRestoreProject(token);
-      await refreshBoth();
-    } catch (e) { set(studioProjectFailureState(e, "Project restore failed")); }
+      if (awaited()) await refreshBoth();
+    } catch (e) {
+      if (awaited()) set(studioProjectFailureState(e, "Project restore failed"));
+    }
   },
   };
 }
