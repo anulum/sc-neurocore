@@ -283,9 +283,7 @@ def test_proxy_reconciliation_updates_each_terminal_state_and_checkpoint(
 
     statuses = [get_training_status(record.job_id, manager) for record in records]
     malformed_checkpoint = export_training_checkpoint(records[1].job_id, manager)
-    synthesized_events = [
-        _decode_sse(event) for event in stream_metrics(records[0].job_id, manager)
-    ]
+    derived_events = [_decode_sse(event) for event in stream_metrics(records[0].job_id, manager)]
 
     assert proxies[0].status == "completed"
     assert proxies[0].final_metrics == {"val_accuracy": 0.8}
@@ -302,10 +300,10 @@ def test_proxy_reconciliation_updates_each_terminal_state_and_checkpoint(
     assert statuses[2]["status"] == "failed"
     assert statuses[3]["status"] == "stopped"
     assert malformed_checkpoint["final_metrics"] is None
-    assert len(synthesized_events) == 1
-    assert synthesized_events[0]["event"] == "completed"
-    assert synthesized_events[0]["data"] == {"val_accuracy": 0.8}
-    assert isinstance(synthesized_events[0]["timestamp"], float)
+    assert len(derived_events) == 1
+    assert derived_events[0]["event"] == "completed"
+    assert derived_events[0]["data"] == {"val_accuracy": 0.8}
+    assert isinstance(derived_events[0]["timestamp"], float)
 
 
 _SUPERVISOR = """

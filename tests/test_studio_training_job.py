@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio training-job execution tests
 
-"""Exercise real TrainingJob execution, artifacts, and optional backends."""
+"""Exercise real TrainingJob execution, artefacts, and optional backends."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def _context(tmp_path: Path, job_id: str, *, cancelled: bool = False) -> StudioJ
     )
 
 
-# Reproducible weight-artefact contract. The raw serialized-tensor bytes are NOT
+# Reproducible weight-artefact contract. The raw serialised-tensor bytes are NOT
 # reproducible across the heterogeneous CI runner fleet: single-precision training
 # gives identical metrics to six decimals on every CPU, but AVX-512 vs AVX2 FMA
 # rounding perturbs the low bits, so a sha256 byte digest is a runner lottery (seen

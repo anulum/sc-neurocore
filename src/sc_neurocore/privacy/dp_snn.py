@@ -125,9 +125,9 @@ class SpikeLevelDP:
         """
         if self.mechanism == "randomized_response":
             flip_mask = self._rng.random(spikes.shape) < self.flip_prob
-            privatized = spikes.copy().astype(np.int8)
-            privatized[flip_mask] = 1 - privatized[flip_mask]
-            return privatized
+            noisy = spikes.copy().astype(np.int8)
+            noisy[flip_mask] = 1 - noisy[flip_mask]
+            return noisy
         else:
             keep_mask = self._rng.random(spikes.shape) < self.keep_prob
             masked_spikes: np.ndarray[Any, Any] = (spikes * keep_mask).astype(spikes.dtype)

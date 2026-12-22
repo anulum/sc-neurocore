@@ -368,7 +368,7 @@ def _status_from_platform_record(
     *,
     evidence_summary: dict[str, object] | None = None,
 ) -> dict[str, Any]:
-    """Return Training Monitor status synthesized from a platform record."""
+    """Return Training Monitor status derived from a platform record."""
     platform_result = record.result if isinstance(record.result, dict) else None
     final_metrics = (platform_result or {}).get("final_metrics")
     weight_checkpoint = (platform_result or {}).get("weight_checkpoint")

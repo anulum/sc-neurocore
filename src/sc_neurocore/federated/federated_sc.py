@@ -862,8 +862,8 @@ def stochastic_quantize(
     prob = normalised - lower
     upper = lower + (rng.random(len(gradients)) < prob).astype(np.int32)
     upper = np.clip(upper, 0, levels - 1)
-    dequantized: np.ndarray[Any, Any] = upper.astype(np.float64) / (levels - 1) * span + g_min
-    return dequantized
+    restored: np.ndarray[Any, Any] = upper.astype(np.float64) / (levels - 1) * span + g_min
+    return restored
 
 
 # ── Adaptive Epsilon Scheduling ──────────────────────────────────────
