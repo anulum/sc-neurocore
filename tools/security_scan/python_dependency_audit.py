@@ -28,9 +28,7 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.security_scan.python_advisory_exceptions import (
-    EXCEPTION_FILE,
-    apply_python_exceptions,
-    load_python_exceptions,
+    review_findings,
     unaccepted_findings,
 )
 from tools.security_scan.python_dependency_profiles import (
@@ -251,16 +249,8 @@ def run_dependency_audit(
         and not report["errors"]
         and all(p["coverage_complete"] for p in report["profiles"])
     )
-    try:
-        exception_path = repo_root / EXCEPTION_FILE
-        records = load_python_exceptions(exception_path) if exception_path.exists() else ()
-    except (OSError, ValueError, UnicodeError):
-        records = ()
-        report["exception_errors"] = ["Python advisory exceptions are invalid."]
-    else:
-        report["exception_errors"] = []
-    accepted, exception_errors = apply_python_exceptions(report["dependencies"], records)
-    report["exception_errors"].extend(exception_errors)
+    accepted, exception_errors = review_findings(repo_root, report["dependencies"])
+    report["exception_errors"] = exception_errors
     report["accepted_advisories"] = accepted
     report["passed"] = (
         report["coverage_complete"]

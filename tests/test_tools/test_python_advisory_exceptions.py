@@ -10,8 +10,6 @@
 
 from __future__ import annotations
 
-import json
-import subprocess
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -24,9 +22,9 @@ from tools.security_scan.python_advisory_exceptions import (
     apply_python_exceptions,
     ci_only_lock,
     load_python_exceptions,
+    review_findings,
     unaccepted_findings,
 )
-from tools.security_scan.python_dependency_audit import run_dependency_audit
 
 REPO = Path(__file__).resolve().parents[2]
 _TODAY = date(2026, 12, 11)
@@ -203,63 +201,69 @@ def test_the_table_shape_and_duplicates_are_refused(tmp_path: Path) -> None:
     assert not ci_only_lock("requirements/ci-.txt")
 
 
-def _audit(tmp_path: Path, table: str | None, vulns: list[dict[str, Any]]) -> dict[str, Any]:
-    """Run the dependency audit over the real locks with a stand-in pip-audit.
+def _checkout(root: Path, table: str | None) -> Path:
+    """Write a repository that holds at most the table of records.
 
     Parameters
     ----------
-    tmp_path : pathlib.Path
-        Private checkout and packet directory.
+    root : pathlib.Path
+        Directory to create.
     table : str or None
-        Exception table text, or None for no table.
-    vulns : list of dict
-        Findings the stand-in reports for orjson 3.13.0.
+        Text of the table, or None for a repository without one.
 
     Returns
     -------
-    dict of str to object
-        The audit report.
+    pathlib.Path
+        The repository.
     """
-    checkout = tmp_path / "checkout"
-    checkout.mkdir(parents=True)
-    (checkout / "requirements").symlink_to(REPO / "requirements", target_is_directory=True)
+    root.mkdir()
     if table is not None:
-        (checkout / EXCEPTION_FILE).parent.mkdir(parents=True)
-        (checkout / EXCEPTION_FILE).write_text(table, encoding="utf-8")
-
-    def pip_audit(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        """Report every queried requirement, with the findings for orjson."""
-        query = Path(command[command.index("--requirement") + 1])
-        output = Path(command[command.index("--output") + 1])
-        dependencies = []
-        for line in query.read_text(encoding="utf-8").splitlines():
-            name, version = line.split("==")
-            found = vulns if (name, version) == ("orjson", "3.13.0") else []
-            dependencies.append({"name": name, "version": version, "vulns": found})
-        output.write_text(json.dumps({"dependencies": dependencies}), encoding="utf-8")
-        status = 1 if any(dependency["vulns"] for dependency in dependencies) else 0
-        return subprocess.CompletedProcess(command, status, "", "")
-
-    return run_dependency_audit(
-        repo_root=checkout, output_dir=tmp_path / "packet", run_command=pip_audit
-    )
+        (root / EXCEPTION_FILE).parent.mkdir(parents=True)
+        (root / EXCEPTION_FILE).write_text(table, encoding="utf-8")
+    return root
 
 
-def test_the_audit_passes_only_with_every_finding_accepted(tmp_path: Path) -> None:
-    """The committed records accept the orjson findings and nothing else."""
+def test_the_committed_records_accept_the_open_findings_and_nothing_else(tmp_path: Path) -> None:
+    """One finding more, one less, no table or an unreadable one leaves the audit blocked."""
     table = (REPO / EXCEPTION_FILE).read_text(encoding="utf-8")
-    findings = [
+    committed = _checkout(tmp_path / "committed", table)
+    found = [
         {"id": f"PYSEC-2026-{number}", "fix_versions": [], "aliases": []}
         for number in (4403, 4404, 4405, 4406)
     ]
-    accepted = _audit(tmp_path / "accepted", table, findings)
-    assert accepted["passed"] is True and accepted["exception_errors"] == []
-    assert len(accepted["accepted_advisories"]) == 4
-    blocked = _audit(tmp_path / "unreviewed", None, findings)
-    assert blocked["passed"] is False and blocked["accepted_advisories"] == []
-    extra = findings + [{"id": "PYSEC-2026-9999", "fix_versions": [], "aliases": []}]
-    assert _audit(tmp_path / "extra", table, extra)["passed"] is False
-    stale = _audit(tmp_path / "stale", table, findings[:3])
-    assert stale["passed"] is False and len(stale["exception_errors"]) == 1
-    invalid = _audit(tmp_path / "invalid", "exception = 1\n", findings)
-    assert invalid["exception_errors"] == ["Python advisory exceptions are invalid."]
+    orjson = {**_dependency(), "vulns": found}
+    accepted, errors = review_findings(committed, [orjson], today=_TODAY)
+    assert errors == [] and len(accepted) == 4
+    assert unaccepted_findings([orjson], accepted) == []
+
+    new = {"id": "PYSEC-2026-9999", "fix_versions": [], "aliases": []}
+    widened = {**orjson, "vulns": [*found, new]}
+    accepted, errors = review_findings(committed, [widened], today=_TODAY)
+    assert errors == []
+    assert unaccepted_findings([widened], accepted) == ["orjson 3.13.0 PYSEC-2026-9999"]
+
+    accepted, errors = review_findings(committed, [{**orjson, "vulns": found[:3]}], today=_TODAY)
+    assert len(accepted) == 3 and len(errors) == 1
+
+    unreviewed = _checkout(tmp_path / "unreviewed", None)
+    assert review_findings(unreviewed, [orjson]) == ([], [])
+    invalid = _checkout(tmp_path / "invalid", "exception = 1\n")
+    assert review_findings(invalid, [orjson]) == (
+        [],
+        ["Python advisory exceptions are invalid."],
+    )
+
+
+def test_the_records_lapse_after_their_review_date(tmp_path: Path) -> None:
+    """Without a date the current day decides, and a day after the review nothing is accepted."""
+    committed = _checkout(
+        tmp_path / "committed", _table(tmp_path / "table.toml").read_text("utf-8")
+    )
+    orjson = _dependency()
+    assert review_findings(committed, [orjson], today=date(2026, 12, 18))[1] == []
+    lapsed: tuple[list[dict[str, str]], list[str]] = (
+        [],
+        ["Python advisory exceptions are invalid."],
+    )
+    assert review_findings(committed, [orjson], today=date(2026, 12, 19)) == lapsed
+    assert review_findings(committed, [orjson]) == lapsed

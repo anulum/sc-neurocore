@@ -228,3 +228,31 @@ def unaccepted_findings(
         if (canonicalize_name(str(dependency["name"])), dependency["version"], vuln["id"])
         not in covered
     ]
+
+
+def review_findings(
+    repo_root: Path, dependencies: list[dict[str, Any]], *, today: date | None = None
+) -> tuple[list[dict[str, str]], list[str]]:
+    """Match the findings of an audit with the records of a repository.
+
+    Parameters
+    ----------
+    repo_root : pathlib.Path
+        Repository whose table of records applies. Without a table nothing is accepted.
+    dependencies : list of dict
+        Aggregated pip-audit dependencies, as for :func:`apply_python_exceptions`.
+    today : datetime.date or None
+        The day of the review; None takes the current day.
+
+    Returns
+    -------
+    tuple of list
+        The accepted findings and the blocking errors. A table that cannot be read or holds an
+        invalid or lapsed record is one error and accepts nothing.
+    """
+    path = repo_root / EXCEPTION_FILE
+    try:
+        records = load_python_exceptions(path, today=today) if path.exists() else ()
+    except (OSError, ValueError):
+        return [], ["Python advisory exceptions are invalid."]
+    return apply_python_exceptions(dependencies, records)
