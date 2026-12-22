@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# (C) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# (C) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore release-only Semgrep security overrides
+# SC-NeuroCore — release-only Semgrep security overrides
 
 # Keep click on the reviewed security pin. MCP matches Semgrep's compatible
 # v1 dependency; MCP v2 removes the FastMCP imports its server still uses.
@@ -26,9 +26,9 @@ opentelemetry-sdk==1.45.2
 opentelemetry-exporter-otlp-proto-http==1.45.2
 opentelemetry-instrumentation-requests==0.66b2
 opentelemetry-instrumentation-threading==0.66b2
-# wcmatch 8.5.2 matches multi-star patterns against untrusted names in
-# polynomial time (GHSA-53pm-wgxf-c6qf), first patched in 11.2. Semgrep
-# (1.185.0 and 1.186.0) still declares wcmatch~=8.3, so the reviewed
-# security pin overrides it, and the real repository scan is the
-# compatibility gate.
-wcmatch==11.2
+# wcmatch up to 12.0.4 matches patterns with several "**" against untrusted
+# paths in polynomial time (GHSA-53pm-wgxf-c6qf, GHSA-5fhc-4v76-7q52), first
+# patched in full in 13.0.0. Semgrep (1.185.0 and 1.190.0) still declares
+# wcmatch~=8.3, so the reviewed security pin overrides it, and the real
+# repository scan is the compatibility gate.
+wcmatch==13.0.2
