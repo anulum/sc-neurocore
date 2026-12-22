@@ -197,6 +197,10 @@ describe("admin store state helpers", () => {
       auditError: "fallback",
       auditLoading: false,
     });
+    expect(adminFailureState(new Error(""), "fallback")).toEqual({
+      auditError: "fallback",
+      auditLoading: false,
+    });
   });
 
   it("builds job status patches", () => {

@@ -126,6 +126,23 @@ it("saves an artefact whose bytes match its bundle entry, as the named file", as
   expect(JSON.parse(bytes.toString("utf-8"))).toMatchObject({ name: "artefact-download-match" });
 }, 120_000);
 
+it("saves an artefact of the administration's own bundle", async () => {
+  await useStudioStore.getState().saveProjectToServer("artefact-download-admin");
+  await useStudioStore.getState().createEvidenceBundle({
+    audit_limit: 100, analysis_results: [], command_replay: null, default_flow_attestations: [], default_flow_runs: [],
+    include_audit: false, job_ids: [], model_scan_results: [], project_name: "artefact-download-admin",
+    simulation_results: [], weight_restore_results: [], weight_restore_attach_results: [],
+  });
+  const { evidenceBundle } = useStudioStore.getState();
+  const entry = evidenceBundle?.artifacts.find((artefact) => artefact.relative_path === "evidence/project.json");
+  if (entry === undefined) throw new Error("The administration's bundle lists no project artefact.");
+  await useStudioStore.getState().downloadEvidenceBundleArtifact(entry.relative_path);
+  expect(seen.map((download) => download.name)).toStrictEqual(["project.json"]);
+  const bytes = await seen[0]?.bytes;
+  if (bytes === undefined || bytes === null) throw new Error("The saved payload was not readable.");
+  expect(createHash("sha256").update(bytes).digest("hex")).toBe(entry.sha256);
+}, 120_000);
+
 it("saves nothing when the stored artefact changed after the bundle was sealed: the service refuses to serve it", async () => {
   const bundle = await exportProjectBundle("artefact-download-tampered");
   const path = await storedArtefact(bundle.job_id, "evidence/project.json");

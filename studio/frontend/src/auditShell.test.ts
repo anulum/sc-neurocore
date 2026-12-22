@@ -234,5 +234,9 @@ describe("audit shell state contract", () => {
       auditError: "Audit failed",
       auditLoading: false,
     });
+    expect(auditFailureState(new Error(""), "Audit failed")).toEqual({
+      auditError: "Audit failed",
+      auditLoading: false,
+    });
   });
 });
