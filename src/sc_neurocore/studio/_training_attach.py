@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import Any, cast
 
 from sc_neurocore.studio._training_control import (
-    _get_registered_pair,
     _get_training_status,
     _register_job,
 )
@@ -150,13 +149,17 @@ def _request_live_training_weight_attach(
         target_record = job_manager.record(target_job_id)
     except KeyError:
         return {"error": "training_job_not_found"}
+    # Another kind of job is no training run, as for its status, its stop and its checkpoint.
+    if target_record.kind != "training":
+        return {"error": "training_job_not_found"}
     if target_record.status != "running" or target_record.execution_model != "process":
         return {"error": "training_job_not_running"}
+    # Both configurations come from the job records. The registry of this process knows no run
+    # from before a restart, nor one that another Studio process on the same job root started.
+    target_config = target_record.training_config
     # A conversion run never polls for weights, so nothing could apply them.
-    if (target_record.training_config or {}).get("model_kind", "spiking") != "spiking":
+    if (target_config or {}).get("model_kind", "spiking") != "spiking":
         return {"error": "architecture_incompatible"}
-    target_proxy, source_proxy = _get_registered_pair(target_job_id, source_job_id)
-    target_config = dict(target_proxy.config) if target_proxy is not None else {}
 
     source_status = _get_training_status(source_job_id, job_manager)
     if "status" not in source_status:
@@ -173,6 +176,7 @@ def _request_live_training_weight_attach(
         expected_config_sha256=expected_config_sha256,
     )
     try:
+        source_config = job_manager.record(source_job_id).training_config
         metadata_bytes = job_manager.read_artifact(
             source_job_id,
             TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
@@ -186,9 +190,11 @@ def _request_live_training_weight_attach(
     except (StudioJobArtifactUnavailable, ValueError):
         return {"error": "training_weight_artifact_unavailable"}
 
-    fingerprint = training_architecture_fingerprint(target_config)
-    if source_proxy is not None and (
-        training_architecture_fingerprint(source_proxy.config) != fingerprint
+    fingerprint = training_architecture_fingerprint(target_config or {})
+    if (
+        target_config is not None
+        and source_config is not None
+        and training_architecture_fingerprint(source_config) != fingerprint
     ):
         return {"error": "architecture_incompatible"}
 

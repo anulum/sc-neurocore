@@ -49,15 +49,6 @@ def _get_registered_job(job_id: str) -> TrainingJob | None:
         return _jobs.get(job_id)
 
 
-def _get_registered_pair(
-    first_job_id: str,
-    second_job_id: str,
-) -> tuple[TrainingJob | None, TrainingJob | None]:
-    """Return two registered jobs from one registry snapshot."""
-    with _jobs_lock:
-        return _jobs.get(first_job_id), _jobs.get(second_job_id)
-
-
 def _training_job_accessible(
     job_id: str,
     job_manager: StudioJobService | None = None,

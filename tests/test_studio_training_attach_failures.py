@@ -11,9 +11,13 @@
 from __future__ import annotations
 
 import io
+import json
+import subprocess
+import sys
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, cast
 
@@ -30,6 +34,8 @@ from sc_neurocore.studio.platform import (
 )
 from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
+    TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH,
+    training_architecture_fingerprint,
 )
 
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
@@ -143,9 +149,11 @@ def _wait_running(manager: StudioJobManager, job_id: str) -> None:
         time.sleep(0.01)
 
 
-def _process_target(manager: StudioJobManager, *, seconds: float = 8.0) -> str:
+def _process_target(
+    manager: StudioJobManager, *, seconds: float = 8.0, kind: str = "training"
+) -> str:
     target = manager.submit_process_task(
-        kind="training",
+        kind=kind,
         owner="studio-training",
         request_id=None,
         task_path="tests.studio_job_tasks:process_sleep_task",
@@ -227,6 +235,26 @@ def test_live_attach_distinguishes_source_and_artifact_failures(tmp_path: Path) 
     assert corrupt.json()["detail"] == "training_weight_artifact_unavailable"
 
 
+def test_live_attach_leaves_a_running_job_of_another_kind_alone(tmp_path: Path) -> None:
+    """A running analysis is no training run, so nothing is delivered into its work directory."""
+    client = _build_client(tmp_path)
+    manager = _manager(client)
+    source = _submit_source(manager, weights=_weights_bytes(), publish_artifacts=True)
+    target = _process_target(manager, kind="analysis")
+
+    response = client.post(
+        "/api/studio/training/weight-restore/attach/live",
+        json={"target_job_id": target, "source_job_id": source},
+    )
+    status = manager.record(target).status
+    delivered = [path.name for path in (tmp_path / "jobs" / target).rglob("*model_state*")]
+    manager.cancel(target)
+    manager.wait(target, timeout_seconds=10.0)
+
+    assert (response.status_code, response.json()["detail"]) == (404, "training_job_not_found")
+    assert (status, delivered) == ("running", [])
+
+
 def test_live_attach_rejects_non_process_target_at_control_delivery(tmp_path: Path) -> None:
     """A running thread target fails closed when process control is unavailable."""
     weights = _weights_bytes()
@@ -290,8 +318,8 @@ def test_live_attach_maps_control_delivery_race_to_conflict(
     assert response.json()["detail"] == "training_job_not_running"
 
 
-def test_live_attach_rejects_registered_architecture_mismatch(tmp_path: Path) -> None:
-    """Registered source and target proxies reject different network shapes."""
+def test_live_attach_rejects_another_architecture_started_here(tmp_path: Path) -> None:
+    """Two runs of this Studio with different network shapes are refused at the route."""
     pytest.importorskip("torch")
     client = _build_client(tmp_path)
     manager = _manager(client)
@@ -331,3 +359,95 @@ def test_live_attach_rejects_registered_architecture_mismatch(tmp_path: Path) ->
 
     assert response.status_code == 409
     assert response.json()["detail"] == "architecture_incompatible"
+
+
+#: A second Studio on the same job root, with its own registry of the runs it started. It
+#: finishes a source run, starts a long target run and ends the target when told to.
+_OTHER_STUDIO = """
+import json, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
+
+settings = StudioRuntimeSettings(
+    job_root_path=sys.argv[1], audit_log_path=sys.argv[2], job_default_timeout_seconds=120.0
+)
+headers = {"sec-fetch-site": "none"}
+with TestClient(create_app(settings), base_url="http://127.0.0.1", headers=headers) as client:
+    manager = client.app.state.studio_job_manager
+    for hidden, epochs in ((16, 1), (int(sys.argv[3]), 100_000)):
+        config = {"dataset": "synthetic", "hidden": [hidden], "epochs": epochs}
+        config |= {"batch_size": 1024, "timesteps": 1}
+        job_id = client.post("/api/training/start", json=config).json()["job_id"]
+        if epochs == 1:
+            assert manager.wait(job_id, timeout_seconds=120.0).status == "completed"
+        print(job_id, flush=True)
+    sys.stdin.readline()
+    manager.cancel(job_id)
+    manager.wait(job_id, timeout_seconds=120.0)
+"""
+
+
+@contextmanager
+def _runs_of_another_studio(tmp_path: Path, *, target_hidden: int) -> Iterator[tuple[str, str]]:
+    """Yield a finished source run and a target run that another Studio process started."""
+    arguments = [str(tmp_path / "jobs"), str(tmp_path / "other.jsonl"), str(target_hidden)]
+    other = subprocess.Popen(
+        [sys.executable, "-c", _OTHER_STUDIO, *arguments],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert other.stdout is not None
+        source, target = other.stdout.readline().strip(), other.stdout.readline().strip()
+        assert source and target
+        yield source, target
+        other.communicate("stop\n", timeout=120.0)
+    finally:
+        other.kill()
+        other.wait(timeout=30.0)
+
+
+def test_live_attach_rejects_another_architecture_of_runs_started_elsewhere(
+    tmp_path: Path,
+) -> None:
+    """The recorded configurations decide, so a run this process never started is compared too."""
+    pytest.importorskip("torch")
+    with _runs_of_another_studio(tmp_path, target_hidden=8) as (source, target):
+        client = _build_client(tmp_path)
+        _wait_running(_manager(client), target)
+        response = client.post(
+            "/api/studio/training/weight-restore/attach/live",
+            json={"target_job_id": target, "source_job_id": source},
+        )
+
+    assert (response.status_code, response.json()["detail"]) == (409, "architecture_incompatible")
+
+
+def test_live_attach_records_the_architecture_of_a_target_started_elsewhere(
+    tmp_path: Path,
+) -> None:
+    """The answer and the worker's evidence name the target's network, not the default one."""
+    pytest.importorskip("torch")
+    with _runs_of_another_studio(tmp_path, target_hidden=16) as (source, target):
+        client = _build_client(tmp_path)
+        _wait_running(_manager(client), target)
+        response = client.post(
+            "/api/studio/training/weight-restore/attach/live",
+            json={"target_job_id": target, "source_job_id": source},
+        )
+        evidence = (
+            tmp_path / "jobs" / target / TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH
+        )
+        deadline = time.monotonic() + 60.0
+        while not evidence.is_file() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        recorded = json.loads(evidence.read_text(encoding="utf-8"))
+
+    expected = training_architecture_fingerprint(_SOURCE_CONFIG)
+    assert expected != training_architecture_fingerprint({})
+    assert response.status_code == 200, response.text
+    assert response.json()["architecture_fingerprint"] == expected
+    assert recorded["architecture_fingerprint"] == expected
+    assert (recorded["mode"], recorded["target_job_id"]) == ("live", target)

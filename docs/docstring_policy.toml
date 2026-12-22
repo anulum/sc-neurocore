@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5771
+expected_file_count = 5772
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -79,6 +79,10 @@ rationale = "Keep the configuration validator's structure and TOML checks docume
 [[file]]
 path = "tests/test_verilog_compiler_config.py"
 rationale = "Describe fixed-point endpoints, precision diagnostics and generated threshold codes."
+
+[[file]]
+path = "src/sc_neurocore/studio/_training_attach.py"
+rationale = "Warm-start and live attachment of verified weights, decided by the recorded training configurations."
 
 [[file]]
 path = "src/sc_neurocore/studio/dcls.py"

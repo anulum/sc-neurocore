@@ -949,6 +949,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A live weight attach compares the two networks from the job records. It used to look the configurations up in the
+  memory of the Studio process that answers, so after a restart, or with a second Studio on the same job root, a
+  network of another shape was accepted at the route and refused only by the worker, and a correct attach was recorded
+  with the fingerprint of the default network. A running job of another kind is no longer accepted as the target.
+
 - The Studio refuses a duration or memory limit it could not apply, and names the setting. A CPU limit of `nan`, `inf`
   or `1e400` seconds for the synthesis tools used to pass the settings and `studio-preflight`, which called it
   enforceable, and then every synthesis failed. Such a session lifetime broke every login, and such a login window or

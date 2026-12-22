@@ -637,15 +637,17 @@ Request body:
 ```
 
 The endpoint validates that the target is a running process worker and, when
-both job configurations are known, that their architecture fingerprints match
-(a mismatch is rejected with `409`). A thread-backed target or a worker that
-stops during command delivery also fails closed with `409`; the API never
-acknowledges a control command that cannot be consumed. It builds the canonical
-restore plan from the source checkpoint and delivers the integrity-checked
-weight and metadata artifacts to the running worker through the confined
-control channel — a reserved control directory in the job sandbox that the
-worker polls at each epoch boundary. The worker verifies and loads the weights
-with a strict `load_state_dict` and writes a path-free
+both job records hold a configuration, that their architecture fingerprints
+match (a mismatch is rejected with `409`). The records decide, so this also
+holds after a restart and for a run that another Studio process on the same job
+root started. A thread-backed target or a worker that stops during command
+delivery also fails closed with `409`; the API never acknowledges a control
+command that cannot be consumed. It builds the canonical restore plan from the
+source checkpoint and delivers the integrity-checked weight and metadata
+artifacts to the running worker through the confined control channel — a
+reserved control directory in the job sandbox that the worker polls at each
+epoch boundary. The worker verifies and loads the weights with a strict
+`load_state_dict` and writes a path-free
 `studio.training.weight-restore-attach.v1` (`mode: live`) evidence artifact. An
 incompatible or malformed attach is rejected with an `attach_rejected` metric
 event and never interrupts the running job. The response is returned
@@ -660,14 +662,14 @@ immediately on delivery:
 }
 ```
 
-Error responses: `404` when the target or source job is unknown, `409` when the
-target is not running, the source published no weight checkpoint, or the
-architectures are incompatible, and `422` when the restore plan or config digest
-is invalid. The same authored-refusal and generic input/server-error policy
-applies. Because the attach is applied asynchronously at the next epoch
-boundary, the outcome is surfaced through the training metric stream (`attach`
-or `attach_rejected` events) and the resulting evidence artifact rather than the
-immediate response.
+Error responses: `404` when the target or source job is unknown or is no
+training job, `409` when the target is not running, the source published no
+weight checkpoint, or the architectures are incompatible, and `422` when the
+restore plan or config digest is invalid. The same authored-refusal and generic
+input/server-error policy applies. Because the attach is applied asynchronously
+at the next epoch boundary, the outcome is surfaced through the training metric
+stream (`attach` or `attach_rejected` events) and the resulting evidence
+artifact rather than the immediate response.
 
 ### GET /api/training/{job_id}/stream
 
