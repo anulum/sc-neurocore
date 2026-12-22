@@ -109,7 +109,8 @@ export function createStudioTrainingActions(
   let trainingSelectionVersion = 0;
   let trainingListVersion = 0;
   let importVersion = 0;
-  // Counts the sign-outs: what the service still answers then belongs to nobody at this page.
+  // Counts the sign-outs: what the service still answers then belongs to nobody at this page. An answer on weights
+  // may still come after another run was chosen, but not after a sign-out.
   let trainingSession = 0;
 
   /**
@@ -311,11 +312,14 @@ export function createStudioTrainingActions(
   exportTrainingCheckpoint: async () => {
     const s = get();
     if (!s.trainingJobId) return;
+    const session = trainingSession;
     try {
       const blob = await downloadTrainingCheckpoint(s.trainingJobId);
+      // A file asked for before a sign-out is not saved for whoever sits at the page after it.
+      if (session !== trainingSession) return;
       trainingCheckpointExportPlan({ job_id: s.trainingJobId, blob }).writeExport();
     } catch (e) {
-      set(trainingFailureState(e, "Training checkpoint export failed"));
+      if (session === trainingSession) set(trainingFailureState(e, "Training checkpoint export failed"));
     }
   },
 
@@ -385,11 +389,12 @@ export function createStudioTrainingActions(
       set(trainingPreconditionErrorState("No completed training job is available."));
       return;
     }
+    const session = trainingSession;
     try {
       const materialization = await apiRestoreTrainingWeights(s.trainingJobId);
-      set(trainingWeightMaterializationLoadedState(materialization));
+      if (session === trainingSession) set(trainingWeightMaterializationLoadedState(materialization));
     } catch (error: unknown) {
-      set(trainingFailureState(error, "Training weight materialization failed"));
+      if (session === trainingSession) set(trainingFailureState(error, "Training weight materialization failed"));
     }
   },
 
@@ -442,11 +447,12 @@ export function createStudioTrainingActions(
       );
       return;
     }
+    const session = trainingSession;
     try {
       const attach = await apiAttachTrainingWeightsLive(s.trainingJobId, sourceJobId);
-      set(trainingWeightLiveAttachLoadedState(attach));
+      if (session === trainingSession) set(trainingWeightLiveAttachLoadedState(attach));
     } catch (error: unknown) {
-      set(trainingFailureState(error, "Training weight live attach failed"));
+      if (session === trainingSession) set(trainingFailureState(error, "Training weight live attach failed"));
     }
   },
 

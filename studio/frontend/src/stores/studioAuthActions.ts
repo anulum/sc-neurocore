@@ -24,6 +24,7 @@ import {
   syncStoredStudioAuthToken,
 } from "../studioAuthSession";
 import { studioAdminSessionState } from "../adminStoreState";
+import { trainingSignedOutState } from "../trainingStoreState";
 import type { StudioTrainingActionBinding } from "./studioTrainingActions";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
@@ -92,12 +93,7 @@ export function createStudioAuthActions(
     } finally {
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
-      set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState() });
-      set({
-        trainingJobs: [], trainingJobsError: null, trainingJobsLoading: false,
-        trainingJobId: null, trainingStatus: "idle", trainingEpochs: [],
-        trainingObservedConfig: null, trainingExperimentKey: null,
-      });
+      set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState(), ...trainingSignedOutState() });
     }
   },
   };

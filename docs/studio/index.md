@@ -85,6 +85,8 @@ won't appear again (stored in localStorage).
 
 The readiness panel refreshes after Studio restores a signed-in session.
 Signing out clears the previous session's readiness and evidence links.
+It also clears the training runs and everything they have shown, such as verdicts
+and restored weights. The settings of the training form stay.
 
 ## Guided Flow
 

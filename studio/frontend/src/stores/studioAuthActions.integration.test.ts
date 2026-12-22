@@ -14,9 +14,11 @@ import { createServer } from "node:net";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { fetchStudioAuthSession, setStudioAuthToken } from "../api/client";
+import { downloadTrainingCheckpoint, fetchStudioAuthSession, fetchTrainingStatus, setStudioAuthToken, startTraining, stopTraining } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTH_STORAGE_KEY, unauthenticatedStudioAuthSession } from "../studioAuthSession";
+import { connectStudioTrainingEventSource } from "../studioTrainingStream";
+import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
@@ -251,6 +253,10 @@ describe("signing out", () => {
       trainingObservedConfig: null, trainingExperimentKey: null,
       graphJobRecovery: null, graphSimResult: null,
     });
+    // Of the training, only the form and the lists it offers are nobody's; a field added later is a run's until it is named here.
+    const form = ["trainingConfig", "trainingSurrogates", "trainingSurrogatesError", "trainingTargetProfiles", "trainingTargetProfilesError"];
+    const ofRuns = (state: object) => Object.fromEntries(Object.entries(state).filter(([key]) => key.startsWith("training") && !form.includes(key)));
+    expect(ofRuns(get())).toEqual(ofRuns(initial));
   }
 
   it("lets go of the training before the service answers, and forgets the session, the token and the jobs", async () => {
@@ -310,4 +316,135 @@ describe("signing out", () => {
     dom.happyDOM.setURL(origin);
     expect(await sentToken()).toBeNull();
   }, 90_000);
+
+  describe("with runs on the page", () => {
+    const RESTORE = "/api/studio/training/weight-restore", LIVE = "/api/studio/training/weight-restore/attach/live";
+    const CRITERION = { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." } as const;
+    /** A finished run with weights, and one that goes on for as long as these cases take. */
+    let source = "", running = "";
+
+    beforeAll(async () => {
+      dom.happyDOM.setURL(origin);
+      await get().loginBrowserUser("alice", password);
+      const settled = trainingRequestBody({ ...initial.trainingConfig, epochs: 1 });
+      source = (await startTraining(settled)).job_id;
+      while ((await fetchTrainingStatus(source)).status !== "completed") await new Promise((resolve) => { setTimeout(resolve, 250); });
+      running = (await startTraining({ ...settled, epochs: 1_000_000 })).job_id;
+      await new Promise<void>((resolve, reject) => {
+        const events = connectStudioTrainingEventSource(running, {
+          onEpoch: () => { events.close(); resolve(); },
+          onDisconnected: () => { reject(new Error("The events of the run were lost.")); },
+          onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
+        });
+      });
+    }, 360_000);
+
+    beforeEach(async () => {
+      await get().loginBrowserUser("alice", password);
+      await get().loadTrainingJobs();
+    }, 60_000);
+
+    afterAll(async () => {
+      dom.happyDOM.setURL(origin);
+      await get().loginBrowserUser("alice", password);
+      await stopTraining(running);
+    }, 60_000);
+
+    /** See that the page shows what a case is about, and that nothing of it is left once the person has signed out. */
+    async function signOutWith(...fields: (keyof typeof initial)[]): Promise<void> {
+      expect(get().error).toBeNull();
+      for (const field of fields) expect(get()[field], field).not.toBeNull();
+      await get().logoutBrowserUser();
+      expectSignedOut();
+    }
+
+    it("forgets the verdict of a run and its conversion", async () => {
+      await get().selectTrainingJob(source);
+      get().setTrainingConfig("epochs", 1);
+      get().setTrainingConfig("model_kind", "qcfs_conversion");
+      get().setTrainingConfig("preregistration", { ...CRITERION, metric: "conversion_accuracy_drop", threshold: 1 });
+      await get().startTraining();
+      await expect.poll(() => get().trainingPreregistrationVerdict, { timeout: 240_000, interval: 50 }).not.toBeNull();
+      await signOutWith("trainingPreregistrationVerdict", "trainingConversionResult");
+    }, 270_000);
+
+    it("forgets a checkpoint and the verification of its weights", async () => {
+      await get().importTrainingCheckpointText(downloadTrainingCheckpoint(source).then((checkpoint) => checkpoint.text()));
+      await get().verifyTrainingWeightRestoreArtifact();
+      await signOutWith("trainingWeightRestorePlan", "trainingWeightRestoreVerification");
+    }, 60_000);
+
+    it("forgets restored weights and the runs they were given to", async () => {
+      await get().selectTrainingJob(source);
+      await get().materializeTrainingWeights();
+      get().setTrainingConfig("epochs", 1);
+      await get().attachTrainingWeights();
+      await signOutWith("trainingWeightMaterialization", "trainingWeightAttach");
+
+      await get().loginBrowserUser("alice", password);
+      await get().loadTrainingJobs();
+      await get().selectTrainingJob(source);
+      await get().materializeTrainingWeights();
+      await get().selectTrainingJob(running);
+      await get().liveAttachTrainingWeights();
+      await signOutWith("trainingWeightLiveAttach");
+    }, 270_000);
+
+    it("lets no late answer bring them back, nor a late refusal", async () => {
+      /** Sign out while the answer to an action is on its way, and let it arrive after that. */
+      async function signOutBefore(path: string, action: () => Promise<void>): Promise<void> {
+        const release = holdAnswer(path);
+        const late = action();
+        await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+        await get().logoutBrowserUser();
+        release();
+        await late;
+        expectSignedOut();
+        expect(get().error).toBeNull();
+        await get().loginBrowserUser("alice", password);
+        await get().loadTrainingJobs();
+        await get().selectTrainingJob(source);
+      }
+
+      await get().selectTrainingJob(source);
+      await signOutBefore(RESTORE, get().materializeTrainingWeights);
+      const forgotten = "sj_0000000000000000";
+      useStudioStore.setState({ trainingJobId: forgotten });
+      await signOutBefore(RESTORE, get().materializeTrainingWeights);
+
+      const checkpoint = await (await downloadTrainingCheckpoint(source)).text();
+      for (const job of [source, forgotten]) {
+        await get().importTrainingCheckpointText(checkpoint);
+        const plan = get().trainingWeightRestorePlan;
+        if (plan === null) throw new Error("The checkpoint has no weights.");
+        useStudioStore.setState({ trainingWeightRestorePlan: { ...plan, source_job_id: job } });
+        await signOutBefore(`/api/studio/jobs/${job}/artifacts/${plan.weights_artifact.relative_path}`, get().verifyTrainingWeightRestoreArtifact);
+      }
+
+      await get().selectTrainingJob(source);
+      await get().materializeTrainingWeights();
+      const restored = get().trainingWeightMaterialization;
+      await get().selectTrainingJob(running);
+      await signOutBefore(LIVE, get().liveAttachTrainingWeights);
+      useStudioStore.setState({ trainingJobId: source, trainingWeightMaterialization: restored });
+      await signOutBefore(LIVE, get().liveAttachTrainingWeights);
+
+      const saved: string[] = [];
+      const watch = (event: Event) => {
+        if (!(event.target instanceof HTMLAnchorElement) || event.target.download === "") return;
+        event.preventDefault();
+        saved.push(event.target.download);
+      };
+      document.addEventListener("click", watch, true);
+      try {
+        await get().exportTrainingCheckpoint();
+        expect(saved).toEqual([`training_checkpoint_${source}.json`]);
+        await signOutBefore(`/api/training/checkpoint/${source}`, get().exportTrainingCheckpoint);
+        useStudioStore.setState({ trainingJobId: forgotten });
+        await signOutBefore(`/api/training/checkpoint/${forgotten}`, get().exportTrainingCheckpoint);
+        // Neither the file nor the refusal reaches whoever sits at the page after the sign-out.
+        expect(saved).toHaveLength(1);
+      } finally { document.removeEventListener("click", watch, true); }
+    }, 270_000);
+  });
 });

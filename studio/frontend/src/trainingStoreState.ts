@@ -54,6 +54,16 @@ export interface TrainingStartStatePatch {
   trainingWeightLiveAttach: null;
 }
 
+/** The person signed out: every run and everything a run has shown is gone; the settings of the form stay. */
+export interface TrainingSignedOutStatePatch extends Omit<TrainingStartStatePatch, "activeTab" | "error" | "trainingStatus"> {
+  trainingExperimentKey: null;
+  trainingJobs: [];
+  trainingJobsError: null;
+  trainingJobsLoading: false;
+  trainingStatus: "idle";
+  trainingWeightMaterialization: null;
+}
+
 /** The server accepted the run and named it. */
 export interface TrainingStartedStatePatch {
   trainingJobId: string;
@@ -206,6 +216,34 @@ export function trainingStartState(): TrainingStartStatePatch {
     trainingWeightRestoreVerification: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
+  };
+}
+
+/**
+ * Forget the runs of the person who signed out, and all they have shown.
+ *
+ * The next person at this page must not see them. The settings of the form
+ * and the lists it offers are nobody's and stay.
+ *
+ * @returns The patch.
+ */
+export function trainingSignedOutState(): TrainingSignedOutStatePatch {
+  return {
+    trainingConversionResult: null,
+    trainingEpochs: [],
+    trainingExperimentKey: null,
+    trainingJobId: null,
+    trainingJobs: [],
+    trainingJobsError: null,
+    trainingJobsLoading: false,
+    trainingObservedConfig: null,
+    trainingPreregistrationVerdict: null,
+    trainingStatus: "idle",
+    trainingWeightAttach: null,
+    trainingWeightLiveAttach: null,
+    trainingWeightMaterialization: null,
+    trainingWeightRestorePlan: null,
+    trainingWeightRestoreVerification: null,
   };
 }
 
