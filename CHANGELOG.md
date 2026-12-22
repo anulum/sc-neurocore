@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `DPCertificate` calls a federated run compliant only when every round clipped its gradients. Without `clip_norm` a round
+  sends the smallest and the largest gradient as they are, and no ε covers that. `PrivacyAccountant.range_disclosed`
+  and `FederatedRound.status()` say so.
+
 - A federated round charges its privacy budget for every bit a client sends. It charged one stream, however many
   gradients the client sent, and always took the noise of the first client. The parameter of
   `PrivacyAccountant.consume_round` is now called `released_bits`.

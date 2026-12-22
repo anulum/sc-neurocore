@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 from sc_neurocore.federated.federated_sc import (
     AuditLog,
+    DPCertificate,
     DPMechanism,
     FederatedAggregator,
     FederatedClient,
@@ -210,3 +211,18 @@ class TestFederatedRound:
         result = fr.run(data, labels, client_weights=[1.0, 0.0])
         assert result is not None
         np.testing.assert_allclose(result, updates[0], atol=0.05)
+
+    def test_only_a_clipped_round_can_be_certified(self) -> None:
+        """Without a clipping bound the true range is sent, which no epsilon covers."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        for clip_norm, certified in ((1.0, True), (0.0, False)):
+            fr = self._make_round(clip_norm=clip_norm)
+            assert fr.run(data, labels) is not None
+            assert fr.status()["range_disclosed"] is not certified
+            mechanism = fr.clients[0].encoder.dp
+            certificate = DPCertificate.from_accountant(fr.accountant, mechanism, 128)
+            assert certificate.epsilon < fr.accountant.target_epsilon
+            assert certificate.is_compliant is certified
+            assert certificate.to_dict()["compliant"] is certified

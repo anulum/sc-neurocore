@@ -26254,6 +26254,8 @@ Adds up the cost of every released bit at the one order ``alpha`` and converts t
 (ε, δ) (Mironov 2017, Propositions 1 and 3). The result is an upper bound for that order; no
 search for a better order takes place.
 
+``range_disclosed`` says that a round sent the true range of the gradients. No ε covers that.
+
 - **consume_round**(mechanism, released_bits)
   - Account for one round. Returns True if budget remains.
 - **current_epsilon**()
@@ -26337,14 +26339,17 @@ Orchestrates one complete round of federated SC learning.
   - Return current federated learning status.
 
 ### Class `DPCertificate`
-Exportable privacy proof document for regulatory compliance.
+Statement of the privacy cost of a run and of whether it stayed within its target.
+
+It repeats what the accountant holds. It proves nothing about the random numbers of the clients
+or about data that left them in another way.
 
 - **from_accountant**(accountant, mechanism, bitstream_length)
   - Build a differential-privacy certificate from an accountant.
 - **to_dict**()
   - Return the certificate as a serialisable dictionary.
 - **is_compliant**()
-  - Return whether the spent epsilon is within the target budget.
+  - Return whether epsilon is within the target and covers everything the clients sent.
 
 ### Class `AdaptiveEpsilonScheduler`
 Dynamically adjust ε per round based on convergence state.

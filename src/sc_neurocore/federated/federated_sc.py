@@ -167,6 +167,8 @@ class PrivacyAccountant:
     Adds up the cost of every released bit at the one order ``alpha`` and converts the sum to
     (ε, δ) (Mironov 2017, Propositions 1 and 3). The result is an upper bound for that order; no
     search for a better order takes place.
+
+    ``range_disclosed`` says that a round sent the true range of the gradients. No ε covers that.
     """
 
     target_epsilon: float = 10.0
@@ -174,6 +176,7 @@ class PrivacyAccountant:
     alpha: float = 2.0
     rdp_budget: float = 0.0
     rounds_consumed: int = 0
+    range_disclosed: bool = False
 
     def consume_round(self, mechanism: DPMechanism, released_bits: int) -> bool:
         """Account for one round. Returns True if budget remains.
@@ -542,6 +545,7 @@ class FederatedRound:
     accountant: PrivacyAccountant
     round_number: int = 0
     convergence: ConvergenceTracker = field(default_factory=ConvergenceTracker)
+    #: Largest L2 norm of an update; 0 switches clipping off, and the true range is then disclosed.
     clip_norm: float = 0.0
     sampling_rate: float = 1.0
     audit_log: Any = None
@@ -587,6 +591,7 @@ class FederatedRound:
         if self.clip_norm > 0:
             low, high = -self.clip_norm, self.clip_norm
         else:
+            self.accountant.range_disclosed = True
             low = min(float(gradients.min()) for gradients in updates)
             high = max(float(gradients.max()) for gradients in updates)
 
@@ -642,6 +647,7 @@ class FederatedRound:
             "epsilon_remaining": self.accountant.remaining_epsilon(),
             "rounds_consumed": self.accountant.rounds_consumed,
             "budget_exhausted": self.accountant.is_exhausted(),
+            "range_disclosed": self.accountant.range_disclosed,
             "converged": self.convergence.converged,
             "trend": self.convergence.trend,
         }
@@ -652,7 +658,11 @@ class FederatedRound:
 
 @dataclass
 class DPCertificate:
-    """Exportable privacy proof document for regulatory compliance."""
+    """Statement of the privacy cost of a run and of whether it stayed within its target.
+
+    It repeats what the accountant holds. It proves nothing about the random numbers of the clients
+    or about data that left them in another way.
+    """
 
     mechanism: str
     epsilon: float
@@ -681,6 +691,7 @@ class DPCertificate:
                 "rdp_budget": accountant.rdp_budget,
                 "alpha": accountant.alpha,
                 "target_epsilon": accountant.target_epsilon,
+                "range_disclosed": accountant.range_disclosed,
                 "flip_probability": mechanism.flip_probability,
             },
         )
@@ -695,12 +706,14 @@ class DPCertificate:
             "bitstream_length": self.bitstream_length,
             "composition_method": self.composition_method,
             "accountant_state": self.accountant_state,
-            "compliant": self.epsilon <= self.accountant_state.get("target_epsilon", float("inf")),
+            "compliant": self.is_compliant,
         }
 
     @property
     def is_compliant(self) -> bool:
-        """Return whether the spent epsilon is within the target budget."""
+        """Return whether epsilon is within the target and covers everything the clients sent."""
+        if self.accountant_state.get("range_disclosed", False):
+            return False
         return bool(self.epsilon <= self.accountant_state.get("target_epsilon", float("inf")))
 
 
