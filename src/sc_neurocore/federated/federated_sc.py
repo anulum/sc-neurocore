@@ -447,13 +447,21 @@ class FederatedAggregator:
         commitments: List[str],
         nonces: Optional[List[bytes]] = None,
     ) -> List[bool]:
-        """Verify that submitted bitstreams match commitments."""
-        results = []
-        for i, (bs_list, commitment) in enumerate(zip(client_bitstreams, commitments)):
-            concatenated = np.concatenate(bs_list)
-            nonce = nonces[i] if nonces else None
-            results.append(CommitmentScheme.commit(concatenated, nonce) == commitment)
-        return results
+        """Verify that submitted bitstreams match commitments.
+
+        Returns one result per client. Raises ``ValueError`` when the clients, the commitments and
+        the nonces are not equally many, because a client would then go unchecked.
+        """
+        counts = [len(client_bitstreams), len(commitments)]
+        if nonces is not None:
+            counts.append(len(nonces))
+        if len(set(counts)) != 1:
+            raise ValueError(f"updates, commitments and nonces differ in number: {counts}")
+        salts = [None] * len(commitments) if nonces is None else nonces
+        return [
+            CommitmentScheme.verify(np.concatenate(streams), commitment, nonce)
+            for streams, commitment, nonce in zip(client_bitstreams, commitments, salts)
+        ]
 
 
 # ── Client Subsampling ───────────────────────────────────────────────

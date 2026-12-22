@@ -11,10 +11,11 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.federated.federated_sc import (
-    bitstream_probability,
     CommitmentScheme,
     FederatedAggregator,
+    bitstream_probability,
     lfsr_encode,
 )
 
@@ -114,3 +115,17 @@ class TestFederatedAggregator:
         good = CommitmentScheme.commit(np.concatenate(bs_a))
         results = agg.verify_commitments([bs_a, bs_b], [good, "deadbeef"])
         assert results == [True, False]
+
+    @pytest.mark.parametrize(
+        ("committed", "nonces"),
+        [(1, None), (3, None), (2, []), (2, [b"n"]), (2, [b"n", b"n", b"n"])],
+    )
+    def test_a_client_without_a_commitment_or_nonce_is_not_skipped(
+        self, committed: int, nonces: list[bytes] | None
+    ) -> None:
+        """Lists of different length are refused instead of being cut to the shortest."""
+        aggregator = FederatedAggregator(num_clients=2, bitstream_length=4)
+        update = [np.array([1, 0, 1, 1], dtype=np.uint8)]
+        commitments = [CommitmentScheme.commit(update[0], b"n")] * committed
+        with pytest.raises(ValueError, match="updates, commitments and nonces differ in number"):
+            aggregator.verify_commitments([update, update], commitments, nonces)

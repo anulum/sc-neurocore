@@ -995,6 +995,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- `FederatedAggregator.verify_commitments` refuses updates, commitments and nonces that differ in number. It
+  stopped at the shortest list, so a client without a commitment went unchecked.
+
 - A refusal of the network goes when the run's duration or time step is corrected, also by choosing a model. It stayed
   until the next edit of the network.
 
