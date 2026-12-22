@@ -1,6 +1,13 @@
-# Development dependencies for SC-NeuroCore
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Development dependencies
+#
 # Canonical source of truth: pyproject.toml [project.optional-dependencies.dev]
-# tests/test_public_api_install_profiles.py checks that this file mirrors it.
+# tests/test_requirements_files_mirror_pyproject.py checks that this file mirrors it.
 -r requirements.txt
 pytest>=9.1.1
 pytest-cov>=7.1.0
