@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from sc_neurocore.federated.federated_sc import (
     AuditLog,
     DPMechanism,
@@ -148,3 +149,29 @@ class TestFederatedRound:
         entries = log.to_list()
         assert entries[0]["round"] == 1
         assert entries[1]["round"] == 2
+
+    def test_an_update_altered_after_its_commitment_stops_the_round(self) -> None:
+        """A participant who commits to one update and sends another is named, and nothing is used."""
+
+        class Cheat(FederatedClient):
+            """A participant who flips one bit of its honest update after committing to it."""
+
+            def encode_gradients(
+                self, gradients: np.ndarray
+            ) -> tuple[list[np.ndarray], str, float, float]:
+                """Commit like every client and then send another first bit."""
+                streams, commitment, low, high = super().encode_gradients(gradients)
+                streams[0][0] ^= 1
+                return streams, commitment, low, high
+
+        log = AuditLog()
+        fr = self._make_round(audit_log=log)
+        fr.clients[1] = Cheat(client_id=7, encoder=fr.clients[1].encoder)
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        with pytest.raises(ValueError, match=r"clients \[7\] do not match their commitments"):
+            fr.run(data, labels)
+        assert fr.accountant.rounds_consumed == 1
+        assert fr.convergence.grad_norms == []
+        assert log.total_rounds == 0

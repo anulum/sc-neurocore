@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `FederatedRound.run` checks each update against the commitment of its client before it aggregates, and raises
+  `ValueError` naming the clients whose update does not match. The commitments were collected and never checked,
+  and the nonce needed for the check was thrown away; `FederatedClient.nonce` now keeps it.
+
 - A commitment to an array covers its data type and its shape. `ZKPVerifier` and the federated `CommitmentScheme`
   hashed the bytes only, so the same bytes could be opened as another type with other values, and a byte could move from
   the nonce into the data. Commitments made by earlier versions are not accepted; make them again.

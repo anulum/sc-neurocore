@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 from sc_neurocore.federated.federated_sc import (
+    CommitmentScheme,
     DPMechanism,
     FederatedClient,
     SCGradientEncoder,
@@ -49,3 +50,17 @@ class TestFederatedClient:
         bs1, _, _, _ = c1.encode_gradients(grads)
         bs2, _, _, _ = c2.encode_gradients(grads)
         assert not np.array_equal(bs1[0], bs2[0])
+
+    def test_the_commitment_can_be_checked_with_the_nonce_the_client_keeps(self) -> None:
+        """Each encoding draws a new nonce, and only the latest opens the latest commitment."""
+        encoder = SCGradientEncoder(bitstream_length=128, dp=DPMechanism(epsilon=2.0))
+        client = FederatedClient(client_id=3, encoder=encoder)
+        assert client.nonce is None
+        client.encode_gradients(np.array([0.1, -0.2]))
+        earlier = client.nonce
+        streams, commitment, _, _ = client.encode_gradients(np.array([0.1, -0.2]))
+        sent = np.concatenate(streams)
+        assert earlier is not None and client.nonce is not None
+        assert CommitmentScheme.verify(sent, commitment, client.nonce) is True
+        assert CommitmentScheme.verify(sent, commitment, earlier) is False
+        assert CommitmentScheme.verify(sent, commitment) is False

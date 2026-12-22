@@ -325,6 +325,7 @@ class FederatedClient:
     rng: np.random.Generator = field(default_factory=lambda: np.random.default_rng(42))
     local_weights: Optional[np.ndarray[Any, Any]] = None
     commitment: Optional[str] = None
+    nonce: Optional[bytes] = None
 
     def __post_init__(self) -> None:
         """Seed the client RNG deterministically from the client id."""
@@ -356,15 +357,16 @@ class FederatedClient:
     ) -> Tuple[List[np.ndarray[Any, Any]], str, float, float]:
         """Encode gradients as privatised SC bitstreams + commitment.
 
-        Returns: (bitstreams, commitment_hash, g_min, g_max)
+        Returns: (bitstreams, commitment_hash, g_min, g_max). The nonce of the commitment stays in
+        ``nonce``: whoever checks the bitstreams against the commitment needs it.
         """
         seeds = self.rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
         bitstreams = self.encoder.encode(gradients, seeds, self.rng)
 
         # Commit to the privatised bitstreams
         concatenated = np.concatenate(bitstreams)
-        nonce = CommitmentScheme.generate_nonce(self.rng)
-        self.commitment = CommitmentScheme.commit(concatenated, nonce)
+        self.nonce = CommitmentScheme.generate_nonce(self.rng)
+        self.commitment = CommitmentScheme.commit(concatenated, self.nonce)
 
         return bitstreams, self.commitment, float(gradients.min()), float(gradients.max())
 
@@ -545,7 +547,9 @@ class FederatedRound:
     ) -> Optional[np.ndarray[Any, Any]]:
         """Execute one federated round.
 
-        Returns aggregated gradient if privacy budget allows, None otherwise.
+        Returns aggregated gradient if privacy budget allows, None otherwise. Raises ``ValueError``
+        when the bitstreams of a client do not match its commitment; the round then aggregates
+        nothing, but its privacy budget is spent, because the bitstreams have left the clients.
         """
         if self.accountant.is_exhausted():
             return None
@@ -563,6 +567,7 @@ class FederatedRound:
 
         all_bitstreams = []
         all_commitments = []
+        all_nonces = []
         g_mins, g_maxs = [], []
 
         for idx, client in zip(active_indices, active):
@@ -572,6 +577,7 @@ class FederatedRound:
             bitstreams, commitment, g_min, g_max = client.encode_gradients(gradients)
             all_bitstreams.append(bitstreams)
             all_commitments.append(commitment)
+            all_nonces.append(client.nonce or b"")
             g_mins.append(g_min)
             g_maxs.append(g_max)
 
@@ -579,6 +585,11 @@ class FederatedRound:
         dp_mech = active[0].encoder.dp
         bl = active[0].encoder.bitstream_length
         self.accountant.consume_round(dp_mech, bl)
+
+        verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
+        altered = [client.client_id for client, matches in zip(active, verified) if not matches]
+        if altered:
+            raise ValueError(f"the bitstreams of clients {altered} do not match their commitments")
 
         # Select weights for active clients
         if client_weights is not None:
