@@ -162,7 +162,7 @@ uses it for supported hot paths. If it is absent, Python/NumPy fallbacks remain
 available.
 
 Release automation builds pre-built `sc_neurocore_engine` wheels with `maturin`
-for CPython 3.14 on Linux x86_64/aarch64, macOS, and Windows. Prefer a
+for CPython 3.14 and 3.15 on Linux x86_64/aarch64, macOS, and Windows. Prefer a
 matching release wheel:
 
 ```bash
@@ -211,10 +211,23 @@ The package version is stated once, as `VERSION` in `_version.py`; the
 package root `src/sc_neurocore/__init__.py` re-exports it as `__version__`
 and is refused if it states a version of its own.
 
+## Python 3.15
+
+The base package and most extras install on Python 3.15 from wheels. Two packages
+had no wheel for it on 2026-12-22, so `pip` builds them from source:
+
+| Package | Extras that need it | Needed for the build |
+|---|---|---|
+| `h5py` 3.16.0 | `studio`, `nir`, `sonata`, `interop-snntorch`, `interop-sinabs`, `full` | A C compiler and the HDF5 headers, for example `libhdf5-dev` and `pkg-config` on Debian and Ubuntu |
+| `numexpr` 2.14.2, through PyTables | `neuroml` | A C++ compiler |
+
+On Python 3.14 every extra installs from wheels. The Studio desktop bundle and the
+locked workstation environment use CPython 3.14.
+
 ## Recording codec installation
 
 Use the same Python environment for the base package, the optional engine
-and the `sc-neurocore` command. Both packages require Python 3.14.
+and the `sc-neurocore` command. Both packages require Python 3.14 or newer.
 A native wheel must match the operating system, architecture and Python ABI.
 Use matching package versions for the current whole-container codec.
 

@@ -130,7 +130,7 @@ The optional Hub-facing federation surface lives under
 declares the schema-A capability manifest, the eight advertised verbs, and the
 evidence-bundle contracts consumed by SCPN Studio platform federation.
 
-Federation requires Python 3.14 and Platform `>=0.11,<0.12`. Its manifest
+Federation requires Python 3.14 or newer and Platform `>=0.11,<0.12`. Its manifest
 declares contract era `v2`; consumers must support that era. Install the optional
 SDK before generating or checking the committed manifest:
 

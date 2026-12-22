@@ -354,7 +354,7 @@ def test_publish_workflow_engine_wheel_release_matrix_matches_ci() -> None:
     arm_matrix = jobs["build-engine-linux-arm"]["strategy"]["matrix"]
 
     assert build_matrix["os"] == ["ubuntu-24.04", "windows-2025-vs2026", "macos-26"]
-    assert build_matrix["python-version"] == ["3.14"]
+    assert build_matrix["python-version"] == ["3.14", "3.15"]
     assert arm_matrix["python-version"] == build_matrix["python-version"]
 
     build_text = _run_text(jobs["build-engine-wheels"])
@@ -378,7 +378,7 @@ def test_rust_engine_release_fallback_docs_name_wheel_and_source_paths() -> None
 
     assert "python -m pip install sc_neurocore_engine" in docs
     assert "python -m maturin develop --release" in docs
-    assert "CPython 3.14" in docs
+    assert "CPython 3.14 and 3.15" in docs
     assert "Linux x86_64/aarch64, macOS, and Windows" in docs
     assert "local Rust toolchain" in docs
 

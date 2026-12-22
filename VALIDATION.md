@@ -17,7 +17,7 @@
 | Bridge (PyO3) | — | Maturin build + Python import smoke test |
 | HDL formal verification | 92 proof jobs | SymbiYosys `.sby` jobs under `hdl/formal/` (catalogue model checks and legacy SC cores; the README's count is test-bound) |
 
-CI runs tests on Python 3.14 (Ubuntu) and the Rust engine tests on Ubuntu, Windows and macOS.
+CI runs tests on Python 3.14 and 3.15 (Ubuntu) and the Rust engine tests on Ubuntu, Windows and macOS.
 
 ## CI Validation Gates
 
@@ -28,7 +28,7 @@ All gates must pass before merge.
 | ruff format | `ci.yml` | `ruff format --check` |
 | ruff | `ci.yml` | `ruff check` (import hygiene, code quality) |
 | bandit | `ci.yml` | Security static analysis (SAST) |
-| test + coverage | `ci.yml` | `pytest --cov-fail-under=100` on Python 3.14 |
+| test + coverage | `ci.yml` | `pytest --cov-fail-under=100` on Python 3.14, and the same suite without coverage on Python 3.15 |
 | installed NIR interoperability | `ci.yml` | Separate hash-pinned snnTorch and Sinabs profiles, real conversions, nonempty JUnit results and zero supported-profile skips |
 | spdx-guard | `ci.yml` | SPDX license headers on all `.py`, `.rs`, `.v` files |
 | build | `ci.yml` | `python -m build` + smoke import |

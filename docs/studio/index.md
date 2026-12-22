@@ -1202,7 +1202,7 @@ cd bridge && python -m maturin develop --release
 
 The optional `sc_neurocore_engine` bridge provides SIMD-accelerated
 simulation. Release automation builds pre-built wheels with `maturin` for
-CPython 3.14 on Linux x86_64/aarch64, macOS, and Windows. Use a matching
+CPython 3.14 and 3.15 on Linux x86_64/aarch64, macOS, and Windows. Use a matching
 release wheel when one is provided for your platform, or build it from the
 source checkout with `python -m maturin develop --release`.
 When installed, the Studio automatically uses it for E-I network simulation and

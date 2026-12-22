@@ -221,13 +221,14 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
     test = ci_job("test")
     matrix = test["strategy"]["matrix"]
     include = matrix["include"]
-    assert matrix["python-minor"] == ["3.14"]
+    assert matrix["python-minor"] == ["3.14", "3.15"]
     assert (
         matrix["shard-index"] == "${{ fromJSON(needs.test-timing-baseline.outputs.shard-indices) }}"
     )
     assert int(ci_job_workflow_env("test")["SCN_CI_SHARD_COUNT"]) == 8
     coverage = [leg for leg in include if leg.get("coverage") is True]
     assert coverage == [{"python-minor": "3.14", "python-version": "3.14.11", "coverage": True}]
+    assert {"python-minor": "3.15", "python-version": "3.15.3"} in include
     assert "matrix.shard-index" in test["name"]
     assert "matrix.coverage" in test["name"]
 
@@ -268,7 +269,13 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
-    assert "compatibility-union" not in ci_jobs()
+    compatibility = ci_job("compatibility-union")
+    assert compatibility["name"] == "test (3.15)"
+    assert compatibility["needs"] == ["test"]
+    assert compatibility["if"] == "${{ !cancelled() }}"
+    assert compatibility["steps"][0]["uses"].startswith("step-security/harden-runner@")
+    assert compatibility["steps"][1]["env"] == {"TEST_RESULT": "${{ needs.test.result }}"}
+    assert compatibility["steps"][1]["run"] == 'test "$TEST_RESULT" = success'
 
 
 def test_hosted_shards_share_current_abi_wheels_and_one_execution_plan() -> None:
@@ -333,11 +340,17 @@ def test_hosted_shards_share_current_abi_wheels_and_one_execution_plan() -> None
     planner = next(
         step["run"] for step in jobs["test-timing-baseline"]["steps"] if step.get("id") == "plan"
     )
-    assert "--lanes=3.14 --coverage-lane=3.14 " in planner
+    assert "--lanes=3.14,3.15 --coverage-lane=3.14 " in planner
     assert '--shard-count="$SCN_CI_SHARD_COUNT"' in planner
     assert "--coverage-lane=3.14" in timing_steps[verify]["run"]
-    assert '--artifact-prefix="test-results-py3.14-shard"' in timing_steps[record]["run"]
-    assert '--output="$directory/3.14.json"' in timing_steps[record]["run"]
+    assert "for lane in 3.14 3.15; do" in timing_steps[record]["run"]
+    assert '--artifact-prefix="test-results-py${lane}-shard"' in timing_steps[record]["run"]
+    assert (
+        '--previous="$RUNNER_TEMP/pytest-plan/history/${lane}.json"' in timing_steps[record]["run"]
+    )
+    assert '--output="$directory/${lane}.json"' in timing_steps[record]["run"]
+    patterns = [step.get("with", {}).get("pattern") for step in timing_steps]
+    assert "test-results-py*-shard*" in patterns, "the plan is verified against every lane"
     commands = timing_steps[verify]["run"]
     assert '--coverage-discovery="$RUNNER_TEMP/coverage-modules.nul"' in commands
     assert '--compatibility-discovery="$RUNNER_TEMP/compatibility-modules.nul"' in commands

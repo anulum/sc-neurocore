@@ -224,12 +224,14 @@ def test_no_docstring_promises_an_unsupported_or_untested_python() -> None:
 
 
 def test_the_faq_answer_is_the_tested_matrix() -> None:
-    """The FAQ names the one tested interpreter, which is the floor, and says CI tests it."""
+    """The FAQ names exactly the tested interpreters, from the floor up, and says CI tests both."""
     tested = _tested()
     faq = (ROOT / "docs/guides/faq.md").read_text(encoding="utf-8")
     answer = faq.split("### Which Python versions are supported?", 1)[1].split("\n### ", 1)[0]
-    assert tested == [_floor()]
-    assert f"Python 3.{tested[0]}. CI tests it on every commit." in answer
+    assert tested[0] == _floor()
+    named = " and ".join(f"3.{minor}" for minor in tested)
+    assert len(tested) == 2
+    assert f"Python {named}. CI runs the complete test suite on both." in answer
 
 
 def test_the_statement_finder_reads_each_form() -> None:

@@ -617,7 +617,7 @@ jobs:
           python -m tools.pytest_shard_plan create \
             --coverage-discovery="$directory/coverage-modules.nul" \
             --compatibility-discovery="$directory/compatibility-modules.nul" \
-            --lanes=3.14 --coverage-lane=3.14 \
+            --lanes=3.14,3.15 --coverage-lane=3.14 \
             --shard-count="$SCN_CI_SHARD_COUNT" --history="$directory/history" \
             --target-seconds=900 --output="$directory/plan.json"
           python -c 'import json, sys; print("shard-indices=" + json.dumps(list(range(1, int(sys.argv[1]) + 1))))' \
@@ -639,7 +639,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.14.11"]
+        python-version: ["3.14.11", "3.15.3"]
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -821,21 +821,24 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-minor: ["3.14"]
+        python-minor: ["3.14", "3.15"]
         shard-index: ${{ fromJSON(needs.test-timing-baseline.outputs.shard-indices) }}
         # Exact interpreter patch pins shrink the setup-python mutable-manifest
         # surface (actions/python-versions is fetched at runtime with no
         # per-artifact digest — accepted + tracked residual, see
         # docs/internal/ci_supply_chain_residuals.md). `python-minor` keeps the
         # branch-protection-required job name `test (3.14)` stable across patch
-        # bumps through `coverage-union`. CPython 3.14 is the only supported
-        # interpreter; it runs the complete instrumented suite across eight
-        # shards. `primary` selects native desktop/browser admission, not the
-        # other exact gates.
+        # bumps through `coverage-union`. CPython 3.14 runs the complete
+        # instrumented suite across eight shards; CPython 3.15 runs the same
+        # suite without instrumentation, and `compatibility-union` reports it.
+        # `primary` selects native desktop/browser admission, not the other
+        # exact gates.
         include:
           - python-minor: "3.14"
             python-version: "3.14.11"
             coverage: true
+          - python-minor: "3.15"
+            python-version: "3.15.3"
           - python-minor: "3.14"
             shard-index: 1
             primary: true
@@ -3264,7 +3267,7 @@ jobs:
           path: ${{ runner.temp }}/pytest-plan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          pattern: test-results-py3.14-shard*
+          pattern: test-results-py*-shard*
           path: ${{ runner.temp }}/pytest-reports
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -3287,9 +3290,11 @@ jobs:
         run: |
           directory="$RUNNER_TEMP/pytest-next-timings"
           mkdir -p "$directory"
-          python tools/pytest_shards.py record --reports="$RUNNER_TEMP/pytest-reports" \
-            --artifact-prefix="test-results-py3.14-shard" \
-            --previous="$RUNNER_TEMP/pytest-plan/history/3.14.json" --output="$directory/3.14.json"
+          for lane in 3.14 3.15; do
+            python tools/pytest_shards.py record --reports="$RUNNER_TEMP/pytest-reports" \
+              --artifact-prefix="test-results-py${lane}-shard" \
+              --previous="$RUNNER_TEMP/pytest-plan/history/${lane}.json" --output="$directory/${lane}.json"
+          done
       - name: Retain verified main timing records for the final CI job
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -3668,6 +3673,25 @@ jobs:
           fail_ci_if_error: false
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  compatibility-union:
+    # One stable check name for the shards that run without instrumentation.
+    name: test (3.15)
+    runs-on: ubuntu-24.04
+    needs: [test]
+    # A skipped job would report success to branch protection.
+    if: ${{ !cancelled() }}
+    timeout-minutes: 5
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Require every test shard to pass
+        env:
+          TEST_RESULT: ${{ needs.test.result }}
+        shell: bash
+        run: test "$TEST_RESULT" = success
 
   test-training:
     runs-on: ubuntu-24.04
@@ -4185,6 +4209,7 @@ jobs:
       - recorder-coverage
       - native-go-windows-refusal
       - coverage-union
+      - compatibility-union
       - test-training
       - test-optics-extra
       - test-optional-extras

@@ -32,7 +32,11 @@ gradient training (`pip install sc-neurocore[training]`).
 
 ### Which Python versions are supported?
 
-Python 3.14. CI tests it on every commit.
+Python 3.14 and 3.15. CI runs the complete test suite on both.
+
+On 3.15, two packages that some extras need have no wheel yet, so `pip` builds
+them from source: see
+[Python 3.15](install_profiles.md#python-315).
 
 ---
 

@@ -24,14 +24,14 @@ schema = "sc-neurocore.toolchain-manifest.v1"
 labels = ["ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025-vs2026", "macos-26"]
 
 [python]
-# Exact releases: the only supported interpreter, and the unsupported
-# interpreter the Lapicque capture check refuses.
+# Exact releases: the two supported interpreters. The Lapicque capture admits
+# only the first; its check uses the second as the interpreter it refuses.
 versions = ["3.14.11", "3.15.3"]
-# The version this host and every leg run.
+# The version this host runs, and every leg but the 3.15 test shards and wheels.
 main = "3.14.11"
 # Wheel build and test legs across Windows, macOS and Linux name the minor
 # only, so each leg takes the newest patch setup-python offers for its system.
-wheel_minors = ["3.14"]
+wheel_minors = ["3.14", "3.15"]
 # The jobs, as <workflow file>:<job>, in which a minor alone is accepted.
 wheel_jobs = [
     "publish.yml:build-engine-wheels",

@@ -11,7 +11,7 @@
 The capture profile exercises the original five-language benchmark through the
 [capture command](lapicque_timing_samples.md) and the
 [sample validator](lapicque_sample_validation.md). It requires Linux, CPython
-3.14, all five built backends and a separately installed unsupported interpreter
+3.14, all five built backends and a separately installed interpreter of another version
 for the actual runtime-refusal test. The refusal is traced with coverage inside
 that interpreter, so it needs the same hash-locked coverage as the primary one.
 The CI profile selects CPython 3.14.11, uses CPython 3.15.3 for that refusal,

@@ -118,6 +118,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- SC-NeuroCore supports Python 3.15 besides 3.14. CI runs the complete test suite on both, and the wheel and release
+  builds make engine wheels for both on Linux, macOS and Windows. The base package and most extras install from wheels.
+  On 3.15, `pip` builds `h5py` (extras `studio`, `nir`, `sonata`, `interop-snntorch`, `interop-sinabs`, `full`) and
+  `numexpr` (extra `neuroml`) from source until they publish wheels for it.
+
 - A coverage debt page registers every owner-licensed guard with the reason no input reaches it and the test that
   holds its invariant, and marks the guards that still need one. It also lists unreached code that is kept in files
   outside the coverage threshold, and code removed as provably useless, with the proof. A contract test compares the

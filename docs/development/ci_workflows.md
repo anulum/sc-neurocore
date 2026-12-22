@@ -17,11 +17,11 @@ This text was part of the repository README until the README became a short land
 | Workflow | Purpose |
 |----------|---------|
 | **audit-cadence.yml** | Scheduled repository, release-evidence, and policy audits |
-| **ci.yml** | Lint (ruff format + ruff check + bandit) + Test (Python 3.14, coverage gate enforced in CI) + Build |
+| **ci.yml** | Lint (ruff format + ruff check + bandit) + Test (Python 3.14 with the coverage gate, Python 3.15 without coverage) + Build |
 | **recorder-coverage.yml** | Native Linux/Windows recorder branch coverage, required artifacts, and portable gap enforcement |
 | **compiler-e2e.yml** | Compiler end-to-end lowering, simulation, and evidence gates |
 | **v3-engine.yml** | Rust engine `cargo test` + `cargo clippy` |
-| **v3-wheels.yml** | Cross-platform wheels (Linux, macOS, Windows × Python 3.14) |
+| **v3-wheels.yml** | Cross-platform wheels (Linux, macOS, Windows × Python 3.14 and 3.15) |
 | **docker.yml** | Build & push Docker image to GHCR on release tags |
 | **docs.yml** | MkDocs → GitHub Pages; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
 | **publish.yml** | Publish `sc-neurocore`, engine wheels, and `engine/` crate releases; retries skip already-published PyPI/crates.io versions |

@@ -38,7 +38,7 @@ Thank you for your interest in SC-NeuroCore. Contributions are welcome under the
 
 On Linux x86-64, reproduce the hosted Studio training test environment with the
 locked CPU dependencies after setting up the development environment above.
-Use CPython 3.14, the only supported interpreter.
+Use CPython 3.14, the version of the hosted coverage run.
 
 ```bash
 python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
@@ -154,10 +154,12 @@ another checkout, point `PYTHON_JULIAPKG_PROJECT` at a private copy of the
 project and set `SC_NEUROCORE_REQUIRE_JULIA=1`. The main CI workflow sets it
 for every job.
 
-Hosted CI partitions the complete test-module list into eight shards on
-CPython 3.14, then runs each shard in memory-reclaiming batches. Every module
-runs once; interpreter-independent formal proofs retain their single coverage
-run. Focused coverage and backend gates are distributed among the shards. The
+Hosted CI partitions the complete test-module list into eight shards for each
+supported interpreter, CPython 3.14 and 3.15, then runs each shard in
+memory-reclaiming batches. Every module runs once on each: on 3.14 with coverage,
+on 3.15 without. The interpreter-independent formal proofs run on 3.14 alone.
+Focused coverage and backend gates are distributed among the 3.14 shards. The
+`test (3.15)` check repeats the result of all shards under a stable name. The
 required `test (3.14)` check requires all test shards to succeed. It combines all
 eight indexed coverage artifacts and native Windows refusal data before applying
 the unchanged 100% gate. A failed, absent or misidentified shard cannot pass.
