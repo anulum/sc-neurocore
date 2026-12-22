@@ -800,7 +800,8 @@ describe("the runs of the service", () => {
       requests.length = 0;
       events.release();
       try { await expect.poll(() => get().trainingJobsError, { timeout: 30_000, interval: 20 }).not.toBeNull(); } finally { leave(); }
-      await dom.happyDOM.waitUntilComplete();
+      // A list that is still awaited is asked for every quarter of a second.
+      await new Promise((resolve) => { setTimeout(resolve, 1_000); });
       expect(asked(JOBS)).toBe(1);
       expect(get().trainingJobsError).toContain(await refusal("/api/training/jobs"));
     }, 60_000);
