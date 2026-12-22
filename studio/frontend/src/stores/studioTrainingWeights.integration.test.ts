@@ -14,7 +14,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { attachTrainingWeights, attachTrainingWeightsLive, downloadTrainingCheckpoint, fetchTrainingStatus, restoreTrainingWeights, startTraining, stopTraining } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -66,7 +66,7 @@ beforeAll(async () => {
   navigation.disableFallbackToSetURL = true;
   document.addEventListener("click", watch, true);
   finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1 }))).job_id;
-  while ((await fetchTrainingStatus(finished)).status !== "completed") await new Promise((resolve) => { setTimeout(resolve, 250); });
+  await jobReaches(() => fetchTrainingStatus(finished), "completed");
   checkpoint = await (await downloadTrainingCheckpoint(finished)).text();
   running = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1_000_000 }))).job_id;
   await new Promise<void>((resolve, reject) => {

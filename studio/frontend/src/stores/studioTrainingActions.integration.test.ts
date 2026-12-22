@@ -16,7 +16,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { downloadTrainingCheckpoint, fetchTrainingJobs, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
@@ -151,16 +151,6 @@ async function wire(): Promise<{ origin: string; open: () => number; cut: () => 
 }
 
 /**
- * Wait until the service gives a run a status; the time limit is that of the hook that waits.
- *
- * @param job - The run.
- * @param status - The status.
- */
-async function reaches(job: string, status: string): Promise<void> {
-  while ((await fetchTrainingStatus(job)).status !== status) await new Promise((resolve) => { setTimeout(resolve, 250); });
-}
-
-/**
  * The processes the service works in: its own children.
  *
  * @returns Their ids.
@@ -188,7 +178,7 @@ describe("the runs of the service", () => {
     dom.happyDOM.setURL(origin);
     finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1,
       preregistration: { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." } }))).job_id;
-    await reaches(finished, "completed");
+    await jobReaches(() => fetchTrainingStatus(finished), "completed");
     running = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1_000_000 }))).job_id;
     // Its process first loads the training library, which no case below has to wait for.
     await new Promise<void>((resolve, reject) => {
@@ -674,6 +664,12 @@ describe("the runs of the service", () => {
       const said = get().error;
       expect(said).toMatch(/\S/);
       await expect.poll(() => listedAs(started), { timeout: 30_000, interval: 50 }).toBe("failed");
+      // Whoever waits for such a run to complete is told at once how it ended and why.
+      const waiting = jobReaches(() => fetchTrainingStatus(started ?? ""), "completed").then(() => "completed", String);
+      const { error } = await fetchTrainingStatus(started ?? "");
+      expect(await Promise.race([waiting, new Promise((resolve) => { setTimeout(resolve, 20_000, "still waiting"); })]))
+        .toBe(`Error: The job is failed, not completed; the service says: ${String(error)}`);
+      expect(error).toMatch(/\S/);
 
       // Followed again, it is known to have failed: its events only bring a new list.
       await get().selectTrainingJob(started ?? "");

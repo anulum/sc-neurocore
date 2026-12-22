@@ -57,6 +57,31 @@ async function waitReady(origin: string): Promise<void> {
   throw new Error("Candidate HTTP health did not become ready.");
 }
 
+/** What a job's status route says of it. */
+interface JobReading {
+  status: string;
+  error: string | null;
+}
+
+/**
+ * Wait until a job of the server has a status; the time limit is that of the test or hook that waits.
+ *
+ * A job that has ended otherwise will never have it. The wait stops then and
+ * says how the job ended and why, instead of running into a deadline that
+ * tells neither.
+ *
+ * @param read - Asks the service for the job.
+ * @param wanted - The status to wait for.
+ */
+export async function jobReaches(read: () => Promise<JobReading>, wanted: string): Promise<void> {
+  for (let job = await read(); job.status !== wanted; job = await read()) {
+    if (!["pending", "running", "cancelling"].includes(job.status)) {
+      throw new Error(`The job is ${job.status}, not ${wanted}; the service says: ${String(job.error)}`);
+    }
+    await delay(250);
+  }
+}
+
 /**
  * Start production HTTP routes instead of replacing fetch or job workers.
  *

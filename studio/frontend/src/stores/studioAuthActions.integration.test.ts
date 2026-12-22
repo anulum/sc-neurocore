@@ -15,7 +15,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { downloadTrainingCheckpoint, fetchStudioAuthSession, fetchTrainingStatus, setStudioAuthToken, startTraining, stopTraining } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTH_STORAGE_KEY, unauthenticatedStudioAuthSession } from "../studioAuthSession";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
@@ -383,7 +383,7 @@ describe("signing out", () => {
       await get().loginBrowserUser("alice", password);
       const settled = trainingRequestBody({ ...initial.trainingConfig, epochs: 1 });
       source = (await startTraining(settled)).job_id;
-      while ((await fetchTrainingStatus(source)).status !== "completed") await new Promise((resolve) => { setTimeout(resolve, 250); });
+      await jobReaches(() => fetchTrainingStatus(source), "completed");
       running = (await startTraining({ ...settled, epochs: 1_000_000 })).job_id;
       await new Promise<void>((resolve, reject) => {
         const events = connectStudioTrainingEventSource(running, {

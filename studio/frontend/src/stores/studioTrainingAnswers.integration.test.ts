@@ -14,7 +14,7 @@ import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { fetchTrainingJobs, fetchTrainingStatus, startTraining } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
@@ -76,7 +76,7 @@ beforeAll(async () => {
   asked = (await startTraining(settled)).job_id;
   other = (await startTraining(settled)).job_id;
   for (const job of [asked, other]) {
-    while ((await fetchTrainingStatus(job)).status !== "completed") await new Promise((resolve) => { setTimeout(resolve, 250); });
+    await jobReaches(() => fetchTrainingStatus(job), "completed");
   }
 }, 360_000);
 

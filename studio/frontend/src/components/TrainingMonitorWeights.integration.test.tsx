@@ -13,7 +13,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
@@ -34,7 +34,7 @@ beforeAll(async () => {
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1 }))).job_id;
-  while ((await fetchTrainingStatus(finished)).status !== "completed") await new Promise((resolve) => { setTimeout(resolve, 250); });
+  await jobReaches(() => fetchTrainingStatus(finished), "completed");
   running = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1_000_000 }))).job_id;
   await new Promise<void>((resolve, reject) => {
     const events = connectStudioTrainingEventSource(running, {
