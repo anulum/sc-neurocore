@@ -82,7 +82,8 @@ export interface StudioTrainingActionBinding {
   readonly actions: StudioTrainingActions;
   /**
    * Stop following the selected training job: close its event stream and outdate every
-   * selection and list reply still on its way, so none of them lands after sign-out.
+   * selection and list reply still on its way, so none of them lands after sign-out. A run
+   * that was started or attached just before is not listed either.
    */
   readonly releaseTrainingSession: () => void;
 }
@@ -108,6 +109,8 @@ export function createStudioTrainingActions(
   let trainingSelectionVersion = 0;
   let trainingListVersion = 0;
   let importVersion = 0;
+  // Counts the sign-outs: what the service still answers then belongs to nobody at this page.
+  let trainingSession = 0;
 
   /**
    * Identify the settings a run would start under, or tell the reader why they cannot be.
@@ -267,13 +270,14 @@ export function createStudioTrainingActions(
     // stale is a change to what was trained, and the reader can change that
     // while the run is going.
     const version = ++trainingSelectionVersion;
+    const session = trainingSession;
     trainingStream?.close();
     trainingStream = null;
     set({ ...trainingStartState(), trainingExperimentKey });
     try {
       const result = await apiStartTraining(trainingRequestBody(s.trainingConfig));
       if (version !== trainingSelectionVersion) {
-        void get().loadTrainingJobs();
+        if (session === trainingSession) void get().loadTrainingJobs();
         return;
       }
       set({ ...trainingStartedState(result.job_id), trainingObservedConfig: s.trainingConfig });
@@ -397,6 +401,7 @@ export function createStudioTrainingActions(
     const trainingExperimentKey = identifyTraining(s.trainingConfig, "Training weight attach failed");
     if (trainingExperimentKey === null) return;
     const version = ++trainingSelectionVersion;
+    const session = trainingSession;
     trainingStream?.close();
     trainingStream = null;
     set({ trainingStatus: "starting", error: null });
@@ -405,7 +410,7 @@ export function createStudioTrainingActions(
         s.trainingJobId, trainingRequestBody(s.trainingConfig), undefined, mode,
       );
       if (version !== trainingSelectionVersion) {
-        void get().loadTrainingJobs();
+        if (session === trainingSession) void get().loadTrainingJobs();
         return;
       }
       const attach = decodeTrainingAttachment(answer, s.trainingJobId, mode);
@@ -453,6 +458,7 @@ export function createStudioTrainingActions(
     releaseTrainingSession: () => {
       trainingSelectionVersion += 1;
       trainingListVersion += 1;
+      trainingSession += 1;
       trainingStream?.close();
       trainingStream = null;
     },

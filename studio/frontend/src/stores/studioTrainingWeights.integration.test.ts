@@ -9,7 +9,6 @@
 // @vitest-environment happy-dom
 
 import { resolveObjectURL } from "node:buffer";
-import { createServer } from "node:http";
 
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -17,6 +16,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { attachTrainingWeights, attachTrainingWeightsLive, downloadTrainingCheckpoint, fetchTrainingStatus, restoreTrainingWeights, startTraining, stopTraining } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
+import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
@@ -177,6 +177,10 @@ describe("the checkpoint of a run", () => {
     expect(get().error).toMatch(/\S/);
     expect(get().error).not.toMatch(/^Training checkpoint JSON is invalid: /);
     expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingConfig: settingsBefore, trainingWeightRestorePlan: null });
+
+    // A file the browser cannot read need not come with a reason.
+    await get().importTrainingCheckpointText(Promise.reject(new Error("")));
+    expect(get()).toMatchObject({ error: "Training checkpoint import failed", trainingJobId: running, trainingStatus: "running" });
   });
 
   it("gives way to the one chosen after it, read or not", async () => {
@@ -307,10 +311,13 @@ describe("a run from the weights of another", () => {
     const started = get().trainingJobId ?? "";
     expect(started).not.toBe(finished);
     expect(get()).toMatchObject({ error: null, trainingStatus: "running", trainingObservedConfig: form,
-      trainingWeightAttach: { source_job_id: finished, job_id: started, mode } });
+      trainingWeightAttach: { source_job_id: finished, job_id: started, mode }, trainingExperimentKey: studioTrainingKey(form) });
     await expect.poll(() => get().trainingStatus, { timeout: 150_000, interval: 50 }).toBe("completed");
     expect(get().trainingEpochs.length).toBeGreaterThan(0);
     await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { timeout: 30_000, interval: 50 }).toBe("completed");
+    // It was listed as soon as it had started, before its end was read.
+    expect(requests.indexOf(JOBS)).toBeGreaterThan(requests.indexOf(ATTACH));
+    expect(requests.indexOf(JOBS)).toBeLessThan(requests.indexOf(`GET /api/training/status/${started}`));
   }, 210_000);
 
   it("is not started when the service refuses, and the run followed before stays", async () => {
@@ -318,32 +325,6 @@ describe("a run from the weights of another", () => {
     await get().attachTrainingWeights();
     expect(get()).toMatchObject({ trainingJobId: FORGOTTEN, trainingStatus: "completed",
       error: await refusal(attachTrainingWeights(FORGOTTEN, trainingRequestBody(get().trainingConfig))) });
-  });
-
-  /*
-   * The one stand-in of this file: a service of another make that says it took the weights of another run.
-   * No service of this repository answers so, and without such an answer nothing shows that the page reads
-   * it before it follows a run; the nearest real answers are those of the two runs started above.
-   */
-  it("is not followed when the answer is not on the weights asked for", async () => {
-    const other = createServer((_, response) => {
-      response.setHeader("content-type", "application/json");
-      response.end(JSON.stringify({ source_job_id: running, job_id: FORGOTTEN, status: "running", mode: "warm_start", architecture_fingerprint: "" }));
-    });
-    await new Promise<void>((resolve) => { other.listen(0, "127.0.0.1", resolve); });
-    try {
-      const address = other.address();
-      if (address === null || typeof address === "string") throw new Error("No port was given out.");
-      dom.happyDOM.setURL(`http://127.0.0.1:${String(address.port)}`);
-      useStudioStore.setState({ trainingJobId: finished, trainingStatus: "completed" });
-      await get().attachTrainingWeights();
-      expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "completed", trainingWeightAttach: null,
-        error: "Training attachment response does not identify the requested operation" });
-      expect(requests).toEqual([ATTACH]);
-    } finally {
-      dom.happyDOM.setURL(origin);
-      await new Promise((resolve) => { other.close(resolve); other.closeAllConnections(); });
-    }
   });
 
   it("is only listed, and its refusal not told, once another run is followed", async () => {

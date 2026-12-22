@@ -280,6 +280,27 @@ describe("signing out", () => {
     expect(await refusalOf(fetchStudioAuthSession)).toMatch(/\S/);
   }, 90_000);
 
+  it("asks for no list of a person's runs when one starts while they sign out", async () => {
+    await get().loginBrowserUser("alice", password);
+    useStudioStore.setState({ trainingConfig: { ...get().trainingConfig, dataset: "synthetic", epochs: 1 } });
+    const releaseStart = holdAnswer("/api/training/start");
+    const starting = get().startTraining();
+    await expect.poll(() => held, { timeout: 30_000, interval: 20 }).toBeNull();
+    const releaseLogout = holdAnswer(LOGOUT);
+    const signingOut = get().logoutBrowserUser();
+    await asked(`POST ${LOGOUT}`);
+    // Until the service has answered the sign-out, the page still has the token and would be given the list.
+    expect(storedToken()).not.toBeNull();
+    requests.length = 0;
+    releaseStart();
+    await starting;
+    releaseLogout();
+    await signingOut;
+    await dom.happyDOM.waitUntilComplete();
+    expect(calls()).toEqual([]);
+    expectSignedOut();
+  }, 90_000);
+
   it("signs out on the page even when the service cannot be reached, and gives the reason", async () => {
     await followTraining();
     dom.happyDOM.setURL(gone);

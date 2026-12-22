@@ -15,9 +15,10 @@ import { join } from "node:path";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { downloadTrainingCheckpoint, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
+import { downloadTrainingCheckpoint, fetchTrainingJobs, fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
+import { studioTrainingKey } from "../studioExperimentKey";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
@@ -171,6 +172,7 @@ async function workers(): Promise<number[]> {
 }
 
 const JOBS = "GET /api/training/jobs", START = "POST /api/training/start", STOP = "POST /api/training/stop";
+const ATTACH = "POST /api/studio/training/weight-restore/attach", IMPORT = "POST /api/training/checkpoint/import";
 /** A run the service no longer has, as after it lost its records; its refusals are answers and can be kept back. */
 const FORGOTTEN = "sj_0000000000000000";
 const statusOf = (job: string) => `GET /api/training/status/${job}`;
@@ -200,9 +202,24 @@ describe("the runs of the service", () => {
 
   afterAll(async () => {
     dom.happyDOM.setURL(origin);
-    await stopTraining(running);
-    await reaches(running, "stopped");
+    // Not only this run goes on: a case that signs out leaves the one it has started. The service must not end amid them.
+    const goingOn = async () => (await fetchTrainingJobs()).filter((job) => job.status === "running");
+    for (const job of await goingOn()) await stopTraining(job.job_id);
+    while ((await goingOn()).length > 0) await new Promise((resolve) => { setTimeout(resolve, 250); });
   }, 90_000);
+
+  /**
+   * Follow the run that goes on over a wire until its events are the only connection left on it: those of
+   * the answers before are closed by the service, which a busy machine tells the wire later than the page.
+   *
+   * @param line - The wire.
+   */
+  async function followOver(line: Awaited<ReturnType<typeof wire>>): Promise<void> {
+    dom.happyDOM.setURL(line.origin);
+    await follow(running);
+    dom.happyDOM.setURL(origin);
+    await expect.poll(line.open, { timeout: 30_000, interval: 20 }).toBe(1);
+  }
 
   /**
    * List the runs, follow one of them, and wait until its events have arrived. Those of the finished
@@ -222,7 +239,10 @@ describe("the runs of the service", () => {
 
   describe("listed", () => {
     it("are shown, and the newest is followed when the reader follows none", async () => {
-      await get().loadTrainingJobs();
+      useStudioStore.setState({ trainingJobsError: "An earlier failure." });
+      const loading = get().loadTrainingJobs();
+      expect(get()).toMatchObject({ trainingJobsLoading: true, trainingJobsError: null });
+      await loading;
       expect(listed()).toEqual([finished, running]);
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingJobsLoading: false, trainingJobsError: null });
       await expect.poll(() => get().trainingEpochs.length, { timeout: 60_000, interval: 50 }).toBeGreaterThan(0);
@@ -231,9 +251,13 @@ describe("the runs of the service", () => {
     it("leave the run the reader follows alone", async () => {
       await follow(finished);
       requests.length = 0;
-      await get().loadTrainingJobs();
-      expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "completed" });
-      expect(requests.filter((request) => request.startsWith("GET /api/training/status/"))).toEqual([]);
+      // Whatever the page knows of it: its end, nothing yet, or that its events are lost while the service has it no longer.
+      for (const known of [{ trainingStatus: "completed" }, { trainingStatus: "idle" }, { trainingJobId: FORGOTTEN, trainingStatus: "disconnected" }]) {
+        useStudioStore.setState(known);
+        await get().loadTrainingJobs();
+        expect(get()).toMatchObject({ trainingJobId: finished, trainingJobsError: null, ...known });
+      }
+      expect(requests).toEqual([JOBS, JOBS, JOBS]);
     }, 60_000);
 
     it("bring back a run whose events were cut off", async () => {
@@ -288,7 +312,22 @@ describe("the runs of the service", () => {
       await get().selectTrainingJob(running);
       expect(get()).toMatchObject({ trainingJobsError: "Training job is not in the retained list", trainingJobId: null });
       expect(requests).toEqual([]);
-    });
+
+      await follow(finished);
+      await get().selectTrainingJob(FORGOTTEN);
+      expect(get()).toMatchObject({ trainingJobsError: "Training job is not in the retained list", trainingJobId: finished });
+      await get().selectTrainingJob(finished);
+      expect(get()).toMatchObject({ trainingJobsError: null, trainingJobId: finished });
+    }, 60_000);
+
+    it("let go of the events of the one followed before", async () => {
+      const line = await wire();
+      try {
+        await followOver(line);
+        await get().selectTrainingJob(finished);
+        await expect.poll(line.open, { timeout: 30_000, interval: 20 }).toBe(0);
+      } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 90_000);
 
     it("are followed by the last choice, whatever becomes of an older one", async () => {
       await follow(finished);
@@ -324,15 +363,26 @@ describe("the runs of the service", () => {
   describe("started", () => {
     beforeEach(() => { get().setTrainingConfig("epochs", 1); });
 
+    /** The two ways to start a run. */
+    const starts: [string, () => Promise<void>][] = [
+      ["new", () => get().startTraining()],
+      ["from the weights of the one followed", () => get().attachTrainingWeights()],
+    ];
+
     it("take the settings of the form, are followed to their end and are listed", async () => {
       expect(get().trainingConfig).toEqual({ ...initial.trainingConfig, epochs: 1 });
       await get().startTraining();
       const started = get().trainingJobId ?? "";
       expect([finished, running]).not.toContain(started);
       expect(get()).toMatchObject({ trainingStatus: "running", trainingObservedConfig: { epochs: 1 }, error: null });
+      // By this key the page knows later whether its settings are still those of the run.
+      expect(get().trainingExperimentKey).toBe(studioTrainingKey(get().trainingConfig));
       await expect.poll(() => get().trainingStatus, { timeout: 120_000, interval: 50 }).toBe("completed");
       expect(get().trainingEpochs).toHaveLength(1);
       await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { timeout: 30_000, interval: 50 }).toBe("completed");
+      // It was listed as soon as it had started, before its end was read.
+      expect(requests.indexOf(JOBS)).toBeGreaterThan(requests.indexOf(START));
+      expect(requests.indexOf(JOBS)).toBeLessThan(requests.indexOf(statusOf(started)));
     }, 180_000);
 
     it("are not doubled while one is running", async () => {
@@ -343,19 +393,33 @@ describe("the runs of the service", () => {
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running" });
     }, 60_000);
 
-    it("take the place of a run chosen before", async () => {
+    it.each(starts)("take the place of a run chosen before (%s)", async (_, start) => {
       await follow(finished);
       const answer = holdAnswer(statusOf(running));
       const choice = get().selectTrainingJob(running);
       await answer.answered;
-      await get().startTraining();
+      expect(get().trainingPreregistrationVerdict).not.toBeNull();
+      await start();
       const started = get().trainingJobId;
+      // What the page showed of the run before goes with it.
+      expect(get()).toMatchObject({ trainingEpochs: [], trainingPreregistrationVerdict: null });
       answer.release();
       await choice;
       expect(get().trainingJobId).toBe(started);
       expect([finished, running]).not.toContain(started);
       await get().stopTraining();
     }, 60_000);
+
+    it.each(starts)("let go of the events of the run followed before (%s)", async (_, start) => {
+      const line = await wire();
+      try {
+        await followOver(line);
+        // The answer to a stop can tell the page of the end before the events do; until they do, they stay open.
+        useStudioStore.setState({ trainingStatus: "stopped" });
+        await start();
+        await expect.poll(line.open, { timeout: 30_000, interval: 20 }).toBe(0);
+      } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 90_000);
 
     it("are only listed once the reader has chosen another run meanwhile", async () => {
       await follow(finished);
@@ -384,7 +448,11 @@ describe("the runs of the service", () => {
       expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "completed", error: null });
 
       await get().startTraining();
-      expect(get()).toMatchObject({ trainingStatus: "failed", error: "'unknown' is not supported.", trainingJobId: null });
+      const refused = { trainingStatus: "failed", error: "'unknown' is not supported.", trainingJobId: null };
+      expect(get()).toMatchObject(refused);
+      // A new list brings no other run in the place of the refusal.
+      await get().loadTrainingJobs();
+      expect(get()).toMatchObject(refused);
     }, 60_000);
   });
 
@@ -395,10 +463,15 @@ describe("the runs of the service", () => {
     });
 
     it("end where they are, and a finished one stays finished", async () => {
+      await follow(finished);
+      const { trainingPreregistrationVerdict: shown } = get();
       get().setTrainingConfig("epochs", 1_000_000);
       get().setTrainingConfig("preregistration", { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." });
+      requests.length = 0;
       await get().startTraining();
       const started = get().trainingJobId;
+      expect([shown === null, get().trainingPreregistrationVerdict]).toEqual([false, null]);
+      useStudioStore.setState({ trainingPreregistrationVerdict: shown });
       await expect.poll(() => get().trainingEpochs.length, { timeout: 90_000, interval: 50 }).toBeGreaterThan(0);
       // The events tell of the end while the answer to the stop, "stopping", is still on its way.
       const answer = holdAnswer(STOP);
@@ -410,8 +483,8 @@ describe("the runs of the service", () => {
       await stop;
       expect(get()).toMatchObject({ trainingJobId: started, trainingStatus: "stopped", error: null });
       await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { timeout: 30_000, interval: 50 }).toBe("stopped");
-      // A run that did not reach its end has no verdict, registered or not.
-      expect(get().trainingPreregistrationVerdict).toBeNull();
+      // A run that did not reach its end has no verdict, registered or not, and says nothing of the one shown.
+      expect(get().trainingPreregistrationVerdict).toBe(shown);
 
       await get().selectTrainingJob(finished);
       await get().stopTraining();
@@ -440,6 +513,50 @@ describe("the runs of the service", () => {
       refusal.release();
       await refused;
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", error: null });
+    }, 60_000);
+
+    it("say nothing late about the stop of a run that was chosen again, or that is no longer on screen", async () => {
+      await follow(running);
+      useStudioStore.setState({ trainingJobId: FORGOTTEN });
+      const refusal = holdAnswer(STOP);
+      const refused = get().stopTraining();
+      await refusal.answered;
+      // Another run is chosen meanwhile, and then the one to be stopped is on screen again.
+      await get().selectTrainingJob(running);
+      useStudioStore.setState({ trainingJobId: FORGOTTEN });
+      refusal.release();
+      await refused;
+      expect(get()).toMatchObject({ trainingStatus: "running", error: null });
+
+      useStudioStore.setState({ trainingJobId: FORGOTTEN });
+      const lost = holdAnswer(STOP);
+      const other = get().stopTraining();
+      await lost.answered;
+      useStudioStore.setState({ trainingJobId: running });
+      lost.release();
+      await other;
+      expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", error: null });
+
+      // The service says of a finished run that it has ended, which the page writes for the run on screen alone.
+      const asStillRunning = { trainingJobId: finished, trainingStatus: "running" };
+      useStudioStore.setState(asStillRunning);
+      const outcome = holdAnswer(STOP);
+      const stopped = get().stopTraining();
+      await outcome.answered;
+      useStudioStore.setState({ trainingJobId: running });
+      outcome.release();
+      await stopped;
+      expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", error: null });
+
+      useStudioStore.setState(asStillRunning);
+      const again = holdAnswer(STOP);
+      const stoppedAgain = get().stopTraining();
+      await again.answered;
+      await get().selectTrainingJob(running);
+      useStudioStore.setState(asStillRunning);
+      again.release();
+      await stoppedAgain;
+      expect(get()).toMatchObject({ ...asStillRunning, error: null });
     }, 60_000);
 
     it("say it at once when the service has begun to stop them", async () => {
@@ -534,6 +651,15 @@ describe("the runs of the service", () => {
         expect(await deliver()).toBe("lost");
         expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "stopped", error: null });
       } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 60_000);
+
+    it("do not overrule the end the page already has from the service", async () => {
+      await get().loadTrainingJobs();
+      const deliver = await followKept(finished);
+      // A worker can write that it completed and still be recorded as interrupted, when the service ends before it is sealed.
+      useStudioStore.setState({ trainingStatus: "interrupted" });
+      expect(await deliver()).toBe("completed");
+      expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "interrupted", error: null });
     }, 60_000);
 
     it("say why one failed, and list it as failed", async () => {
@@ -642,6 +768,27 @@ describe("the runs of the service", () => {
       expect(get().trainingJobsError).toBeNull();
     }, 60_000);
 
+    it("are not listed again once another run is followed", async () => {
+      await get().loadTrainingJobs();
+      const events = holdAnswer(eventsOf(finished));
+      await get().selectTrainingJob(finished);
+      await events.answered;
+      const list = holdAnswer(JOBS);
+      events.release();
+      await list.answered;
+      // A later refresh that fails leaves the list on screen without the end, for which it would be read again.
+      dom.happyDOM.setURL(gone);
+      await get().loadTrainingJobs();
+      dom.happyDOM.setURL(origin);
+      useStudioStore.setState({ trainingJobs: get().trainingJobs.map((job) => job.job_id === finished ? { ...job, status: "running" } : job) });
+      await get().selectTrainingJob(running);
+      requests.length = 0;
+      list.release();
+      await new Promise((resolve) => { setTimeout(resolve, 1_000); });
+      expect(asked(JOBS)).toBe(0);
+      expect(listedAs(finished)).toBe("running");
+    }, 60_000);
+
     it("ask for the list once when it can no longer be read after the end", async () => {
       await get().loadTrainingJobs();
       const events = holdAnswer(eventsOf(finished));
@@ -674,6 +821,16 @@ describe("the runs of the service", () => {
       await expect.poll(() => get().trainingJobsLoading, { timeout: 30_000, interval: 20 }).toBe(false);
       expect(listedAs(started)).toBe("running");
       expect(get()).toMatchObject({ trainingPreregistrationVerdict: null, trainingJobsError: null });
+
+      // Followed again, it tells of its end again. Once another run is followed, neither its state nor the list is read any more.
+      await get().selectTrainingJob(started);
+      await expect.poll(() => asked(statusOf(started)), { timeout: 60_000, interval: 20 }).toBeGreaterThan(42);
+      expect(get().trainingStatus).toBe("completed");
+      await get().selectTrainingJob(running);
+      requests.length = 0;
+      // The state is read four times a second.
+      await new Promise((resolve) => { setTimeout(resolve, 1_000); });
+      expect([asked(statusOf(started)), asked(JOBS)]).toEqual([0, 0]);
       await stopTraining(started);
     }, 330_000);
   });
@@ -682,10 +839,7 @@ describe("the runs of the service", () => {
     const checkpoint = await (await downloadTrainingCheckpoint(running)).text();
     const line = await wire();
     try {
-      dom.happyDOM.setURL(line.origin);
-      await follow(running);
-      dom.happyDOM.setURL(origin);
-      expect(line.open()).toBe(1);
+      await followOver(line);
       await get().importTrainingCheckpointText(checkpoint);
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "checkpoint:running", trainingEpochs: [], error: null });
       await expect.poll(line.open, { timeout: 30_000, interval: 20 }).toBe(0);
@@ -693,20 +847,97 @@ describe("the runs of the service", () => {
     } finally { dom.happyDOM.setURL(origin); await line.close(); }
   }, 90_000);
 
-  it("are let go when the reader signs out, with every answer still on its way", async () => {
-    const line = await wire();
-    try {
-      dom.happyDOM.setURL(line.origin);
-      await follow(running);
-      const answer = holdAnswer(JOBS);
-      const listing = get().loadTrainingJobs();
+  it("say nothing late of their verdict to a checkpoint of the same run", async () => {
+    const checkpoint = await (await downloadTrainingCheckpoint(finished)).text();
+    await get().loadTrainingJobs();
+    const events = holdAnswer(eventsOf(finished));
+    await get().selectTrainingJob(finished);
+    await events.answered;
+    const verdict = holdAnswer(statusOf(finished));
+    events.release();
+    await verdict.answered;
+    await get().importTrainingCheckpointText(checkpoint);
+    const imported = get();
+    expect(imported).toMatchObject({ trainingJobId: finished, trainingStatus: "checkpoint:completed", trainingPreregistrationVerdict: null });
+    requests.length = 0;
+    verdict.release();
+    await dom.happyDOM.waitUntilComplete();
+    expect(get()).toBe(imported);
+    expect(requests).toEqual([]);
+  }, 60_000);
+
+  describe("are let go when the reader signs out", () => {
+    const SIGNED_OUT = { trainingJobId: null, trainingStatus: "idle", trainingJobs: [], trainingEpochs: [], trainingJobsLoading: false,
+      trainingJobsError: null, trainingWeightAttach: null, trainingWeightRestorePlan: null, error: null };
+    let checkpoint = "";
+
+    beforeAll(async () => { checkpoint = await (await downloadTrainingCheckpoint(finished)).text(); });
+
+    it("with their events", async () => {
+      const line = await wire();
+      try {
+        await followOver(line);
+        await get().logoutBrowserUser();
+        await expect.poll(line.open, { timeout: 30_000, interval: 50 }).toBe(0);
+        expect(get()).toMatchObject(SIGNED_OUT);
+      } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 120_000);
+
+    /** What the reader can have asked for: the request, the run on screen when it is needed, and the action. */
+    const asks: [string, () => string, () => string, () => Promise<void>][] = [
+      ["the list", () => JOBS, () => finished, () => get().loadTrainingJobs()],
+      ["another run", () => statusOf(running), () => finished, () => get().selectTrainingJob(running)],
+      ["a run the service has lost", () => statusOf(FORGOTTEN), () => finished, () => get().selectTrainingJob(FORGOTTEN)],
+      ["a new run", () => START, () => finished, () => get().startTraining()],
+      ["a new run the service refuses", () => START, () => finished, () => { get().setTrainingConfig("dataset", "unknown"); return get().startTraining(); }],
+      ["a run from the weights of the one on screen", () => ATTACH, () => finished, () => get().attachTrainingWeights()],
+      ["a run from weights the service has lost", () => ATTACH, () => FORGOTTEN, () => get().attachTrainingWeights()],
+      ["the end of a run", () => STOP, () => finished, () => get().stopTraining()],
+      ["the end of a run the service has lost", () => STOP, () => FORGOTTEN, () => get().stopTraining()],
+      ["the settings of a checkpoint", () => IMPORT, () => finished, () => get().importTrainingCheckpointText(checkpoint)],
+      ["the settings of a checkpoint that was changed", () => IMPORT, () => finished, () => get().importTrainingCheckpointText(checkpoint.replace(/("checkpoint_sha256":\s*")[0-9a-f]{8}/, "$100000000"))],
+    ];
+    it.each(asks)("and the late answer to what they asked last, %s, changes nothing", async (_, line, shown, ask) => {
+      await get().loadTrainingJobs();
+      const [listing] = get().trainingJobs;
+      if (listing === undefined) throw new Error("No run is listed.");
+      // The run on screen has ended for the page, whose events ask for nothing any more.
+      useStudioStore.setState({ trainingJobs: [...get().trainingJobs, { ...listing, job_id: FORGOTTEN }], trainingJobId: shown(), trainingStatus: "completed" });
+      get().setTrainingConfig("epochs", 1);
+      const answer = holdAnswer(line());
+      const late = ask();
       await answer.answered;
       await get().logoutBrowserUser();
+      expect(get()).toMatchObject(SIGNED_OUT);
+      const left = get();
+      requests.length = 0;
       answer.release();
-      await listing;
-      expect(get()).toMatchObject({ trainingJobId: null, trainingStatus: "idle", trainingJobs: [], trainingEpochs: [], trainingJobsLoading: false });
-      // The event stream was the only request without an end.
-      await expect.poll(line.open, { timeout: 30_000, interval: 50 }).toBe(0);
-    } finally { dom.happyDOM.setURL(origin); await line.close(); }
-  }, 120_000);
+      await late;
+      await dom.happyDOM.waitUntilComplete();
+      // Not a single field was written, and nothing was asked of the service for a reader who has gone.
+      expect(get()).toBe(left);
+      expect(requests).toEqual([]);
+    }, 60_000);
+
+    it("and neither the verdict of the run on screen nor a checkpoint still being read changes anything", async () => {
+      await get().loadTrainingJobs();
+      const events = holdAnswer(eventsOf(finished));
+      await get().selectTrainingJob(finished);
+      await events.answered;
+      const verdict = holdAnswer(statusOf(finished));
+      events.release();
+      await verdict.answered;
+      let read: (text: string) => void = () => undefined;
+      const slow = get().importTrainingCheckpointText(new Promise((resolve) => { read = resolve; }));
+      await get().logoutBrowserUser();
+      const left = get();
+      requests.length = 0;
+      read(checkpoint);
+      verdict.release();
+      await slow;
+      await dom.happyDOM.waitUntilComplete();
+      expect(get()).toBe(left);
+      expect(requests).toEqual([]);
+    }, 60_000);
+  });
 });
