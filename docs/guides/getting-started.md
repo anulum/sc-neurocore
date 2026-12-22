@@ -1,3 +1,13 @@
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Getting started
+-->
+
 # Getting Started
 
 This guide gets a new user from installation to the first useful SC-NeuroCore workflows. If you are evaluating the project rather than coding immediately, first read [Product Overview](../product_overview.md) and [Applications and Market](../applications_and_market.md).
@@ -50,8 +60,8 @@ dependency boundary, see [Install Profiles](install_profiles.md).
 ## Requirements
 
 - Python 3.14 or 3.15
-- NumPy >= 1.24
-- SciPy >= 1.10
+- NumPy >= 2.3.2
+- SciPy >= 1.16.1
 - PyTorch (optional, `pip install sc-neurocore[training]`)
 - Numba (optional, `pip install sc-neurocore[accel]`)
 - Matplotlib (optional, `pip install sc-neurocore[research]`)
@@ -70,241 +80,269 @@ pytest tests/test_integration.py -v
 
 ## First Steps
 
-### 1. Create a Bitstream Encoder
+The output under each example is what the example prints. `tests/test_docs_printed_examples.py` runs them and
+compares it. The two examples that draw plots run only where Matplotlib is installed.
+
+### 1. Encode a Number as a Bitstream
 
 ```python
 from sc_neurocore import BitstreamEncoder, bitstream_to_probability
 
-encoder = BitstreamEncoder(x_min=0.0, x_max=1.0, length=1024)
+encoder = BitstreamEncoder(x_min=0.0, x_max=1.0, length=1024, seed=42)
 bitstream = encoder.encode(0.7)
-recovered = bitstream_to_probability(bitstream)
-print(f"Encoded 0.7 -> recovered {recovered:.3f}")
+print(f"Encoded 0.7 -> recovered {bitstream_to_probability(bitstream):.3f}")
 ```
 
-### 2. Build a Neuron Layer
+```text
+Encoded 0.7 -> recovered 0.696
+```
+
+### 2. Build a Layer of Neurons
 
 ```python
 from sc_neurocore import VectorizedSCLayer
 
-layer = VectorizedSCLayer(n_inputs=4, n_neurons=2, length=512)
+layer = VectorizedSCLayer(n_inputs=4, n_neurons=2, length=512, seed=7, use_gpu=False)
 output = layer.forward([0.3, 0.7, 0.5, 0.2])
-print(f"Output firing rates: {output}")
+print("Outputs:", output.round(2))
 ```
 
-### 3. Single Neuron with Visualization
+```text
+Outputs: [1.28 0.87]
+```
+
+### 3. Plot a Single Neuron
+
+This example needs Matplotlib (`pip install "sc-neurocore[research]"`).
 
 ```python
-import numpy as np
 import matplotlib.pyplot as plt
 from sc_neurocore import StochasticLIFNeuron
 
-neuron = StochasticLIFNeuron(tau_mem=10.0, dt=1.0, v_threshold=1.0, noise_std=0.05)
+neuron = StochasticLIFNeuron(tau_mem=10.0, dt=1.0, v_threshold=1.0, noise_std=0.05, seed=1)
 
 potentials, spikes = [], []
-for t in range(100):
-    spike = neuron.step(0.15)
+for _ in range(100):
+    spikes.append(neuron.step(0.15))
     potentials.append(neuron.v)
-    spikes.append(spike)
 
-fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 6))
-ax1.plot(potentials)
-ax1.axhline(y=1.0, color='r', linestyle='--', label='Threshold')
-ax1.set_ylabel('Voltage')
-ax1.legend()
-ax2.stem(spikes, linefmt='g-', markerfmt='go', basefmt=' ')
-ax2.set_ylabel('Spike')
-ax2.set_xlabel('Time (ms)')
-plt.tight_layout()
-plt.savefig('quickstart_output.png')
+figure, (above, below) = plt.subplots(2, 1, figsize=(10, 6))
+above.plot(potentials)
+above.axhline(y=1.0, color="r", linestyle="--", label="Threshold")
+above.set_ylabel("Voltage")
+above.legend()
+below.stem(spikes, linefmt="g-", markerfmt="go", basefmt=" ")
+below.set_ylabel("Spike")
+below.set_xlabel("Time (ms)")
+figure.savefig("quickstart_output.png")
+print(f"{sum(spikes)} spikes")
 ```
 
-### 4. Stochastic Network (Source → Synapse → Neuron)
+```text
+8 spikes
+```
+
+### 4. Drive a Neuron with Bitstreams
+
+The source multiplies each input with its weight as bitstreams and adds the products to a current:
 
 ```python
-from sc_neurocore.sources.bitstream_current_source import BitstreamCurrentSource
 from sc_neurocore import StochasticLIFNeuron
+from sc_neurocore.sources.bitstream_current_source import BitstreamCurrentSource
 
 source = BitstreamCurrentSource(
     x_inputs=[0.8, 0.5, 0.2],
     weight_values=[1.0, 0.5, 0.0],
-    x_min=0.0, x_max=1.0,
-    w_min=0.0, w_max=1.0,
+    x_min=0.0,
+    x_max=1.0,
+    w_min=0.0,
+    w_max=1.0,
+    seed=4,
 )
-neuron = StochasticLIFNeuron()
-
-for t in range(100):
-    current = source.step()
-    neuron.step(current)
+neuron = StochasticLIFNeuron(resistance=20.0)
+print(sum(neuron.step(source.step()) for _ in range(100)), "spikes")
 ```
 
-### 5. Run the Full SCPN Stack
-
-```python
-from sc_neurocore.scpn import create_full_stack, run_integrated_step, get_global_metrics
-
-stack = create_full_stack()
-outputs = run_integrated_step(stack, dt=0.01)
-metrics = get_global_metrics(stack)
-for name, value in metrics.items():
-    print(f"  {name}: {value:.4f}")
+```text
+46 spikes
 ```
 
-### 6. ArcaneNeuron — Self-Referential Cognition
+### 5. Run a Network from the Model Zoo
 
-```python
-from sc_neurocore.neurons.models.arcane_neuron import ArcaneNeuron
-
-neuron = ArcaneNeuron()
-for t in range(500):
-    spike = neuron.step(current=0.8 if t < 200 else 0.1)
-
-state = neuron.get_state()
-print(f"Identity (deep compartment): {state['v_deep']:.4f}")
-print(f"Confidence: {state['confidence']:.3f}")
-print(f"Meta-learning rate: {state['meta_lr']:.4f}")
-```
-
-### 7. Identity Substrate
-
-```python
-from sc_neurocore.identity import IdentitySubstrate, Checkpoint, StateDecoder
-
-substrate = IdentitySubstrate(n_cortical=200, n_inhibitory=80, n_memory=40)
-substrate.inject_experience("The cat sat on the mat. It was a rainy day.")
-substrate.run(duration=0.5)
-
-decoder = StateDecoder(substrate)
-print(decoder.generate_priming_context())
-
-Checkpoint.save(substrate, "identity_checkpoint.npz")
-restored = Checkpoint.load("identity_checkpoint.npz")
-```
-
-### 8. Model Zoo
+The zoo holds 10 networks and trained weights for three of them (`mnist`, `shd` and `dvs_gesture`):
 
 ```python
 from sc_neurocore.model_zoo import brunel_balanced_network, load_pretrained
 
-net = brunel_balanced_network()
-net.run(0.1)
+network = brunel_balanced_network()
+network.run(0.1)  # seconds
+print([(population.label, population.n) for population in network.populations])
 
 classifier = load_pretrained("mnist")
+print("MNIST classifier:", [population.n for population in classifier.populations])
 ```
 
-10 configurations + 3 pre-trained weight sets (MNIST, SHD, DVS gesture).
+```text
+[('exc', 800), ('inh', 200)]
+MNIST classifier: [784, 128, 10]
+```
 
-### 9. Source-Only Visualization Helpers
+### 6. Build Your Own Network
 
 ```python
-from sc_neurocore.viz.plots import raster_plot, voltage_trace, firing_rate_plot
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
 
-# After running a network with monitors:
-raster_plot(spike_monitor)
-voltage_trace(state_monitor, neuron_ids=[0, 1, 2])
-firing_rate_plot(spike_monitor, bin_ms=10)
+exc = Population("Izhikevich2007Neuron", 80)
+inh = Population("Izhikevich2007Neuron", 20)
+exc_spikes, inh_spikes = SpikeMonitor(exc), SpikeMonitor(inh)
+network = Network(
+    exc,
+    inh,
+    PoissonInput(n=80, rate_hz=500.0, weight=500.0, seed=1),
+    Projection(exc, inh, probability=0.1, weight=2000.0, seed=2),
+    Projection(inh, exc, probability=0.1, weight=-400.0, seed=3),
+    exc_spikes,
+    inh_spikes,
+)
+network.run(duration=1.0, dt=0.001, backend="python")
+print(f"{exc_spikes.count} excitatory and {inh_spikes.count} inhibitory spikes")
 ```
 
-`sc_neurocore.viz` is excluded from the default wheel. Use a source checkout
-(`pip install -e ".[dev]"`) before importing it.
+```text
+385 excitatory and 14 inhibitory spikes
+```
 
-### 10. Source-Only Hardware Deployment (PYNQ)
+`run` has three backends: Python with NumPy, Rust, and MPI. The Rust backend takes the models that
+`NetworkRunner.supported_models()` lists and no stimuli inside the network. With `backend="auto"` the
+network uses Rust where it can and Python otherwise.
+
+### 7. Research Modules
+
+Three packages follow theoretical models. They run their equations; nothing in this library tests those
+models against measurements.
+
+```python
+from sc_neurocore.neurons.models.arcane_neuron import ArcaneNeuron
+from sc_neurocore.scpn import create_full_stack, get_global_metrics, run_integrated_step
+
+stack = create_full_stack()
+run_integrated_step(stack, dt=0.01)
+print(f"{len(get_global_metrics(stack))} layers in the SCPN stack")
+
+neuron = ArcaneNeuron()
+for step in range(500):
+    neuron.step(current=0.8 if step < 200 else 0.1)
+print(f"ArcaneNeuron after {neuron.get_state()['total_steps']} steps")
+```
+
+```text
+16 layers in the SCPN stack
+ArcaneNeuron after 500 steps
+```
+
+The identity substrate is a network that is stimulated with text and can be stored in a file:
+
+```python
+from sc_neurocore.identity import Checkpoint, IdentitySubstrate, StateDecoder
+
+substrate = IdentitySubstrate(n_cortical=200, n_inhibitory=80, n_memory=40)
+substrate.inject_experience("The cat sat on the mat. It was a rainy day.")
+substrate.run(duration=0.1)
+print(StateDecoder(substrate).generate_priming_context().split(".")[0])
+
+Checkpoint.save(substrate, "identity_checkpoint.npz")
+print(type(Checkpoint.load("identity_checkpoint.npz")).__name__, "restored")
+```
+
+```text
+Substrate active: 300 steps
+IdentitySubstrate restored
+```
+
+## Parts That Need a Source Checkout
+
+`sc_neurocore.analysis`, `sc_neurocore.viz` and `sc_neurocore.drivers` are not in the wheel. Install the
+library from a source checkout (`pip install -e ".[dev]"`) before you import them.
+
+### Analyse Spike Trains
+
+`sc_neurocore.analysis` offers functions for statistics, variability, distances, correlation, spectra,
+information theory, causality, decoding, point processes and patterns. They take binary spike trains and use
+NumPy and SciPy:
+
+```python
+import numpy as np
+from sc_neurocore.analysis import cv_isi, firing_rate
+
+train = (np.random.default_rng(1).random(10_000) < 0.02).astype(int)
+print(f"{firing_rate(train, dt=0.001):.1f} Hz, variation of the intervals {cv_isi(train, dt=0.001):.2f}")
+```
+
+```text
+19.1 Hz, variation of the intervals 0.97
+```
+
+See the [Spike Train Analysis tutorial](../tutorials/23_spike_train_analysis.md) and the
+[API reference](../api/analysis.md) for the full list.
+
+### Plot What a Network Did
+
+```python
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor, StateMonitor
+from sc_neurocore.viz.plots import firing_rate_plot, raster_plot, voltage_trace
+
+cells = Population("Izhikevich2007Neuron", 20)
+spikes, states = SpikeMonitor(cells), StateMonitor(cells, variables=["v"])
+Network(cells, PoissonInput(n=20, rate_hz=500.0, weight=500.0, seed=1), spikes, states).run(0.2)
+
+for name, axes in {
+    "raster": raster_plot(spikes),
+    "voltage": voltage_trace(states, neuron_ids=[0, 1, 2]),
+    "rate": firing_rate_plot(spikes, bin_ms=10),
+}.items():
+    axes.figure.savefig(f"{name}.png")
+    print(f"{name}.png")
+```
+
+```text
+raster.png
+voltage.png
+rate.png
+```
+
+### The Driver for PYNQ Boards
 
 ```python
 from sc_neurocore.drivers.sc_neurocore_driver import SC_NeuroCore_Driver
 
-driver = SC_NeuroCore_Driver(mode="EMULATION")
-result = driver.run_step(input_vector=[0.5, 0.8, 0.1])
+driver = SC_NeuroCore_Driver(mode="EMULATION", seed=1)
+print(driver.run_step([0.5, 0.8, 0.1]).shape)
 ```
 
-For physical FPGA deployment on PYNQ-Z1/Z2, synthesize the bitstream
-using the [FPGA Toolchain Guide](../hardware/FPGA_TOOLCHAIN_GUIDE.md),
-then switch to `mode="HARDWARE"`.
-
-`sc_neurocore.drivers` is excluded from the default wheel. Use a source checkout
-before importing it.
-
-## Dense Path Selection
-
-- Single-sample and tiny batches (1-4): use `DenseLayer.forward_fast`
-- Larger batches (>=10): use `DenseLayer.forward_batch_numpy`
-- Default `DenseLayer.forward` auto-selects
-
-## Analysis Toolkit
-
-The analysis toolkit lives in the source distribution, not the default wheel.
-Install from a source checkout before importing `sc_neurocore.analysis`.
-
-SC-NeuroCore includes 132 spike train analysis functions across 24 modules --
-statistics, variability, rate estimation, distance metrics, correlation,
-spectral, temporal, stimulus, LFP coupling, surrogates, information theory,
-causality, dimensionality reduction, decoding, network, point process,
-sorting quality, waveform, statistics, patterns, SPADE, GPFA, and
-explainability. Pure NumPy, zero external dependencies.
-
-```python
-from sc_neurocore.analysis import (
-    firing_rate, cv_isi, fano_factor, cross_correlation,
-    victor_purpura_distance, phase_locking_value, gpfa, spade_detect,
-)
+```text
+(16,)
 ```
 
-See the [Spike Train Analysis tutorial](../tutorials/23_spike_train_analysis.md)
-and [API reference](../api/analysis.md) for the full 126-function listing.
+The emulation returns pseudo-random numbers and shows the order of the calls only. `mode="HARDWARE"` loads a
+bitstream on a PYNQ-Z1 or PYNQ-Z2, but `run_step` cannot transfer data to the board yet and raises
+`NotImplementedError`. The [FPGA Toolchain Guide](../hardware/FPGA_TOOLCHAIN_GUIDE.md) says how to build a
+bitstream.
 
-## Network Simulation
+## The Dense Layer of the Rust Engine
 
-Build multi-population networks with the Population-Projection-Network engine:
+`sc_neurocore_engine.DenseLayer` has several methods for the same product. Use `forward_fast` for one input
+and `forward_batch_numpy` for a batch. The [benchmarks](../benchmarks/BENCHMARKS.md) compare them with
+`forward`.
 
-```python
-from sc_neurocore.network import Population, Projection, Network
-
-exc = Population("Izhikevich", 800)
-inh = Population("Izhikevich", 200)
-net = Network()
-net.add_population(exc)
-net.add_population(inh)
-net.add_projection(Projection(exc, inh, probability=0.1, weight=5.0))
-net.add_projection(Projection(inh, exc, probability=0.1, weight=-4.0))
-net.run(duration_ms=1000, dt=0.1)
-```
-
-Three backends: Python (NumPy), Rust (`NetworkRunner`, Rayon parallel; its models are
-listed by `NetworkRunner.supported_models()`), and MPI (populations distributed across
-ranks via mpi4py).
-
-## Loading Pre-Trained Models
-
-The model zoo provides 10 ready-to-run network configurations and 3 pre-trained
-weight sets:
-
-```python
-from sc_neurocore.model_zoo.configs import brunel_balanced_network, mnist_classifier
-
-# Pre-configured Brunel balanced network
-net = brunel_balanced_network()
-
-# MNIST digit classifier with pre-trained weights
-classifier = mnist_classifier()
-```
-
-Available weight sets: MNIST (784-128-10), SHD speech (700-256-20),
-DVS gesture (256-256-11).
-
-## MPI Distributed Simulation
-
-For runs distributed across multiple nodes:
+## Networks on Several Computers
 
 ```bash
-pip install sc-neurocore[mpi]
+pip install "sc-neurocore[mpi]"
 mpirun -np 4 python my_large_network.py
 ```
 
-```python
-from sc_neurocore.network import Network
-
-net = Network(backend="mpi")
-# Populations are automatically distributed across MPI ranks
-```
+In the script, build the network as above and run it with `network.run(duration=1.0, backend="mpi")`. The
+populations are then distributed over the processes.
 
 ## What's Next?
 
@@ -312,4 +350,4 @@ net = Network(backend="mpi")
 - [SC for Neuroscientists](SC_FOR_NEUROSCIENTISTS.md) — if you know Brian2/NEST
 - [SC for ML Engineers](SC_FOR_ML_ENGINEERS.md) — if you know PyTorch/JAX
 - [SC for Hardware Engineers](SC_FOR_HARDWARE_ENGINEERS.md) — if you know Verilog/VHDL
-- [Technical Manual](USER_MANUAL.md) — deep dive into SCPN architecture
+- [User Manual](USER_MANUAL.md)

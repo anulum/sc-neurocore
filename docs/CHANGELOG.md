@@ -1043,6 +1043,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The guide `docs/guides/getting-started.md` holds examples that run, each with its output. It names the current lower
+  bounds of NumPy and SciPy and says that the PYNQ driver cannot transfer data to a board yet.
+  `tests/test_docs_printed_examples.py` runs the examples and compares their output with the page.
+
 - The module integration page names the classes that the federated module has. It listed four classes and a test file
   that do not exist.
 
