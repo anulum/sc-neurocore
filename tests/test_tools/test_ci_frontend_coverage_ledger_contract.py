@@ -74,6 +74,7 @@ def test_the_frontend_job_checks_the_ledger_after_installing_and_testing() -> No
     assert install < ledger
     assert steps[install]["run"].splitlines() == [
         "python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt",
+        "python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt",
         "python tools/ci_install_editable_only.py",
     ]
     assert steps[ledger]["working-directory"] == "studio/frontend"

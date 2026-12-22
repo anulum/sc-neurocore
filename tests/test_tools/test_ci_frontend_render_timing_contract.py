@@ -56,30 +56,19 @@ def test_the_measurement_runs_by_hand_after_the_build_and_the_backend() -> None:
     assert step["env"] == {"SC_NEUROCORE_RENDER_TIMING_OUT": ARTEFACT}
 
 
-def test_the_training_workload_has_its_backend_before_the_measurement() -> None:
-    """The training workload needs PyTorch, which the live backend's locks do not hold.
+def test_every_training_run_has_its_backend() -> None:
+    """The live training cases and the training workload need PyTorch.
 
-    The CPU build is installed from its hash-locked file right before the
-    measurement, on the same hand-started runs only; without it the training
-    run fails and the whole measurement with it.
+    Its CPU build is installed from its hash-locked file with the live backend, on every
+    run and before the first test. Without it a training run fails as soon as it starts.
     """
     steps = _frontend_steps()
-    torch = _step_index(steps, "Install PyTorch for the training workload")
-    assert _step_index(steps, "Install live Studio backend dependencies") < torch
-    assert torch + 1 == _step_index(steps, "Studio render timing measurement")
-    step = steps[torch]
-    assert step["if"] == BY_HAND
-    assert step["run"].split() == [
-        "python",
-        "-m",
-        "pip",
-        "install",
-        "--require-hashes",
-        "--only-binary",
-        ":all:",
-        "-r",
-        "requirements/ci-torch-cpu.txt",
-    ]
+    install = _step_index(steps, "Install live Studio backend dependencies")
+    assert install < _step_index(steps, "Vitest")
+    step = steps[install]
+    assert "if" not in step and "continue-on-error" not in step
+    command = "python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt"
+    assert command in step["run"].splitlines()
 
 
 def test_the_artefact_is_kept_from_a_hand_started_run() -> None:

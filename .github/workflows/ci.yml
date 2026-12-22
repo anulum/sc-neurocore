@@ -373,9 +373,12 @@ jobs:
           sudo apt-get install -y -qq nextpnr-ice40=0.6-3build5 nextpnr-ice40-chipdb=0.6-3build5
           nextpnr-ice40 --version
 
+      # The integration tests train on the live backend. Without PyTorch a training run
+      # fails as soon as it starts.
       - name: Install live Studio backend dependencies
         run: |
           python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
           python tools/ci_install_editable_only.py
 
       - name: Retrieve the verified toolchain for live synthesis evidence
@@ -521,13 +524,7 @@ jobs:
 
       # The render timing measurement (docs/studio/performance-measurement.md)
       # runs only when the workflow is started by hand: it is long, and its
-      # numbers are evidence for the budget proposal, not a gate. Its training
-      # workload needs PyTorch, which the live backend's locks above do not hold.
-      - name: Install PyTorch for the training workload
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
-
+      # numbers are evidence for the budget proposal, not a gate.
       - name: Studio render timing measurement
         if: github.event_name == 'workflow_dispatch'
         working-directory: studio/frontend

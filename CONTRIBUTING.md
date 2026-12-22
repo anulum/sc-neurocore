@@ -251,6 +251,7 @@ pinned nextpnr iCE40 toolchain.
 
 ```bash
 python -m pip install --require-hashes -r requirements/runtime.txt -r requirements/hub.txt
+python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
 python tools/ci_install_editable_only.py
 ```
 
