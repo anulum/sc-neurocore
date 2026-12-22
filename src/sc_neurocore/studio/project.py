@@ -280,31 +280,14 @@ def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[di
 
     A workspace whose revisions cannot be read is reported with a ``null``
     revision rather than omitted, so a corrupt store is visible instead of
-    looking empty.
+    looking empty. No workspace is held, so one that another writer holds is
+    listed as well and the list does not wait for it.
     """
     _ensure_dir()
-    store = _store()
-    projects: list[dict[str, Any]] = []
-    for summary in store.list_workspaces(actor=actor, is_admin=is_admin):
-        name = str(summary["name"])
-        revision = summary["revision"]
-        saved_at = None
-        if isinstance(revision, int):
-            try:
-                document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
-                saved_at = document.get("saved_at")
-            except (KeyError, WorkspaceSchemaError):
-                revision = None
-        projects.append(
-            {
-                "name": name,
-                "revision": revision,
-                "revision_count": summary["revision_count"],
-                "saved_at": saved_at,
-                "version": _PROJECT_PAYLOAD_VERSION,
-            }
-        )
-    return projects
+    return [
+        {**summary, "version": _PROJECT_PAYLOAD_VERSION}
+        for summary in _store().list_workspaces(actor=actor, is_admin=is_admin)
+    ]
 
 
 def delete_project(

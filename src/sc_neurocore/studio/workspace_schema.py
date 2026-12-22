@@ -31,6 +31,7 @@ import json
 import os
 import tempfile
 from collections.abc import Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -175,8 +176,21 @@ def write_atomic(path: Path, payload: str) -> None:
         os.close(directory_fd)
 
 
-def read_document(path: Path) -> dict[str, Any]:
+def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]:
     """Read and migrate one stored workspace document.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        File to read.
+    directory : int, optional
+        Descriptor of an open directory that ``path`` is relative to. The reader stays in
+        that directory even when it is moved meanwhile.
+
+    Returns
+    -------
+    dict
+        The document at the current schema version.
 
     Raises
     ------
@@ -185,7 +199,8 @@ def read_document(path: Path) -> dict[str, Any]:
         understands. The message never contains the path.
     """
     try:
-        raw = path.read_text(encoding="utf-8")
+        with open(path, encoding="utf-8", opener=partial(os.open, dir_fd=directory)) as handle:
+            raw = handle.read()
     except UnicodeDecodeError as exc:
         raise WorkspaceSchemaError("the workspace revision is not valid UTF-8") from exc
     except OSError as exc:
@@ -199,6 +214,30 @@ def read_document(path: Path) -> dict[str, Any]:
     return migrate_document(parsed)
 
 
+def head_revision(head: Mapping[str, Any]) -> int:
+    """Return the current revision that a workspace head names.
+
+    Parameters
+    ----------
+    head : mapping
+        The parsed head document.
+
+    Returns
+    -------
+    int
+        The positive number of the current revision.
+
+    Raises
+    ------
+    WorkspaceSchemaError
+        The head names no positive integer revision.
+    """
+    revision = head["state"].get("revision")
+    if type(revision) is not int or revision < 1:
+        raise WorkspaceSchemaError("the workspace head must name a positive integer revision")
+    return revision
+
+
 __all__ = [
     "PROJECT_PAYLOAD_VERSION",
     "SCHEMA_VERSION",
@@ -206,6 +245,7 @@ __all__ = [
     "WORKSPACE_STATE_BLOCKS",
     "WorkspaceSchemaError",
     "dump_canonical",
+    "head_revision",
     "migrate_document",
     "read_document",
     "write_atomic",

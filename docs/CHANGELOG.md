@@ -967,6 +967,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- One project can no longer keep the others off the Studio's project list. The list took the lock of every project in
+  turn, so one that another process held for longer than the wait refused the whole list. So did a file whose name the
+  API cannot address and a save time that is not a number. The list now reads what is stored, holds no project and
+  writes nothing. A project that is being saved appears with its current revision, and one that is deleted or replaced
+  while the list reads it is never shown as damaged or with another project's revision.
+
 - Studio now says when its project list cannot be loaded, and that the list shown may be out of date. The Refresh
   button of the projects had failed without a word. A save stands even if the list after it cannot be read.
 

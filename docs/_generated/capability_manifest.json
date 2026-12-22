@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5837
+    "test_files": 5838
   },
   "documentation": {
     "public_pages": [
@@ -8592,6 +8592,7 @@
       "tests/test_studio_worker_routes.py",
       "tests/test_studio_workspace_catalogue_recovery.py",
       "tests/test_studio_workspace_concurrency.py",
+      "tests/test_studio_workspace_listing.py",
       "tests/test_studio_workspace_review.py",
       "tests/test_studio_workspace_review_refusals.py",
       "tests/test_studio_workspace_review_restart.py",

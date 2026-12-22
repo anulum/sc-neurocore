@@ -64557,7 +64557,8 @@ List every saved workspace accessible to ``actor`` with its current revision.
 
 A workspace whose revisions cannot be read is reported with a ``null``
 revision rather than omitted, so a corrupt store is visible instead of
-looking empty.
+looking empty. No workspace is held, so one that another writer holds is
+listed as well and the list does not wait for it.
 
 ### Function `delete_project(name, *, actor, is_admin)`
 Move a workspace to the recoverable trash.
@@ -67022,6 +67023,30 @@ WorkspaceConflict
 
 ---
 
+## Module `studio.workspace_listing`
+
+### Function `list_stored_workspaces(store, *, actor, is_admin)`
+Return one summary per workspace accessible to ``actor``, by name.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store being listed.
+actor : str or None, optional
+    Authenticated principal requesting the listing.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+
+Returns
+-------
+tuple of dict
+    ``name``, ``revision``, ``revision_count`` and ``saved_at`` of each workspace.
+    ``revision`` and ``saved_at`` are ``None`` when the current revision cannot be
+    read. A pre-revision file is listed as the revision 1 that its first opening makes
+    of it; the listing itself writes nothing.
+
+---
+
 ## Module `studio.workspace_lock`
 
 ### Class `WorkspaceLockTimeout`
@@ -67179,14 +67204,45 @@ OSError
     A write, replace or directory sync failed. Once a replace has
     succeeded the new file may already be visible even if syncing fails.
 
-### Function `read_document(path)`
+### Function `read_document(path, *, directory)`
 Read and migrate one stored workspace document.
+
+Parameters
+----------
+path : pathlib.Path
+    File to read.
+directory : int, optional
+    Descriptor of an open directory that ``path`` is relative to. The reader stays in
+    that directory even when it is moved meanwhile.
+
+Returns
+-------
+dict
+    The document at the current schema version.
 
 Raises
 ------
 WorkspaceSchemaError
     The file is unreadable, is not JSON, or is not a workspace this build
     understands. The message never contains the path.
+
+### Function `head_revision(head)`
+Return the current revision that a workspace head names.
+
+Parameters
+----------
+head : mapping
+    The parsed head document.
+
+Returns
+-------
+int
+    The positive number of the current revision.
+
+Raises
+------
+WorkspaceSchemaError
+    The head names no positive integer revision.
 
 ---
 
@@ -67254,6 +67310,8 @@ lock_timeout : float, optional
   - Return this store's clock, so collaborators stamp the same time.
 - **adopt_legacy**(name)
   - Bring a pre-revision workspace file into the revision layout.
+- **awaits_adoption**(name)
+  - Return whether a pre-revision file is still all there is of a workspace.
 - **owner_allowed**(name, \*, actor, is_admin)
   - Return whether ``actor`` is authorised to access workspace ``name``.
 - **exists**(name)
@@ -67267,7 +67325,7 @@ lock_timeout : float, optional
 - **revisions**(name, \*, actor, is_admin)
   - Return every stored revision of one workspace, oldest first.
 - **list_workspaces**(\*, actor, is_admin)
-  - Return one summary per workspace accessible to ``actor``, by name.
+  - Return one summary per workspace accessible to ``actor``; see ``workspace_listing``.
 - **fork**(name, new_name, \*, revision, owner, actor, is_admin)
   - Copy one revision into a new workspace; see ``workspace_lifecycle``.
 - **branch_conflicting_edit**(name, state, \*, base_revision, branch_name, owner, actor, is_admin)

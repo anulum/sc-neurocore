@@ -26,10 +26,11 @@ before it was written:
   is only a refusal if reading the head and writing the next revision happen
   together. They did not: two savers read the same head, both believed they
   were creating revision 1, both were acknowledged, and one payload was
-  overwritten. Every operation that reads or moves a workspace now holds that
+  overwritten. Every operation that writes or moves a workspace now holds that
   workspace against other threads and other processes for as long as it needs
   it — see :mod:`sc_neurocore.studio.workspace_lock` — and a revision number
-  is never reused even if a previous writer died between its two writes.
+  is never reused even if a previous writer died between its two writes. Only
+  the listing holds nothing; :mod:`sc_neurocore.studio.workspace_listing` says why.
 
 A workspace directory holds ``revisions/<n>.json`` (immutable), ``head.json``
 (which revision is current) and ``trash/`` (deleted workspaces). Forking copies
@@ -69,6 +70,7 @@ from sc_neurocore.studio.workspace_schema import (
     WORKSPACE_SCHEMA_VERSION,
     WorkspaceSchemaError,
     dump_canonical,
+    head_revision,
     read_document,
     write_atomic,
 )
@@ -185,6 +187,23 @@ def state_digest(state: Mapping[str, Any]) -> str:
     return hashlib.sha256(dump_canonical(dict(state)).encode("utf-8")).hexdigest()
 
 
+def _recorded_owner(head: Mapping[str, Any]) -> str:
+    """Return the owner that a workspace head records.
+
+    Parameters
+    ----------
+    head : mapping
+        The parsed head document.
+
+    Returns
+    -------
+    str
+        The recorded owner, or :data:`UNOWNED_OWNER` when the head names none.
+    """
+    owner = head.get("owner")
+    return owner if isinstance(owner, str) and owner else UNOWNED_OWNER
+
+
 class WorkspaceStore:
     """A directory of workspaces, each an append-only list of revisions.
 
@@ -266,19 +285,32 @@ class WorkspaceStore:
         with self.lock(name):
             return self._adopt_legacy_held(name)
 
-    def _adopt_legacy_held(self, name: str) -> bool:
-        """Adopt a legacy file with this workspace already held."""
-        legacy = self._legacy_path(name)
+    def awaits_adoption(self, name: str) -> bool:
+        """Return whether a pre-revision file is still all there is of a workspace.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+
+        Returns
+        -------
+        bool
+            True when the flat file exists, no head replaced it and no deletion retired it.
+        """
         if (self._root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}").exists():
             return False
-        if self._head_path(name).is_file() or not legacy.is_file():
+        return not self._head_path(name).is_file() and self._legacy_path(name).is_file()
+
+    def _adopt_legacy_held(self, name: str) -> bool:
+        """Adopt a legacy file with this workspace already held."""
+        if not self.awaits_adoption(name):
             return False
         try:
-            document = read_document(legacy)
+            document = read_document(self._legacy_path(name))
         except WorkspaceSchemaError:
             # A file in the project root that is not a readable workspace is
-            # left exactly where it is and adopted by nobody. Raising here
-            # would let one unreadable file take down the whole listing.
+            # left exactly where it is and adopted by nobody.
             return False
         saved_at = float(document.get("saved_at") or self._clock())
         revision = {
@@ -323,8 +355,7 @@ class WorkspaceStore:
             document = read_document(path)
         except WorkspaceSchemaError:
             return "local"
-        owner = document.get("owner")
-        return owner if isinstance(owner, str) and owner else "local"
+        return _recorded_owner(document)
 
     def owner_allowed(
         self,
@@ -365,10 +396,7 @@ class WorkspaceStore:
         path = self._head_path(name)
         if not path.is_file():
             return None
-        revision = read_document(path)["state"].get("revision")
-        if type(revision) is not int or revision < 1:
-            raise WorkspaceSchemaError("the workspace head must name a positive integer revision")
-        return revision
+        return head_revision(read_document(path))
 
     def _highest_revision(self, name: str) -> int:
         """Return the largest revision number on disk, or zero.
@@ -578,43 +606,11 @@ class WorkspaceStore:
         actor: str | None = None,
         is_admin: bool = True,
     ) -> tuple[dict[str, object], ...]:
-        """Return one summary per workspace accessible to ``actor``, by name."""
-        summaries: list[dict[str, object]] = []
-        for path in sorted(self._root.glob(f"*{LEGACY_SUFFIX}")):
-            stem = path.name[: -len(LEGACY_SUFFIX)]
-            if path.is_file() and stem and not stem.startswith("."):
-                self.adopt_legacy(stem)
-        for directory in sorted(self._root.iterdir()):
-            if (
-                directory.is_symlink()
-                or not directory.is_dir()
-                or directory.name.startswith(".")
-                or directory.name in (TRASH_DIR, LOCK_DIR)
-            ):
-                continue
-            name = directory.name
-            # One acquisition per workspace: the reads below would each take
-            # the same lock again, which is allowed but pointless work.
-            with self.lock(name):
-                try:
-                    head = self._head_revision_held(name)
-                except WorkspaceSchemaError:
-                    if not is_admin and actor is not None:
-                        continue
-                    head = None
-                else:
-                    if head is None or not _owner_allowed(
-                        self._head_owner_held(name), actor=actor, is_admin=is_admin
-                    ):
-                        continue
-                summaries.append(
-                    {
-                        "name": name,
-                        "revision": head,
-                        "revision_count": len(self._revisions_held(name)),
-                    }
-                )
-        return tuple(summaries)
+        """Return one summary per workspace accessible to ``actor``; see ``workspace_listing``."""
+        # The listing is written against this class, so it is imported when it is needed.
+        from sc_neurocore.studio.workspace_listing import list_stored_workspaces
+
+        return list_stored_workspaces(self, actor=actor, is_admin=is_admin)
 
     def fork(
         self,

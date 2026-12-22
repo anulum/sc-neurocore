@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5779
+expected_file_count = 5781
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -2758,6 +2758,10 @@ path = "src/sc_neurocore/studio/workspace_store.py"
 rationale = "Append-only workspace revisions with conflict detection on save; the public surface Studio persistence is built on."
 
 [[file]]
+path = "src/sc_neurocore/studio/workspace_listing.py"
+rationale = "The list of stored workspaces, read without holding any of them."
+
+[[file]]
 path = "src/sc_neurocore/studio/workspace_lifecycle.py"
 rationale = "Fork, recoverable delete, restore, export and import over stored workspace revisions."
 
@@ -4858,6 +4862,10 @@ rationale = "Contract tests for Studio routes that execute through local worker 
 [[file]]
 path = "tests/test_studio_workspace_concurrency.py"
 rationale = "A conflict check a second writer can walk through is not a check."
+
+[[file]]
+path = "tests/test_studio_workspace_listing.py"
+rationale = "One workspace that is held, moved or damaged must not keep the others off the project list."
 
 [[file]]
 path = "tests/test_studio_workspace_review.py"

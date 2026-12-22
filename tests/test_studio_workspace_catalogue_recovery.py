@@ -73,17 +73,30 @@ def test_project_listing_keeps_workspaces_readable_after_storage_damage(
 def test_project_listing_reports_a_head_with_invalid_revision_metadata(
     client: TestClient, tmp_path: Path, revision: object
 ) -> None:
-    """Treat an invalid head reference as unavailable while retaining older states."""
+    """Treat an invalid head reference as unavailable while retaining older states.
+
+    A save is refused as well, also one that expects the number the reference compares equal
+    to: it would write a sound head over the damage that the list reports.
+    """
     _save(client, "drifted", STATE, None)
     path = tmp_path / "projects" / "drifted" / "head.json"
     document = json.loads(path.read_text(encoding="utf-8"))
     document["state"]["revision"] = revision
-    path.write_text(json.dumps(document), encoding="utf-8")
+    damaged_head = json.dumps(document).encode("utf-8")
+    path.write_bytes(damaged_head)
 
     response = client.get("/api/project/list")
 
     assert response.status_code == 200
     assert response.json()[0]["revision"] is None
+    assert client.get("/api/project/load/drifted").status_code == 422
+    for expected in (0, 1):
+        refused = client.post(
+            "/api/project/save",
+            json={"name": "drifted", "state": {"note": "later"}, "expected_revision": expected},
+        )
+        assert (refused.status_code, refused.json()) == (422, {"detail": "Invalid input"})
+    assert path.read_bytes() == damaged_head
     assert client.get("/api/project/load/drifted?revision=1").json()["state"] == STATE
 
 

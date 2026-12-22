@@ -83,6 +83,12 @@ file is unreadable, the entry is visible only to a local caller or an
 administrator. An authorised caller can still open an intact earlier
 revision by number.
 
+The list holds no workspace and writes nothing. It reads the head and the
+revisions as they are stored, so a project that another writer holds appears
+with its current revision, and the list does not wait for that writer. A file
+or directory whose name the API cannot address is left out. A save time that
+is not a finite number is reported as empty.
+
 ## One writer at a time
 
 Refusing a stale save is only a refusal if reading the head and writing the
@@ -283,8 +289,9 @@ root. Those files are adopted on first access: the document becomes revision 1
 (marked `adopted_from: studio.project-save.v0`) and the flat file is **left on
 disk untouched** — an adoption that writes is reversible by deleting the
 workspace directory, one that deleted would not be. Adoption is idempotent and
-happens on read, list, save and history alike, so nothing an existing
-installation saved goes missing.
+happens on read, save, delete and history alike. The project list writes
+nothing: it shows such a file as the revision 1 that its first opening makes of
+it, so nothing an existing installation saved goes missing.
 
 The first save after an adoption states revision 1, like any other save. Saving
 without stating it is refused, as it is for any existing workspace.
