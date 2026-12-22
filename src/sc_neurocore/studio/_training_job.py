@@ -358,6 +358,12 @@ class TrainingJob:
         surrogate_name = resolved.surrogate
         max_grad_norm = resolved.max_grad_norm
 
+        # The MKL library in PyTorch picks the vector code for this processor at its first
+        # call. When several threads make that call at once on a processor without AVX-512,
+        # one of them can enter the AVX-512 code, and the system ends the process. One
+        # number is computed on this thread alone, so the choice is made before that.
+        torch.ones(1).sqrt()
+
         # Seeded before the loaders and the model, because both draw from the
         # global generators: an unseeded run cannot be replayed and its
         # checkpoint records a result nobody can reproduce.

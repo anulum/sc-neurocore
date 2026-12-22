@@ -163,3 +163,35 @@ def test_training_process_task_writes_failed_evidence(tmp_path: Path) -> None:
     )
     assert evidence_payload["status"] == "failed"
     assert evidence_payload["error_message"] == GENERIC_JOB_FAILURE
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {**_REAL_TRAINING_CONFIG, "hidden": [128]},
+        {**_REAL_TRAINING_CONFIG, "hidden": [128], "model_kind": "qcfs_conversion"},
+    ],
+    ids=["spiking", "conversion"],
+)
+def test_training_makes_its_first_vector_call_on_one_number(
+    tmp_path: Path, config: dict[str, object]
+) -> None:
+    """The library behind PyTorch picks its vector code before several threads need it.
+
+    PyTorch's own profiler records the operations of a real run. A square root of many numbers
+    can be shared between threads, so the one of a single number has to come before all of them.
+    """
+    torch = pytest.importorskip("torch")
+    context = _context(tmp_path, "sj_first_vector_call")
+
+    with torch.profiler.profile(
+        activities=[torch.profiler.ProfilerActivity.CPU], record_shapes=True
+    ) as recorded:
+        run_training_process_task(context, dict(config))
+
+    roots = sorted(
+        (event for event in recorded.events() if "sqrt" in event.name),
+        key=lambda event: event.time_range.start,
+    )
+    assert (roots[0].name, roots[0].input_shapes) == ("aten::sqrt", [[1]])
+    assert len(roots) > 1

@@ -967,6 +967,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A Studio training run no longer ends without a result on some processors without AVX-512. The MKL library in
+  PyTorch picks its vector code at the first call. When several threads made that call at once, one of them could
+  enter the AVX-512 code, and the system ended the training process. The run now computes one number on one thread
+  first. On such a processor 15 of 492 first calls ended the process before, and none of 492 after.
+
 - One project can no longer keep the others off the Studio's project list. The list took the lock of every project in
   turn, so one that another process held for longer than the wait refused the whole list. So did a file whose name the
   API cannot address and a save time that is not a number. The list now reads what is stored, holds no project and
