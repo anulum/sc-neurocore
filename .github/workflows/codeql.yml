@@ -39,14 +39,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: python, javascript-typescript, actions
           build-mode: none
 
       - run: mkdir -p security/codeql-results
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           output: security/codeql-results
 
@@ -74,7 +74,7 @@ jobs:
         with:
           go-version: "1.27.5"
 
-      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: go
           build-mode: manual
@@ -94,7 +94,7 @@ jobs:
 
       - run: mkdir -p security/codeql-go-results
 
-      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           output: security/codeql-go-results
 
