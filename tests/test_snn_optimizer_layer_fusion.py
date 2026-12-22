@@ -11,8 +11,9 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
-from sc_neurocore.snn_optimizer import layer_fusion
+from sc_neurocore.snn_optimizer import LayerNode, SNNGraph, layer_fusion
 from tests.snn_optimizer_support import run, three_layers
 
 
@@ -58,6 +59,22 @@ class TestLayerFusion:
     def test_no_fusion_active_layers(self) -> None:
         """Layers of spiking neurons are not fused."""
         assert layer_fusion(three_layers()).layers_fused == 0
+
+    @pytest.mark.parametrize("name", ["int8", "uint8", "int16", "float16"])
+    def test_a_product_beyond_the_type_of_the_weights_is_kept(self, name: str) -> None:
+        """The product of two weights near the end of a small type is not cut to that type."""
+        most = np.iinfo(name).max if "int" in name else np.finfo(name).max
+        g = SNNGraph(
+            layers=[
+                LayerNode("sum", 2, 1, np.array([[most, 1]], dtype=name), "linear"),
+                LayerNode("out", 1, 1, np.array([[2]], dtype=name)),
+            ]
+        )
+        before = run(g)[-1]
+        assert layer_fusion(g).layers_fused == 1
+        np.testing.assert_array_equal(g.layers[0].weights, [[2.0 * float(most), 2.0]])
+        assert before.any()
+        np.testing.assert_array_equal(run(g)[-1], before)
 
     def test_a_linear_last_layer_stays(self) -> None:
         """There is no layer after the last one to multiply it into."""

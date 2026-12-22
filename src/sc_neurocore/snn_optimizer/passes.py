@@ -158,7 +158,8 @@ def layer_fusion(graph: SNNGraph) -> PassResult:
     A layer with ``neuron_type="linear"`` hands on its weighted sum, so ``W2 @ (W1 @ x)`` equals
     ``(W2 @ W1) @ x`` and one layer does the work of both. A layer of spiking neurons is never fused:
     its threshold stands between the two products, also when it does not fire, because a silent layer
-    passes nothing on and the product of the weights would.
+    passes nothing on and the product of the weights would. The product is computed and stored in
+    double precision, also for integer weights.
 
     Parameters
     ----------
@@ -182,7 +183,7 @@ def layer_fusion(graph: SNNGraph) -> PassResult:
                 name=f"{linear.name}+{following.name}",
                 n_inputs=linear.n_inputs,
                 n_neurons=following.n_neurons,
-                weights=following.weights @ linear.weights,
+                weights=_double(following.weights) @ _double(linear.weights),
                 neuron_type=following.neuron_type,
                 firing_rates=following.firing_rates,
             )
@@ -199,6 +200,8 @@ def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99)
     next layer adds the outgoing weights of the others to those of the one that stays. The merge is
     exact for equal weights, as long as the neurons draw no noise of their own. For nearly equal ones
     it is an approximation, which takes the mean of their weights. The last layer keeps all neurons.
+    After a merge the weights of the layer and of the next one are in double precision, also when
+    they were integers.
 
     Parameters
     ----------
@@ -216,20 +219,19 @@ def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99)
     """
     result = PassResult(name="redundancy_elimination", params_before=graph.total_params)
     for layer, following in zip(graph.layers, graph.layers[1:]):
-        products = layer.weights @ layer.weights.T
+        weights, outgoing = _double(layer.weights), _double(following.weights)
+        products = weights @ weights.T
         squares = np.diag(products)
         larger = np.maximum.outer(squares, squares)
         alike = products > correlation_threshold * larger
         keep = np.ones(layer.n_neurons, dtype=bool)
-        weights = layer.weights.astype(np.result_type(layer.weights, np.float32))
-        outgoing = following.weights.copy()
         for first in range(layer.n_neurons):
             if not keep[first] or squares[first] < 1e-20:
                 continue
             group = np.flatnonzero(alike[first] & keep & (np.arange(layer.n_neurons) >= first))
             if len(group) > 1:
-                weights[first] = layer.weights[group].mean(axis=0)
-                outgoing[:, first] = following.weights[:, group].sum(axis=1)
+                weights[first] += (weights[group] - weights[first]).mean(axis=0)
+                outgoing[:, first] = outgoing[:, group].sum(axis=1)
                 keep[group[1:]] = False
         if not keep.all():
             result.neurons_removed += int((~keep).sum())
@@ -237,6 +239,11 @@ def redundancy_elimination(graph: SNNGraph, correlation_threshold: float = 0.99)
             _keep_neurons(layer, following, keep)
     result.params_after = graph.total_params
     return result
+
+
+def _double(weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+    """Return a copy of the weights in double precision, or in their own type when that is wider."""
+    return weights.astype(np.promote_types(weights.dtype, np.float64))
 
 
 def _keep_neurons(layer: LayerNode, following: LayerNode, keep: np.ndarray[Any, Any]) -> None:

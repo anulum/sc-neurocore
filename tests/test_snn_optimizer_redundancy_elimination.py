@@ -58,6 +58,15 @@ class TestRedundancyElimination:
         assert before.any()
         np.testing.assert_array_equal(run(g)[-1], before)
 
+    @pytest.mark.parametrize("count", [6, 7, 11, 13])
+    def test_the_mean_of_equal_weights_is_not_rounded(self, count: int) -> None:
+        """However many equal neurons are merged, the one that stays has their very weights."""
+        first = np.random.default_rng(1).standard_normal((1, 500))
+        g = two_layers(np.repeat(first, count, axis=0), np.ones((1, count)))
+        assert redundancy_elimination(g).neurons_removed == count - 1
+        np.testing.assert_array_equal(g.layers[0].weights, first)
+        np.testing.assert_array_equal(g.layers[1].weights, [[count]])
+
     def test_no_redundancy(self) -> None:
         """Distinct neurons are kept."""
         assert redundancy_elimination(three_layers()).neurons_removed == 0
@@ -98,6 +107,22 @@ class TestRedundancyElimination:
         assert redundancy_elimination(g, correlation_threshold=0.98).neurons_removed == 1
         np.testing.assert_allclose(g.layers[0].weights, [[100.5, 100.0]])
         np.testing.assert_array_equal(g.layers[1].weights, [[3]])
+
+    @pytest.mark.parametrize("name", ["int8", "uint8", "int16", "float16"])
+    def test_a_sum_beyond_the_type_of_the_weights_is_kept(self, name: str) -> None:
+        """Two outgoing weights at the end of a small type add up, and the output stays the same."""
+        most = np.iinfo(name).max if "int" in name else np.finfo(name).max
+        g = two_layers(np.ones((2, 3), dtype=name), np.array([[most, most], [1, 0]], dtype=name))
+        before = run(g)[-1]
+        assert redundancy_elimination(g).neurons_removed == 1
+        np.testing.assert_array_equal(g.layers[1].weights, [[2.0 * float(most)], [1.0]])
+        assert before[:, 0].any()
+        np.testing.assert_array_equal(run(g)[-1], before)
+
+    def test_neurons_look_alike_only_by_their_true_products(self) -> None:
+        """In eight bits their product and the larger square both wrap to 32, as for equal ones."""
+        g = two_layers(np.array([[12, 12], [20, 4]], dtype=np.int8), np.ones((1, 2)))
+        assert redundancy_elimination(g).neurons_removed == 0
 
     def test_equal_outputs_stay(self) -> None:
         """The outputs of a network keep their number and their order."""

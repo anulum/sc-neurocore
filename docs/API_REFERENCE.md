@@ -48270,7 +48270,8 @@ Multiply each linear layer into the layer that follows it.
 A layer with ``neuron_type="linear"`` hands on its weighted sum, so ``W2 @ (W1 @ x)`` equals
 ``(W2 @ W1) @ x`` and one layer does the work of both. A layer of spiking neurons is never fused:
 its threshold stands between the two products, also when it does not fire, because a silent layer
-passes nothing on and the product of the weights would.
+passes nothing on and the product of the weights would. The product is computed and stored in
+double precision, also for integer weights.
 
 Parameters
 ----------
@@ -48289,6 +48290,8 @@ Neurons with equal weights receive the same input and fire together. One of them
 next layer adds the outgoing weights of the others to those of the one that stays. The merge is
 exact for equal weights, as long as the neurons draw no noise of their own. For nearly equal ones
 it is an approximation, which takes the mean of their weights. The last layer keeps all neurons.
+After a merge the weights of the layer and of the next one are in double precision, also when
+they were integers.
 
 Parameters
 ----------

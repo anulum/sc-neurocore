@@ -61,6 +61,9 @@ SNN Optimizer: 7040 -> 6270 params (1.12x compression)
 
 The last layer holds the outputs of the network. No pass removes neurons from it.
 
+A pass that computes new weights stores them in double precision, also when the network held small integers. Bring
+them back to the number format of your hardware after the last pass: two merged 8-bit weights can need nine bits.
+
 ### Dead neurons
 
 A neuron that did not fire on your data can fire on other data. Measure the rates on data that covers the later use,
