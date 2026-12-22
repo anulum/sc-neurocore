@@ -67,7 +67,8 @@ them back to the number format of your hardware after the last pass: two merged 
 ### Dead neurons
 
 A neuron that did not fire on your data can fire on other data. Measure the rates on data that covers the later use,
-and compare the accuracy of both networks before you replace one by the other.
+and compare the accuracy of both networks before you replace one by the other. The pass leaves linear layers alone:
+their neurons do not spike, so a rate says nothing about them.
 
 ### Neurons with the same weights
 

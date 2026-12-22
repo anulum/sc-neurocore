@@ -127,7 +127,8 @@ def dead_neuron_elimination(graph: SNNGraph, threshold: float = 0.001) -> PassRe
 
     A neuron without spikes adds nothing to the next layer, so its row and its column in the next
     layer go together. A neuron that fires less than ``threshold`` but more than never is removed as
-    well, and its few spikes are lost. The last layer keeps all neurons.
+    well, and its few spikes are lost. A neuron whose rate is not a number stays. So do all neurons
+    of a linear layer, which hand on their sum without a spike, and all neurons of the last layer.
 
     Parameters
     ----------
@@ -143,9 +144,9 @@ def dead_neuron_elimination(graph: SNNGraph, threshold: float = 0.001) -> PassRe
     """
     result = PassResult(name="dead_neuron_elimination", params_before=graph.total_params)
     for layer, following in zip(graph.layers, graph.layers[1:]):
-        if layer.firing_rates is None:
+        if layer.firing_rates is None or layer.neuron_type == LINEAR:
             continue
-        keep = layer.firing_rates > threshold
+        keep = ~(layer.firing_rates <= threshold)
         result.neurons_removed += int((~keep).sum())
         _keep_neurons(layer, following, keep)
     result.params_after = graph.total_params

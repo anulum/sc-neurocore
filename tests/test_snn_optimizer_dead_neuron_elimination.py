@@ -61,6 +61,24 @@ class TestDeadNeuronElimination:
         assert dead_neuron_elimination(g).neurons_removed == 0
         assert g.total_neurons == 14
 
+    def test_a_linear_layer_has_no_dead_neurons(self) -> None:
+        """A neuron without a threshold hands on its sum, whatever firing rate the layer names."""
+        g = three_layers()
+        g.layers[0].neuron_type = "linear"
+        g.layers[0].firing_rates = np.zeros(8)
+        before = run(g)[-1]
+        assert dead_neuron_elimination(g).neurons_removed == 0
+        assert before.any()
+        np.testing.assert_array_equal(run(g)[-1], before)
+
+    def test_a_neuron_with_an_unknown_rate_stays(self) -> None:
+        """A rate that is not a number does not say that the neuron never fires."""
+        g = three_layers()
+        g.layers[0].firing_rates = np.array([0.1, np.nan, 0.0, 0.1, 0.1, 0.1, 0.1, 0.1])
+        kept = np.delete(g.layers[0].weights, 2, axis=0)
+        assert dead_neuron_elimination(g).neurons_removed == 1
+        np.testing.assert_array_equal(g.layers[0].weights, kept)
+
     def test_a_silent_output_stays(self) -> None:
         """The outputs of a network keep their number and their order."""
         g = three_layers()
