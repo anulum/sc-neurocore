@@ -1026,6 +1026,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - Studio now says when its project list cannot be loaded, and that the list shown may be out of date. The Refresh
   button of the projects had failed without a word. A save stands even if the list after it cannot be read.
 
+- The health check of the identity substrate counts a step in which 128 to 256 neurons fire. It kept the sum of the
+  spikes in one signed byte and read such a step as silence.
+
 - `AdaptiveController.adaptation_rate` divides the number of adaptations by the number of steps. It divided by one.
 
 - A restore of training weights that is larger than the seed budget of the separate storage service now says so. The

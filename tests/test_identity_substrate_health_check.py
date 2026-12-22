@@ -10,6 +10,10 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
+
+from sc_neurocore.identity import IdentitySubstrate
 from tests.identity_substrate_support import (
     _make_substrate,
 )
@@ -34,3 +38,14 @@ class TestHealthCheck:
             sub.step()
         hc = sub.health_check()
         assert hc["spectral_entropy"] == 0.0
+
+    @pytest.mark.parametrize("neurons", [40, 200, 256])
+    def test_health_check_counts_a_step_in_which_many_neurons_fire(self, neurons: int) -> None:
+        """The rate is that of the steps with a spike, however many neurons spike at once.
+
+        Between 128 and 256 spikes in one step do not fit into a signed byte.
+        """
+        sub = IdentitySubstrate(neurons, 2, 2)
+        spikes = sub.run(0.12, stimuli_sequence=np.full((120, neurons), 15.0))
+        assert spikes.sum(axis=1, dtype=np.int64).max() == neurons
+        assert sub.health_check()["mean_rate"] == pytest.approx(spikes.any(axis=1).mean() * 1000.0)

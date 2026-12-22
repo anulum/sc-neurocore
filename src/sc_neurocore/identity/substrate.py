@@ -257,8 +257,7 @@ class IdentitySubstrate:
             }
 
         recent = np.array(self._spike_history[-1000:], dtype=np.int8)
-        pop_train = recent.sum(axis=1).astype(np.int8)
-        pop_train_binary = (pop_train > 0).astype(np.int8)
+        pop_train_binary = recent.any(axis=1).astype(np.int8)
 
         mean_r = firing_rate(pop_train_binary)
         cv = cv_isi(pop_train_binary)
