@@ -157,10 +157,10 @@ class TestFederatedRound:
             """A participant who flips one bit of its honest update after committing to it."""
 
             def encode_gradients(
-                self, gradients: np.ndarray
+                self, gradients: np.ndarray, bounds: tuple[float, float] | None = None
             ) -> tuple[list[np.ndarray], str, float, float]:
                 """Commit like every client and then send another first bit."""
-                streams, commitment, low, high = super().encode_gradients(gradients)
+                streams, commitment, low, high = super().encode_gradients(gradients, bounds)
                 streams[0][0] ^= 1
                 return streams, commitment, low, high
 
@@ -187,3 +187,26 @@ class TestFederatedRound:
         expected = PrivacyAccountant()
         expected.consume_round(loud, 3 * 128)
         assert fr.accountant.rdp_budget == expected.rdp_budget
+
+    @pytest.mark.parametrize("clip_norm", [0.0, 500.0])
+    def test_the_result_has_the_scale_of_the_update_it_comes_from(self, clip_norm: float) -> None:
+        """A client with all the weight decides the result, whatever the range of the other one is."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)), rng.standard_normal((10, 3)) * 20]
+        labels = [rng.standard_normal(10) for _ in range(2)]
+        encoder = SCGradientEncoder(bitstream_length=65_535, dp=DPMechanism(epsilon=30.0))
+        clients = [FederatedClient(client_id=i, encoder=encoder) for i in range(2)]
+        updates = [
+            FederatedClient(client_id=i, encoder=encoder).local_train(data[i], labels[i])
+            for i in range(2)
+        ]
+        assert np.ptp(updates[1]) > 10 * np.ptp(updates[0])
+        fr = FederatedRound(
+            clients,
+            FederatedAggregator(2),
+            PrivacyAccountant(target_epsilon=1e9),
+            clip_norm=clip_norm,
+        )
+        result = fr.run(data, labels, client_weights=[1.0, 0.0])
+        assert result is not None
+        np.testing.assert_allclose(result, updates[0], atol=0.05)

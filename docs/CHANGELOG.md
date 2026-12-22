@@ -1007,6 +1007,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- All clients of a federated round encode their gradients over one range: ±`clip_norm`, or the common range when there is
+  no clipping. Each client used its own range, and the result was read over the common one, so it had the wrong scale as
+  soon as the clients differed. Results of a round change.
+
 - `FederatedAggregator.verify_commitments` refuses updates, commitments and nonces that differ in number. It
   stopped at the shortest list, so a client without a commitment went unchecked.
 

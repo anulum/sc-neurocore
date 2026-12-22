@@ -284,14 +284,15 @@ class SCGradientEncoder:
         gradients: np.ndarray[Any, Any],
         seeds: np.ndarray[Any, Any],
         rng: np.random.Generator,
+        bounds: Optional[Tuple[float, float]] = None,
     ) -> List[np.ndarray[Any, Any]]:
         """Encode gradient vector as privatised SC bitstreams.
 
-        1. Normalise gradients to [0, 1]
+        1. Normalise gradients from ``bounds``, or from their own range, to [0, 1]
         2. LFSR-encode each element
         3. Apply DP bit-flip noise
         """
-        g_min, g_max = gradients.min(), gradients.max()
+        g_min, g_max = bounds or (gradients.min(), gradients.max())
         span = g_max - g_min
         if span < 1e-12:
             normalised = np.full_like(gradients, 0.5)
@@ -357,22 +358,24 @@ class FederatedClient:
         return accumulated
 
     def encode_gradients(
-        self, gradients: np.ndarray[Any, Any]
+        self, gradients: np.ndarray[Any, Any], bounds: Optional[Tuple[float, float]] = None
     ) -> Tuple[List[np.ndarray[Any, Any]], str, float, float]:
         """Encode gradients as privatised SC bitstreams + commitment.
 
+        ``bounds`` is the range the streams refer to; without it the gradients' own range.
         Returns: (bitstreams, commitment_hash, g_min, g_max). The nonce of the commitment stays in
         ``nonce``: whoever checks the bitstreams against the commitment needs it.
         """
         seeds = self.rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
-        bitstreams = self.encoder.encode(gradients, seeds, self.rng)
+        low, high = bounds or (float(gradients.min()), float(gradients.max()))
+        bitstreams = self.encoder.encode(gradients, seeds, self.rng, (low, high))
 
         # Commit to the privatised bitstreams
         concatenated = np.concatenate(bitstreams)
         self.nonce = CommitmentScheme.generate_nonce(self.rng)
         self.commitment = CommitmentScheme.commit(concatenated, self.nonce)
 
-        return bitstreams, self.commitment, float(gradients.min()), float(gradients.max())
+        return bitstreams, self.commitment, low, high
 
 
 # ── Federated Aggregator ─────────────────────────────────────────────
@@ -572,18 +575,26 @@ class FederatedRound:
         all_bitstreams = []
         all_commitments = []
         all_nonces = []
-        g_mins, g_maxs = [], []
 
+        updates = []
         for idx, client in zip(active_indices, active):
             gradients = client.local_train(data_per_client[idx], labels_per_client[idx])
             if self.clip_norm > 0:
                 gradients = clip_gradients(gradients, self.clip_norm)
-            bitstreams, commitment, g_min, g_max = client.encode_gradients(gradients)
+            updates.append(gradients)
+
+        # A stream gives a position within a range, so all clients must encode over the same one.
+        if self.clip_norm > 0:
+            low, high = -self.clip_norm, self.clip_norm
+        else:
+            low = min(float(gradients.min()) for gradients in updates)
+            high = max(float(gradients.max()) for gradients in updates)
+
+        for client, gradients in zip(active, updates):
+            bitstreams, commitment, _, _ = client.encode_gradients(gradients, (low, high))
             all_bitstreams.append(bitstreams)
             all_commitments.append(commitment)
             all_nonces.append(client.nonce or b"")
-            g_mins.append(g_min)
-            g_maxs.append(g_max)
 
         # The budget holds for each client, so the round costs what its most exposed client released.
         sent = [
@@ -607,10 +618,7 @@ class FederatedRound:
         # Aggregate
         aggregated_bs = self.aggregator.aggregate_bitstreams(all_bitstreams, weights=active_weights)
 
-        # Decode using global min/max range
-        global_min = min(g_mins)
-        global_max = max(g_maxs)
-        aggregated_grads = active[0].encoder.decode(aggregated_bs, global_min, global_max)
+        aggregated_grads = active[0].encoder.decode(aggregated_bs, low, high)
 
         # Track convergence
         self.convergence.record(aggregated_grads)

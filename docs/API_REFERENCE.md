@@ -26291,7 +26291,7 @@ Without a nonce it gives the same commitment as the ZKPVerifier in security/zkp.
 ### Class `SCGradientEncoder`
 Encodes real-valued gradients as SC bitstreams with DP noise.
 
-- **encode**(gradients, seeds, rng)
+- **encode**(gradients, seeds, rng, bounds)
   - Encode gradient vector as privatised SC bitstreams.
 - **decode**(bitstreams, g_min, g_max)
   - Decode SC bitstreams back to gradient values.
@@ -26303,7 +26303,7 @@ One participant in federated SC learning.
   - Seed the client RNG deterministically from the client id.
 - **local_train**(data, labels, lr)
   - Simulate one local training step (gradient computation).
-- **encode_gradients**(gradients)
+- **encode_gradients**(gradients, bounds)
   - Encode gradients as privatised SC bitstreams + commitment.
 
 ### Class `FederatedAggregator`
