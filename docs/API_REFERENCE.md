@@ -43843,6 +43843,25 @@ Raises
 ValueError
     If the width is outside 2 to 24.
 
+### Function `finite_copy(values)`
+Return a copy of trained values for an export.
+
+Parameters
+----------
+values : torch.Tensor
+    Weights or biases of a trained layer.
+
+Returns
+-------
+torch.Tensor
+    The values in memory of their own and outside the graph, so that further
+    training does not change the export.
+
+Raises
+------
+ValueError
+    If a value is not finite.
+
 ---
 
 ## Module `qat.lsq`
@@ -43853,20 +43872,29 @@ Learned-step-size fake quantiser for signed weights.
 Parameters
 ----------
 n_bits : int
-    Quantiser bit width (``>= 2``). The signed grid is
+    Quantiser bit width from 2 to 24. The signed grid is
     ``&#91;-2**(n_bits-1), 2**(n_bits-1) - 1&#93;``.
 per_channel : bool
     Learn one step per channel along ``ch_axis`` instead of a single
     scalar step.
 ch_axis : int
-    Channel axis used when ``per_channel`` is set.
+    Channel axis used when ``per_channel`` is set; a negative one counts
+    from the end.
 num_channels : int, optional
     Channel count; required when ``per_channel`` is set.
 
 Attributes
 ----------
 step : torch.nn.Parameter
-    The learned step size(s). Lazily initialised from the first input.
+    The learned step size(s), set from the first input.
+qmin, qmax : int
+    The smallest and the largest code of the grid.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if ``per_channel`` is set without a
+    positive channel count.
 
 - **__init__**(n_bits, \*, per_channel, ch_axis, num_channels)
   - Initialise the learned-step quantiser and its lazy calibration state.
@@ -43886,7 +43914,7 @@ Parameters
 in_features, out_features : int
     Layer dimensions.
 n_bits : int
-    Weight quantiser bit width.
+    Weight quantiser bit width from 2 to 24.
 per_channel : bool
     Learn one step per output neuron (default) or a single scalar step.
 bias : bool
@@ -44019,7 +44047,7 @@ Parameterised clipping activation with uniform quantisation.
 Parameters
 ----------
 n_bits : int
-    Activation quantiser bit width (``>= 2``). The activation grid has
+    Activation quantiser bit width from 2 to 24. The activation grid has
     ``2**n_bits - 1`` positive levels over ``&#91;0, alpha&#93;``.
 alpha_init : float
     Initial clipping bound.
@@ -44027,15 +44055,23 @@ alpha_init : float
 Attributes
 ----------
 alpha : torch.nn.Parameter
-    The learned clipping bound.
+    The learned clipping bound. A value that the optimiser has moved below
+    ``1e-8`` is used as ``1e-8`` and keeps its gradient.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if ``alpha_init`` is not positive and
+    finite.
 
 - **__init__**(n_bits, alpha_init)
+  - Check the grid and the bound.
 - **forward**(x)
   - Clip ``x`` to ``&#91;0, alpha&#93;`` and quantise to ``n_bits`` levels.
 - **quantize**(x)
   - Return integer activation codes and the scale for export.
 - **extra_repr**()
-  - Return the compact module representation.
+  - Return the bit width and the bound for the text of the module.
 
 ---
 

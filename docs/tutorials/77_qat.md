@@ -183,6 +183,14 @@ y = act(torch.randn(32, 784) * 3)    # clipped to [0, alpha] then quantised
 codes, scale = act.quantize(torch.randn(32, 784))
 ```
 
+The loss moves `alpha` only through the inputs that saturate it. The paper starts
+from a large bound and lets an L2 penalty lower it, so train `alpha` with weight
+decay:
+
+```python
+optimiser = torch.optim.SGD(act.parameters(), lr=0.01, weight_decay=1e-4)
+```
+
 ### Per-channel observers
 
 Observers derive quantiser scales from calibration statistics. A per-channel

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5800
+expected_file_count = 5793
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -18351,38 +18351,6 @@ path = "tests/test_spike_profiler_spike_profiler_basic.py"
 rationale = "Exercise SC-NeuroCore: spike profiler spike profiler basic."
 
 [[file]]
-path = "tests/test_qat_lsq_lsq_gradients.py"
-rationale = "Exercise SC-NeuroCore: qat lsq lsq gradients."
-
-[[file]]
-path = "tests/test_qat_lsq_lsq_linear.py"
-rationale = "Exercise SC-NeuroCore: qat lsq lsq linear."
-
-[[file]]
-path = "tests/test_qat_lsq_lsq_per_channel.py"
-rationale = "Exercise SC-NeuroCore: qat lsq lsq per channel."
-
-[[file]]
-path = "tests/test_qat_lsq_lsq_quantizer_forward.py"
-rationale = "Exercise SC-NeuroCore: qat lsq lsq quantizer forward."
-
-[[file]]
-path = "tests/test_qat_lsq_sum_to.py"
-rationale = "Exercise SC-NeuroCore: qat lsq sum to."
-
-[[file]]
-path = "tests/test_qat_pact_pact_activation.py"
-rationale = "Exercise SC-NeuroCore: qat pact pact activation."
-
-[[file]]
-path = "tests/test_qat_pact_pact_clip.py"
-rationale = "Exercise SC-NeuroCore: qat pact pact clip."
-
-[[file]]
-path = "tests/test_qat_pact_round_ste.py"
-rationale = "Exercise SC-NeuroCore: qat pact round ste."
-
-[[file]]
 path = "tests/test_qat_quantized_snn_layer.py"
 rationale = "Exercise SC-NeuroCore: qat quantized snn layer."
 
@@ -21603,10 +21571,6 @@ path = "tests/test_qat_quantize_boundaries.py"
 rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
 
 [[file]]
-path = "tests/test_qat_lsq_export_consistency.py"
-rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
-
-[[file]]
 path = "tests/test_encoding_boundaries.py"
 rationale = "Document and verify numerical boundaries, physical accounting or bounded-memory scientific computation."
 
@@ -23231,3 +23195,11 @@ rationale = "Integer bounds shared by the quantisers of quantisation-aware train
 [[file]]
 path = "tests/test_qat_observers.py"
 rationale = "Check ranges, scales and rounding of the quantisation observers against PyTorch."
+
+[[file]]
+path = "tests/test_qat_lsq.py"
+rationale = "Check the learned-step quantiser against the equations of its paper."
+
+[[file]]
+path = "tests/test_qat_pact.py"
+rationale = "Check the clipping activation against the equations of its paper."

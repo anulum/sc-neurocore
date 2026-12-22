@@ -990,8 +990,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
   "*/conversion/*",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/lsq.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/pact.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/export.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_connection_routing.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_neuron_rtl.py",

@@ -6,9 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Integer grids of the quantisers
 
-"""Bounds of the integer grid of a quantiser, shared by all quantisers of the package."""
+"""Integer bounds and checked copies, shared by all quantisers of the package."""
 
 from __future__ import annotations
+
+import torch
 
 
 def integer_bounds(n_bits: int, *, unsigned: bool = False) -> tuple[int, int]:
@@ -40,3 +42,27 @@ def integer_bounds(n_bits: int, *, unsigned: bool = False) -> tuple[int, int]:
     if unsigned:
         return 0, (1 << n_bits) - 1
     return -(1 << (n_bits - 1)), (1 << (n_bits - 1)) - 1
+
+
+def finite_copy(values: torch.Tensor) -> torch.Tensor:
+    """Return a copy of trained values for an export.
+
+    Parameters
+    ----------
+    values : torch.Tensor
+        Weights or biases of a trained layer.
+
+    Returns
+    -------
+    torch.Tensor
+        The values in memory of their own and outside the graph, so that further
+        training does not change the export.
+
+    Raises
+    ------
+    ValueError
+        If a value is not finite.
+    """
+    if not bool(torch.isfinite(values).all()):
+        raise ValueError("only finite values can be exported; the network has diverged")
+    return values.detach().clone()

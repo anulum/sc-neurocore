@@ -451,8 +451,6 @@ omit = [
     # --- Requires optional heavy deps (torch, JAX, nir) ---
     "*/conversion/*",                                                  # ANN-to-SNN (torch)
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py", # PyTorch QAT (requires torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/lsq.py",       # Learned Step Size Quantization (requires torch)
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/pact.py",      # PACT clipping activation (requires torch)
     # core/bipolar.py is now covered (tests/test_bipolar_sc.py, 100%); no longer omitted.
     # adapters/neuroml.py is a pure-stdlib (xml.etree) importer, now covered
     # (tests/test_neuroml_import.py, 100%); no longer omitted.

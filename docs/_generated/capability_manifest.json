@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5808
+    "test_files": 5799
   },
   "documentation": {
     "public_pages": [
@@ -3701,8 +3701,6 @@
       "tests/pipeline_stages_support.py",
       "tests/privacy_governance_support.py",
       "tests/public_api_support.py",
-      "tests/qat_lsq_support.py",
-      "tests/qat_pact_support.py",
       "tests/qat_torch_support.py",
       "tests/qc_e2e_support.py",
       "tests/quadratic_if_backends_support.py",
@@ -7282,16 +7280,9 @@
       "tests/test_pynq_driver_run_step_determinism.py",
       "tests/test_pynq_driver_verify_hardware_link.py",
       "tests/test_q_format_contracts.py",
-      "tests/test_qat_lsq_export_consistency.py",
-      "tests/test_qat_lsq_lsq_gradients.py",
-      "tests/test_qat_lsq_lsq_linear.py",
-      "tests/test_qat_lsq_lsq_per_channel.py",
-      "tests/test_qat_lsq_lsq_quantizer_forward.py",
-      "tests/test_qat_lsq_sum_to.py",
+      "tests/test_qat_lsq.py",
       "tests/test_qat_observers.py",
-      "tests/test_qat_pact_pact_activation.py",
-      "tests/test_qat_pact_pact_clip.py",
-      "tests/test_qat_pact_round_ste.py",
+      "tests/test_qat_pact.py",
       "tests/test_qat_quantize_boundaries.py",
       "tests/test_qat_quantized_snn_layer.py",
       "tests/test_qat_ste_quantize.py",

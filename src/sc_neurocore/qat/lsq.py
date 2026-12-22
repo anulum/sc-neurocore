@@ -17,14 +17,19 @@ forward pass quantises ``v`` onto the integer grid ``[qmin, qmax]`` at step
     ∂v̂/∂s = qmin                     for v/s <= qmin
     ∂v̂/∂s = qmax                     for v/s >= qmax
 
-and a straight-through gradient of 1 to ``v`` inside the clip range (0 outside).
-The step-size gradient is scaled by ``1 / sqrt(qmax * n)`` (``n`` = elements per
-step) so its magnitude matches the weight gradients during joint optimisation.
-The step is initialised to ``2 * mean(|v|) / sqrt(qmax)``.
+and a straight-through gradient to ``v``, which is 1 for qmin < v/s < qmax and 0
+elsewhere. The step-size gradient is scaled by ``1 / sqrt(qmax * n)`` (``n`` =
+elements per step) so its magnitude matches the weight gradients during joint
+optimisation. The step is initialised to ``2 * mean(|v|) / sqrt(qmax)``.
 
-A single scalar step gives per-tensor quantisation; one step per output channel
-gives per-channel quantisation, which pairs naturally with the per-channel
-observers in :mod:`sc_neurocore.qat.observers`.
+A single scalar step gives per-tensor quantisation, as in the paper; one step per
+output channel gives per-channel quantisation, which pairs naturally with the
+per-channel observers in :mod:`sc_neurocore.qat.observers`.
+
+The paper leaves two cases open. Weights that are all zero have no step size yet;
+they are quantised to zero, and the step is set from the first weights that are
+not. A step that the optimiser has moved to zero or below is no step size either
+and is set again from the weights.
 
 Reference: Esser et al. 2020 — "Learned Step Size Quantization" (ICLR).
 """
@@ -37,88 +42,36 @@ from typing import Any, cast
 import torch
 import torch.nn as nn
 
+from ._integer_grid import finite_copy, integer_bounds
 
-def _sum_to(grad: torch.Tensor, shape: tuple[int, ...]) -> torch.Tensor:
-    """Reduce ``grad`` by summation to broadcast-target ``shape``.
-
-    Sums every axis where the target shape has extent 1 (or is absent),
-    inverting the broadcast that produced ``grad`` from a parameter of
-    ``shape``. Used to fold a per-element step-size gradient back onto a scalar
-    or per-channel step.
-
-    Parameters
-    ----------
-    grad : torch.Tensor
-        Per-element gradient.
-    shape : tuple of int
-        Target parameter shape.
-
-    Returns
-    -------
-    torch.Tensor
-        Gradient reduced to ``shape``.
-    """
-    while grad.dim() > len(shape):
-        grad = grad.sum(dim=0)
-    for axis, size in enumerate(shape):
-        if size == 1 and grad.shape[axis] != 1:
-            grad = grad.sum(dim=axis, keepdim=True)
-    return grad
+_SMALLEST_STEP = 1e-8
 
 
 class _LSQQuantize(torch.autograd.Function):
-    """Autograd op implementing the LSQ forward quantiser and step gradient."""
+    """The LSQ quantiser with the gradients of equations 3 and 5 of the paper."""
 
     @staticmethod
     def forward(
-        ctx: Any,
-        v: torch.Tensor,
-        step: torch.Tensor,
-        qmin: int,
-        qmax: int,
-        grad_scale: float,
+        ctx: Any, v: torch.Tensor, step: torch.Tensor, qmin: int, qmax: int, grad_scale: float
     ) -> torch.Tensor:
-        """Quantise ``v`` at learned ``step`` onto ``[qmin, qmax]``."""
+        """Quantise ``v`` at the learned ``step`` onto ``[qmin, qmax]``."""
+        step = step.clamp(min=_SMALLEST_STEP)
         ctx.save_for_backward(v, step)
-        ctx.qmin = qmin
-        ctx.qmax = qmax
-        ctx.grad_scale = grad_scale
-        v_s = v / step
-        v_clip = v_s.clamp(qmin, qmax)
-        v_bar = torch.round(v_clip)
-        return v_bar * step
+        ctx.grid = (qmin, qmax, grad_scale)
+        return torch.round((v / step).clamp(qmin, qmax)) * step
 
     @staticmethod
     def backward(
         ctx: Any, grad_output: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor, None, None, None]:
-        """Return gradients w.r.t. ``v`` (STE-in-range) and ``step`` (LSQ)."""
+        """Return the gradients of the value and of the step."""
         v, step = ctx.saved_tensors
-        qmin: int = ctx.qmin
-        qmax: int = ctx.qmax
-        grad_scale: float = ctx.grad_scale
-
-        v_s = v / step
-        below = v_s < qmin
-        above = v_s > qmax
-        inside = ~(below | above)
-
-        # Straight-through gradient to the value: identity inside the grid.
-        grad_v = grad_output * inside
-
-        # LSQ gradient to the step size.
-        grad_step_elem = torch.where(
-            inside,
-            torch.round(v_s) - v_s,
-            torch.where(
-                below,
-                torch.full_like(v_s, float(qmin)),
-                torch.full_like(v_s, float(qmax)),
-            ),
-        )
-        grad_step_full = grad_output * grad_step_elem * grad_scale
-        grad_step = _sum_to(grad_step_full, tuple(step.shape))
-        return grad_v, grad_step, None, None, None
+        qmin, qmax, grad_scale = ctx.grid
+        ratio = v / step
+        inside = (ratio > qmin) & (ratio < qmax)
+        slope = torch.where(inside, torch.round(ratio) - ratio, ratio.clamp(qmin, qmax))
+        grad_step = (grad_output * slope * grad_scale).sum_to_size(step.shape)
+        return grad_output * inside, grad_step, None, None, None
 
 
 class LSQQuantizer(nn.Module):
@@ -127,23 +80,34 @@ class LSQQuantizer(nn.Module):
     Parameters
     ----------
     n_bits : int
-        Quantiser bit width (``>= 2``). The signed grid is
+        Quantiser bit width from 2 to 24. The signed grid is
         ``[-2**(n_bits-1), 2**(n_bits-1) - 1]``.
     per_channel : bool
         Learn one step per channel along ``ch_axis`` instead of a single
         scalar step.
     ch_axis : int
-        Channel axis used when ``per_channel`` is set.
+        Channel axis used when ``per_channel`` is set; a negative one counts
+        from the end.
     num_channels : int, optional
         Channel count; required when ``per_channel`` is set.
 
     Attributes
     ----------
     step : torch.nn.Parameter
-        The learned step size(s). Lazily initialised from the first input.
+        The learned step size(s), set from the first input.
+    qmin, qmax : int
+        The smallest and the largest code of the grid.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24, or if ``per_channel`` is set without a
+        positive channel count.
     """
 
     step: nn.Parameter
+    qmin: int
+    qmax: int
     _initialized: torch.Tensor
 
     def __init__(
@@ -156,43 +120,43 @@ class LSQQuantizer(nn.Module):
     ) -> None:
         """Initialise the learned-step quantiser and its lazy calibration state."""
         super().__init__()
-        if n_bits < 2:
-            raise ValueError(f"n_bits must be >= 2, got {n_bits}")
-        if per_channel and num_channels is None:
-            raise ValueError("per_channel quantisation requires num_channels")
+        self.qmin, self.qmax = integer_bounds(n_bits)
         self.n_bits = n_bits
         self.per_channel = per_channel
         self.ch_axis = ch_axis
-        self.qmin = -(1 << (n_bits - 1))
-        self.qmax = (1 << (n_bits - 1)) - 1
+        shape: tuple[int, ...] = ()
         if per_channel:
-            assert num_channels is not None  # validated above
-            init = torch.ones(num_channels)
-        else:
-            init = torch.ones(())
-        self.step = nn.Parameter(init)
+            if num_channels is None or num_channels < 1:
+                raise ValueError("per_channel quantisation requires num_channels of at least 1")
+            shape = (num_channels,)
+        self.step = nn.Parameter(torch.ones(shape))
         self.register_buffer("_initialized", torch.zeros((), dtype=torch.bool))
 
-    def _init_step_from(self, x: torch.Tensor) -> None:
-        """Initialise the step to ``2*mean(|x|)/sqrt(qmax)`` (Esser et al. 2020)."""
-        with torch.no_grad():
-            if self.per_channel:
-                axis = self.ch_axis % x.dim()
-                moved = x.detach().movedim(axis, 0).reshape(x.shape[axis], -1)
-                mean_abs = moved.abs().mean(dim=1)
-            else:
-                mean_abs = x.detach().abs().mean()
-            self.step.copy_(2.0 * mean_abs / math.sqrt(self.qmax))
-            self._initialized.fill_(True)
-
-    def _broadcast_step(self, ndim: int) -> torch.Tensor:
-        """Reshape the per-channel step for broadcasting over ``ndim`` dims."""
+    def _step_for(self, x: torch.Tensor) -> torch.Tensor:
+        """Return the step shaped for ``x``, set from ``x`` where there is no valid one."""
+        channels = x.shape[self.ch_axis] if self.per_channel else 1
+        if channels != self.step.numel():
+            raise ValueError(
+                f"the weights have {channels} channels, the quantiser {self.step.numel()}"
+            )
+        unset = (self.step <= 0.0) | ~self._initialized
+        if bool(unset.any()):
+            self._set_step(x, unset)
         if not self.per_channel:
             return self.step
-        axis = self.ch_axis % ndim
-        shape = [1] * ndim
-        shape[axis] = -1
+        shape = [1] * x.dim()
+        shape[self.ch_axis] = channels
         return self.step.reshape(shape)
+
+    @torch.no_grad()
+    def _set_step(self, x: torch.Tensor, unset: torch.Tensor) -> None:
+        """Set the steps marked in ``unset`` to ``2 * mean(|x|) / sqrt(qmax)``."""
+        if x.numel() == 0 or not bool(torch.isfinite(x.abs().sum())):
+            raise ValueError("a step size needs weights that are finite and not empty")
+        rows = x.movedim(self.ch_axis, 0) if self.per_channel else x
+        mean = rows.reshape(self.step.numel(), -1).abs().mean(dim=1).reshape(self.step.shape)
+        self.step.copy_(torch.where(unset, 2.0 * mean / math.sqrt(self.qmax), self.step))
+        self._initialized.fill_(True)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Fake-quantise ``x`` at the learned step, with the LSQ gradient.
@@ -207,12 +171,16 @@ class LSQQuantizer(nn.Module):
         torch.Tensor
             The quantised-dequantised weights, differentiable in both ``x`` and
             the step size.
+
+        Raises
+        ------
+        ValueError
+            If ``x`` has another number of channels than the quantiser, or if it is to
+            set a step size and is empty or not finite.
         """
-        if not bool(self._initialized):
-            self._init_step_from(x)
-        n_elements = x.numel() // self.step.numel()
-        grad_scale = 1.0 / math.sqrt(self.qmax * max(n_elements, 1))
-        step = self._broadcast_step(x.dim()).clamp(min=1e-8)
+        step = self._step_for(x)
+        n_elements = max(x.numel() // self.step.numel(), 1)
+        grad_scale = 1.0 / math.sqrt(self.qmax * n_elements)
         return cast(
             torch.Tensor,
             _LSQQuantize.apply(x, step, self.qmin, self.qmax, grad_scale),
@@ -224,7 +192,8 @@ class LSQQuantizer(nn.Module):
         Parameters
         ----------
         x : torch.Tensor
-            Weights to encode at the learned step.
+            Weights to encode at the learned step. As in :meth:`forward`, they set a
+            step that no weights have set before or that is not positive.
 
         Returns
         -------
@@ -232,10 +201,18 @@ class LSQQuantizer(nn.Module):
             Integer codes clamped to the grid, and the per-tensor or
             per-channel effective positive step size(s), clamped to the same
             minimum of ``1e-8`` used by the forward quantiser.
+
+        Raises
+        ------
+        ValueError
+            If the weights or the learned step are not finite, or if ``x`` has another
+            number of channels than the quantiser.
         """
-        step = self._broadcast_step(x.dim()).clamp(min=1e-8)
-        codes = torch.round(x / step).clamp(self.qmin, self.qmax)
-        return codes.to(torch.int32), self.step.detach().clamp(min=1e-8)
+        step = self._step_for(x).detach().clamp(min=_SMALLEST_STEP)
+        if not bool(torch.isfinite(x).all() and torch.isfinite(step).all()):
+            raise ValueError("integer codes need weights and a step size that are finite")
+        codes = torch.round((x.detach() / step).clamp(self.qmin, self.qmax))
+        return codes.to(torch.int32), step.reshape(self.step.shape)
 
 
 class LSQLinear(nn.Module):
@@ -249,7 +226,7 @@ class LSQLinear(nn.Module):
     in_features, out_features : int
         Layer dimensions.
     n_bits : int
-        Weight quantiser bit width.
+        Weight quantiser bit width from 2 to 24.
     per_channel : bool
         Learn one step per output neuron (default) or a single scalar step.
     bias : bool
@@ -276,7 +253,18 @@ class LSQLinear(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        """Apply the layer with LSQ-quantised weights."""
+        """Apply the layer with LSQ-quantised weights.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input whose last axis has ``in_features`` values.
+
+        Returns
+        -------
+        torch.Tensor
+            The output, differentiable in the input, the weights, the step and the bias.
+        """
         w_q = self.weight_quant(self.linear.weight)
         return nn.functional.linear(x, w_q, self.linear.bias)
 
@@ -287,9 +275,14 @@ class LSQLinear(nn.Module):
         -------
         dict
             ``weight_int`` (int32 codes), ``step`` (per-tensor or per-channel),
-            ``n_bits``, ``per_channel``, and optionally ``bias``.
+            ``n_bits``, ``per_channel``, and optionally ``bias``, a copy of the trained one.
+
+        Raises
+        ------
+        ValueError
+            If a weight, a step or a bias is not finite.
         """
-        codes, step = self.weight_quant.integer_weights(self.linear.weight.detach())
+        codes, step = self.weight_quant.integer_weights(self.linear.weight)
         result: dict[str, Any] = {
             "weight_int": codes,
             "step": step,
@@ -297,5 +290,5 @@ class LSQLinear(nn.Module):
             "per_channel": self.weight_quant.per_channel,
         }
         if self.linear.bias is not None:
-            result["bias"] = self.linear.bias.detach()
+            result["bias"] = finite_copy(self.linear.bias)
         return result

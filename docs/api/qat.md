@@ -35,7 +35,11 @@ would have codes that cannot be told apart.
 Higher-accuracy quantisers that learn their parameters during training instead of fixing them from the running range:
 
 - **`LSQLinear` / `LSQQuantizer`** — Learned Step Size Quantization (Esser et al. 2020). The quantiser step size is a trainable parameter, per-tensor or per-output-channel, learned jointly with the weights. `export_quantized()` returns integer codes plus the learned step(s).
+  Weights that are all zero are quantised to zero, and the first weights that are not set the step. A step that the
+  optimiser moves to zero or below is set again from the weights. Weights that are not finite are refused by the export.
 - **`PACTActivation`** — PArameterized Clipping acTivation (Choi et al. 2018). A learnable clipping bound `alpha` bounds the activation range before uniform quantisation, so low-bit activations no longer need a hand-tuned clip.
+  Only inputs at or above `alpha` give `alpha` a gradient, so it grows where it cuts the signal and shrinks through an L2
+  penalty alone. The paper uses the strength of the weights for it: pass `weight_decay` to the optimiser.
 - **`MinMaxObserver` / `PerChannelMinMaxObserver`** — Range observers that turn calibration statistics into `(scale, zero_point)`, per-tensor or per-channel. Per-channel weight scales recover the accuracy a single per-tensor scale loses across channels of differing magnitude.
   The range is part of the `state_dict`, so a calibration can be stored and loaded. A tensor that is empty or holds NaN
   or infinity is refused, and so is a negative value on a grid that is symmetric and unsigned, because that grid starts
