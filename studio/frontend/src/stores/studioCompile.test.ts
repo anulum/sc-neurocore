@@ -265,6 +265,17 @@ it("reports the current-input refusal when a graph check fails after the equatio
   expect(get().isSimulating).toBe(false);
 }, 120_000);
 
+it("compiles typed equations with the initial state of each", async () => {
+  const equations = ["dv/dt = -v + w + I", "dw/dt = -w"];
+  useStudioStore.setState({ sourceMode: "ode", equations, odeInit: { v: 2, w: 3 } });
+  await get().runCompile();
+  expect(get().error).toBeNull();
+  expect(departures.filter((item) => item.method === "POST")).toEqual([{ method: "POST", path: "/api/compile" }]);
+  // The service names the source it compiled.
+  expect(get().compileTraceability?.source_payload).toMatchObject({ equations, init: { v: 2, w: 3 } });
+  expect(get().verilogSrc).toContain("module sc_");
+}, 60_000);
+
 it("refuses unsupported parity without an HTTP call", async () => {
   useStudioStore.setState({ sourceMode: "ode" });
   await get().runCosim();
