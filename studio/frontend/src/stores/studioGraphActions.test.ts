@@ -176,13 +176,6 @@ describe("populations", () => {
 });
 
 describe("validation and simulation", () => {
-  it("reports a validation request that fails", async () => {
-    const store = studioStore();
-    vi.mocked(validateGraph).mockRejectedValue(new Error("server unreachable"));
-    await store.getState().validateGraphAction();
-    expect(store.getState().error).toBe("server unreachable");
-  });
-
   it("starts no second simulation while one is running", async () => {
     const store = studioStore();
     store.setState({ isSimulating: true });

@@ -169,6 +169,10 @@ the browser would be a copy free to drift from the one that runs.
 
 Each edit that parses is applied to the graph and validated, so the refusal
 appears against the input that caused it, and disappears when it is fixed.
+While a refusal is shown, an undo, a redo, a deletion and an import have the
+graph validated again, because each of them may be what fixes it. Only the
+answer to the last request counts. An empty canvas shows no refusal, and a
+reopened session or project starts without those of the network before it.
 Switching the rule to `all_to_all` drops the probability rather than sending
 one the specification refuses. Deleting a projection — or the population it
 touches — closes the editor rather than leaving it writing into nothing.

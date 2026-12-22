@@ -145,6 +145,10 @@ export function createStudioGraphActions(
   let populationAdds: Promise<void> = Promise.resolve();
   // The model contract asked for last. The editor shows one population, so an earlier answer has no reader.
   let contractVersion = 0;
+  // The check of the network asked for last. The answer to an earlier one is about a network edited since.
+  let checkVersion = 0;
+  /** Ask again about a refusal on view: the change just made may have taken away what was refused. */
+  const checkRefusalAgain = () => { if (get().graphErrors.length > 0) void get().validateGraphAction(); };
 
   return {
   loadGraphModels: async () => {
@@ -197,6 +201,7 @@ export function createStudioGraphActions(
         selectedProjectionId: survives ? s.selectedProjectionId : null,
       };
     });
+    checkRefusalAgain();
   },
 
   updatePopulation: (id, updates) => {
@@ -219,6 +224,7 @@ export function createStudioGraphActions(
       const step = graphUndone(s.graphHistory, studioGraphSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
+    checkRefusalAgain();
   },
 
   redoGraphEdit: () => {
@@ -226,6 +232,7 @@ export function createStudioGraphActions(
       const step = graphRedone(s.graphHistory, studioGraphSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
+    checkRefusalAgain();
   },
 
   addProjection: async (sourceId, targetId) => {
@@ -257,6 +264,7 @@ export function createStudioGraphActions(
         selectedProjectionId: s.selectedProjectionId === id ? null : s.selectedProjectionId,
       };
     });
+    checkRefusalAgain();
   },
 
   updateProjection: (id, updates) => {
@@ -383,6 +391,13 @@ export function createStudioGraphActions(
 
   validateGraphAction: async () => {
     const s = get();
+    const version = ++checkVersion;
+    if (s.graphPopulations.length === 0) {
+      // An empty canvas holds nothing that could be refused.
+      set({ graphErrors: [], graphIssues: [] });
+      return;
+    }
+    let patch: Partial<StudioState>;
     try {
       const graph = studioGraphRequest(
         s.graphPopulations,
@@ -392,10 +407,14 @@ export function createStudioGraphActions(
         s.seed,
       );
       const validation = await apiValidateGraph(graph);
-      set(studioGraphValidatedState(validation, s.graphPopulations, s.graphProjections));
+      patch = studioGraphValidatedState(validation, s.graphPopulations, s.graphProjections);
     } catch (e) {
-      set(studioGraphFailureState(e, "Graph validation failed"));
+      patch = studioGraphFailureState(e, "Graph validation failed");
     }
+    if (version !== checkVersion) return;
+    const current = get();
+    if (graphInputsChanged(s, current)) return current.validateGraphAction();
+    set(patch);
   },
 
   simulateGraphAction: async () => {
@@ -453,6 +472,7 @@ export function createStudioGraphActions(
     try {
       const imported = await apiImportNIR(await networkNirImportRequest(file));
       set({ ...studioGraphImportedState(imported.graph), graphNotice: networkNirImportNotice(imported) });
+      checkRefusalAgain();
     } catch (e) { set(studioGraphFailureState(e, "Graph NIR import failed")); }
   },
 

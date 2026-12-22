@@ -10,6 +10,7 @@ import type { PopulationNode, ProjectionEdge } from "./api/types";
 import { graphWorkspaceId, readGraphJobRecovery, type GraphJobRecovery } from "./graphJobRecovery";
 import { readGraphJobSavedInput } from "./graphJobSavedInput";
 import { emptyGraphHistory, type StudioGraphHistory } from "./studioGraphHistory";
+import type { StudioGraphIssueLocation } from "./studioGraphValidation";
 
 /** Graph fields carried by current workspace snapshots. */
 export interface StudioGraphWorkspaceSavedState {
@@ -27,10 +28,12 @@ export interface StudioGraphWorkspaceContext {
   restored: boolean;
 }
 
-/** A restored graph has a new local context and no trusted result or previous editor history. */
+/** A restored graph has a new local context and no trusted result, refusal or previous editor history. */
 export interface StudioGraphWorkspaceRestoreState extends StudioGraphWorkspaceSavedState {
   graphContextToken: StudioGraphWorkspaceContext;
   graphSimResult: null;
+  graphErrors: string[];
+  graphIssues: StudioGraphIssueLocation[];
   graphHistory: StudioGraphHistory;
   selectedPopulationId: null;
   selectedPopulationIds: string[];
@@ -66,7 +69,8 @@ export function restoreStudioGraphWorkspace(state: Record<string, unknown>): Stu
     graphPopulations: graph.populations, graphProjections: graph.projections,
     graphWorkspaceId: graphWorkspaceId(state.graphWorkspaceId),
     graphJobRecovery: readGraphJobRecovery(state.graphJobRecovery),
-    graphContextToken: { restored: true }, graphSimResult: null, graphHistory: emptyGraphHistory(),
+    graphContextToken: { restored: true }, graphSimResult: null, graphErrors: [], graphIssues: [],
+    graphHistory: emptyGraphHistory(),
     selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
   };
 }

@@ -967,6 +967,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- A refusal on the network canvas goes once its cause is gone. It stayed after the edit was undone, after the refused
+  population or projection was deleted, after a file was imported and after another session or project was opened,
+  and a late answer about an earlier edit could bring it back.
+
 - The network canvas offers the parameters of the model that is chosen. Changing a population's model in its editor
   never asked for the new model's contract, and a late answer for an earlier population replaced the one shown; in
   both cases the editor waited for good and offered no parameters.

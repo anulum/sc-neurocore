@@ -8,10 +8,15 @@
 
 // @vitest-environment happy-dom
 
+import { once } from "node:events";
+import { createServer } from "node:net";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { exportNIR, fetchGraphModels } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { networkNirExport } from "../networkNirExport";
+import { studioGraphRequest } from "../studioGraphRequests";
 import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
@@ -21,6 +26,8 @@ const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 
 let server: CandidateTestServer | undefined;
+/** An address nobody listens on: every connection to it is refused. */
+let gone = "";
 /** The requests the page has sent, by method and address. */
 const requests: string[] = [];
 /** The answers to keep from the page, by request. */
@@ -29,6 +36,13 @@ const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
 const releases: (() => void)[] = [];
 
 beforeAll(async () => {
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const address = listener.address();
+  if (address === null || typeof address === "string") throw new Error("No port was given out.");
+  gone = `http://127.0.0.1:${String(address.port)}`;
+  listener.close();
+  await once(listener, "close");
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   const lineOf = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
@@ -51,6 +65,7 @@ beforeAll(async () => {
 beforeEach(() => { requests.length = 0; });
 afterEach(async () => {
   for (const release of releases.splice(0)) release();
+  dom.happyDOM.setURL(server?.origin ?? "");
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
 });
@@ -88,6 +103,19 @@ async function populationsOf(...models: string[]): Promise<string[]> {
     get().updatePopulation(id, { model });
   }
   return get().graphPopulations.map((population) => population.id);
+}
+
+/**
+ * Take the service away and read the reason the page is given for it.
+ *
+ * @param route - The network route the page is about to ask.
+ * @returns The reason.
+ */
+async function loseTheService(route: string): Promise<string> {
+  dom.happyDOM.setURL(gone);
+  const failure = await fetchGraphModels().then(() => null, (error: unknown) => error);
+  if (!(failure instanceof Error) || failure.message === "") throw new Error("The lost service gave no reason.");
+  return failure.message.replace("/api/graph/models", `/api/graph/${route}`);
 }
 
 const contractOf = (model: string) => `GET /api/graph/models/${model}`;
@@ -162,5 +190,133 @@ describe("the contract of the selected population's model", () => {
     get().selectPopulation(unknown);
     await expect.poll(() => get().error, { timeout: 30_000, interval: 10 }).toMatch(/NoSuchNeuron/);
     expect(shown()).toBeNull();
+  }, 60_000);
+});
+
+describe("what the service refuses about the network", () => {
+  const CHECK = "POST /api/graph/validate";
+  const refused = () => get().graphIssues.map(({ id, attribute }) => `${String(id)}.${attribute}`);
+  const refuses = (...issues: string[]) => expect.poll(refused, { timeout: 30_000, interval: 10 }).toEqual(issues);
+
+  /**
+   * Add two populations and have the first one's neuron count refused.
+   *
+   * @returns The refused population's identity and the other one's.
+   */
+  async function refusedPopulation(): Promise<[string, string]> {
+    const [first = "", second = ""] = (await populationsOf("AdExNeuron", "AdExNeuron")).slice(-2);
+    get().updatePopulation(first, { count: 0 });
+    await get().validateGraphAction();
+    expect(refused()).toEqual([`${first}.count`]);
+    return [first, second];
+  }
+
+  it("is the answer about the last edit when an earlier one arrives after it", async () => {
+    const [first = ""] = await populationsOf("AdExNeuron");
+    const answer = holdAnswer(CHECK);
+    get().updatePopulation(first, { count: 0 });
+    const earlier = get().validateGraphAction();
+    await answer.answered;
+    get().updatePopulation(first, { count: 5 });
+    await get().validateGraphAction();
+    answer.release();
+    await earlier;
+    expect(refused()).toEqual([]);
+    expect(get().graphErrors).toEqual([]);
+    expect(requests.filter((line) => line === CHECK)).toHaveLength(2);
+  }, 60_000);
+
+  it("is asked about again when the network changed while the service was answering", async () => {
+    const [first = "", second = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
+    get().updatePopulation(second, { count: 0 });
+    get().updatePopulation(first, { count: 0 });
+    const answer = holdAnswer(CHECK);
+    const check = get().validateGraphAction();
+    await answer.answered;
+    get().undoGraphEdit();
+    answer.release();
+    await check;
+    expect(refused()).toEqual([`${second}.count`]);
+  }, 60_000);
+
+  it.each([
+    ["the edit is undone", () => { get().undoGraphEdit(); }],
+    ["the population is removed", (id: string) => { get().removePopulation(id); }],
+  ])("goes once %s", async (_, change) => {
+    const [first] = await refusedPopulation();
+    change(first);
+    await refuses();
+    expect(get().graphErrors).toEqual([]);
+  }, 60_000);
+
+  it("goes with the projection it was about", async () => {
+    const [first = "", second = ""] = await populationsOf("AdExNeuron", "AdExNeuron");
+    await get().addProjection(first, second);
+    const projection = get().graphProjections[0]?.id ?? "";
+    get().updateProjection(projection, { delay: -1 });
+    await get().validateGraphAction();
+    expect(refused()).toEqual([`${projection}.delay`]);
+    get().removeProjection(projection);
+    await refuses();
+  }, 60_000);
+
+  it("goes with the network an imported file replaces", async () => {
+    await get().addPopulation("excitatory");
+    const { graphPopulations, graphProjections, duration, dt, seed } = get();
+    const exported = await exportNIR(studioGraphRequest(graphPopulations, graphProjections, duration, dt, seed));
+    const { blob, filename } = networkNirExport(exported);
+    const [first] = await refusedPopulation();
+    await get().importGraphNIR(new File([await blob.arrayBuffer()], filename));
+    expect(get().graphPopulations.some(({ id }) => id === first)).toBe(false);
+    expect(get().graphPopulations).toHaveLength(1);
+    await refuses();
+    expect(get().graphErrors).toEqual([]);
+  }, 60_000);
+
+  it("comes back with the edit that is redone", async () => {
+    const [first, second] = await refusedPopulation();
+    get().updatePopulation(second, { count: 0 });
+    await get().validateGraphAction();
+    get().undoGraphEdit();
+    await refuses(`${first}.count`);
+    get().redoGraphEdit();
+    await refuses(`${first}.count`, `${second}.count`);
+  }, 60_000);
+
+  it("stays on view, with the reason, when the service cannot be asked again", async () => {
+    const [first] = await refusedPopulation();
+    get().updatePopulation(first, { count: 5 });
+    const reason = await loseTheService("validate");
+    await get().validateGraphAction();
+    expect(get().error).toBe(reason);
+    expect(refused()).toEqual([`${first}.count`]);
+  }, 60_000);
+
+  it("leaves nothing behind on a network that is empty again", async () => {
+    const [first, second] = await refusedPopulation();
+    get().removePopulation(second);
+    get().removePopulation(first);
+    await dom.happyDOM.waitUntilComplete();
+    expect(get().graphErrors).toEqual([]);
+  }, 60_000);
+
+  it("stays with the workspace it was about when another one is opened", async () => {
+    await populationsOf("AdExNeuron");
+    get().saveSession("sound network");
+    get().loadSession("sound network");
+    const [first = ""] = get().graphPopulations.map((population) => population.id);
+    get().updatePopulation(first, { count: 0 });
+    await get().validateGraphAction();
+    expect(refused()).toEqual([`${first}.count`]);
+    const answer = holdAnswer(CHECK);
+    const check = get().validateGraphAction();
+    await answer.answered;
+    get().loadSession("sound network");
+    expect(get().graphErrors).toEqual([]);
+    answer.release();
+    await check;
+    expect(get().graphErrors).toEqual([]);
+    expect(refused()).toEqual([]);
+    get().deleteSession("sound network");
   }, 60_000);
 });
