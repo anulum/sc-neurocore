@@ -10,6 +10,7 @@ name: Development container
 
 on:
   push:
+    branches: [main]
     paths:
       - ".devcontainer/**"
       - "tools/toolchain_manifest.toml"

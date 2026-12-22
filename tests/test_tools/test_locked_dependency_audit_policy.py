@@ -57,7 +57,7 @@ def test_every_head_requires_all_dependency_ecosystems() -> None:
     """Require six unconditional audit lanes and a failure-propagating aggregate."""
     workflow = _load(ROOT / ".github/workflows/dependency-audit.yml")
     assert workflow["permissions"] == {"contents": "read"}
-    assert workflow["on"]["push"] == ""
+    assert workflow["on"]["push"] == {"branches": ["main"]}
     assert workflow["on"]["pull_request"] == {"branches": ["main"]}
     jobs = workflow["jobs"]
     lane = jobs["audit"]

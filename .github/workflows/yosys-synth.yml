@@ -18,6 +18,7 @@ on:
         type: boolean
         default: false
   push:
+    branches: [main]
     paths:
       - ".github/workflows/yosys-synth.yml"
       - ".github/workflows/hdl-toolchain.yml"

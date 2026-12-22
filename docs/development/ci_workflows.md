@@ -48,3 +48,6 @@ This text was part of the repository README until the README became a short land
 | **studio-desktop-runtime.yml** | Shared pinned inputs and standalone runtime assembly checks, required by CI |
 | **yosys-synth.yml** | Yosys HDL synthesis verification; a manual run can also run and time every SymbiYosys job |
 | **stale.yml** | Auto-label and close stale issues |
+
+A commit of a pull request starts each workflow once. A workflow that reacts to pull requests
+reacts to a push only on `main` (`ci.yml`: on every branch except those of Dependabot).

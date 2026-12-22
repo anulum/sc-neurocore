@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5789
+expected_file_count = 5790
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -119,6 +119,10 @@ rationale = "Stop of a training run whose recorded state another writer changes 
 [[file]]
 path = "tests/test_studio_training_weight_isolated_limits.py"
 rationale = "Weight restores over the separate storage service that exceed one of its limits."
+
+[[file]]
+path = "tests/test_tools/test_workflow_push_triggers.py"
+rationale = "Check that no workflow runs twice for the same commit of a pull request."
 
 [[file]]
 path = "tests/test_verilog_compiler_config.py"
