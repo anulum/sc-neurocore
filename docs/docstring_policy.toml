@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5793
+expected_file_count = 5790
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -18363,30 +18363,6 @@ path = "tests/test_qat_ternary_weights.py"
 rationale = "Exercise SC-NeuroCore: qat ternary weights."
 
 [[file]]
-path = "tests/test_qat_torch_lsqpactlif_net.py"
-rationale = "Exercise SC-NeuroCore: qat torch lsqpactlif net."
-
-[[file]]
-path = "tests/test_qat_torch_quantized_lif_net.py"
-rationale = "Exercise SC-NeuroCore: qat torch quantized lif net."
-
-[[file]]
-path = "tests/test_qat_torch_quantized_linear.py"
-rationale = "Exercise SC-NeuroCore: qat torch quantized linear."
-
-[[file]]
-path = "tests/test_qat_torch_sc_aware_lif_net.py"
-rationale = "Exercise SC-NeuroCore: qat torch sc aware lif net."
-
-[[file]]
-path = "tests/test_qat_torch_sc_aware_linear.py"
-rationale = "Exercise SC-NeuroCore: qat torch sc aware linear."
-
-[[file]]
-path = "tests/test_qat_torch_ste_quantize.py"
-rationale = "Exercise SC-NeuroCore: qat torch ste quantize."
-
-[[file]]
 path = "tests/test_rust_integration_network_runner.py"
 rationale = "Exercise SC-NeuroCore: rust integration network runner."
 
@@ -23203,3 +23179,15 @@ rationale = "Check the learned-step quantiser against the equations of its paper
 [[file]]
 path = "tests/test_qat_pact.py"
 rationale = "Check the clipping activation against the equations of its paper."
+
+[[file]]
+path = "src/sc_neurocore/qat/__init__.py"
+rationale = "Public entry point of quantisation-aware training with its optional PyTorch part."
+
+[[file]]
+path = "src/sc_neurocore/qat/torch_qat.py"
+rationale = "Public quantised and noise-aware spiking networks with their hardware exports."
+
+[[file]]
+path = "tests/test_qat_torch.py"
+rationale = "Check the quantised networks against plain networks with their exported weights."

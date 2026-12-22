@@ -47,6 +47,24 @@ Higher-accuracy quantisers that learn their parameters during training instead o
 - **`fake_quantize`** — Quantise/de-quantise helper (no STE) used to evaluate observer scales.
 - **`LSQPACTLIFNet`** — Feedforward LIF SNN wiring LSQ per-channel weight quantisation and a PACT-quantised analogue input end to end.
 
+### Networks (PyTorch)
+
+Three feedforward networks take the widths of `SpikingNet`, `n_hidden` as one width or a sequence of widths, and return
+the same readout: spike counts and summed membranes.
+
+- **`QuantizedLIFNet`**, made of **`QuantizedLinear`** — Rounds the weights to a grid of 2 to 24 bits up to the largest
+  weight. `export_quantized()` gives each layer its codes as `int8` for up to 8 bits, as `int16` for up to 16 and as
+  `int32` above, and `weight_int * scale` are the weights of the forward pass.
+- **`SCAwareLIFNet`**, made of **`SCAwareLinear`** — Gives each weight, in training mode, the noise that it has when a
+  bipolar bitstream of `L` bits carries it: normal noise with a standard deviation of `sqrt((1 - w²) / L)`. The noise
+  takes no part in the gradient. The weights count as limited to [-1, 1], and a weight outside this range keeps the
+  gradient that leads it back.
+- **`LSQPACTLIFNet`** — Learns the steps of the weights and the bound of the input, as above.
+- **`ste_quantize`** — Rounds a tensor to a grid over its own range and passes the gradient through.
+
+The exports are copies, so further training does not change them. A network whose weights or biases are not finite is
+not exported.
+
 ## Usage
 
 ```python
@@ -56,10 +74,15 @@ import numpy as np
 # Create QAT layer
 layer = QuantizedSNNLayer(n_inputs=784, n_neurons=128, weight_bits=8)
 
+# One pattern and the neurons that should answer it
+x_train = np.random.default_rng(0).random(784)
+y_target = np.zeros(128)
+y_target[:10] = 1.0
+
 # Training loop with STE
 for epoch in range(100):
     result = quantize_aware_train_step(layer, x_train, y_target, lr=0.01)
-    print(f"Loss: {result['loss']:.4f}")
+print(f"Loss: {result['loss']}")
 
 # Export hardware-ready weights (already quantised to 8-bit)
 hw_weights = layer.export_weights()
@@ -67,7 +90,12 @@ hw_weights = layer.export_weights()
 # Ternary quantisation for extreme compression
 tw = TernaryWeights(threshold_ratio=0.7)
 ternary = tw.quantize(layer.W)
-print(f"Sparsity: {tw.sparsity(layer.W):.1%}")  # ~50-70% zeros
+print(f"Zeros: {tw.sparsity(layer.W):.0%}, values: {np.unique(ternary)}")
+```
+
+```text
+Loss: 0.0
+Zeros: 43%, values: [-1.  0.  1.]
 ```
 
 **References:** QP-SNN (ICLR 2025), SpikeFit (EurIPS 2025).
@@ -81,6 +109,19 @@ See [Tutorial 77: QAT](../tutorials/77_qat.md).
         - QuantizedSNNLayer
         - TernaryWeights
         - quantize_aware_train_step
+
+## Quantised Spiking Networks
+
+::: sc_neurocore.qat.torch_qat
+    options:
+      show_root_heading: true
+      members:
+        - QuantizedLIFNet
+        - QuantizedLinear
+        - SCAwareLIFNet
+        - SCAwareLinear
+        - LSQPACTLIFNet
+        - ste_quantize
 
 ## Learned Step Size Quantisation
 

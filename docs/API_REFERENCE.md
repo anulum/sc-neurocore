@@ -44138,20 +44138,90 @@ dict with 'output', 'loss'
 ## Module `qat.torch_qat`
 
 ### Class `QuantizedLinear`
-Linear layer with STE weight quantization.
+Linear layer whose weights are rounded to a grid up to the largest weight.
+
+Parameters
+----------
+in_features, out_features : int
+    Layer dimensions.
+n_bits : int
+    Weight bit width from 2 to 24.
+bias : bool
+    Whether to include a full-precision bias.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24.
 
 - **__init__**(in_features, out_features, n_bits, bias)
+  - Check the grid and draw the weights.
 - **forward**(x)
+  - Apply the layer with rounded weights.
 - **export_quantized**()
-  - Export integer weights at target precision.
+  - Export the integer weights.
+
+### Class `SCAwareLinear`
+Linear layer whose weights carry the noise of a finite bitstream while it trains.
+
+A bipolar bitstream of ``L`` bits carries the weight ``w`` as the probability
+``(w + 1) / 2`` of a one. The value read back is ``w`` on average, with a standard
+deviation of ``sqrt((1 - w**2) / L)``. Training mode adds normal noise of that size to
+each weight; evaluation mode uses the weights themselves. Both limit them to
+``&#91;-1, 1&#93;``.
+
+The noise is a sample and takes no part in the gradient. A weight outside the range
+keeps the gradient that leads it back.
+
+Parameters
+----------
+in_features, out_features : int
+    Layer dimensions.
+bitstream_length : int
+    Bits of the stream that carries a weight.
+bias : bool
+    Whether to include a full-precision bias, which carries no noise.
+
+Raises
+------
+ValueError
+    If the bitstream has no bits.
+
+- **__init__**(in_features, out_features, bitstream_length, bias)
+  - Draw the weights and limit them to the bipolar range.
+- **forward**(x)
+  - Apply the layer, with fresh noise on the weights in training mode.
 
 ### Class `QuantizedLIFNet`
-Feedforward SNN with quantized weights for QAT.
+Feedforward spiking network whose weights are rounded while it trains.
 
-Drop-in replacement for SpikingNet with configurable bit precision.
+It takes the widths of :class:`~sc_neurocore.training.SpikingNet` and returns the same
+readout.
 
-Example
--------
+Parameters
+----------
+n_input : int
+    Input feature count.
+n_hidden : int or sequence of int
+    One width for every hidden layer, or the widths themselves.
+n_output : int
+    Output class count.
+n_layers : int
+    Hidden layer count when ``n_hidden`` is a single width.
+n_bits : int
+    Weight bit width from 2 to 24.
+beta : float
+    Membrane decay of every cell.
+surrogate_fn : callable
+    Surrogate gradient of every cell.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24, or if the widths are not those of a network.
+
+Examples
+--------
 >>> net = QuantizedLIFNet(784, 128, 10, n_bits=4)
 >>> x = torch.randn(25, 32, 784)  # (T, batch, features)
 >>> spikes, mem = net(x)
@@ -44159,41 +44229,52 @@ Example
 torch.Size(&#91;32, 10&#93;)
 
 - **__init__**(n_input, n_hidden, n_output, n_layers, n_bits, beta, surrogate_fn)
-- **forward**(x)
-  - x: (T, batch, n_input). Returns (spike_counts, membrane_acc).
+  - Build the layers and their cells.
 - **export_quantized**()
-  - Export all layers as quantized integer weights.
+  - Export the integer weights of all layers.
 - **effective_bits**()
-  - Average effective bits across all weights (for reporting).
-
-### Class `SCAwareLinear`
-Linear layer with SC noise injection during training.
-
-During training: injects Gaussian noise with std = sqrt(p*(1-p)/L)
-to simulate bitstream variance. Weights clamped to &#91;-1, 1&#93;.
-
-During eval: no noise, standard linear.
-
-- **__init__**(in_features, out_features, bitstream_length, bias)
-- **forward**(x)
+  - Return the mean number of bits of a weight, for reports.
 
 ### Class `SCAwareLIFNet`
-SNN with SC-aware training: noise injection + weight clamping.
+Feedforward spiking network that trains with the noise of bitstream weights.
 
-Trains the model to be robust to stochastic computing bitstream
-variance. Weights are constrained to &#91;-1, 1&#93; (bipolar SC range).
+The weights lie in ``&#91;-1, 1&#93;``, the range of a bipolar bitstream, and carry the noise
+described in :class:`SCAwareLinear` in training mode.
 
-Example
--------
+Parameters
+----------
+n_input : int
+    Input feature count.
+n_hidden : int or sequence of int
+    One width for every hidden layer, or the widths themselves.
+n_output : int
+    Output class count.
+n_layers : int
+    Hidden layer count when ``n_hidden`` is a single width.
+bitstream_length : int
+    Bits of the stream that carries a weight.
+beta : float
+    Membrane decay of every cell.
+surrogate_fn : callable
+    Surrogate gradient of every cell.
+
+Raises
+------
+ValueError
+    If the bitstream has no bits, or if the widths are not those of a network.
+
+Examples
+--------
 >>> net = SCAwareLIFNet(784, 128, 10, bitstream_length=256)
 >>> x = torch.randn(25, 32, 784)
 >>> spikes, mem = net(x)
+>>> spikes.shape
+torch.Size(&#91;32, 10&#93;)
 
 - **__init__**(n_input, n_hidden, n_output, n_layers, bitstream_length, beta, surrogate_fn)
-- **forward**(x)
-  - x: (T, batch, n_input). Returns (spike_counts, membrane_acc).
+  - Build the layers and their cells.
 - **export_bipolar_weights**()
-  - Export weights clamped to &#91;-1, 1&#93; for bipolar SC deployment.
+  - Export the weights that a bipolar bitstream can carry.
 
 ### Class `LSQPACTLIFNet`
 Feedforward SNN with LSQ weights and a PACT-quantised analogue input.
@@ -44204,27 +44285,37 @@ activation quantiser (:class:`~sc_neurocore.qat.pact.PACTActivation`): the
 continuous input current is clipped and quantised by a learned bound before
 the first layer, and every dense layer's weights carry an independently
 learned per-output-neuron step size. Inter-layer signals are binary spikes,
-so only the input needs activation quantisation.
+so only the input needs activation quantisation. The clip starts at zero:
+a negative input current is cut off.
 
 Parameters
 ----------
-n_input, n_hidden, n_output : int
-    Layer dimensions.
+n_input : int
+    Input feature count.
+n_hidden : int or sequence of int
+    One width for every hidden layer, or the widths themselves.
+n_output : int
+    Output class count.
 n_layers : int
-    Number of hidden layers.
+    Hidden layer count when ``n_hidden`` is a single width.
 weight_bits : int
-    Bit width of the LSQ weight quantiser.
+    Bit width of the LSQ weight quantiser, from 2 to 24.
 act_bits : int
-    Bit width of the PACT input-activation quantiser.
+    Bit width of the PACT input-activation quantiser, from 2 to 24.
 beta : float
     LIF membrane decay.
-surrogate_fn : Callable
+surrogate_fn : callable
     Surrogate-gradient spike function.
 per_channel : bool
     Learn a per-output-neuron weight step (default) or a single scalar step.
 
-Example
--------
+Raises
+------
+ValueError
+    If a bit width is outside 2 to 24, or if the widths are not those of a network.
+
+Examples
+--------
 >>> net = LSQPACTLIFNet(784, 128, 10, weight_bits=4, act_bits=4)
 >>> x = torch.randn(25, 32, 784)  # (T, batch, features)
 >>> spikes, mem = net(x)
@@ -44232,13 +44323,34 @@ Example
 torch.Size(&#91;32, 10&#93;)
 
 - **__init__**(n_input, n_hidden, n_output, n_layers, weight_bits, act_bits, beta, surrogate_fn, per_channel)
-- **forward**(x)
-  - x: (T, batch, n_input). Returns (spike_counts, membrane_acc).
+  - Build the input quantiser, the layers and their cells.
 - **export_quantized**()
   - Export LSQ integer weights per layer plus the PACT input scale.
 
 ### Function `ste_quantize(x, n_bits, symmetric)`
-Quantize tensor with straight-through estimator.
+Round a tensor to an integer grid over its own range.
+
+A range smaller than ``1e-8`` gets the grid of ``1e-8``.
+
+Parameters
+----------
+x : torch.Tensor
+    Values to round, not empty.
+n_bits : int
+    Bit width from 2 to 24.
+symmetric : bool
+    ``True`` for ``2**n_bits - 1`` levels around zero up to the largest magnitude,
+    ``False`` for ``2**n_bits`` levels from the smallest value to the largest.
+
+Returns
+-------
+torch.Tensor
+    The rounded values. Their gradient goes to ``x`` unchanged.
+
+Raises
+------
+ValueError
+    If the bit width is outside 2 to 24.
 
 ---
 

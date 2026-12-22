@@ -6,90 +6,318 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — PyTorch Quantization-Aware Training for SNNs
 
-"""Quantization-aware training (QAT) for PyTorch SNN modules.
+"""Quantisation-aware training of spiking networks in PyTorch.
 
-Wraps existing LIFCell with straight-through estimator (STE) weight
-quantization. Supports 2, 4, 8, 16-bit weight precision.
+Three feedforward networks with leaky integrate-and-fire cells train for hardware
+that cannot hold their full weights:
 
-During training: weights quantized in forward pass, full-precision
-gradients flow through STE in backward pass.
+- :class:`QuantizedLIFNet` rounds the weights to 2 to 24 bits at a step taken from
+  the largest weight.
+- :class:`LSQPACTLIFNet` learns the steps of the weights and the range of the input.
+- :class:`SCAwareLIFNet` adds the noise that a weight has when a bitstream of finite
+  length carries it.
 
-At export: call export_quantized() to get integer weights at target bits.
+The forward pass uses the weights of the hardware; the backward pass treats the
+rounding and the noise as if they were not there (straight-through estimator). The
+``export_…`` methods return what the forward pass used.
 """
 
 from __future__ import annotations
 
-from typing import Any, Callable, Tuple, cast
+from collections.abc import Callable, Sequence
+from typing import Any, cast
 
 import torch
 import torch.nn as nn
 
-from ..training.snn_modules import LIFCell, atan_surrogate  # type: ignore[attr-defined]
+from ..training.snn_modules import LIFCell, _hidden_layer_widths
+from ..training.surrogate import atan_surrogate
+from ._integer_grid import finite_copy, integer_bounds
 from .lsq import LSQLinear
 from .pact import PACTActivation
 
 
-class _STEQuantize(torch.autograd.Function):
-    """Straight-through estimator for uniform quantization."""
+class _StraightThrough(torch.autograd.Function):
+    """Use one tensor in the forward pass and give its gradient to another."""
 
     @staticmethod
-    def forward(ctx, x, n_bits, symmetric=True):  # type: ignore[no-untyped-def]
-        n_levels = 2**n_bits
-        if symmetric:
-            abs_max = x.abs().max().clamp(min=1e-8)
-            half = n_levels // 2 - 1
-            scale = abs_max / half
-            x_q = (x / scale).round().clamp(-half, half) * scale
-        else:
-            x_min, x_max = x.min(), x.max()
-            scale = (x_max - x_min).clamp(min=1e-8) / (n_levels - 1)
-            x_q = ((x - x_min) / scale).round() * scale + x_min
-        return x_q
+    def forward(ctx: Any, x: torch.Tensor, used: torch.Tensor) -> torch.Tensor:
+        """Return the tensor that takes the place of ``x``."""
+        return used.view_as(used)
 
     @staticmethod
-    def backward(ctx, grad_output):  # type: ignore[no-untyped-def]
-        # STE: pass gradient through unchanged
-        return grad_output, None, None
+    def backward(ctx: Any, grad_output: torch.Tensor) -> tuple[torch.Tensor, None]:
+        """Pass the gradient to ``x`` unchanged."""
+        return grad_output, None
+
+
+class _BipolarClamp(torch.autograd.Function):
+    """Clamp to ``[-1, 1]`` with a gradient that can lead a value back into the range."""
+
+    @staticmethod
+    def forward(ctx: Any, w: torch.Tensor) -> torch.Tensor:
+        """Return ``w`` limited to the values that a bipolar bitstream can carry."""
+        ctx.save_for_backward(w)
+        return w.clamp(-1.0, 1.0)
+
+    @staticmethod
+    def backward(ctx: Any, grad_output: torch.Tensor) -> torch.Tensor:
+        """Drop only the gradients whose descent leads out of the range or farther away."""
+        (w,) = ctx.saved_tensors
+        outward = ((w >= 1.0) & (grad_output < 0.0)) | ((w <= -1.0) & (grad_output > 0.0))
+        return grad_output.masked_fill(outward, 0.0)
+
+
+def _symmetric_codes(x: torch.Tensor, n_bits: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """Return the codes of ``x``, as floats, and the step taken from its largest value."""
+    largest = integer_bounds(n_bits)[1]
+    scale = x.abs().max().clamp(min=1e-8) / largest
+    return (x / scale).round().clamp(-largest, largest), scale
 
 
 def ste_quantize(x: torch.Tensor, n_bits: int, symmetric: bool = True) -> torch.Tensor:
-    """Quantize tensor with straight-through estimator."""
-    return cast(torch.Tensor, _STEQuantize.apply(x, n_bits, symmetric))
+    """Round a tensor to an integer grid over its own range.
+
+    A range smaller than ``1e-8`` gets the grid of ``1e-8``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Values to round, not empty.
+    n_bits : int
+        Bit width from 2 to 24.
+    symmetric : bool
+        ``True`` for ``2**n_bits - 1`` levels around zero up to the largest magnitude,
+        ``False`` for ``2**n_bits`` levels from the smallest value to the largest.
+
+    Returns
+    -------
+    torch.Tensor
+        The rounded values. Their gradient goes to ``x`` unchanged.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24.
+    """
+    values = x.detach()
+    if symmetric:
+        codes, scale = _symmetric_codes(values, n_bits)
+        rounded = codes * scale
+    else:
+        low = values.min()
+        scale = (values.max() - low).clamp(min=1e-8) / integer_bounds(n_bits, unsigned=True)[1]
+        rounded = ((values - low) / scale).round() * scale + low
+    return cast(torch.Tensor, _StraightThrough.apply(x, rounded))
 
 
 class QuantizedLinear(nn.Module):
-    """Linear layer with STE weight quantization."""
+    """Linear layer whose weights are rounded to a grid up to the largest weight.
 
-    def __init__(self, in_features: int, out_features: int, n_bits: int = 8, bias: bool = True):
+    Parameters
+    ----------
+    in_features, out_features : int
+        Layer dimensions.
+    n_bits : int
+        Weight bit width from 2 to 24.
+    bias : bool
+        Whether to include a full-precision bias.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24.
+    """
+
+    def __init__(
+        self, in_features: int, out_features: int, n_bits: int = 8, bias: bool = True
+    ) -> None:
+        """Check the grid and draw the weights."""
         super().__init__()
+        integer_bounds(n_bits)
         self.linear = nn.Linear(in_features, out_features, bias=bias)
         self.n_bits = n_bits
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply the layer with rounded weights.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input whose last axis has ``in_features`` values.
+
+        Returns
+        -------
+        torch.Tensor
+            The output of the layer.
+        """
         w_q = ste_quantize(self.linear.weight, self.n_bits)
-        out = nn.functional.linear(x, w_q, self.linear.bias)
-        return out
+        return nn.functional.linear(x, w_q, self.linear.bias)
 
     def export_quantized(self) -> dict[str, Any]:
-        """Export integer weights at target precision."""
-        w = self.linear.weight.detach()
-        abs_max = w.abs().max().clamp(min=1e-8)
-        half = 2 ** (self.n_bits - 1) - 1
-        scale = abs_max / half
-        w_int = (w / scale).round().clamp(-half, half).to(torch.int8)
-        result = {"weight_int": w_int, "scale": scale.item(), "n_bits": self.n_bits}
+        """Export the integer weights.
+
+        Returns
+        -------
+        dict
+            ``weight_int`` in the smallest of ``int8``, ``int16`` and ``int32`` that holds
+            the bit width, ``scale``, ``n_bits`` and, if the layer has one, a copy of its
+            ``bias``. ``weight_int * scale`` are the weights of :meth:`forward`.
+
+        Raises
+        ------
+        ValueError
+            If a weight or a bias is not finite.
+        """
+        codes, scale = _symmetric_codes(finite_copy(self.linear.weight), self.n_bits)
+        dtype = torch.int32 if self.n_bits > 16 else torch.int16 if self.n_bits > 8 else torch.int8
+        result = {"weight_int": codes.to(dtype), "scale": scale.item(), "n_bits": self.n_bits}
         if self.linear.bias is not None:
-            result["bias"] = self.linear.bias.detach()
+            result["bias"] = finite_copy(self.linear.bias)
         return result
 
 
-class QuantizedLIFNet(nn.Module):
-    """Feedforward SNN with quantized weights for QAT.
+class SCAwareLinear(nn.Module):
+    """Linear layer whose weights carry the noise of a finite bitstream while it trains.
 
-    Drop-in replacement for SpikingNet with configurable bit precision.
+    A bipolar bitstream of ``L`` bits carries the weight ``w`` as the probability
+    ``(w + 1) / 2`` of a one. The value read back is ``w`` on average, with a standard
+    deviation of ``sqrt((1 - w**2) / L)``. Training mode adds normal noise of that size to
+    each weight; evaluation mode uses the weights themselves. Both limit them to
+    ``[-1, 1]``.
 
-    Example
-    -------
+    The noise is a sample and takes no part in the gradient. A weight outside the range
+    keeps the gradient that leads it back.
+
+    Parameters
+    ----------
+    in_features, out_features : int
+        Layer dimensions.
+    bitstream_length : int
+        Bits of the stream that carries a weight.
+    bias : bool
+        Whether to include a full-precision bias, which carries no noise.
+
+    Raises
+    ------
+    ValueError
+        If the bitstream has no bits.
+    """
+
+    def __init__(
+        self, in_features: int, out_features: int, bitstream_length: int = 256, bias: bool = True
+    ) -> None:
+        """Draw the weights and limit them to the bipolar range."""
+        super().__init__()
+        if bitstream_length < 1:
+            raise ValueError(f"bitstream_length must be at least 1, got {bitstream_length}")
+        self.linear = nn.Linear(in_features, out_features, bias=bias)
+        self.bitstream_length = bitstream_length
+        with torch.no_grad():
+            self.linear.weight.clamp_(-1.0, 1.0)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Apply the layer, with fresh noise on the weights in training mode.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input whose last axis has ``in_features`` values.
+
+        Returns
+        -------
+        torch.Tensor
+            The output of the layer.
+        """
+        w = cast(torch.Tensor, _BipolarClamp.apply(self.linear.weight))
+        if self.training:
+            deviation = ((1.0 - w.detach() ** 2) / self.bitstream_length).sqrt()
+            w = w + torch.randn_like(deviation) * deviation
+        return nn.functional.linear(x, w, self.linear.bias)
+
+
+_Layer = QuantizedLinear | SCAwareLinear | LSQLinear
+
+
+class _FeedforwardLIF(nn.Module):
+    """Linear layers of one kind, each followed by leaky integrate-and-fire cells."""
+
+    def __init__(
+        self,
+        sizes: Sequence[int],
+        make_layer: Callable[[int, int], _Layer],
+        beta: float,
+        surrogate_fn: Callable[..., torch.Tensor],
+    ) -> None:
+        super().__init__()
+        self.n_output = sizes[-1]
+        self.linears = nn.ModuleList(map(make_layer, sizes[:-1], sizes[1:]))
+        self.lifs = nn.ModuleList(LIFCell(beta=beta, surrogate_fn=surrogate_fn) for _ in sizes[1:])
+
+    @property
+    def _layers(self) -> list[_Layer]:
+        return [cast(_Layer, layer) for layer in self.linears]
+
+    def _encode(self, x: torch.Tensor) -> torch.Tensor:
+        """Return the input of the first layer for one time step."""
+        return x
+
+    def forward(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Run the network over all time steps.
+
+        Parameters
+        ----------
+        x : torch.Tensor
+            Input of shape ``(time, batch, n_input)``.
+
+        Returns
+        -------
+        tuple of (torch.Tensor, torch.Tensor)
+            Spike count and summed membrane potential of each output, both of shape
+            ``(batch, n_output)``.
+        """
+        v = [torch.zeros(x.shape[1], n.linear.out_features, device=x.device) for n in self._layers]
+        spike_sum = torch.zeros(x.shape[1], self.n_output, device=x.device)
+        mem_sum = torch.zeros_like(spike_sum)
+        for step in x:
+            h = self._encode(step)
+            for i, (layer, cell) in enumerate(zip(self._layers, self.lifs, strict=True)):
+                h, v[i] = cell(layer(h), v[i])
+            spike_sum = spike_sum + h
+            mem_sum = mem_sum + v[-1]
+        return spike_sum, mem_sum
+
+
+class QuantizedLIFNet(_FeedforwardLIF):
+    """Feedforward spiking network whose weights are rounded while it trains.
+
+    It takes the widths of :class:`~sc_neurocore.training.SpikingNet` and returns the same
+    readout.
+
+    Parameters
+    ----------
+    n_input : int
+        Input feature count.
+    n_hidden : int or sequence of int
+        One width for every hidden layer, or the widths themselves.
+    n_output : int
+        Output class count.
+    n_layers : int
+        Hidden layer count when ``n_hidden`` is a single width.
+    n_bits : int
+        Weight bit width from 2 to 24.
+    beta : float
+        Membrane decay of every cell.
+    surrogate_fn : callable
+        Surrogate gradient of every cell.
+
+    Raises
+    ------
+    ValueError
+        If the bit width is outside 2 to 24, or if the widths are not those of a network.
+
+    Examples
+    --------
     >>> net = QuantizedLIFNet(784, 128, 10, n_bits=4)
     >>> x = torch.randn(25, 32, 784)  # (T, batch, features)
     >>> spikes, mem = net(x)
@@ -100,169 +328,128 @@ class QuantizedLIFNet(nn.Module):
     def __init__(
         self,
         n_input: int,
-        n_hidden: int,
+        n_hidden: int | Sequence[int],
         n_output: int,
         n_layers: int = 2,
         n_bits: int = 8,
         beta: float = 0.9,
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
-    ):
-        super().__init__()
-        self.n_output = n_output
+    ) -> None:
+        """Build the layers and their cells."""
+        super().__init__(
+            [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
+            lambda width, outputs: QuantizedLinear(width, outputs, n_bits=n_bits),
+            beta,
+            surrogate_fn,
+        )
         self.n_bits = n_bits
 
-        sizes = [n_input] + [n_hidden] * n_layers + [n_output]
-        self.linears = nn.ModuleList(
-            QuantizedLinear(sizes[i], sizes[i + 1], n_bits=n_bits) for i in range(len(sizes) - 1)
-        )
-        self.lifs = nn.ModuleList(
-            LIFCell(beta=beta, surrogate_fn=surrogate_fn) for _ in range(len(sizes) - 1)
-        )
-
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """x: (T, batch, n_input). Returns (spike_counts, membrane_acc)."""
-        T, batch, _ = x.shape
-        device = x.device
-        v = [
-            torch.zeros(batch, cast(QuantizedLinear, lin).linear.out_features, device=device)
-            for lin in self.linears
-        ]
-
-        spike_sum = torch.zeros(batch, self.n_output, device=device)
-        mem_sum = torch.zeros(batch, self.n_output, device=device)
-
-        for t in range(T):
-            h = x[t]
-            for i in range(len(self.linears)):
-                h = cast(QuantizedLinear, self.linears[i])(h)
-                spike, v[i] = cast(LIFCell, self.lifs[i])(h, v[i])
-                h = spike
-            spike_sum = spike_sum + spike
-            mem_sum = mem_sum + v[-1]
-
-        return spike_sum, mem_sum
-
     def export_quantized(self) -> list[dict[str, Any]]:
-        """Export all layers as quantized integer weights."""
-        return [cast(QuantizedLinear, lin).export_quantized() for lin in self.linears]
+        """Export the integer weights of all layers.
+
+        Returns
+        -------
+        list of dict
+            The result of :meth:`QuantizedLinear.export_quantized` for each layer.
+
+        Raises
+        ------
+        ValueError
+            If a weight or a bias is not finite.
+        """
+        return [cast(QuantizedLinear, layer).export_quantized() for layer in self.linears]
 
     def effective_bits(self) -> float:
-        """Average effective bits across all weights (for reporting)."""
-        total_params = 0
-        total_bits = 0
-        for lin in self.linears:
-            n = cast(QuantizedLinear, lin).linear.weight.numel()
-            total_params += n
-            total_bits += n * self.n_bits
-        return total_bits / max(total_params, 1)
+        """Return the mean number of bits of a weight, for reports.
+
+        Returns
+        -------
+        float
+            The bit width of the network, since all its layers share one.
+        """
+        return float(self.n_bits)
 
 
-class SCAwareLinear(nn.Module):
-    """Linear layer with SC noise injection during training.
+class SCAwareLIFNet(_FeedforwardLIF):
+    """Feedforward spiking network that trains with the noise of bitstream weights.
 
-    During training: injects Gaussian noise with std = sqrt(p*(1-p)/L)
-    to simulate bitstream variance. Weights clamped to [-1, 1].
+    The weights lie in ``[-1, 1]``, the range of a bipolar bitstream, and carry the noise
+    described in :class:`SCAwareLinear` in training mode.
 
-    During eval: no noise, standard linear.
-    """
+    Parameters
+    ----------
+    n_input : int
+        Input feature count.
+    n_hidden : int or sequence of int
+        One width for every hidden layer, or the widths themselves.
+    n_output : int
+        Output class count.
+    n_layers : int
+        Hidden layer count when ``n_hidden`` is a single width.
+    bitstream_length : int
+        Bits of the stream that carries a weight.
+    beta : float
+        Membrane decay of every cell.
+    surrogate_fn : callable
+        Surrogate gradient of every cell.
 
-    def __init__(
-        self, in_features: int, out_features: int, bitstream_length: int = 256, bias: bool = True
-    ):
-        super().__init__()
-        self.linear = nn.Linear(in_features, out_features, bias=bias)
-        self.bitstream_length = bitstream_length
-        # Clamp weights to [-1, 1] at init
-        with torch.no_grad():
-            self.linear.weight.clamp_(-1.0, 1.0)
+    Raises
+    ------
+    ValueError
+        If the bitstream has no bits, or if the widths are not those of a network.
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        # Clamp weights to bipolar range during forward
-        w = self.linear.weight.clamp(-1.0, 1.0)
-
-        if self.training:
-            # SC noise: std = sqrt(p * (1-p) / L) where p = (w + 1) / 2
-            p = (w + 1.0) / 2.0
-            sc_variance = p * (1.0 - p) / self.bitstream_length
-            noise = torch.randn_like(w) * sc_variance.sqrt()
-            w = w + noise
-
-        return nn.functional.linear(x, w, self.linear.bias)
-
-
-class SCAwareLIFNet(nn.Module):
-    """SNN with SC-aware training: noise injection + weight clamping.
-
-    Trains the model to be robust to stochastic computing bitstream
-    variance. Weights are constrained to [-1, 1] (bipolar SC range).
-
-    Example
-    -------
+    Examples
+    --------
     >>> net = SCAwareLIFNet(784, 128, 10, bitstream_length=256)
     >>> x = torch.randn(25, 32, 784)
     >>> spikes, mem = net(x)
+    >>> spikes.shape
+    torch.Size([32, 10])
     """
 
     def __init__(
         self,
         n_input: int,
-        n_hidden: int,
+        n_hidden: int | Sequence[int],
         n_output: int,
         n_layers: int = 2,
         bitstream_length: int = 256,
         beta: float = 0.9,
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
-    ):
-        super().__init__()
-        self.n_output = n_output
+    ) -> None:
+        """Build the layers and their cells."""
+        super().__init__(
+            [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
+            lambda width, outputs: SCAwareLinear(width, outputs, bitstream_length),
+            beta,
+            surrogate_fn,
+        )
         self.bitstream_length = bitstream_length
 
-        sizes = [n_input] + [n_hidden] * n_layers + [n_output]
-        self.linears = nn.ModuleList(
-            SCAwareLinear(sizes[i], sizes[i + 1], bitstream_length=bitstream_length)
-            for i in range(len(sizes) - 1)
-        )
-        self.lifs = nn.ModuleList(
-            LIFCell(beta=beta, surrogate_fn=surrogate_fn) for _ in range(len(sizes) - 1)
-        )
+    def export_bipolar_weights(self) -> list[dict[str, Any]]:
+        """Export the weights that a bipolar bitstream can carry.
 
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """x: (T, batch, n_input). Returns (spike_counts, membrane_acc)."""
-        T, batch, _ = x.shape
-        device = x.device
-        v = [
-            torch.zeros(batch, cast(SCAwareLinear, lin).linear.out_features, device=device)
-            for lin in self.linears
+        Returns
+        -------
+        list of dict
+            For each layer ``weight``, limited to ``[-1, 1]``, and ``bias``, both as NumPy
+            arrays that further training does not change.
+
+        Raises
+        ------
+        ValueError
+            If a weight or a bias is not finite.
+        """
+        return [
+            {
+                "weight": finite_copy(layer.linear.weight).clamp(-1.0, 1.0).cpu().numpy(),
+                "bias": finite_copy(layer.linear.bias).cpu().numpy(),
+            }
+            for layer in self._layers
         ]
 
-        spike_sum = torch.zeros(batch, self.n_output, device=device)
-        mem_sum = torch.zeros(batch, self.n_output, device=device)
 
-        for t in range(T):
-            h = x[t]
-            for i in range(len(self.linears)):
-                h = cast(SCAwareLinear, self.linears[i])(h)
-                spike, v[i] = cast(LIFCell, self.lifs[i])(h, v[i])
-                h = spike
-            spike_sum = spike_sum + spike
-            mem_sum = mem_sum + v[-1]
-
-        return spike_sum, mem_sum
-
-    def export_bipolar_weights(self) -> list[dict[str, Any]]:
-        """Export weights clamped to [-1, 1] for bipolar SC deployment."""
-        layers = []
-        for lin in self.linears:
-            lin_typed = cast(SCAwareLinear, lin)
-            w = lin_typed.linear.weight.detach().clamp(-1.0, 1.0)
-            entry = {"weight": w.cpu().numpy()}
-            if lin_typed.linear.bias is not None:
-                entry["bias"] = lin_typed.linear.bias.detach().cpu().numpy()
-            layers.append(entry)
-        return layers
-
-
-class LSQPACTLIFNet(nn.Module):
+class LSQPACTLIFNet(_FeedforwardLIF):
     """Feedforward SNN with LSQ weights and a PACT-quantised analogue input.
 
     Combines the learned-step per-channel weight quantiser
@@ -271,27 +458,37 @@ class LSQPACTLIFNet(nn.Module):
     continuous input current is clipped and quantised by a learned bound before
     the first layer, and every dense layer's weights carry an independently
     learned per-output-neuron step size. Inter-layer signals are binary spikes,
-    so only the input needs activation quantisation.
+    so only the input needs activation quantisation. The clip starts at zero:
+    a negative input current is cut off.
 
     Parameters
     ----------
-    n_input, n_hidden, n_output : int
-        Layer dimensions.
+    n_input : int
+        Input feature count.
+    n_hidden : int or sequence of int
+        One width for every hidden layer, or the widths themselves.
+    n_output : int
+        Output class count.
     n_layers : int
-        Number of hidden layers.
+        Hidden layer count when ``n_hidden`` is a single width.
     weight_bits : int
-        Bit width of the LSQ weight quantiser.
+        Bit width of the LSQ weight quantiser, from 2 to 24.
     act_bits : int
-        Bit width of the PACT input-activation quantiser.
+        Bit width of the PACT input-activation quantiser, from 2 to 24.
     beta : float
         LIF membrane decay.
-    surrogate_fn : Callable
+    surrogate_fn : callable
         Surrogate-gradient spike function.
     per_channel : bool
         Learn a per-output-neuron weight step (default) or a single scalar step.
 
-    Example
-    -------
+    Raises
+    ------
+    ValueError
+        If a bit width is outside 2 to 24, or if the widths are not those of a network.
+
+    Examples
+    --------
     >>> net = LSQPACTLIFNet(784, 128, 10, weight_bits=4, act_bits=4)
     >>> x = torch.randn(25, 32, 784)  # (T, batch, features)
     >>> spikes, mem = net(x)
@@ -302,7 +499,7 @@ class LSQPACTLIFNet(nn.Module):
     def __init__(
         self,
         n_input: int,
-        n_hidden: int,
+        n_hidden: int | Sequence[int],
         n_output: int,
         n_layers: int = 2,
         weight_bits: int = 4,
@@ -310,44 +507,23 @@ class LSQPACTLIFNet(nn.Module):
         beta: float = 0.9,
         surrogate_fn: Callable[..., torch.Tensor] = atan_surrogate,
         per_channel: bool = True,
-    ):
-        super().__init__()
-        self.n_output = n_output
+    ) -> None:
+        """Build the input quantiser, the layers and their cells."""
+        super().__init__(
+            [n_input, *_hidden_layer_widths(n_hidden, n_layers), n_output],
+            lambda width, outputs: LSQLinear(
+                width, outputs, n_bits=weight_bits, per_channel=per_channel
+            ),
+            beta,
+            surrogate_fn,
+        )
         self.weight_bits = weight_bits
         self.act_bits = act_bits
-
         self.input_quant = PACTActivation(n_bits=act_bits)
-        sizes = [n_input] + [n_hidden] * n_layers + [n_output]
-        self.linears = nn.ModuleList(
-            LSQLinear(sizes[i], sizes[i + 1], n_bits=weight_bits, per_channel=per_channel)
-            for i in range(len(sizes) - 1)
-        )
-        self.lifs = nn.ModuleList(
-            LIFCell(beta=beta, surrogate_fn=surrogate_fn) for _ in range(len(sizes) - 1)
-        )
 
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """x: (T, batch, n_input). Returns (spike_counts, membrane_acc)."""
-        T, batch, _ = x.shape
-        device = x.device
-        v = [
-            torch.zeros(batch, cast(LSQLinear, lin).linear.out_features, device=device)
-            for lin in self.linears
-        ]
-
-        spike_sum = torch.zeros(batch, self.n_output, device=device)
-        mem_sum = torch.zeros(batch, self.n_output, device=device)
-
-        for t in range(T):
-            h = self.input_quant(x[t])
-            for i in range(len(self.linears)):
-                h = cast(LSQLinear, self.linears[i])(h)
-                spike, v[i] = cast(LIFCell, self.lifs[i])(h, v[i])
-                h = spike
-            spike_sum = spike_sum + spike
-            mem_sum = mem_sum + v[-1]
-
-        return spike_sum, mem_sum
+    def _encode(self, x: torch.Tensor) -> torch.Tensor:
+        """Clip the input current to the learned bound and quantise it."""
+        return cast(torch.Tensor, self.input_quant(x))
 
     def export_quantized(self) -> dict[str, Any]:
         """Export LSQ integer weights per layer plus the PACT input scale.
@@ -357,11 +533,15 @@ class LSQPACTLIFNet(nn.Module):
         dict
             ``layers`` (per-layer LSQ export dicts), ``input_scale`` (the PACT
             activation step), and ``act_bits``.
+
+        Raises
+        ------
+        ValueError
+            If a weight, a step, a bias or the bound of the input is not finite.
         """
-        in_features = cast(LSQLinear, self.linears[0]).linear.in_features
-        _, input_scale = self.input_quant.quantize(torch.zeros(1, in_features))
+        _, input_scale = self.input_quant.quantize(torch.zeros(1))
         return {
-            "layers": [cast(LSQLinear, lin).export_quantized() for lin in self.linears],
+            "layers": [cast(LSQLinear, layer).export_quantized() for layer in self.linears],
             "input_scale": input_scale,
             "act_bits": self.act_bits,
         }

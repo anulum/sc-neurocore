@@ -7605,10 +7605,9 @@
       "markers": {
         "app": [],
         "numeric": [
-          "torch calls",
-          "multiplicative operators"
+          "torch calls"
         ],
-        "operators": 19,
+        "operators": 9,
         "basis": "a"
       },
       "stubs": [
@@ -7616,7 +7615,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/torch_qat.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "38/68",
+          "verbatim_line_share": "4/68",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7625,7 +7624,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/qat/torch_qat.jl",
           "rule": "header",
-          "verbatim_line_share": "37/112",
+          "verbatim_line_share": "5/112",
           "loaders": [],
           "named_by": [],
           "declared": null

@@ -560,36 +560,6 @@
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
   },
   {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "8761c2f50a05555a9fa1d49305b92b83c2e0ce8ab14ba63c491eba8d0f52fb60"
-  },
-  {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "0d462febe5cd7b362680210bcacfb0c0b494e287f02cb615de34118ac22058ef"
-  },
-  {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "e3c6655e1ce2ab898954936a2af203565a1abedbcd29e4b34480f83c805eb785"
-  },
-  {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "146a828855394cab16c2b54464919a48bfa20883e0869a887dbbc7b7011ab371"
-  },
-  {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "80567f3a46e96e3084ab348c07e9b07e6bce6d96cb1931b0bedb0a90a6a80145"
-  },
-  {
-   "path": "src/sc_neurocore/qat/__init__.py",
-   "function": "<module>",
-   "code_sha256": "7ff9ad7a568b7c40d67ccc643e2fc6a1c02d9cfa18a64e04613551a4432dba4c"
-  },
-  {
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
    "function": "_verify",
    "code_sha256": "10c7fe2fc2d51fb8d20e9b6b57ffa9d70516f525dd883b23b4296373ecf65444"
@@ -989,7 +959,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/integrations/lava_bridge.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/safety_cert/_vivado_runner.py",
   "*/conversion/*",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/qat/torch_qat.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/export.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_connection_routing.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_neuron_rtl.py",

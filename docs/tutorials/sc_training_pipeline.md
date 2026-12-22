@@ -85,6 +85,13 @@ making the model robust to SC variance.
 SC-aware training improves SC inference by **9.5 percentage points**
 (31.0% -> 40.5% at L=1024) without degrading float accuracy.
 
+Added on 2026-12-22: these runs drew the noise with a deviation of
+`sqrt(p * (1 - p) / L)`, where `p` is the probability of a one. That is half the
+noise of a bipolar stream, whose value `2p - 1` spreads twice as far. The three
+Kaggle scripts still hold the formula of the recorded runs; `SCAwareLIFNet` in
+`sc_neurocore.qat` trains with the full noise now. The table has not been measured
+again since.
+
 ## SC Pipeline Progression
 
 | Method | SC Accuracy (L=1024) |

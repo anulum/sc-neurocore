@@ -16,15 +16,15 @@ __all__ = [
     "TernaryWeights",
 ]
 
-try:  # pragma: no cover — torch optional
-    from .lsq import LSQLinear, LSQQuantizer  # pragma: no cover
-    from .observers import (  # pragma: no cover
+try:  # PyTorch is optional
+    from .lsq import LSQLinear, LSQQuantizer
+    from .observers import (
         MinMaxObserver,
         PerChannelMinMaxObserver,
         fake_quantize,
     )
-    from .pact import PACTActivation  # pragma: no cover
-    from .torch_qat import (  # pragma: no cover
+    from .pact import PACTActivation
+    from .torch_qat import (
         LSQPACTLIFNet,
         QuantizedLIFNet,
         QuantizedLinear,
@@ -33,7 +33,7 @@ try:  # pragma: no cover — torch optional
         ste_quantize,
     )
 
-    __all__ += [  # pragma: no cover
+    __all__ += [
         "LSQLinear",
         "LSQQuantizer",
         "LSQPACTLIFNet",

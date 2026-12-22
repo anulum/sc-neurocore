@@ -20,11 +20,13 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 PAGES = (
     "guides/getting-started.md",
     "guides/USER_MANUAL.md",
+    "api/qat.md",
     "api/snn_optimizer.md",
     "api/models/dendrify.md",
     "api/models/destexhe_thalamic.md",
     "api/models/tsodyks_markram.md",
     "tutorials/66_snn_optimizer.md",
+    "tutorials/77_qat.md",
 )
 #: An example and, below it, the output it states.
 EXAMPLE = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)

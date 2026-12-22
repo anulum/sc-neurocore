@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5799
+    "test_files": 5793
   },
   "documentation": {
     "public_pages": [
@@ -3701,7 +3701,6 @@
       "tests/pipeline_stages_support.py",
       "tests/privacy_governance_support.py",
       "tests/public_api_support.py",
-      "tests/qat_torch_support.py",
       "tests/qc_e2e_support.py",
       "tests/quadratic_if_backends_support.py",
       "tests/reload_guard.py",
@@ -7287,12 +7286,7 @@
       "tests/test_qat_quantized_snn_layer.py",
       "tests/test_qat_ste_quantize.py",
       "tests/test_qat_ternary_weights.py",
-      "tests/test_qat_torch_lsqpactlif_net.py",
-      "tests/test_qat_torch_quantized_lif_net.py",
-      "tests/test_qat_torch_quantized_linear.py",
-      "tests/test_qat_torch_sc_aware_lif_net.py",
-      "tests/test_qat_torch_sc_aware_linear.py",
-      "tests/test_qat_torch_ste_quantize.py",
+      "tests/test_qat_torch.py",
       "tests/test_qc_e2e_content_indexer_adversarial.py",
       "tests/test_qc_e2e_cross_backend_parity.py",
       "tests/test_qc_e2e_directive_driven_coherence.py",
