@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 import pytest
+from sc_neurocore.federated.federated_sc import DPCertificate, FederatedRound
 
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 
@@ -40,3 +41,14 @@ def test_the_privacy_tutorial_prints_what_it_states(capsys: pytest.CaptureFixtur
     line = "Privacy: epsilon=10.0000/10.0 (10 steps), delta=1e-05"
     assert line in capsys.readouterr().out.splitlines()
     assert f"# {line}" in (DOCS / "tutorials/62_privacy.md").read_text("utf-8")
+
+
+def test_the_federated_example_spends_its_budget(capsys: pytest.CaptureFixture[str]) -> None:
+    """The quick start trains until the budget is spent, and the certificate repeats the account."""
+    names = _run_page("api/federated.md")
+    training, certificate = names["training"], names["certificate"]
+    assert isinstance(training, FederatedRound) and isinstance(certificate, DPCertificate)
+    assert training.round_number > 1 and not training.accountant.range_disclosed
+    assert certificate.epsilon == training.accountant.current_epsilon()
+    assert certificate.is_compliant and certificate.epsilon <= 50.0
+    assert len(capsys.readouterr().out.splitlines()) == training.round_number + 1

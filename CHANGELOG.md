@@ -1027,6 +1027,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The page of the federated module has an example that runs. It imported three classes that do not exist. The page now
+  says what the privacy cost covers, what it does not, and that the majority of bits is not the mean of the gradients.
+
 - All clients of a federated round encode their gradients over one range: ±`clip_norm`, or the common range when there is
   no clipping. Each client used its own range, and the result was read over the common one, so it had the wrong scale as
   soon as the clients differed. Results of a round change.
