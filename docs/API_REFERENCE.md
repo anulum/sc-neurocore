@@ -68986,15 +68986,67 @@ ValueError
 
 ---
 
-## Module `training.snn_modules`
+## Module `training.sc_weight_export`
 
 ### Class `SCWeightNoiseModel`
 Deterministic export-time noise model for SC weight probabilities.
 
+Parameters
+----------
+mode : str
+    ``"binomial"`` replaces a probability by the share of ones in a bitstream drawn
+    with it, ``"gaussian"`` adds normal noise, ``"none"`` changes nothing.
+bitstream_length : int
+    Bits drawn for each weight in the binomial mode.
+seed : int
+    Seed of the first layer; the next layers take the following numbers.
+sigma : float
+    Standard deviation of the normal noise on a probability.
+
+Raises
+------
+ValueError
+    If the mode is unknown, the length is not positive, or ``sigma`` is negative or
+    not finite.
+
 - **__post_init__**()
-  - Refuse an unknown mode, a non-positive bitstream length or a negative sigma.
+  - Refuse an unknown mode, a non-positive bitstream length or an unusable sigma.
 - **metadata**()
   - Return the noise model as a plain dictionary for export metadata.
+
+### Function `export_sc_layers(layers, include_bias, noise_model, encoding)`
+Export the weights of trained layers as the values of bitstreams.
+
+Parameters
+----------
+layers : iterable of (Tensor, Tensor or None)
+    Weight matrix and bias of each layer.
+include_bias : bool
+    Export the bias of the layers that have one.
+noise_model : SCWeightNoiseModel, str, mapping or None
+    Noise on the exported weights: a model, the name of its mode or its settings.
+encoding : {"unipolar", "bipolar"}
+    ``"unipolar"`` maps the range of a layer's weights to &#91;0, 1&#93;, for AND gates;
+    ``"bipolar"`` divides by the largest magnitude and keeps the signs, for XNOR
+    gates.
+
+Returns
+-------
+list of dict
+    One dictionary for each layer with ``weight``, ``encoding`` and ``weight_scale``,
+    with the unipolar encoding also ``weight_offset``, and ``noise_model`` and
+    ``bias`` where they apply. The unipolar bias is the trained one; the bipolar bias
+    is divided by ``weight_scale`` like the weights.
+
+Raises
+------
+ValueError
+    If the encoding or the noise model is unknown, or if the weights of a layer, their
+    range or an exported bias are not finite.
+
+---
+
+## Module `training.snn_modules`
 
 ### Class `LIFCell`
 Single-step Leaky Integrate-and-Fire with surrogate backward.

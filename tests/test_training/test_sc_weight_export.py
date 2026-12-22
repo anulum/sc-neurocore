@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ pytest.importorskip("torch")
 import torch
 
 from sc_neurocore.training import ConvSpikingNet, SCWeightNoiseModel, SpikingNet
+from sc_neurocore.training.sc_weight_export import export_sc_layers
 
 
 def _dense(net: SpikingNet) -> list[torch.nn.Linear]:
@@ -44,6 +46,13 @@ def _wide(value: float) -> SpikingNet:
     return net
 
 
+def test_a_layer_without_bias_is_exported() -> None:
+    """The export takes any weight matrix; a layer without bias names none."""
+    layers = export_sc_layers([(torch.tensor([[1.0, 3.0]]), None)])
+
+    assert layers[0]["weight"].tolist() == [[0.0, 1.0]] and "bias" not in layers[0]
+
+
 def test_a_unipolar_export_maps_the_weights_to_probabilities() -> None:
     """The smallest weight becomes 0 and the largest 1; the bias stays as trained."""
     (layer,) = _single([[-2.0, 1.0], [2.0, 0.0]], [0.5, -3.0]).to_sc_weights()
@@ -51,6 +60,7 @@ def test_a_unipolar_export_maps_the_weights_to_probabilities() -> None:
     assert layer["encoding"] == "unipolar"
     torch.testing.assert_close(layer["weight"], torch.tensor([[0.0, 0.75], [1.0, 0.5]]))
     assert layer["bias"].tolist() == [0.5, -3.0]
+    assert (layer["weight_scale"].item(), layer["weight_offset"].item()) == (4.0, -2.0)
     assert "noise_model" not in layer and not layer["bias"].requires_grad
 
 
@@ -61,7 +71,7 @@ def test_a_bipolar_export_keeps_the_signs_and_scales_the_bias() -> None:
     assert layer["encoding"] == "bipolar"
     assert layer["weight"].tolist() == [[-1.0, 0.5]]
     assert layer["bias"].tolist() == [0.5]
-    assert layer["weight_scale"].item() == 4.0
+    assert layer["weight_scale"].item() == 4.0 and "weight_offset" not in layer
 
 
 @pytest.mark.parametrize("encoding", ["unipolar", "bipolar"])
@@ -70,7 +80,15 @@ def test_a_layer_without_weights_is_exported_as_silent(encoding: str) -> None:
     (layer,) = _single([[0.0, 0.0]], [0.25]).to_sc_weights(encoding=encoding)
 
     assert layer["weight"].tolist() == [[0.0, 0.0]]
-    assert layer["bias"].tolist() == [0.25]
+    assert (layer["bias"].tolist(), layer["weight_scale"].item()) == ([0.25], 1.0)
+
+
+def test_equal_weights_are_restored_from_their_offset() -> None:
+    """Weights without a range carry their value in the offset."""
+    (layer,) = _single([[0.75, 0.75]], [0.0]).to_sc_weights()
+
+    assert layer["weight"].tolist() == [[0.0, 0.0]]
+    assert (layer["weight_offset"].item(), layer["weight_scale"].item()) == (0.75, 1.0)
 
 
 @pytest.mark.parametrize("encoding", ["unipolar", "bipolar"])
@@ -93,8 +111,9 @@ def test_a_convolution_is_exported_with_one_row_for_each_kernel(encoding: str) -
             torch.testing.assert_close(layer["weight"] * layer["weight_scale"], rows)
             torch.testing.assert_close(layer["bias"] * layer["weight_scale"], trained_bias)
         else:
-            span = rows.max() - rows.min()
-            torch.testing.assert_close(layer["weight"] * span + rows.min(), rows)
+            restored = layer["weight"] * layer["weight_scale"] + layer["weight_offset"]
+            torch.testing.assert_close(restored, rows)
+            assert (layer["weight"].min().item(), layer["weight"].max().item()) == (0.0, 1.0)
             assert torch.equal(layer["bias"], trained_bias)
 
 
@@ -171,20 +190,79 @@ def test_a_noise_model_can_be_given_by_name(net: SpikingNet | ConvSpikingNet) ->
         assert (b["noise_model"]["bitstream_length"], d["noise_model"]["mode"]) == (256, "none")
 
 
+@pytest.mark.parametrize("encoding", ["unipolar", "bipolar"])
+def test_the_mode_none_ignores_the_width_of_the_noise(encoding: str) -> None:
+    """A model without noise changes nothing, whatever its other settings say."""
+    net = SpikingNet(3, 4, 2)
+    silent = SCWeightNoiseModel(mode="none", sigma=0.3)
+
+    plain = net.to_sc_weights(encoding=encoding)
+    exported = net.to_sc_weights(noise_model=silent, encoding=encoding)
+
+    for expected, layer in zip(plain, exported, strict=True):
+        assert torch.equal(layer["weight"], expected["weight"])
+        assert layer["noise_model"]["sigma"] == 0.3
+
+
+@pytest.mark.parametrize("noise", [None, "binomial", "gaussian"])
+@pytest.mark.parametrize("encoding", ["unipolar", "bipolar"])
+def test_exported_values_are_cut_from_the_training(encoding: str, noise: str | None) -> None:
+    """No exported tensor carries a gradient or changes when the network trains on."""
+    net = SpikingNet(3, 4, 2)
+    for layer in net.to_sc_weights(noise_model=noise, encoding=encoding):
+        tensors = [value for value in layer.values() if isinstance(value, torch.Tensor)]
+        assert len(tensors) == (4 if encoding == "unipolar" else 3)
+        assert not any(value.requires_grad for value in tensors)
+        before = [value.clone() for value in tensors]
+        with torch.no_grad():
+            for parameter in net.parameters():
+                parameter.add_(1.0)
+        assert all(map(torch.equal, before, tensors))
+
+
 @pytest.mark.parametrize(
     ("settings", "message"),
     [
         ({"mode": "shot"}, "unsupported SC weight noise mode: shot"),
         ({"bitstream_length": 0}, "bitstream_length must be positive"),
-        ({"sigma": -0.1}, "sigma must be non-negative"),
+        ({"sigma": -0.1}, "sigma must be non-negative and finite"),
+        ({"sigma": math.nan}, "sigma must be non-negative and finite"),
+        ({"sigma": math.inf}, "sigma must be non-negative and finite"),
     ],
 )
 def test_a_noise_model_without_meaning_is_refused(settings: dict[str, Any], message: str) -> None:
-    """The mode is known, the bitstream has a length and the width is no negative number."""
+    """The mode is known, the bitstream has a length and the width is a finite number."""
     with pytest.raises(ValueError, match=message):
         SCWeightNoiseModel(**settings)
     with pytest.raises(ValueError, match=message):
         SpikingNet(3, 4, 2).to_sc_weights(noise_model=settings)
+
+
+@pytest.mark.parametrize("encoding", ["unipolar", "bipolar"])
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+def test_a_network_that_diverged_is_not_exported(value: float, encoding: str) -> None:
+    """A weight or bias that is not finite is refused with the number of its layer."""
+    net = SpikingNet(3, 4, 2, n_layers=1)
+    second = _dense(net)[1]
+    with torch.no_grad():
+        second.bias[1] = value
+    with pytest.raises(ValueError, match="layer 1: the bias is not finite"):
+        net.to_sc_weights(encoding=encoding)
+    assert len(net.to_sc_weights(include_bias=False, encoding=encoding)) == 2
+
+    with torch.no_grad():
+        second.weight[0, 2] = value
+    with pytest.raises(ValueError, match="layer 1: the weights or their range are not finite"):
+        net.to_sc_weights(include_bias=False, encoding=encoding)
+
+
+def test_a_range_beyond_the_number_format_is_refused() -> None:
+    """Two finite weights whose distance overflows have no unipolar form."""
+    net = _single([[-3e38, 3e38]], [0.0])
+
+    with pytest.raises(ValueError, match="layer 0: the weights or their range are not finite"):
+        net.to_sc_weights()
+    assert net.to_sc_weights(encoding="bipolar")[0]["weight"].tolist() == [[-1.0, 1.0]]
 
 
 @pytest.mark.parametrize("net", [SpikingNet(3, 4, 2), ConvSpikingNet(2)])

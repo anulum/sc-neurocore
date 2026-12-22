@@ -14,126 +14,16 @@ Train in float with PyTorch autograd, deploy to SC bitstreams via to_sc_weights(
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import Any, Callable, List, Mapping, Sequence, Tuple, cast
+from typing import Any, Callable, List, Sequence, Tuple, cast
 
 import torch
 import torch.nn as nn
 
+from .sc_weight_export import SCWeightNoiseModel as SCWeightNoiseModel
+from .sc_weight_export import SCWeightNoiseSpec, export_sc_layers
 from .surrogate import atan_surrogate
 
 SurrogateFn = Callable[[torch.Tensor], torch.Tensor]
-
-
-@dataclass(frozen=True)
-class SCWeightNoiseModel:
-    """Deterministic export-time noise model for SC weight probabilities."""
-
-    mode: str = "binomial"
-    bitstream_length: int = 256
-    seed: int = 0
-    sigma: float = 0.0
-
-    def __post_init__(self) -> None:
-        """Refuse an unknown mode, a non-positive bitstream length or a negative sigma."""
-        if self.mode not in {"none", "binomial", "gaussian"}:
-            raise ValueError(f"unsupported SC weight noise mode: {self.mode}")
-        if self.bitstream_length <= 0:
-            raise ValueError("bitstream_length must be positive")
-        if self.sigma < 0.0:
-            raise ValueError("sigma must be non-negative")
-
-    def metadata(self) -> dict[str, Any]:
-        """Return the noise model as a plain dictionary for export metadata."""
-        return {
-            "mode": self.mode,
-            "bitstream_length": self.bitstream_length,
-            "seed": self.seed,
-            "sigma": self.sigma,
-        }
-
-
-SCWeightNoiseSpec = SCWeightNoiseModel | str | Mapping[str, Any] | None
-
-
-def _coerce_sc_weight_noise_model(noise_model: SCWeightNoiseSpec) -> SCWeightNoiseModel | None:
-    if noise_model is None:
-        return None
-    if isinstance(noise_model, SCWeightNoiseModel):
-        return noise_model
-    if isinstance(noise_model, str):
-        return SCWeightNoiseModel(mode=noise_model)
-    return SCWeightNoiseModel(**dict(noise_model))
-
-
-def _normalise_sc_weight_tensor(weight: torch.Tensor, encoding: str = "unipolar") -> torch.Tensor:
-    if encoding not in {"unipolar", "bipolar"}:
-        raise ValueError("encoding must be 'unipolar' or 'bipolar'")
-    if encoding == "bipolar":
-        abs_max = weight.abs().max()
-        if abs_max > 0:
-            return weight / abs_max
-        return torch.zeros_like(weight)
-
-    w_min, w_max = weight.min(), weight.max()
-    if w_max > w_min:
-        return (weight - w_min) / (w_max - w_min)
-    return torch.zeros_like(weight)
-
-
-def _sc_weight_scale(weight: torch.Tensor, encoding: str = "unipolar") -> torch.Tensor:
-    if encoding == "bipolar":
-        abs_max = weight.abs().max()
-        if abs_max > 0:
-            return abs_max
-        return torch.ones((), dtype=weight.dtype, device=weight.device)
-    return torch.ones((), dtype=weight.dtype, device=weight.device)
-
-
-def _normalise_sc_bias_tensor(
-    bias: torch.Tensor,
-    scale: torch.Tensor,
-    encoding: str = "unipolar",
-) -> torch.Tensor:
-    if encoding == "bipolar":
-        return bias.detach() / scale
-    return bias.detach()
-
-
-def _apply_sc_weight_noise(
-    weight: torch.Tensor,
-    model: SCWeightNoiseModel | None,
-    layer_index: int,
-    encoding: str = "unipolar",
-) -> torch.Tensor:
-    if model is None or model.mode == "none":
-        return weight
-
-    generator = torch.Generator(device=weight.device)
-    generator.manual_seed(model.seed + layer_index)
-    if encoding == "bipolar":
-        probabilities = ((weight.clamp(-1.0, 1.0) + 1.0) / 2.0).clamp(0.0, 1.0)
-    else:
-        probabilities = weight.clamp(0.0, 1.0)
-
-    if model.mode == "binomial":
-        samples = torch.rand(
-            (*probabilities.shape, model.bitstream_length),
-            generator=generator,
-            device=probabilities.device,
-            dtype=probabilities.dtype,
-        )
-        noisy = (samples < probabilities.unsqueeze(-1)).to(probabilities.dtype).mean(dim=-1)
-        return 2.0 * noisy - 1.0 if encoding == "bipolar" else noisy
-
-    noise = torch.randn(
-        probabilities.shape,
-        generator=generator,
-        device=probabilities.device,
-        dtype=probabilities.dtype,
-    )
-    noisy = (probabilities + noise * model.sigma).clamp(0.0, 1.0)
-    return 2.0 * noisy - 1.0 if encoding == "bipolar" else noisy
 
 
 def _learnt_decay(beta: float) -> nn.Parameter:
@@ -1149,29 +1039,25 @@ class SpikingNet(nn.Module):
             samples Bernoulli bitstreams and stores realised probabilities;
             ``"gaussian"`` adds clamped probability noise with ``sigma``.
         encoding : {"unipolar", "bipolar"}
-            ``"unipolar"`` preserves the legacy [0, 1] export. ``"bipolar"``
+            ``"unipolar"`` maps each layer's range to [0, 1]. ``"bipolar"``
             preserves sign by normalising weights to [-1, 1] for XNOR SC.
 
         Returns
         -------
-        List of dicts with keys "weight" and optionally "bias" (Tensor).
+        list of dict
+            One dictionary per layer as :func:`export_sc_layers` describes it: "weight"
+            and "weight_scale", unipolar also "weight_offset", optionally "bias".
+
+        Raises
+        ------
+        ValueError
+            If a weight or an exported bias is not finite, or the encoding or the noise
+            model is unknown.
         """
-        layers: list[dict[str, Any]] = []
-        model = _coerce_sc_weight_noise_model(noise_model)
-        for layer_index, lin in enumerate(self.linears):
-            lin_typed = cast(torch.nn.Linear, lin)
-            scale = _sc_weight_scale(lin_typed.weight.detach(), encoding=encoding)
-            w = _normalise_sc_weight_tensor(lin_typed.weight.detach(), encoding=encoding)
-            w = _apply_sc_weight_noise(w, model, layer_index, encoding=encoding)
-            entry: dict[str, Any] = {"weight": w, "encoding": encoding}
-            if encoding == "bipolar":
-                entry["weight_scale"] = scale.detach()
-            if model is not None:
-                entry["noise_model"] = model.metadata()
-            if include_bias and lin_typed.bias is not None:
-                entry["bias"] = _normalise_sc_bias_tensor(lin_typed.bias, scale, encoding)
-            layers.append(entry)
-        return layers
+        layers = [cast(nn.Linear, layer) for layer in self.linears]
+        return export_sc_layers(
+            [(layer.weight, layer.bias) for layer in layers], include_bias, noise_model, encoding
+        )
 
 
 class ConvSpikingNet(nn.Module):
@@ -1250,28 +1136,31 @@ class ConvSpikingNet(nn.Module):
     ) -> List[dict[str, Any]]:
         """Export weight matrices for SC bitstream deployment.
 
-        Returns list of dicts with "weight" and optionally "bias" keys,
-        matching SpikingNet.to_sc_weights() format.
+        Parameters
+        ----------
+        include_bias : bool
+            If True (default), include bias vectors in the output dicts.
+        noise_model : SCWeightNoiseModel | str | Mapping | None
+            Optional deterministic export-time SC noise model.
+        encoding : {"unipolar", "bipolar"}
+            Range of the exported weights, [0, 1] or [-1, 1].
+
+        Returns
+        -------
+        list of dict
+            One dictionary per layer, matching SpikingNet.to_sc_weights() format. A
+            convolution gives one row for each kernel.
+
+        Raises
+        ------
+        ValueError
+            If a weight or an exported bias is not finite, or the encoding or the noise
+            model is unknown.
         """
-        layers: list[dict[str, Any]] = []
-        model = _coerce_sc_weight_noise_model(noise_model)
-        for layer_index, mod in enumerate([self.conv1, self.conv2, self.fc1, self.fc2]):
-            w = (
-                mod.weight.detach().flatten(1)
-                if isinstance(mod, nn.Conv2d)
-                else cast(torch.Tensor, mod.weight).detach()
-            )
-            scale = _sc_weight_scale(w, encoding=encoding)
-            w = _normalise_sc_weight_tensor(w, encoding=encoding)
-            w = _apply_sc_weight_noise(w, model, layer_index, encoding=encoding)
-            entry: dict[str, Any] = {"weight": w, "encoding": encoding}
-            if encoding == "bipolar":
-                entry["weight_scale"] = scale.detach()
-            if model is not None:
-                entry["noise_model"] = model.metadata()
-            if include_bias and mod.bias is not None:
-                entry["bias"] = _normalise_sc_bias_tensor(
-                    cast(torch.Tensor, mod.bias), scale, encoding
-                )
-            layers.append(entry)
-        return layers
+        layers = (self.conv1, self.conv2, self.fc1, self.fc2)
+        return export_sc_layers(
+            [(layer.weight.flatten(1), layer.bias) for layer in layers],
+            include_bias,
+            noise_model,
+            encoding,
+        )

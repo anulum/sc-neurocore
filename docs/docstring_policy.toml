@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5800
+expected_file_count = 5802
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23231,3 +23231,11 @@ rationale = "Compare the trainable networks with a NumPy reference."
 [[file]]
 path = "tests/test_training/test_sc_weight_export.py"
 rationale = "Compare exported weights and their noise with the trained weights."
+
+[[file]]
+path = "src/sc_neurocore/training/__init__.py"
+rationale = "Name the training interface and its need for PyTorch."
+
+[[file]]
+path = "src/sc_neurocore/training/sc_weight_export.py"
+rationale = "Describe the exported weights, their scale and their refusals."

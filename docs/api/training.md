@@ -466,18 +466,34 @@ spike_counts, mem_acc = net(x)
 predicted = spike_counts.argmax(dim=1)  # (64,)
 ```
 
-#### `to_sc_weights(include_bias=True, noise_model=None)`
+#### `to_sc_weights(include_bias=True, noise_model=None, encoding="unipolar")`
 
 Export trained weights to [0, 1] range for stochastic computing bitstream
 deployment. Each layer's weight matrix is min-max normalised independently.
 Optional deterministic export-time noise models can realise finite bitstream
 probabilities before FPGA/ASIC hand-off.
 
+Each layer is a dictionary. `weight_scale` and `weight_offset` restore the
+trained weights:
+
+| `encoding` | `weight` lies in | Trained weight | `bias` |
+|---|---|---|---|
+| `"unipolar"` | [0, 1] | `weight * weight_scale + weight_offset` | as trained |
+| `"bipolar"` | [-1, 1] | `weight * weight_scale` | trained bias divided by `weight_scale` |
+
+The offset matters for a unipolar layer: its trained output is
+`weight_scale * (weight @ x) + weight_offset * x.sum() + bias`. A layer whose
+weights are all equal is exported as zeros with that value as its offset.
+
+A weight or an exported bias that is NaN or infinite, and a range of weights
+beyond the number format, raise `ValueError` with the number of the layer.
+
 ```python
 sc_layers = net.to_sc_weights()
 for i, layer in enumerate(sc_layers):
     w = layer["weight"]  # Tensor, values in [0, 1]
     print(f"Layer {i}: {tuple(w.shape)}, range [{w.min():.3f}, {w.max():.3f}]")
+    trained = w * layer["weight_scale"] + layer["weight_offset"]
     if "bias" in layer:
         print(f"  bias: {tuple(layer['bias'].shape)}")
 ```

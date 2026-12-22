@@ -42,6 +42,12 @@ float-to-SC conversion does not preserve discriminative power. Causes:
    or SC-awareness. QAT (Task 2.4) constrains weights during training to
    be SC-compatible.
 
+Added on 2026-12-22: points 1 and 2 describe the export at the time of that run.
+`to_sc_weights()` returns `weight_scale` and `weight_offset` with every layer
+now, and `weight * weight_scale + weight_offset` is the trained weight.
+`to_sc_weights(encoding="bipolar")` keeps the signs for XNOR gates. The tables on
+this page have not been measured again since.
+
 ## Path Forward
 
 - Implement bipolar SC (XNOR multiplication for signed weights)

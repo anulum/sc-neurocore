@@ -149,6 +149,17 @@ Longer bitstreams converge toward the float accuracy:
                    Bitstream length (bits)
 ```
 
+Added on 2026-12-22: the table and the plot above have no recorded run in this
+repository, and the recorded runs of a spiking network reached far less. On
+2026-03-28 a network with 96.2 % in floating point gave 10.6 % with 1,024
+unipolar bits and 35.6 % with 1,024 bipolar bits; 40.5 % was the best result
+after training with bitstream noise. The
+[SC Bitstream MNIST Pipeline](../tutorials/sc_training_pipeline.md) lists them,
+with the files `sc_mnist_results.json`, `sc_mnist_bipolar_results.json` and
+`sc_aware_results.json` in `benchmarks/results`. A classifier of one layer on 16
+principal components gave 94.0 % on 100 samples with 1,024 bits
+(`mnist_fpga_demo.json`).
+
 The Q8.8 fixed-point Verilog RTL (16-bit) provides exact integer arithmetic
 matching the Python simulation bit-for-bit (verified by SymbiYosys formal
 properties).

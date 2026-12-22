@@ -34,6 +34,17 @@ IR graph construction → verification → SystemVerilog emission → Yosys synt
 | F12 | Training | Gradient explosion | Surrogate β too large | NaN weights after export | S1 | NaN guard in `to_sc_weights()` | Gradient clipping + β schedule |
 | F13 | Runtime | Silent accumulator saturation | Mixed Q8.8/Q16.16 or block-floating MAC exceeds accumulator range | Saturated output could be mistaken for valid control signal | S1 | `overflow_vector`, same-cycle `trap_event_vector`, sticky `trap_vector`, optional `SC_NEUROCORE_ASSERTIONS` | Saturate output, raise immediate trap event, latch per-lane trap until host clear |
 
+## Reading of the Export Rows on 2026-12-22
+
+- F12: `to_sc_weights()` refuses a weight, or an exported bias, that is NaN or
+  infinite, and names the layer. Before this day the guard was missing: NaN
+  weights were exported as zeros.
+- F03: exported weights lie in [0, 1] or [-1, 1] and cannot leave the range of
+  Q8.8. The export refuses a layer whose range of weights is not finite; it does
+  not clamp and gives no warning. `weight_scale` and `weight_offset` are not
+  limited, so the range has to be checked where a trained weight is restored
+  from them in a fixed-point format.
+
 ## Residual Risk
 
 After all mitigations, residual risk concentrates in F05 (LFSR mismatch),

@@ -13,14 +13,16 @@ Requires PyTorch: pip install sc-neurocore[research]
 
 from __future__ import annotations
 
+from importlib import import_module
+
 from .equilibrium_propagation import EPNetwork
 
 try:
-    import torch as _torch  # noqa: F401
-
-    HAS_TORCH = True
+    import_module("torch")
 except ImportError:
     HAS_TORCH = False
+else:
+    HAS_TORCH = True
 
 if HAS_TORCH:
     from .delay_linear import DelayLinear
@@ -50,6 +52,7 @@ if HAS_TORCH:
         sample_sc_bitstreams,
         sampled_sc_multiply,
     )
+    from .sc_weight_export import SCWeightNoiseModel
     from .snn_modules import (
         AdExCell,
         ALIFCell,
@@ -60,7 +63,6 @@ if HAS_TORCH:
         LapicqueCell,
         LIFCell,
         RecurrentLIFCell,
-        SCWeightNoiseModel,
         SecondOrderLIFCell,
         SpikingNet,
         SynapticCell,
