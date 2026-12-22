@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- The privacy accountant of federated rounds charges the Rényi divergence of randomised response. Its formula ran the
+  wrong way: with almost no noise (ε = 10 per bit) a stream of 256 bits cost 0.05 instead of 2,560, so the budget lasted
+  and `DPCertificate` called the run compliant. Epsilons and certificates of earlier versions are not valid.
+
 - `FederatedRound.run` checks each update against the commitment of its client before it aggregates, and raises
   `ValueError` naming the clients whose update does not match. The commitments were collected and never checked,
   and the nonce needed for the check was thrown away; `FederatedClient.nonce` now keeps it.

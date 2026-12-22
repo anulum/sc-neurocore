@@ -76,8 +76,7 @@ class DPMechanism:
     we flip bits in the SC bitstream with probability p. This achieves
     (ε,0)-differential privacy where ε = ln((1-p)/p) per bit.
 
-    For a bitstream of length L, the total privacy cost is ε_total via
-    Rényi-DP composition (tighter than naive composition).
+    The costs of the bits of a stream add up; ``PrivacyAccountant`` keeps the sum.
     """
 
     epsilon: float = 1.0
@@ -105,6 +104,17 @@ class DPMechanism:
         if p <= 0 or p >= 1:
             return float("inf")
         return abs(math.log((1 - p) / p))
+
+    def renyi_per_bit(self, alpha: float) -> float:
+        """Privacy cost of one bit as a Rényi divergence.
+
+        The divergence of order ``alpha`` between the outputs for a 0 and for a 1 (Mironov,
+        "Rényi Differential Privacy", 2017, Proposition 5). It is 0 when the output
+        does not depend on the bit and infinite when no bit is flipped.
+        """
+        eps = self.per_bit_epsilon()
+        joined = float(np.logaddexp((alpha - 1) * eps, -alpha * eps))
+        return (joined - math.log1p(math.exp(-eps))) / (alpha - 1)
 
     def total_epsilon(self, bitstream_length: int) -> float:
         """Total ε under advanced composition (Rényi-based bound)."""
@@ -154,8 +164,9 @@ def sparsify_topk(
 class PrivacyAccountant:
     """Rényi Differential Privacy (RDP) composition tracker.
 
-    Tracks cumulative privacy budget across federated rounds.
-    Uses the moments accountant for tight composition.
+    Adds up the cost of every released bit at the one order ``alpha`` and converts the sum to
+    (ε, δ) (Mironov 2017, Propositions 1 and 3). The result is an upper bound for that order; no
+    search for a better order takes place.
     """
 
     target_epsilon: float = 10.0
@@ -166,17 +177,7 @@ class PrivacyAccountant:
 
     def consume_round(self, mechanism: DPMechanism, bitstream_length: int) -> bool:
         """Account for one round. Returns True if budget remains."""
-        eps_1 = mechanism.per_bit_epsilon()
-        # RDP of randomised response at order alpha
-        rdp_step = (
-            (self.alpha / (self.alpha - 1))
-            * math.log(
-                (1 - mechanism.flip_probability) ** self.alpha
-                + mechanism.flip_probability**self.alpha
-            )
-            * bitstream_length
-        )
-        self.rdp_budget += abs(rdp_step)
+        self.rdp_budget += mechanism.renyi_per_bit(self.alpha) * bitstream_length
         self.rounds_consumed += 1
         return not self.is_exhausted()
 

@@ -30,7 +30,7 @@ class TestFederatedRound:
         self,
         num_clients: int = 3,
         epsilon: float = 10.0,
-        target_eps: float = 1000.0,
+        target_eps: float = 1e6,
         clip_norm: float = 0.0,
         sampling_rate: float = 1.0,
         audit_log: AuditLog | None = None,

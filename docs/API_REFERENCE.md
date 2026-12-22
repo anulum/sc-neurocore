@@ -26234,8 +26234,7 @@ Instead of adding Gaussian/Laplace noise to real-valued gradients,
 we flip bits in the SC bitstream with probability p. This achieves
 (ε,0)-differential privacy where ε = ln((1-p)/p) per bit.
 
-For a bitstream of length L, the total privacy cost is ε_total via
-Rényi-DP composition (tighter than naive composition).
+The costs of the bits of a stream add up; ``PrivacyAccountant`` keeps the sum.
 
 - **flip_probability**()
   - Calibrated bit-flip probability for the target ε.
@@ -26243,14 +26242,17 @@ Rényi-DP composition (tighter than naive composition).
   - Apply DP noise by flipping bits with calibrated probability.
 - **per_bit_epsilon**()
   - Privacy cost per individual bit.
+- **renyi_per_bit**(alpha)
+  - Privacy cost of one bit as a Rényi divergence.
 - **total_epsilon**(bitstream_length)
   - Total ε under advanced composition (Rényi-based bound).
 
 ### Class `PrivacyAccountant`
 Rényi Differential Privacy (RDP) composition tracker.
 
-Tracks cumulative privacy budget across federated rounds.
-Uses the moments accountant for tight composition.
+Adds up the cost of every released bit at the one order ``alpha`` and converts the sum to
+(ε, δ) (Mironov 2017, Propositions 1 and 3). The result is an upper bound for that order; no
+search for a better order takes place.
 
 - **consume_round**(mechanism, bitstream_length)
   - Account for one round. Returns True if budget remains.
