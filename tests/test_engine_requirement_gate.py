@@ -517,69 +517,83 @@ def test_require_engine_returns_the_compiled_extension_when_present() -> None:
     assert module.__name__ == ENGINE_EXTENSION_MODULE
 
 
-def test_require_engine_skips_when_the_extension_is_genuinely_absent(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def _ask_gate(
+    module: str, *, folder: Path, required: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Call the gate for one module in an interpreter of its own that also sees ``folder``."""
+    env = {k: v for k, v in os.environ.items() if k != "SC_NEUROCORE_REQUIRE_ENGINE"}
+    env["PYTHONPATH"] = os.pathsep.join([str(folder), str(_ROOT)])
+    if required:
+        env["SC_NEUROCORE_REQUIRE_ENGINE"] = "1"
+    code = (
+        "import sys; from tests.engine_requirement import require_engine; "
+        "require_engine(sys.argv[1])"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", code, module],
+        cwd=folder,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def _package(folder: Path, name: str, source: str = "") -> Path:
+    """Create an importable package without a compiled extension."""
+    package = folder / name
+    package.mkdir()
+    (package / "__init__.py").write_text(source, encoding="utf-8")
+    return package
+
+
+def test_require_engine_skips_when_the_extension_is_genuinely_absent(tmp_path: Path) -> None:
     """A pure-Python package without the compiled extension must skip."""
-    package = tmp_path / "fake_engine_pkg_absent_ext"
-    package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_ENGINE", raising=False)
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, "fake_engine_pkg_absent_ext", raising=False)
-    with pytest.raises(pytest.skip.Exception):
-        require_engine("fake_engine_pkg_absent_ext.fake_extension")
+    _package(tmp_path, "engine_without_extension")
+    asked = _ask_gate("engine_without_extension.extension", folder=tmp_path)
+    assert asked.returncode == 1
+    assert asked.stderr.splitlines()[-1] == (
+        "Skipped: compiled engine module 'engine_without_extension.extension' is not installed"
+    )
 
 
-def test_require_engine_skips_when_the_package_itself_is_absent(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_require_engine_skips_when_the_package_itself_is_absent(tmp_path: Path) -> None:
     """A missing engine package skips the calling module outside hosted CI."""
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_ENGINE", raising=False)
-    with pytest.raises(pytest.skip.Exception):
-        require_engine("fake_engine_pkg_that_does_not_exist.fake_extension")
+    asked = _ask_gate("engine_that_does_not_exist.extension", folder=tmp_path)
+    assert asked.returncode == 1
+    assert asked.stderr.splitlines()[-1] == (
+        "Skipped: compiled engine module 'engine_that_does_not_exist.extension' is not installed"
+    )
 
 
-def test_require_engine_hard_fails_on_a_present_but_broken_extension(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_require_engine_hard_fails_on_a_present_but_broken_extension(tmp_path: Path) -> None:
     """A present extension that cannot load must never be skipped away."""
-    package = tmp_path / "fake_engine_pkg_broken_ext"
-    package.mkdir()
-    (package / "__init__.py").write_text("", encoding="utf-8")
-    (package / "fake_extension.py").write_text(
+    package = _package(tmp_path, "engine_with_broken_extension")
+    (package / "extension.py").write_text(
         'raise ImportError("extension present but failed to load")', encoding="utf-8"
     )
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_ENGINE", raising=False)
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, "fake_engine_pkg_broken_ext", raising=False)
-    with pytest.raises(ImportError, match="failed to load"):
-        require_engine("fake_engine_pkg_broken_ext.fake_extension")
+    asked = _ask_gate("engine_with_broken_extension.extension", folder=tmp_path)
+    assert asked.returncode == 1
+    assert asked.stderr.splitlines()[-1] == "ImportError: extension present but failed to load"
 
 
-def test_require_engine_hard_fails_on_a_broken_transitive_dependency(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_require_engine_hard_fails_on_a_broken_transitive_dependency(tmp_path: Path) -> None:
     """An absent third-party dependency is a broken environment, not a skip."""
-    package = tmp_path / "fake_engine_pkg_broken_dep"
-    package.mkdir()
-    (package / "__init__.py").write_text(
-        "import dependency_that_is_not_installed_anywhere", encoding="utf-8"
+    _package(tmp_path, "engine_with_missing_dependency", "import dependency_not_installed_anywhere")
+    asked = _ask_gate("engine_with_missing_dependency.extension", folder=tmp_path)
+    assert asked.returncode == 1
+    assert asked.stderr.splitlines()[-1] == (
+        "ModuleNotFoundError: No module named 'dependency_not_installed_anywhere'"
     )
-    monkeypatch.delenv("SC_NEUROCORE_REQUIRE_ENGINE", raising=False)
-    monkeypatch.syspath_prepend(str(tmp_path))
-    monkeypatch.delitem(sys.modules, "fake_engine_pkg_broken_dep", raising=False)
-    with pytest.raises(ModuleNotFoundError, match="dependency_that_is_not_installed"):
-        require_engine("fake_engine_pkg_broken_dep.fake_extension")
 
 
-def test_require_engine_hard_fails_when_ci_requires_the_engine(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_require_engine_hard_fails_when_ci_requires_the_engine(tmp_path: Path) -> None:
     """The hosted requirement turns genuine absence into an import error."""
-    monkeypatch.setenv("SC_NEUROCORE_REQUIRE_ENGINE", "1")
-    with pytest.raises(ModuleNotFoundError):
-        require_engine("fake_engine_pkg_that_does_not_exist.fake_extension")
+    asked = _ask_gate("engine_that_does_not_exist.extension", folder=tmp_path, required=True)
+    assert asked.returncode == 1
+    assert asked.stderr.splitlines()[-1] == (
+        "ModuleNotFoundError: No module named 'engine_that_does_not_exist'"
+    )
 
 
 def test_hosted_ci_exports_the_engine_requirement_at_workflow_level() -> None:
@@ -760,8 +774,8 @@ def _subprocess_collect(
 
     The repository root ``conftest.py`` prepends ``bridge/`` to
     ``sys.path``, so path shadowing alone cannot hide the installed
-    extension; instead an early-loaded ``-p`` plugin injects the shadow
-    package into ``sys.modules`` before any conftest runs.
+    extension; instead an early-loaded ``-p`` plugin imports the shadow
+    package before any conftest runs.
     """
     env = dict(os.environ)
     env.pop("SC_NEUROCORE_REQUIRE_ENGINE", None)
@@ -789,9 +803,13 @@ def _subprocess_collect(
 
 
 def _shadow_package(tmp_path: Path, *, broken_extension: bool) -> str:
-    """Build a sys.modules-injected engine shadow without a working extension."""
-    package = tmp_path / "shadow_pkg"
-    package.mkdir()
+    """Build an engine package without a working extension and import it before the real one.
+
+    The package is imported from its folder like any other, so the import system knows it;
+    Python 3.15 asks for that while it writes the traceback of a failed import.
+    """
+    package = tmp_path / "shadow" / "sc_neurocore_engine"
+    package.mkdir(parents=True)
     (package / "__init__.py").write_text("", encoding="utf-8")
     if broken_extension:
         (package / "sc_neurocore_engine.py").write_text(
@@ -800,11 +818,9 @@ def _shadow_package(tmp_path: Path, *, broken_extension: bool) -> str:
     (tmp_path / "engine_shadow_plugin.py").write_text(
         "import pathlib\n"
         "import sys\n"
-        "import types\n"
         "\n"
-        'package = types.ModuleType("sc_neurocore_engine")\n'
-        'package.__path__ = [str(pathlib.Path(__file__).parent / "shadow_pkg")]\n'
-        'sys.modules["sc_neurocore_engine"] = package\n',
+        'sys.path.insert(0, str(pathlib.Path(__file__).parent / "shadow"))\n'
+        "import sc_neurocore_engine\n",
         encoding="utf-8",
     )
     return str(tmp_path)

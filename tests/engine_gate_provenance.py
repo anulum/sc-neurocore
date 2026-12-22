@@ -30,6 +30,12 @@ def _expression_name(node: ast.expr) -> str:
     return ""
 
 
+#: Fields that a newer Python added to statements which exist without them: the type
+#: parameters of a definition (3.12) and the mark of a lazy import (3.15). Unset, they
+#: say nothing about the source; set, they belong to the signature.
+_LATER_FIELDS = frozenset({"type_params", "is_lazy"})
+
+
 def _ast_signature(value: object) -> object:
     """Normalize source structure across Python versions without losing gate code."""
     if isinstance(value, ast.AST):
@@ -38,7 +44,7 @@ def _ast_signature(value: object) -> object:
             [
                 [name, _ast_signature(item)]
                 for name, item in ast.iter_fields(value)
-                if name != "type_params" or item
+                if name not in _LATER_FIELDS or item
             ],
         ]
     if isinstance(value, list):
@@ -144,11 +150,11 @@ def gate_has_trusted_binding(tree: ast.Module, index: int, path: Path) -> bool:
 
     Parameters
     ----------
-    tree
+    tree : ast.Module
         Actual test module parsed by the repository import-dominance sweep.
-    index
+    index : int
         Top-level statement containing the otherwise unconditional gate call.
-    path
+    path : Path
         Actual module path; standalone exceptions are limited to these two files.
 
     Returns

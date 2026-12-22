@@ -69,7 +69,21 @@ def _run_source_sweeps(directory: Path) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.mark.parametrize(
-    "mutation", ["pickle-noop", "default-noop", "import-shadow", "attribute", "wrong-target"]
+    "mutation",
+    [
+        "pickle-noop",
+        "default-noop",
+        "type-parameter",
+        pytest.param(
+            "lazy-import",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 15), reason="lazy imports came in 3.15"
+            ),
+        ),
+        "import-shadow",
+        "attribute",
+        "wrong-target",
+    ],
 )
 def test_real_repository_sweeps_refuse_replaced_or_shadowed_engine_gates(
     tmp_path: Path, mutation: str
@@ -78,9 +92,9 @@ def test_real_repository_sweeps_refuse_replaced_or_shadowed_engine_gates(
 
     Parameters
     ----------
-    tmp_path
+    tmp_path : Path
         Private copy of the maintained source inventory, never the live checkout.
-    mutation
+    mutation : str
         Replacement of a reviewed local body or of a maintained imported binding.
     """
     _copy_engine_inventory(tmp_path)
@@ -105,6 +119,15 @@ def test_real_repository_sweeps_refuse_replaced_or_shadowed_engine_gates(
             f"{indent}def require_engine():\n{indent}    return None\n"
         ]
         target.write_text("".join(lines))
+    elif mutation in {"type-parameter", "lazy-import"}:
+        target = tmp_path / "tests/test_engine_global_pickle.py"
+        text = target.read_text()
+        before, after = {
+            "type-parameter": ("def require_engine() ->", "def require_engine[T]() ->"),
+            "lazy-import": ("\nimport importlib\n", "\nlazy import importlib\n"),
+        }[mutation]
+        assert text.count(before) == 1
+        target.write_text(text.replace(before, after))
     else:
         target = tmp_path / "tests/test_bitstream_averager.py"
         text = target.read_text()
@@ -131,9 +154,9 @@ def test_real_repository_sweeps_accept_maintained_gate_import_forms(
 
     Parameters
     ----------
-    tmp_path
+    tmp_path : Path
         Private complete copy of the maintained engine test inventory.
-    style
+    style : str
         Canonical module alias, qualified import, keyword or literal engine target.
     """
     _copy_engine_inventory(tmp_path)
@@ -245,13 +268,13 @@ def test_real_repository_sweeps_track_import_time_binding_changes(
 
     Parameters
     ----------
-    tmp_path
+    tmp_path : Path
         Private complete copy of the maintained engine test inventory.
-    prefix
+    prefix : str
         Source inserted before the actual binding module's engine gate.
-    call
+    call : str
         Actual top-level gate expression subjected to the repository sweeps.
-    accepted
+    accepted : bool
         Whether the maintained binding and compiled-module target survive.
     """
     _copy_engine_inventory(tmp_path)
@@ -274,7 +297,7 @@ def test_real_repository_sweeps_accept_explicit_pytest_gate_inventory_change(
 
     Parameters
     ----------
-    tmp_path
+    tmp_path : Path
         Complete copied source inventory retaining every other engine consumer.
     """
     _copy_engine_inventory(tmp_path)
