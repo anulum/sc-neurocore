@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import shlex
+import subprocess
 from fnmatch import fnmatchcase
 from pathlib import Path
 
@@ -193,6 +194,28 @@ def test_mixed_batch_recovery_is_mandatory(reader: str, backend: str, sender: st
     assert script.index("cmp dvs-python.sc-codec dvs-rust.sc-codec") < script.index(invocation)
     assert script.index(invocation) < script.index("shd-requirements.txt")
     assert fnmatchcase(report.replace("$RUNNER_TEMP", "${{ runner.temp }}"), pattern)
+
+
+@pytest.mark.parametrize(("version", "reads_hdf5"), [("3.14", True), ("3.15", False)])
+def test_hdf5_is_left_out_only_where_h5py_has_no_wheel(version: str, reads_hdf5: bool) -> None:
+    """Run the switch itself; a new release of h5py calls for removing it and the guide's row."""
+    script, _ = _codec_step()
+    start = script.index('if [[ "$PYTHON_VERSION"')
+    assert script.index("codecs-paired-rust-python.json") < start
+    switch = script[start : script.index("# Keep optional HDF5 support")]
+    run = subprocess.run(
+        ["bash", "-e", "-o", "pipefail", "-c", f"{switch}\necho reads the recording"],
+        env={"PYTHON_VERSION": version},
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert ("reads the recording" in run.stdout) is reads_hdf5
+    assert ("::notice::" in run.stdout) is not reads_hdf5
+    root = WORKFLOW.parents[2]
+    assert "\nh5py==3.16.0 " in (root / "requirements/hub.txt").read_text(encoding="utf-8")
+    guide = (root / "docs/guides/install_profiles.md").read_text(encoding="utf-8")
+    assert "| `h5py` 3.16.0 |" in guide[guide.index("## Python 3.15") :]
 
 
 def test_installed_discovery_and_paired_receiver_are_mandatory() -> None:

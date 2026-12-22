@@ -228,6 +228,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
           RAYON_NUM_THREADS: "2"
+          PYTHON_VERSION: ${{ matrix.python-version }}
         run: |
           cd "$RUNNER_TEMP/engine-abi-consumer"
           python -I -B "$GITHUB_WORKSPACE/tools/installed_codec_acceptance.py" \
@@ -493,6 +494,11 @@ jobs:
           cmp "$RUNNER_TEMP/codecs-paired-python.json" "$RUNNER_TEMP/codecs-paired-python-rust.json"
           cmp "$RUNNER_TEMP/codecs-paired-rust.json" "$RUNNER_TEMP/codecs-paired-rust-python.json"
           cmp "$RUNNER_TEMP/codecs-paired-python.json" "$RUNNER_TEMP/codecs-paired-rust.json"
+
+          if [[ "$PYTHON_VERSION" == 3.15 ]]; then
+            echo "::notice::No HDF5 recording is read on CPython 3.15, because h5py has no wheel for it."
+            exit 0
+          fi
 
           # Keep optional HDF5 support out of both baseline installations until they pass.
           tr -d '\r' < "$GITHUB_WORKSPACE/requirements/hub.txt" | sed -n '/^h5py==/,/[^\\]$/p' > shd-requirements.txt
