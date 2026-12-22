@@ -10,7 +10,7 @@ SC-NeuroCore — Compute graph text and hardware parameter preservation
 
 # Compute graph text
 
-The Rust `ir::printer::print` and `ir::parser::parse` functions serialize
+The Rust `ir::printer::print` and `ir::parser::parse` functions serialise
 the native compute graph. The Python engine bridge exposes these as
 `ScGraph.to_text()` and `sc_neurocore_engine.ir.parse_ir(text)`.
 
@@ -41,7 +41,7 @@ by the parser. The parser now supports DCLS, requires its offset list, and
 uses the historical `DclsParams` defaults for any omitted scalar parameter.
 Regenerate old DCLS text from the original graph to retain its configuration.
 
-These operations describe hardware compute primitives. This serialization
+These operations describe hardware compute primitives. This serialisation
 contract does not establish arbitrary equation lowering or physical hardware
 validation. Graph verification, numerical equivalence and board measurements
 are separate checks.
@@ -119,11 +119,11 @@ dimensions, constants and delay addresses.
 | `lif_step` | Four runtime current/leak/gain/noise words, signed `dw`-bit state, `frac` fractional bits, declared rest/reset/threshold and refractory count. Products wrap at `2*dw`; shifted increments and additions wrap at `dw`. |
 | `dense_forward` | All input probabilities, row-major weights, leak and gain remain runtime operands. Encoder and neuron timing follows the Dense contract above. |
 | `dcls_layer` | One Boolean or temporal spike, runtime signed weights/centre/sigma and configured tap history. See [DCLS RTL](../compiler/dcls_rtl.md). |
-| `scale`, `offset` | One numeric scalar. The coefficient is quantized toward zero to signed Q8.8. Scale returns bits 8 through 71 of the 128-bit product; offset adds the encoded coefficient modulo 64 bits. The result type is `i64`, with the input's encoded units retained. |
+| `scale`, `offset` | One numeric scalar. The coefficient is quantised toward zero to signed Q8.8. Scale returns bits 8 through 71 of the 128-bit product; offset adds the encoded coefficient modulo 64 bits. The result type is `i64`, with the input's encoded units retained. |
 | `reduce` | All homogeneous packed numeric lanes participate. Sum wraps at 64 bits. Max compares at the full declared lane width before retaining the low 64 result bits. Signedness follows the element type; Boolean lanes produce `u64`. |
-| `graph_forward` | Constant node features and square adjacency, signed Q8.16 lanes. Each row accumulates full products before degree normalization. A zero signed degree retains the unnormalized sum shifted by 16. |
+| `graph_forward` | Constant node features and square adjacency, signed Q8.16 lanes. Each row accumulates full products before degree normalisation. A zero signed degree retains the unnormalised sum shifted by 16. |
 | `softmax_attention` | Constant complete query/key/value rows, scaled dot products, stable row-maximum subtraction, the maintained 256-entry exponential grid and fixed-point weighted values. |
-| `kuramoto_step` | Constant phase/frequency/coupling vectors, the maintained 64-entry sine grid, quantized Euler timestep and one-modulus phase correction. |
+| `kuramoto_step` | Constant phase/frequency/coupling vectors, the maintained 64-entry sine grid, quantised Euler timestep and one-modulus phase correction. |
 
 The historical `: rate` text suffix on arithmetic and constant-vector kernel
 operations is retained. Verification and hardware emission infer the physical
@@ -147,10 +147,10 @@ LIF operands require matching signed widths and binary points; explicitly
 encoded `i<dw>` words are accepted without rescaling. Graph, attention and
 phase kernels retain their existing constant-operand Q8.16 contract, with
 nearest rounding and ties away from zero. They do not accept arbitrary
-runtime matrices. The lookup grids and wrap rules define quantized behavior;
+runtime matrices. The lookup grids and wrap rules define quantised behaviour;
 they do not establish a continuous-model approximation bound.
 For these three kernels, `F64Vec` and `I64Vec` entries denote real-unit
-numbers, which the kernel quantizes to signed Q8.16.
+numbers, which the kernel quantises to signed Q8.16.
 
 The release benchmark uses 144 circuits from three Rust integration suites.
 `test_ir_compound_runtime` supplies 118 circuits, including degree cancellation
@@ -493,8 +493,8 @@ remain separate from the primitive numerical checks.
 
 Target resource reports remain compiler planning estimates. Temporal counting
 includes the declared phase, accumulator and held-count storage before synthesis
-optimization. Packed counting is combinational. LUT and critical-path heuristics
-are not post-synthesis utilization or timing measurements; use synthesis and
+optimisation. Packed counting is combinational. LUT and critical-path heuristics
+are not post-synthesis utilisation or timing measurements; use synthesis and
 post-route reports for platform capacity or clock-frequency decisions.
 
 ## Explicit scalar words

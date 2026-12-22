@@ -9,7 +9,7 @@
 **Version:** 3.14.0
 **Date:** 2026-04-13
 
-This document lists all components in the `sc-neurocore` framework, organized
+This document lists all components in the `sc-neurocore` framework, organised
 by domain. Sections 1--3 and 6--7 are implemented and tested. Sections 4--5
 contain modules from the broader Anulum Research / SCPN theoretical framework
 that are planned but not yet implemented in this repository.
@@ -110,7 +110,7 @@ that are planned but not yet implemented in this repository.
 - **`compiler/`**
     - IR graph builder, parser, verifier
     - SystemVerilog + MLIR/CIRCT emitters
-    - Weight quantizer, type checker
+    - Weight quantiser, type checker
 - **`identity/`**
     - `IdentitySubstrate`: 3-population persistent SNN (HH + WB + HR)
     - `TraceEncoder`: LSH text-to-spike encoding
@@ -120,7 +120,7 @@ that are planned but not yet implemented in this repository.
 - **`network/`**
     - Population-Projection-Network engine (3 backends: Python, Rust, MPI)
     - Per-synapse delays, spike-gating, weight sparsity exploitation
-    - 6 topology generators, 14 visualization plots
+    - 6 topology generators, 14 visualisation plots
 - **`model_zoo/`**
     - 10 pre-built network configs, 3 pre-trained weight sets (MNIST, SHD, DVS)
 - **`conversion/`**

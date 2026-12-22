@@ -1,4 +1,4 @@
-# AI-Optimized Neuron Models
+# AI-Optimised Neuron Models
 
 Nine novel neuron models designed for AI workloads, not biological simulation.
 
@@ -34,7 +34,7 @@ print(neuron.meta_learning_rate)   # lr_base * (1 + eta * novelty)
 Rust implementation: `ArcaneNeuron` in `network_runner.rs` (included
 in the 81-model NetworkRunner).
 
-## AI-Optimized Models
+## AI-Optimised Models
 
 | Model | Equation Summary | Use Case |
 |-------|-----------------|----------|

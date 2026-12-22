@@ -1,6 +1,6 @@
 # Transfer Learning
 
-The transfer package provides validated checkpoint serialization plus layer
+The transfer package provides validated checkpoint serialisation plus layer
 freezing helpers for SNN transfer-learning workflows.
 
 ```python
@@ -63,7 +63,7 @@ evidence. The 2026-06-27 run reports:
 | Julia validation | pass |
 | Mojo checkpoint/fine-tune validation | pass |
 
-These timings are regression evidence only; the artifact marks
+These timings are regression evidence only; the artefact marks
 `production_benchmark_claim` as `false`.
 
 See [Tutorial 81: Transfer Learning](../tutorials/81_transfer.md).

@@ -3,7 +3,7 @@
 Five SNN-specific batch normalisation variants that handle binary
 activations and temporal dynamics correctly. Standard BN fails in SNNs
 because spike activations are binary and statistics shift across
-timesteps (temporal covariate shift). These normalizers fix that.
+timesteps (temporal covariate shift). These normalisers fix that.
 
 The five variants below are available as reusable modules in this package.
 
@@ -18,15 +18,15 @@ Naively applying BN to SNNs degrades CIFAR-10 accuracy by 5-15%
 (Zheng et al. 2021). The five normalizers below are purpose-built for
 spiking networks.
 
-## Available Normalizers
+## Available Normalisers
 
-| Normalizer | Key Idea | Inference Cost | Reference |
+| Normaliser | Key Idea | Inference Cost | Reference |
 |-----------|----------|:--------------:|-----------|
 | `ThresholdDependentBN` | Incorporates threshold into statistics | 1 multiply/add | Zheng 2021 (AAAI) |
 | `PerTimestepBN` | Separate statistics per timestep | 1 multiply/add | Kim & Panda 2021 |
 | `TemporalEffectiveBN` | Per-timestep learned scaling factor | 1 multiply/add | Duan 2022 (NeurIPS) |
 | `MembranePotentialBN` | BN on membrane → folds into threshold | **Zero** | Guo 2023 (ICCV) |
-| `TemporalAccumulatedBN` | Normalizes accumulated membrane | 1 multiply/add | Jiang 2024 (ICLR) |
+| `TemporalAccumulatedBN` | Normalises accumulated membrane | 1 multiply/add | Jiang 2024 (ICLR) |
 
 **Recommendation for FPGA: `MembranePotentialBN`** — folds into
 threshold at inference, zero overhead.
@@ -131,7 +131,7 @@ different threshold value per neuron — zero additional LUTs.
 
 ## TemporalAccumulatedBN
 
-Normalizes the accumulated membrane potential across time, not
+Normalises the accumulated membrane potential across time, not
 instantaneous values. Better for temporal coding where spike timing
 (not just rate) carries information:
 
@@ -151,7 +151,7 @@ for t in range(10):
 
 Published results (not our measurements):
 
-| Normalizer | CIFAR-10 Accuracy | Inference Overhead |
+| Normaliser | CIFAR-10 Accuracy | Inference Overhead |
 |-----------|:-----------------:|:------------------:|
 | No normalisation | 89.2% | 0 |
 | Standard BN | 84.1% (-5.1%) | 1 multiply/add |

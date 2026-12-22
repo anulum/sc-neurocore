@@ -1,6 +1,6 @@
 # Contrastive Self-Supervised Learning - InfoNCE + CSDP
 
-Self-supervised learning for SNNs without labeled data. Two complementary
+Self-supervised learning for SNNs without labelled data. Two complementary
 approaches are exposed: global InfoNCE loss for batch training and a local CSDP
 rule for biologically plausible on-chip learning experiments.
 
@@ -20,7 +20,7 @@ because no in-batch negatives are available.
 
 ## CSDPRule - Contrastive Signal-Dependent Plasticity
 
-Biologically plausible local learning rule. Generalizes the Forward-Forward algorithm to spiking circuits:
+Biologically plausible local learning rule. Generalises the Forward-Forward algorithm to spiking circuits:
 
 - **Positive phase:** Present real data → Hebbian update: `dW = lr * (post ⊗ pre) - decay * W`
 - **Negative phase:** Present corrupted data → anti-Hebbian update: `dW = -lr * (post ⊗ pre)`
@@ -115,7 +115,7 @@ Through the dispatcher, on the same 32 × 64 views and 2 × 2 rule (calls/s):
 | python | 18742.408 | 24815.532 | 97229.617 |
 
 Rust, Julia, and Mojo validation checks all passed in that same run. The
-artifact is a local regression record, not an isolated production benchmark
+artefact is a local regression record, not an isolated production benchmark
 claim; timings on a loaded workstation vary between runs.
 
 **Reference:** Ororbia 2024, Science Advances.

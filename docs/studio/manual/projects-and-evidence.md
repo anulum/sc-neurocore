@@ -18,10 +18,10 @@
 | Model **Copy link** | URL you copy | Model identity only | All run settings and result |
 | JSON / CSV | Your download destination | Returned result / raw trace samples when available | Model, environment and reproducibility contract |
 | Replay pack | Your download destination | Sealed request, identity and expected run outcome | A compatible installed runtime to replay it |
-| Evidence bundle | Your download destination and/or retained job artifacts | Declared artifacts, receipts and dependency information | Independent scientific and physical qualification for claims beyond its scope |
+| Evidence bundle | Your download destination and/or retained job artefacts | Declared artefacts, receipts and dependency information | Independent scientific and physical qualification for claims beyond its scope |
 
 A project save is not a full backup of datasets, training tensors and every
-historical job artifact. A browser session is not a server project.
+historical job artefact. A browser session is not a server project.
 
 ## Save and reopen a workspace
 
@@ -85,7 +85,7 @@ session lists. Confirm the origin and configured project root first.
 | **Generate code** / **Python code** tab | Running the resolved experiment in Python | The script checks its digest before execution. Regenerate it after changing inputs |
 | **Notebook** | Interactive replay or exploration in Jupyter | Open the downloaded notebook and run its recorded request and comparison cells |
 | **Replay pack** | Verifying a particular run in another runtime | Compares the recorded expectation under explicit replay rules |
-| Scoped project/compile/synthesis bundle | Reviewing the artifacts for that operation | Keep manifest, artifacts and receipts together |
+| Scoped project/compile/synthesis bundle | Reviewing the artefacts for that operation | Keep manifest, artefacts and receipts together |
 | Evidence cart export | Collecting selected simulation and analysis outcomes | Only queued items and their retained payloads are included |
 
 To collect a trace and a firing-rate curve together, start with a selected
@@ -98,11 +98,11 @@ prefix shown in the cart.
 
 Open the saved file to check it exists and is readable. A queued item or a
 browser download acknowledgement does not independently prove disk persistence.
-If a bundle artifact download fails its declared size/SHA-256 check, no verified
+If a bundle artefact download fails its declared size/SHA-256 check, no verified
 file is offered; keep the error and retry the same export context.
 
 Changing an experiment withdraws dependent completion. Historical downloads
-remain historical; downloading an older synthesis artifact does not qualify the
+remain historical; downloading an older synthesis artefact does not qualify the
 current design. Admin exports do not complete an experiment's evidence step.
 
 ## Compare a CSV trace

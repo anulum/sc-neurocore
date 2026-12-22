@@ -1,6 +1,6 @@
-# Spike Normalization
+# Spike Normalisation
 
-5 SNN-specific batch normalization variants that handle temporal dynamics and threshold interaction.
+5 SNN-specific batch normalisation variants that handle temporal dynamics and threshold interaction.
 
 | Class | Technique | Reference |
 |-------|-----------|-----------|
@@ -8,7 +8,7 @@
 | `PerTimestepBN` | Separate statistics per timestep | Kim & Panda 2021 |
 | `TemporalEffectiveBN` | Per-timestep scaling factor | Duan 2022 (NeurIPS) |
 | `MembranePotentialBN` | BN on membrane, folds into threshold at inference | Guo 2023 (ICCV) |
-| `TemporalAccumulatedBN` | Normalizes accumulated membrane | Jiang 2024 (ICLR) |
+| `TemporalAccumulatedBN` | Normalises accumulated membrane | Jiang 2024 (ICLR) |
 
 `MembranePotentialBN.fused_threshold()` returns per-neuron thresholds that absorb BN at inference — zero compute overhead on hardware.
 

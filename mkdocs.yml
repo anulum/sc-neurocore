@@ -163,9 +163,9 @@ nav:
       - Explainability: tutorials/61_explainability.md
       - Differential Privacy: tutorials/62_privacy.md
       - Fault Resilience: tutorials/63_fault_resilience.md
-      - Encoding Optimizer: tutorials/64_encoding_optimizer.md
+      - Encoding Optimiser: tutorials/64_encoding_optimizer.md
       - Event-Driven Simulation: tutorials/65_event_driven.md
-      - SNN Optimizer: tutorials/66_snn_optimizer.md
+      - SNN Optimiser: tutorials/66_snn_optimizer.md
       - Spike-Domain DSP: tutorials/67_spike_dsp.md
       - Homeostasis: tutorials/68_homeostasis.md
       - Multi-Timescale: tutorials/69_multi_timescale.md
@@ -174,9 +174,9 @@ nav:
       - Energy Accounting: tutorials/72_energy_accounting.md
       - Spike GNN: tutorials/73_spike_gnn.md
       - Auto-Critical Reservoir Computing: tutorials/74_reservoir.md
-      - Spike Normalization: tutorials/75_spike_norm.md
+      - Spike Normalisation: tutorials/75_spike_norm.md
       - Knowledge Distillation: tutorials/76_distillation.md
-      - Quantization-Aware Training: tutorials/77_qat.md
+      - Quantisation-Aware Training: tutorials/77_qat.md
       - Residual Blocks: tutorials/78_residual.md
       - Neuromorphic Control: tutorials/79_control.md
       - Contrastive SSL: tutorials/80_contrastive.md
@@ -265,14 +265,14 @@ nav:
               - ANN-to-SNN Conversion: api/conversion.md
           - Identity & AI:
               - Identity Substrate: api/identity.md
-              - AI-Optimized Neurons: api/ai_neurons.md
+              - AI-Optimised Neurons: api/ai_neurons.md
           - Tools:
               - Energy Estimator: api/energy.md
               - Spike Debugger: api/debug.md
               - Streaming Server: api/serve.md
               - Platform Profiler: api/profiler.md
               - Model Compression: api/compression.md
-              - Resource Optimizer: api/optimizer.md
+              - Resource Optimiser: api/optimizer.md
               - Auto-Fit: api/autofit.md
               - Digital Twin: api/digital_twin.md
               - Multimodal Fusion: api/fusion.md
@@ -289,11 +289,11 @@ nav:
               - Differential Privacy: api/privacy.md
               - Fault Resilience: api/resilience.md
           - Encoding:
-              - Encoding Zoo + Optimizer: api/encoding_zoo.md
+              - Encoding Zoo + Optimiser: api/encoding_zoo.md
           - Simulation:
               - Event-Driven: api/event_driven.md
-          - Optimization:
-              - SNN Optimizer: api/snn_optimizer.md
+          - Optimisation:
+              - SNN Optimiser: api/snn_optimizer.md
           - Signal Processing:
               - Spike DSP: api/spike_dsp.md
           - Data:
@@ -307,7 +307,7 @@ nav:
           - Reservoir:
               - Auto-Critical: api/reservoir.md
           - Training Trifecta:
-              - Spike Normalization: api/spike_norm.md
+              - Spike Normalisation: api/spike_norm.md
               - Knowledge Distillation: api/distillation.md
               - QAT: api/qat.md
               - Residual Blocks: api/residual.md
@@ -415,7 +415,7 @@ nav:
               - Hardware: api/hardware.md
               - Security: api/security.md
               - Verification: api/verification.md
-              - Visualization: api/viz.md
+              - Visualisation: api/viz.md
           - Speculative (research/):
               - "See research/README.md": api/research-speculative.md
       - Rust Engine API: api/rust-engine.md

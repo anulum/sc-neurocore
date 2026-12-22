@@ -1,8 +1,8 @@
-# Tutorial 64: Spike Encoding Zoo + Auto-Optimizer
+# Tutorial 64: Spike Encoding Zoo + Auto-Optimiser
 
 7 spike encoding schemes convert continuous signals into spike trains.
 Each has different trade-offs: rate coding is robust but energy-hungry,
-latency coding is efficient but fragile. The auto-optimizer recommends
+latency coding is efficient but fragile. The auto-optimiser recommends
 the best encoding for your specific data and task.
 
 ## The Encoding Decision
@@ -63,9 +63,9 @@ sd_spikes = sigma_delta_encode(signal, threshold=0.1)
 print(f"Sigma-delta: {sd_spikes.sum()} spikes")
 ```
 
-## Auto-Optimizer
+## Auto-Optimiser
 
-Don't guess — let the optimizer analyse your data and recommend the
+Don't guess — let the optimiser analyse your data and recommend the
 best encoding:
 
 ```python
@@ -84,9 +84,9 @@ for r in recs:
     print(f"    {r.reason}")
 ```
 
-### How the Optimizer Decides
+### How the Optimiser Decides
 
-The optimizer evaluates each encoding on three criteria:
+The optimiser evaluates each encoding on three criteria:
 
 1. **Information retention:** mutual information between encoded spikes
    and original signal

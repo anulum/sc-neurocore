@@ -1,6 +1,6 @@
 # SNN Model Compression
 
-Weight pruning, structural pruning, stochastic-aware pruning, and quantization for FPGA cost reduction.
+Weight pruning, structural pruning, stochastic-aware pruning, and quantisation for FPGA cost reduction.
 
 ## Pruning
 
@@ -27,7 +27,7 @@ print(f"Sparsity: {report.sparsity:.1%}")
         - prune_stochastic
         - PruningReport
 
-## Quantization
+## Quantisation
 
 ::: sc_neurocore.compression.quantization
     options:

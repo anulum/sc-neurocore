@@ -1,6 +1,6 @@
 # Robotics — CPG + Swarm Coupling
 
-Spiking neural network primitives for robotic control: central pattern generation for locomotion and multi-agent spike-based swarm synchronization.
+Spiking neural network primitives for robotic control: central pattern generation for locomotion and multi-agent spike-based swarm synchronisation.
 
 ## StochasticCPG — Central Pattern Generator
 
@@ -13,9 +13,9 @@ Two mutually inhibiting `HomeostaticLIFNeuron` instances produce rhythmic altern
 
 The `step()` method returns a `(spike1, spike2)` tuple on each timestep. The adaptation rate (0.1) and target rate (0.3) of the homeostatic neurons control oscillation frequency.
 
-## SwarmCoupling — Multi-Agent Synchronization
+## SwarmCoupling — Multi-Agent Synchronisation
 
-Synchronizes two `SCLearningLayer` agents by shifting their weights toward each other via Hebbian cross-correlation: `W_a += α * (W_b - W_a)`, `W_b -= α * (W_b - W_a)`. After sufficient synchronization steps, both agents converge to identical weight configurations.
+Synchronises two `SCLearningLayer` agents by shifting their weights toward each other via Hebbian cross-correlation: `W_a += α * (W_b - W_a)`, `W_b -= α * (W_b - W_a)`. After sufficient synchronisation steps, both agents converge to identical weight configurations.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
@@ -44,7 +44,7 @@ for _ in range(500):
     right_steps.append(s2)
 print(f"Left spikes: {sum(left_steps)}, Right spikes: {sum(right_steps)}")
 
-# Swarm synchronization
+# Swarm synchronisation
 from sc_neurocore.layers.sc_learning_layer import SCLearningLayer
 agent_a = SCLearningLayer(n_inputs=8, n_neurons=4)
 agent_b = SCLearningLayer(n_inputs=8, n_neurons=4)

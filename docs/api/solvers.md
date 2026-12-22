@@ -1,6 +1,6 @@
 # Solvers
 
-Combinatorial optimization via SC-native Ising machines.
+Combinatorial optimisation via SC-native Ising machines.
 
 - `StochasticIsingGraph` — Quantum-inspired Ising solver. Spins S_i in {-1, +1} (mapped to 0/1 for SC). Energy: `E = -Sum(J_ij * S_i * S_j) - Sum(h_i * S_i)`. Finds minimum-energy configuration via simulated annealing with SC arithmetic.
 
@@ -25,10 +25,10 @@ solution = solver.solve(n_steps=1000)
 
 `ExactCurrentLIFProfile` is the versioned semantic contract for the existing
 `ExactLIFSolver` exact-flow, hard-reset current-based LIF model. Its canonical JSON and
-SHA-256 bind the equation, model-source bytes, parameters, normalized units,
+SHA-256 bind the equation, model-source bytes, parameters, normalised units,
 piecewise-constant input family, analytical crossing solver, inclusive
 threshold, hard reset, zero refractory interval, explicit shot reset,
-binary64 behavior, and absence of stochastic state. Unknown fields, schema
+binary64 behaviour, and absence of stochastic state. Unknown fields, schema
 versions, unit changes, source drift, and digest mismatches fail closed.
 
 `ExactCurrentLIFSession` preserves voltage and shot-relative time across calls.

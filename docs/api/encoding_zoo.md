@@ -1,4 +1,4 @@
-# Spike Encoding Zoo + Auto-Optimizer
+# Spike Encoding Zoo + Auto-Optimiser
 
 7 encoding schemes + automatic selection based on data characteristics.
 
@@ -8,7 +8,7 @@
     options:
       show_root_heading: true
 
-## Optimizer
+## Optimiser
 
 ::: sc_neurocore.encoding.optimizer
     options:

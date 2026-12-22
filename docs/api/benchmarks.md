@@ -1,6 +1,6 @@
 # NeuroBench Benchmarking
 
-NeuroBench-compatible standardized SNN evaluation framework.
+NeuroBench-compatible standardised SNN evaluation framework.
 
 ## Evidence boundary
 

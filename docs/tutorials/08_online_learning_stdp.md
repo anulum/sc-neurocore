@@ -3,7 +3,7 @@
 # Online Learning with STDP and Reward-Modulated STDP
 
 Train synapses using spike-timing-dependent plasticity — no
-backpropagation, no gradient computation, no external optimizer.
+backpropagation, no gradient computation, no external optimiser.
 STDP is local, online, and maps directly to hardware.
 
 **Prerequisites**: `pip install sc-neurocore matplotlib`
