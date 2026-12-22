@@ -813,6 +813,8 @@ runtime features:
   default-flow attestation JSON, job ID, audit, and replay metadata fields.
   A JSON field takes one record or a list of them. When one cannot be read, the
   panel names it and sends nothing, so no bundle lacks a record without notice.
+  A bundle holds a replay record only when a replay field was filled in, and
+  the record holds just the fields that were.
   Operators can seed the job ID field from recent job rows, using the displayed
   artifact and evidence-manifest counts before exporting. After export it
   refreshes the job queue and displays the bundle ID, evidence job ID, artifact

@@ -709,7 +709,7 @@ export default function AdminPanelView({
             <input
               aria-label="Evidence replay method"
               name="replayMethod"
-              defaultValue="POST"
+              placeholder="POST"
               disabled={model.evidenceBundle.loading}
             />
           </label>

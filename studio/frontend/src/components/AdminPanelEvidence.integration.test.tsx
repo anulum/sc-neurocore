@@ -230,6 +230,7 @@ describe("a bundle", () => {
     type("Evidence simulation JSON", JSON.stringify(simulation));
     field("Include audit export").click();
     type("Evidence audit limit", "50");
+    type("Evidence replay method", "POST");
     type("Evidence replay route", "/api/simulate");
     type("Evidence request SHA-256", "a".repeat(64));
     type("Evidence operator note", "for the review");
@@ -280,8 +281,9 @@ describe("a bundle", () => {
     button("Create evidence bundle").click();
     await shows(() => host.querySelector(".admin-artifact-row") !== null && exporting() === "ready" && !get().auditLoading);
     // The form as it stands takes the log of the audit with it.
-    expect(requests.find(({ call }) => call === `POST ${BUNDLE}`)?.body).toMatchObject({ include_audit: true, audit_limit: 100 });
-    expect(rows(".admin-manifest-row").map(([type]) => type)).toContain("audit_export");
+    expect(requests.find(({ call }) => call === `POST ${BUNDLE}`)?.body).toMatchObject({ include_audit: true, audit_limit: 100, command_replay: null });
+    // Nobody named a command to replay, so the bundle does not say that it holds one.
+    expect(rows(".admin-manifest-row").map(([type]) => type)).toEqual(["audit_export", "evidence_chain"]);
     const controls = () => [...host.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement>(
       ".admin-job-row button, .admin-evidence-section button, .admin-evidence-section input, .admin-evidence-section textarea")];
     const names = (locked: boolean) => controls().filter(({ disabled }) => disabled === locked).map((control) => control.getAttribute("aria-label"));
