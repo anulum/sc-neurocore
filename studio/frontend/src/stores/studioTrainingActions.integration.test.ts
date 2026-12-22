@@ -66,19 +66,20 @@ async function refusal(path: string): Promise<string> {
 }
 
 describe.each([
-  { action: "loadSurrogates", field: "trainingSurrogates", path: "/api/training/surrogates", list: "surrogate functions", known: "atan_surrogate" },
-  { action: "loadTargetProfiles", field: "trainingTargetProfiles", path: "/api/training/target-profiles", list: "target profiles", known: "loihi2" },
-] as const)("the $list of the training form", ({ action, field, path, list, known }) => {
+  { action: "loadSurrogates", field: "trainingSurrogates", error: "trainingSurrogatesError", path: "/api/training/surrogates", list: "surrogate functions", known: "atan_surrogate" },
+  { action: "loadTargetProfiles", field: "trainingTargetProfiles", error: "trainingTargetProfilesError", path: "/api/training/target-profiles", list: "target profiles", known: "loihi2" },
+] as const)("the $list of the training form", ({ action, field, error, path, known }) => {
   it("are those of the service, and stay when a later load fails, which the reader is told", async () => {
     const offered = await answer(path);
     expect(offered).toContainEqual(expect.objectContaining({ name: known }));
     await get()[action]();
     expect(get()[field]).toEqual(offered);
-    expect(get().error).toBeNull();
+    expect(get()[error]).toBeNull();
 
     dom.happyDOM.setURL(gone);
     await get()[action]();
-    expect(get().error).toBe(`The ${list} could not be loaded (${await refusal(path)}). Open the Training view again to retry.`);
+    expect(get()[error]).toBe(await refusal(path));
+    expect(get().error).toBeNull();
     expect(get()[field]).toEqual(offered);
   });
 });

@@ -20,7 +20,6 @@ import {
   attachTrainingWeights as apiAttachTrainingWeights,
   attachTrainingWeightsLive as apiAttachTrainingWeightsLive,
 } from "../api/client";
-import { failureText } from "../failureText";
 import { parseTrainingCheckpointPayload } from "../trainingCheckpoint";
 import { verifyTrainingWeightArtifactBlob } from "../trainingRestore";
 import {
@@ -64,6 +63,7 @@ import {
   trainingWeightRestoreVerificationStartState,
 } from "../trainingStoreState";
 import { studioTrainingKey } from "../studioExperimentKey";
+import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
 /** How often, and how many times, a finished run's status is read for its verdict. */
@@ -204,22 +204,11 @@ export function createStudioTrainingActions(
   };
 
   const actions: StudioTrainingActions = {
-  loadSurrogates: async () => {
-    try {
-      const trainingSurrogates = await apiFetchSurrogates();
-      set(trainingSurrogatesLoadedState(trainingSurrogates));
-    } catch (error) {
-      set({ error: `The surrogate functions could not be loaded (${failureText(error)}). Open the Training view again to retry.` });
-    }
-  },
+  loadSurrogates: listLoad(set, "trainingSurrogatesError",
+    async () => trainingSurrogatesLoadedState(await apiFetchSurrogates())),
 
-  loadTargetProfiles: async () => {
-    try {
-      set({ trainingTargetProfiles: readTrainingTargetProfiles(await apiFetchTargetProfiles()) });
-    } catch (error) {
-      set({ error: `The target profiles could not be loaded (${failureText(error)}). Open the Training view again to retry.` });
-    }
-  },
+  loadTargetProfiles: listLoad(set, "trainingTargetProfilesError",
+    async () => ({ trainingTargetProfiles: readTrainingTargetProfiles(await apiFetchTargetProfiles()) })),
 
   loadTrainingJobs: async () => {
     const version = ++trainingListVersion;

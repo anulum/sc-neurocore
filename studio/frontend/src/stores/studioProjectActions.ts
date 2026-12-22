@@ -30,6 +30,7 @@ import {
 } from "../studioProjectState";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
+import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
 /** The server project actions: saving, branching a refused edit, loading, listing, deleting and restoring projects. */
@@ -73,8 +74,6 @@ export function createStudioProjectActions(
 ): StudioProjectActions {
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
-  let activeListVersion = 0;
-  let deletedListVersion = 0;
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
@@ -160,18 +159,9 @@ export function createStudioProjectActions(
     }
   },
 
-  listServerProjects: async () => {
-    const version = ++activeListVersion;
-    let patch: Partial<StudioState>;
-    try {
-      patch = studioProjectListLoadedState(await apiListProjects());
-    } catch (e) {
-      // The list also follows a save or a branch, which stands whatever becomes of the list.
-      const { error } = studioProjectFailureState(e, "no reason given");
-      patch = { error: `The project list could not be loaded (${error}). The list shown may be out of date.` };
-    }
-    if (version === activeListVersion) set(patch);
-  },
+  // The list also follows a save or a branch, which stands whatever becomes of the list.
+  listServerProjects: listLoad(set, "serverProjectsError",
+    async () => studioProjectListLoadedState(await apiListProjects())),
 
   deleteServerProject: async (name) => {
     try {
@@ -180,17 +170,8 @@ export function createStudioProjectActions(
     } catch (e) { set(studioProjectFailureState(e, "Project delete failed")); }
   },
 
-  listDeletedServerProjects: async () => {
-    const version = ++deletedListVersion;
-    let patch: Partial<StudioState>;
-    try {
-      const { deleted } = await apiListDeletedProjects();
-      patch = studioProjectDeletedListedState(deleted);
-    } catch (e) {
-      patch = studioProjectFailureState(e, "Deleted project list failed");
-    }
-    if (version === deletedListVersion) set(patch);
-  },
+  listDeletedServerProjects: listLoad(set, "deletedProjectsError",
+    async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted)),
 
   restoreDeletedServerProject: async (token) => {
     try {

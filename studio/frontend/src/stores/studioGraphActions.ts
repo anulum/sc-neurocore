@@ -6,7 +6,6 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio graph-editing actions
 
-import { failureText } from "../failureText";
 import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { graphInputsChanged } from "../studioGraphAccountStore";
 import {
@@ -60,6 +59,7 @@ import {
   networkNirImportNotice,
   networkNirImportRequest,
 } from "../networkNirExport";
+import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 
 /**
@@ -150,14 +150,8 @@ export function createStudioGraphActions(
   let checkVersion = 0;
 
   return {
-  loadGraphModels: async () => {
-    try {
-      const graphModels = await apiFetchGraphModels();
-      set(studioGraphModelsLoadedState(graphModels));
-    } catch (error) {
-      set({ error: `The population models could not be loaded (${failureText(error)}). Open the network canvas again to retry.` });
-    }
-  },
+  loadGraphModels: listLoad(set, "graphModelsError",
+    async () => studioGraphModelsLoadedState(await apiFetchGraphModels())),
 
   addPopulation: (neuronType) => {
     // The label and position come from the population count, so an add reads

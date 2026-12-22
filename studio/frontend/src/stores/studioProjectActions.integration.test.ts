@@ -363,7 +363,6 @@ describe("opening a project", () => {
 
 describe("listing the projects", () => {
   const LIST = "GET /api/project/list";
-  const failed = /^The project list could not be loaded \(.*\S.*\)\. The list shown may be out of date\.$/;
 
   it("says that a saved project is saved, and that the list after it could not be read", async () => {
     await get().saveProjectToServer("listed");
@@ -372,13 +371,13 @@ describe("listing the projects", () => {
     const saving = get().saveProjectToServer("unlisted");
     await answer.answered;
     await withoutStorage(async () => { answer.release(); await saving; });
-    expect(get().error).toMatch(failed);
+    expect(get().serverProjectsError).toMatch(/\S/);
+    expect(get().error).toBeNull();
     expect(get()).toMatchObject({ projectRevision: { name: "unlisted", revision: 1 }, projectSaveNotice: null });
     expect(get().serverProjects).toBe(shown);
 
-    useStudioStore.setState({ error: null });
     await get().listServerProjects();
-    expect(get().error).toBeNull();
+    expect(get().serverProjectsError).toBeNull();
     expect(get().serverProjects.map((project) => project.name)).toContain("unlisted");
   }, 60_000);
 
@@ -392,7 +391,7 @@ describe("listing the projects", () => {
     expect(newer.map((project) => project.name)).toContain("listed-again");
     answer.release();
     await older;
-    expect(get().error).toBeNull();
+    expect(get().serverProjectsError).toBeNull();
     expect(get().serverProjects).toBe(newer);
   }, 60_000);
 });

@@ -850,7 +850,7 @@ it("keeps a restored project visible when earlier project lists arrive late", as
     expect(responses).toEqual([200, 200, 200, 200]);
     expect.soft(button(restore)).toBeUndefined();
     expect(button(open)).toBeDefined();
-    expect(get().error).toBeNull();
+    expect(get()).toMatchObject({ error: null, serverProjectsError: null, deletedProjectsError: null });
   } finally {
     release();
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });

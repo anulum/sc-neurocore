@@ -10,6 +10,7 @@ import { precisionFormat } from "./studioSimulationConfig";
 import { studioSeedSweepContext } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
+import ListLoadNotices from "./components/ListLoadNotices";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
@@ -584,19 +585,7 @@ export default function App() {
           </button>
         </div>
       )}
-      {[
-        { label: "Model library", error: s.modelsError, retry: s.loadModels },
-        { label: "Experiment library", error: s.presetsError, retry: loadPresets },
-        { label: "Template library", error: s.templatesError, retry: s.loadTemplates },
-      ].map(({ label, error, retry }) => error !== null && (
-        <div className="error-banner" role="alert" key={label}>
-          {label} could not be loaded ({error}). Previously loaded entries may be out of date.{" "}
-          <button type="button" className="btn-simulate btn btn--ghost"
-            aria-label={`Retry ${label.toLowerCase()}`} onClick={() => { void retry(); }}>
-            Retry
-          </button>
-        </div>
-      ))}
+      <ListLoadNotices />
       {s.linkNotice !== null && (
         <div className="error-banner" role="alert" data-testid="link-notice">
           {s.linkNotice}{" "}

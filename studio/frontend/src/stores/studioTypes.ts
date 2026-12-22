@@ -188,6 +188,8 @@ export interface StudioState {
   graphHistory: StudioGraphHistory;
   graphProjections: ProjectionEdge[];
   graphModels: string[];
+  /** Failure of the population model list, shown apart from other errors with a retry of its own. */
+  graphModelsError: string | null;
   graphSimResult: GraphSimResult | null;
   /** Stable graph workspace identity, retained in named sessions and server projects. */
   graphWorkspaceId: string;
@@ -234,7 +236,11 @@ export interface StudioState {
   projectRevision: StudioProjectRevisionPointer | null;
   /** Workspaces waiting in the recoverable trash, newest first. */
   deletedProjects: DeletedProjectSummary[];
+  /** Failure of the list of deleted projects, shown apart from other errors with a retry of its own. */
+  deletedProjectsError: string | null;
   serverProjects: ProjectSummary[];
+  /** Failure of the project list, shown apart from other errors with a retry of its own. */
+  serverProjectsError: string | null;
   pipelineResult: PipelineResult | null;
   /** Invalidate pending evidence even when an edit is undone before delivery. */
   pipelineInputRevision: number;
@@ -270,8 +276,12 @@ export interface StudioState {
   trainingWeightAttach: TrainingWeightAttachResult | null;
   trainingWeightLiveAttach: TrainingWeightLiveAttachResult | null;
   trainingSurrogates: SurrogateInfo[];
+  /** Failure of the surrogate function list, shown apart from other errors with a retry of its own. */
+  trainingSurrogatesError: string | null;
   /** Hardware profiles a conversion run can be calibrated for; empty until loaded. */
   trainingTargetProfiles: TrainingTargetProfile[];
+  /** Failure of the target profile list, shown apart from other errors with a retry of its own. */
+  trainingTargetProfilesError: string | null;
   trainingConfig: StudioProjectTrainingConfig;
   /** Local input identity of the generated script, separate from the server digest. */
   codeExperimentKey: string | null;

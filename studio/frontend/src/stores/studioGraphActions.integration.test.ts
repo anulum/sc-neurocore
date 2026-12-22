@@ -413,7 +413,7 @@ describe("the models a population may use", () => {
     const before = get().graphModels;
     const reason = await loseTheService("models");
     await get().loadGraphModels();
-    expect(get().error).toBe(`The population models could not be loaded (${reason}). Open the network canvas again to retry.`);
+    expect(get()).toMatchObject({ graphModelsError: reason, error: null });
     expect(get().graphModels).toBe(before);
   }, 60_000);
 });

@@ -403,6 +403,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/ListLoadNotices.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/ModelBrowser.tsx": {
       "statements": 100,
       "branches": 100
@@ -936,6 +940,10 @@
       "todo": "Exercise a final patch that is not a start through the workbench, against the live service."
     },
     "src/stores/studioInitialState.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/stores/studioListLoad.ts": {
       "statements": 100,
       "branches": 100
     },

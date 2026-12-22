@@ -125,7 +125,7 @@ the new one and which the graph would refuse, and asks for the new model's
 contract. The editor keeps to the population selected last: an answer for an
 earlier one changes nothing. A model this canvas cannot execute answers `404`
 and is not offered in the model list at all. If that list cannot be loaded, the
-canvas says so and gives the reason; opening the canvas again asks for it anew.
+page says so and gives the reason; choose **Retry** in the notice to load it.
 
 A Python host can restrict its population picker to the models it supports.
 Pass the host's model names to `available_models` before creating a population.

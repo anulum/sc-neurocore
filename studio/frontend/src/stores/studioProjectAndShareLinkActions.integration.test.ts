@@ -120,12 +120,11 @@ describe("server projects", () => {
     // The page's own request to each route gives the refusal the store must report for it.
     const refusal = (path: string, method = "GET") => refusalOf(() => fetch(path, { method }));
     await get().listDeletedServerProjects();
-    expect(get().error).toBe(await refusal("/api/project/deleted"));
+    expect(get()).toMatchObject({ deletedProjectsError: await refusal("/api/project/deleted"), error: null });
     await get().saveProjectToServer("epsilon");
     expect(get().error).toBe(await refusal("/api/project/save", "POST"));
     await get().listServerProjects();
-    const reason = await refusal("/api/project/list");
-    expect(get().error).toBe(`The project list could not be loaded (${reason}). The list shown may be out of date.`);
+    expect(get().serverProjectsError).toBe(await refusal("/api/project/list"));
     expect(get().serverProjects).toBe(listed);
   }, 120_000);
 });

@@ -83,9 +83,9 @@ Heaviside spike function:
 
 The form asks the service for these functions and for the target profiles of a
 conversion run when the Training view opens. If one of the lists cannot be
-loaded, the page says so and gives the reason. A list loaded before stays;
-without one the form offers the six functions above and no target. Open the
-view again to retry.
+loaded, the page names it and gives the reason. A list loaded before stays;
+without one the form offers the six functions above and no target. Choose
+**Retry** in the notice to load the list again; the notice goes once it loads.
 
 ### Neuron Cell Types
 

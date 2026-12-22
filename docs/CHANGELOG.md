@@ -1043,6 +1043,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - Studio says why the service refuses to write a network notebook or to restore an audit archive. These refusals list
   their reasons, and the page showed only the status, "422".
 
+- Studio keeps the failure of a list apart from its other errors: population models, surrogate functions, target profiles,
+  projects and deleted projects each have a notice with **Retry**. Before, the notice stayed after the list had loaded,
+  and when two lists failed the page named only the later one.
+
 - `tools/capability_manifest.py --check` can run as a pre-commit hook in a linked Git worktree. Git gives such a hook its
   folder and not the tree, so the check took every package for absent and refused each commit.
 
