@@ -21,6 +21,7 @@ All functions expect pre-shifted input ``x = v - threshold``.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Callable, Literal, cast
 
 import torch
@@ -33,6 +34,13 @@ SURROGATE_PATHS: tuple[SurrogatePath, ...] = ("custom_op", "legacy_autograd")
 def _spike_dtype(x: torch.Tensor) -> torch.dtype:
     """Spikes keep a floating input's precision; anything else gives float32."""
     return x.dtype if torch.is_floating_point(x) else torch.float32
+
+
+def _positive(name: str, value: float) -> float:
+    """Return a parameter for which the gradient is finite at every input."""
+    if not 0.0 < value < math.inf:
+        raise ValueError(f"{name} must be positive and finite, got {value}")
+    return value
 
 
 def _heaviside(x: torch.Tensor) -> torch.Tensor:
@@ -354,119 +362,462 @@ def _dispatch_path(
 
 
 def fast_sigmoid_custom_op(x: torch.Tensor, slope: float = 25.0) -> torch.Tensor:
-    """Heaviside forward, fast-sigmoid backward via ``torch.library.custom_op``."""
-    return cast(torch.Tensor, _fast_sigmoid_custom_op(x, slope))
+    """Return spikes with the gradient of a fast sigmoid through the registered operator.
+
+    The gradient is ``slope / (1 + slope * |x|) ** 2``, the derivative of ``slope * x / (1 +
+    slope * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; it is also the largest gradient, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _fast_sigmoid_custom_op(x, _positive("slope", slope)))
 
 
 def fast_sigmoid_legacy(x: torch.Tensor, slope: float = 25.0) -> torch.Tensor:
-    """Heaviside forward, fast-sigmoid backward via legacy autograd."""
-    return cast(torch.Tensor, _FastSigmoidLegacy.apply(x, slope))
+    """Return spikes with the gradient of a fast sigmoid through ``torch.autograd.Function``.
+
+    The gradient is ``slope / (1 + slope * |x|) ** 2``, the derivative of ``slope * x / (1 +
+    slope * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; it is also the largest gradient, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _FastSigmoidLegacy.apply(x, _positive("slope", slope)))
 
 
 def fast_sigmoid(
-    x: torch.Tensor,
-    slope: float = 25.0,
-    *,
-    path: SurrogatePath = "custom_op",
+    x: torch.Tensor, slope: float = 25.0, *, path: SurrogatePath = "custom_op"
 ) -> torch.Tensor:
-    """Heaviside forward, fast-sigmoid backward."""
+    """Return the spikes of ``x`` with the gradient of a fast sigmoid.
+
+    The gradient is ``slope / (1 + slope * |x|) ** 2``, the derivative of ``slope * x / (1 +
+    slope * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; it is also the largest gradient, at the threshold.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite or ``path`` is unknown.
+    """
     return _dispatch_path(path, fast_sigmoid_custom_op, fast_sigmoid_legacy, x, slope)
 
 
 def superspike_custom_op(x: torch.Tensor, beta: float = 10.0) -> torch.Tensor:
-    """Heaviside forward, SuperSpike backward via ``torch.library.custom_op``."""
-    return cast(torch.Tensor, _superspike_custom_op(x, beta))
+    """Return the spikes of ``x`` with the SuperSpike gradient through the registered operator.
+
+    The gradient is ``1 / (1 + beta * |x|) ** 2``, the derivative of ``x / (1 + beta * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    beta : float
+        Steepness. The largest gradient is 1, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``beta`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _superspike_custom_op(x, _positive("beta", beta)))
 
 
 def superspike_legacy(x: torch.Tensor, beta: float = 10.0) -> torch.Tensor:
-    """Heaviside forward, SuperSpike backward via legacy autograd."""
-    return cast(torch.Tensor, _SuperSpikeLegacy.apply(x, beta))
+    """Return the spikes of ``x`` with the SuperSpike gradient through ``torch.autograd.Function``.
+
+    The gradient is ``1 / (1 + beta * |x|) ** 2``, the derivative of ``x / (1 + beta * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    beta : float
+        Steepness. The largest gradient is 1, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``beta`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _SuperSpikeLegacy.apply(x, _positive("beta", beta)))
 
 
 def superspike(
-    x: torch.Tensor,
-    beta: float = 10.0,
-    *,
-    path: SurrogatePath = "custom_op",
+    x: torch.Tensor, beta: float = 10.0, *, path: SurrogatePath = "custom_op"
 ) -> torch.Tensor:
-    """Heaviside forward, SuperSpike backward."""
+    """Return the spikes of ``x`` with the SuperSpike gradient.
+
+    The gradient is ``1 / (1 + beta * |x|) ** 2``, the derivative of ``x / (1 + beta * |x|)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    beta : float
+        Steepness. The largest gradient is 1, at the threshold.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``beta`` is not positive and finite or ``path`` is unknown.
+    """
     return _dispatch_path(path, superspike_custom_op, superspike_legacy, x, beta)
 
 
 def atan_surrogate_custom_op(x: torch.Tensor, alpha: float = 2.0) -> torch.Tensor:
-    """Heaviside forward, arctan backward via ``torch.library.custom_op``."""
-    return cast(torch.Tensor, _atan_custom_op(x, alpha))
+    """Return spikes with the gradient of an arctangent through the registered operator.
+
+    The gradient is ``alpha / (2 * (1 + (pi * alpha * x / 2) ** 2))``, the derivative of
+    ``atan(pi * alpha * x / 2) / pi``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    alpha : float
+        Steepness; the largest gradient is ``alpha / 2``, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``alpha`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _atan_custom_op(x, _positive("alpha", alpha)))
 
 
 def atan_surrogate_legacy(x: torch.Tensor, alpha: float = 2.0) -> torch.Tensor:
-    """Heaviside forward, arctan backward via legacy autograd."""
-    return cast(torch.Tensor, _ATanLegacy.apply(x, alpha))
+    """Return spikes with the gradient of an arctangent through ``torch.autograd.Function``.
+
+    The gradient is ``alpha / (2 * (1 + (pi * alpha * x / 2) ** 2))``, the derivative of
+    ``atan(pi * alpha * x / 2) / pi``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    alpha : float
+        Steepness; the largest gradient is ``alpha / 2``, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``alpha`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _ATanLegacy.apply(x, _positive("alpha", alpha)))
 
 
 def atan_surrogate(
-    x: torch.Tensor,
-    alpha: float = 2.0,
-    *,
-    path: SurrogatePath = "custom_op",
+    x: torch.Tensor, alpha: float = 2.0, *, path: SurrogatePath = "custom_op"
 ) -> torch.Tensor:
-    """Heaviside forward, arctan backward."""
+    """Return the spikes of ``x`` with the gradient of an arctangent.
+
+    The gradient is ``alpha / (2 * (1 + (pi * alpha * x / 2) ** 2))``, the derivative of
+    ``atan(pi * alpha * x / 2) / pi``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    alpha : float
+        Steepness; the largest gradient is ``alpha / 2``, at the threshold.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``alpha`` is not positive and finite or ``path`` is unknown.
+    """
     return _dispatch_path(path, atan_surrogate_custom_op, atan_surrogate_legacy, x, alpha)
 
 
 def sigmoid_surrogate_custom_op(x: torch.Tensor, slope: float = 5.0) -> torch.Tensor:
-    """Heaviside forward, sigmoid backward via ``torch.library.custom_op``."""
-    return cast(torch.Tensor, _sigmoid_custom_op(x, slope))
+    """Return the spikes of ``x`` with the gradient of a sigmoid through the registered operator.
+
+    The gradient is ``slope * s * (1 - s)`` with ``s = sigmoid(slope * x)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; the largest gradient is ``slope / 4``, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _sigmoid_custom_op(x, _positive("slope", slope)))
 
 
 def sigmoid_surrogate_legacy(x: torch.Tensor, slope: float = 5.0) -> torch.Tensor:
-    """Heaviside forward, sigmoid backward via legacy autograd."""
-    return cast(torch.Tensor, _SigmoidLegacy.apply(x, slope))
+    """Return spikes with the gradient of a sigmoid through ``torch.autograd.Function``.
+
+    The gradient is ``slope * s * (1 - s)`` with ``s = sigmoid(slope * x)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; the largest gradient is ``slope / 4``, at the threshold.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _SigmoidLegacy.apply(x, _positive("slope", slope)))
 
 
 def sigmoid_surrogate(
-    x: torch.Tensor,
-    slope: float = 5.0,
-    *,
-    path: SurrogatePath = "custom_op",
+    x: torch.Tensor, slope: float = 5.0, *, path: SurrogatePath = "custom_op"
 ) -> torch.Tensor:
-    """Heaviside forward, sigmoid backward."""
+    """Return the spikes of ``x`` with the gradient of a sigmoid.
+
+    The gradient is ``slope * s * (1 - s)`` with ``s = sigmoid(slope * x)``.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    slope : float
+        Steepness; the largest gradient is ``slope / 4``, at the threshold.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``slope`` is not positive and finite or ``path`` is unknown.
+    """
     return _dispatch_path(path, sigmoid_surrogate_custom_op, sigmoid_surrogate_legacy, x, slope)
 
 
 def straight_through_custom_op(x: torch.Tensor) -> torch.Tensor:
-    """Heaviside forward, identity backward via ``torch.library.custom_op``."""
+    """Return spikes with the gradient of the identity through the registered operator.
+
+    The gradient is 1 at every input.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+    """
     return cast(torch.Tensor, _straight_through_custom_op(x))
 
 
 def straight_through_legacy(x: torch.Tensor) -> torch.Tensor:
-    """Heaviside forward, identity backward via legacy autograd."""
+    """Return spikes with the gradient of the identity through ``torch.autograd.Function``.
+
+    The gradient is 1 at every input.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+    """
     return cast(torch.Tensor, _StraightThroughLegacy.apply(x))
 
 
-def straight_through(
-    x: torch.Tensor,
-    *,
-    path: SurrogatePath = "custom_op",
-) -> torch.Tensor:
-    """Heaviside forward, identity backward (STE)."""
+def straight_through(x: torch.Tensor, *, path: SurrogatePath = "custom_op") -> torch.Tensor:
+    """Return the spikes of ``x`` with the gradient of the identity.
+
+    The gradient is 1 at every input.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``path`` is unknown.
+    """
     return _dispatch_path(path, straight_through_custom_op, straight_through_legacy, x)
 
 
 def triangular_custom_op(x: torch.Tensor, width: float = 1.0) -> torch.Tensor:
-    """Heaviside forward, triangular backward via ``torch.library.custom_op``."""
-    return cast(torch.Tensor, _triangular_custom_op(x, width))
+    """Return the spikes of ``x`` with a triangular gradient through the registered operator.
+
+    The gradient is ``max(0, 1 - |x| / width) / width``, a triangle of area one.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    width : float
+        Half the base of the triangle; beyond it the gradient is zero.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``width`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _triangular_custom_op(x, _positive("width", width)))
 
 
 def triangular_legacy(x: torch.Tensor, width: float = 1.0) -> torch.Tensor:
-    """Heaviside forward, triangular backward via legacy autograd."""
-    return cast(torch.Tensor, _TriangularLegacy.apply(x, width))
+    """Return the spikes of ``x`` with a triangular gradient through ``torch.autograd.Function``.
+
+    The gradient is ``max(0, 1 - |x| / width) / width``, a triangle of area one.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    width : float
+        Half the base of the triangle; beyond it the gradient is zero.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``width`` is not positive and finite.
+    """
+    return cast(torch.Tensor, _TriangularLegacy.apply(x, _positive("width", width)))
 
 
 def triangular(
-    x: torch.Tensor,
-    width: float = 1.0,
-    *,
-    path: SurrogatePath = "custom_op",
+    x: torch.Tensor, width: float = 1.0, *, path: SurrogatePath = "custom_op"
 ) -> torch.Tensor:
-    """Heaviside forward, triangular window backward."""
+    """Return the spikes of ``x`` with a triangular gradient.
+
+    The gradient is ``max(0, 1 - |x| / width) / width``, a triangle of area one.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Membrane voltage less the threshold; positive values spike.
+    width : float
+        Half the base of the triangle; beyond it the gradient is zero.
+    path : {"custom_op", "legacy_autograd"}
+        Operator registered for the compiler, or a function of the autograd engine.
+
+    Returns
+    -------
+    torch.Tensor
+        Zero or one, in the precision of a floating ``x`` and in ``float32`` for another.
+
+    Raises
+    ------
+    ValueError
+        If ``width`` is not positive and finite or ``path`` is unknown.
+    """
     return _dispatch_path(path, triangular_custom_op, triangular_legacy, x, width)

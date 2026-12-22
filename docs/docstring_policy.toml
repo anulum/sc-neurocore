@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5808
+expected_file_count = 5803
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -5797,30 +5797,6 @@ rationale = "Test module with maintained docstrings and strict typing (RIGOR QA 
 
 [[file]]
 path = "tests/test_studio_readiness_seal.py"
-rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_torch_training_surrogates.py"
-rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_training/surrogate_support.py"
-rationale = "Shared test support with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_training/test_surrogate_additional_surrogate_contracts.py"
-rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_training/test_surrogate_custom_op.py"
-rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_training/test_surrogate_free_tests.py"
-rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
-
-[[file]]
-path = "tests/test_training/test_surrogate_surrogate_gradients.py"
 rationale = "Test module with maintained docstrings and strict typing (RIGOR QA debt)."
 
 [[file]]
@@ -23263,3 +23239,7 @@ rationale = "Load the shipped checkpoint and refuse files with other content."
 [[file]]
 path = "tests/test_studio_training_runs_beside_restore.py"
 rationale = "Tell training runs from the job that restores their weights."
+
+[[file]]
+path = "tests/test_training/test_surrogate.py"
+rationale = "Compare each surrogate gradient with the derivative of its smooth function."

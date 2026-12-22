@@ -95,6 +95,10 @@ operator path. It does not create a performance claim; benchmark-dispatched
 training runs must use their own recorded backend, hardware, and isolation
 evidence.
 
+The tests capture a cell with each of the six operators through the `eager` and the
+`aot_eager` backend as one graph, compare spikes and gradients with the cell that is
+not compiled, and run the checks of `torch.library.opcheck` on every operator.
+
 ## Why keep both?
 
 - the legacy path is the known historical baseline

@@ -182,6 +182,29 @@ spike = atan_surrogate(x)  # tensor([0., 0., 1.])
 spike.sum().backward()      # x.grad is smooth, nonzero everywhere
 ```
 
+**Added on 2026-12-22.** The drawing above is a sketch. These are the values at the
+default parameters:
+
+| Function | Largest gradient | Half of it at \|x\| = |
+|---|---|---|
+| `fast_sigmoid` | 25 | 0.017 |
+| `superspike` | 1 | 0.041 |
+| `atan_surrogate` | 1 | 0.318 |
+| `sigmoid_surrogate` | 1.25 | 0.353 |
+| `triangular` | 1 | 0.5 |
+| `straight_through` | 1 | never |
+
+- `fast_sigmoid` is therefore the narrowest at its default, not `superspike`. It is
+  the asymptotic variant of SuperSpike in Zenke & Vogels 2021: its largest gradient
+  is the slope itself. The paper advises surrogates whose largest gradient does not
+  grow with the steepness, as that of `superspike`, since the scale of the gradient
+  adds up over layers and time steps.
+- `triangular` keeps the area of the triangle at one, so its largest gradient is
+  `1 / width`. At `width=1.0` this is the function of the citation.
+- A slope, beta, alpha or width that is not positive and finite raises `ValueError`.
+- The advice on speed and stability above is general experience from the literature.
+  It does not rest on a recorded run of this repository.
+
 ---
 
 ## Neuron Cells
