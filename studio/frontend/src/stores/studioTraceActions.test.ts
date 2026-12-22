@@ -24,7 +24,6 @@ const settings = dom.happyDOM.settings.fetch;
 const navigation = dom.happyDOM.settings.navigation;
 const original = {
   headers: settings.requestHeaders,
-  interceptor: settings.interceptor,
   navigation: { main: navigation.disableMainFrameNavigation, fallback: navigation.disableFallbackToSetURL },
 };
 const initial = useStudioStore.getState();
@@ -42,23 +41,11 @@ const watch = (event: Event) => {
   const payload = resolveObjectURL(anchor.href);
   saved.push({ name: anchor.download, type: payload?.type ?? "", text: payload === undefined ? Promise.resolve("") : payload.text() });
 };
-/** Holds the live answer to the next characterisation until the test lets it through; it is never changed. */
-let characterisationGate: { arrived: () => void; gate: Promise<void> } | null = null;
-const releases: (() => void)[] = [];
 
 beforeAll(async () => {
   server = await startCandidateTestServer();
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
-  settings.interceptor = {
-    afterAsyncResponse: async ({ request }) => {
-      const held = characterisationGate;
-      if (held === null || new URL(request.url).pathname !== "/api/characterize") return;
-      characterisationGate = null;
-      held.arrived();
-      await held.gate;
-    },
-  };
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
   navigation.disableMainFrameNavigation = true;
   navigation.disableFallbackToSetURL = true;
@@ -70,8 +57,6 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  for (const release of releases.splice(0)) release();
-  characterisationGate = null;
   await settle();
   await dom.happyDOM.waitUntilComplete();
   useStudioStore.setState(initial, true);
@@ -80,7 +65,6 @@ afterEach(async () => {
 afterAll(async () => {
   document.removeEventListener("click", watch, true);
   settings.requestHeaders = original.headers;
-  settings.interceptor = original.interceptor;
   navigation.disableMainFrameNavigation = original.navigation.main;
   navigation.disableFallbackToSetURL = original.navigation.fallback;
   await server?.stop();
@@ -225,20 +209,23 @@ it("exports the completed characterisation and does not substitute the trace for
   get().runCharacterize();
   await settle();
   expect(get().charResult).not.toBeNull();
-  // A second characterisation is held while it runs: the export waits for a finished one.
-  let arrived!: () => void;
-  const reached = new Promise<void>((resolve) => { arrived = resolve; });
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
-  releases.push(release);
-  characterisationGate = { arrived, gate };
+  // While a second one runs, an export finds none that is complete: neither at its start nor at the first progress the
+  // service reports. The page is asked within that very change, so the result cannot have arrived.
+  const refusals: (string | null)[] = [];
+  const ask = () => { get().exportSVG(); refusals.push(get().error); };
+  const stop = useStudioStore.subscribe((state) => {
+    if (!state.isSimulating || state.progressPct === 0) return;
+    stop();
+    ask();
+  });
   get().runCharacterize();
-  await reached;
   expect(get().isSimulating).toBe(true);
-  get().exportSVG();
-  expect(saved).toStrictEqual([]);
-  release();
+  ask();
   await settle();
+  stop();
+  expect(refusals).toEqual([expect.stringContaining("No completed characterisation"), expect.stringContaining("No completed characterisation")]);
+  expect(saved).toStrictEqual([]);
+  expect(get().charResult).not.toBeNull();
   get().setActiveTab("characterize");
   get().exportSVG();
   expect(saved).toHaveLength(1);
