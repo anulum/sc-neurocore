@@ -334,6 +334,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union measures the Studio's pipeline task. New tests run it to four real ends, hold that each one is a
+  mapping written as the result file, and hold the synthesis tool to a requested memory limit.
+
 - The coverage union measures the Studio's training job and its iCE40 route replay. New tests stop a run at each of
   its six boundaries, refuse to continue a run onto another split of the same recordings, and compare the inputs kept
   beside a routed design with the tool run's own. A spiking run also refuses a split that served no samples.

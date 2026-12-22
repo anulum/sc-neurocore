@@ -151,7 +151,9 @@ def _optional_int_field(value: object, key: str) -> int | None:
 
 
 def _result_mapping(raw_result: object) -> dict[str, object]:
-    if not isinstance(raw_result, dict):
+    # Named invariant (owner ruling 2026-12-18): every return statement of run_pipeline builds
+    # a mapping, so no request brings another value here.
+    if not isinstance(raw_result, dict):  # pragma: no cover - named invariant
         raise ValueError("Studio pipeline result must be a JSON object.")
     return cast(dict[str, object], raw_result)
 

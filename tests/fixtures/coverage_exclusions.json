@@ -106,6 +106,11 @@
    "code_sha256": "f6c9e19a6095a032f981d945fd40e291bbfbe862d772a7d8db4ac0e15147e902"
   },
   {
+   "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
+   "function": "_result_mapping",
+   "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e"
+  },
+  {
    "path": "src/sc_neurocore/studio/platform/recording_uploads.py",
    "function": "append",
    "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b"
@@ -157,14 +162,6 @@
   }
  ],
  "licences_pending": [
-  {
-   "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
-   "function": "_result_mapping",
-   "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
-  },
   {
    "path": "src/sc_neurocore/studio/platform/preflight.py",
    "function": "_resource_limits_check",
@@ -866,6 +863,11 @@
    "code_sha256": "d563171157cad4afeaf0a559c05f25d760cf72335732ce7d052761a03b9fac3a"
   },
   {
+   "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
+   "function": "_result_mapping",
+   "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e"
+  },
+  {
    "path": "src/sc_neurocore/studio/platform/policy_audit_integrity.py",
    "function": "_export_paths",
    "code_sha256": "0c823067a4f59cbf27a34ba679d2d709be8eed559a64f05d6b5ae8f0342684a9"
@@ -1109,7 +1111,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/webview.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/window.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/training_weights.py",
-  "*/src/sc_neurocore/studio/platform/pi*.py",
   "*/src/sc_neurocore/studio/platform/pre*.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_generation_supervisor.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/storage_recording_artifact_client.py",

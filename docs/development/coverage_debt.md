@@ -53,6 +53,7 @@ is recorded but whose invariant still needs a test; those rows are open debt.
 | `src/sc_neurocore/studio/platform/evidence_bundle_payloads.py` | `_weight_restore_attach_payload` | The attach evidence validator, called first, refuses every classification but training. | `tests/test_studio_evidence_bundle_weight_restore.py::test_write_studio_evidence_bundle_rejects_invalid_weight_restore_attach` |
 | `src/sc_neurocore/studio/platform/evidence_bundle_payloads.py` | `_weight_restore_attach_payload` | The attach evidence validator, called first, refuses every status but completed. | `tests/test_studio_evidence_bundle_weight_restore.py::test_write_studio_evidence_bundle_rejects_invalid_weight_restore_attach` |
 | `src/sc_neurocore/studio/api/compiler.py` | `cosim_integrators_of` | The compile route calls the function only after the same lookup found the same model name in the static catalogue. | `tests/test_studio_model_cosim_refusals.py::test_a_name_outside_the_catalogue_never_reaches_the_cosim_lookup` |
+| `src/sc_neurocore/studio/platform/pipeline_process.py` | `_result_mapping` | Every return statement of `run_pipeline` builds a mapping; the test runs four of its ends. The check keeps any other value out of the written evidence. | `tests/test_studio_pipeline_process.py::test_a_run_ends_in_a_mapping_written_as_the_result` |
 | `src/sc_neurocore/studio/platform/recording_uploads.py` | `append` | The blocking local staging file stores at least one byte of a non-empty write or raises. | `tests/test_studio_recording_uploads_custody.py::test_the_staging_file_is_a_blocking_regular_file_that_stores_each_write` |
 | `src/sc_neurocore/studio/_training_job.py` | `_accumulate_spike_counts` | Every pass through the network runs every layer, and the counts are read after a pass, so each layer has a raster. | `tests/test_studio_training_job.py::test_every_epoch_reports_a_rate_for_every_spiking_layer` |
 | `src/sc_neurocore/studio/_training_events.py` | `_event_from_platform_record` | The only caller passes a terminal status, and every terminal status maps to a terminal event before the fallback. | `tests/test_studio_training_events.py::test_every_terminal_record_streams_its_terminal_event` |
@@ -69,13 +70,10 @@ their recorded place there and are not listed here.
 
 ## Unreached code kept in omitted files
 
-These files are still outside the coverage threshold. The code below is kept,
-although no real input reaches it, and needs a licensed pragma before its file
-is measured.
-
-| File | Function | Kept code | Why no input reaches it |
-|---|---|---|---|
-| `src/sc_neurocore/studio/platform/pipeline_process.py` | `_result_mapping` | The refusal of a result that is not a mapping | `run_pipeline` returns a mapping on every path. The check keeps a malformed result out of the written evidence. |
+A file that is still outside the coverage threshold may hold code that no real
+input reaches. Such code is kept and listed here, and needs a licensed pragma
+before its file is measured. None is listed at present; the omitted files have not
+all been examined.
 
 ## Code removed as provably useless
 
