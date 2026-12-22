@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from sc_neurocore.federated.federated_sc import (
+    AuditEntry,
     AuditLog,
 )
 
@@ -47,3 +48,9 @@ class TestAuditLog:
         log.log_round(2, 5, 1.5, 0.01)
         log.log_round(3, 5, 1.0, 0.01)
         assert log.max_epsilon == 1.5
+
+    def test_a_given_time_is_kept(self) -> None:
+        """An entry restored from a record keeps its time; only an entry without one is stamped."""
+        restored = AuditEntry(1, 5, 0.5, 0.01, timestamp=1_700_000_000.0)
+        assert restored.timestamp == 1_700_000_000.0
+        assert AuditEntry(1, 5, 0.5, 0.01).timestamp > restored.timestamp
