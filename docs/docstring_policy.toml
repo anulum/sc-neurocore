@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5794
+expected_file_count = 5795
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -63,6 +63,10 @@ rationale = "Run every Python example of the privacy pages, in the order a reade
 [[file]]
 path = "tests/test_experiments_horizons_demo.py"
 rationale = "Run the demonstration of the experimental modules as a user does."
+
+[[file]]
+path = "tests/test_federated/test_federated_sc_round_sequences.py"
+rationale = "Whatever rounds follow each other, the budget holds and every round that ran is accounted for."
 
 [[file]]
 path = "tests/test_quantum_cognition_cli_memory_discipline.py"

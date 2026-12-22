@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5844
+    "test_files": 5845
   },
   "documentation": {
     "public_pages": [
@@ -5326,6 +5326,7 @@
       "tests/test_federated/test_federated_sc_poisson_subsampling.py",
       "tests/test_federated/test_federated_sc_privacy_accountant.py",
       "tests/test_federated/test_federated_sc_privacy_amplification.py",
+      "tests/test_federated/test_federated_sc_round_sequences.py",
       "tests/test_federated/test_federated_sc_sc_gradient_encoder.py",
       "tests/test_federated/test_federated_sc_secret_sharing.py",
       "tests/test_federated/test_federated_sc_sparsify_top_k.py",
