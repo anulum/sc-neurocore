@@ -101,7 +101,7 @@ def _dependency(
 
 def test_the_committed_table_is_valid_for_its_review_period() -> None:
     """The repository's records validate until their own review date."""
-    records = load_python_exceptions(REPO / EXCEPTION_FILE, today=_TODAY)
+    records = load_python_exceptions(REPO / EXCEPTION_FILE, today=date(2026, 12, 22))
     assert {record.advisory for record in records} == {
         "PYSEC-2026-4403",
         "PYSEC-2026-4404",
@@ -225,6 +225,7 @@ def _checkout(root: Path, table: str | None) -> Path:
 
 def test_the_committed_records_accept_the_open_findings_and_nothing_else(tmp_path: Path) -> None:
     """One finding more, one less, no table or an unreadable one leaves the audit blocked."""
+    day = date(2026, 12, 22)
     table = (REPO / EXCEPTION_FILE).read_text(encoding="utf-8")
     committed = _checkout(tmp_path / "committed", table)
     found = [
@@ -232,17 +233,17 @@ def test_the_committed_records_accept_the_open_findings_and_nothing_else(tmp_pat
         for number in (4403, 4404, 4405, 4406)
     ]
     orjson = {**_dependency(), "vulns": found}
-    accepted, errors = review_findings(committed, [orjson], today=_TODAY)
+    accepted, errors = review_findings(committed, [orjson], today=day)
     assert errors == [] and len(accepted) == 4
     assert unaccepted_findings([orjson], accepted) == []
 
     new = {"id": "PYSEC-2026-9999", "fix_versions": [], "aliases": []}
     widened = {**orjson, "vulns": [*found, new]}
-    accepted, errors = review_findings(committed, [widened], today=_TODAY)
+    accepted, errors = review_findings(committed, [widened], today=day)
     assert errors == []
     assert unaccepted_findings([widened], accepted) == ["orjson 3.13.0 PYSEC-2026-9999"]
 
-    accepted, errors = review_findings(committed, [{**orjson, "vulns": found[:3]}], today=_TODAY)
+    accepted, errors = review_findings(committed, [{**orjson, "vulns": found[:3]}], today=day)
     assert len(accepted) == 3 and len(errors) == 1
 
     unreviewed = _checkout(tmp_path / "unreviewed", None)

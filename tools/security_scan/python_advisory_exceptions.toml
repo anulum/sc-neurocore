@@ -15,7 +15,8 @@
 # pins orjson; any of these blocks the audit again. Review of 2026-12-18: 3.13.0 is still the
 # latest release, OSV lists no fixed version (PYSEC-2026-4406 has a fix commit only), the
 # optics lock is still the only one that pins orjson, and sc_neurocore still does not import
-# it; the owner extended each record by seven days.
+# it; the owner extended each record by seven days. Review of 2026-12-22: nothing has changed;
+# the owner extended each record to 2027-01-05.
 
 [[exception]]
 lock = "requirements/ci-optics.txt"
@@ -23,7 +24,7 @@ package = "orjson"
 version = "3.13.0"
 advisory = "PYSEC-2026-4403"
 reason = "ci_only_fix_unreleased"
-review_by = "2026-12-25"
+review_by = "2027-01-05"
 rationale = "Hash collisions in orjson.loads; no fixed release; CI-only optics lane input."
 
 [[exception]]
@@ -32,7 +33,7 @@ package = "orjson"
 version = "3.13.0"
 advisory = "PYSEC-2026-4404"
 reason = "ci_only_fix_unreleased"
-review_by = "2026-12-25"
+review_by = "2027-01-05"
 rationale = "Heap overflow in orjson.dumps of strings before numbers; no fixed release; CI-only."
 
 [[exception]]
@@ -41,7 +42,7 @@ package = "orjson"
 version = "3.13.0"
 advisory = "PYSEC-2026-4405"
 reason = "ci_only_fix_unreleased"
-review_by = "2026-12-25"
+review_by = "2027-01-05"
 rationale = "Use-after-free in orjson.loads of a released memoryview; no fixed release; CI-only."
 
 [[exception]]
@@ -50,5 +51,5 @@ package = "orjson"
 version = "3.13.0"
 advisory = "PYSEC-2026-4406"
 reason = "ci_only_fix_unreleased"
-review_by = "2026-12-25"
+review_by = "2027-01-05"
 rationale = "Heap overflow in orjson.dumps closing nested arrays; no fixed release; CI-only."
