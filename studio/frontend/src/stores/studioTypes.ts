@@ -393,7 +393,8 @@ export interface StudioState {
   rotateIdentityBrowserUserPassword: (username: string, password: string) => Promise<void>;
   loadOperatorStatus: () => Promise<void>;
   selectTemplate: (name: string) => void;
-  selectModel: (name: string) => Promise<void>;
+  /** Choose a model; `keepCurrent` leaves the current as it is where the model has a default of its own. */
+  selectModel: (name: string, keepCurrent?: boolean) => Promise<void>;
   loadPreset: (id: string) => Promise<void>;
   runSimulation: () => Promise<void>;
   runFICurve: () => Promise<void>;

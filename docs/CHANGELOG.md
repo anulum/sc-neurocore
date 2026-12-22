@@ -955,6 +955,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 - The Studio says when the equation templates, a chosen model or a chosen experiment cannot be loaded, and why. Before,
   the page showed nothing. The template list has its own retry, like the model and experiment libraries.
 
+- A Studio share link keeps the current it carries. A model with a default current of its own (`BrunelWangNeuron`,
+  `CazellesMapNeuron`, `MATNeuron`, `NonResettingLIFNeuron`) put that default over it, and a shared current of zero
+  arrived as 10. A current set while a model is still loading also stays.
+
 - In the Studio, the later of two choices wins. An experiment still loading could give a newly chosen model its own
   duration and protocol, or replace an experiment chosen after it, and a model still loading could replace an equation
   experiment.

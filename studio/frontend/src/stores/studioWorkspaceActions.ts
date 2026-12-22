@@ -89,6 +89,8 @@ export function createStudioWorkspaceActions(
    * The model the catalogue opens with is not the reader's choice, so it does not count.
    */
   let experimentChoice = 0;
+  /** Counts the currents the reader set, so that a model still loading does not put its default over a newer one. */
+  let currentEdits = 0;
   /** The selection whose details are on their way, by its version, or null. */
   let detailsPending: number | null = null;
   let modelsLoadVersion = 0;
@@ -145,9 +147,11 @@ export function createStudioWorkspaceActions(
    * It rejects when the details cannot be loaded, so each caller reports the failure where its reader looks.
    *
    * @param name - The model.
+   * @param keepCurrent - Whether the current stands over the model's own default, as a shared run's does.
    */
-  const openModel = async (name: string): Promise<void> => {
+  const openModel = async (name: string, keepCurrent = false): Promise<void> => {
     const version = ++modelSelectionVersion;
+    const edits = currentEdits;
     set({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
     // No `detail === null` guard: the route's contract does not allow one, and
     // the guard that used to be here defended a single field of a response that
@@ -156,7 +160,7 @@ export function createStudioWorkspaceActions(
     const detail = await fetchSelectedDetail(name, version);
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;
-    set({ ...modelDetailLoadedState(detail), modelCompilerNotice: null });
+    set({ ...modelDetailLoadedState(detail, keepCurrent || edits !== currentEdits), modelCompilerNotice: null });
     // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
     await get().runSimulation();
   };
@@ -223,6 +227,7 @@ export function createStudioWorkspaceActions(
   },
   setDuration: (d) => { set(durationState(d)); get().autoSimulate(); },
   setCurrent: (c) => {
+    currentEdits += 1;
     set({ ...currentState(c), ...compilerCosimInvalidatedState(get().sourceMode === "model") });
     get().autoSimulate();
   },
@@ -300,9 +305,9 @@ export function createStudioWorkspaceActions(
     void get().runSimulation();
   },
 
-  selectModel: async (name) => {
+  selectModel: async (name, keepCurrent) => {
     experimentChoice += 1;
-    const opening = openModel(name);
+    const opening = openModel(name, keepCurrent);
     const version = modelSelectionVersion;
     try {
       await opening;

@@ -342,6 +342,19 @@ describe("two choices, the later one answered first", () => {
     expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
   }, 90_000);
 
+  it("keeps a current set while the model was still loading over the model's own default", async () => {
+    await get().selectModel("MATNeuron");
+    expect(get().current).toBe(0.7);
+    const release = holdAnswer("/api/models/MATNeuron");
+    const chosen = get().selectModel("MATNeuron");
+    await asked("/api/models/MATNeuron");
+    get().setCurrent(1.5);
+    release();
+    await chosen;
+    expect(get().modelDetail?.name).toBe("MATNeuron");
+    expect(get().current).toBe(1.5);
+  }, 90_000);
+
   it("says nothing about an experiment the reader has already replaced", async () => {
     const shown: unknown[] = [];
     const stop = useStudioStore.subscribe((state) => { shown.push(state.error); });

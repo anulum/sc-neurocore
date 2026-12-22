@@ -180,4 +180,15 @@ describe("share links", () => {
     await expect.poll(() => get().modelDetail?.name ?? null, { timeout: 30_000, interval: 50 }).toBe("AdExNeuron");
     expect(get()).toMatchObject({ current: 2, duration: 50, protocol: "constant" });
   }, 60_000);
+
+  // MATNeuron has a default current of its own, 0.7. A link's current stands over it, zero as well.
+  it.each([2, 0])("keeps a shared current of %d over the model's own default, and runs with it", async (current) => {
+    follow(buildStudioShareUrl({
+      ...get(), sourceMode: "model", selectedModelName: "MATNeuron", current, duration: 50, protocol: "constant",
+    }, window.location));
+    await get().applyShareLink();
+    expect(get().modelDetail).toMatchObject({ name: "MATNeuron", default_current: 0.7 });
+    expect(get()).toMatchObject({ current, duration: 50, protocol: "constant", error: null });
+    expect(get().result?.current_trace[0]).toBe(current);
+  }, 60_000);
 });

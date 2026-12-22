@@ -100,17 +100,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Read a number that must not be zero.
+ * Read a finite number.
  *
  * @param value - The decoded value.
  * @param fallback - What to use instead.
- * @returns The number. Zero falls back, because a zero current or duration
- *   makes a run that cannot start.
+ * @returns The number, zero included.
  */
 function finiteNumberOrDefault(value: unknown, fallback: number): number {
-  return typeof value === "number" && Number.isFinite(value) && value !== 0
-    ? value
-    : fallback;
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
 /**
@@ -225,7 +222,8 @@ export function decodeStudioStartupHash(
     return {
       selectedModelName: decodedState.mn,
       current: finiteNumberOrDefault(decodedState.c, 10),
-      duration: finiteNumberOrDefault(decodedState.d, 100),
+      // A zero current is a run of its own; a zero duration is no run at all.
+      duration: finiteNumberOrDefault(decodedState.d, 100) || 100,
       protocol: typeof decodedState.pr === "string" && decodedState.pr.length > 0
         ? decodedState.pr
         : "constant",

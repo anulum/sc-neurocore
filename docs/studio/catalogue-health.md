@@ -113,7 +113,8 @@ and a screen reader hears as pressed or not.
 `#model=<ClassName>` at the end of the Studio's address opens that model, for
 example `…/studios/sc-neurocore/#model=AdExNeuron`. The link names only the
 catalogue identity, in plain text; unlike a share link it carries no run
-settings and does not change them. **Copy link** in the model panel builds it.
+settings. The model opens with its own defaults, as it does from the catalogue,
+and the duration and the protocol stay. **Copy link** in the model panel builds it.
 A link naming a model this catalogue does not hold (renamed or removed since
 the link was made) opens nothing and says which name failed.
 

@@ -64,7 +64,8 @@ are unchanged.
 
 **Share link** copies a link carrying the selected model, the current, the duration
 and the protocol. Opening it applies them: the Studio waits for the catalogue,
-then selects the model the link names. The workbench displays the clipboard
+then selects the model the link names. The shared current stands also where the
+model has a default current of its own. The workbench displays the clipboard
 outcome alongside any simulation messages.
 
 A link can outlive the name it carries — the corpus renames identities and holds

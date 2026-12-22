@@ -112,7 +112,8 @@ export function createStudioSessionAndShareActions(
       duration: decision.duration,
       protocol: decision.protocol,
     });
-    await get().selectModel(decision.modelName);
+    // The shared current is part of the run, so it stands over the model's own default.
+    await get().selectModel(decision.modelName, true);
   },
 
   shareURL: () => {

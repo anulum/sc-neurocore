@@ -103,8 +103,15 @@ describe("Studio share URL state codec", () => {
       .toBeNull();
   });
 
-  it("falls back to runtime defaults for zero or invalid numeric hash fields", () => {
-    const payload = { m: "model", mn: "lif", c: 0, d: Number.NaN, pr: "" };
+  it("keeps a zero current, which is a run of its own, and replaces a zero duration, which is none", () => {
+    const payload = { m: "model", mn: "CazellesMapNeuron", c: 0, d: 0, pr: "constant" };
+    expect(decodeStudioStartupHash(`#${btoa(JSON.stringify(payload))}`)).toEqual({
+      selectedModelName: "CazellesMapNeuron", current: 0, duration: 100, protocol: "constant",
+    });
+  });
+
+  it("falls back to runtime defaults for invalid numeric hash fields", () => {
+    const payload = { m: "model", mn: "lif", c: "2", d: Number.NaN, pr: "" };
 
     expect(decodeStudioStartupHash("#payload", () => JSON.stringify(payload))).toEqual({
       selectedModelName: "lif",
