@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Commercial license available
 // © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
@@ -6,6 +5,8 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — a refused link stays said when a run starts
+
+// @vitest-environment happy-dom
 
 import { afterEach, describe, expect, it } from "vitest";
 
