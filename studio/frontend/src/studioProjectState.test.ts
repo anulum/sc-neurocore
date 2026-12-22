@@ -321,6 +321,7 @@ describe("Studio project state helpers", () => {
       error: "storage offline",
     });
     expect(studioProjectFailureState("bad", "fallback")).toEqual({ error: "fallback" });
+    expect(studioProjectFailureState(new Error(""), "fallback")).toEqual({ error: "fallback" });
   });
 });
 
