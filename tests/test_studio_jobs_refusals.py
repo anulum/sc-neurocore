@@ -65,11 +65,17 @@ def test_catalogue_job_http_preserves_real_queue_refusal(tmp_path: Path) -> None
                 app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
             ) as client:
                 response = client.post("/api/models/scan/jobs")
-            assert response.status_code == 422
-            assert response.json()["detail"] == (
-                f"Studio job queue is full: {before['running']} running, "
-                f"{before['queued']} queued, limit {before['max_queued']}."
-            )
+            assert response.status_code == 503
+            assert response.json()["detail"] == {
+                "error": "job_queue_full",
+                "limit": before["max_queued"],
+                "queued": before["queued"],
+                "reason": (
+                    f"Studio job queue is full: {before['running']} running, "
+                    f"{before['queued']} queued, limit {before['max_queued']}."
+                ),
+                "running": before["running"],
+            }
             assert str(tmp_path) not in response.text
             assert len(manager.list_records()) == len(admitted)
             assert manager.status().admission["refused"] == before["refused"] + 1
@@ -89,7 +95,7 @@ def test_filesystem_failure_is_private_across_http_and_restart(tmp_path: Path, k
     manager = cast(StudioJobManager, app.state.studio_job_manager)
 
     def task(context: StudioJobContext) -> dict[str, object]:
-        """Invoke the real production artifact writer with an invalid filename."""
+        """Invoke the real production artefact writer with an invalid filename."""
         try:
             context.write_artifact("reports/" + "x" * 300, b"data")
         except OSError as error:
@@ -145,7 +151,7 @@ def test_filesystem_failure_is_private_across_http_and_restart(tmp_path: Path, k
 
 
 def test_authored_artifact_limit_survives_job_and_http(tmp_path: Path) -> None:
-    """The actual artifact byte limit remains useful through durable and HTTP state."""
+    """The actual artefact byte limit remains useful through durable and HTTP state."""
     app = create_app(StudioRuntimeSettings(job_root_path=str(tmp_path), job_max_artifact_bytes=4))
     manager = cast(StudioJobManager, app.state.studio_job_manager)
 
