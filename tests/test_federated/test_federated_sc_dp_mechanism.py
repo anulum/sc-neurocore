@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
+from scipy.stats import binom
 from sc_neurocore.federated.federated_sc import (
     DPMechanism,
     lfsr_encode,
@@ -77,3 +79,22 @@ class TestDPMechanism:
         dp = DPMechanism(epsilon=1.0)
         total = dp.total_epsilon(256)
         assert total > 0
+
+    @pytest.mark.parametrize("epsilon", [0.01, 0.1, 0.5, 1.0, 3.0])
+    @pytest.mark.parametrize("length", [1, 256, 4096])
+    def test_total_epsilon_bounds_the_loss_of_the_stream(self, epsilon: float, length: int) -> None:
+        """Beyond the stated epsilon lies at most delta, computed exactly from the binomial law."""
+        dp = DPMechanism(epsilon=epsilon)
+        delta = 1e-5
+        total = dp.total_epsilon(length, delta)
+        kept = np.arange(length + 1)
+        log_ratio = (2 * kept - length) * dp.per_bit_epsilon()
+        weight = binom.pmf(kept, length, 1 - dp.flip_probability)
+        beyond = log_ratio > total
+        excess = float(np.sum(weight[beyond] * -np.expm1(total - log_ratio[beyond])))
+        assert excess <= delta
+        assert total <= length * dp.per_bit_epsilon()
+
+    def test_total_epsilon_is_infinite_without_noise(self) -> None:
+        """A stream sent as it is has no finite epsilon."""
+        assert DPMechanism(epsilon=-800.0).total_epsilon(1) == float("inf")

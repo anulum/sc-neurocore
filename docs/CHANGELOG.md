@@ -21,6 +21,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `DPMechanism.total_epsilon` states a bound that holds. It left out the second term of advanced composition, so for 256
+  bits at ε = 1 it gave 77 where the bound is 256. It also takes the failure probability `delta`, which was fixed.
+
 - `FederatedClient` uses the generator it is given. It replaced `rng` by one made from the number of the client, so
   anybody could repeat its noise and remove it. Without `rng` the client still makes that generator: it repeats a
   simulation, and it protects nothing.

@@ -26244,8 +26244,8 @@ The costs of the bits of a stream add up; ``PrivacyAccountant`` keeps the sum.
   - Privacy cost per individual bit.
 - **renyi_per_bit**(alpha)
   - Privacy cost of one bit as a Rényi divergence.
-- **total_epsilon**(bitstream_length)
-  - Total ε under advanced composition (Rényi-based bound).
+- **total_epsilon**(bitstream_length, delta)
+  - Total ε of a stream at failure probability ``delta``.
 
 ### Class `PrivacyAccountant`
 Rényi Differential Privacy (RDP) composition tracker.

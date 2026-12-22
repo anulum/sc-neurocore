@@ -116,10 +116,19 @@ class DPMechanism:
         joined = float(np.logaddexp((alpha - 1) * eps, -alpha * eps))
         return (joined - math.log1p(math.exp(-eps))) / (alpha - 1)
 
-    def total_epsilon(self, bitstream_length: int) -> float:
-        """Total ε under advanced composition (Rényi-based bound)."""
+    def total_epsilon(self, bitstream_length: int, delta: float = 1e-5) -> float:
+        """Total ε of a stream at failure probability ``delta``.
+
+        The smaller of two bounds that hold for every ε: the sum over the bits, and advanced
+        composition (Dwork and Roth, "The Algorithmic Foundations of Differential Privacy", 2014,
+        Theorem 3.20), ε·√(2L·ln(1/δ)) + L·ε·(e^ε − 1).
+        """
         eps_1 = self.per_bit_epsilon()
-        return eps_1 * math.sqrt(2 * bitstream_length * math.log(1 / 1e-5))
+        basic = bitstream_length * eps_1
+        if eps_1 >= 1:
+            return basic  # The second term alone is larger then.
+        spread = eps_1 * math.sqrt(2 * bitstream_length * math.log(1 / delta))
+        return min(basic, spread + basic * math.expm1(eps_1))
 
 
 # ── Gradient Clipping ────────────────────────────────────────────────
