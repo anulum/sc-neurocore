@@ -19075,8 +19075,9 @@ Usage::
 - **step**(bitstream_a, bitstream_b)
   - Feed a bitstream pair; returns AdaptationEvent if re-optimisation triggered.
 - **adaptation_rate**()
-  - Fraction of steps that triggered re-optimisation.
+  - Fraction of steps that triggered re-optimisation; 0 before the first step.
 - **summary**()
+  - Describe the adaptations made, the present accuracy and the monitor's state.
 
 ---
 

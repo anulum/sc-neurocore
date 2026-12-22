@@ -14,11 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5785
+expected_file_count = 5786
 
 [[file]]
 path = "scripts/validate_configs.py"
 rationale = "Validate the repository configuration files with the standard library's TOML reader."
+
+[[file]]
+path = "src/sc_neurocore/control/adaptive_loop.py"
+rationale = "Closed-loop controller from the runtime's drift detection to a new optimisation."
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"

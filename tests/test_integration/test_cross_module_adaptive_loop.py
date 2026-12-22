@@ -107,3 +107,42 @@ class TestAdaptiveLoop:
         # suppressed, and the adaptation-rate property stays well defined.
         assert ctrl.step(pattern, pattern) is None
         assert 0.0 <= ctrl.adaptation_rate <= 1.0
+
+    def test_adaptation_rate_is_the_share_of_steps_that_adapted(self) -> None:
+        """Every step counts, whether it adapted or not, and no step means a rate of zero."""
+        from sc_neurocore.core.types import HardwareBudget, LayerSpec
+        from sc_neurocore.control.adaptive_loop import AdaptiveController, AdaptiveLoopConfig
+
+        ctrl = AdaptiveController(
+            HardwareBudget(max_luts=500_000, max_power_mw=5000.0),
+            [LayerSpec(layer_id="L0", neurons=10, mac_count=10)],
+            AdaptiveLoopConfig(drift_threshold=0.05, reoptimize_cooldown_s=0.0, sa_max_iter=5),
+        )
+        assert ctrl.adaptation_rate == 0.0
+
+        pattern = np.random.default_rng(42).integers(0, 2, size=256).astype(np.float64)
+        constant = np.zeros(256)
+        streams = [(constant, constant)] * 6 + [(pattern, pattern)] * 4
+        adapted = sum(ctrl.step(a, b) is not None for a, b in streams)
+
+        assert 2 <= adapted <= 4
+        assert ctrl.adaptation_rate == adapted / 10
+
+    def test_a_budget_that_nothing_fits_keeps_the_configuration(self) -> None:
+        """Drift is still recorded, but as an event that changed nothing."""
+        from sc_neurocore.core.types import HardwareBudget, LayerSpec
+        from sc_neurocore.control.adaptive_loop import AdaptiveController, AdaptiveLoopConfig
+
+        ctrl = AdaptiveController(
+            HardwareBudget(max_luts=1, max_power_mw=5000.0),
+            [LayerSpec(layer_id="L0", neurons=10, mac_count=10)],
+            AdaptiveLoopConfig(drift_threshold=0.05, reoptimize_cooldown_s=0.0, sa_max_iter=5),
+        )
+        before = ctrl.current_config
+        pattern = np.random.default_rng(42).integers(0, 2, size=256).astype(np.float64)
+        events = [event for _ in range(4) if (event := ctrl.step(pattern, pattern))]
+
+        assert events
+        assert not any(event.config_changed for event in events)
+        assert ctrl.current_config is before
+        assert ctrl.current_report is None

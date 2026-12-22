@@ -6,8 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Closed-Loop Adaptive Controller
 
-"""Closed-loop controller bridging SC-Runtime drift detection
-to SC-Optimizer re-optimisation.
+"""Closed-loop controller from the runtime's drift detection to a new optimisation.
 
 When the runtime observes drift (SCC or density shift), this controller
 triggers an SA re-optimisation and produces a new RuntimeConfig.
@@ -92,6 +91,7 @@ class AdaptiveController:
         self.current_config: Optional[RuntimeConfig] = None
         self.adaptation_log: List[AdaptationEvent] = []
         self._last_reopt_time: float = 0.0
+        self._step_count = 0
 
     def step(
         self,
@@ -99,6 +99,7 @@ class AdaptiveController:
         bitstream_b: np.ndarray[Any, Any],
     ) -> Optional[AdaptationEvent]:
         """Feed a bitstream pair; returns AdaptationEvent if re-optimisation triggered."""
+        self._step_count += 1
         self.monitor.observe(bitstream_a, bitstream_b)
 
         if not self.monitor.drift_active:
@@ -151,11 +152,11 @@ class AdaptiveController:
 
     @property
     def adaptation_rate(self) -> float:
-        """Fraction of steps that triggered re-optimisation."""
-        n = self.monitor._step_count if hasattr(self.monitor, "_step_count") else 1
-        return len(self.adaptation_log) / max(n, 1)
+        """Fraction of steps that triggered re-optimisation; 0 before the first step."""
+        return len(self.adaptation_log) / max(self._step_count, 1)
 
     def summary(self) -> str:
+        """Describe the adaptations made, the present accuracy and the monitor's state."""
         lines = [
             f"AdaptiveController: {len(self.adaptation_log)} adaptations",
             f"  Current accuracy: {self.current_report.mean_accuracy:.4f}"
