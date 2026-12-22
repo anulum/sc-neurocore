@@ -3432,6 +3432,7 @@ jobs:
       - native-go-windows-refusal
       - recorder-coverage
       - gpu-software-adapter-refusal
+      - storage-identity-acceptance
       - frontend-coverage-ratchet
     # A skipped job would report success to branch protection, so this job
     # runs after failed legs too and requires every test shard to pass.
@@ -3449,12 +3450,14 @@ jobs:
           WINDOWS_RESULT: ${{ needs.shd-non-linux-refusal.result }}
           RECORDER_RESULT: ${{ needs.recorder-coverage.result }}
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
+          STORAGE_IDENTITY_RESULT: ${{ needs.storage-identity-acceptance.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
         run: >-
           test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success
           && test "$WINDOWS_RESULT" = success
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
+          && test "$STORAGE_IDENTITY_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
 
       - name: Require successful native Go Windows refusal
@@ -3520,6 +3523,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: gpu-software-adapter-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
+      - name: Retrieve the two-identity storage coverage
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: storage-identity-coverage
           path: ${{ runner.temp }}/shd-platform-coverage
 
       - name: Coverage union gate
@@ -3759,9 +3769,10 @@ jobs:
 
   storage-identity-acceptance:
     # Studio's API and storage identities must differ, so the boundary between
-    # them is proved here with two throwaway users. Kept outside the coverage
-    # union's needs until its first green run. The engine comes from this run's
-    # wheel job, as in the test job: building it here took the whole time limit.
+    # them is proved here with two throwaway users. The coverage union needs this
+    # job and its data: some refusals can only be reached with a second identity.
+    # The engine comes from this run's wheel job, as in the test job: building it
+    # here took the whole time limit.
     needs: [test-engine-wheels]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -3802,7 +3813,7 @@ jobs:
           for directory in "$HOME" "$(dirname "$GITHUB_WORKSPACE")" "$GITHUB_WORKSPACE"; do
             sudo chmod o+x "$directory"
           done
-          install -d -m 1777 /tmp/identity-coverage
+          install -d -m 1777 /tmp/identity-coverage /tmp/identity-union
 
       - name: Run the two-identity storage acceptance
         env:
@@ -3816,6 +3827,26 @@ jobs:
             python -m coverage combine --rcfile=tests/storage_identity_acceptance.coveragerc
           COVERAGE_FILE=/tmp/identity-coverage/.coverage \
             python -m coverage report --rcfile=tests/storage_identity_acceptance.coveragerc
+
+      - name: Record the acceptance's statements for the coverage union
+        # The union counts statements under the repository's own configuration, and coverage does
+        # not combine them with the branch data above, so the short run is repeated.
+        run: |
+          sudo env "PATH=$PATH" SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE=1 \
+            COVERAGE_FILE=/tmp/identity-union/.coverage.storage-identity \
+            SC_NEUROCORE_SOURCE_ROOT="$GITHUB_WORKSPACE" \
+            python -m coverage run -m pytest -q -p no:cacheprovider \
+            tests/test_studio_storage_identity_acceptance.py
+          sudo chown -R "$(id -u)" /tmp/identity-union
+
+      - name: Preserve the two-identity coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: storage-identity-coverage
+          path: /tmp/identity-union/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   test-optics-extra:
     runs-on: ubuntu-24.04

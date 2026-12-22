@@ -101,6 +101,16 @@ def test_configuration_file_refuses_malformed_content(
         load_launcher_configuration(path)
 
 
+def test_an_unprivileged_launcher_never_starts_for_another_compute_identity(base: Path) -> None:
+    """Only root can give a worker another identity; nothing is bound before that is known."""
+    body = json.dumps(configuration(base, worker_uid=os.getuid() + 1))
+    launcher = WorkerLauncher(LauncherConfiguration.model_validate_json(body))
+    assert not launcher.privileged
+    with pytest.raises(PermissionError, match="cannot start workers under another identity"):
+        launcher.start()
+    assert not (base / "sock" / "launcher.sock").exists()
+
+
 @pytest.mark.parametrize(
     "changes,match",
     [

@@ -238,6 +238,14 @@ def test_identity_symlink_is_refused_before_read(tmp_path: Path) -> None:
         load_studio_identity_store(alias)
 
 
+def test_a_named_pipe_in_place_of_the_identity_file_is_refused_at_once(tmp_path: Path) -> None:
+    """Studio neither waits for a writer of the pipe nor reads identities from it."""
+    store = tmp_path / "identities.json"
+    os.mkfifo(store, 0o600)
+    with pytest.raises(ValueError, match="must be a regular file"):
+        load_studio_identity_store(store)
+
+
 def test_identity_validation_never_echoes_credentials(tmp_path: Path) -> None:
     """Schema errors omit nested credentials and enforce new-password length."""
     client, token = _lab(tmp_path)

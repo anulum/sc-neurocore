@@ -15,7 +15,10 @@ boundary: ``connect_storage_authority`` verifies the endpoint and the storage
 peer, ``serve_once`` verifies the API peer and its process generation, and the
 record the API receives is the one the storage ledger holds. The client's
 refusals of a namespace that the storage identity does not control are made
-from real ownership and mode changes.
+from real ownership and mode changes, also in the middle of a connection. Two
+more checks need a second identity or root: a privileged worker launcher keeps
+the compute identity apart from the API and from every other process, and an
+identity file of another account is not read.
 
 Running it needs root and two existing users. The hosted acceptance job creates
 them and sets the flag, under which a missing prerequisite fails collection;
@@ -39,6 +42,8 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
+from sc_neurocore.studio.platform.storage_launcher_configuration import LauncherConfiguration
+from sc_neurocore.studio.platform.storage_worker_launcher import WorkerLauncher
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 FLAG = "SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE"
@@ -94,6 +99,15 @@ class Namespace:
     shared_gid: int
 
 
+def _endpoint_parent(base: Path, storage: Identity, shared_gid: int) -> Path:
+    """Create the storage-owned folder of the endpoint, open to the shared group."""
+    endpoint = base / "endpoint"
+    endpoint.mkdir()
+    os.chown(endpoint, storage.uid, shared_gid)
+    endpoint.chmod(0o2750)
+    return endpoint
+
+
 @pytest.fixture
 def namespace() -> Iterator[Namespace]:
     """Create root-owned ancestors, a storage-owned authority and a group-traversable endpoint."""
@@ -105,10 +119,7 @@ def namespace() -> Iterator[Namespace]:
         authority = base / "authority"
         authority.mkdir(mode=0o700)
         os.chown(authority, storage.uid, storage.gid)
-        endpoint = base / "endpoint"
-        endpoint.mkdir()
-        os.chown(endpoint, storage.uid, shared)
-        endpoint.chmod(0o2750)
+        endpoint = _endpoint_parent(base, storage, shared)
         config = StorageBoundaryConfiguration(
             storage_uid=storage.uid,
             api_uid=api.uid,
@@ -153,16 +164,17 @@ def _start_as(
         group=identity.gid,
         extra_groups=[shared_gid],
         env=_environment(),
-        cwd="/",
+        cwd=REPOSITORY,  # coverage names each file relative to the folder a process starts in
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
     )
 
 
-def _last_json(process: subprocess.Popen[str]) -> dict[str, object]:
-    """Wait for ``process`` and return the JSON object on its last output line."""
-    out, err = process.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+def _last_json(process: subprocess.Popen[str], line: str | None = None) -> dict[str, object]:
+    """Send ``line``, wait for ``process`` and return the JSON object on its last output line."""
+    out, err = process.communicate(line, timeout=CHILD_TIMEOUT_SECONDS)
     assert process.returncode == 0, err
     return dict(json.loads(out.strip().splitlines()[-1]))
 
@@ -215,6 +227,59 @@ else:
     print(json.dumps({"job_id": record.job_id, "status": str(record.status),
                       "owner": record.owner, "workspace": record.workspace}), flush=True)
 """
+
+
+#: Before the client: stop it once, right before it opens or connects to a path with this ending.
+#: The audit hook only observes the interpreter's own events; root changes the files meanwhile.
+_PAUSE = """
+import sys
+
+reached = []
+
+
+def pause(event, arguments):
+    if not reached and event == sys.argv[3]:
+        if any(str(each).endswith(sys.argv[4]) for each in arguments):
+            reached.append(event)
+            print("paused", flush=True)
+            sys.stdin.readline()
+
+
+sys.addaudithook(pause)
+"""
+
+#: A socket of the storage identity at the endpoint; reports what its one client sent.
+_ENDPOINT = """
+import json, os, socket, sys
+
+with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+    listener.bind(sys.argv[1])
+    os.chmod(sys.argv[1], 0o660)
+    listener.listen(1)
+    print("listening", flush=True)
+    channel, _ = listener.accept()
+    with channel:
+        print(json.dumps({"received": len(channel.recv(1))}), flush=True)
+"""
+
+#: Load the identity file as the API does when it starts.
+_IDENTITIES = """
+import sys
+from pathlib import Path
+from sc_neurocore.studio.platform.identity import load_studio_identity_store
+from sc_neurocore.studio.platform.identity_refusals import StudioIdentityRefused
+
+try:
+    load_studio_identity_store(Path(sys.argv[1]))
+except StudioIdentityRefused as refused:
+    print(refused)
+"""
+
+
+def _first_line(process: subprocess.Popen[str]) -> str:
+    """Return the first line of ``process``, which it prints when it has reached its place."""
+    assert process.stdout is not None
+    return process.stdout.readline().strip()
 
 
 def test_one_record_read_crosses_the_boundary_between_two_identities(namespace: Namespace) -> None:
@@ -282,3 +347,125 @@ def test_the_client_refuses_an_ancestor_others_may_write(namespace: Namespace) -
         "refused": "PermissionError",
         "reason": "storage endpoint ancestor permits namespace writes",
     }
+
+
+def _paused_client(namespace: Namespace, event: str, ending: str) -> subprocess.Popen[str]:
+    """Start the API side and return it stopped right before ``event`` on the path."""
+    config = namespace.config.model_dump_json()
+    client = _start_as(
+        namespace.api, namespace.shared_gid, _PAUSE + _CLIENT, config, JOB, event, ending
+    )
+    assert _first_line(client) == "paused"
+    return client
+
+
+def test_the_client_refuses_an_endpoint_parent_exchanged_while_it_walks_there(
+    namespace: Namespace,
+) -> None:
+    """The folder the client holds open must still be the one the configured path names."""
+    client = _paused_client(namespace, "open", "endpoint")
+    moved = namespace.base.with_name(f"{namespace.base.name}-moved")
+    namespace.base.rename(moved)
+    try:
+        namespace.base.mkdir(mode=0o755)
+        _endpoint_parent(namespace.base, namespace.storage, namespace.shared_gid)
+        assert _last_json(client, "go\n") == {
+            "refused": "PermissionError",
+            "reason": "storage endpoint parent changed",
+        }
+    finally:
+        shutil.rmtree(namespace.base)
+        moved.rename(namespace.base)
+
+
+def test_the_client_sends_nothing_to_an_endpoint_exchanged_while_it_connects(
+    namespace: Namespace,
+) -> None:
+    """Even another socket of the storage identity is not the endpoint the client has checked."""
+    path = namespace.config.socket_path
+    checked = _start_as(namespace.storage, namespace.shared_gid, _ENDPOINT, str(path))
+    try:
+        assert _first_line(checked) == "listening"
+        client = _paused_client(namespace, "socket.connect", path.name)
+        path.rename(path.with_name("checked.sock"))
+        other = _start_as(namespace.storage, namespace.shared_gid, _ENDPOINT, str(path))
+        assert _first_line(other) == "listening"
+        assert _last_json(client, "go\n") == {
+            "refused": "PermissionError",
+            "reason": "storage endpoint changed during connection",
+        }
+        assert _last_json(other) == {"received": 0}
+    finally:
+        checked.kill()
+        checked.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+
+
+def _privileged_launcher(namespace: Namespace, compute: Identity) -> WorkerLauncher:
+    """Return root's launcher that would start the workers as ``compute``."""
+    launcher = WorkerLauncher(
+        LauncherConfiguration(
+            api_uid=namespace.api.uid,
+            worker_uid=compute.uid,
+            worker_gid=compute.gid,
+            spool_root=namespace.base / "spool",
+            socket_path=namespace.config.socket_path,
+            python_executable=Path(sys.executable),
+            python_path=(REPOSITORY / "src",),
+            max_workers=1,
+            max_records=1,
+            max_memory_bytes=1 << 30,
+            max_cpu_seconds=10,
+            max_open_files=64,
+            max_file_bytes=1 << 20,
+            max_processes=16,
+            stop_rounds=2,
+            transfer_timeout_seconds=5.0,
+        )
+    )
+    assert launcher.privileged
+    return launcher
+
+
+def test_a_privileged_launcher_keeps_the_api_and_compute_identities_apart(
+    namespace: Namespace,
+) -> None:
+    """Root could start a worker as the API account; such a configuration never starts."""
+    launcher = _privileged_launcher(namespace, namespace.api)
+    with pytest.raises(PermissionError, match="requires distinct API and compute identities"):
+        launcher.start()
+    assert not namespace.config.socket_path.exists()
+
+
+def test_a_privileged_launcher_never_shares_the_compute_identity_with_other_processes(
+    namespace: Namespace,
+) -> None:
+    """A running process of that identity could reach the workers, so nothing is started."""
+    path = namespace.base / "endpoint" / "other.sock"
+    other = _start_as(namespace.storage, namespace.shared_gid, _ENDPOINT, str(path))
+    try:
+        assert _first_line(other) == "listening"
+        launcher = _privileged_launcher(namespace, namespace.storage)
+        with pytest.raises(PermissionError, match="has processes this launcher does not own"):
+            launcher.start()
+        assert other.poll() is None
+        assert not namespace.config.socket_path.exists()
+    finally:
+        other.kill()
+        other.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+
+
+def test_an_identity_file_of_another_account_is_not_read(namespace: Namespace) -> None:
+    """In the API's own folder too, a readable file of another account defines no identity."""
+    folder = namespace.base / "identities"
+    folder.mkdir(mode=0o700)
+    os.chown(folder, namespace.api.uid, namespace.api.gid)
+    store = folder / "identities.json"
+    store.write_bytes(b"{}")
+    store.chmod(0o644)
+    os.chown(store, namespace.storage.uid, namespace.storage.gid)
+    reader = _start_as(namespace.api, namespace.shared_gid, _IDENTITIES, str(store))
+    out, err = reader.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+    assert (reader.returncode, err) == (0, "")
+    assert out == "Studio identity file must be owned by the account running Studio.\n"
+    kept = store.stat()
+    assert (kept.st_uid, kept.st_mode & 0o777) == (namespace.storage.uid, 0o644)

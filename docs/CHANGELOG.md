@@ -339,6 +339,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union counts what only a second identity reaches. The hosted job that runs the Studio's storage
+  service and its API as two accounts hands over its measurement, and the union fails without it. With it the storage
+  connection, the record client, the worker launcher and the reader of the identity file leave the omit list. New tests
+  exchange the endpoint and its folder in the middle of a connection and hold that the client sends nothing.
+
 - The coverage union measures six more modules of the Studio's storage service: the recording uploads and seeds, the
   named job admission, the supervisor of a worker generation, the check of a connected process and the custody of a
   worker's process tree. New tests end real processes in the middle of both checks and hold that none of them is

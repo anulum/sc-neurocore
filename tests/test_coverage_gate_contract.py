@@ -153,6 +153,38 @@ def test_the_union_is_shown_on_every_run_and_excepts_only_registered_gpu_lines()
     assert "python tools/coverage_exception_gate.py --coverage-json coverage.json" in runner
 
 
+def test_the_union_counts_what_only_a_second_identity_reaches() -> None:
+    """The two-identity job hands over its statements, and the union fails without them.
+
+    Its branch measurement has a configuration of its own; the union's data are recorded under
+    the repository's configuration, which alone they can be combined with.
+    """
+    job = ci_job("storage-identity-acceptance")
+    record = next(
+        step
+        for step in job["steps"]
+        if step.get("name") == "Record the acceptance's statements for the coverage union"
+    )
+    assert "SC_NEUROCORE_STORAGE_IDENTITY_ACCEPTANCE=1" in record["run"]
+    assert "python -m coverage run -m pytest" in record["run"]
+    assert "tests/test_studio_storage_identity_acceptance.py" in record["run"]
+    assert "--rcfile" not in record["run"]
+    upload = job["steps"][-1]
+    assert upload["with"]["name"] == "storage-identity-coverage"
+    assert f"COVERAGE_FILE={upload['with']['path']}.coverage.storage-identity" in record["run"]
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["include-hidden-files"] is True
+    union = ci_job("coverage-union")
+    assert "storage-identity-acceptance" in union["needs"]
+    download = next(
+        step
+        for step in union["steps"]
+        if step.get("with", {}).get("name") == "storage-identity-coverage"
+    )
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+
+
 def test_the_union_requires_the_success_of_every_job_it_needs() -> None:
     """Each job in the union's ``needs`` has its result required to be ``success``.
 
@@ -261,12 +293,14 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "WINDOWS_RESULT": "${{ needs.shd-non-linux-refusal.result }}",
         "RECORDER_RESULT": "${{ needs.recorder-coverage.result }}",
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
+        "STORAGE_IDENTITY_RESULT": "${{ needs.storage-identity-acceptance.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
     assert readiness["run"] == (
         'test "$TEST_RESULT" = success && test "$SHARD_PLAN_RESULT" = success '
         '&& test "$WINDOWS_RESULT" = success '
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
+        '&& test "$STORAGE_IDENTITY_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
     compatibility = ci_job("compatibility-union")
@@ -999,7 +1033,13 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
 
 @pytest.mark.parametrize(
     "variable",
-    ["RECORDER_RESULT", "GPU_REFUSAL_RESULT", "FRONTEND_COVERAGE_RESULT", "SHARD_PLAN_RESULT"],
+    [
+        "RECORDER_RESULT",
+        "GPU_REFUSAL_RESULT",
+        "STORAGE_IDENTITY_RESULT",
+        "FRONTEND_COVERAGE_RESULT",
+        "SHARD_PLAN_RESULT",
+    ],
 )
 @pytest.mark.parametrize("result", ["success", "failure", "cancelled", "skipped", None])
 def test_evidence_result_controls_the_actual_primary_union_shell(
@@ -1025,6 +1065,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         WINDOWS_RESULT="success",
         RECORDER_RESULT="success",
         GPU_REFUSAL_RESULT="success",
+        STORAGE_IDENTITY_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
     )
     if result is None:
