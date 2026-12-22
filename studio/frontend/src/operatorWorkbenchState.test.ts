@@ -81,6 +81,12 @@ function operatorStatus(overrides: Partial<StudioOperatorStatus> = {}): StudioOp
       schema_version: "studio.jobs.status.v1",
       thread_count: 0,
       timed_out_count: 0,
+      admission: { admitted: 0, max_concurrent: 4, max_queued: 16, queued: 0, refused: 0, running: 0 },
+      interrupted_count: 0,
+      pending_purge_count: 0,
+      recovery: [],
+      unknown_count: 0,
+      unreaped_workers: [],
     },
     resource_limits: overrides.resource_limits ?? {
       eda_process_cpu_seconds: 120,

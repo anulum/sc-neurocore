@@ -529,6 +529,16 @@ runtime features:
   the service has not been asked for, so an unasked service is not taken for a
   healthy one. **Status** tells the audit log's health, **Export** its counts
   and latest actions, and the job section's **Status** the queue's figures.
+- The Admin panel Jobs section shows how many jobs run, wait, completed, failed,
+  timed out, were interrupted or have an unknown outcome, how many submissions a
+  full queue refused, and how many purges are unfinished. Below the figures it
+  names each job whose worker was left running, and what the service decided at
+  its start about each job it found unfinished, with the reason. Its health reads
+  `attention` while a failed, timed-out, interrupted or unknown job is recorded, a
+  worker was left running, or a purge is unfinished. The Readiness section asks
+  for the most pressing of these; a failed job, which has ended and says why, is
+  left to the job list. [Recovery on startup](job-ledger.md#recovery-on-startup)
+  explains `interrupted` and `unknown`.
 - The Admin panel Audit archive section archives quarantined audit rows and
   purges old archives. A purge cannot be undone, so it takes only what a
   reviewed plan names. **Review** asks how many of the newest archives to keep

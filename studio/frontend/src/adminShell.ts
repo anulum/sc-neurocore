@@ -45,7 +45,7 @@ import type {
   StudioOperatorStatus,
 } from "./api/client";
 import { summarizeAuditExport } from "./auditShell";
-import { buildStudioReadinessModel, type StudioReadinessModel } from "./studioReadiness";
+import { buildStudioReadinessModel, jobReviewAction, type StudioReadinessModel } from "./studioReadiness";
 
 /**
  * Everything the panel is given: each server payload, each error, each loading
@@ -113,10 +113,29 @@ export interface AdminJobModel {
   configured: boolean;
   failed: number;
   healthLabel: "ready" | "attention" | "unconfigured" | "unknown";
+  interrupted: number;
+  pendingPurges: number;
   processCount: number;
+  /** What the service decided at its start about the jobs it found unfinished. */
+  recovered: AdminJobRecoveryModel[];
+  /** Submissions the queue refused because it was full. */
+  refused: number;
   resourceProfiles: string[];
   threadCount: number;
   timedOut: number;
+  /** Jobs whose outcome nobody can tell yet. */
+  unknownOutcome: number;
+  /** Jobs that have ended while their worker was still running. */
+  unreapedWorkers: string[];
+  /** Submissions that wait for a free slot. */
+  waiting: number;
+}
+
+/** One unfinished job as the service found it at its start. */
+export interface AdminJobRecoveryModel {
+  detail: string;
+  jobId: string;
+  status: string;
 }
 
 /** One job in the recent-jobs table, with its artefacts already counted. */
@@ -679,13 +698,20 @@ function buildJobModel(jobStatus: StudioJobStatus | null): AdminJobModel {
       configured: false,
       failed: 0,
       healthLabel: "unknown",
+      interrupted: 0,
+      pendingPurges: 0,
       processCount: 0,
+      recovered: [],
+      refused: 0,
       resourceProfiles: [],
       threadCount: 0,
       timedOut: 0,
+      unknownOutcome: 0,
+      unreapedWorkers: [],
+      waiting: 0,
     };
   }
-  const needsAttention = jobStatus.failed_count > 0 || jobStatus.timed_out_count > 0;
+  const needsAttention = jobStatus.failed_count > 0 || jobReviewAction(jobStatus) !== null;
   return {
     active: jobStatus.active_count,
     allowedKinds: jobStatus.allowed_kinds.join(", "),
@@ -694,12 +720,23 @@ function buildJobModel(jobStatus: StudioJobStatus | null): AdminJobModel {
     configured: jobStatus.configured,
     failed: jobStatus.failed_count,
     healthLabel: !jobStatus.configured ? "unconfigured" : needsAttention ? "attention" : "ready",
+    interrupted: jobStatus.interrupted_count,
+    pendingPurges: jobStatus.pending_purge_count,
     processCount: jobStatus.process_count,
+    recovered: jobStatus.recovery.map((decision) => ({
+      detail: `was ${decision.previous_status} when the service started - ${decision.reason}`,
+      jobId: decision.job_id,
+      status: decision.status,
+    })),
+    refused: jobStatus.admission.refused,
     resourceProfiles: jobStatus.resource_profiles.map((profile) =>
       `${profile.kind}: ${profile.default_timeout_seconds}s, ${profile.max_artifact_bytes} bytes, ${profile.execution_models.join("+")}`,
     ),
     threadCount: jobStatus.thread_count,
     timedOut: jobStatus.timed_out_count,
+    unknownOutcome: jobStatus.unknown_count,
+    unreapedWorkers: jobStatus.unreaped_workers,
+    waiting: jobStatus.admission.queued,
   };
 }
 

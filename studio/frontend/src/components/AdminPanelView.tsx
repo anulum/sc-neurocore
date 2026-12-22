@@ -504,10 +504,16 @@ export default function AdminPanelView({
         <div className="admin-metrics">
           <div><span>Health</span><strong>{model.jobs.healthLabel}</strong></div>
           <div><span>Active</span><strong>{queued(model.jobs.active)}</strong></div>
+          <div><span>Waiting</span><strong>{queued(model.jobs.waiting)}</strong></div>
+          <div><span>Refused</span><strong>{queued(model.jobs.refused)}</strong></div>
           <div><span>Completed</span><strong>{queued(model.jobs.completed)}</strong></div>
+          <div><span>Failed</span><strong>{queued(model.jobs.failed)}</strong></div>
+          <div><span>Timed out</span><strong>{queued(model.jobs.timedOut)}</strong></div>
+          <div><span>Interrupted</span><strong>{queued(model.jobs.interrupted)}</strong></div>
+          <div><span>Unknown outcome</span><strong>{queued(model.jobs.unknownOutcome)}</strong></div>
+          <div><span>Unfinished purges</span><strong>{queued(model.jobs.pendingPurges)}</strong></div>
           <div><span>Process</span><strong>{queued(model.jobs.processCount)}</strong></div>
           <div><span>Thread</span><strong>{queued(model.jobs.threadCount)}</strong></div>
-          <div><span>Timed out</span><strong>{queued(model.jobs.timedOut)}</strong></div>
         </div>
         <div className="admin-audit-list">
           <div className="admin-audit-row">
@@ -515,10 +521,24 @@ export default function AdminPanelView({
             <strong>{model.jobs.allowedKinds}</strong>
             <small>
               {model.jobs.asked
-                ? `${model.jobs.failed} failed jobs recorded by the local worker manager`
+                ? "job kinds the local worker manager accepts"
                 : "Press Status to ask the local worker manager"}
             </small>
           </div>
+          {model.jobs.unreapedWorkers.map((jobId) => (
+            <div key={jobId} className="admin-audit-row">
+              <span>worker left running</span>
+              <strong>{jobId}</strong>
+              <small>the job has ended, but its worker had not</small>
+            </div>
+          ))}
+          {model.jobs.recovered.map((job) => (
+            <div key={job.jobId} className="admin-audit-row">
+              <span>{job.status}</span>
+              <strong>{job.jobId}</strong>
+              <small>{job.detail}</small>
+            </div>
+          ))}
           {model.jobs.resourceProfiles.map((profile) => (
             <div key={profile} className="admin-audit-row">
               <span>profile</span>

@@ -81,6 +81,12 @@ function jobStatus(overrides: Partial<StudioJobStatus> = {}): StudioJobStatus {
     schema_version: overrides.schema_version ?? "studio.jobs.status.v1",
     thread_count: overrides.thread_count ?? 1,
     timed_out_count: overrides.timed_out_count ?? 0,
+    admission: overrides.admission ?? { admitted: 0, max_concurrent: 4, max_queued: 16, queued: 0, refused: 0, running: 0 },
+    interrupted_count: overrides.interrupted_count ?? 0,
+    pending_purge_count: overrides.pending_purge_count ?? 0,
+    recovery: overrides.recovery ?? [],
+    unknown_count: overrides.unknown_count ?? 0,
+    unreaped_workers: overrides.unreaped_workers ?? [],
   };
 }
 

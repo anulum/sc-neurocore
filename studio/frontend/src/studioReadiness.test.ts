@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { StudioOperatorStatus } from "./api/client";
-import { buildStudioReadinessModel } from "./studioReadiness";
+import { buildStudioReadinessModel, jobReviewAction } from "./studioReadiness";
 
 /**
  * Build a fully healthy operator status, overridden field by field.
@@ -58,6 +58,12 @@ function operatorStatus(overrides: Partial<StudioOperatorStatus> = {}): StudioOp
       schema_version: "studio.jobs.status.v2",
       thread_count: 1,
       timed_out_count: 0,
+      admission: { admitted: 0, max_concurrent: 4, max_queued: 16, queued: 0, refused: 0, running: 0 },
+      interrupted_count: 0,
+      pending_purge_count: 0,
+      recovery: [],
+      unknown_count: 0,
+      unreaped_workers: [],
     },
     resource_limits: {
       eda_process_cpu_seconds: 120,
@@ -171,5 +177,24 @@ describe("studio readiness model", () => {
         value: "not loaded",
       },
     ]);
+  });
+
+  /**
+   * Plain values of the service's own shape: a worker that outlives its job, and a supervisor on another host, cannot be
+   * brought about here. A job the service really interrupted is shown in AdminPanel.integration.test.tsx.
+   */
+  it.each([
+    ["Review unfinished purges", { pending_purge_count: 1 }],
+    ["Review interrupted jobs", { pending_purge_count: 1, interrupted_count: 1 }],
+    ["Review timed-out jobs", { interrupted_count: 1, timed_out_count: 1 }],
+    ["Verify jobs of unknown outcome", { timed_out_count: 1, unknown_count: 1 }],
+    ["Stop workers left running", { unknown_count: 1, unreaped_workers: ["sj_0123456789abcdef"] }],
+  ])("asks an operator to %s before anything less pressing", (action, open) => {
+    const { jobs } = operatorStatus();
+    expect(jobReviewAction(jobs)).toBeNull();
+    expect(jobReviewAction({ ...jobs, failed_count: 3 })).toBeNull();
+    expect(jobReviewAction({ ...jobs, ...open })).toBe(action);
+    expect(buildStudioReadinessModel(operatorStatus({ jobs: { ...jobs, ...open } })).items.find(({ key }) => key === "jobs"))
+      .toMatchObject({ action, status: "warning" });
   });
 });

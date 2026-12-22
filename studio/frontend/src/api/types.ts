@@ -1108,18 +1108,46 @@ export interface StudioAuditQuarantineArchivePurgeResult {
  * the runner will not accept should not be offered.
  */
 export interface StudioJobStatus {
-  /** Unresolved durable purge operations; absent on older servers. */
-  pending_purge_count?: number;
   active_count: number;
+  /** How the queue admits work: slots taken and free, submissions that wait, and those it had to refuse. */
+  admission: StudioJobAdmission;
   allowed_kinds: string[];
   completed_count: number;
   configured: boolean;
   failed_count: number;
+  /** Jobs that did not finish because their supervisor is gone. */
+  interrupted_count: number;
+  /** Unresolved durable purge operations. */
+  pending_purge_count: number;
   process_count: number;
+  /** What the service decided about unfinished jobs when it started. */
+  recovery: StudioJobRecovery[];
   resource_profiles: StudioJobResourceProfile[];
   schema_version: string;
   thread_count: number;
   timed_out_count: number;
+  /** Jobs that may still be running under a supervisor the host cannot probe. */
+  unknown_count: number;
+  /** Jobs whose worker was still running after their final record. */
+  unreaped_workers: string[];
+}
+
+/** The admission counters of the job queue. */
+export interface StudioJobAdmission {
+  admitted: number;
+  max_concurrent: number;
+  max_queued: number;
+  queued: number;
+  refused: number;
+  running: number;
+}
+
+/** One decision of the service about a job it found unfinished at its start. */
+export interface StudioJobRecovery {
+  job_id: string;
+  previous_status: string;
+  reason: string;
+  status: string;
 }
 
 /** The limits one kind of job runs under, and how it may be executed. */

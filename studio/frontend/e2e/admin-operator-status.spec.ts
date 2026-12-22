@@ -148,7 +148,12 @@ test("admin panel refreshes operator, audit, export, and job status", async ({ p
   await expect(page.getByText("operator-missing-role - missing_admin_role")).toBeVisible();
 
   await page.getByRole("button", { name: "Refresh job status" }).click();
-  await expect(page.getByText("1 failed jobs recorded by the local worker manager")).toBeVisible();
+  await expect(page.getByText("job kinds the local worker manager accepts")).toBeVisible();
+  const jobsSection = page.locator("section.admin-section").filter({
+    has: page.getByRole("heading", { exact: true, name: "Jobs" }),
+  });
+  await expect(jobsSection.getByText("Failed1", { exact: true })).toBeVisible();
+  await expect(jobsSection.getByText("Timed out1", { exact: true })).toBeVisible();
 
   expect(api.requests("/api/studio/operator/status")).toBeGreaterThanOrEqual(2);
   expect(api.requests("/api/studio/audit/status")).toBeGreaterThanOrEqual(2);

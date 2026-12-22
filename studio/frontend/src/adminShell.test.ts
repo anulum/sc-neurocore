@@ -215,6 +215,12 @@ const jobStatus: StudioJobStatus = {
   schema_version: "studio.jobs.status.v1",
   thread_count: 2,
   timed_out_count: 1,
+  admission: { admitted: 11, max_concurrent: 4, max_queued: 16, queued: 5, refused: 6, running: 1 },
+  interrupted_count: 7,
+  pending_purge_count: 8,
+  recovery: [{ job_id: "sj_left", previous_status: "running", reason: "the supervisor holding the lease is gone", status: "interrupted" }],
+  unknown_count: 9,
+  unreaped_workers: ["sj_1234"],
 };
 
 const evidenceBundle: StudioEvidenceBundleResponse = {
@@ -489,10 +495,17 @@ describe("admin shell model", () => {
       failed: 0,
       asked: true,
       healthLabel: "attention",
+      interrupted: 7,
+      pendingPurges: 8,
       processCount: 3,
+      recovered: [{ detail: "was running when the service started - the supervisor holding the lease is gone", jobId: "sj_left", status: "interrupted" }],
+      refused: 6,
       resourceProfiles: ["compiler: 3s, 16777216 bytes, thread+process"],
       threadCount: 2,
       timedOut: 1,
+      unknownOutcome: 9,
+      unreapedWorkers: ["sj_1234"],
+      waiting: 5,
     });
   });
 

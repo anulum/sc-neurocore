@@ -9,8 +9,9 @@
 // @vitest-environment happy-dom
 
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, mkdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -19,7 +20,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { fetchStudioCapabilities, fetchStudioJobStatus, fetchStudioOperatorStatus, loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
 import { loadRecordingCatalogue, recordingStatus, stageRecording, submitRecording } from "../api/recordingsApi";
 import type { StudioJobStatus } from "../api/types";
-import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import AdminPanel from "./AdminPanel";
 
@@ -167,6 +168,18 @@ const figures = (title: string) => Object.fromEntries([...section(title).querySe
 const warnings = () => [...host.querySelectorAll(".admin-warning")].map((warning) => warning.textContent);
 /** Wait until the panel's own request is over: its controls are locked while one is on its way. */
 const settled = () => shows(() => !button("Refresh audit status").disabled && !get().auditLoading);
+/**
+ * What the figures of the job queue have to read, its health apart.
+ *
+ * @param status - The queue as the service tells it.
+ * @returns The figures by their labels.
+ */
+const queue = (status: StudioJobStatus) => ({
+  Active: `${status.active_count}`, Waiting: `${status.admission.queued}`, Refused: `${status.admission.refused}`,
+  Completed: `${status.completed_count}`, Failed: `${status.failed_count}`, "Timed out": `${status.timed_out_count}`,
+  Interrupted: `${status.interrupted_count}`, "Unknown outcome": `${status.unknown_count}`, "Unfinished purges": `${status.pending_purge_count}`,
+  Process: `${status.process_count}`, Thread: `${status.thread_count}`,
+});
 /** The requests that change something. */
 const changes = () => requests.filter((request) => !request.call.startsWith("GET "));
 const USERS = "/api/studio/identity/browser-users";
@@ -209,12 +222,9 @@ async function stored(principal: string): Promise<IdentityOnDisk> {
 it("says unknown of everything the service was not asked for, and its answer after that", async () => {
   const audit = ["Sink", "Health", "Events", "Denied", "Browser auth", "Auth allowed", "Auth denied", "Latest auth",
     "Identity lifecycle", "Identity allowed", "Identity denied", "Latest identity"];
-  const jobs = ["Health", "Active", "Completed", "Process", "Thread", "Timed out"];
+  const jobs = ["Health", "Active", "Waiting", "Refused", "Completed", "Failed", "Timed out", "Interrupted", "Unknown outcome", "Unfinished purges",
+    "Process", "Thread"];
   const unknown = (labels: string[]) => Object.fromEntries(labels.map((label) => [label, "unknown"]));
-  const queue = (status: StudioJobStatus) => ({
-    Active: `${status.active_count}`, Completed: `${status.completed_count}`,
-    Process: `${status.process_count}`, Thread: `${status.thread_count}`, "Timed out": `${status.timed_out_count}`,
-  });
   const firstRow = (title: string) => section(title).querySelector(".admin-audit-row")?.textContent;
   expect(figures("Audit")).toEqual(unknown(audit));
   expect(figures("Jobs")).toEqual(unknown(jobs));
@@ -254,7 +264,7 @@ it("says unknown of everything the service was not asked for, and its answer aft
   await settled();
   const status = await fetchStudioJobStatus();
   expect(figures("Jobs")).toEqual({ ...queue(status), Health: "ready" });
-  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}0 failed jobs recorded by the local worker manager`);
+  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}job kinds the local worker manager accepts`);
 
   // A recording that is none: its inspection really fails in the worker.
   const { signal } = new AbortController();
@@ -265,7 +275,7 @@ it("says unknown of everything the service was not asked for, and its answer aft
   await shows(() => figures("Jobs").Health !== "ready");
   await settled();
   expect(figures("Jobs")).toEqual({ ...queue(await fetchStudioJobStatus()), Health: "attention" });
-  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}1 failed jobs recorded by the local worker manager`);
+  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}job kinds the local worker manager accepts`);
 
   // The operator status counts the capabilities, but only the registry names them.
   const { capabilities } = await fetchStudioCapabilities();
@@ -291,6 +301,69 @@ it("calls every capability healthy only when the service has them all", async ()
     await equipped.stop();
   }
 }, 90_000);
+
+it("names the jobs that the end of the service left open, and asks for the more pressing one", async () => {
+  const lost = await startCandidateTestServer();
+  let next: CandidateTestServer | null = null;
+  try {
+    dom.happyDOM.setURL(lost.origin);
+    setStudioAuthToken(null);
+    const { signal } = new AbortController(), catalogue = await loadRecordingCatalogue(signal);
+    // A recording that takes the Python codec long enough for both jobs to be at work when their service dies.
+    const header = `${"{'descr': '<i2', 'fortran_order': False, 'shape': (4000000, 8), }".padEnd(117)}\n`;
+    const long = new File([Uint8Array.of(0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59, 1, 0, header.length, 0), header,
+      new Int16Array(32_000_000).map((_, index) => (index * 7919) % 30_011)], "long.npy");
+    const staged = await stageRecording(long, "npy", catalogue, signal, () => undefined);
+    const start = async () => {
+      const { job_id } = await submitRecording("encode", staged, { codec: "lossless_stream", variant: "lossless", backend: "python" }, signal);
+      await jobReaches(() => recordingStatus(job_id, signal), "running");
+      return job_id;
+    };
+    const here = await start(), elsewhere = await start();
+    // The service goes first, so that it cannot record the loss of its workers.
+    const threads = `/proc/${String(lost.pid)}/task`;
+    const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
+    const workers = lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
+    expect(workers.length).toBeGreaterThan(1);
+    for (const id of [lost.pid, ...workers]) process.kill(id, "SIGKILL");
+    // The second job as a service finds it whose files were worked on by another machine: there it cannot look for the supervisor.
+    const ledger = new DatabaseSync(join(lost.root, "jobs", "job_ledger.sqlite3"));
+    const moved = ledger.prepare("UPDATE jobs SET lease_owner = 'another-machine' || substr(lease_owner, instr(lease_owner, ':')) WHERE job_id = ?").run(elsewhere);
+    ledger.close();
+    expect(Number(moved.changes)).toBe(1);
+    next = await startCandidateTestServer(undefined, undefined, "host", undefined, undefined, lost.root);
+    dom.happyDOM.setURL(next.origin);
+
+    button("Refresh job status").click();
+    await shows(() => figures("Jobs").Health !== "unknown");
+    await settled();
+    const status = await fetchStudioJobStatus();
+    expect(status).toMatchObject({ interrupted_count: 1, unknown_count: 1, active_count: 0, failed_count: 0, timed_out_count: 0 });
+    expect(figures("Jobs")).toEqual({ ...queue(status), Health: "attention" });
+    const rows = () => [...section("Jobs").querySelectorAll("div.admin-audit-row")].map((row) => row.textContent);
+    expect(status.recovery).toHaveLength(2);
+    for (const [job, outcome] of [[here, "interrupted"], [elsewhere, "unknown"]] as const) {
+      const decision = status.recovery.find(({ job_id }) => job_id === job);
+      expect(decision).toMatchObject({ previous_status: "running", status: outcome, reason: expect.stringMatching(/\S/) as string });
+      expect(rows()).toContain(`${outcome}${job}was running when the service started - ${decision?.reason ?? ""}`);
+    }
+    button("Refresh operator status").click();
+    await shows(() => host.textContent.includes("Verify jobs of unknown outcome"));
+    await settled();
+    /*
+     * A worker that outlives its job has to survive SIGKILL, and a purge stays unfinished when the service dies between
+     * two of its writes: no test can bring that about at will, and a full queue takes over twenty of these jobs at once.
+     * The service's own answer stands for them, with these figures filled in.
+     */
+    expect(rows().filter((row) => row.startsWith("worker left running"))).toEqual([]);
+    const crowded = { ...status, admission: { ...status.admission, queued: 5, refused: 6 }, pending_purge_count: 7, unreaped_workers: [here] };
+    useStudioStore.setState({ operatorStatus: null, jobStatus: crowded });
+    await shows(() => rows().includes(`worker left running${here}the job has ended, but its worker had not`));
+    expect(figures("Jobs")).toEqual({ ...queue(crowded), Health: "attention" });
+  } finally {
+    await (next ?? lost).stop();
+  }
+}, 120_000);
 
 describe("the panel's refresh buttons", () => {
   const reading = (text: string) => {

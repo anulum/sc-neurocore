@@ -98,14 +98,16 @@ export async function jobReaches(read: () => Promise<JobReading>, wanted: string
  * @param toolPath - Use host tools, Yosys alone or an empty directory in the child process.
  * @param browserOrigin - Optional additional origin for the real browser client.
  * @param jobTimeoutSeconds - Optional deadline for the service's own jobs, in place of its default.
+ * @param takenOver - The files of an earlier server that was killed, which this one goes on with and removes in the end.
  * @returns The ready origin, the job root, the server's process id and its deterministic cleanup action.
  */
 export async function startCandidateTestServer(
   browserPassword?: string, firstAccountRoles: readonly string[] = ["viewer"],
   toolPath: "host" | "yosys-only" | "empty" = "host", browserOrigin?: string, jobTimeoutSeconds?: number,
+  takenOver?: string,
 ): Promise<CandidateTestServer> {
   const repo = resolve(import.meta.dirname, "../../..");
-  const root = await mkdtemp(join(tmpdir(), "candidate-ui-"));
+  const root = takenOver ?? await mkdtemp(join(tmpdir(), "candidate-ui-"));
   const code = [
     "import json, os, signal, socket, sys, threading, time, uvicorn",
     "from pathlib import Path",

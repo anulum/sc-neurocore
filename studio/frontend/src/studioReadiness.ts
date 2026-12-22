@@ -19,7 +19,7 @@
  * and an absent operator status is a `warning` rather than `ready` -- a
  * deployment that cannot answer is not a deployment that is fine.
  */
-import type { StudioOperatorStatus } from "./api/client";
+import type { StudioJobStatus, StudioOperatorStatus } from "./api/client";
 
 /**
  * How badly an item needs attention. `blocked` must change before the
@@ -269,6 +269,24 @@ function auditItem(status: StudioOperatorStatus): StudioReadinessItem {
 }
 
 /**
+ * What an operator has to do about the job queue, the most pressing first.
+ *
+ * Failed jobs are left out: such a job has ended and says why, while each of
+ * these leaves something open that the queue cannot settle by itself.
+ *
+ * @param jobs - The queue's status.
+ * @returns The action, or `null` when nothing is left open.
+ */
+export function jobReviewAction(jobs: StudioJobStatus): string | null {
+  if (jobs.unreaped_workers.length > 0) return "Stop workers left running";
+  if (jobs.unknown_count > 0) return "Verify jobs of unknown outcome";
+  if (jobs.timed_out_count > 0) return "Review timed-out jobs";
+  if (jobs.interrupted_count > 0) return "Review interrupted jobs";
+  if (jobs.pending_purge_count > 0) return "Review unfinished purges";
+  return null;
+}
+
+/**
  * Judge whether the job queue is configured and coping.
  *
  * @param status - The operator status.
@@ -278,11 +296,12 @@ function auditItem(status: StudioOperatorStatus): StudioReadinessItem {
 function jobsItem(status: StudioOperatorStatus): StudioReadinessItem {
   const jobs = status.jobs;
   if (jobs.configured) {
+    const review = jobReviewAction(jobs);
     return {
-      action: jobs.timed_out_count > 0 ? "Review timed-out jobs" : "Review job ledger",
+      action: review ?? "Review job ledger",
       key: "jobs",
       label: "Jobs",
-      status: jobs.timed_out_count > 0 ? "warning" : "ready",
+      status: review === null ? "ready" : "warning",
       value: `${jobs.completed_count} complete / ${jobs.active_count} active`,
     };
   }
