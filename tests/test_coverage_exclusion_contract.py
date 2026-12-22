@@ -27,6 +27,7 @@ import json
 import re
 import tomllib
 from datetime import UTC, datetime
+from fnmatch import fnmatchcase
 from pathlib import Path
 from typing import Any
 
@@ -152,21 +153,26 @@ def test_licensed_pragmas_name_their_invariant() -> None:
         assert named is not None and named.group(1) in ruled, row
 
 
-def _registered_guards() -> list[tuple[str, str, str, str]]:
-    """Return the rows of the coverage debt page's table of licensed guards.
+def _debt_rows(heading: str) -> list[tuple[str, str, str, str]]:
+    """Return the table rows of one section of the coverage debt page.
+
+    Parameters
+    ----------
+    heading : str
+        The section's heading.
 
     Returns
     -------
     list of tuple of str
-        The file, function, reason and invariant test cells of each row, in page order,
-        with the code marks of the first two removed.
+        The four cells of each row, in page order, with the outer code marks of the file and
+        function cells removed.
     """
-    section = DEBT_PAGE.read_text(encoding="utf-8").split("\n## Licensed guards\n", 1)[1]
+    section = DEBT_PAGE.read_text(encoding="utf-8").split(f"\n## {heading}\n", 1)[1]
     rows = []
     for line in section.split("\n## ", 1)[0].splitlines():
         if line.startswith("| `"):
-            path, function, reason, tests = (cell.strip() for cell in line.strip("|").split(" | "))
-            rows.append((path.strip("`"), function.strip("`"), reason, tests.rstrip(" |")))
+            path, function, third, fourth = (cell.strip() for cell in line.strip("|").split(" | "))
+            rows.append((path.strip("`"), function.strip("`"), third, fourth.rstrip(" |")))
     return rows
 
 
@@ -176,7 +182,7 @@ def test_the_coverage_debt_page_registers_every_licensed_guard() -> None:
     The rows name the guards in the order of the inventory. A row either names tests that
     exist, or says that the invariant has none yet, so the page shows the open debt.
     """
-    guards = _registered_guards()
+    guards = _debt_rows("Licensed guards")
     assert [guard[:2] for guard in guards] == [
         (row["path"], row["function"]) for row in _fixture()["licensed"]
     ]
@@ -187,6 +193,20 @@ def test_the_coverage_debt_page_registers_every_licensed_guard() -> None:
         for file, node in named:
             owners = set(_owners((ROOT / file).read_text(encoding="utf-8")).values())
             assert set(node.split("::")) <= owners, (file, node)
+
+
+def test_the_debt_page_lists_kept_code_only_for_files_still_omitted() -> None:
+    """A row about an omitted file names a file the run omits and functions that file has.
+
+    A file that is measured has its guards among the licensed ones, so its row here is stale.
+    """
+    # A pattern starts with the source root's variable or with ``*``; the path is given its slash.
+    patterns = [pattern.rpartition("}")[2] for pattern in _fixture()["omit"]]
+    for path, functions, _kept, reason in _debt_rows("Unreached code kept in omitted files"):
+        assert any(fnmatchcase(f"/{path}", pattern) for pattern in patterns), path
+        owners = set(_owners((ROOT / path).read_text(encoding="utf-8")).values())
+        assert set(functions.split("`, `")) <= owners, (path, functions)
+        assert len(reason) >= 40, (path, functions)
 
 
 def test_the_configured_exclude_lines_are_the_recorded_ones() -> None:
