@@ -404,7 +404,8 @@ header (16 B) + 2 × layer header (16 B) + weight words
 ### 6.3 Power budget
 
 ```python
-from sc_neurocore.edge import Board, PowerProfile, MemoryFootprint
+from sc_neurocore.edge import Board, PowerProfile
+from sc_neurocore.edge.power_estimator import MemoryFootprint
 
 prof = PowerProfile.for_board(Board.ESP32_C3, clock_mhz=80)
 print(prof.duty_cycled_uw(duty=0.2))  # µW at 20 % active

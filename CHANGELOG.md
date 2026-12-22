@@ -172,6 +172,12 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- The examples of thirty documentation pages import names that exist. The hook `docs-imports`
+  (`python -m tools.docs_import_check`) refuses an example that imports a missing name from `sc_neurocore`.
+
+- The page of `DestexheThalamicNeuron` says that the model, with its default parameters, fires once and then stays
+  depolarised. The pages of `DendrifyNeuron` and `TsodyksMarkramNeuron` show the measured output of their examples.
+
 - The threat model covers the boundary between the clients of a federated round and their server: what the noise, the
   commitment and the audit log stop, and what stays open.
 

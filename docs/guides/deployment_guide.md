@@ -213,13 +213,12 @@ AI accelerators.
 ### API
 
 ```python
-from sc_neurocore.compiler.intelligence import (
-    POSIT8_0, posit_encode, posit_decode,
-)
+from sc_neurocore.compiler.intelligence import posit_decode, posit_encode
+from sc_neurocore.compiler.intelligence.posit_arithmetic import POSIT8_1
 
 # Encode a membrane parameter
-encoded = posit_encode(-65.0, POSIT8_0)  # → 8-bit posit integer
-decoded = posit_decode(encoded, POSIT8_0)  # → ≈-65.0
+encoded = posit_encode(-65.0, POSIT8_1)
+decoded = posit_decode(encoded, POSIT8_1)  # → -64.0, the nearest value of eight bits
 ```
 
 ---

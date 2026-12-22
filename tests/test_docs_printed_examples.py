@@ -21,6 +21,9 @@ PAGES = (
     "guides/getting-started.md",
     "guides/USER_MANUAL.md",
     "api/snn_optimizer.md",
+    "api/models/dendrify.md",
+    "api/models/destexhe_thalamic.md",
+    "api/models/tsodyks_markram.md",
     "tutorials/66_snn_optimizer.md",
 )
 #: An example and, below it, the output it states.

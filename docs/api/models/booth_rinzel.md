@@ -466,24 +466,22 @@ print(f"V_s ≠ V_d: {abs(neuron.vs - neuron.vd) > 1.0}")
 ### Example 3: Motoneuron pool with recurrent excitation
 
 ```python
-from sc_neurocore.network import Network, Population, Projection
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
 from sc_neurocore.neurons.models.booth_rinzel import BoothRinzelNeuron
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count
 
-pool = Population(BoothRinzelNeuron, n=5)
-drive = PoissonInput(rate=200.0, weight=5.0, dt=0.001, seed=42)
+motoneurons = Population(BoothRinzelNeuron, n=5)
+drive = PoissonInput(n=5, rate_hz=200.0, weight=5.0)
+drive.target = motoneurons
+spikes = SpikeMonitor(motoneurons)
 
-net = Network()
-net.add_population("motoneurons", pool)
-net.add_input("descending", drive, target="motoneurons")
-
-mon = SpikeMonitor()
-net.add_monitor("spikes", mon, source="motoneurons")
-
-net.run(duration=2.0)
-print(f"Total spikes: {spike_count(mon)}")
+net = Network(
+    motoneurons,
+    drive,
+    Projection(motoneurons, motoneurons, weight=0.5, probability=0.5),
+    spikes,
+)
+net.run(duration=2.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (5 * 2.0):.1f} Hz")
 ```
 
 ---

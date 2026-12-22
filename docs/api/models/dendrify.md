@@ -55,6 +55,9 @@ def step(self, current: float) -> int:
     return 1 if crossing else 0
 ```
 
+```text
+```
+
 Forward Euler, single step per call. Dendrite updated first, then soma.
 
 ---
@@ -116,7 +119,8 @@ During the 10 ms plateau:
 - But the plateau continues → soma re-depolarises → spike again
 - Result: **burst of spikes** during the plateau duration
 
-The number of spikes in a dendritic-driven burst ≈ d_duration / ISI.
+A plateau starts again at once when the dendrite is still above its threshold, so `d_duration` sets the length of the
+burst only after the input has ended.
 
 ### Two thresholds
 
@@ -128,8 +132,9 @@ The number of spikes in a dendritic-driven burst ≈ d_duration / ISI.
 The dendritic threshold (−35) is 15 mV above the somatic threshold (−50).
 This means:
 
-- Weak input: soma fires (v_d < −35, no plateau)
-- Strong input: dendrite also fires → plateau → burst
+- A constant current into the dendrite reaches the dendritic threshold first: at 40 the soma settles near −52.7 mV
+  and stays silent, at 45 the plateau starts and the soma fires a burst.
+- The soma fires without a plateau only with other parameters, for example a stronger coupling `g_c`.
 
 ### Plateau refractoriness
 
@@ -143,12 +148,10 @@ After the 10 ms plateau ends (d_timer → 0):
 
 ## Behaviour
 
-### Three response modes
+### Response modes
 
 1. **Subthreshold:** Input too weak → no somatic or dendritic spike
-2. **Somatic only:** Moderate input → soma fires singles, dendrite
-   stays below −35 mV → standard LIF-like behaviour
-3. **Dendritic burst:** Strong input → v_d crosses −35 → 10 ms plateau
+2. **Dendritic burst:** Strong input → v_d crosses −35 → 10 ms plateau
    → burst of somatic spikes
 
 ### Supralinear amplification
@@ -425,55 +428,64 @@ Measured properties matching this model:
 
 ## Usage Examples
 
-### Example 1: Subthreshold vs dendritic burst
+### Example 1: From silence to the dendritic plateau
 
 ```python
 from sc_neurocore.neurons.models.dendrify import DendrifyNeuron
 
-# Weak input: somatic firing only
-n_weak = DendrifyNeuron()
-spikes_weak = sum(n_weak.step(10.0) for _ in range(10000))
-
-# Strong input: dendritic plateau + burst
-n_strong = DendrifyNeuron()
-spikes_strong = sum(n_strong.step(50.0) for _ in range(10000))
-
-print(f"Weak (I=10):  {spikes_weak} spikes")
-print(f"Strong (I=50): {spikes_strong} spikes")
-print(f"Supralinear gain: {spikes_strong / max(spikes_weak, 1):.1f}x")
+for current in (10.0, 40.0, 45.0, 50.0, 80.0):
+    neuron = DendrifyNeuron()
+    spikes = sum(neuron.step(current) for _ in range(10000))  # 1 s at 0.1 ms
+    print(f"current {current:.0f}: {spikes} spikes")
 ```
 
-### Example 2: Plateau duration effect on burst length
+```text
+current 10: 0 spikes
+current 40: 0 spikes
+current 45: 105 spikes
+current 50: 256 spikes
+current 80: 352 spikes
+```
+
+With the default parameters a constant current reaches the threshold of the dendrite before that of the soma. The
+neuron is silent up to a current of 40 and fires fast as soon as the plateau starts.
+
+### Example 2: A longer plateau outlasts the input
 
 ```python
 from sc_neurocore.neurons.models.dendrify import DendrifyNeuron
 
-for d_dur in [5.0, 10.0, 20.0, 50.0]:
-    n = DendrifyNeuron(d_duration=d_dur)
-    spikes = sum(n.step(50.0) for _ in range(10000))
-    print(f"d_duration={d_dur:4.0f} ms: {spikes} spikes")
+for duration in (5.0, 10.0, 20.0, 50.0):
+    neuron = DendrifyNeuron(d_duration=duration)
+    spikes = sum(neuron.step(80.0 if step < 200 else 0.0) for step in range(3000))  # 20 ms of input
+    print(f"plateau of {duration:.0f} ms: {spikes} spikes")
+```
+
+```text
+plateau of 5 ms: 4 spikes
+plateau of 10 ms: 5 spikes
+plateau of 20 ms: 5 spikes
+plateau of 50 ms: 9 spikes
 ```
 
 ### Example 3: Network with dendritic neurons
 
 ```python
-from sc_neurocore.network import Network, Population
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor
 from sc_neurocore.neurons.models.dendrify import DendrifyNeuron
-from sc_neurocore.input_sources import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count
 
-pop = Population(DendrifyNeuron, n=20, label="dendritic")
-net = Network()
-net.add_population("layer", pop)
+dendritic = Population(DendrifyNeuron, n=20)
+drive = PoissonInput(n=20, rate_hz=500.0, weight=200.0)
+drive.target = dendritic
+spikes = SpikeMonitor(dendritic)
 
-stim = PoissonInput(rate=500.0, weight=50.0, dt=0.001, seed=42)
-net.add_input("drive", stim, target="layer")
+net = Network(dendritic, drive, spikes)
+net.run(duration=2.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (20 * 2.0):.1f} Hz")
+```
 
-mon = SpikeMonitor()
-net.add_monitor("spk", mon, source="layer")
-net.run(duration=2.0)
-print(f"Total spikes: {spike_count(mon)}")
+```text
+Spikes: 1545, mean rate: 38.6 Hz
 ```
 
 ---

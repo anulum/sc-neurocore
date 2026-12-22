@@ -477,23 +477,17 @@ for sigma in [0.0, 1.0, 3.0, 5.0, 10.0]:
 ### Example 3: Network of stochastic neurons
 
 ```python
-from sc_neurocore.network import Network, Population
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor
 from sc_neurocore.neurons.models.stochastic_if import StochasticIFNeuron
-from sc_neurocore.input_sources import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count
 
-pop = Population(StochasticIFNeuron, n=50, label="noisy")
-net = Network()
-net.add_population("cortex", pop)
+cortex = Population(StochasticIFNeuron, n=50)
+drive = PoissonInput(n=50, rate_hz=500.0, weight=40.0)
+drive.target = cortex
+spikes = SpikeMonitor(cortex)
 
-stim = PoissonInput(rate=500.0, weight=20.0, dt=0.001, seed=42)
-net.add_input("drive", stim, target="cortex")
-
-mon = SpikeMonitor()
-net.add_monitor("spk", mon, source="cortex")
-net.run(duration=2.0)
-print(f"Population spikes: {spike_count(mon)}")
+net = Network(cortex, drive, spikes)
+net.run(duration=2.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (50 * 2.0):.1f} Hz")
 ```
 
 ---

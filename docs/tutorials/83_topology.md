@@ -17,8 +17,8 @@ properties more than individual neuron parameters:
 | Scale-free (Barabási-Albert) | Hub-dominated, fragile | High throughput, low robustness |
 | Modular | Community structure | Task-specific subnetworks |
 
-SC-NeuroCore uses small-world connectivity by default — it produces
-the best balance of local clustering and global integration.
+A `Projection` connects its populations at random unless you pass
+`topology="small_world"` or another name.
 
 ## TopologyAnalyzer
 
@@ -28,9 +28,9 @@ from sc_neurocore.topology import TopologyAnalyzer
 
 rng = np.random.RandomState(42)
 
-# Random sparse connectivity (100 neurons, 10% connection probability)
-W = (rng.random((100, 100)) < 0.1).astype(float)
-np.fill_diagonal(W, 0)
+# Random sparse connectivity (100 neurons, 10% connection probability, same in both directions)
+pairs = np.triu(rng.random((100, 100)) < 0.1, k=1)
+W = (pairs | pairs.T).astype(float)
 
 analyzer = TopologyAnalyzer(W)
 report = analyzer.analyze()
@@ -38,8 +38,8 @@ report = analyzer.analyze()
 print(f"Nodes: {report.n_nodes}")
 print(f"Edges: {report.n_edges}")
 print(f"Density: {report.density:.3f}")
-print(f"Clustering coefficient: {report.clustering:.3f}")
-print(f"Mean path length: {report.mean_path_length:.2f}")
+print(f"Clustering coefficient: {report.clustering_coefficient:.3f}")
+print(f"Mean path length: {report.avg_path_length:.2f}")
 print(f"Small-world sigma: {report.small_world_sigma:.2f}")
 print(f"Modularity: {report.modularity:.3f}")
 ```
@@ -61,33 +61,34 @@ Networks with high clustering AND short path lengths are "small-world."
 This is the optimal regime for spiking networks:
 
 ```python
-# Generate small-world connectivity
-from sc_neurocore.network.topology import generate_connectivity
+from sc_neurocore.network.topology import small_world
+
+
+def matrix(connectivity, n):
+    """Turn compressed sparse rows into a square weight matrix."""
+    starts, targets, weights = connectivity
+    dense = np.zeros((n, n))
+    for source in range(n):
+        row = slice(starts[source], starts[source + 1])
+        dense[source, targets[row]] = weights[row]
+    return dense
+
 
 # Watts-Strogatz small-world
-W_sw = generate_connectivity(100, topology="small_world", p_rewire=0.1, k=10)
+W_sw = matrix(small_world(100, k=10, p_rewire=0.1, weight=1.0), 100)
 report_sw = TopologyAnalyzer(W_sw).analyze()
 
-# Compare with random
-W_rand = generate_connectivity(100, topology="random", p=0.1)
-report_rand = TopologyAnalyzer(W_rand).analyze()
-
-print(f"Small-world: C={report_sw.clustering:.3f}, L={report_sw.mean_path_length:.2f}, "
-      f"σ={report_sw.small_world_sigma:.2f}")
-print(f"Random:      C={report_rand.clustering:.3f}, L={report_rand.mean_path_length:.2f}, "
-      f"σ={report_rand.small_world_sigma:.2f}")
+# Compare with the random network from above
+for name, result in (("Small-world", report_sw), ("Random", report)):
+    print(f"{name}: C={result.clustering_coefficient:.3f}, "
+          f"L={result.avg_path_length:.2f}, σ={result.small_world_sigma:.2f}")
 ```
 
-## Modularity Detection
+## Modularity
 
-Find functional communities in your network:
-
-```python
-communities = analyzer.detect_communities()
-print(f"Communities found: {len(communities)}")
-for i, comm in enumerate(communities):
-    print(f"  Community {i}: {len(comm)} neurons")
-```
+`report.modularity` is Newman's Q for one partition: each connected component counts as a
+community. It is 0 for a connected network and rises when the network falls into separate
+parts. The analyser does not search for communities inside a connected network.
 
 ## Integration with Studio
 

@@ -61,6 +61,9 @@ def step(self, current: float, presynaptic_spike: bool = False) -> int:
     return 0
 ```
 
+```text
+```
+
 **Two-argument step:** `step(current, presynaptic_spike=False)`. The
 second argument triggers the STP update.
 
@@ -424,61 +427,39 @@ STP dysfunction is implicated in:
 
 ## Usage Examples
 
-### Example 1: Depression under repeated stimulation
+The argument `presynaptic_spike` releases transmitter; `current` only drives the membrane. One step is 0.1 ms.
+
+### Example 1: The synaptic current during a train of spikes
 
 ```python
-from sc_neurocore.neurons.models.tsodyks_markram import (
-    TsodyksMarkramNeuron,
-)
+from sc_neurocore.neurons.models.tsodyks_markram import TsodyksMarkramNeuron
 
-syn = TsodyksMarkramNeuron()
-responses = []
-for i in range(20):
-    # Simulate a spike every 50 ms (20 Hz)
-    for _ in range(50):
-        syn.step(0.0)
-    r = syn.step(1.0)  # spike
-    responses.append(syn.x * syn.u)  # effective synaptic weight
-
-print("Depression ratio:", responses[-1] / responses[0])
-```
-
-### Example 2: Facilitation at different frequencies
-
-```python
-from sc_neurocore.neurons.models.tsodyks_markram import (
-    TsodyksMarkramNeuron,
-)
-
-for freq in [5, 10, 20, 50, 100]:
-    syn = TsodyksMarkramNeuron()
-    interval = int(1000.0 / freq)  # ms → steps
+for rate_hz in (5, 10, 20, 50, 100):
+    synapse = TsodyksMarkramNeuron()
+    gap = round(1000 / rate_hz / synapse.dt)  # steps between two spikes
+    released = []
     for _ in range(10):
-        for _ in range(interval):
-            syn.step(0.0)
-        syn.step(1.0)
-    print(f"{freq:3d} Hz: u={syn.u:.3f} x={syn.x:.3f} ux={syn.u*syn.x:.3f}")
+        for _ in range(gap - 1):
+            synapse.step(0.0)
+        x_before = synapse.x
+        synapse.step(0.0, presynaptic_spike=True)
+        released.append(synapse.a_se * synapse.u * x_before)
+    print(f"{rate_hz:3d} Hz: first {released[0]:.1f}, second {released[1]:.1f}, tenth {released[-1]:.1f}")
 ```
 
-### Example 3: Network with STP synapses
-
-```python
-from sc_neurocore.network import Network, Population
-from sc_neurocore.neurons.models.tsodyks_markram import (
-    TsodyksMarkramNeuron,
-)
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count
-
-pop = Population(TsodyksMarkramNeuron, n=20)
-net = Network()
-net.add_population("stp_synapses", pop)
-
-mon = SpikeMonitor()
-net.add_monitor("spikes", mon, source="stp_synapses")
-net.run(duration=5.0)
-print(f"Total: {spike_count(mon)}")
+```text
+  5 Hz: first 18.0, second 19.6, tenth 21.5
+ 10 Hz: first 18.0, second 18.3, tenth 16.7
+ 20 Hz: first 18.0, second 17.2, tenth 10.5
+ 50 Hz: first 18.0, second 16.3, tenth 4.8
+100 Hz: first 18.0, second 16.0, tenth 2.5
 ```
+
+At 5 Hz the release grows from spike to spike, because the utilisation `u` decays more slowly than the resources `x`
+recover. From 10 Hz on the resources run out, and the release falls below the first one.
+
+A `Population` passes a current to its neurons and no presynaptic spikes. In a network the plasticity of this model
+therefore stays at rest; call `step` yourself to use it.
 
 ---
 
@@ -499,8 +480,8 @@ print(f"Total: {spike_count(mon)}")
 
 | Stage | Status | Notes |
 |-------|--------|-------|
-| Import + construction | PASS | x=1, u=0.2, v=0 |
-| step() output | PASS | Returns rate/spike indicator |
+| Import + construction | PASS | x=1, u=0.2, v=−65 |
+| step() output | PASS | Returns 1 for a spike, else 0 |
 | STP dynamics | PASS | x depletes, u facilitates |
 | State finite (20K) | PASS | All vars finite |
 | Deterministic | PASS | Bit-exact |

@@ -240,7 +240,7 @@ print(f"Compression: {fp32_bits / total_bits:.1f}×")
 ### 4.5 FP8 Standalone Encoding
 
 ```python
-from sc_neurocore.compiler.intelligence.core import (
+from sc_neurocore.compiler.intelligence.mxfp_encoding import (
     mxfp_encode_block, mxfp_decode_block,
     FP8_E4M3, FP8_E5M2,
 )

@@ -463,26 +463,17 @@ print(f"h_cap = {neuron.h_cap:.4f} (P-type inactivation)")
 ### Example 3: Cerebellar network with Purkinje population
 
 ```python
-from sc_neurocore.network import Network, Population, Projection
-from sc_neurocore.neurons.models.de_schutter_purkinje import (
-    DeSchutterPurkinjeNeuron,
-)
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor
+from sc_neurocore.neurons.models.de_schutter_purkinje import DeSchutterPurkinjeNeuron
 
-pc_pop = Population(DeSchutterPurkinjeNeuron, n=5)
-pf_input = PoissonInput(rate=50.0, weight=100.0, dt=0.001, seed=42)
+purkinje = Population(DeSchutterPurkinjeNeuron, n=5)
+drive = PoissonInput(n=5, rate_hz=500.0, weight=100.0)
+drive.target = purkinje
+spikes = SpikeMonitor(purkinje)
 
-net = Network()
-net.add_population("purkinje", pc_pop)
-net.add_input("parallel_fibres", pf_input, target="purkinje")
-
-mon = SpikeMonitor()
-net.add_monitor("pc_spikes", mon, source="purkinje")
-
-net.run(duration=2.0)
-print(f"Purkinje spikes: {spike_count(mon)}")
+net = Network(purkinje, drive, spikes)
+net.run(duration=2.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (5 * 2.0):.1f} Hz")
 ```
 
 ---

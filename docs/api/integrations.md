@@ -93,14 +93,8 @@ tests skip.
 
 The earlier `lava_bridge.py` module-docstring usage example
 imported a non-existent `LoihiDenseProcess`. The class has always
-been called `SCDenseProcess`, paired with `PySCDenseModel`. The
-docstring is now corrected:
-
-```python
-from sc_neurocore.integrations.lava_bridge import (
-    SCtoLavaConverter, export_weights_loihi, SCDenseProcess,
-)
-```
+been called `SCDenseProcess`, paired with `PySCDenseModel`, and the
+docstring now names it.
 
 Plus the package `__init__.py` now re-exports the 5 always-importable
 symbols (so `from sc_neurocore.integrations import X` works for the

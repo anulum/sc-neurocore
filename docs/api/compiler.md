@@ -119,7 +119,7 @@ per-call layout. An explicit `bit_select_tables=True` enables bit selection
 independently of sharing. The source records `"program_constants": "shared"`
 when a later program uses a populated pool and `"table_selection": "index_bits"`
 when it uses bit selection. On replay each absent field disables its
-optimization. Every layout requires exact graph equality on replay.
+optimisation. Every layout requires exact graph equality on replay.
 Changing layouts can change value identifiers and output hashes.
 
 Parameters and states are encoded in Q$m$.$f$ signed format:
@@ -286,7 +286,7 @@ derivatives and repeated assignments within an option. See the
 
 The CLI rejects quantities that wrap when encoded, and nonzero parameters,
 initial states, reset constants, integration steps, literal reciprocals and
-modulo periods that quantize to zero. Ordinary small literals may round to
+modulo periods that quantise to zero. Ordinary small literals may round to
 zero. A map does not multiply by the timestep. These checks cover the
 encoded inputs only. Intermediate arithmetic can still overflow at runtime.
 The Python Verilog compiler also checks the integration step against the
@@ -373,9 +373,9 @@ To record a proof-only transformation in Python, capture the ordinary output
 with `RtlArtifact.emit(graph)` from `sc_neurocore.compiler`.
 Call `artifact.with_proof_transform(kind, taps=...)` for state taps or
 `artifact.with_proof_transform(kind, signals=...)` for free inputs. Write the
-returned artifact's `verilog` as UTF-8 and pass the artifact to
+returned artefact's `verilog` as UTF-8 and pass the artefact to
 `write_guarantee_summary(graph, path, verilog=artifact)`. The writer checks
-that the saved RTL and graph match the artifact. Its transform entries are
+that the saved RTL and graph match the artefact. Its transform entries are
 `ProofTransformApplication` records from the same compiler API.
 
 The Dense matrix job proves the run window, row-major bitstream sampling,
@@ -1207,7 +1207,7 @@ print(bundle.manifest_path)
 
 The manifest records operation counts and whether `firtool` is available.
 
-### 4.3 Weight Quantizer
+### 4.3 Weight Quantiser
 
 ```python
 import numpy as np
@@ -1282,7 +1282,7 @@ proof used by the Python and Rust deployment surfaces:
 
 These fields are static envelope claims over absolute product magnitudes.  They
 do not rely on cancellation in the realised dot product, so a small output code
-does not weaken the predeployment overflow proof.  The quantizer delegates
+does not weaken the predeployment overflow proof.  The quantiser delegates
 these manifest fields to
 `sc_neurocore.compiler.static_analysis.prove_fixed_point_envelope()`, so the
 standalone static-analysis API and dense deployment reports share one Python
@@ -1406,15 +1406,21 @@ equation-to-Verilog product-rounding contract in Section 1.2.
 ### 4.4 Adaptive Precision
 
 ```python
-from sc_neurocore.compiler.adaptive_precision import AdaptivePrecisionConfig
+import numpy as np
+from sc_neurocore.compiler.adaptive_precision import assign_lengths
 
-config = AdaptivePrecisionConfig(
-    low_precision=8,        # LP mode (Q4.4)
-    high_precision=16,      # HP mode (Q8.8)
-    switch_threshold=0.1,   # Switch to HP when gradient > 0.1
-    hysteresis=0.05,        # Stay in HP until gradient < 0.05
+rng = np.random.default_rng(42)
+plan = assign_lengths(
+    [rng.random((32, 16)), rng.random((8, 32))],
+    layer_names=["hidden", "output"],
+    max_length=1024,
+    target_error=0.05,
 )
+for layer in plan:
+    print(layer.name, layer.bitstream_length, layer.error_bound)
 ```
+
+`assign_lengths` gives each layer its own bitstream length.
 
 ### 4.5 IR Type Checker
 
@@ -1539,18 +1545,16 @@ Python and C setter names use `set_v_rest`/`sc_lif_set_v_rest` suffixes.
 ### 5.1 Full Synthesis Flow
 
 ```python
-from sc_neurocore.compiler.pipeline import run_synthesis_pipeline
+from sc_neurocore.compiler.pipeline import CompilerPipeline
 
-result = run_synthesis_pipeline(
-    verilog_path="build/sc_lif.v",
-    target="ice40",
-    freq_mhz=100,
-    output_dir="build/",
-)
-print(f"LUTs: {result.lut_count}")
-print(f"FFs: {result.ff_count}")
-print(f"Fmax: {result.fmax_mhz:.1f} MHz")
+pipeline = CompilerPipeline(work_dir="build")
+netlist = pipeline.run_synthesis("build/sc_lif.v", target_fpga="ice40")
+layout = pipeline.run_pnr(netlist, target_device="up5k")
+print(layout)
 ```
+
+Both steps return the path of the file they wrote and raise `SCCompilerError` when a tool is missing, times
+out or fails. They need `yosys` and `nextpnr-ice40`.
 
 ### 5.2 Pipeline Stages
 
@@ -1746,7 +1750,7 @@ print('Multi-target: PASS')
 "
 ```
 
-### 8.3 Quantizer Test
+### 8.3 Quantiser Test
 
 For signed formats, the integer width includes the sign bit. The maximum
 reported by `QFormat.max_value` is a safe binary64 input. For wide words,
@@ -1861,7 +1865,7 @@ freshness. Design correctness still requires simulation and timing checks.
 | Yosys synthesis fails | Unsupported Verilog construct | Check target compatibility |
 | Power estimate zero | Empty Verilog source | Verify compilation output |
 | MLIR bundle missing firtool | firtool not installed | Install CIRCT toolchain |
-| Pipeline path rejected | Artifact path escapes `work_dir` | Write artifacts beneath the configured work directory |
+| Pipeline path rejected | Artefact path escapes `work_dir` | Write artefacts beneath the configured work directory |
 
 ---
 
@@ -2074,7 +2078,7 @@ nearest code to `sqrt(2**(3*f)/a)`, ties rounded up, saturated at the positive
 signed-word maximum. The argument is narrowed to its signed word before the
 unit. Nonpositive codes return an explicit zero sentinel outside the mathematical
 domain; this is not a real reciprocal-root result or a hardware exception.
-Models must preserve positivity after quantization and wrapping.
+Models must preserve positivity after quantisation and wrapping.
 
 The datapath compares split products in base `2**32`, so it needs neither a
 wide integer division nor an overflowing `2**(3*f)` temporary. Every eagerly
@@ -2108,19 +2112,19 @@ Integral constants admit negative bases and preserve odd/even signs. Positive
 constants admit a zero base; negative constants exclude it. A literal zero
 produces saturated one, including `0**0`. Inputs outside these domains return
 a zero sentinel in fixed targets, outside the approximation claim. Preserve
-the mathematical domain after quantization and wrapping. Floating targets
-retain their language and math-library behavior outside it.
+the mathematical domain after quantisation and wrapping. Floating targets
+retain their language and math-library behaviour outside it.
 
 The datapath evaluates `exp2(exponent*log2(abs(base)))` internally at Q56. It
-uses a normalized atanh logarithm and a degree-20 exponential polynomial,
+uses a normalised atanh logarithm and a degree-20 exponential polynomial,
 split products and restoring fractional division. All eagerly evaluated
 intermediates fit signed 64 bits at admitted formats (2–32 word bits,
 `fraction <= 30`, `data_width + fraction <= 61`). The final magnitude is
 rounded to nearest, ties up, then signed and saturated. This approximates the
 real power; it does not claim universally correct rounding.
 
-`hardware_numeric_contract` retains each distinct constant specialization and
-the dynamic specialization separately. Each records its actual mathematical
+`hardware_numeric_contract` retains each distinct constant specialisation and
+the dynamic specialisation separately. Each records its actual mathematical
 domain, independent literal encoding, measured worst input, sampled versus
 exhaustive status, and a separate conservative global arithmetic bound.
 Literal domains through eight word bits and dynamic domains through four
@@ -2128,7 +2132,7 @@ bits are exhaustive; wider deterministic measurements are samples. See the
 [generated accuracy report](../validation/function_units_v2_accuracy.md).
 
 The legacy default remains `lut-v1`. Existing integer powers 2–8 keep their
-repeated-multiply behavior, including intermediate word rounding and wrap;
+repeated-multiply behaviour, including intermediate word rounding and wrap;
 canonical square/cube roots keep their existing units. These legacy paths do
 not inherit the general power approximation bound. In v2, constants merely
 near one half or one third use their actual exponent in the general unit.

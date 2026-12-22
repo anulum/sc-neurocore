@@ -157,6 +157,13 @@ repos:
               docstring_policy_git\.py|docstring_policy_scope\.py|documentation_debt\.py|doc_debt_ceiling\.py
             )
           )$
+      # Every sc_neurocore import in a Python example of the documentation exists.
+      - id: docs-imports
+        name: imports in the documentation examples
+        entry: python -m tools.docs_import_check
+        language: system
+        pass_filenames: false
+        files: '^(src/sc_neurocore/.*\.py|docs/.*\.md|[^/]+\.md|tools/docs_import_check\.py)$'
       - id: coverage-scope-drift
         name: coverage scope drift
         entry: python -m tools.coverage_scope --check

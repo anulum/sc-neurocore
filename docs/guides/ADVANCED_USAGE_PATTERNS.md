@@ -1,97 +1,77 @@
-# Advanced Usage Patterns: Pushing the Frontiers
+# Advanced Usage Patterns
 
-**Version:** 4.3.0
-**Target**: Advanced Developers & Researchers
+For readers who know the basic layers and networks. Every example on this page runs as it stands.
 
 ---
 
-## 1. GPU Acceleration
+## 1. A layer on the GPU
 
-For networks exceeding 1,000 neurons, CPU processing becomes a bottleneck. `sc-neurocore` supports JAX-based GPU acceleration.
-
-### How to Enable
-
-Ensure `jax` and `jaxlib` are installed with CUDA support. Then, initialize your layer with the `backend='jax'` flag:
+`VectorizedSCLayer` runs on the graphics processor when CuPy is installed and on the CPU otherwise.
+`use_gpu=False` keeps it on the CPU.
 
 ```python
-from sc_neurocore.layers.vectorized_layer import VectorizedLayer
+import numpy as np
+from sc_neurocore.layers.vectorized_layer import HAS_CUPY, VectorizedSCLayer
 
-layer = VectorizedLayer(size=10000, backend='jax')
+layer = VectorizedSCLayer(n_inputs=64, n_neurons=128, length=1024)
+rates = layer.forward(np.full(64, 0.5))
+print(rates.shape, "GPU" if HAS_CUPY else "CPU")
 ```
 
-**What happens?**
-
-- The membrane potential updates and spike checks are offloaded to GPU kernels.
-- Spike data is kept in GPU memory to minimize host-to-device transfers.
+For sparse weights pass `sparse=True`; it needs SciPy.
 
 ---
 
-## 2. Hardware Integration (PYNQ-Z2)
+## 2. The PYNQ-Z2 driver
 
-The ultimate goal of `sc-neurocore` is deployment on FPGA hardware.
-
-### Using the PYNQ Driver
-
-If running on a PYNQ-Z2 board:
+`SC_NeuroCore_Driver` cannot run a network on a board yet. `mode="HARDWARE"` loads a bitstream and
+then `run_step` raises `NotImplementedError`, because the data transfer is not written. In
+`mode="EMULATION"` `run_step` returns 16 pseudo-random numbers, so that you can write the code
+around it. The package `sc_neurocore.drivers` is in the source checkout, not in the default wheel.
 
 ```python
-from sc_neurocore.drivers.pynq_driver import PYNQNeurocoreDriver
+from sc_neurocore.drivers.sc_neurocore_driver import SC_NeuroCore_Driver
 
-driver = PYNQNeurocoreDriver(bitstream='sc_neurocore.bit')
-driver.load_weights(my_weights)
-results = driver.run(input_spikes)
+driver = SC_NeuroCore_Driver(mode="EMULATION")
+driver.write_layer_params(1, {"gain": 0.5})
+print(driver.run_step([0.5, 0.8, 0.1]))
 ```
 
-### Behavioral Equivalence
-
-Use `test_behavioral_equivalence.py` to verify that your software model matches the hardware bitstream output. The SCPN requires bit-true precision for L1-L2 cross-validation.
+To compare a circuit with the Python model use [co-simulation](cosimulation_guide.md).
 
 ---
 
-## 3. Custom Learning Rules
+## 3. Your own learning rule
 
-While STDP is provided by default, you can implement your own learning rules by subclassing `BaseLearningRule`.
-
-### Example: Reward-Modulated STDP
+A learning rule is a synapse that changes its weight. Take an existing one as the base, for example
+the reward-modulated rule: it collects coincidences in a trace and changes the weight only when a
+reward arrives.
 
 ```python
-class RewardSTDP(BaseLearningRule):
-    def update(self, w, pre_spikes, post_spikes, reward_signal):
-        # Calculate standard STDP trace
-        dw = self.calculate_stdp(pre_spikes, post_spikes)
-        # Gate the update with a global reward signal (e.g., L15 SEC score)
-        return w + self.eta * dw * reward_signal
+from sc_neurocore.synapses.r_stdp import RewardModulatedSTDPSynapse
+
+
+class CappedRewardSynapse(RewardModulatedSTDPSynapse):
+    """Limit the reward that one step can apply."""
+
+    def apply_reward(self, reward: float) -> None:
+        """Apply at most a reward of one in either direction."""
+        super().apply_reward(max(-1.0, min(1.0, reward)))
+
+
+synapse = CappedRewardSynapse(w_min=0.0, w_max=1.0, w=0.5, length=64)
+for _ in range(20):
+    synapse.process_step(pre_bit=1, post_bit=1)
+synapse.apply_reward(5.0)
+print(synapse.w)
 ```
 
 ---
 
-## 4. The Lazarus Protocol: Root-Level Intervention
+## 4. Speed
 
-In advanced SCPN simulations, the Director (L16) can intervene directly in the neurocore.
-
-### Direct State Injection
-
-```python
-# The Director forces a specific neural state
-director.override_layer_state(layer_id=2, new_potentials=healthy_mask)
-```
-
-This bypasses normal synaptic input and is used to simulate "Theurgic Mode" interventions for cellular regeneration. **Warning**: This violates standard neurocore causality and should only be used in L16-enabled simulations.
-
----
-
-## 5. Exotic Computing Layers
-
-Explore the `sc_neurocore.exotic` module for non-standard computing paradigms:
-
-- **Chaos Reservoir**: Using chaotic oscillators for high-dimensional reservoir computing.
-- **Optogenetic Control**: Simulating light-based stimulation and inhibition.
-- **Quantum-Classical Bridges**: Direct coupling between Q-bits (L1) and Spiking Neurons (L2).
-
----
-
-## 6. Performance Optimization Tips
-
-1. **Vectorize everything**: Avoid Python loops inside the simulation step. Use the `VectorizedLayer` class.
-2. **Use Sparse Matrices**: For large, sparsely connected networks, use `scipy.sparse` weight matrices.
-3. **Float32 vs Float64**: For most neuromorphic tasks, `float32` provides sufficient precision and is twice as fast on most hardware.
+1. Give a whole layer to one `VectorizedSCLayer` instead of looping over neurons in Python.
+2. Use `backend="auto"` in `Network.run`. It takes the Rust engine when the engine can run the
+   network exactly and Python otherwise.
+3. Short bitstreams are faster and less exact. The standard error of a value p in a stream of L bits
+   is √(p(1−p)/L): 0.031 at p = 0.5 and L = 256.

@@ -59,9 +59,19 @@ Use firing rates as input probabilities to an SC dense layer:
 ```python
 from sc_neurocore.layers.sc_dense_layer import SCDenseLayer
 
-layer = SCDenseLayer(n_inputs=3, n_neurons=2, length=256)
-output = layer.forward(probs.tolist())
-print(f"SC layer output: {output}")
+layer = SCDenseLayer(
+    n_neurons=2,
+    x_inputs=probs.tolist(),
+    weight_values=[0.6, 0.4, 0.8],
+    x_min=0.0,
+    x_max=1.0,
+    w_min=0.0,
+    w_max=1.0,
+    length=256,
+    y_max=0.5,  # current at a dot product of 1
+)
+layer.run(200)
+print(f"SC layer spikes: {layer.get_spike_trains().sum(axis=1)}")
 ```
 
 Or use a VectorizedSCLayer for higher performance:
@@ -88,14 +98,19 @@ from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
 # Convert spike trains to current matrix
 currents = spike_trains_to_population_input(spike_times, duration_ms=200.0)
 
-# Create a population driven by experimental data
-pop = Population(HodgkinHuxleyNeuron, n=3, label="driven")
-stimulus = TimedArray(currents * 5.0, dt=0.001)  # scale current
-monitor = SpikeMonitor(pop)
+# One neuron for each unit, because a TimedArray drives a whole population with one current
+net = Network()
+monitors = []
+for unit in range(currents.shape[1]):
+    neuron = Population(HodgkinHuxleyNeuron, n=1, label=f"unit{unit}")
+    stimulus = TimedArray(currents[:, unit] * 50.0, dt=0.001)
+    stimulus.target = neuron
+    monitors.append(SpikeMonitor(neuron))
+    for part in (neuron, stimulus, monitors[-1]):
+        net.add(part)
 
-net = Network(pop, stimulus, monitor)
 net.run(duration=0.2, dt=0.001)
-print(f"Model spikes: {monitor.count}")
+print(f"Model spikes: {[monitor.count for monitor in monitors]}")
 ```
 
 ## 4. From SpikeInterface SortingExtractor
@@ -139,23 +154,21 @@ Compare your SC model's output against recorded data:
 
 ```python
 import numpy as np
-from sc_neurocore.analysis import (
-    firing_rate,
-    coefficient_of_variation,
-    spike_train_correlation,
-)
+from sc_neurocore.analysis import cv_isi, firing_rate
 
-# Experimental spike trains
-exp_trains = spike_times
 
-# Model spike trains (from SpikeMonitor)
-model_trains = monitor.spike_trains
+def binary(steps, length=200):
+    """Turn spike times in whole milliseconds into one value for each step."""
+    train = np.zeros(length, dtype=np.int8)
+    train[np.asarray(steps, dtype=int)] = 1
+    return train
 
-# Compare statistics
-for unit_id in exp_trains:
-    exp_rate = firing_rate(exp_trains[unit_id], duration=0.2)
-    model_rate = firing_rate(model_trains.get(unit_id, np.array([])), duration=0.2)
-    print(f"Unit {unit_id}: exp={exp_rate:.1f} Hz, model={model_rate:.1f} Hz")
+
+for unit, times in enumerate(spike_times.values()):
+    recorded = binary(times)
+    modelled = binary(monitors[unit].spike_times)
+    print(f"Unit {unit}: recorded {firing_rate(recorded, dt=0.001):.1f} Hz, "
+          f"model {firing_rate(modelled, dt=0.001):.1f} Hz, CV of the recording {cv_isi(recorded):.2f}")
 ```
 
 ## Workflow Summary

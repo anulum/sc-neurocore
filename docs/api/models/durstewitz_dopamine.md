@@ -471,35 +471,22 @@ print(f"Delay period spikes: {spikes_delay}")
 ### Example 3: PFC network with D1 modulation
 
 ```python
-from sc_neurocore.network import Network, Population, Projection
-from sc_neurocore.neurons.models.durstewitz_dopamine import (
-    DurstewitzDopamineNeuron,
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
+from sc_neurocore.neurons.models.durstewitz_dopamine import DurstewitzDopamineNeuron
+
+prefrontal = Population(DurstewitzDopamineNeuron, n=20, params={"d1_level": 0.7})
+drive = PoissonInput(n=20, rate_hz=100.0, weight=5.0)
+drive.target = prefrontal
+spikes = SpikeMonitor(prefrontal)
+
+net = Network(
+    prefrontal,
+    drive,
+    Projection(prefrontal, prefrontal, weight=3.0, probability=0.2),
+    spikes,
 )
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count, firing_rate
-
-pfc = Population(DurstewitzDopamineNeuron, n=20)
-# Set D1 level for all neurons
-for neuron in pfc.neurons:
-    neuron.d1_level = 0.7
-
-recurrent = Projection(
-    source=pfc, target=pfc,
-    weight=3.0, probability=0.2,
-)
-drive = PoissonInput(rate=100.0, weight=5.0, dt=0.001, seed=42)
-
-net = Network()
-net.add_population("pfc", pfc)
-net.add_projection("recurrent", recurrent)
-net.add_input("drive", drive, target="pfc")
-
-mon = SpikeMonitor()
-net.add_monitor("spikes", mon, source="pfc")
-
-net.run(duration=5.0)
-print(f"Total: {spike_count(mon)}, Rate: {firing_rate(mon, duration=5.0):.1f} Hz")
+net.run(duration=5.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (20 * 5.0):.1f} Hz")
 ```
 
 ---

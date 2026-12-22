@@ -91,7 +91,7 @@ Brunel (2000). Compare firing rates against your Brian2 implementation.
 from sc_neurocore.analysis import (
     firing_rate, cv_isi, fano_factor,
     victor_purpura_distance, phase_locking_value,
-    mutual_information, granger_causality,
+    mutual_information, pairwise_granger_causality,
     gpfa, spade_detect,
 )
 ```
@@ -171,9 +171,10 @@ the claim to the committed training log and checkpoint hashes.
 ### Export to hardware
 
 ```python
-from sc_neurocore.training import to_sc_weights
+from sc_neurocore.training import SpikingNet
 
-sc_weights = to_sc_weights(trained_model)
+model = SpikingNet(n_input=784, n_hidden=128, n_output=10)
+sc_weights = model.to_sc_weights()
 # Weights are normalised to [0, 1] for bitstream encoding
 ```
 

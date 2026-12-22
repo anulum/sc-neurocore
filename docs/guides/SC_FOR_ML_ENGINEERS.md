@@ -122,18 +122,22 @@ quantisation-aware training.
 Use a differentiable surrogate for the LIF spike function:
 
 ```python
-# SC-NeuroCore provides surrogate gradient utilities
-from sc_neurocore.learning import SurrogateGradientTrainer
+import torch
+from sc_neurocore.training import SpikingNet, fast_sigmoid
 
-trainer = SurrogateGradientTrainer(
-    network=[layer1, layer2],
-    surrogate="fast_sigmoid",  # or "triangular", "arctangent"
-    lr=0.001,
-)
+model = SpikingNet(n_input=16, n_hidden=32, n_output=4, surrogate_fn=fast_sigmoid)
+optimiser = torch.optim.Adam(model.parameters(), lr=0.001)
 
-for epoch in range(10):
-    for x, y in dataloader:
-        loss = trainer.train_step(x, y)
+inputs = (torch.rand(25, 8, 16) < 0.3).float()  # time steps, batch, inputs
+labels = torch.randint(0, 4, (8,))
+for _ in range(10):
+    spikes, _ = model(inputs)
+    loss = torch.nn.functional.cross_entropy(spikes, labels)
+    optimiser.zero_grad()
+    loss.backward()
+    optimiser.step()
+
+sc_weights = model.to_sc_weights()  # weights in [0, 1] for the bitstream layers
 ```
 
 See Tutorial 03 for the full surrogate gradient flow.

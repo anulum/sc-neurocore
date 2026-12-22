@@ -293,38 +293,22 @@ if len(spike_times) > 1:
 ### Example 2: ING (Interneuron Network Gamma) circuit
 
 ```python
-from sc_neurocore.network import Network, Population, Projection
+from sc_neurocore.network import Network, PoissonInput, Population, Projection, SpikeMonitor
 from sc_neurocore.neurons.models.wang_buzsaki import WangBuzsakiNeuron
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count, firing_rate
 
-# FS interneuron population
-fs_pop = Population(WangBuzsakiNeuron, n=20)
+interneurons = Population(WangBuzsakiNeuron, n=20)
+drive = PoissonInput(n=20, rate_hz=500.0, weight=2.0)
+drive.target = interneurons
+spikes = SpikeMonitor(interneurons)
 
-# Mutual inhibition (ING mechanism)
-mutual_inh = Projection(
-    source=fs_pop, target=fs_pop,
-    weight=-2.0,  # inhibitory
-    probability=0.5,
+net = Network(
+    interneurons,
+    drive,
+    Projection(interneurons, interneurons, weight=-2.0, probability=0.5),
+    spikes,
 )
-
-# Tonic excitatory drive
-drive = PoissonInput(rate=500.0, weight=2.0, dt=0.001, seed=42)
-
-net = Network()
-net.add_population("fs", fs_pop)
-net.add_projection("inh", mutual_inh)
-net.add_input("drive", drive, target="fs")
-
-mon = SpikeMonitor()
-net.add_monitor("spikes", mon, source="fs")
-
-net.run(duration=1.0)
-
-total = spike_count(mon)
-rate = firing_rate(mon, duration=1.0)
-print(f"Total spikes: {total}, Mean rate: {rate:.1f} Hz")
+net.run(duration=1.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (20 * 1.0):.1f} Hz")
 ```
 
 ### Example 3: Phi parameter sweep

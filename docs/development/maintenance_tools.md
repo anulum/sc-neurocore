@@ -463,6 +463,22 @@ python -m tools.toolchain_manifest --list        # every declaration and where i
 - **A version raise** is one edit of the manifest followed by every declaration
   the check then names.
 
+### Documentation examples
+
+Two checks keep the Python examples of the documentation true:
+
+```bash
+python -m tools.docs_import_check
+python -m pytest tests/test_docs_printed_examples.py -q
+```
+
+The first one is the commit hook `docs-imports`. It reads every `sc_neurocore` import in the examples of all Markdown
+files and compares the names with the source of the package. It imports nothing, so it needs no optional dependency. It
+fails when a name does not exist, and it counts the examples that Python cannot parse.
+
+The second one runs the examples of the pages in its list `PAGES`, each in an empty folder, and compares the output with
+the `text` block under the example. Add a page to the list when all of its examples run.
+
 ### Split import gate
 
 The planned SC-NC extractions (see the [ecosystem page](../ecosystem.md)) can

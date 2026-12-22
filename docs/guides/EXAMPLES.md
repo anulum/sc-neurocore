@@ -71,11 +71,11 @@ print("Weights:")
 print(layer.get_weights())
 ```
 
-Use a larger length for more stable learning. If you want deterministic behavior, set numpy seed before creating the layer.
+Use a larger length for more stable learning. If you want deterministic behaviour, set numpy seed before creating the layer.
 
 ---
 
-## Example 4: Vectorized layer for speed
+## Example 4: Vectorised layer for speed
 
 ```python
 import numpy as np
@@ -87,7 +87,7 @@ print("Output shape:", output.shape)
 print("Output range:", output.min(), output.max())
 ```
 
-This layer is much faster than bitwise loops because it uses packed bitstreams and vectorized operations.
+This layer is much faster than bitwise loops because it uses packed bitstreams and vectorised operations.
 
 ---
 
@@ -166,24 +166,6 @@ SCOnnxExporter.export([layer1, layer2], "sc_model.json")
 ```
 
 This produces `sc_model.json` and sidecar `.npy` weight files.
-
----
-
-## Example 10: Exotic and meta modules
-
-```python
-import numpy as np
-from sc_neurocore.meta.time_crystal import TimeCrystalLayer
-from sc_neurocore.exotic.chemical import ReactionDiffusionSolver
-
-crystal = TimeCrystalLayer(n_spins=4)
-print("Time crystal bitstream:", crystal.get_bitstream(cycles=8))
-
-chem = ReactionDiffusionSolver(width=16, height=16)
-for _ in range(10):
-    chem.step()
-print("Reaction diffusion state mean:", chem.get_state().mean())
-```
 
 ---
 

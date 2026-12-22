@@ -55,7 +55,7 @@ Upward crossing: $V_t \geq V_{threshold}$ AND $V_{t-1} < V_{threshold}$.
 
 ### Implementation
 
-```python
+```text
 def step(self, current: float) -> int:
     v_prev = self.v
     k1 = rhs(v, n, q, current)
@@ -244,7 +244,7 @@ Command:
 PYTHONPATH=src .venv/bin/python benchmarks/bench_model_yamada.py
 ```
 
-Result summary from the committed artifact: 50,000 steps, five repeats,
+Result summary from the committed artefact: 50,000 steps, five repeats,
 50.0 current drive, median 13,808.92988 ns/step, 31 spikes per repeat, and
 identical ending `(v, n, q)` state across repeats.
 
@@ -404,29 +404,17 @@ for gq in [2.0, 5.0, 10.0, 20.0]:
 ### Example 3: Network of bursting neurons
 
 ```python
-from sc_neurocore.network import Network, Population, Projection
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor
 from sc_neurocore.neurons.models.yamada import YamadaNeuron
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count, isi
 
-pop = Population(YamadaNeuron, n=10)
-drive = PoissonInput(rate=200.0, weight=3.0, dt=0.001, seed=42)
+bursters = Population(YamadaNeuron, n=10)
+drive = PoissonInput(n=10, rate_hz=500.0, weight=30.0)
+drive.target = bursters
+spikes = SpikeMonitor(bursters)
 
-net = Network()
-net.add_population("bursters", pop)
-net.add_input("drive", drive, target="bursters")
-
-mon = SpikeMonitor()
-net.add_monitor("spikes", mon, source="bursters")
-
-net.run(duration=5.0)
-
-total = spike_count(mon)
-intervals = isi(mon)
-print(f"Total spikes: {total}")
-if intervals:
-    print(f"Mean ISI: {sum(intervals)/len(intervals):.2f} ms")
+net = Network(bursters, drive, spikes)
+net.run(duration=5.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (10 * 5.0):.1f} Hz")
 ```
 
 ---

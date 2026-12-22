@@ -39,7 +39,8 @@ exc_to_inh = Projection(exc, inh, weight=0.1, topology="random", probability=0.3
 inh_to_exc = Projection(inh, exc, weight=-0.15, topology="random", probability=0.3)
 
 # Drive excitatory neurons with Poisson input
-drive = PoissonInput(n=80, rate_hz=100.0, weight=2.0, dt=0.001)
+drive = PoissonInput(n=80, rate_hz=500.0, weight=20.0, dt=0.001)
+drive.target = exc
 
 # Record spikes
 mon_exc = SpikeMonitor(exc)
@@ -139,13 +140,11 @@ net.run(duration=0.5, dt=0.001, backend="auto")
 
 # Force Python/NumPy
 net.run(duration=0.5, dt=0.001, backend="python")
-
-# Force Rust NetworkRunner (111 models, Rayon-parallel, 100K+ neurons)
-net.run(duration=0.5, dt=0.001, backend="rust")
-
-# MPI distributed (requires mpi4py, launch with mpirun)
-net.run(duration=0.5, dt=0.001, backend="mpi")
 ```
+
+`backend="rust"` forces the Rust engine. It raises `NotImplementedError` and names the reason when the
+engine cannot run the network exactly; the network above has a Poisson input, which the engine does not
+take. `backend="mpi"` distributes the populations; it needs `mpi4py` and a start with `mpirun`.
 
 | Backend | Scale | When to use |
 |---------|-------|-------------|
@@ -174,16 +173,16 @@ net = load_pretrained("mnist")
 After simulation, use the 127-function analysis toolkit:
 
 ```python
-from sc_neurocore.analysis import (
-    firing_rate,
-    coefficient_of_variation,
-    spike_train_correlation,
-    victor_purpura_distance,
-)
+from sc_neurocore.analysis import cv_isi, firing_rate
 
-trains = mon_exc.spike_trains
-rates = {i: firing_rate(t, duration=0.5) for i, t in trains.items()}
-print(f"Mean rate: {np.mean(list(rates.values())):.1f} Hz")
+# The analysis functions take one value for each step; the monitor keeps the steps with a spike.
+steps = mon_exc.observed_steps
+trains = np.zeros((exc.n, steps), dtype=np.int8)
+for neuron, times in mon_exc.spike_trains.items():
+    trains[neuron, times] = 1
+
+print(f"Mean rate: {np.mean([firing_rate(train, dt=0.001) for train in trains]):.1f} Hz")
+print(f"Mean CV of the intervals: {np.nanmean([cv_isi(train, dt=0.001) for train in trains]):.2f}")
 ```
 
 ## Further Reading

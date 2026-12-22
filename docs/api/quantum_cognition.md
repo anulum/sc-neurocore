@@ -141,7 +141,7 @@ Raises `ValueError` for `n_sites < 1`, `bond_dim < 1`, `correlation_length ≤ 0
 
 ```python
 import numpy as np
-from sc_neurocore.quantum_cognition import SpinCouplingTensor, SpinPoolMPS
+from sc_neurocore.quantum_cognition.spin_pool import SpinCouplingTensor, SpinPoolMPS
 
 pool = SpinPoolMPS(n_sites=2, bond_dim=4)
 pool.evolve_exact(

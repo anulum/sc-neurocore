@@ -5,6 +5,10 @@
 **Family:** Biophysical conductance-based (thalamocortical relay, T-type Ca²⁺)
 **State variables:** `v` (membrane potential), `h_na` (Na⁺ inactivation), `n_k` (K⁺ activation), `m_t` (T-type Ca²⁺ activation, instantaneous), `h_t` (T-type Ca²⁺ inactivation)
 
+**Known limit:** with the default parameters this implementation fires once and then stays near −23 mV, for every
+constant current between −3 and 50. It shows neither the tonic firing nor the rebound burst of a thalamocortical
+neuron. The sections about these modes describe the published model. Example 1 shows what the code does.
+
 ---
 
 ## 1. Mathematical Formalism
@@ -107,11 +111,8 @@ distinctive electrophysiology arises from the T-type Ca²⁺ current:
 
 ### Excitability classification
 
-This model produces Type-I excitability when in tonic mode (smooth
-frequency onset near threshold) and burst behaviour that is not
-classifiable in the standard Hodgkin excitability scheme — the
-burst is a regenerative all-or-none event triggered by the
-T-current window.
+The published neuron has a tonic mode and a burst mode. The burst is an all-or-none event that the T-current starts.
+This implementation reaches neither mode with its default parameters (see the known limit at the top).
 
 ### Model family
 
@@ -239,13 +240,8 @@ The asymmetry is crucial:
   hyperpolarisation for bursting
 - Re-inactivation (V > −81): fast (10 ms) → burst terminates quickly
 
-Note: at moderately hyperpolarised voltages (V ≈ −85 to −90 mV),
-the $\tau_{h_T}$ formula yields very large values (>10,000 ms)
-due to the exponential numerator. This means that actual $h_T$
-recovery at moderate hyperpolarisation is extremely slow — deep
-hyperpolarisation (V < −100 mV) or very long durations are needed
-for full de-inactivation. This matches the biological observation
-that brief inhibitory inputs do not trigger rebound bursts.
+Note: near −85 mV the expression for $\tau_{h_T}$ in the code yields more than 10,000 ms, so $h_T$ hardly recovers
+there. Whether the expression follows the publication has not been verified.
 
 ### Conductance hierarchy
 
@@ -275,95 +271,42 @@ creates an enormous inward driving force at resting potentials.
 
 ## 5. Usage Examples
 
-### Example 1: Tonic firing under constant drive
+### Example 1: One spike, then a depolarised rest
 
 ```python
-from sc_neurocore.neurons.models.destexhe_thalamic import (
-    DestexheThalamicNeuron,
-)
+from sc_neurocore.neurons.models.destexhe_thalamic import DestexheThalamicNeuron
 
-neuron = DestexheThalamicNeuron()
-spike_times = []
-for t in range(50000):  # 5 seconds at 0.1 ms/step
-    spike = neuron.step(5.0)  # 5 µA/cm² tonic drive
-    if spike:
-        spike_times.append(t * 0.1)  # ms
-
-print(f"Spikes: {len(spike_times)}")
-if len(spike_times) > 1:
-    isis = [
-        spike_times[i + 1] - spike_times[i]
-        for i in range(len(spike_times) - 1)
-    ]
-    print(f"Mean ISI: {sum(isis) / len(isis):.1f} ms")
+for current in (-3.0, 0.0, 5.0, 50.0):
+    neuron = DestexheThalamicNeuron()
+    spikes = sum(neuron.step(current) for _ in range(20000))  # 2 s at 0.1 ms
+    print(f"current {current:.0f}: {spikes} spike, then {neuron.v:.1f} mV")
 ```
 
-### Example 2: Network with thalamic reticular inhibition
-
-```python
-from sc_neurocore.network import Network, Population, Projection
-from sc_neurocore.neurons.models.destexhe_thalamic import (
-    DestexheThalamicNeuron,
-)
-from sc_neurocore.input import PoissonInput
-from sc_neurocore.monitors import SpikeMonitor
-from sc_neurocore.analysis import spike_count, firing_rate
-
-# Thalamocortical relay population
-tc_pop = Population(DestexheThalamicNeuron, n=10)
-
-# Sensory drive
-sensory = PoissonInput(rate=200.0, weight=3.0, dt=0.001, seed=42)
-
-# Build network
-net = Network()
-net.add_population("tc_relay", tc_pop)
-net.add_input("sensory", sensory, target="tc_relay")
-
-# Monitor
-mon = SpikeMonitor()
-net.add_monitor("tc_spikes", mon, source="tc_relay")
-
-# Simulate 2 seconds
-net.run(duration=2.0)
-
-total = spike_count(mon)
-rate = firing_rate(mon, duration=2.0)
-print(f"Total spikes: {total}, Mean rate: {rate:.1f} Hz")
+```text
+current -3: 1 spike, then -23.4 mV
+current 0: 1 spike, then -23.2 mV
+current 5: 1 spike, then -23.0 mV
+current 50: 1 spike, then -20.8 mV
 ```
 
-### Example 3: Measuring burst vs tonic response
+### Example 2: Ten neurons with random input
 
 ```python
-from sc_neurocore.neurons.models.destexhe_thalamic import (
-    DestexheThalamicNeuron,
-)
+from sc_neurocore.network import Network, PoissonInput, Population, SpikeMonitor
+from sc_neurocore.neurons.models.destexhe_thalamic import DestexheThalamicNeuron
 
-neuron = DestexheThalamicNeuron()
+relay = Population(DestexheThalamicNeuron, n=10)
+drive = PoissonInput(n=10, rate_hz=200.0, weight=3.0)
+drive.target = relay
+spikes = SpikeMonitor(relay)
 
-# Phase 1: Hyperpolarise to de-inactivate T-current
-for _ in range(10000):  # 1 second
-    neuron.step(-3.0)
+net = Network(relay, drive, spikes)
+net.run(duration=2.0, dt=0.001)  # seconds
+print(f"Spikes: {spikes.count}, mean rate: {spikes.count / (10 * 2.0):.1f} Hz")
+```
 
-v_hyp = neuron.v
-print(f"After hyperpolarisation: V = {v_hyp:.1f} mV")
-
-# Phase 2: Release — expect rebound burst
-burst_spikes = []
-for t in range(5000):  # 500 ms
-    spike = neuron.step(0.0)
-    if spike:
-        burst_spikes.append(t * 0.1)
-
-print(f"Rebound spikes: {len(burst_spikes)}")
-if burst_spikes:
-    print(f"First spike at: {burst_spikes[0]:.1f} ms after release")
-    if len(burst_spikes) > 1:
-        burst_isis = [
-            burst_spikes[i + 1] - burst_spikes[i]
-            for i in range(len(burst_spikes) - 1)
-        ]
-        print(f"Intra-burst ISI: {min(burst_isis):.1f} ms")
+```text
+Spikes: 24, mean rate: 1.2 Hz
 ```
 
 ---
