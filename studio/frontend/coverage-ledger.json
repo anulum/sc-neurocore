@@ -497,6 +497,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/RecordingReceipt.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/RecordingsPanel.tsx": {
       "statements": 100,
       "branches": 100
