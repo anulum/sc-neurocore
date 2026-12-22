@@ -959,6 +959,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   `CazellesMapNeuron`, `MATNeuron`, `NonResettingLIFNeuron`) put that default over it, and a shared current of zero
   arrived as 10. A current set while a model is still loading also stays.
 
+- A Studio project that is still loading no longer replaces a model, template, experiment or source chosen after it.
+
 - In the Studio, the later of two choices wins. An experiment still loading could give a newly chosen model its own
   duration and protocol, or replace an experiment chosen after it, and a model still loading could replace an equation
   experiment.

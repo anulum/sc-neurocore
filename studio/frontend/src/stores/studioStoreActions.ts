@@ -56,11 +56,12 @@ export function createStudioStoreActions(
   get: () => StudioState,
 ): Omit<StudioStoreActions, keyof StudioEquationIrActions> {
   const training = createStudioTrainingActions(set, get);
-  const workspace = createStudioWorkspaceActions(set, get);
-  const { runRestoredExperiment } = workspace;
-  // A pending open supersedes earlier opens. Only a successful open retires
-  // the workspace that submitted a save.
+  // A pending open, or a model, template, preset or source chosen meanwhile,
+  // supersedes earlier opens. Only a successful open retires the workspace
+  // that submitted a save.
   const versions = { load: 0, opened: 0 };
+  const workspace = createStudioWorkspaceActions(set, get, versions);
+  const { runRestoredExperiment } = workspace;
 
   return {
   ...workspace.actions,

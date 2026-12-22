@@ -355,6 +355,37 @@ describe("two choices, the later one answered first", () => {
     expect(get().current).toBe(1.5);
   }, 90_000);
 
+  it.each([
+    { choice: "a model", choose: () => get().selectModel("AdExNeuron"), selected: "AdExNeuron", source: "model" },
+    { choice: "an experiment", choose: () => get().loadPreset("type1_vs_type2"), selected: "HodgkinHuxleyNeuron", source: "model" },
+    { choice: "the equation source", choose: async () => { get().setSourceMode("ode"); }, selected: "PerfectIntegratorNeuron", source: "ode" },
+  ])("keeps $choice chosen while a project was still loading", async ({ choose, selected, source }) => {
+    await get().selectModel("LapicqueNeuron");
+    await get().saveProjectToServer("slow project");
+    await get().selectModel("PerfectIntegratorNeuron");
+    const release = holdAnswer("/api/project/load/slow%20project");
+    const loading = get().loadProjectFromServer("slow project");
+    await asked("/api/project/load/slow%20project");
+    await choose();
+    release();
+    await loading;
+    expect(get()).toMatchObject({ selectedModelName: selected, sourceMode: source, error: null });
+  }, 90_000);
+
+  it("completes an experiment when the project asked for after it cannot be loaded", async () => {
+    const preset = await answer("/api/presets/type1_vs_type2");
+    const release = holdAnswer("/api/models/HodgkinHuxleyNeuron");
+    const chosen = get().loadPreset("type1_vs_type2");
+    await asked("/api/models/HodgkinHuxleyNeuron");
+    await get().loadProjectFromServer("no such project");
+    expect(get().error).toContain("no such project");
+    release();
+    await chosen;
+    expect(get().modelDetail?.name).toBe("HodgkinHuxleyNeuron");
+    expect(preset).toMatchObject({ current: get().current, duration: get().duration, protocol: get().protocol });
+    expect(get().duration).toBe(300);
+  }, 90_000);
+
   it("says nothing about an experiment the reader has already replaced", async () => {
     const shown: unknown[] = [];
     const stop = useStudioStore.subscribe((state) => { shown.push(state.error); });

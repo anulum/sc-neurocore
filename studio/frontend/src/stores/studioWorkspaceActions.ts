@@ -75,18 +75,24 @@ export interface StudioWorkspaceActionBinding {
  * switch of source and a restored experiment each outdate the model details still on their way; the counters that do
  * so live in this closure, which is why the restore step is returned with the actions.
  *
+ * A preset or a project that is still loading gives way to what the reader chose after it. A choice made here retires a
+ * pending project at once, through `versions.load`. A project retires a pending preset only when it has arrived: one
+ * that cannot be loaded must not leave the preset half applied.
+ *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
+ * @param versions - Per-store counter of loads, shared with server projects and local sessions.
  * @returns The actions and the restore step.
  */
 export function createStudioWorkspaceActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
+  versions: { load: number },
 ): StudioWorkspaceActionBinding {
   let modelSelectionVersion = 0;
   /**
-   * Counts what the reader chose to experiment on. An experiment that is still loading gives way to a newer choice.
-   * The model the catalogue opens with is not the reader's choice, so it does not count.
+   * Counts what the reader chose to experiment on, and each restored experiment as it arrives. The model the catalogue
+   * opens with is not the reader's choice, so it does not count.
    */
   let experimentChoice = 0;
   /** Counts the currents the reader set, so that a model still loading does not put its default over a newer one. */
@@ -111,6 +117,16 @@ export function createStudioWorkspaceActions(
     } finally {
       if (detailsPending === version) detailsPending = null;
     }
+  };
+
+  /**
+   * Note that the reader chose something to experiment on, which retires a project that is still loading.
+   *
+   * @returns The number of the choice.
+   */
+  const chooseExperiment = (): number => {
+    versions.load += 1;
+    return ++experimentChoice;
   };
 
   /**
@@ -168,7 +184,7 @@ export function createStudioWorkspaceActions(
   const actions: StudioWorkspaceActions = {
   setSourceMode: (m) => {
     const changed = get().sourceMode !== m;
-    if (changed) experimentChoice += 1;
+    if (changed) chooseExperiment();
     if (m === "ode") modelSelectionVersion += 1;
     set({ ...sourceModeState(m), ...compilerConfigurationInvalidatedState() });
     if (m === "model" && get().modelDetail === null && get().selectedModelName) {
@@ -299,14 +315,14 @@ export function createStudioWorkspaceActions(
   selectTemplate: (name) => {
     const template = get().templates.find((candidate) => candidate.name === name);
     if (template === undefined) return;
-    experimentChoice += 1;
+    chooseExperiment();
     modelSelectionVersion += 1;
     set({ ...templateSelectedState(template), ...compilerConfigurationInvalidatedState() });
     void get().runSimulation();
   },
 
   selectModel: async (name, keepCurrent) => {
-    experimentChoice += 1;
+    chooseExperiment();
     const opening = openModel(name, keepCurrent);
     const version = modelSelectionVersion;
     try {
@@ -320,7 +336,7 @@ export function createStudioWorkspaceActions(
   },
 
   loadPreset: async (id) => {
-    const choice = ++experimentChoice;
+    const choice = chooseExperiment();
     try {
       const preset = await fetchPreset(id);
       for (const step of presetLoadSteps(presetSelection(preset))) {
