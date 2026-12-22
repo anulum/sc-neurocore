@@ -4056,7 +4056,7 @@ Earth mover's distance between spike time distributions. Rubner et al. 1998.
 All-pairs Victor-Purpura distance matrix.
 
 ### Function `generalized_victor_purpura(times_a, times_b, cost_func)`
-Generalized Victor-Purpura with arbitrary cost function. Victor & Purpura 1997.
+Generalised Victor-Purpura with arbitrary cost function. Victor & Purpura 1997.
 
 cost_func(dt) returns the cost of shifting a spike by dt seconds.
 Default: linear cost q*|dt| with q=1000.
@@ -5784,14 +5784,14 @@ dependency; incomplete waveform sets remain explicitly unassigned.
   - Assign cluster IDs based on PCA feature projections.
 
 ### Class `ArtifactRejector`
-Blanks stimulation artifacts from voltage data.
+Blanks stimulation artefacts from voltage data.
 
 Zeros the voltage trace in a window around each stimulation onset.
 
 - **__post_init__**()
-  - Validate non-negative artifact-blanking intervals.
+  - Validate non-negative artefact-blanking intervals.
 - **blank**(voltage_data, stim_times_s, sample_rate_hz)
-  - Return voltage data with stimulus artifacts blanked.
+  - Return voltage data with stimulus artefacts blanked.
 
 ---
 
@@ -12551,7 +12551,7 @@ text : str
     The graph's IR text, as ``ScGraph.to_text`` writes it.
 verilog : str or RtlArtifact
     The top level whose instances give the parameters. Raw text has unknown
-    proof transform history. An artifact supplies its recorded applications.
+    proof transform history. An artefact supplies its recorded applications.
 
 Returns
 -------
@@ -12564,8 +12564,8 @@ Raises
 ------
 ValueError
     An operation keyword has no classification, or an operation's module has no
-    matching instance in the top level, or the artifact does not match the graph
-    or its recorded transform hashes. A tracked artifact is checked against
+    matching instance in the top level, or the artefact does not match the graph
+    or its recorded transform hashes. A tracked artefact is checked against
     ordinary emission from the supplied IR.
 
 ### Function `summarize_graph(graph)`
@@ -12618,7 +12618,7 @@ tuple of Path
 Raises
 ------
 ValueError
-    A tracked RTL artifact does not match the graph or the file being described.
+    A tracked RTL artefact does not match the graph or the file being described.
 FileNotFoundError
     The RTL file for tracked or ordinary emission has yet to be written.
 
@@ -17256,7 +17256,7 @@ list&#91;str&#93;
 ## Module `compiler.power_accuracy`
 
 ### Class `PowerAccuracy`
-A power measurement retaining its literal specialization and true domain.
+A power measurement retaining its literal specialisation and true domain.
 
 Parameters
 ----------
@@ -17265,7 +17265,7 @@ exponent : PowerExponent or None, optional
     Other fields retain the base ``LutAccuracy`` meanings.
 
 - **to_public_dict**()
-  - Return domain, specialization, measured error and a separate global bound.
+  - Return domain, specialisation, measured error and a separate global bound.
 
 ### Function `measure_power(data_width, fraction, exponent)`
 Measure one complete small power domain or deterministic wider-format sample.
@@ -22678,7 +22678,7 @@ Correlation-driven feedback loop:
 
 - **__init__**(initial_length, target_precision)
 - **adapt**(current_correlation, popcount)
-  - Analyze correlation and adjust bitstream length.
+  - Analyse correlation and adjust bitstream length.
 - **encode_ecc**(data)
   - Hamming(7,4) encode a 4-bit chunk → 7-bit codeword.
 - **decode_ecc**(encoded)
@@ -22796,7 +22796,7 @@ densities, popcounts, effective_bits, timestamps : collections.deque
   - Estimated sample rate from timestamps.
 
 ### Class `LiveAnalyzer`
-Real-time SC bitstream analyzer with per-layer windows.
+Real-time SC bitstream analyser with per-layer windows.
 
 Parameters
 ----------
@@ -32442,7 +32442,7 @@ before process launch.
 ## Module `network.sc_compte_wm_behavior`
 
 ### Class `SCCompteWMBehaviorProtocol`
-Frozen 2.5-second SC working-memory behavior protocol in milliseconds.
+Frozen 2.5-second SC working-memory behaviour protocol in milliseconds.
 
 - **__post_init__**()
   - Refuse a protocol whose times or angles do not fit together.
@@ -32460,7 +32460,7 @@ Circular and rate observables extracted from one ten-window receipt.
 
 
 ### Class `SCCompteWMBehaviorTrial`
-One selected-runtime, one-seed behavior classification and custody.
+One selected-runtime, one-seed behaviour classification and custody.
 
 
 ### Class `SCCompteWMBehaviorEnsemble`
@@ -32471,7 +32471,7 @@ Aggregate acceptance for the reference seeds and all runtime anchors.
 Classify one complete backend receipt against the frozen v1 protocol.
 
 ### Function `run_sc_compte_wm_behavior_trial(*, backend, seed, protocol, acceptance, timeout_s)`
-Execute and classify one modulated-network behavior trial.
+Execute and classify one modulated-network behaviour trial.
 
 ### Function `summarize_sc_compte_wm_behavior_ensemble(trials, *, reference_backend, reference_seeds, required_backends, anchor_seed, acceptance)`
 Require three reference seeds, bidirectional drift, and exact route anchors.
@@ -50220,7 +50220,7 @@ list of ndarray
 ### Class `SpikeGraphConv`
 Spike-based graph convolution layer.
 
-Message passing: each node aggregates spike trains from neighbors,
+Message passing: each node aggregates spike trains from neighbours,
 applies a learned weight transform via LIF integration.
 
 Parameters
@@ -54614,7 +54614,7 @@ Compile the exact ordered source and numeric profile to native IR.
 Parameters
 ----------
 request : EquationIRRequest
-    Full serializable constructor inputs and hardware profile.
+    Full serialisable constructor inputs and hardware profile.
 
 Returns
 -------
@@ -54637,7 +54637,7 @@ model : AuthoredEquationModel
 Returns
 -------
 EquationNeuron
-    Unstepped model with every serializable constructor setting preserved.
+    Unstepped model with every serialisable constructor setting preserved.
 
 Notes
 -----
@@ -60461,20 +60461,20 @@ Authenticated Studio caller identity.
 
 
 ### Class `RoutePolicy`
-Authorization policy attached to one Studio route.
+Authorisation policy attached to one Studio route.
 
 - **__post_init__**()
   - Validate fail-closed policy metadata.
 
 ### Class `PolicyDecision`
-Authorization decision returned by the Studio policy gateway.
+Authorisation decision returned by the Studio policy gateway.
 
 
 ### Class `AuditEvent`
 Audit event emitted for Studio policy decisions.
 
 - **to_json_dict**()
-  - Return a JSON-serializable representation of the audit event.
+  - Return a JSON-serialisable representation of the audit event.
 
 ### Class `AuditSink`
 Append-only sink for Studio policy audit events.
@@ -62596,7 +62596,7 @@ Bind a connected trusted API peer to its kernel-anchored process generation.
 The peer pidfd must still refer to the SO_PEERCRED PID while its proc start
 token is read. An exited peer, unsupported pidfd option or unavailable
 start token refuses before admission. The returned identity is suitable
-for the existing ledger lease, not a browser authorization decision.
+for the existing ledger lease, not a browser authorisation decision.
 
 ### Function `read_verified_frame(channel, *, expected_uid, max_bytes, deadline)`
 Verify the OS peer before receiving a bounded storage frame.
@@ -64357,7 +64357,7 @@ Job submission, observation, control and custody used by the API.
 - **cancel**(job_id)
   - Request cooperative cancellation for one job.
 - **read_recording_artifact**(job_id, actor)
-  - Return an actor-owned artifact verified under the recording ceiling.
+  - Return an actor-owned artefact verified under the recording ceiling.
 - **read_artifact**(job_id, relative_path)
   - Read and verify one declared artefact.
 - **read_live_artifact_bytes**(job_id, relative_path, \*, offset, max_bytes)
@@ -71057,7 +71057,7 @@ d_state : int
 threshold : float
     Spiking threshold.
 dt : float
-    Discretization timestep.
+    Discretisation timestep.
 
 - **__post_init__**()
   - Initialise the discretised state-space matrices.

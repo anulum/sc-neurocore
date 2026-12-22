@@ -142,7 +142,7 @@ class Principal:
 
 @dataclass(frozen=True, slots=True)
 class RoutePolicy:
-    """Authorization policy attached to one Studio route."""
+    """Authorisation policy attached to one Studio route."""
 
     visibility: RouteVisibility
     required_roles: frozenset[str] = field(default_factory=frozenset)
@@ -158,7 +158,7 @@ class RoutePolicy:
 
 @dataclass(frozen=True, slots=True)
 class PolicyDecision:
-    """Authorization decision returned by the Studio policy gateway."""
+    """Authorisation decision returned by the Studio policy gateway."""
 
     allowed: bool
     reason: str
@@ -179,7 +179,7 @@ class AuditEvent:
     timestamp_utc: str | None = None
 
     def to_json_dict(self) -> dict[str, str | None]:
-        """Return a JSON-serializable representation of the audit event."""
+        """Return a JSON-serialisable representation of the audit event."""
         return {
             "action": self.action,
             "decision": self.decision,

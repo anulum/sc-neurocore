@@ -246,7 +246,7 @@ class BitstreamSample:
         return float(-(p * np.log2(p) + (1 - p) * np.log2(1 - p)) * self.bit_length)
 
 
-# ── Live Analyzer ────────────────────────────────────────────────────
+# ── Live Analyser ────────────────────────────────────────────────────
 
 
 @dataclass
@@ -391,7 +391,7 @@ def compute_scc(a: np.ndarray[Any, Any], b: np.ndarray[Any, Any]) -> float:
 
 
 class LiveAnalyzer:
-    """Real-time SC bitstream analyzer with per-layer windows.
+    """Real-time SC bitstream analyser with per-layer windows.
 
     Parameters
     ----------

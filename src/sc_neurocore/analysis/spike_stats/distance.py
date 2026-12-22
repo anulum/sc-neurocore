@@ -354,7 +354,7 @@ def generalized_victor_purpura(
     times_b: np.ndarray[Any, Any],
     cost_func: Callable[[float], float] | None = None,
 ) -> float:
-    """Generalized Victor-Purpura with arbitrary cost function. Victor & Purpura 1997.
+    """Generalised Victor-Purpura with arbitrary cost function. Victor & Purpura 1997.
 
     cost_func(dt) returns the cost of shifting a spike by dt seconds.
     Default: linear cost q*|dt| with q=1000.

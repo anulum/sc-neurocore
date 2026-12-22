@@ -73,7 +73,7 @@ _CELL_TYPES = SUPPORTED_CELL_TYPES
 
 _PERSISTED_TRAINING_EVENT_TYPES = frozenset({"config", "epoch", "completed", "stopped", "error"})
 
-# Process-global generators make concurrent legacy runs unreplayable. Serialize
+# Process-global generators make concurrent legacy runs unreplayable. Serialise
 # them; process-backed Studio jobs already have independent runtimes.
 _GLOBAL_GENERATORS = threading.Lock()
 
@@ -132,7 +132,7 @@ class TrainingJob:
         initial_state_dict: Mapping[str, object] | None = None,
         resume_state: TrainingResumeState | None = None,
     ) -> None:
-        # Refuse unrunnable configuration before artifact machinery can mask its reason.
+        # Refuse unrunnable configuration before artefact machinery can mask its reason.
         self._resume_state = resume_state
         self.resolved_config = resolve_training_config(config)
         if self.resolved_config.model_kind != "spiking" and (
@@ -181,7 +181,7 @@ class TrainingJob:
         Parameters
         ----------
         context : StudioJobContext
-            Studio job execution context used for cancellation and artifact
+            Studio job execution context used for cancellation and artefact
             publication.
 
         Returns
@@ -671,7 +671,7 @@ class TrainingJob:
         )
 
     def _publish_weight_checkpoint(self, context: StudioJobContext) -> None:
-        """Publish captured terminal weights into the job artifact manifest."""
+        """Publish captured terminal weights into the job artefact manifest."""
         checkpoint = self._captured_weight_checkpoint
         if checkpoint is None:
             return

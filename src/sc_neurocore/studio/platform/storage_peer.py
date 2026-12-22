@@ -10,7 +10,7 @@
 
 OS credentials do not grant browser roles or workspace authority. Callers own
 the socket exclusively and must not delegate its descriptor to compute workers.
-Separate UID deployment and application authorization remain external contracts.
+Separate UID deployment and application authorisation remain external contracts.
 """
 
 from __future__ import annotations
@@ -93,7 +93,7 @@ def require_storage_supervisor_identity(channel: socket.socket, *, expected_uid:
     The peer pidfd must still refer to the SO_PEERCRED PID while its proc start
     token is read. An exited peer, unsupported pidfd option or unavailable
     start token refuses before admission. The returned identity is suitable
-    for the existing ledger lease, not a browser authorization decision.
+    for the existing ledger lease, not a browser authorisation decision.
     """
     peer = require_storage_peer(channel, expected_uid=expected_uid)
     pidfd: int | None = None

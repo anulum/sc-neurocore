@@ -7,11 +7,11 @@
 # SC-NeuroCore — Power domains, independent measurements and arithmetic error bounds
 """Measure literal and dynamic powers without confusing a sample with a global bound.
 
-On the normalized logarithm, ``t < 1/3``. Coefficient quantization, the geometric
+On the normalised logarithm, ``t < 1/3``. Coefficient quantisation, the geometric
 Horner recurrence, quotient truncation and the omitted atanh tail total less
 than 16 Q56 units. The exp2 Taylor tail, 21 coefficient errors and 20 product
 truncations total less than 32 units. The clipped exponential is Lipschitz with
-constant ``word_limit*ln(2)``. These bounds include independently quantized
+constant ``word_limit*ln(2)``. These bounds include independently quantised
 literal exponents and one final half-LSB rounding; invalid-domain sentinels
 are excluded from accuracy measurements.
 """
@@ -31,7 +31,7 @@ from .power_units import INTERNAL_FRACTION, PowerExponent, exponent_format, powe
 
 @dataclass(frozen=True, slots=True)
 class PowerAccuracy(LutAccuracy):
-    """A power measurement retaining its literal specialization and true domain.
+    """A power measurement retaining its literal specialisation and true domain.
 
     Parameters
     ----------
@@ -43,7 +43,7 @@ class PowerAccuracy(LutAccuracy):
     exponent: PowerExponent | None = None
 
     def to_public_dict(self) -> dict[str, object]:
-        """Return domain, specialization, measured error and a separate global bound."""
+        """Return domain, specialisation, measured error and a separate global bound."""
         result = LutAccuracy.to_public_dict(self)
         literal = self.exponent
         high, count = (1 << (self.data_width - 1)) - 1, 1 << self.data_width
@@ -81,7 +81,7 @@ class PowerAccuracy(LutAccuracy):
 
 
 def _axis(low: int, high: int, fraction: int, exhaustive: bool) -> list[int]:
-    """Select deterministic signed endpoints, scale neighbors and leading-bit boundaries."""
+    """Select deterministic signed endpoints, scale neighbours and leading-bit boundaries."""
     if exhaustive:
         return list(range(low, high + 1))
     picked = {low + (high - low) * index // 64 for index in range(65)}

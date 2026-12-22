@@ -49,7 +49,7 @@ class ScDoctor:
         self.error_correction_enabled = False
 
     def adapt(self, current_correlation: float, popcount: int = 0) -> None:
-        """Analyze correlation and adjust bitstream length.
+        """Analyse correlation and adjust bitstream length.
 
         Dispatches to the Rust ``stochastic_doctor_core.py_sc_doctor_adapt``
         when available; falls back to the bit-exact Python implementation.

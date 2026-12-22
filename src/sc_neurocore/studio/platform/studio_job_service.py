@@ -104,7 +104,7 @@ class StudioJobService(Protocol):
 
     @abstractmethod
     def read_recording_artifact(self, job_id: str, actor: str) -> RecordingArtifact:
-        """Return an actor-owned artifact verified under the recording ceiling."""
+        """Return an actor-owned artefact verified under the recording ceiling."""
 
     @abstractmethod
     def read_artifact(self, job_id: str, relative_path: str) -> StudioJobArtifactPayload:

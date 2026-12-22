@@ -16,7 +16,7 @@ benchmark lanes separate from push and pull-request CI. The tag release workflow
 uses `tools/security_scan/release_security_sweep.py` to run the release packet,
 scanner lanes, repository-owned Semgrep policy, Gitleaks evidence, Trivy
 filesystem vulnerability checks, supply-chain audit, bounded Hypothesis subset,
-Rust proptest subset, bounded cargo-fuzz subset, and final artifact index in one
+Rust proptest subset, bounded cargo-fuzz subset, and final artefact index in one
 sequence.
 
 ## What the current workflow generates
@@ -25,7 +25,7 @@ sequence.
 - A Python/code plan via `tools/security_scan/python_code_scanner_plan.py`.
 - A Rust/supply-chain plan via `tools/security_scan/rust_supply_chain_scanner_plan.py`.
 - A model/data licence matrix copy at `security/model_data_license_matrix.json`.
-- A release security artifact index from `security/release_artifacts_manifest.json` with
+- A release security artefact index from `security/release_artifacts_manifest.json` with
   `tools/security_scan/release_security_artifact_index.py`.
 - A release sweep summary at `security/release_security_sweep_summary.json`
   when the tag workflow runs `tools/security_scan/release_security_sweep.py`.
@@ -44,7 +44,7 @@ sequence.
 - CodeQL SARIF output under `security/codeql-results` and Scorecard SARIF output
   at `security/scorecard-results.sarif` are optional release-evidence slots in
   `security/release_artifacts_manifest.json`; dedicated workflows upload those
-  artifacts with stable paths.
+  artefacts with stable paths.
 - A lightweight scanner lane summary at
   `security/lightweight_scanner_summary.json` when CI runs the executable
   `ruff`, `bandit`, and `actionlint` lane.
@@ -73,7 +73,7 @@ sequence.
   conflicting versions are queried separately. Exact report completeness,
   skipped dependencies, malformed findings, timeouts and changed inputs are
   checked independently of the scanner exit code. An incomplete or legacy
-  release-only report is invalid vulnerability evidence in the artifact index.
+  release-only report is invalid vulnerability evidence in the artefact index.
   These are advisory checks, without installing packages or claiming binary
   hash verification. Only the official `torch==<version>+cpu` profile from
   `https://download.pytorch.org/whl/cpu` uses an explicit upstream public-version
@@ -155,7 +155,7 @@ sequence.
 ## What the packet is and is not
 
 This packet checks availability and planning consistency (manifest shape,
-required input paths, and required artifact presence) before release binaries are
+required input paths, and required artefact presence) before release binaries are
 launched.
 
 It is therefore a mixed execution/planning envelope:
@@ -192,7 +192,7 @@ It is therefore a mixed execution/planning envelope:
 - benchmark-regression commands are executed by the separate scheduled/manual
   `nightly-benchmark-regression` workflow job, and
 - CodeQL and Scorecard run in their dedicated workflows, upload stable SARIF
-  evidence, and remain indexed as optional release artifacts.
+  evidence, and remain indexed as optional release artefacts.
 
 After the lightweight lane runs, the workflow regenerates
 `release_security_artifact_index.json` against `security/ci-security-packet` so
@@ -230,7 +230,7 @@ The OSV configuration has no vulnerability exceptions. The former bounded
 release whose Apple backend no longer depends on the unmaintained `paste` crate.
 On tagged releases and manual tag backfills, `.github/workflows/release.yml`
 runs the release security sweep and uploads the retained
-`release-security-packet` workflow artifact even when a sweep step fails. When
+`release-security-packet` workflow artefact even when a sweep step fails. When
 the release reaches the GitHub Release step, it attaches both
 `security/ci-security-packet/release_security_artifact_index.json` and
 `security/ci-security-packet/security/release_security_sweep_summary.json` to

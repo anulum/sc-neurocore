@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — MEA acquisition, spike detection, and artifact handling
+# SC-NeuroCore — MEA acquisition, spike detection, and artefact handling
 
-"""MEA acquisition, spike detection, sorting, and artifact handling."""
+"""MEA acquisition, spike detection, sorting, and artefact handling."""
 
 from __future__ import annotations
 
@@ -210,7 +210,7 @@ class SpikeSorter:
 
 @dataclass
 class ArtifactRejector:
-    """Blanks stimulation artifacts from voltage data.
+    """Blanks stimulation artefacts from voltage data.
 
     Zeros the voltage trace in a window around each stimulation onset.
     """
@@ -219,7 +219,7 @@ class ArtifactRejector:
     blanking_post_ms: float = 2.0
 
     def __post_init__(self) -> None:
-        """Validate non-negative artifact-blanking intervals."""
+        """Validate non-negative artefact-blanking intervals."""
         require_nonnegative(self.blanking_pre_ms, "blanking_pre_ms")
         require_nonnegative(self.blanking_post_ms, "blanking_post_ms")
 
@@ -229,7 +229,7 @@ class ArtifactRejector:
         stim_times_s: List[float],
         sample_rate_hz: float,
     ) -> np.ndarray[Any, Any]:
-        """Return voltage data with stimulus artifacts blanked."""
+        """Return voltage data with stimulus artefacts blanked."""
         validate_voltage_matrix(voltage_data)
         require_positive(sample_rate_hz, "sample_rate_hz")
         result = voltage_data.copy()

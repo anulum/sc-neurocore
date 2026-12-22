@@ -497,7 +497,7 @@ def summarize_ir_text(name: str, text: str, verilog: str | RtlArtifact) -> dict[
         The graph's IR text, as ``ScGraph.to_text`` writes it.
     verilog : str or RtlArtifact
         The top level whose instances give the parameters. Raw text has unknown
-        proof transform history. An artifact supplies its recorded applications.
+        proof transform history. An artefact supplies its recorded applications.
 
     Returns
     -------
@@ -510,8 +510,8 @@ def summarize_ir_text(name: str, text: str, verilog: str | RtlArtifact) -> dict[
     ------
     ValueError
         An operation keyword has no classification, or an operation's module has no
-        matching instance in the top level, or the artifact does not match the graph
-        or its recorded transform hashes. A tracked artifact is checked against
+        matching instance in the top level, or the artefact does not match the graph
+        or its recorded transform hashes. A tracked artefact is checked against
         ordinary emission from the supplied IR.
     """
     ordinary = ""
@@ -746,7 +746,7 @@ def write_guarantee_summary(
     Raises
     ------
     ValueError
-        A tracked RTL artifact does not match the graph or the file being described.
+        A tracked RTL artefact does not match the graph or the file being described.
     FileNotFoundError
         The RTL file for tracked or ordinary emission has yet to be written.
     """

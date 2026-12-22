@@ -130,7 +130,7 @@ def build_equation_ir(request: EquationIRRequest) -> EquationIRResult:
     Parameters
     ----------
     request : EquationIRRequest
-        Full serializable constructor inputs and hardware profile.
+        Full serialisable constructor inputs and hardware profile.
 
     Returns
     -------
@@ -174,7 +174,7 @@ def equation_model(model: AuthoredEquationModel) -> EquationNeuron:
     Returns
     -------
     EquationNeuron
-        Unstepped model with every serializable constructor setting preserved.
+        Unstepped model with every serialisable constructor setting preserved.
 
     Notes
     -----

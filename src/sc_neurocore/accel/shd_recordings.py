@@ -33,7 +33,7 @@ _NATIVE_SHD = {
 
 
 def _native_library(backend: str) -> Path | None:
-    """Resolve the selected SHD artifact independently of N-MNIST builds."""
+    """Resolve the selected SHD artefact independently of N-MNIST builds."""
     variable, installed = _NATIVE_SHD[backend]
     configured = os.environ.get(variable)
     if configured is not None:

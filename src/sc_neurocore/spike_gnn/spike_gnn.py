@@ -27,7 +27,7 @@ import numpy as np
 class SpikeGraphConv:
     """Spike-based graph convolution layer.
 
-    Message passing: each node aggregates spike trains from neighbors,
+    Message passing: each node aggregates spike trains from neighbours,
     applies a learned weight transform via LIF integration.
 
     Parameters
@@ -81,7 +81,7 @@ class SpikeGraphConv:
         N = node_features.shape[0]
         rng = np.random.RandomState(42)
 
-        # Aggregate neighbor features (message passing)
+        # Aggregate neighbour features (message passing)
         degree = adjacency.sum(axis=1, keepdims=True)
         degree = np.clip(degree, 1, None)
         aggregated = (adjacency @ node_features) / degree
@@ -154,7 +154,7 @@ class SpikeGNNLayer:
         h = node_features
         for conv in self.convs:
             h = conv.forward(h, adjacency, T=self.T)
-            # Normalize spike counts to [0, 1] for next layer
+            # Normalise spike counts to [0, 1] for next layer
             max_val = h.max()
             if max_val > 0:
                 h = h / max_val

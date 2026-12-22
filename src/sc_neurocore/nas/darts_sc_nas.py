@@ -33,7 +33,7 @@ class BitstreamCandidate(nn.Module):
         # SC variance for independent streams is roughly p*(1-p)/N
         # During training, we inject this as Gaussian noise scaled by the expected variance
         if self.training:
-            # We assume x is normalized in [0, 1] probability space
+            # We assume x is normalised in [0, 1] probability space
             p = torch.clamp(x, 0.0, 1.0)
             variance = (p * (1.0 - p)) / float(self.length)
             noise = torch.randn_like(x) * torch.sqrt(variance)

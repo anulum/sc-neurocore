@@ -165,7 +165,7 @@ def spike_log_available() -> bool:
 
 
 def _declared_header(header: bytes) -> dict[str, object] | None:
-    """Expose only bounded recognized fields while keeping wire scope intact."""
+    """Expose only bounded recognised fields while keeping wire scope intact."""
     try:
         declared = _DeclaredHeader.model_validate_json(header, strict=True)
     except ValidationError:

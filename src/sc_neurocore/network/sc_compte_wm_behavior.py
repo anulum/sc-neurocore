@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 
-"""Ensemble behavior contract for the SC Compte working-memory ring.
+"""Ensemble behaviour contract for the SC Compte working-memory ring.
 
 The protocol separates spontaneous baseline, cue, delay, distractor,
 recovery, response, and reset epochs. Its circular acceptance statistics turn
@@ -38,7 +38,7 @@ SC_COMPTE_WM_BEHAVIOR_REFERENCE_SEEDS: tuple[int, ...] = (41, 42, 43)
 
 @dataclass(frozen=True, slots=True)
 class SCCompteWMBehaviorProtocol:
-    """Frozen 2.5-second SC working-memory behavior protocol in milliseconds."""
+    """Frozen 2.5-second SC working-memory behaviour protocol in milliseconds."""
 
     cue_center_deg: float = 180.0
     distractor_center_deg: float = 270.0
@@ -175,7 +175,7 @@ class SCCompteWMBehaviorMetrics:
 
 @dataclass(frozen=True, slots=True)
 class SCCompteWMBehaviorTrial:
-    """One selected-runtime, one-seed behavior classification and custody."""
+    """One selected-runtime, one-seed behaviour classification and custody."""
 
     backend: SCCompteWMBackend
     seed: int
@@ -319,7 +319,7 @@ def run_sc_compte_wm_behavior_trial(
     acceptance: SCCompteWMBehaviorAcceptance = _DEFAULT_ACCEPTANCE,
     timeout_s: float | None = None,
 ) -> SCCompteWMBehaviorTrial:
-    """Execute and classify one modulated-network behavior trial."""
+    """Execute and classify one modulated-network behaviour trial."""
     run = run_sc_compte_wm_network(
         protocol.duration_ms,
         backend=backend,

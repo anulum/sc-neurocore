@@ -153,7 +153,7 @@ class SpikyStateSpace:
     threshold : float
         Spiking threshold.
     dt : float
-        Discretization timestep.
+        Discretisation timestep.
     """
 
     d_model: int
