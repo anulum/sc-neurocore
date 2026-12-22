@@ -449,8 +449,6 @@ omit = [
     # now covered (tests/test_ccw_bridge.py, 100%); no longer omitted.
     # PyTorch training: these modules still have lines this gate does not reach; the others are measured.
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/loops.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/losses.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/sc_correlation_regularizers.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/snn_modules.py",
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/training/surrogate.py",
     # --- Requires optional heavy deps (torch, JAX, nir) ---

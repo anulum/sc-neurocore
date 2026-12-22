@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5842
+    "test_files": 5839
   },
   "documentation": {
     "public_pages": [
@@ -8959,7 +8959,6 @@
       "tests/test_torch_training_if_cell.py",
       "tests/test_torch_training_lapicque_cell.py",
       "tests/test_torch_training_lif_cell.py",
-      "tests/test_torch_training_losses.py",
       "tests/test_torch_training_recurrent_lif_cell.py",
       "tests/test_torch_training_second_order_lif_cell.py",
       "tests/test_torch_training_spiking_net.py",
@@ -8967,14 +8966,12 @@
       "tests/test_torch_training_synaptic_cell.py",
       "tests/test_torch_training_training_loops.py",
       "tests/test_training/__init__.py",
-      "tests/test_training/losses_support.py",
       "tests/test_training/snn_modules_support.py",
       "tests/test_training/surrogate_support.py",
       "tests/test_training/test_delay_linear.py",
       "tests/test_training/test_encoding.py",
       "tests/test_training/test_loops.py",
-      "tests/test_training/test_losses_spike_l1_loss.py",
-      "tests/test_training/test_losses_spike_l2_loss.py",
+      "tests/test_training/test_losses.py",
       "tests/test_training/test_sc_correlation_regularizers.py",
       "tests/test_training/test_sc_estimators.py",
       "tests/test_training/test_sc_streams.py",

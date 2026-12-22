@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5819
+expected_file_count = 5820
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -11679,14 +11679,6 @@ path = "tests/test_meta_plasticity/test_meta_plasticity_synaptic_tagging.py"
 rationale = "Exercise the meta-plasticity engine: synaptic tagging."
 
 [[file]]
-path = "tests/test_training/test_losses_spike_l1_loss.py"
-rationale = "Exercise the surrogate-gradient training stack: losses spike l1 loss."
-
-[[file]]
-path = "tests/test_training/test_losses_spike_l2_loss.py"
-rationale = "Exercise the surrogate-gradient training stack: losses spike l2 loss."
-
-[[file]]
 path = "tests/test_training/test_snn_modules_alif_cell.py"
 rationale = "Exercise the surrogate-gradient training stack: snn modules alif cell."
 
@@ -19151,10 +19143,6 @@ path = "tests/test_torch_training_lif_cell.py"
 rationale = "Exercise SC-NeuroCore: torch training lif cell."
 
 [[file]]
-path = "tests/test_torch_training_losses.py"
-rationale = "Exercise SC-NeuroCore: torch training losses."
-
-[[file]]
 path = "tests/test_torch_training_recurrent_lif_cell.py"
 rationale = "Exercise SC-NeuroCore: torch training recurrent lif cell."
 
@@ -23307,3 +23295,19 @@ rationale = "Compare the spike encoders with their definitions."
 [[file]]
 path = "tests/test_training/test_utils.py"
 rationale = "Monitor, summarise and decode real spiking networks."
+
+[[file]]
+path = "src/sc_neurocore/training/losses.py"
+rationale = "Classify and penalise spike counts in training."
+
+[[file]]
+path = "src/sc_neurocore/training/sc_correlation_regularizers.py"
+rationale = "Correlate bitstreams and penalise their correlation."
+
+[[file]]
+path = "tests/test_training/test_losses.py"
+rationale = "Compare the spiking losses with their definitions."
+
+[[file]]
+path = "tests/test_training/test_sc_correlation_regularizers.py"
+rationale = "Compare stream correlations with NumPy and their penalties with finite differences."

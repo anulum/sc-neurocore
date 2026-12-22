@@ -41,10 +41,6 @@ from sc_neurocore.training import (
     rate_encode,
     # Losses
     spike_count_loss,
-    membrane_loss,
-    spike_rate_loss,
-    spike_l1_loss,
-    spike_l2_loss,
     # Training
     auto_device,
     train_epoch,
@@ -78,10 +74,6 @@ __all__ = [
     "triangular",
     "rate_encode",
     "spike_count_loss",
-    "membrane_loss",
-    "spike_rate_loss",
-    "spike_l1_loss",
-    "spike_l2_loss",
     "auto_device",
     "train_epoch",
     "evaluate",

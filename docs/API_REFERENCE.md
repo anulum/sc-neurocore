@@ -68534,32 +68534,199 @@ Evaluate model. Returns (avg_loss, accuracy).
 ## Module `training.losses`
 
 ### Function `spike_count_loss(spike_counts, targets)`
-Cross-entropy on spike counts. Bohte 2011.
+Take the cross-entropy with the spike counts as logits.
+
+Parameters
+----------
+spike_counts : torch.Tensor
+    Floating-point counts, shape ``(batch, n_classes)``.
+targets : torch.Tensor
+    Class of each sample, shape ``(batch,)``.
+
+Returns
+-------
+torch.Tensor
+    Mean over the batch.
+
+Notes
+-----
+Bohte (2011) trains spiking networks by error back-propagation with a quadratic
+error measure. This function takes the cross-entropy instead.
 
 ### Function `membrane_loss(membrane_acc, targets)`
-Cross-entropy on accumulated membrane potential.
+Take the cross-entropy with the accumulated membrane potentials as logits.
+
+Parameters
+----------
+membrane_acc : torch.Tensor
+    Potentials summed over time, shape ``(batch, n_classes)``.
+targets : torch.Tensor
+    Class of each sample, shape ``(batch,)``.
+
+Returns
+-------
+torch.Tensor
+    Mean over the batch.
 
 ### Function `spike_rate_loss(spike_counts, targets, n_timesteps, target_rate)`
-MSE between output spike rates and one-hot target pattern.
+Take the mean-square distance of the spike rates from a target pattern.
+
+The class of the sample should fire at ``target_rate``. The other classes share the
+rest of 1 evenly.
+
+Parameters
+----------
+spike_counts : torch.Tensor
+    Counts over the window, shape ``(batch, n_classes)``.
+targets : torch.Tensor
+    Class of each sample, shape ``(batch,)``.
+n_timesteps : int
+    Length of the window, at least 1.
+target_rate : float
+    Spikes per step of the right class, from 0 to 1.
+
+Returns
+-------
+torch.Tensor
+    Mean over all samples and classes.
+
+Raises
+------
+ValueError
+    If ``n_timesteps`` or ``target_rate`` is out of its domain.
 
 ### Function `spike_l1_loss(spike_counts, n_timesteps)`
-L1 penalty on mean spike rate. Encourages sparse firing.
+Penalise the mean magnitude of the spike rates, which favours sparse firing.
+
+Parameters
+----------
+spike_counts : torch.Tensor
+    Counts over the window, any shape.
+n_timesteps : int
+    Length of the window, at least 1.
+
+Returns
+-------
+torch.Tensor
+    Mean over all counts.
+
+Raises
+------
+ValueError
+    If ``n_timesteps`` is below 1.
 
 ### Function `spike_l2_loss(spike_counts, n_timesteps)`
-L2 penalty on mean spike rate. Penalizes high-firing neurons.
+Penalise the mean square of the spike rates, which weighs busy neurons most.
+
+Parameters
+----------
+spike_counts : torch.Tensor
+    Counts over the window, any shape.
+n_timesteps : int
+    Length of the window, at least 1.
+
+Returns
+-------
+torch.Tensor
+    Mean over all counts.
+
+Raises
+------
+ValueError
+    If ``n_timesteps`` is below 1.
 
 ---
 
 ## Module `training.sc_correlation_regularizers`
 
+### Function `pearson_correlation(streams, eps)`
+Correlate the rows of a finite two-dimensional tensor.
+
+Parameters
+----------
+streams : torch.Tensor
+    Shape ``(n_streams, bitstream_length)``.
+eps : float
+    Largest norm of the centred row that still counts as constant.
+
+Returns
+-------
+torch.Tensor
+    Square matrix with a unit diagonal. A constant row has the correlation 0 with
+    every other one and receives no gradient.
+
+Raises
+------
+ValueError
+    If ``eps`` is not positive and finite.
+
 ### Function `correlation_matrix(streams, *, eps)`
-Return Pearson correlation matrix across bitstream rows.
+Return the Pearson correlation matrix across bitstream rows.
+
+Parameters
+----------
+streams : torch.Tensor
+    At least two finite streams of at least two cycles, one in each row.
+eps : float, default 1e-8
+    Largest norm of the centred stream that still counts as constant.
+
+Returns
+-------
+torch.Tensor
+    Shape ``(n_streams, n_streams)`` with a unit diagonal, in single precision or
+    that of the streams. A constant stream has the correlation 0 with every other
+    one and receives no gradient.
+
+Raises
+------
+ValueError
+    If the shape, ``eps`` or a value of ``streams`` is out of its domain.
 
 ### Function `pairwise_correlation_penalty(streams, *, threshold, weight, eps)`
 Penalize off-diagonal stream correlations above ``threshold``.
 
+Parameters
+----------
+streams : torch.Tensor
+    At least two finite streams of at least two cycles, one in each row.
+threshold : float
+    Magnitude from 0 to 1 up to which a correlation costs nothing.
+weight : float, default 1.0
+    Finite factor of the penalty, not negative.
+eps : float, default 1e-8
+    Largest norm of the centred stream that still counts as constant.
+
+Returns
+-------
+torch.Tensor
+    Weighted mean square of the excess over all pairs of different streams.
+
+Raises
+------
+ValueError
+    If the streams or a parameter are out of their domain.
+
 ### Function `correlation_penalty(observed, *, target, weight)`
-Differentiable mean-square penalty toward a target correlation.
+Penalize the mean-square distance of correlations from a target.
+
+Parameters
+----------
+observed : torch.Tensor
+    Finite correlations of any shape, at least one.
+target : float
+    Wanted correlation from -1 to 1.
+weight : float, default 1.0
+    Finite factor of the penalty, not negative.
+
+Returns
+-------
+torch.Tensor
+    Weighted mean square of the distances, differentiable in ``observed``.
+
+Raises
+------
+ValueError
+    If ``observed`` is empty or not finite or a parameter is out of its domain.
 
 ---
 
@@ -68737,8 +68904,8 @@ Parameters
 streams : torch.Tensor
     Finite streams; the last axis runs over at least two cycles.
 eps : float, default 1e-8
-    Smallest norm a stream is divided by. A constant stream therefore correlates
-    with no other stream.
+    Largest norm of the centred stream that still counts as constant. A constant
+    stream correlates with no other stream.
 
 Returns
 -------

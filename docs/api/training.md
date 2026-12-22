@@ -628,7 +628,9 @@ loss = spike_rate_loss(spike_counts, targets, n_timesteps=25, target_rate=0.8)
 `spike_count_loss` is recommended for most tasks. `membrane_loss` can work
 better when spike counts are very sparse (few spikes per class).
 `spike_rate_loss` explicitly shapes firing rates — useful when you need
-precise rate control for SC bitstream deployment.
+precise rate control for SC bitstream deployment. The other classes share the
+rest of 1 evenly. A window without a step and a `target_rate` outside `[0, 1]`
+are refused.
 
 ### Regularizers
 

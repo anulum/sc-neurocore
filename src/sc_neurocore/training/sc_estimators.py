@@ -25,6 +25,7 @@ from ._sc_streams import (
     sample_role,
     start_state,
 )
+from .sc_correlation_regularizers import pearson_correlation
 
 SCEncoding = Literal["unipolar", "bipolar"]
 SCEstimator = Literal["pathwise_relaxation", "straight_through", "score_function"]
@@ -423,8 +424,8 @@ def estimate_bitstream_statistics(
     streams : torch.Tensor
         Finite streams; the last axis runs over at least two cycles.
     eps : float, default 1e-8
-        Smallest norm a stream is divided by. A constant stream therefore correlates
-        with no other stream.
+        Largest norm of the centred stream that still counts as constant. A constant
+        stream correlates with no other stream.
 
     Returns
     -------
@@ -440,8 +441,6 @@ def estimate_bitstream_statistics(
         raise ValueError("streams must have shape (..., bitstream_length)")
     if streams.shape[-1] < 2:
         raise ValueError("bitstream_length must be at least two")
-    if eps <= 0.0:
-        raise ValueError("eps must be positive")
     if not bool(torch.isfinite(streams.detach()).all()):
         raise ValueError("streams must contain only finite values")
 
@@ -449,12 +448,7 @@ def estimate_bitstream_statistics(
     rate = flat.mean(dim=-1).reshape(streams.shape[:-1])
     variance = flat.var(dim=-1, unbiased=False).reshape(streams.shape[:-1])
 
-    centred = flat - flat.mean(dim=1, keepdim=True)
-    norm = torch.linalg.vector_norm(centred, ord=2, dim=1, keepdim=True).clamp_min(eps)
-    normalised = centred / norm
-    correlation = (normalised @ normalised.T).clamp(min=-1.0, max=1.0)
-    indices = torch.arange(correlation.shape[0], device=correlation.device)
-    correlation[indices, indices] = 1.0
+    correlation = pearson_correlation(flat, eps)
     if correlation.shape[0] <= 1:
         max_off_diagonal = torch.zeros((), dtype=correlation.dtype, device=correlation.device)
     else:
