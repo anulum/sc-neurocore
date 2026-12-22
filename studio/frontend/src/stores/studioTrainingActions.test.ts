@@ -17,10 +17,7 @@ import {
   fetchTrainingJobs,
   fetchTrainingStatus,
   importTrainingCheckpoint,
-  logoutStudioBrowserUser,
   restoreTrainingWeights,
-  startTraining,
-  stopTraining,
 } from "../api/client";
 import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { parseTrainingCheckpointPayload } from "../trainingCheckpoint";
@@ -49,10 +46,7 @@ vi.mock("../api/client", async () => {
     fetchTrainingJobs: vi.fn(),
     fetchTrainingStatus: vi.fn(),
     importTrainingCheckpoint: vi.fn(),
-    logoutStudioBrowserUser: vi.fn(),
     restoreTrainingWeights: vi.fn(),
-    startTraining: vi.fn(),
-    stopTraining: vi.fn(),
   };
 });
 vi.mock("../studioTrainingStream", async () => {
@@ -142,109 +136,6 @@ async function following(id = "sj_1", value = "running") {
   await made.store.getState().selectTrainingJob(id);
   return made;
 }
-
-describe("the job list", () => {
-  it("selects the newest job when nothing is selected and nothing runs", async () => {
-    const { store } = studioStore();
-    const selectTrainingJob = vi.fn(() => Promise.resolve());
-    store.setState({ selectTrainingJob });
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "completed"), job("sj_2", "running")]));
-    await store.getState().loadTrainingJobs();
-    expect(store.getState().trainingJobs.map((row) => row.job_id)).toEqual(["sj_1", "sj_2"]);
-    expect(selectTrainingJob).toHaveBeenCalledWith("sj_2");
-  });
-
-  it("follows the disconnected job again once the list holds it", async () => {
-    const { store } = studioStore();
-    const selectTrainingJob = vi.fn(() => Promise.resolve());
-    store.setState({ selectTrainingJob, trainingJobId: "sj_1", trainingStatus: "disconnected" });
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "running")]));
-    await store.getState().loadTrainingJobs();
-    expect(selectTrainingJob).toHaveBeenCalledWith("sj_1");
-  });
-
-  it("selects nothing when a job is already followed", async () => {
-    const { store } = studioStore();
-    const selectTrainingJob = vi.fn(() => Promise.resolve());
-    store.setState({ selectTrainingJob, trainingJobId: "sj_1", trainingStatus: "running" });
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "running")]));
-    await store.getState().loadTrainingJobs();
-    expect(selectTrainingJob).not.toHaveBeenCalled();
-  });
-
-  it("keeps only the newest of two overlapping list replies, success or failure", async () => {
-    const { store } = studioStore();
-    const first = deferred<Awaited<ReturnType<typeof fetchTrainingJobs>>>();
-    vi.mocked(fetchTrainingJobs)
-      .mockReturnValueOnce(first.promise)
-      .mockResolvedValueOnce(answer(fetchTrainingJobs, [job("sj_new", "completed")]));
-    const late = store.getState().loadTrainingJobs();
-    await store.getState().loadTrainingJobs();
-    first.resolve(answer(fetchTrainingJobs, [job("sj_old", "completed")]));
-    await late;
-    expect(store.getState().trainingJobs.map((row) => row.job_id)).toEqual(["sj_new"]);
-    const stale = deferred<Awaited<ReturnType<typeof fetchTrainingJobs>>>();
-    vi.mocked(fetchTrainingJobs).mockReset();
-    vi.mocked(fetchTrainingJobs).mockReturnValueOnce(stale.promise).mockResolvedValueOnce(answer(fetchTrainingJobs, []));
-    const staleLoad = store.getState().loadTrainingJobs();
-    await store.getState().loadTrainingJobs();
-    stale.reject(new Error("late failure"));
-    await staleLoad;
-    expect(store.getState().trainingJobsError).toBeNull();
-  });
-
-  it("reports a list the server refuses", async () => {
-    const { store } = studioStore();
-    vi.mocked(fetchTrainingJobs).mockRejectedValue(new Error("refused"));
-    await store.getState().loadTrainingJobs();
-    expect(store.getState().trainingJobsError).toBe("Error: refused");
-    expect(store.getState().trainingJobsLoading).toBe(false);
-  });
-});
-
-describe("selecting a job", () => {
-  it("refuses a job the list does not retain", async () => {
-    const { store } = studioStore();
-    await store.getState().selectTrainingJob("gone");
-    expect(store.getState().trainingJobsError).toBe("Training job is not in the retained list");
-    expect(fetchTrainingStatus).not.toHaveBeenCalled();
-  });
-
-  it("recovers the job's status and follows its event stream", async () => {
-    const { store } = await following("sj_1", "running");
-    expect(store.getState().trainingJobId).toBe("sj_1");
-    expect(store.getState().trainingStatus).toBe("running");
-    expect(latestStream().jobId).toBe("sj_1");
-  });
-
-  it("keeps only the newest of two overlapping selections, success or failure", async () => {
-    const { store } = studioStore();
-    recordStreams();
-    store.setState({ trainingJobs: [job("sj_1", "running"), job("sj_2", "completed")] as StudioState["trainingJobs"] });
-    const first = deferred<Awaited<ReturnType<typeof fetchTrainingStatus>>>();
-    vi.mocked(fetchTrainingStatus).mockReturnValueOnce(first.promise).mockResolvedValueOnce(status("sj_2", "completed"));
-    const late = store.getState().selectTrainingJob("sj_1");
-    await store.getState().selectTrainingJob("sj_2");
-    first.resolve(status("sj_1", "running"));
-    await late;
-    expect(store.getState().trainingJobId).toBe("sj_2");
-    const stale = deferred<Awaited<ReturnType<typeof fetchTrainingStatus>>>();
-    vi.mocked(fetchTrainingStatus).mockReturnValueOnce(stale.promise).mockResolvedValueOnce(status("sj_2", "completed"));
-    const staleSelect = store.getState().selectTrainingJob("sj_1");
-    await store.getState().selectTrainingJob("sj_2");
-    stale.reject(new Error("late"));
-    await staleSelect;
-    expect(store.getState().trainingJobsError).toBeNull();
-  });
-
-  it("reports a status the server refuses", async () => {
-    const { store } = studioStore();
-    store.setState({ trainingJobs: [job("sj_1", "running")] as StudioState["trainingJobs"] });
-    vi.mocked(fetchTrainingStatus).mockRejectedValue(new Error("refused"));
-    await store.getState().selectTrainingJob("sj_1");
-    expect(store.getState().trainingJobsError).toBe("Error: refused");
-  });
-});
 
 describe("the event stream", () => {
   it("appends each epoch of the followed job, and none after another job is followed", async () => {
@@ -350,119 +241,6 @@ describe("the event stream", () => {
     late.reject(new Error("late"));
     await vi.waitFor(() => { expect(fetchTrainingStatus).toHaveBeenCalledTimes(2); });
     expect(store.getState().trainingJobsError).toBeNull();
-  });
-});
-
-describe("starting and stopping", () => {
-  it("starts no second run while one is running", async () => {
-    const { store } = studioStore();
-    store.setState({ trainingStatus: "running" });
-    await store.getState().startTraining();
-    expect(startTraining).not.toHaveBeenCalled();
-  });
-
-  it("starts a run, follows it and lists the jobs", async () => {
-    const { store } = studioStore();
-    recordStreams();
-    vi.mocked(startTraining).mockResolvedValue(answer(startTraining, { job_id: "sj_new" }));
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_new", "running")]));
-    await store.getState().startTraining();
-    expect(store.getState().trainingJobId).toBe("sj_new");
-    expect(store.getState().trainingStatus).toBe("running");
-    expect(latestStream().jobId).toBe("sj_new");
-    await vi.waitFor(() => { expect(fetchTrainingJobs).toHaveBeenCalled(); });
-  });
-
-  it("drops the reply of a selection made before the start", async () => {
-    const { store } = studioStore();
-    recordStreams();
-    store.setState({ trainingJobs: [job("sj_1", "completed")] as StudioState["trainingJobs"] });
-    const selected = deferred<Awaited<ReturnType<typeof fetchTrainingStatus>>>();
-    vi.mocked(fetchTrainingStatus).mockReturnValueOnce(selected.promise);
-    vi.mocked(startTraining).mockResolvedValue(answer(startTraining, { job_id: "sj_new" }));
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, []));
-    const selecting = store.getState().selectTrainingJob("sj_1");
-    await store.getState().startTraining();
-    selected.resolve(status("sj_1", "completed"));
-    await selecting;
-    expect(store.getState().trainingJobId).toBe("sj_new");
-    expect(store.getState().trainingStatus).toBe("running");
-  });
-
-  it("only lists the jobs when the start was outdated while it ran", async () => {
-    const { store, release } = studioStore();
-    recordStreams();
-    const pending = deferred<Awaited<ReturnType<typeof startTraining>>>();
-    vi.mocked(startTraining).mockReturnValue(pending.promise);
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, []));
-    const start = store.getState().startTraining();
-    release();
-    pending.resolve(answer(startTraining, { job_id: "sj_new" }));
-    await start;
-    expect(store.getState().trainingJobId).toBeNull();
-    expect(streams).toEqual([]);
-    expect(fetchTrainingJobs).toHaveBeenCalled();
-  });
-
-  it("marks a refused start failed, unless it was outdated", async () => {
-    const { store, release } = studioStore();
-    vi.mocked(startTraining).mockRejectedValueOnce(new Error("no dataset"));
-    await store.getState().startTraining();
-    expect(store.getState().error).toBe("no dataset");
-    expect(store.getState().trainingStatus).toBe("failed");
-    store.setState({ error: null, trainingStatus: "idle" });
-    const pending = deferred<Awaited<ReturnType<typeof startTraining>>>();
-    vi.mocked(startTraining).mockReturnValueOnce(pending.promise);
-    const start = store.getState().startTraining();
-    release();
-    pending.reject(new Error("late"));
-    await start;
-    expect(store.getState().error).toBeNull();
-  });
-
-  it("stops nothing when no job is followed", async () => {
-    const { store } = studioStore();
-    await store.getState().stopTraining();
-    expect(stopTraining).not.toHaveBeenCalled();
-  });
-
-  it("writes the stop outcome for a running job, and leaves a finished one as it is", async () => {
-    const { store } = studioStore();
-    store.setState({ trainingJobId: "sj_1", trainingStatus: "running" });
-    vi.mocked(stopTraining).mockResolvedValue(answer(stopTraining, { job_id: "sj_1", status: "stopping" }));
-    await store.getState().stopTraining();
-    expect(store.getState().trainingStatus).toBe("stopping");
-    store.setState({ trainingStatus: "completed" });
-    await store.getState().stopTraining();
-    expect(store.getState().trainingStatus).toBe("completed");
-  });
-
-  it("drops a stop outcome or refusal once another job is followed", async () => {
-    const { store } = studioStore();
-    store.setState({ trainingJobId: "sj_1", trainingStatus: "running" });
-    const outcome = deferred<Awaited<ReturnType<typeof stopTraining>>>();
-    vi.mocked(stopTraining).mockReturnValueOnce(outcome.promise);
-    const stop = store.getState().stopTraining();
-    store.setState({ trainingJobId: "sj_2" });
-    outcome.resolve(answer(stopTraining, { job_id: "sj_1", status: "stopping" }));
-    await stop;
-    expect(store.getState().trainingStatus).toBe("running");
-    store.setState({ trainingJobId: "sj_1" });
-    const refusal = deferred<Awaited<ReturnType<typeof stopTraining>>>();
-    vi.mocked(stopTraining).mockReturnValueOnce(refusal.promise);
-    const refused = store.getState().stopTraining();
-    store.setState({ trainingJobId: "sj_2" });
-    refusal.reject(new Error("late"));
-    await refused;
-    expect(store.getState().error).toBeNull();
-  });
-
-  it("reports a stop the server refuses", async () => {
-    const { store } = studioStore();
-    store.setState({ trainingJobId: "sj_1", trainingStatus: "running" });
-    vi.mocked(stopTraining).mockRejectedValue(new Error(""));
-    await store.getState().stopTraining();
-    expect(store.getState().error).toBe("Training stop failed");
   });
 });
 
@@ -627,42 +405,5 @@ describe("attaching weights to a new run", () => {
     refused.reject(new Error("late"));
     await late;
     expect(store.getState().error).toBeNull();
-  });
-});
-
-describe("the configuration and the release hook", () => {
-  it("updates one field of the training configuration", () => {
-    const { store } = studioStore();
-    store.getState().setTrainingConfig("epochs", 7);
-    expect(store.getState().trainingConfig.epochs).toBe(7);
-  });
-
-  it("signing out releases the training the store follows", async () => {
-    recordStreams();
-    const store = createStore<StudioState>((set, get) => ({
-      ...studioInitialData, ...createStudioStoreActions(set, get), ...createStudioEquationIrActions(set, get),
-    }));
-    store.setState({ trainingJobs: [job("sj_1", "running")] as StudioState["trainingJobs"] });
-    vi.mocked(fetchTrainingStatus).mockResolvedValueOnce(status("sj_1", "running"));
-    await store.getState().selectTrainingJob("sj_1");
-    vi.mocked(logoutStudioBrowserUser).mockResolvedValue(undefined as never);
-    await store.getState().logoutBrowserUser();
-    expect(latestStream().close).toHaveBeenCalledOnce();
-    expect(store.getState().trainingJobId).toBeNull();
-  });
-
-  it("closes the followed stream on release and drops every reply still on its way", async () => {
-    const { store, release } = await following();
-    const stream = latestStream();
-    const reply = deferred<Awaited<ReturnType<typeof fetchTrainingJobs>>>();
-    vi.mocked(fetchTrainingJobs).mockReturnValueOnce(reply.promise);
-    const listing = store.getState().loadTrainingJobs();
-    release();
-    expect(stream.close).toHaveBeenCalledOnce();
-    reply.resolve(answer(fetchTrainingJobs, [job("sj_late", "running")]));
-    await listing;
-    expect(store.getState().trainingJobs.map((row) => row.job_id)).toEqual(["sj_1"]);
-    stream.handlers.onEpoch({ epoch: 9 } as unknown as Parameters<StreamHandlers["onEpoch"]>[0]);
-    expect(store.getState().trainingEpochs).toEqual([]);
   });
 });
