@@ -252,6 +252,41 @@ describe("the weights of a run", () => {
     expect(get().trainingWeightRestoreVerification).toBeNull();
   });
 
+  it("are verified for the plan on screen alone, whatever becomes of an earlier one", async () => {
+    await get().loadTrainingJobs();
+    await get().importTrainingCheckpointText(checkpoint);
+    const plan = get().trainingWeightRestorePlan;
+    if (plan === null) throw new Error("The checkpoint has no weights.");
+    const artefact = (run: string) => `GET /api/studio/jobs/${run}/artifacts/${plan.weights_artifact.relative_path}`;
+    const answer = holdAnswer(artefact(finished));
+    const late = get().verifyTrainingWeightRestoreArtifact();
+    await answer.answered;
+    await get().selectTrainingJob(running);
+    answer.release();
+    await late;
+    expect(get()).toMatchObject({ trainingWeightRestorePlan: null, trainingWeightRestoreVerification: null, error: null });
+
+    useStudioStore.setState({ trainingWeightRestorePlan: { ...plan, source_job_id: FORGOTTEN } });
+    const refused = holdAnswer(artefact(FORGOTTEN));
+    const lost = get().verifyTrainingWeightRestoreArtifact();
+    await refused.answered;
+    await get().selectTrainingJob(running);
+    refused.release();
+    await lost;
+    expect(get()).toMatchObject({ trainingWeightRestoreVerification: null, error: null });
+  }, 60_000);
+
+  it("are not saved as verified when the verification belongs to another plan, and the reader is told why", async () => {
+    await get().importTrainingCheckpointText(checkpoint);
+    await get().verifyTrainingWeightRestoreArtifact();
+    const plan = get().trainingWeightRestorePlan;
+    if (plan === null) throw new Error("The checkpoint has no weights.");
+    useStudioStore.setState({ trainingWeightRestorePlan: { ...plan, source_job_id: running } });
+    get().exportTrainingWeightRestoreVerification();
+    expect(get().error).toBe("Training weight restore verification source job mismatch.");
+    expect(saved).toEqual([]);
+  });
+
   it("are restored by the service, which needs a run that has some", async () => {
     await get().materializeTrainingWeights();
     expect([requests, get().error]).toEqual([[], "No completed training job is available."]);

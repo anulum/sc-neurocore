@@ -239,6 +239,8 @@ operators can inspect the source job, loader policy, route template, and
 artifact hashes before any later weight materialization step. The panel can
 also fetch the declared weight artifact through the authenticated job-artifact
 route and verify its byte length plus SHA-256 digest against the restore plan.
+A verification belongs to the plan on screen: if you import another checkpoint or
+select a run before the artifact has arrived, its result is dropped.
 After verification, operators can export a
 `studio.training.weight-restore-verification.v1` manifest that records the
 source job, route template, loader policy, metadata artifact hash, weight

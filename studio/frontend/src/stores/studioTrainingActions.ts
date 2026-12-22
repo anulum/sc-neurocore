@@ -347,29 +347,31 @@ export function createStudioTrainingActions(
       return;
     }
     set(trainingWeightRestoreVerificationStartState());
+    // A verification belongs to its plan: once another plan, or none, is on screen, it says nothing any more.
+    const stillPlanned = (): boolean => get().trainingWeightRestorePlan === restorePlan;
     try {
       const payload = await fetchStudioJobArtifact(
         restorePlan.source_job_id,
         restorePlan.weights_artifact.relative_path,
       );
       const verification = await verifyTrainingWeightArtifactBlob(restorePlan, payload);
-      set(trainingWeightRestoreVerificationLoadedState(verification));
+      if (stillPlanned()) set(trainingWeightRestoreVerificationLoadedState(verification));
     } catch (error: unknown) {
-      set(trainingFailureState(error, "Training weight artefact verification failed"));
+      if (stillPlanned()) set(trainingFailureState(error, "Training weight artefact verification failed"));
     }
   },
 
   exportTrainingWeightRestoreVerification: () => {
     const { trainingWeightRestorePlan, trainingWeightRestoreVerification } = get();
-    const plan = trainingWeightRestoreVerificationExportPlan(
-      trainingWeightRestorePlan,
-      trainingWeightRestoreVerification,
-    );
-    if (!plan.available) {
-      set(trainingPreconditionErrorState(plan.message));
-      return;
-    }
     try {
+      const plan = trainingWeightRestoreVerificationExportPlan(
+        trainingWeightRestorePlan,
+        trainingWeightRestoreVerification,
+      );
+      if (!plan.available) {
+        set(trainingPreconditionErrorState(plan.message));
+        return;
+      }
       plan.writeExport();
       set(trainingExportSuccessState());
     } catch (error: unknown) {
