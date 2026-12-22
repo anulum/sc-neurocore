@@ -24,6 +24,7 @@
  * failed rather than as merely not yet done.
  */
 import type { GuidedFlowState, GuidedFlowStepKey } from "./guidedFlowState";
+import { failureText } from "./failureText";
 
 /** What the button will do, including doing nothing and saying why. */
 export type GuidedRunActionKey =
@@ -278,7 +279,7 @@ async function performPlannedAction(
     }
   } catch (error: unknown) {
     return {
-      error: error instanceof Error && error.message.length > 0 ? error.message : String(error),
+      error: failureText(error),
       ok: false,
     };
   }

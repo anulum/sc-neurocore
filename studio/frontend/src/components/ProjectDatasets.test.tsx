@@ -294,6 +294,7 @@ it("shows signed proof, exports the selected dataset, and hides DVS actions for 
 
   await act(async () => { action(panel, "Download Spike Log").click(); });
   await expectPanel(panel, "Recording changed.");
+  expect(panel.querySelector("[role='alert']")?.textContent).toBe("Recording changed.");
   expect(downloads).toEqual(["recording.csv-export.zip"]);
 });
 
@@ -301,7 +302,7 @@ it("reports a refused project list without exposing dataset actions", async () =
   respond = (_, response) => { json(response, { detail: "The project is unavailable." }, 404); };
   const panel = await mountPanel(false);
   await expectPanel(panel, "The project is unavailable.");
-  expect(panel.querySelector("[role='alert']")).not.toBeNull();
+  expect(panel.querySelector("[role='alert']")?.textContent).toBe("The project is unavailable.");
   expect(panel.textContent).toContain("No signed datasets attached.");
   expect(panel.querySelector("button")).toBeNull();
 });
@@ -315,6 +316,7 @@ it("shows the service's export refusal and re-enables project actions", async ()
   await expectPanel(panel, "Export NPZ with evidence");
   await act(async () => { action(panel, "Export NPZ with evidence").click(); });
   await expectPanel(panel, "Export unavailable.");
+  expect(panel.querySelector("[role='alert']")?.textContent).toBe("Export unavailable.");
   expect(action(panel, "Export NPZ with evidence").disabled).toBe(false);
   expect(downloads).toEqual([]);
 });

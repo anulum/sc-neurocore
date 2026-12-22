@@ -291,7 +291,7 @@ describe("the runs of the service", () => {
       const before = get().trainingJobs;
       dom.happyDOM.setURL(gone);
       await get().loadTrainingJobs();
-      expect(get().trainingJobsError).toContain(await refusal("/api/training/jobs"));
+      expect(get().trainingJobsError).toBe(await refusal("/api/training/jobs"));
       expect(get()).toMatchObject({ trainingJobsLoading: false, trainingJobId: finished });
       expect(get().trainingJobs).toBe(before);
     }, 60_000);
@@ -345,7 +345,7 @@ describe("the runs of the service", () => {
       await follow(finished);
       dom.happyDOM.setURL(gone);
       await get().selectTrainingJob(running);
-      expect(get().trainingJobsError).toContain(await refusal(`/api/training/status/${running}`));
+      expect(get().trainingJobsError).toBe(await refusal(`/api/training/status/${running}`));
       expect(get().trainingJobId).toBe(finished);
     }, 60_000);
   });
@@ -713,7 +713,7 @@ describe("the runs of the service", () => {
       await get().startTraining();
       const started = get().trainingJobId ?? "";
       try { await expect.poll(() => get().trainingJobsError, { timeout: 180_000, interval: 50 }).not.toBeNull(); } finally { leave(); }
-      expect(get().trainingJobsError).toContain(await refusal(`/api/training/status/${started}`));
+      expect(get().trainingJobsError).toBe(await refusal(`/api/training/status/${started}`));
       expect(get()).toMatchObject({ trainingJobId: started, trainingStatus: "completed" });
     }, 210_000);
 
@@ -799,7 +799,7 @@ describe("the runs of the service", () => {
       // A list that is still awaited is asked for every quarter of a second.
       await new Promise((resolve) => { setTimeout(resolve, 1_000); });
       expect(asked(JOBS)).toBe(1);
-      expect(get().trainingJobsError).toContain(await refusal("/api/training/jobs"));
+      expect(get().trainingJobsError).toBe(await refusal("/api/training/jobs"));
     }, 60_000);
 
     it("are listed as they are when a run that told of its end is never sealed", async () => {

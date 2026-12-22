@@ -66,6 +66,7 @@ import {
 import { studioTrainingKey } from "../studioExperimentKey";
 import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
+import { failureText } from "../failureText";
 
 /** How often, and how many times, a finished run's status is read for its verdict. */
 const TRAINING_VERDICT_READ_ATTEMPTS = 40;
@@ -204,7 +205,7 @@ export function createStudioTrainingActions(
       // Never sealed within the reads: list what the server says now.
       if (stillSelected()) void get().loadTrainingJobs();
     } catch (error) {
-      if (stillSelected()) set({ trainingJobsError: String(error) });
+      if (stillSelected()) set({ trainingJobsError: failureText(error) });
     }
   };
 
@@ -233,7 +234,7 @@ export function createStudioTrainingActions(
       }
     } catch (error) {
       if (version === trainingListVersion) {
-        set({ trainingJobsLoading: false, trainingJobsError: String(error) });
+        set({ trainingJobsLoading: false, trainingJobsError: failureText(error) });
       }
     }
   },
@@ -258,7 +259,7 @@ export function createStudioTrainingActions(
       });
       observeTrainingStream(jobId);
     } catch (error) {
-      if (version === trainingSelectionVersion) set({ trainingJobsError: String(error) });
+      if (version === trainingSelectionVersion) set({ trainingJobsError: failureText(error) });
     }
   },
 

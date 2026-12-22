@@ -130,7 +130,7 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
     write("x".repeat(4001));
     click("Add reply");
     await settle();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/^(?!\w*(?:Error|Exception): )\S/);
     expect(field().value).toHaveLength(4001);
     write("Confirmed");
     click("Add reply");
@@ -144,7 +144,7 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
     expect(comments[1]?.state_sha256).toBe(comments[0]?.state_sha256);
     open("later");
     await settle();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+    expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/^(?!\w*(?:Error|Exception): )\S/);
     expect(host.textContent).not.toContain("No comments");
     await saveProject("later", { current: 4 });
     await addReviewComment("later", 1, "First", null);

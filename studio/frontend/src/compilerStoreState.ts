@@ -25,6 +25,7 @@ import type {
   ModelCosimReport,
   ModelCompileRequest,
 } from "./api/client";
+import { failureText } from "./failureText";
 
 /** The exact input submitted to the compiler that produced the current RTL. */
 export type CompiledRtlReplay =
@@ -150,7 +151,7 @@ export function compilerRunStartState(
  */
 export function compilerFailureState(error: unknown): CompilerFailureStatePatch {
   return {
-    error: error instanceof Error && error.message.length > 0 ? error.message : String(error),
+    error: failureText(error),
     isSimulating: false,
   };
 }

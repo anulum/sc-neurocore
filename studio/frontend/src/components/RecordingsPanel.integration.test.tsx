@@ -305,7 +305,7 @@ describe("a recording", () => {
     await rm(join(server.root, "jobs", (await record()).job_id), { recursive: true });
     press("Download verified recording");
     await shows(() => alerts().length > 0);
-    expect(alerts()).toEqual(["StudioRequestError: Recording storage is unavailable."]);
+    expect(alerts()).toEqual(["Recording storage is unavailable."]);
     expect(saved).toHaveLength(1);
     await pick(null);
     await shows(() => receipt() === null);
@@ -419,7 +419,7 @@ describe("a recording", () => {
     requests.length = 0;
     sealed.release();
     await shows(() => alerts().length > 0);
-    expect(alerts()).toEqual(["StudioRequestError: Recording or upload not found."]);
+    expect(alerts()).toEqual(["Recording or upload not found."]);
     expect(status()).toBe("");
     expect(asked(SUBMIT)).toBe(1);
     expect(asked(RELEASE)).toBe(1);
@@ -440,7 +440,7 @@ describe("the list of formats and codecs", () => {
     dom.happyDOM.setURL(`http://127.0.0.1:${String(address.port)}`);
     root?.render(<RecordingsPanel />);
     await shows(() => alerts().length > 0);
-    expect(alerts()).toEqual([expect.stringContaining("ECONNREFUSED")]);
+    expect(alerts()).toEqual([expect.stringMatching(/^(?!NetworkError: ).*ECONNREFUSED/)]);
     expect(host.querySelector("fieldset")?.disabled).toBe(true);
   }, 90_000);
 
@@ -577,7 +577,7 @@ describe("cancelling", () => {
     press("Cancel");
     setStudioAuthToken(own);
     await shows(() => alerts().length > 0);
-    expect(alerts()).toEqual(["StudioRequestError: Recording job not found."]);
+    expect(alerts()).toEqual(["Recording job not found."]);
     expect(status()).toBe("Processing recording…");
     expect((await record()).status).toBe("running");
     const stopping = holdAnswer(POLL);

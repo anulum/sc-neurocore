@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { candidateFromCatalogue } from "../api/candidatesApi";
 import type { CatalogueCandidate } from "../candidateCatalogue";
+import { failureText } from "../failureText";
 
 /** Selected catalogue identity and the workspace's existing draft custody. */
 interface Props {
@@ -42,7 +43,7 @@ export default function CandidateCatalogueStart({ modelName, draft, onAdopt }: P
       const response = await candidateFromCatalogue(modelName);
       if (request === sequence.current) setProposal(response);
     } catch (reason) {
-      if (request === sequence.current) setError(String(reason));
+      if (request === sequence.current) setError(failureText(reason));
     } finally {
       if (request === sequence.current) setBusy(false);
     }

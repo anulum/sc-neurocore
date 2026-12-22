@@ -83,7 +83,7 @@ it.each([
   useStudioStore.setState(invalid);
   const result = useStudioStore.getState().saveSession("previous");
   expect(result.status).toBe("failed");
-  expect(result.message).toContain("The current workspace could not be captured:");
+  expect(result.message).toMatch(/^The current workspace could not be captured: (?!\w*(?:Error|Exception): )\S/);
   expect(useStudioStore.getState().sessionWriteResult).toBe(result);
   expect(useStudioStore.getState().savedSessions).toEqual(sessions);
   expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(stored);

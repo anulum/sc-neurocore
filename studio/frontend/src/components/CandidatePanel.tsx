@@ -40,6 +40,7 @@ import type { CandidateJob } from "../candidateJobs";
 import { useCandidateJobs } from "../useCandidateJobs";
 import CandidateJobHistory from "./CandidateJobHistory";
 import CandidateCatalogueStart from "./CandidateCatalogueStart";
+import { failureText } from "../failureText";
 
 const button: CSSProperties = {
   background: "transparent",
@@ -101,7 +102,7 @@ export default function CandidatePanel() {
         : `${job.job_id}.${path}`;
       downloadBrowserArtefact(artifact, filename);
     } catch (error) {
-      setOutcome({ ...NOTHING, message: String(error) });
+      setOutcome({ ...NOTHING, message: failureText(error) });
     }
   }
 
@@ -124,7 +125,7 @@ export default function CandidatePanel() {
       setOutcome(
         refused !== null
           ? { ...NOTHING, validation: refused, message: "The candidate is not valid; fix the fields listed." }
-          : { ...NOTHING, message: String(error) },
+          : { ...NOTHING, message: failureText(error) },
       );
     } finally {
       setBusy(false);

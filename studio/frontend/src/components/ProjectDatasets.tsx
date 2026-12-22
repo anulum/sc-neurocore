@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { downloadProjectDataset, exportProjectDataset, listProjectDatasets, type DatasetExportFormat, type ProjectDataset } from "../api/projectDatasetsApi";
+import { failureText } from "../failureText";
 
 const EXPORT_FORMATS: readonly DatasetExportFormat[] = ["npz", "npy", "csv"];
 
@@ -69,7 +70,7 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
         setExportStatus(`Verified ${format.toUpperCase()} export downloaded.`);
       });
     } catch (failure) {
-      applyWhileActive(request.signal, () => { setError(String(failure)); });
+      applyWhileActive(request.signal, () => { setError(failureText(failure)); });
     } finally {
       exportRequest.current = null;
       applyWhileActive(request.signal, () => { setExporting(null); });
@@ -81,7 +82,7 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
     listProjectDatasets(name, request.signal).then(rows => {
       applyWhileActive(request.signal, () => { setDatasets(rows); });
     }, (failure: unknown) => {
-      applyWhileActive(request.signal, () => { setError(String(failure)); });
+      applyWhileActive(request.signal, () => { setError(failureText(failure)); });
     });
     return () => { request.abort(); };
   }, [name, refresh]);
@@ -105,7 +106,7 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
                 </dl>
               </details>
               <button type="button" onClick={() => {
-                void downloadProjectDataset(dataset).catch((failure: unknown) => { setError(String(failure)); });
+                void downloadProjectDataset(dataset).catch((failure: unknown) => { setError(failureText(failure)); });
               }}>Download Spike Log</button>
               {exportAvailable && dataset.source_kind !== "nwb" && EXPORT_FORMATS.map(format => {
                 const active = exporting?.datasetId === dataset.dataset_id && exporting.format === format;

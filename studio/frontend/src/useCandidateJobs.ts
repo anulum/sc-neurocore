@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelCandidateJob, getCandidateJob, listCandidateJobs } from "./api/candidatesApi";
 import { bindCandidateJobObservation, candidateJobActive, type CandidateJob, type CandidateJobReceipt } from "./candidateJobs";
+import { failureText } from "./failureText";
 
 /**
  * Recover server history and observe one selected job without resubmitting it.
@@ -40,7 +41,7 @@ export function useCandidateJobs() {
     void listCandidateJobs().then((jobs) => {
       if (!disposed) { setHistory(jobs); setHistoryError(null); }
     }).catch((failure: unknown) => {
-      if (!disposed) setHistoryError(`Could not load candidate history: ${String(failure)}`);
+      if (!disposed) setHistoryError(`Could not load candidate history: ${failureText(failure)}`);
     });
     return () => { disposed = true; };
   }, [refreshToken]);
@@ -55,7 +56,7 @@ export function useCandidateJobs() {
       const job = expected === undefined ? observed : bindCandidateJobObservation(expected, observed);
       if (mounted.current && generation === selection.current) setSelected(job);
     } catch (failure) {
-      if (mounted.current && generation === selection.current) setObservationError(`Could not observe candidate job: ${String(failure)}`);
+      if (mounted.current && generation === selection.current) setObservationError(`Could not observe candidate job: ${failureText(failure)}`);
     }
   }, [history, selected]);
 
@@ -72,7 +73,7 @@ export function useCandidateJobs() {
           setObservationError(null);
         }
       }).catch((failure: unknown) => {
-        if (!disposed && generation === selection.current) setObservationError(`Observation stopped; refresh to retry: ${String(failure)}`);
+        if (!disposed && generation === selection.current) setObservationError(`Observation stopped; refresh to retry: ${failureText(failure)}`);
       });
     }, 400);
     return () => { disposed = true; window.clearTimeout(timer); };
@@ -94,7 +95,7 @@ export function useCandidateJobs() {
         setSelected(job); setObservationError(null); refresh();
       }
     } catch (failure) {
-      if (mounted.current && generation === selection.current) setObservationError(`Could not request cancellation: ${String(failure)}`);
+      if (mounted.current && generation === selection.current) setObservationError(`Could not request cancellation: ${failureText(failure)}`);
     }
   }, [selected, refresh]);
 

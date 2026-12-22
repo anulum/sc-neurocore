@@ -11,6 +11,7 @@ import { readSimulationSeed, type SimulationSeedInput } from "./simulationSeed";
 import { readEquationIrConfiguration, type EquationIrConfiguration } from "./equationIrConfig";
 import { parseStudioJson, stringifyStudioJson } from "./studioJson";
 import { saveStudioGraphWorkspace, restoreStudioGraphWorkspace, type StudioGraphWorkspaceInput, type StudioGraphWorkspaceRestoreState } from "./studioGraphWorkspace";
+import { failureText } from "./failureText";
 
 /**
  * Keeping named experiment snapshots in the browser, and reading them back.
@@ -491,7 +492,7 @@ export function captureAndStoreStudioSession(
   try { state = studioSavedSessionState(input); }
   catch (failure) {
     return { savedSessions: [...sessions], sessionWriteResult: {
-      status: "failed", message: `The current workspace could not be captured: ${String(failure)}`,
+      status: "failed", message: `The current workspace could not be captured: ${failureText(failure)}`,
     } };
   }
   const savedSessions = upsertStudioSavedSession(sessions, { name, state });

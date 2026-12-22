@@ -304,12 +304,14 @@ describe("CandidatePanel", () => {
         writeFileSync(path, "{}");
         await press("Export review packet");
         await until(() => status().includes("candidate_job_artifact_unavailable"));
+        expect(status()).not.toMatch(/Error: candidate_job_artifact_unavailable/);
       } finally { writeFileSync(path, original); }
       const before = status();
       dom.happyDOM.setURL("http://127.0.0.1:1");
       await press("Validate");
       await until(() => status() !== before);
-      expect(status()).not.toBe("");
+      expect(status()).toContain("ECONNREFUSED");
+      expect(status()).not.toMatch(/NetworkError: /);
       expect(button("Validate").disabled).toBe(false);
     } finally {
       dom.happyDOM.setURL(server.origin);

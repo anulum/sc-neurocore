@@ -80,7 +80,7 @@ it("reports malformed snapshot input without overwriting a named session or writ
     useStudioStore.setState({ graphWorkspaceId: "unreadable" });
     const failed = useStudioStore.getState().saveSession("kept-graph");
     expect(failed.status).toBe("failed");
-    expect(failed.message).toContain("workspace identity is invalid");
+    expect(failed.message).toMatch(/^The current workspace could not be captured: (?!\w*(?:Error|Exception): )\S.*workspace identity is invalid/);
     await useStudioStore.getState().saveProjectToServer("unwritten-graph-project");
   });
   await act(async () => { await dom.happyDOM.waitUntilComplete(); });
@@ -90,7 +90,7 @@ it("reports malformed snapshot input without overwriting a named session or writ
   expect(await listProjects()).toEqual(projects);
   expect(await loadProject("kept-graph-project")).toEqual(project);
   await act(async () => { current().forget(); });
-  expect(current().error).toContain("Recovery could not be reset");
+  expect(current().error).toMatch(/Recovery could not be reset: (?!\w*(?:Error|Exception): )\S/);
   expect(current().blockedRecovery).toBe(true);
 });
 
@@ -113,7 +113,7 @@ it.each([false, true])("recovers a real acted-on lost acknowledgement with the o
   expect(current().selected).toBeNull();
   await act(async () => { gate.release(true); await submission; });
   await until(() => current().unconfirmed && !current().busy);
-  expect(current().error).toContain("unconfirmed");
+  expect(current().error).toMatch(/unconfirmed; recover the retained input with the same key: (?!\w*(?:Error|Exception): )\S/);
   await act(async () => { await current().select("sj_0000000000000000"); });
   expect(current().error).toContain("Recover or forget");
   await act(async () => { await current().submit(false); });
@@ -143,7 +143,7 @@ it.each([3, Number.NaN])("stops a scientific edit while real preparation is dela
   await until(gate.held);
   await act(async () => { useStudioStore.getState().updatePopulation("e", { count }); gate.release(); await submission; });
   expect(await authorityJobCount()).toBe(before);
-  expect(current().error).toContain("before admission");
+  expect(current().error).toMatch(/before admission: (?!\w*(?:Error|Exception): )\S/);
 }, 90_000);
 
 it.each(["same-workspace-restore", "account-switch"] as const)("refuses a delayed old complete artifact after %s", async (change) => {
@@ -209,8 +209,9 @@ it("reports actual history transport loss and a missing selection, then refreshe
   await until(gate.held);
   await act(async () => { gate.release(true); });
   await until(() => current().error?.includes("History could not be loaded") === true);
+  expect(current().error).toMatch(/History could not be loaded: (?!\w*(?:Error|Exception): )\S/);
   await act(async () => { await current().select("sj_0000000000000000"); });
-  expect(current().error).toContain("Could not select graph job");
+  expect(current().error).toMatch(/Could not select graph job: (?!\w*(?:Error|Exception): )\S/);
   await act(async () => { await current().submit(true); });
   expect(current().error).toContain("No retained graph submission");
   dom.happyDOM.setURL(server.origin);
@@ -230,6 +231,7 @@ it("keeps a completed graph nonexportable after actual artifact transport loss a
   if (id === undefined) throw new Error("Missing completed selection");
   await act(async () => { gate.release(true); });
   await until(() => current().resultError?.includes("Result could not be adopted") === true);
+  expect(current().resultError).toMatch(/Result could not be adopted: (?!\w*(?:Error|Exception): )\S/);
   expect(current().artifact).toBeNull();
   expect(useStudioStore.getState().graphSimResult).toBeNull();
   await act(async () => { await current().select(id); });
@@ -249,6 +251,7 @@ it("stops observation on a real poll disconnect and refreshes the actual termina
   const count = await authorityJobCount();
   await act(async () => { gate.release(true); });
   await until(() => current().error?.includes("Observation stopped") === true);
+  expect(current().error).toMatch(/Observation stopped; refresh to retry: (?!\w*(?:Error|Exception): )\S/);
   const stopped = current().selected;
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 600)); });
   expect(current().selected).toBe(stopped);
@@ -271,7 +274,7 @@ it("reports a lost cancellation acknowledgement and refreshes the real cancellat
   await act(async () => { cancellation = current().cancel(); });
   await until(gate.held);
   await act(async () => { gate.release(true); await cancellation; });
-  expect(current().error).toContain("Cancellation was not confirmed");
+  expect(current().error).toMatch(/Cancellation was not confirmed; refresh actual status: (?!\w*(?:Error|Exception): )\S/);
   await act(async () => { current().refresh(); });
   await until(() => current().selected?.status === "cancelled");
   expect(current().artifact).toBeNull();

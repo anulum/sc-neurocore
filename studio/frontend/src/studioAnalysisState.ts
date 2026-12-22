@@ -37,6 +37,7 @@ import type {
 } from "./api/client";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
 import { fullStateNames, fullStateTrace } from "./simulationRaw";
+import { failureText } from "./failureText";
 
 /** An analysis has begun: the error clears, the run is marked in flight, and the tab moves if the caller named one. */
 export interface StudioAnalysisStartStatePatch {
@@ -177,7 +178,7 @@ export function studioAnalysisStartState(
  * Report a failed analysis and end the run.
  *
  * An `Error` with a message contributes its message; anything else is
- * stringified, because a rejection is not required to be an `Error` and
+ * shown by its text, because a rejection is not required to be an `Error` and
  * showing nothing would be worse than showing its text.
  *
  * @param error - Whatever was thrown or rejected.
@@ -185,7 +186,7 @@ export function studioAnalysisStartState(
  */
 export function studioAnalysisFailureState(error: unknown): StudioAnalysisFailureStatePatch {
   return {
-    error: error instanceof Error && error.message.length > 0 ? error.message : String(error),
+    error: failureText(error),
     isSimulating: false,
   };
 }

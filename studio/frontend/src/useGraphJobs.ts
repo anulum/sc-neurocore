@@ -24,6 +24,7 @@ import {
 } from "./graphJobRecovery";
 import { studioGraphRequest } from "./studioGraphRequests";
 import { useStudioStore } from "./stores/studio";
+import { failureText } from "./failureText";
 
 /**
  * Capture current editable inputs through the same builder used by quick simulation.
@@ -126,7 +127,7 @@ export function useGraphJobs() {
           });
         }
       }).catch((failure: unknown) => {
-        if (!controller.signal.aborted && current()) update({ historyError: `History could not be loaded: ${String(failure)}` });
+        if (!controller.signal.aborted && current()) update({ historyError: `History could not be loaded: ${failureText(failure)}` });
       });
       void (async () => {
         try {
@@ -146,7 +147,7 @@ export function useGraphJobs() {
           }
         } catch (failure) {
           if (accepts()) {
-            update({ blockedRecovery: true, error: `Recovery could not be read: ${String(failure)}` });
+            update({ blockedRecovery: true, error: `Recovery could not be read: ${failureText(failure)}` });
           }
         }
       })();
@@ -174,7 +175,7 @@ export function useGraphJobs() {
           update(({ history: jobs }) => ({ history: jobs.map((entry) => entry.job_id === job.job_id ? { ...job, result: null } : entry) }));
         }
       }).catch((failure: unknown) => {
-        if (!disposed && current() && generation === sequence.current) update({ error: `Observation stopped; refresh to retry: ${String(failure)}` });
+        if (!disposed && current() && generation === sequence.current) update({ error: `Observation stopped; refresh to retry: ${failureText(failure)}` });
       });
     }, 400);
     return () => { disposed = true; window.clearTimeout(timer); };
@@ -202,7 +203,7 @@ export function useGraphJobs() {
         useStudioStore.setState({ graphSimResult: complete.result });
         update({ resultError: null });
       } catch (failure) {
-        if (accepts()) update({ resultError: `Result could not be adopted: ${String(failure)}` });
+        if (accepts()) update({ resultError: `Result could not be adopted: ${failureText(failure)}` });
       }
     })();
     return () => { disposed = true; };
@@ -257,8 +258,8 @@ export function useGraphJobs() {
       update(({ history: jobs }) => ({ history: [receipt.job, ...jobs.filter((job) => job.job_id !== receipt.job.job_id)] }));
     } catch (failure) {
       if (current() && generation === sequence.current) update({ error: sent
-        ? `Submission acknowledgement is unconfirmed; recover the retained input with the same key: ${String(failure)}`
-        : `Graph submission stopped before admission: ${String(failure)}` });
+        ? `Submission acknowledgement is unconfirmed; recover the retained input with the same key: ${failureText(failure)}`
+        : `Graph submission stopped before admission: ${failureText(failure)}` });
     } finally {
       stopForEdit?.();
       signal.removeEventListener("abort", stopForContext);
@@ -285,7 +286,7 @@ export function useGraphJobs() {
         update({ selected: job });
       }
     } catch (failure) {
-      if (current() && generation === sequence.current) update({ error: `Could not select graph job: ${String(failure)}` });
+      if (current() && generation === sequence.current) update({ error: `Could not select graph job: ${failureText(failure)}` });
     }
   }, [context.owner, current, lifetime, history, retain, withdraw, recovery, update]);
 
@@ -303,7 +304,7 @@ export function useGraphJobs() {
         update(({ history: jobs }) => ({ history: jobs.map((entry) => entry.job_id === job.job_id ? { ...job, result: null } : entry) }));
       }
     } catch (failure) {
-      if (current() && generation === sequence.current) update({ error: `Cancellation was not confirmed; refresh actual status: ${String(failure)}` });
+      if (current() && generation === sequence.current) update({ error: `Cancellation was not confirmed; refresh actual status: ${failureText(failure)}` });
     } finally {
       if (current() && generation === sequence.current) { busyRef.current = false; update({ busy: false }); }
     }
@@ -315,7 +316,7 @@ export function useGraphJobs() {
     try {
       retain({ schema_version: "studio.graph.job-recovery.v1", owner: context.owner, selectedJobId: null, submission: null });
       sequence.current += 1; withdraw(); update({ selected: null, artifact: null, blockedRecovery: false, error: null, resultError: null });
-    } catch (failure) { update({ error: `Recovery could not be reset: ${String(failure)}` }); }
+    } catch (failure) { update({ error: `Recovery could not be reset: ${failureText(failure)}` }); }
   }, [context.owner, current, retain, withdraw, update]);
 
   /** Export the verified original bytes, never a reserialised approximation of their digest. */
@@ -323,7 +324,7 @@ export function useGraphJobs() {
     if (artifact === null || !current()) return;
     update({ error: null });
     try { downloadBrowserArtefact(new Blob([artifact.bytes], { type: "application/json" }), "network-result.json"); }
-    catch (failure) { update({ error: `Export failed: ${String(failure)}` }); }
+    catch (failure) { update({ error: `Export failed: ${failureText(failure)}` }); }
   }, [artifact, current, update]);
 
   const unconfirmed = recovery?.submission !== null && recovery?.submission !== undefined && recovery.selectedJobId === null;

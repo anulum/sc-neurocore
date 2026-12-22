@@ -109,7 +109,7 @@ it("gates the account, runs actual work and exports the exact verified original 
   const adopted = useStudioStore.getState().graphSimResult;
   observedUrls.mockImplementationOnce(() => { throw new DOMException("Browser object URL was refused.", "NotSupportedError"); });
   await act(async () => { button("Export verified result").click(); });
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Export failed");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Export failed: Browser object URL was refused.");
   expect(useStudioStore.getState().graphSimResult).toBe(adopted);
   expect(button("Export verified result").disabled).toBe(false);
   await act(async () => { button("Export verified result").click(); dom.happyDOM.setURL(server.origin); });
@@ -135,7 +135,7 @@ it("reports corrupt browser recovery and resets only its local pointer before al
   await act(async () => { useStudioStore.setState({ authSession: { authenticated: false, principal_id: null, roles: [] } }); });
   await until(() => container.querySelector('[role="alert"]') !== null);
   expect(button("Run background job").disabled).toBe(true);
-  expect(container.textContent).toContain("Recovery could not be read");
+  expect(container.textContent).toMatch(/Recovery could not be read: (?!\w*(?:Error|Exception): )\S/);
   await act(async () => { button("Forget local selection").click(); });
   expect(button("Run background job").disabled).toBe(false);
   expect(container.querySelector('[role="alert"]')).toBeNull();

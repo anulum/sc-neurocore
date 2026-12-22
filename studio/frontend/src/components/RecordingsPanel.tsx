@@ -22,6 +22,7 @@ import ProjectDatasets from "./ProjectDatasets";
 import PropheseeRecordingDetails from "./PropheseeRecordingDetails";
 import RecordingReceipt from "./RecordingReceipt";
 import SpikeLogReceipt from "./SpikeLogReceipt";
+import { failureText } from "../failureText";
 
 /** State needed to cancel either staging or an admitted run. */
 interface RecordingRun {
@@ -138,7 +139,7 @@ export default function RecordingsPanel() {
   useEffect(() => {
     const controller = new AbortController();
     loadRecordingCatalogue(controller.signal).then(setCatalogue, (error: unknown) => {
-      if (!controller.signal.aborted) setError(String(error));
+      if (!controller.signal.aborted) setError(failureText(error));
     });
     return () => {
       controller.abort();
@@ -231,7 +232,7 @@ export default function RecordingsPanel() {
       }
     } catch (error) {
       setMessage(controller.signal.aborted ? "Upload cancelled." : "");
-      if (!controller.signal.aborted) setError(String(error));
+      if (!controller.signal.aborted) setError(failureText(error));
     } finally {
       if (uploadId !== undefined) void discardRecording(uploadId);
       active.current = null;
@@ -332,7 +333,7 @@ export default function RecordingsPanel() {
       </fieldset>}
       {busy && job === null && <button type="button" onClick={() => {
         if (active.current !== null) {
-          void stopRun(active.current).catch((error: unknown) => { setError(String(error)); });
+          void stopRun(active.current).catch((error: unknown) => { setError(failureText(error)); });
         }
       }}>Cancel</button>}
       <p role="status">{message}</p>
@@ -394,7 +395,7 @@ export default function RecordingsPanel() {
                       : <RecordingReceipt result={job.result} />)}
       {job?.result && !("spike_log" in job.result) && job.result.artifact_sha256 && (
         <button type="button" onClick={() => {
-          void downloadRecording(job).catch((error: unknown) => { setError(String(error)); });
+          void downloadRecording(job).catch((error: unknown) => { setError(failureText(error)); });
         }}>Download verified recording</button>
       )}
       {projectRevision !== null && (

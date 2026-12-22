@@ -148,6 +148,7 @@ describe("real candidate lifecycle", () => {
     dom.happyDOM.setURL("http://127.0.0.1:1");
     await act(async () => { current().refresh(); });
     await until(() => current().error?.startsWith("Could not load candidate history") === true);
+    expect(current().error).toMatch(/^Could not load candidate history: (?!\w*(?:Error|Exception): )\S/);
     expect(current().selected).toBeNull();
     dom.happyDOM.setURL(server.origin);
     await act(async () => { current().refresh(); });
@@ -172,7 +173,7 @@ describe("real candidate lifecycle", () => {
     expect(current().selected?.result).toHaveProperty("steps", 20);
     await act(async () => { await current().select("sj_0000000000000000"); });
     expect(current().selected).toBeNull();
-    expect(current().error).toContain("Could not observe candidate job");
+    expect(current().error).toMatch(/^Could not observe candidate job: (?!\w*(?:Error|Exception): )\S/);
   }, 90_000);
 
   it("cancels through the actual supervisor and keeps the cancelled state", async () => {
@@ -188,9 +189,10 @@ describe("real candidate lifecycle", () => {
     await act(async () => { current().accept(receipt); });
     dom.happyDOM.setURL("http://127.0.0.1:1");
     await until(() => current().error !== null);
+    expect(current().error).toMatch(/^Observation stopped; refresh to retry: (?!\w*(?:Error|Exception): )\S/);
     expect(current().selected?.job_id).toBe(receipt.job.job_id);
     await act(async () => { await current().cancel(); });
-    expect(current().error).toContain("Could not request cancellation");
+    expect(current().error).toMatch(/^Could not request cancellation: (?!\w*(?:Error|Exception): )\S/);
     dom.happyDOM.setURL(server.origin);
     await act(async () => { current().refresh(); });
     await act(async () => { await current().cancel(); });

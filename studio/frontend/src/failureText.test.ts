@@ -18,7 +18,6 @@ describe("failureText", () => {
     expect(failureText(new TypeError("Failed to fetch"))).toBe("Failed to fetch");
     expect(failureText(new Refusal("The draft is not JSON"))).toBe("The draft is not JSON");
     expect(failureText(new DOMException("Browser storage access denied", "SecurityError"))).toBe("Browser storage access denied");
-    expect(failureText(new Error(""))).toBe("");
   });
 
   it("shows the string form of any other thrown value", () => {
@@ -29,6 +28,11 @@ describe("failureText", () => {
     expect(failureText({ toString: () => "Export transport aborted" })).toBe("Export transport aborted");
     expect(failureText({ reason: "write denied" })).toBe("[object Object]");
     expect(failureText(Symbol("abort"))).toBe("Symbol(abort)");
+  });
+
+  it("gives a sentence for an Error without a message, whose class would say nothing to a reader", () => {
+    expect(failureText(new Error(""))).toBe("The failure has no printable description.");
+    expect(failureText(new RangeError())).toBe("The failure has no printable description.");
   });
 
   it("gives a sentence for a value with no string form instead of throwing", () => {

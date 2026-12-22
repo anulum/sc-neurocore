@@ -127,7 +127,7 @@ describe("an answer on another run than the one asked for", () => {
 
   it("is not shown as the state of the run chosen", async () => {
     await expectRefused(`/status/${asked}`, `/status/${other}`, () => get().selectTrainingJob(asked),
-      expect.objectContaining({ job_id: other, status: "completed" }), { trainingJobsError: "Error: Selected training job status is invalid" });
+      expect.objectContaining({ job_id: other, status: "completed" }), { trainingJobsError: "Selected training job status is invalid" });
   });
 
   it("is not shown as the end of the run to be stopped", async () => {
@@ -143,6 +143,6 @@ describe("an answer on another run than the one asked for", () => {
 
   it("is not shown as the list of runs when it lists something else", async () => {
     await expectRefused("/training/jobs", "/training/surrogates", () => get().loadTrainingJobs(),
-      expect.arrayContaining([expect.objectContaining({ name: "atan_surrogate" })]), { trainingJobsError: "Error: Training job list contains an invalid record" });
+      expect.arrayContaining([expect.objectContaining({ name: "atan_surrogate" })]), { trainingJobsError: "Training job list contains an invalid record" });
   });
 });

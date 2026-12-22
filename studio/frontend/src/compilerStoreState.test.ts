@@ -148,7 +148,7 @@ describe("compiler store state helpers", () => {
       error: "compiler unavailable",
       isSimulating: false,
     });
-    expect(compilerFailureState(new Error())).toEqual({ error: "Error", isSimulating: false });
+    expect(compilerFailureState(new Error())).toEqual({ error: "The failure has no printable description.", isSimulating: false });
     expect(compilerFailureState("compiler disconnected")).toEqual({
       error: "compiler disconnected", isSimulating: false,
     });

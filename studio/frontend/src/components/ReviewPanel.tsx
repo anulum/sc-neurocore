@@ -20,6 +20,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { addReviewComment, listReviewComments, type ReviewComment } from "../api/projectApi";
 import type { StudioProjectRevisionPointer } from "../studioProjectState";
 import { useStudioStore } from "../stores/studio";
+import { failureText } from "../failureText";
 
 const button: CSSProperties = {
   background: "transparent", border: "1px solid var(--control-border)", borderRadius: 3,
@@ -106,7 +107,7 @@ function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
     if (load !== "loading") return;
     let current = true;
     const refresh = async () => {
-      const result = await listReviewComments(name, revision).catch((error: unknown) => ({ error: String(error) }));
+      const result = await listReviewComments(name, revision).catch((error: unknown) => ({ error: failureText(error) }));
       if (!current) return;
       if ("error" in result) {
         setMessage(result.error);
@@ -142,7 +143,7 @@ function RevisionReview({ name, revision }: StudioProjectRevisionPointer) {
       setReplyTo(null);
       setLoad("loading");
     } catch (error) {
-      setMessage(String(error));
+      setMessage(failureText(error));
     } finally {
       setSending(false);
     }

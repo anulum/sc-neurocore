@@ -142,7 +142,7 @@ it("requires explicit replacement even when the current draft changes during a r
 it("reports a real unsupported-model refusal and lets the author retry", async () => {
   await render("NoSuchCatalogueModel"); await click("Prepare catalogue draft");
   await until(() => container.querySelector('[role="alert"]') !== null);
-  expect(container.textContent).toContain("Select a registered catalogue model.");
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/^(?!\w*Error: ).*Select a registered catalogue model\./);
   expect(adopted).toEqual([]); await render(); await click("Prepare catalogue draft");
   await until(() => preview() !== undefined); expect(container.querySelector('[role="alert"]')).toBeNull();
 });
