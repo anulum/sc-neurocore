@@ -146,8 +146,14 @@ def test_seeded_synthetic_training_preserves_metrics_and_weight_artifact(
 
 
 def test_every_epoch_reports_a_rate_for_every_spiking_layer(tmp_path: Path) -> None:
-    """Even one timestep runs every layer, so no epoch leaves a layer out."""
-    import_module("torch")
+    """Even one timestep runs every layer, so no epoch leaves a layer out.
+
+    The expected names are those that the monitor finds in a network of the same shape: a layer
+    that is registered and never runs would be missing from the reported rates.
+    """
+    training = import_module("sc_neurocore.training")
+    network = training.SpikingNet(n_input=16, n_hidden=[8, 4], n_output=10, n_layers=2)
+    registered = set(training.SpikeMonitor(network).layer_names)
     context = _context(tmp_path, "sj_training_layer_rates")
     config = {**_SYNTHETIC_CONFIG, "epochs": 2, "hidden": [8, 4], "timesteps": 1}
 
@@ -156,7 +162,8 @@ def test_every_epoch_reports_a_rate_for_every_spiking_layer(tmp_path: Path) -> N
     log = tmp_path / context.job_id / TRAINING_EVENT_LOG_ARTIFACT_PATH
     events = [json.loads(line) for line in log.read_text().splitlines()]
     epochs = [event["data"]["layer_spike_rates"] for event in events if event["event"] == "epoch"]
-    assert [set(rates) for rates in epochs] == [{"lifs.0", "lifs.1", "lifs.2"}] * 2
+    assert registered == {"lifs.0", "lifs.1", "lifs.2"}
+    assert [set(rates) for rates in epochs] == [registered] * 2
     assert all(0.0 <= rate <= 1.0 for rates in epochs for rate in rates.values())
 
 
