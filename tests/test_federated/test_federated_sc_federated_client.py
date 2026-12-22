@@ -66,20 +66,34 @@ class TestFederatedClient:
         assert CommitmentScheme.verify(sent, commitment) is False
 
     def test_the_client_draws_from_the_generator_it_is_given(self) -> None:
-        """The noise follows the given generator, and without one the number of the client."""
+        """Equal generators give equal streams, and another one gives others."""
         encoder = SCGradientEncoder(bitstream_length=256, dp=DPMechanism(epsilon=1.0))
-        update = np.array([0.1, -0.2, 0.3])
 
-        def sent(rng: np.random.Generator | None) -> bytes:
-            client = FederatedClient(client_id=5, encoder=encoder, rng=rng)
-            streams, _, _, _ = client.encode_gradients(update)
+        def sent(client: FederatedClient) -> bytes:
+            streams, _, _, _ = client.encode_gradients(np.array([0.1, -0.2, 0.3]))
             return np.concatenate(streams).tobytes()
 
-        assert sent(None) == sent(None)
-        assert sent(np.random.default_rng(1)) == sent(np.random.default_rng(1))
-        assert (
-            len({sent(None), sent(np.random.default_rng(1)), sent(np.random.default_rng(2))}) == 3
-        )
+        def of_seed(seed: int) -> bytes:
+            return sent(FederatedClient(5, encoder, rng=np.random.default_rng(seed)))
+
+        assert of_seed(1) == of_seed(1)
+        assert len({sent(FederatedClient(5, encoder)), of_seed(1), of_seed(2)}) == 3
+
+    def test_without_a_generator_the_number_of_the_client_makes_one(self) -> None:
+        """Clients do not share the default: each has the generator of its number from the start."""
+        encoder = SCGradientEncoder()
+        for number in (0, 5):
+            expected = np.random.default_rng(number * 7919 + 1).bit_generator.state
+            assert FederatedClient(number, encoder).rng.bit_generator.state == expected
+            unused = FederatedClient(number, encoder, rng=np.random.default_rng(42))
+            assert unused.rng.bit_generator.state == expected
+
+    def test_a_given_generator_is_kept(self) -> None:
+        """A generator of another kind or one that has drawn already is never exchanged."""
+        used = np.random.default_rng(42)
+        used.random()
+        for given in (used, np.random.default_rng(7), np.random.Generator(np.random.MT19937(42))):
+            assert FederatedClient(5, SCGradientEncoder(), rng=given).rng is given
 
     def test_equal_generators_do_not_give_equal_nonces(self) -> None:
         """The nonce says nothing about the noise, although the server receives it."""

@@ -26256,8 +26256,8 @@ search for a better order takes place.
 
 ``range_disclosed`` says that a round sent the true range of the gradients. No ε covers that.
 
-- **consume_round**(mechanism, released_bits)
-  - Account for one round. Returns True if budget remains.
+- **consume_round**(mechanism, bitstream_length)
+  - Account for one round.
 - **allows**(mechanism, released_bits)
   - Return whether a round of this size would keep ε within the target.
 - **current_epsilon**()
@@ -26307,9 +26307,12 @@ One participant in federated SC learning.
 ``rng`` draws the noise and the encoder seeds. Without one the client makes a generator from its
 number, which repeats a simulation exactly and protects nothing: whoever knows the number can
 draw the same noise and take it away. Give a real participant a generator that nobody else can
-repeat, such as ``np.random.default_rng()``. The nonce of a commitment never comes from ``rng``,
-because whoever checks the commitment receives it.
+repeat, such as ``np.random.default_rng()``. An unused ``np.random.default_rng(42)``, the
+default, counts as none. The nonce of a commitment never comes from ``rng``, because whoever
+checks the commitment receives it.
 
+- **__post_init__**()
+  - Replace the default generator, which every client would share, by one of its own.
 - **local_train**(data, labels, lr)
   - Simulate one local training step (gradient computation).
 - **encode_gradients**(gradients, bounds)

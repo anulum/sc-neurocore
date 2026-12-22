@@ -34,7 +34,7 @@ class TestPrivacyAccountant:
         """A consumed round is counted and spends epsilon."""
         acc = PrivacyAccountant(target_epsilon=100.0)
         dp = DPMechanism(epsilon=1.0)
-        result = acc.consume_round(dp, 64)
+        result = acc.consume_round(mechanism=dp, bitstream_length=64)
         assert result is True
         assert acc.rounds_consumed == 1
         assert acc.current_epsilon() > 0

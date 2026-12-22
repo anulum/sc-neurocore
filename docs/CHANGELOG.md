@@ -55,8 +55,8 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   and `FederatedRound.status()` say so.
 
 - A federated round charges its privacy budget for every bit a client sends. It charged one stream, however many
-  gradients the client sent, and always took the noise of the first client. The parameter of
-  `PrivacyAccountant.consume_round` is now called `released_bits`.
+  gradients the client sent, and always took the noise of the first client. The parameter `bitstream_length` of
+  `PrivacyAccountant.consume_round` therefore takes the length of all streams of one client together.
 
 - The privacy accountant of federated rounds charges the Rényi divergence of randomised response. Its formula ran the
   wrong way: with almost no noise (ε = 10 per bit) a stream of 256 bits cost 0.05 instead of 2,560, so the budget lasted
