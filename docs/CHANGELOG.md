@@ -912,6 +912,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Fixed
 
+- The Studio's spike-triggered average stays finite when large samples sum past the largest number although their
+  mean does not. Such an average was drawn and described as infinite.
+
 - Studio refuses to start a training run, or to attach trained weights, under settings it cannot identify, such as an
   infinite learning rate, and says why. A start ended without a message before, and an attach was reported as failed
   although the service was running it.

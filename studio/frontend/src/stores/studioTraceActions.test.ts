@@ -13,6 +13,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import { describeSta } from "../viewDescriptions";
 import { useStudioStore } from "./studio";
 
 // The spike-triggered average's own arithmetic is the pure test of studioSTAResultState (studioAnalysisState.test.ts,
@@ -156,6 +157,25 @@ it("does nothing for an empty result, nor averages a run with too few spikes", a
   expect(get().staResult).toBeNull();
   expect(get().activeTab).toBe("trace");
   expect(get().error).toBeNull();
+}, 180_000);
+
+it("keeps the average of a run near the largest number finite, on the service's own trace", async () => {
+  get().setSourceMode("ode");
+  get().setEquations(["dv/dt = 0.0*v"]);
+  get().setThreshold("v > 0");
+  get().setReset("v = 1e308");
+  get().setOdeInit("v", 1e308);
+  get().setDt(1);
+  get().setDuration(60);
+  await settle();
+  const result = get().result;
+  expect(get().error).toBeNull();
+  expect(result?.spike_count).toBeGreaterThanOrEqual(3);
+  get().computeSTA();
+  const average = get().staResult;
+  if (average === null) throw new Error("Expected an average");
+  expect(average.average.every((value) => value === 1e308)).toBe(true);
+  expect(describeSta(average).sentence).toContain("from 1e+308 to 1e+308");
 }, 180_000);
 
 it("explains why a run too short for any complete window gives no average", async () => {

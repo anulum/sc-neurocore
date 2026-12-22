@@ -197,27 +197,28 @@ describe("describeSta", () => {
     expect(d.sentence).toBe("Average of v around 3 spikes, from -2 to 1 ms relative to the spike: from -65 to 10, highest at 0 ms.");
   });
 
-  it("says there is no finite value when finite samples sum past the largest number", () => {
-    // Every sample is finite; three of them together are not, so the average the Studio computes is infinite.
+  it.each([
+    ["equal samples", [1.7e308, 1.7e308, 1.7e308], 1.7e308],
+    ["samples of the largest number", [Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE], Number.MAX_VALUE],
+    ["samples of opposite sign", [-1.7e308, -1.7e308, 1.7e308], -1.7e308 / 3],
+  ])("averages %s to a finite value although they sum past the largest number", (_, [a = 0, b = 0, c = 0], mean) => {
     const patch = studioSTAResultState(run({
-      time: [10, 20, 30, 40, 50, 60], states: { v: new Array<number>(6).fill(1.7e308) }, spikes: [2, 3, 4],
-      spike_count: 3, dt: 10, n_steps: 6,
-    }));
-    if (patch === null) throw new Error("Expected an average of three spikes");
-    expect(patch.staResult.average).toEqual([Infinity, Infinity]);
-    expect(describeSta(patch.staResult).sentence)
-      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: no finite value.");
-  });
-
-  it("places the highest point among the finite values when only some of them overflow", () => {
-    const patch = studioSTAResultState(run({
-      time: [10, 20, 30, 40, 50, 60, 70, 80], states: { v: [-50, -50, 1.7e308, -50, 1.7e308, -50, 1.7e308, -50] },
+      time: [10, 20, 30, 40, 50, 60, 70, 80], states: { v: [-50, -50, a, -50, b, -50, c, -50] },
       spikes: [2, 4, 6], spike_count: 3, dt: 10, n_steps: 8,
     }));
     if (patch === null) throw new Error("Expected an average of three spikes");
-    expect(patch.staResult.average).toEqual([-50, Infinity]);
-    expect(describeSta(patch.staResult).sentence)
+    const [before, at] = patch.staResult.average;
+    expect(before).toBe(-50);
+    expect((at ?? Number.NaN) / mean).toBeCloseTo(1, 12);
+    expect(describeSta(patch.staResult).sentence).not.toContain("no finite value");
+  });
+
+  it("names the range of the finite values only, and says when there is none", () => {
+    const average = { variable: "v", time_ms: [-10, 0], n_spikes: 3 };
+    expect(describeSta({ ...average, average: [-50, Infinity] }).sentence)
       .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: from -50 to -50, highest at -10 ms.");
+    expect(describeSta({ ...average, average: [Infinity, Infinity] }).sentence)
+      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: no finite value.");
   });
 
   it("marks a time without its average and an average without its times", () => {

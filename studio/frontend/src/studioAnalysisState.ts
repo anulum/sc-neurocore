@@ -398,6 +398,26 @@ export function studioFrequencyResultState(
 }
 
 /**
+ * The mean of finite samples, moved towards each sample in turn.
+ *
+ * It never leaves the range of the samples, so it stays finite where their sum
+ * does not. A step between two samples of opposite sign can still be too large
+ * to hold, and is then taken in two parts.
+ *
+ * @param samples - The samples.
+ * @returns Their mean.
+ */
+function runningMean(samples: readonly number[]): number {
+  let mean = 0;
+  samples.forEach((sample, index) => {
+    const count = index + 1;
+    const step = sample - mean;
+    mean += Number.isFinite(step) ? step / count : sample / count - mean / count;
+  });
+  return mean;
+}
+
+/**
  * Compute a spike-triggered average, or say there were too few spikes.
  *
  * The average is taken over the full-resolution trace, never the display
@@ -424,20 +444,18 @@ export function studioSTAResultState(result: SimulateResponse): StudioSTAResultS
   }
   if (!Number.isFinite(result.dt) || result.dt <= 0 || result.dt > 10) return null;
   const halfWin = Math.min(Math.floor(10 / result.dt), 200);
-  // Accumulate one window in spike order. The end is exclusive, so a
-  // window ending at the trace length includes its final recorded sample.
-  const sums = new Array<number>(2 * halfWin).fill(0);
-  let count = 0;
-  for (const index of result.spikes) {
-    const start = index - halfWin;
-    if (!Number.isInteger(index) || start < 0 || index + halfWin > voltage.length) continue;
-    for (let offset = 0; offset < sums.length; offset++) {
-      sums[offset] = at(sums, offset) + at(voltage, start + offset);
-    }
-    count++;
-  }
+  // One window per spike, in spike order. The end is exclusive, so a window
+  // ending at the trace length includes its final recorded sample.
+  const starts = result.spikes.filter((index) => Number.isInteger(index)
+    && index - halfWin >= 0 && index + halfWin <= voltage.length).map((index) => index - halfWin);
+  const count = starts.length;
   if (count === 0) return null;
-  const average = sums.map(sum => sum / count);
+  const average = Array.from({ length: 2 * halfWin }, (_, offset) => {
+    let sum = 0;
+    for (const start of starts) sum += at(voltage, start + offset);
+    // Large samples can sum past the largest number although their mean does not.
+    return Number.isFinite(sum) ? sum / count : runningMean(starts.map((start) => at(voltage, start + offset)));
+  });
   const timeMs = average.map((_, index) => (index - halfWin) * result.dt);
   return {
     activeTab: "sta",

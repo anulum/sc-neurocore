@@ -266,8 +266,7 @@ export function describeSensitivity(sens: SensitivityResponse): ViewDescription 
  * @returns The description.
  */
 export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
-  // Finite samples can still sum past the largest number, so an average may hold values that are not finite.
-  // The range and its highest point are those of the finite ones.
+  // The range and its highest point are those of the finite values, should an average hold any other.
   const { variable } = sta;
   const span = extent(sta.average);
   const first = sta.time_ms[0];
