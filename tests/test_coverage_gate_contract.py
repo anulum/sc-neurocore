@@ -185,6 +185,35 @@ def test_the_union_counts_what_only_a_second_identity_reaches() -> None:
     assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
 
 
+def test_the_union_counts_the_statements_of_the_native_window() -> None:
+    """The leg that opens real windows hands over its statements, and the union fails without them.
+
+    The same files run twice there: once for the window's own branch gate, and once under the
+    repository's configuration, which alone the union's data can be combined with.
+    """
+    steps = ci_job("test")["steps"]
+    names = [step.get("name") for step in steps]
+    run = steps[names.index("Native Studio application and exact coverage")]["run"]
+    gate, _, union_run = run.partition("unset COVERAGE_RCFILE\n")
+    tests = '-m pytest -q "${tests[@]}"'
+    assert tests in gate and tests in union_run
+    assert "python -m coverage report --show-missing" in gate
+    upload = steps[names.index("Preserve the native window's coverage for the union")]
+    assert upload["with"]["if-no-files-found"] == "error"
+    assert upload["with"]["include-hidden-files"] is True
+    folder = upload["with"]["path"].replace("${{ runner.temp }}", "$RUNNER_TEMP")
+    assert f'COVERAGE_FILE="{folder}.coverage.studio-window"' in union_run
+    union = ci_job("coverage-union")
+    assert "test" in union["needs"]
+    download = next(
+        step
+        for step in union["steps"]
+        if step.get("with", {}).get("name") == upload["with"]["name"]
+    )
+    combined = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == combined["env"]["SCN_EXTRA_COVERAGE_DIR"]
+
+
 def test_the_union_requires_the_success_of_every_job_it_needs() -> None:
     """Each job in the union's ``needs`` has its result required to be ``success``.
 

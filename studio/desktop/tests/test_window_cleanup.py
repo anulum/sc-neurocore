@@ -15,6 +15,7 @@ import fcntl
 import os
 import select
 import signal
+import sys
 import threading
 import time
 from pathlib import Path
@@ -58,40 +59,32 @@ def test_failed_cleanup_retains_the_live_backend_until_native_close_retry(
         config = desktop_backend.paths.config / "desktop.json"
         original = config.read_bytes()
         filtered_threads: list[int] = []
-        native_start = QThread.start
+        armed = threading.Event()
 
-        def start_restricted(
-            thread: QThread, priority: QThread.Priority = QThread.Priority.InheritPriority
-        ) -> None:
-            """Retain Qt dispatch while applying the fault before the real worker runs."""
-            actual_run = thread.run
+        def restrict_the_cleanup_thread(event: str, _arguments: tuple[object, ...]) -> None:
+            """Let the kernel refuse the group probe of the thread that signals the group first.
 
-            def run_restricted() -> None:
-                """Fail only the signal-zero group probe in this cleanup thread."""
-                # A failed /proc census now means the group may still be alive.
-                # Exercise the exception path before escalation, leaving SIGTERM
-                # and the retry thread unrestricted.
+            The cleanup promises never to raise, and the kernel gives an own process group no
+            error that would break the promise. So the kernel is told to answer the probe with
+            one. The interpreter announces each group signal before it is sent, on the thread
+            that sends it. The filter then holds for that thread only: the termination signal
+            and the thread of the retry stay unrestricted.
+            """
+            if event == "os.killpg" and armed.is_set():
+                armed.clear()
                 install_refusals([Refusal("kill", errno.EIO, 0, argument_index=1)])
                 filtered_threads.append(threading.get_native_id())
-                actual_run()
 
-            native.setattr(thread, "run", run_restricted)
-            native_start(thread, priority)
-
+        sys.addaudithook(restrict_the_cleanup_thread)
         pidfd = os.pidfd_open(instance.pid)
         try:
             signal.pidfd_send_signal(pidfd, signal.SIGSTOP)
             status = Path(f"/proc/{instance.pid}/status")
             _wait(lambda: "\nState:\tT" in status.read_text())
-            with pytest.MonkeyPatch.context() as native:
-                native.setattr(QThread, "start", start_restricted)
-                window.close()
-                _wait(
-                    lambda: _message(window, "Studio could not confirm that its backend stopped.")
-                )
-                _wait(
-                    lambda: all(not thread.isRunning() for thread in window.findChildren(QThread))
-                )
+            armed.set()
+            window.close()
+            _wait(lambda: _message(window, "Studio could not confirm that its backend stopped."))
+            _wait(lambda: all(not thread.isRunning() for thread in window.findChildren(QThread)))
             assert len(filtered_threads) == 1
             assert filtered_threads[0] != threading.get_native_id()
             os.killpg(instance.pid, 0)

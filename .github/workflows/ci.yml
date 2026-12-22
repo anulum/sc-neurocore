@@ -1424,7 +1424,7 @@ jobs:
 
       - name: Native Studio application and exact coverage
         if: matrix.primary
-        # The step takes about two minutes; a blocked native window must fail
+        # The step takes about four minutes; a blocked native window must fail
         # here instead of holding the shard until the job limit.
         timeout-minutes: 15
         shell: bash
@@ -1465,14 +1465,30 @@ jobs:
             'import sc_neurocore.studio.desktop.runtime
           from PySide6.QtWidgets import QApplication
           print("Qt platform:", QApplication([]).platformName())'
+          tests=(studio/desktop/tests/test_{window,webview,downloads,window_downloads,window_cleanup}.py
+            studio/desktop/tests/test_{window_configuration,entry}.py)
           xvfb-run -a --server-args='-screen 0 1600x1100x24' \
-            python -m coverage run -m pytest -q \
-            studio/desktop/tests/test_window.py studio/desktop/tests/test_webview.py \
-            studio/desktop/tests/test_downloads.py studio/desktop/tests/test_window_downloads.py \
-            studio/desktop/tests/test_window_cleanup.py studio/desktop/tests/test_window_configuration.py \
-            studio/desktop/tests/test_entry.py --basetemp="$namespace/pytest"
+            python -m coverage run -m pytest -q "${tests[@]}" --basetemp="$namespace/pytest"
           python -m coverage combine --keep "$namespace"
           python -m coverage report --show-missing
+          # The union counts statements under the repository's own configuration, and coverage does
+          # not combine them with the branch data above, so the short run is repeated.
+          unset COVERAGE_RCFILE
+          mkdir -p "$RUNNER_TEMP/studio-window-union"
+          COVERAGE_FILE="$RUNNER_TEMP/studio-window-union/.coverage.studio-window" \
+            SC_NEUROCORE_SOURCE_ROOT="$GITHUB_WORKSPACE" \
+            xvfb-run -a --server-args='-screen 0 1600x1100x24' \
+            python -m coverage run -m pytest -q "${tests[@]}" --basetemp="$namespace/pytest-union"
+
+      - name: Preserve the native window's coverage for the union
+        if: matrix.primary
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-window-coverage
+          path: ${{ runner.temp }}/studio-window-union/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Preserve native Studio diagnostics
         if: always() && matrix.primary
@@ -3530,6 +3546,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: storage-identity-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
+      - name: Retrieve the native window's coverage
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: studio-window-coverage
           path: ${{ runner.temp }}/shd-platform-coverage
 
       - name: Coverage union gate

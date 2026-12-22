@@ -106,17 +106,17 @@ class DesktopPage(QWebEnginePage):
         bool
             Whether this page may navigate to the target.
         """
-        url = QUrl(url)
-        if _owned_url(url, self._origin):
+        target = QUrl(url)
+        if _owned_url(target, self._origin):
             return True
         if (
             is_main_frame
             and navigation_type == QWebEnginePage.NavigationType.NavigationTypeLinkClicked
-            and url.scheme() in {"http", "https"}
-            and not url.userName()
-            and not url.password()
+            and target.scheme() in {"http", "https"}
+            and not target.userName()
+            and not target.password()
         ):
-            QDesktopServices.openUrl(url)
+            QDesktopServices.openUrl(target)
         return False
 
     def _new_window(self, request: QWebEngineNewWindowRequest) -> None:

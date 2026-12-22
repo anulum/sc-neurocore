@@ -13,8 +13,6 @@ from __future__ import annotations
 import os
 import subprocess
 import time
-import sys
-import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -41,7 +39,6 @@ def application(tmp_path_factory: pytest.TempPathFactory) -> Iterator[QApplicati
     PySide6.QtWidgets.QApplication
         Native application whose events the integration tests process.
     """
-    from PySide6.QtCore import QThread
     from PySide6.QtWidgets import QApplication
 
     private = tmp_path_factory.mktemp("qt-desktop-runtime")
@@ -50,25 +47,6 @@ def application(tmp_path_factory: pytest.TempPathFactory) -> Iterator[QApplicati
         environment.setenv("XDG_CURRENT_DESKTOP", "X-Generic")
         app = QApplication([])
         app.setQuitOnLastWindowClosed(False)
-        bootstrap = threading.gettrace()
-        if bootstrap is not None:
-            start_thread = QThread.start
-
-            def start_measured(
-                thread: QThread, priority: QThread.Priority = QThread.Priority.InheritPriority
-            ) -> None:
-                """Attach tracing while preserving the real native start and priority."""
-                actual_run = thread.run
-
-                def run_measured() -> None:
-                    """Install the thread bootstrap before the unchanged worker callback."""
-                    sys.settrace(bootstrap)
-                    actual_run()
-
-                environment.setattr(thread, "run", run_measured)
-                start_thread(thread, priority)
-
-            environment.setattr(QThread, "start", start_measured)
         yield app
         app.quit()
 

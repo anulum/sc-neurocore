@@ -339,6 +339,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The coverage union counts the statements of the native Studio window, its web view and the application's entry. The
+  hosted leg that opens real Qt windows hands them over, and the union fails without them.
+
 - The coverage union measures the desktop module that starts and admits the Studio backend, and the backend's own entry.
   Their tests no longer exchange functions of Python: the launcher runs as a real process, the operating system suspends
   it or its backend, and another process damages the readiness record or answers on the reserved address.
