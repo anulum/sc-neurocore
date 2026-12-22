@@ -196,11 +196,20 @@ class PrivacyAccountant:
         self.rounds_consumed += 1
         return not self.is_exhausted()
 
+    def allows(self, mechanism: DPMechanism, released_bits: int) -> bool:
+        """Return whether a round of this size would keep ε within the target."""
+        planned = self.rdp_budget + mechanism.renyi_per_bit(self.alpha) * released_bits
+        return self._epsilon(planned) <= self.target_epsilon
+
     def current_epsilon(self) -> float:
         """Convert accumulated RDP to (ε,δ)-DP."""
-        if self.rdp_budget <= 0:
+        return self._epsilon(self.rdp_budget)
+
+    def _epsilon(self, rdp: float) -> float:
+        """Convert an RDP cost at order ``alpha`` to the ε at ``target_delta``."""
+        if rdp <= 0:
             return 0.0
-        return self.rdp_budget + math.log(1 / self.target_delta) / (self.alpha - 1)
+        return rdp + math.log(1 / self.target_delta) / (self.alpha - 1)
 
     def remaining_epsilon(self) -> float:
         """How much budget is left."""
@@ -576,23 +585,28 @@ class FederatedRound:
     ) -> Optional[np.ndarray[Any, Any]]:
         """Execute one federated round.
 
-        Returns aggregated gradient if privacy budget allows, None otherwise. Raises ``ValueError``
+        Returns aggregated gradient if privacy budget allows, None otherwise. A round that would
+        pass the target does not start: no client trains and nothing is sent. Raises ``ValueError``
         when the bitstreams of a client do not match its commitment; the round then aggregates
         nothing, but its privacy budget is spent, because the bitstreams have left the clients.
         """
-        if self.accountant.is_exhausted():
-            return None
-
-        self.round_number += 1
-
         # Client subsampling
         if self.sampling_rate < 1.0:
-            rng = np.random.default_rng(self.round_number)
+            rng = np.random.default_rng(self.round_number + 1)
             active = poisson_subsample(self.clients, self.sampling_rate, rng)
             active_indices = [self.clients.index(c) for c in active]
         else:
             active = self.clients
             active_indices = list(range(len(self.clients)))
+
+        # A client sends one stream for each column of its data.
+        plan = [
+            (client.encoder.dp, data_per_client[idx].shape[1] * client.encoder.bitstream_length)
+            for idx, client in zip(active_indices, active)
+        ]
+        if not self.accountant.allows(*self._costliest(plan)):
+            return None
+        self.round_number += 1
 
         all_bitstreams = []
         all_commitments = []
@@ -624,8 +638,7 @@ class FederatedRound:
             (client.encoder.dp, sum(len(stream) for stream in streams))
             for client, streams in zip(active, all_bitstreams)
         ]
-        alpha = self.accountant.alpha
-        self.accountant.consume_round(*max(sent, key=lambda s: s[0].renyi_per_bit(alpha) * s[1]))
+        self.accountant.consume_round(*self._costliest(sent))
 
         verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
         altered = [client.client_id for client, matches in zip(active, verified) if not matches]
@@ -656,6 +669,11 @@ class FederatedRound:
             )
 
         return aggregated_grads
+
+    def _costliest(self, releases: List[Tuple[DPMechanism, int]]) -> Tuple[DPMechanism, int]:
+        """Return the mechanism and the number of bits of the client with the largest cost."""
+        alpha = self.accountant.alpha
+        return max(releases, key=lambda release: release[0].renyi_per_bit(alpha) * release[1])
 
     def status(self) -> Dict[str, Any]:
         """Return current federated learning status."""

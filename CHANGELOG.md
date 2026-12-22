@@ -21,6 +21,10 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `FederatedRound.run` returns `None` before a round that would pass the target ε. It checked the budget after the
+  clients had sent their data, so the last round went over it. `PrivacyAccountant.allows` answers the question for a
+  round of a given size.
+
 - The spike noise states what it protects: the value of one entry of a raster, at cost ε, and not a whole recording or a
   person. `SpikeLevelDP(mechanism="subsampling")` reports an infinite `per_step_epsilon`, because dropping spikes hides
   none of those that remain; it reported ε. `seed=None` draws noise that nobody can repeat. The reference page and

@@ -69,15 +69,22 @@ class TestFederatedRound:
             fr.run(data, labels)
         assert fr.round_number == 5
 
-    def test_budget_exhaustion_stops(self) -> None:
-        """An exhausted budget stops the round."""
-        fr = self._make_round(target_eps=0.001)
+    def test_a_round_that_would_pass_the_target_does_not_start(self) -> None:
+        """Rounds run while they fit; the first that does not fit trains and sends nothing."""
+        fr = self._make_round(epsilon=0.1, target_eps=30.0, clip_norm=1.0)
         rng = np.random.default_rng(42)
         data = [rng.standard_normal((10, 3)) for _ in range(3)]
         labels = [rng.standard_normal(10) for _ in range(3)]
-        fr.run(data, labels)
-        result = fr.run(data, labels)
-        assert result is None
+        cost = 3 * 128 * DPMechanism(epsilon=0.1).renyi_per_bit(2.0)
+        fitting = int((30.0 - np.log(1e5)) / cost)
+        assert fitting > 1
+        for _ in range(fitting):
+            assert fr.run(data, labels) is not None
+        weights = [client.local_weights for client in fr.clients]
+        assert fr.run(data, labels) is None
+        assert fr.round_number == fr.accountant.rounds_consumed == fitting
+        assert all(client.local_weights is old for client, old in zip(fr.clients, weights))
+        assert 30.0 - cost < fr.accountant.current_epsilon() <= 30.0
 
     def test_status(self) -> None:
         """The status names the round and the budget state."""

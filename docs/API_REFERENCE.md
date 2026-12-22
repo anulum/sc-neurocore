@@ -26258,6 +26258,8 @@ search for a better order takes place.
 
 - **consume_round**(mechanism, released_bits)
   - Account for one round. Returns True if budget remains.
+- **allows**(mechanism, released_bits)
+  - Return whether a round of this size would keep ε within the target.
 - **current_epsilon**()
   - Convert accumulated RDP to (ε,δ)-DP.
 - **remaining_epsilon**()
