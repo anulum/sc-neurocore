@@ -110,6 +110,8 @@ class Manifest:
     python_main: str
     wheel_minors: frozenset[str]
     wheel_jobs: frozenset[str]
+    prerelease_minors: frozenset[str]
+    prerelease_jobs: frozenset[str]
     rust_stable: str
     rust_nightly: str
     go: str
@@ -197,6 +199,8 @@ def load_manifest(path: Path) -> Manifest:
         python_main=_string(python, "main"),
         wheel_minors=frozenset(_strings(python, "wheel_minors")),
         wheel_jobs=frozenset(_strings(python, "wheel_jobs")),
+        prerelease_minors=frozenset(_strings(python, "prerelease_minors")),
+        prerelease_jobs=frozenset(_strings(python, "prerelease_jobs")),
         rust_stable=_string(rust, "stable"),
         rust_nightly=_string(rust, "nightly"),
         go=_string(_table(data, "go"), "version"),
@@ -376,7 +380,9 @@ def _declaration_problems(declaration: Declaration, manifest: Manifest) -> list[
     answers: dict[str, Callable[[str], bool]] = {
         "runner": lambda v: v in manifest.runners,
         "python": lambda v: (
-            v in manifest.python or (v in manifest.wheel_minors and job in manifest.wheel_jobs)
+            v in manifest.python
+            or (v in manifest.wheel_minors and job in manifest.wheel_jobs)
+            or (v in manifest.prerelease_minors and job in manifest.prerelease_jobs)
         ),
         "go": lambda v: v == manifest.go,
         "node": lambda v: v == manifest.node,

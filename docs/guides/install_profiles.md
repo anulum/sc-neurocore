@@ -248,6 +248,15 @@ had no wheel for it on 2026-12-22, so `pip` builds them from source:
 On Python 3.14 every extra installs from wheels. The Studio desktop bundle and the
 locked workstation environment use CPython 3.14.
 
+## Python 3.16
+
+Python 3.16 is a pre-release and is not supported. NumPy and SciPy have no wheels for
+it, so the package cannot be imported there. The weekly workflow `python-next.yml`
+compiles every Python file of the repository on it with warnings as errors. It also runs
+the tests of the repository's tools that need pure Python only, on 3.14 and on 3.16, and
+fails when one passes on 3.14 alone. It fails as well as soon as NumPy and SciPy publish
+wheels, so that the tests of the package join it.
+
 ## Recording codec installation
 
 Use the same Python environment for the base package, the optional engine

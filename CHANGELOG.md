@@ -118,6 +118,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
 
 ### Added
 
+- A weekly workflow checks the repository on the pre-release of CPython 3.16. It compiles every Python file with
+  warnings as errors, and it runs the tests of the repository's tools that need pure Python only on 3.14 and 3.16 and
+  names those that pass on 3.14 alone. NumPy and SciPy have no wheels for 3.16 yet; the workflow fails when they
+  appear, so that the tests of the package join it.
+
 - SC-NeuroCore supports Python 3.15 besides 3.14. CI runs the complete test suite on both, and the wheel and release
   builds make engine wheels for both on Linux, macOS and Windows. The base package and most extras install from wheels.
   On 3.15, `pip` builds `h5py` (extras `studio`, `nir`, `sonata`, `interop-snntorch`, `interop-sinabs`, `full`) and

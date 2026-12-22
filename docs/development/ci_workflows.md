@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-31 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+32 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -40,6 +40,7 @@ This text was part of the repository README until the README became a short land
 | **hdl-toolchain.yml** | Shared Yosys, SBY, Z3, Yices and sv2v SDK for CI and synthesis: restores the one published archive the formal receipts bind, checked by its SHA-256; builds from source only on request |
 | **mlir-circt.yml** | Python MLIR round-trip and native IR numerical CIRCT/RTL comparisons |
 | **nir-canary.yml** | Latest NIR compatibility canary |
+| **python-next.yml** | Weekly check on the pre-release of CPython 3.16: compiles every Python file with warnings as errors, and names each test of the tools that passes on 3.14 but not on 3.16 |
 | **scorecard.yml** | OpenSSF Scorecard |
 | **security-scanners.yml** | pip-audit, cargo-audit, Semgrep, and release security scans |
 | **pre-commit.yml** | Pre-commit hook validation |

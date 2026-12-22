@@ -41,6 +41,10 @@ wheel_jobs = [
     "v3-wheels.yml:build-linux-arm",
     "v3-wheels.yml:test-wheels",
 ]
+# The next CPython while it is a pre-release: setup-python picks its newest one.
+prerelease_minors = ["3.16"]
+# The jobs, as <workflow file>:<job>, in which a pre-release minor is accepted.
+prerelease_jobs = ["python-next.yml:python-next"]
 
 [rust]
 stable = "1.100.1"

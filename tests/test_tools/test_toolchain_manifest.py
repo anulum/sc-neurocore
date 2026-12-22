@@ -241,6 +241,30 @@ def test_a_python_minor_is_accepted_only_in_a_wheel_job(repo: Path) -> None:
     assert any("stale.yml:stale: python '3.14'" in p for p in _problems(repo))
 
 
+@pytest.mark.parametrize("version", ["3.14", "3.17"])
+def test_only_the_next_python_is_accepted_in_its_lane(repo: Path, version: str) -> None:
+    """The lane for the next CPython takes its minor and no other."""
+    assert _problems(repo) == []
+    _edit(
+        repo,
+        ".github/workflows/python-next.yml",
+        'python-version: "3.16"',
+        f'python-version: "{version}"',
+    )
+    assert any(f"python-next.yml:python-next: python '{version}'" in p for p in _problems(repo))
+
+
+def test_the_next_python_is_refused_outside_its_lane(repo: Path) -> None:
+    """A supported job cannot move to a pre-release of CPython."""
+    _edit(
+        repo,
+        ".github/workflows/nir-canary.yml",
+        'python-version: "3.14.11"',
+        'python-version: "3.16"',
+    )
+    assert any("nir-canary.yml:nir-latest-canary: python '3.16'" in p for p in _problems(repo))
+
+
 STALE = ".github/workflows/stale.yml"
 STEPS = "    steps:\n"
 

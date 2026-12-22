@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — what the tests of the repository's tools need on the next CPython, all of it pure Python
+defusedxml==0.7.1
+filelock==4.3.0
+hypothesis==6.170.15
+packaging==26.3
+pytest==9.2.0
+pytest-xdist==3.8.0
+PyYAML==6.0.5
+tomli-w==1.2.0
+typing-extensions==4.16.0

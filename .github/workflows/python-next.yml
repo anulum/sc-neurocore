@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The next CPython while it is a pre-release
+
+name: Next Python
+
+# CPython 3.16 is due in October 2027. NumPy and SciPy have no wheel for it yet, so the
+# package itself cannot be imported. This run compiles every tracked Python file with
+# warnings as errors. It also runs the tests of the repository's tools whose imports need
+# pure Python only, on 3.14 and on 3.16. It turns red when a test passes on 3.14 alone, and
+# when NumPy and SciPy publish wheels, because the tests of the package must then join it.
+# Not a merge gate; ci.yml tests the supported versions.
+
+on:
+  schedule:
+    - cron: "0 5 * * 2" # Tuesdays 05:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: python-next-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-next:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python 3.14, the supported version to compare with
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+      - name: Environment for the supported version
+        run: python -m venv "$RUNNER_TEMP/supported"
+      - name: Python 3.16, the newest pre-release
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16"
+          allow-prereleases: true
+      - name: Environment for the next version
+        run: python -m venv "$RUNNER_TEMP/next"
+
+      - name: Compile every Python file with warnings as errors
+        run: python tools/python_next.py compile
+
+      - name: Install what the tests of the tools need
+        run: |
+          for environment in supported next; do
+            "$RUNNER_TEMP/$environment/bin/python" -m pip install --require-hashes \
+              -r requirements/build.txt
+            # PyYAML has no wheel for 3.16; it is built with the pinned setuptools.
+            "$RUNNER_TEMP/$environment/bin/python" -m pip install --require-hashes \
+              --no-build-isolation -r requirements/ci-next.txt
+          done
+
+      - name: Run the tests of the tools on both versions
+        env:
+          PYTHONPATH: src
+        run: |
+          "$RUNNER_TEMP/next/bin/python" tools/python_next.py select tests/test_tools \
+            > "$RUNNER_TEMP/modules"
+          mapfile -t modules < "$RUNNER_TEMP/modules"
+          # A test that needs a tool this runner lacks fails on both versions, so failed tests
+          # (status 1) are left to the comparison. Any other status means that the run did not
+          # finish, and its report must not be compared. tests/conftest.py imports NumPy, so
+          # the shared fixtures are left out.
+          for environment in supported next; do
+            status=0
+            PATH="$RUNNER_TEMP/$environment/bin:$PATH" \
+              "$RUNNER_TEMP/$environment/bin/python" -m pytest -q --noconftest -o addopts= -n auto \
+              --continue-on-collection-errors --junitxml="$RUNNER_TEMP/$environment.xml" \
+              "${modules[@]}" || status=$?
+            [ "$status" -le 1 ] || exit "$status"
+          done
+
+      - name: Name the tests that pass on the supported version only
+        run: |
+          "$RUNNER_TEMP/next/bin/python" tools/python_next.py compare \
+            "$RUNNER_TEMP/supported.xml" "$RUNNER_TEMP/next.xml"
+
+      - name: Say when NumPy and SciPy support this Python
+        run: |
+          if python -m pip download --quiet --no-deps --only-binary :all: \
+            --dest "$RUNNER_TEMP/wheels" numpy scipy; then
+            echo "::error::NumPy and SciPy have wheels for this Python. Run the tests of the package here."
+            exit 1
+          fi
