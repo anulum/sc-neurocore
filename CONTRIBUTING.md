@@ -194,6 +194,9 @@ bash tools/run_full_cov.sh --shard=1/8 --timings=pytest-durations.json --list-fi
 python tools/pytest_shards.py record --reports=test-results --output=pytest-durations.json
 ```
 
+Both planning tools read the modules below `tests`. For a suite in another
+directory, give that directory as `--tests-root`.
+
 The planner uses `SCN_CI_SHARD_COUNT` for both the plan and the matrix indices.
 The planner projects run times only when it has measured more than half the
 modules in a lane. Above 15 minutes it suggests a shard count for that target.

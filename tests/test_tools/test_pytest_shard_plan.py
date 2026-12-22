@@ -145,6 +145,75 @@ def test_verification_refuses_missing_extra_and_incomplete_runner_receipts(
     )
 
 
+def test_another_test_directory_has_its_own_plan(tmp_path: Path) -> None:
+    """A suite outside ``tests`` is planned, selected and verified only under its own directory."""
+    folder = "studio/desktop/tests"
+    modules = sorted(
+        path.relative_to(_ROOT).as_posix() for path in (_ROOT / folder).glob("test_*.py")
+    )
+    discovery, _ = _discovery_files(tmp_path, modules)
+    plan = tmp_path / "plan.json"
+    lists = (f"--coverage-discovery={discovery}", f"--compatibility-discovery={discovery}")
+    create = (
+        "create",
+        *lists,
+        "--lanes=3.14",
+        "--coverage-lane=3.14",
+        "--shard-count=2",
+        f"--history={tmp_path / 'history'}",
+        "--target-seconds=900",
+        f"--output={plan}",
+    )
+    refused = _command(*create)
+    assert refused.returncode == 2 and b"canonical test paths" in refused.stderr
+    assert not plan.exists()
+
+    own = f"--tests-root={folder}"
+    assert _command(own, *create).returncode == 0
+    reports = tmp_path / "reports"
+    selected: list[bytes] = []
+    for index in (1, 2):
+        select = ("select", f"--plan={plan}", "--lane=3.14", f"--shard={index}/2")
+        assert _command(*select).returncode == 2
+        shard = _command(own, *select)
+        assert shard.returncode == 0, shard.stderr.decode()
+        receipt = reports / f"test-results-py3.14-shard{index}" / "shard-executed.nul"
+        receipt.parent.mkdir(parents=True)
+        receipt.write_bytes(shard.stdout)
+        selected.extend(shard.stdout[:-1].split(b"\0"))
+    assert sorted(selected) == [name.encode() for name in modules]
+    verify = ("verify", f"--plan={plan}", f"--reports={reports}", *lists, "--coverage-lane=3.14")
+    assert _command(own, *verify).returncode == 0
+    assert _command(*verify).returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("folder", "value"),
+    [
+        ("studio/desktop/tests", "studio/desktop/tests"),
+        ("studio/desktop/tests", "studio/desktop/test_x.py"),
+        ("studio/desktop/tests", "test_x.py"),
+        ("studio/desktop/tests/test_bundle.py", "studio/desktop/tests/test_bundle.py"),
+        ("/srv/tests", "/srv/tests/test_x.py"),
+    ],
+)
+def test_a_plan_refuses_paths_outside_its_test_directory(
+    tmp_path: Path, folder: str, value: str
+) -> None:
+    """The directory itself, a neighbour of it and an absolute path are none of its modules."""
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"schema": 1, "lanes": {"3.14": [[value]]}}))
+    result = _command(
+        f"--tests-root={folder}",
+        "select",
+        f"--plan={plan}",
+        "--lane=3.14",
+        "--shard=1/1",
+    )
+    assert result.returncode == 2 and b"canonical test paths" in result.stderr
+    assert not result.stdout
+
+
 @pytest.mark.parametrize(
     "value",
     [

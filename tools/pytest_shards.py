@@ -91,7 +91,12 @@ def partition(files: list[str], count: int, timings: dict[str, float]) -> list[l
 
 
 def record_timings(
-    reports: Path, previous: Path | None, output: Path, *, artifact_prefix: str | None = None
+    reports: Path,
+    previous: Path | None,
+    output: Path,
+    *,
+    artifact_prefix: str | None = None,
+    tests_root: Path = Path("tests"),
 ) -> None:
     """Aggregate actual pytest JUnit case durations by live repository module.
 
@@ -105,13 +110,15 @@ def record_timings(
         Destination for the next run's scheduling hints.
     artifact_prefix : str or None
         With a prefix, read only top-level artefact directories for that lane.
+    tests_root : Path
+        Repository-relative directory whose test modules the reports describe.
     """
     # This parser refuses expansion of entity declarations in downloaded JUnit artefacts.
     from defusedxml import ElementTree as ET
 
     modules = {
         str(path.with_suffix("")).replace("/", "."): path.as_posix()
-        for path in Path("tests").rglob("*.py")
+        for path in tests_root.rglob("*.py")
         if path.name.startswith("test_") or path.name.endswith("_test.py")
     }
     live = set(modules.values())
@@ -170,11 +177,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     record.add_argument("--artifact-prefix")
     record.add_argument("--previous", type=Path)
     record.add_argument("--output", type=Path, required=True)
+    record.add_argument("--tests-root", type=Path, default=Path("tests"))
     args = parser.parse_args(argv)
     try:
         if args.command == "record":
             record_timings(
-                args.reports, args.previous, args.output, artifact_prefix=args.artifact_prefix
+                args.reports,
+                args.previous,
+                args.output,
+                artifact_prefix=args.artifact_prefix,
+                tests_root=args.tests_root,
             )
         else:
             index, count = (int(value) for value in args.shard.split("/"))

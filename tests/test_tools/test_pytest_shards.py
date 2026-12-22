@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-import io
+import contextlib
 import json
 from pathlib import Path
 import sys
@@ -101,16 +101,27 @@ def test_scheduler_process_partitions_the_live_repository(tmp_path: Path) -> Non
     assert sorted(selected) == files
 
 
-@pytest.mark.parametrize("data", [b"alpha", b"alpha\0"])
+@pytest.mark.parametrize(
+    ("data", "status", "selected", "message"),
+    [
+        (b"alpha", 2, b"", b"Discovery must be NUL-terminated"),
+        (b"alpha\0", 0, b"alpha\0", b""),
+    ],
+)
 def test_select_cli_preserves_nul_paths(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], data: bytes
+    data: bytes, status: int, selected: bytes, message: bytes
 ) -> None:
-    """The CLI accepts only complete NUL-terminated discovery and emits exact paths."""
-    monkeypatch.setattr(sys, "stdin", io.TextIOWrapper(io.BytesIO(data)))
-    result = main(["select", "--shard=1/1"])
-    captured = capsys.readouterr()
-    assert result == (0 if data.endswith(b"\0") else 2)
-    assert captured.out == ("alpha\0" if result == 0 else "")
+    """The process accepts a NUL-terminated discovery list on its input and refuses an open one."""
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.pytest_shards", "select", "--shard=1/1"],
+        cwd=Path(__file__).resolve().parents[2],
+        input=data,
+        capture_output=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == status and result.stdout == selected
+    assert result.stderr.strip() == message
 
 
 @pytest.mark.parametrize("shard", ["0/2", "3/2", "bad"])
@@ -120,10 +131,9 @@ def test_select_cli_rejects_invalid_shards(shard: str) -> None:
 
 
 def test_record_cli_retains_unobserved_live_history_and_aggregates_cases(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """JUnit setup/call/teardown totals update live modules without erasing partial history."""
-    monkeypatch.chdir(tmp_path)
     tests = tmp_path / "tests"
     tests.mkdir()
     for name in ("test_first.py", "test_second.py", "third_test.py"):
@@ -149,10 +159,9 @@ def test_record_cli_retains_unobserved_live_history_and_aggregates_cases(
             }
         )
     )
-    assert (
-        main(["record", f"--reports={reports}", f"--previous={previous}", f"--output={output}"])
-        == 0
-    )
+    arguments = ["record", f"--reports={reports}", f"--previous={previous}", f"--output={output}"]
+    with contextlib.chdir(tmp_path):
+        assert main(arguments) == 0
     assert read_timings(output) == {
         "tests/test_first.py": 3.5,
         "tests/test_second.py": 9,
@@ -173,17 +182,37 @@ def test_record_cli_retains_unobserved_live_history_and_aggregates_cases(
     ],
 )
 def test_record_cli_refuses_invalid_reports_without_replacing_history(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, body: str
+    tmp_path: Path, body: str
 ) -> None:
     """An unreadable or empty observation cannot replace previous scheduling evidence."""
-    monkeypatch.chdir(tmp_path)
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests/test_first.py").touch()
     (tmp_path / "test-results-batch-001.xml").write_text(body)
     output = tmp_path / "history.json"
     output.write_text("preserve")
-    assert main(["record", f"--reports={tmp_path}", f"--output={output}"]) == 2
+    with contextlib.chdir(tmp_path):
+        assert main(["record", f"--reports={tmp_path}", f"--output={output}"]) == 2
     assert output.read_text() == "preserve"
+
+
+def test_record_cli_measures_the_modules_of_another_test_directory(tmp_path: Path) -> None:
+    """A suite outside ``tests`` keeps its own history, and other modules stay out of it."""
+    folder = tmp_path / "studio/desktop/tests"
+    folder.mkdir(parents=True)
+    (folder / "test_bundle.py").touch()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_first.py").touch()
+    (tmp_path / "test-results-batch-001.xml").write_text(
+        '<testsuite><testcase classname="studio.desktop.tests.test_bundle" time="4"/>'
+        '<testcase classname="tests.test_first" time="2"/></testsuite>'
+    )
+    output = tmp_path / "durations.json"
+    arguments = ["record", f"--reports={tmp_path}", f"--output={output}"]
+    with contextlib.chdir(tmp_path):
+        assert main([*arguments, "--tests-root=studio/desktop/tests"]) == 0
+        assert read_timings(output) == {"studio/desktop/tests/test_bundle.py": 4.0}
+        assert main(arguments) == 0
+    assert read_timings(output) == {"tests/test_first.py": 2.0}
 
 
 def test_record_process_keeps_only_its_lane_measurements(tmp_path: Path) -> None:

@@ -30,14 +30,15 @@ def _valid_lane(lane: str) -> bool:
     return re.fullmatch(r"3\.[0-9]+", lane) is not None
 
 
-def _module(value: object) -> str:
-    """Accept only a canonical repository-relative discoverable test path."""
+def _module(value: object, tests_root: PurePosixPath) -> str:
+    """Accept only a canonical repository-relative test path below the planned directory."""
     if not isinstance(value, str) or "\\" in value or "\0" in value:
         raise ValueError("Shard plan modules must be test paths")
     path = PurePosixPath(value)
     if (
-        len(path.parts) < 2
-        or path.parts[0] != "tests"
+        path == tests_root
+        or path.is_absolute()
+        or not path.is_relative_to(tests_root)
         or ".." in path.parts
         or path.as_posix() != value
         or path.suffix != ".py"
@@ -47,12 +48,12 @@ def _module(value: object) -> str:
     return value
 
 
-def _read_modules(path: Path) -> list[str]:
+def _read_modules(path: Path, tests_root: PurePosixPath) -> list[str]:
     """Read an exact NUL-delimited discovery or execution list."""
     data = path.read_bytes()
     if not data.endswith(b"\0"):
         raise ValueError(f"Module list is empty or incomplete: {path.name}")
-    return [_module(value) for value in data[:-1].decode().split("\0")]
+    return [_module(value, tests_root) for value in data[:-1].decode().split("\0")]
 
 
 def _warn_slow_lane(
@@ -97,8 +98,8 @@ def _warn_slow_lane(
 
 def _discovery(args: argparse.Namespace) -> tuple[list[str], list[str]]:
     """Read both original module lists and verify the compatibility subset."""
-    coverage = _read_modules(args.coverage_discovery)
-    compatibility = _read_modules(args.compatibility_discovery)
+    coverage = _read_modules(args.coverage_discovery, args.tests_root)
+    compatibility = _read_modules(args.compatibility_discovery, args.tests_root)
     if not set(compatibility) <= set(coverage):
         raise ValueError("Compatibility discovery must be a subset of the complete coverage lane")
     return coverage, compatibility
@@ -135,7 +136,7 @@ def _make_plan(args: argparse.Namespace) -> LanePlan:
     return plan
 
 
-def _load_plan(path: Path) -> LanePlan:
+def _load_plan(path: Path, tests_root: PurePosixPath) -> LanePlan:
     """Check the schema and uniqueness of every lane before yielding any shard."""
     record = json.loads(path.read_text(encoding="utf-8"))
     if (
@@ -155,7 +156,7 @@ def _load_plan(path: Path) -> LanePlan:
         for group in groups:
             if not isinstance(group, list) or not group:
                 raise ValueError("Each planned shard must have modules")
-            shards.append([_module(value) for value in group])
+            shards.append([_module(value, tests_root) for value in group])
         modules = [name for shard in shards for name in shard]
         if len(modules) != len(set(modules)):
             raise ValueError(f"Pytest shard plan repeats modules in Python {lane}")
@@ -172,7 +173,7 @@ def _select(plan: LanePlan, lane: str, address: str) -> list[str]:
     return shards[index - 1]
 
 
-def _verify_execution(plan: LanePlan, reports: Path) -> None:
+def _verify_execution(plan: LanePlan, reports: Path, tests_root: PurePosixPath) -> None:
     """Require one receipt for each slot and exact executed paths in batch order."""
     expected = {
         f"test-results-py{lane}-shard{index}": modules
@@ -187,7 +188,7 @@ def _verify_execution(plan: LanePlan, reports: Path) -> None:
             f"Result artefacts disagree with the shard plan. Missing {missing}, extra {extra}"
         )
     for name, modules in expected.items():
-        if _read_modules(reports / name / "shard-executed.nul") != modules:
+        if _read_modules(reports / name / "shard-executed.nul", tests_root) != modules:
             raise ValueError(f"Executed test modules disagree with the plan for {name}")
 
 
@@ -205,6 +206,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         Zero on success or two for an invalid plan, selection or receipt.
     """
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--tests-root", type=PurePosixPath, default=PurePosixPath("tests"))
     commands = parser.add_subparsers(dest="command", required=True)
     create = commands.add_parser("create")
     create.add_argument("--coverage-discovery", type=Path, required=True)
@@ -234,18 +236,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             contents = json.dumps({"schema": _SCHEMA_VERSION, "lanes": plan}, sort_keys=True)
             args.output.write_text(contents + "\n", encoding="utf-8")
         elif args.command == "select":
-            plan = _load_plan(args.plan)
+            plan = _load_plan(args.plan, args.tests_root)
             modules = _select(plan, args.lane, args.shard)
             sys.stdout.buffer.write(b"\0".join(name.encode() for name in modules) + b"\0")
         else:
-            plan = _load_plan(args.plan)
+            plan = _load_plan(args.plan, args.tests_root)
             if args.coverage_lane not in plan:
                 raise ValueError("The plan is missing the coverage lane")
             coverage, compatibility = _discovery(args)
             for lane, shards in plan.items():
                 files = coverage if lane == args.coverage_lane else compatibility
                 _check_membership(lane, shards, files)
-            _verify_execution(plan, args.reports)
+            _verify_execution(plan, args.reports, args.tests_root)
     except (OSError, ValueError) as error:
         print(str(error), file=sys.stderr)
         return 2
