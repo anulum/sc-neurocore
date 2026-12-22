@@ -438,7 +438,7 @@ describe("admin shell model", () => {
       archiveId: "saqa_sj_archive",
       artifactCount: 2,
       error: "Audit export failed",
-      latestEntries: [
+      listedEntries: [
         {
           archiveId: "saqa_sj_new",
           disposition: "retain",
@@ -468,6 +468,7 @@ describe("admin shell model", () => {
       restoreJobId: "sj_restore",
       restoreRows: 3,
       skippedRecordCount: 0,
+      unlistedCount: 0,
       validationArchiveId: "saqa_sj_archive",
       validationErrors: "none",
       validationStatus: "valid",

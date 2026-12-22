@@ -177,7 +177,8 @@ export interface AdminAuditArchiveModel {
   archiveId: string;
   artifactCount: number;
   error: string | null;
-  latestEntries: AdminAuditArchiveEntryModel[];
+  /** The five newest archives, then every other one a purge would take. */
+  listedEntries: AdminAuditArchiveEntryModel[];
   lastPurge: string;
   pruneCandidateCount: number;
   purgedArchiveCount: number;
@@ -190,6 +191,8 @@ export interface AdminAuditArchiveModel {
   restoreJobId: string;
   restoreRows: number;
   skippedRecordCount: number;
+  /** How many archives of the plan are not listed; a purge keeps every one of them. */
+  unlistedCount: number;
   validationArchiveId: string;
   validationErrors: string;
   validationStatus: "not checked" | "valid" | "invalid";
@@ -353,13 +356,15 @@ function buildAuditArchiveModel(
   error: string | null,
 ): AdminAuditArchiveModel {
   const entries = retention?.entries ?? [];
+  // The plan is what a reader checks before archives are gone for good, so no candidate is left out of it.
+  const listed = entries.filter((entry, index) => index < 5 || entry.disposition === "prune_candidate");
   return {
     archiveCount: retention?.archive_count ?? 0,
     archivedEventCount: archive?.summary.event_count ?? 0,
     archiveId: archive?.archive_id ?? "none",
     artifactCount: archive?.artifact_paths.length ?? 0,
     error,
-    latestEntries: entries.slice(0, 5).map((entry) => ({
+    listedEntries: listed.map((entry) => ({
       archiveId: entry.archive_id,
       disposition: entry.disposition,
       eventCount: entry.event_count,
@@ -381,6 +386,7 @@ function buildAuditArchiveModel(
     restoreJobId: restore?.job_id ?? "none",
     restoreRows: restore?.summary.event_count ?? 0,
     skippedRecordCount: retention?.skipped_record_count ?? purge?.skipped_record_count ?? 0,
+    unlistedCount: entries.length - listed.length,
     validationArchiveId: validation?.archive_id ?? "none",
     validationErrors: validation === null ? "none" : validation.errors.join(", ") || "none",
     validationStatus: validation === null ? "not checked" : validation.valid ? "valid" : "invalid",

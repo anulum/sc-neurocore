@@ -138,7 +138,8 @@ export function createStudioAdminActions(
     }
   }),
   createAuditQuarantineArchive: sessionAction(async (set, limit) => {
-    set(auditLoadingState());
+    // One archive more changes which ones a purge takes, so what was reviewed before no longer holds.
+    set({ ...auditLoadingState(), auditArchiveRetention: null });
     try {
       const auditArchive = await createStudioAuditQuarantineArchive(limit);
       const [operatorStatus, jobList, auditExport] = await Promise.all([
@@ -183,7 +184,8 @@ export function createStudioAdminActions(
     }
   }),
   purgeAuditQuarantineArchiveRetention: sessionAction(async (set, retainLatest) => {
-    set(auditLoadingState());
+    // Without an answer nobody knows which archives are left, so the plan goes until it is read again.
+    set({ ...auditLoadingState(), auditArchiveRetention: null });
     try {
       const auditArchivePurge = await purgeStudioAuditQuarantineArchiveRetention(retainLatest);
       const [operatorStatus, jobList, auditArchiveRetention] = await Promise.all([

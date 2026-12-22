@@ -8,6 +8,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 
+import { formText } from "../adminFormParsers";
 import type { AdminAuditArchiveModel } from "../adminShell";
 
 /** What the quarantine-archive section needs to show and act on archives. */
@@ -50,17 +51,20 @@ export default function AdminAuditArchiveSection({
   const [archiveJson, setArchiveJson] = useState("");
   const [manifestJson, setManifestJson] = useState("");
   const [restoreInputError, setRestoreInputError] = useState<string | null>(null);
+  // A plan is for one number. With another in the field, the reader has not seen what a purge would take.
+  const reviewed = Number(retainLatest) === archive.retainLatest;
 
   /**
    * Read a count from the form, clamped to what the server will accept.
    *
    * @param value - The field's value.
-   * @param fallback - What to use when it is not a number.
+   * @param fallback - What to use when it is empty or not a number.
    * @returns A whole number between 1 and 1000.
    */
   function boundedInteger(value: FormDataEntryValue | null, fallback: number): number {
-    const parsed = Number(value ?? fallback);
-    if (!Number.isFinite(parsed)) {
+    const text = formText(value).trim();
+    const parsed = Number(text);
+    if (text === "" || !Number.isFinite(parsed)) {
       return fallback;
     }
     return Math.min(Math.max(Math.trunc(parsed), 1), 1000);
@@ -93,14 +97,14 @@ export default function AdminAuditArchiveSection({
   /**
    * Carry out the purge the retention plan describes.
    *
+   * The number is the plan's own, never the one in the field: a purge cannot be
+   * undone, and the plan is what the reader has seen.
+   *
    * @param event - The submission.
    */
   function submitPurge(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const nextRetainLatest = boundedInteger(form.get("retainLatest"), archive.retainLatest);
-    setRetainLatest(String(nextRetainLatest));
-    void onPurgeAuditArchiveRetention(nextRetainLatest);
+    void onPurgeAuditArchiveRetention(archive.retainLatest);
   }
 
   /**
@@ -214,13 +218,13 @@ export default function AdminAuditArchiveSection({
         <div className="admin-warning">{archive.validationWarnings}</div>
       )}
       <div className="admin-audit-list">
-        {archive.latestEntries.length === 0 ? (
+        {archive.listedEntries.length === 0 ? (
           <div className="admin-audit-row">
             <span>unavailable</span>
             <strong>No archive retention inventory loaded</strong>
             <small>review retention before executing a purge</small>
           </div>
-        ) : archive.latestEntries.map((entry) => (
+        ) : archive.listedEntries.map((entry) => (
           <div key={entry.jobId} className="admin-audit-row">
             <span>{entry.disposition}</span>
             <strong>{entry.archiveId}</strong>
@@ -230,6 +234,7 @@ export default function AdminAuditArchiveSection({
             </small>
           </div>
         ))}
+        {archive.unlistedCount > 0 && <small>{`Kept and not listed: ${archive.unlistedCount}`}</small>}
       </div>
       <form className="admin-evidence-form" onSubmit={submitArchive}>
         <label>
@@ -275,14 +280,18 @@ export default function AdminAuditArchiveSection({
         </button>
       </form>
       <form className="admin-evidence-form" onSubmit={submitPurge}>
-        <input name="retainLatest" type="hidden" value={retainLatest} />
         <button
           aria-label="Purge audit archive prune candidates"
-          disabled={auditLoading || archive.pruneCandidateCount === 0}
+          disabled={auditLoading || archive.pruneCandidateCount === 0 || !reviewed}
           type="submit"
         >
           Purge
         </button>
+        {archive.pruneCandidateCount > 0 && !reviewed && (
+          <small role="status">
+            {`The reviewed plan keeps the latest ${archive.retainLatest}. Review again before a purge.`}
+          </small>
+        )}
       </form>
       <form className="admin-evidence-form" onSubmit={submitValidation}>
         <label>

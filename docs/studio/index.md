@@ -525,6 +525,12 @@ runtime features:
   shows total, allowed, denied, and latest action labels for each class so
   login/session/logout activity and account/password-rotation activity can be
   checked without exposing secret material.
+- The Admin panel Audit archive section archives quarantined audit rows and
+  purges old archives. A purge cannot be undone, so it takes only what a
+  reviewed plan names. **Review** asks how many of the newest archives to keep
+  and lists the five newest together with every archive a purge would take.
+  **Purge** is closed while the field holds another number than the plan, and a
+  new archive withdraws the plan until the next review.
 - `/api/studio/identity/browser-users` returns an admin-only, password-free
   browser-user inventory for the same identity file. The payload includes
   usernames, principal IDs, roles, active state, and expiry only.
