@@ -175,9 +175,12 @@ class PrivacyAccountant:
     rdp_budget: float = 0.0
     rounds_consumed: int = 0
 
-    def consume_round(self, mechanism: DPMechanism, bitstream_length: int) -> bool:
-        """Account for one round. Returns True if budget remains."""
-        self.rdp_budget += mechanism.renyi_per_bit(self.alpha) * bitstream_length
+    def consume_round(self, mechanism: DPMechanism, released_bits: int) -> bool:
+        """Account for one round. Returns True if budget remains.
+
+        ``released_bits`` counts every bit that a client sent in the round, over all its streams.
+        """
+        self.rdp_budget += mechanism.renyi_per_bit(self.alpha) * released_bits
         self.rounds_consumed += 1
         return not self.is_exhausted()
 
@@ -582,10 +585,13 @@ class FederatedRound:
             g_mins.append(g_min)
             g_maxs.append(g_max)
 
-        # Track privacy budget
-        dp_mech = active[0].encoder.dp
-        bl = active[0].encoder.bitstream_length
-        self.accountant.consume_round(dp_mech, bl)
+        # The budget holds for each client, so the round costs what its most exposed client released.
+        sent = [
+            (client.encoder.dp, sum(len(stream) for stream in streams))
+            for client, streams in zip(active, all_bitstreams)
+        ]
+        alpha = self.accountant.alpha
+        self.accountant.consume_round(*max(sent, key=lambda s: s[0].renyi_per_bit(alpha) * s[1]))
 
         verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
         altered = [client.client_id for client, matches in zip(active, verified) if not matches]

@@ -175,3 +175,15 @@ class TestFederatedRound:
         assert fr.accountant.rounds_consumed == 1
         assert fr.convergence.grad_norms == []
         assert log.total_rounds == 0
+
+    def test_the_round_costs_every_bit_of_its_most_exposed_client(self) -> None:
+        """Three gradients of 128 bits each are charged, by the noise of the client that adds least."""
+        fr = self._make_round(epsilon=1.0)
+        loud = DPMechanism(epsilon=3.0)
+        fr.clients[2].encoder = SCGradientEncoder(bitstream_length=128, dp=loud)
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        fr.run(data, [rng.standard_normal(10) for _ in range(3)])
+        expected = PrivacyAccountant()
+        expected.consume_round(loud, 3 * 128)
+        assert fr.accountant.rdp_budget == expected.rdp_budget

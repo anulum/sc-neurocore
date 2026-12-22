@@ -26254,7 +26254,7 @@ Adds up the cost of every released bit at the one order ``alpha`` and converts t
 (ε, δ) (Mironov 2017, Propositions 1 and 3). The result is an upper bound for that order; no
 search for a better order takes place.
 
-- **consume_round**(mechanism, bitstream_length)
+- **consume_round**(mechanism, released_bits)
   - Account for one round. Returns True if budget remains.
 - **current_epsilon**()
   - Convert accumulated RDP to (ε,δ)-DP.
