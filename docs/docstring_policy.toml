@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5794
+expected_file_count = 5795
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -163,6 +163,10 @@ rationale = "Exercise the report check, the verdict and the command line of the 
 [[file]]
 path = "tests/test_tools/test_python_next.py"
 rationale = "The compile check and the choice of test modules, on small real checkouts."
+
+[[file]]
+path = "tests/test_tools/test_rust_doc_measurement_leftovers.py"
+rationale = "What a Rust documentation measurement leaves in the build folder, with real Cargo builds."
 
 [[file]]
 path = "tests/test_tools/test_validate_configs.py"

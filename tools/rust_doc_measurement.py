@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import shutil
 import subprocess
 from typing import cast
 from uuid import uuid4
@@ -152,6 +153,27 @@ def _run(root: Path, argv: list[str], environment: Mapping[str, str]) -> str:
     if result.returncode != 0:
         raise RustMeasurementError("The native cargo rustc measurement failed.")
     return result.stdout
+
+
+def discard_library(library: Path) -> None:
+    """Remove the library that one measurement compiled.
+
+    Each measurement carries an identifier of its own, so Cargo never uses its
+    output again and would keep every one of them.
+
+    Parameters
+    ----------
+    library : Path
+        The file Cargo reported. Cargo ends its name with the hash of the
+        compilation; a folder of that name above it belongs to this compilation
+        alone and goes as a whole. In a folder that compilations share, only
+        the file goes.
+    """
+    unit = library.parent.parent
+    if library.stem.endswith(f"-{unit.name}"):
+        shutil.rmtree(unit)
+    else:
+        library.unlink()
 
 
 def _pin(root: Path, manifest: str) -> ToolchainPin | None:
@@ -485,6 +507,8 @@ def measure_rust_findings(
             "rustc",
             "--locked",
             "--lib",
+            "--profile",
+            "check",
             "--manifest-path",
             manifest,
             "--message-format=json",
@@ -499,6 +523,7 @@ def measure_rust_findings(
         raw = _run(root, list(argv), environment)
         cases: set[RustDebtCase] = set()
         finished = artifact = False
+        libraries: object = None
         for line in raw.splitlines():
             message = _object(json.loads(line))
             reason = message.get("reason")
@@ -525,6 +550,7 @@ def measure_rust_findings(
                         "Cargo did not prove one fresh selected library compilation."
                     )
                 artifact = True
+                libraries = message.get("filenames")
                 continue
             diagnostic = _object(message.get("message"))
             code = diagnostic.get("code")
@@ -542,6 +568,8 @@ def measure_rust_findings(
             raise RustMeasurementError(
                 "Cargo omitted successful measurement or library artifact proof."
             )
+        for library in cast(list[str], libraries):
+            discard_library(Path(library))
         declarations = {RustDebtCase(path, "/crate") for path in symbols}
         declarations.update(
             RustDebtCase(path, symbol.identity)

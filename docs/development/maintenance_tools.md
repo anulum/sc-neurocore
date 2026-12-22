@@ -266,6 +266,10 @@ A source/config digest is passed in the compiler invocation so another source
 image cannot share an identical measurement argument set. A separate invocation
 identifier forces the selected library to compile again, and its Cargo artefact
 must confirm that the compiler ran. A cached artefact cannot supply this proof.
+The crate is checked (`--profile check`), which gives every warning and compiles
+no machine code. Cargo keeps one folder for each set of arguments, and the
+identifier makes each set new, so the measurement removes its own folder as soon
+as its result is proven. Builds of others in the same build folder stay.
 Unrecognized compiler stdout stops measurement on every invocation, including
 output from procedural macros; it cannot become an accepted zero through caching.
 
@@ -346,7 +350,7 @@ then runs the original engine ratchet. The build job depends on this check;
 the Rust pre-commit hook uses the same ratchet.
 
 ```bash
-python -m pytest tests/test_tools/test_rustdoc_symbols_native.py tests/test_tools/test_rust_doc_measurement_native.py tests/test_tools/test_rust_doc_history_native.py tests/test_tools/test_rust_doc_ratchet_native.py tests/test_tools/test_rust_doc_toolchain_native.py tests/test_tools_rust_doc_ratchet.py -q
+python -m pytest tests/test_tools/test_rustdoc_symbols_native.py tests/test_tools/test_rust_doc_measurement_native.py tests/test_tools/test_rust_doc_measurement_leftovers.py tests/test_tools/test_rust_doc_history_native.py tests/test_tools/test_rust_doc_ratchet_native.py tests/test_tools/test_rust_doc_toolchain_native.py tests/test_tools_rust_doc_ratchet.py -q
 ```
 
 ### Rust model field documentation

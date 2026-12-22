@@ -224,6 +224,7 @@ jobs:
             tests/test_tools/test_install_baseline_rust_toolchain.py
             tests/test_tools/test_rustdoc_symbols_native.py
             tests/test_tools/test_rust_doc_measurement_native.py
+            tests/test_tools/test_rust_doc_measurement_leftovers.py
             tests/test_tools/test_rust_doc_history_native.py
             tests/test_tools/test_rust_doc_ratchet_native.py
             tests/test_tools/test_rust_doc_toolchain_native.py
@@ -244,6 +245,7 @@ jobs:
           python -m pytest -q \
             tests/test_tools/test_rustdoc_symbols_native.py \
             tests/test_tools/test_rust_doc_measurement_native.py \
+            tests/test_tools/test_rust_doc_measurement_leftovers.py \
             tests/test_tools/test_rust_doc_history_native.py \
             tests/test_tools/test_rust_doc_ratchet_native.py \
             tests/test_tools/test_rust_doc_toolchain_native.py
