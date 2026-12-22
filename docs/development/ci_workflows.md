@@ -12,7 +12,7 @@ SC-NeuroCore — CI/CD workflows
 
 This text was part of the repository README until the README became a short landing page.
 
-32 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
+33 GitHub Actions workflows (`.github/workflows/`), all third-party actions SHA-pinned:
 
 | Workflow | Purpose |
 |----------|---------|
@@ -44,8 +44,9 @@ This text was part of the repository README until the README became a short land
 | **scorecard.yml** | OpenSSF Scorecard |
 | **security-scanners.yml** | pip-audit, cargo-audit, Semgrep, and release security scans |
 | **pre-commit.yml** | Pre-commit hook validation |
-| **studio-desktop-installation.yml** | Studio Linux installation acceptance on two complete prepared bundles with the real runtime |
+| **studio-desktop-installation.yml** | Studio Linux installation acceptance on two complete bundles prepared elsewhere, by hand |
 | **studio-desktop-runtime.yml** | Shared pinned inputs and standalone runtime assembly checks, required by CI |
+| **studio-desktop-bundle.yml** | Two complete bundles of this source with every delivery and installer test, called by the runtime workflow |
 | **yosys-synth.yml** | Yosys HDL synthesis verification; a manual run can also run and time every SymbiYosys job |
 | **stale.yml** | Auto-label and close stale issues |
 

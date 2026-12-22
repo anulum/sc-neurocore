@@ -1164,11 +1164,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/tcbo_demo_engine.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/experiments/whitepaper_benchmark.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/quantum_cognition/fs_watcher.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/archive.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/bundle.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/install.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation_registration.py"
+  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py"
  ]
 }

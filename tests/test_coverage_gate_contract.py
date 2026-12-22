@@ -11,14 +11,19 @@
 from __future__ import annotations
 
 import ast
+import configparser
+import json
 import os
 from pathlib import Path
 import re
-from typing import Any
+import subprocess
+import sys
+from typing import Any, cast
 
 import tomllib
 
 import pytest
+import yaml
 from coverage import Coverage
 from tools.ci_workflow_inventory import (
     ci_job,
@@ -214,6 +219,76 @@ def test_the_union_counts_the_statements_of_the_native_window() -> None:
     assert download["with"]["path"] == combined["env"]["SCN_EXTRA_COVERAGE_DIR"]
 
 
+def _desktop_bundle_jobs() -> dict[str, Any]:
+    """Return the jobs of the bundle workflow that the main workflow reaches."""
+    runtime = yaml.safe_load((_ROOT / ci_job("studio-desktop-runtime")["uses"]).read_text("utf-8"))
+    bundle = yaml.safe_load((_ROOT / runtime["jobs"]["bundle"]["uses"]).read_text("utf-8"))
+    return cast(dict[str, Any], bundle["jobs"])
+
+
+def test_every_test_of_the_desktop_bundle_runs_in_one_shard(tmp_path: Path) -> None:
+    """The workflow's own planning step gives each test on real bundles to one matrix shard."""
+    jobs = _desktop_bundle_jobs()
+    steps = {step.get("name"): step for step in jobs["bundle-runtime"]["steps"]}
+    planned = subprocess.run(
+        ["bash", "-c", steps["Plan every test of the bundle once, longest first"]["run"]],
+        cwd=_ROOT,
+        env={
+            "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.environ["PATH"])),
+            "PYTHONPATH": str(_ROOT),
+            "RUNNER_TEMP": str(tmp_path),
+        },
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert planned.returncode == 0, planned.stderr
+    plan = json.loads((tmp_path / "studio-bundle/plan/plan.json").read_text(encoding="utf-8"))
+    (shards,) = plan["lanes"].values()
+    ran = [module for shard in shards for module in shard]
+    folder = _ROOT / "studio/desktop/tests"
+    expected = {
+        path.relative_to(_ROOT).as_posix()
+        for path in folder.glob("test_*.py")
+        if "desktop_bundles" in (text := path.read_text(encoding="utf-8"))
+        or "assembled_runtime" in text
+    }
+    assert expected and len(ran) == len(set(ran)) and set(ran) == expected
+    matrix = jobs["bundle-acceptance"]["strategy"]["matrix"]["shard"]
+    assert matrix == list(range(1, len(shards) + 1))
+
+
+def test_the_union_counts_the_statements_of_the_desktop_installer() -> None:
+    """The union takes what the tests on real bundles executed in the installer's modules.
+
+    The shards of the bundle run beside those of the suite and record branches. Their own gate
+    requires every branch; the union counts statements, so the workflow writes those out for
+    exactly the installer's modules.
+    """
+    jobs = _desktop_bundle_jobs()
+    settings = configparser.ConfigParser()
+    settings.read(_ROOT / "studio/desktop/bundle-coverage.ini", encoding="utf-8")
+    assert settings["report"]["fail_under"] == "100"
+    assert settings["report"]["exclude_lines"] == ""
+    steps = {step.get("name"): step for step in jobs["bundle-coverage"]["steps"]}
+    record = steps["Record the installer's statements for the coverage union"]["run"]
+    listed = re.search(r"for module in \(([^)]+)\):", record)
+    assert listed is not None
+    handed = {
+        f"src/sc_neurocore/studio/desktop/{name}.py" for name in re.findall(r'"(\w+)"', listed[1])
+    }
+    assert handed | {"tools/compose_studio_bundle.py"} == set(settings["report"]["include"].split())
+    upload = steps["Preserve the installer's statements"]["with"]
+    assert upload["if-no-files-found"] == "error" and upload["include-hidden-files"] is True
+    assert upload["path"].replace("${{ runner.temp }}", "$RUNNER_TEMP") + ".coverage." in record
+    union = ci_job("coverage-union")
+    download = next(
+        step for step in union["steps"] if step.get("with", {}).get("name") == upload["name"]
+    )
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+
+
 def test_the_union_requires_the_success_of_every_job_it_needs() -> None:
     """Each job in the union's ``needs`` has its result required to be ``success``.
 
@@ -323,6 +398,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "RECORDER_RESULT": "${{ needs.recorder-coverage.result }}",
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
         "STORAGE_IDENTITY_RESULT": "${{ needs.storage-identity-acceptance.result }}",
+        "DESKTOP_BUNDLE_RESULT": "${{ needs.studio-desktop-runtime.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
     assert readiness["run"] == (
@@ -330,6 +406,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$WINDOWS_RESULT" = success '
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$STORAGE_IDENTITY_RESULT" = success '
+        '&& test "$DESKTOP_BUNDLE_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
     compatibility = ci_job("compatibility-union")
@@ -1066,6 +1143,7 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
         "RECORDER_RESULT",
         "GPU_REFUSAL_RESULT",
         "STORAGE_IDENTITY_RESULT",
+        "DESKTOP_BUNDLE_RESULT",
         "FRONTEND_COVERAGE_RESULT",
         "SHARD_PLAN_RESULT",
     ],
@@ -1095,6 +1173,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         RECORDER_RESULT="success",
         GPU_REFUSAL_RESULT="success",
         STORAGE_IDENTITY_RESULT="success",
+        DESKTOP_BUNDLE_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
     )
     if result is None:

@@ -31,6 +31,7 @@ HARDENED_READONLY_WORKFLOWS = (
     "publish.yml",
     "recorder-coverage.yml",
     "release-build.yml",
+    "studio-desktop-bundle.yml",
     "studio-desktop-installation.yml",
     "studio-desktop-runtime.yml",
     "v3-wheels.yml",

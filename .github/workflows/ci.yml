@@ -3461,6 +3461,7 @@ jobs:
       - recorder-coverage
       - gpu-software-adapter-refusal
       - storage-identity-acceptance
+      - studio-desktop-runtime
       - frontend-coverage-ratchet
     # A skipped job would report success to branch protection, so this job
     # runs after failed legs too and requires every test shard to pass.
@@ -3479,6 +3480,7 @@ jobs:
           RECORDER_RESULT: ${{ needs.recorder-coverage.result }}
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
           STORAGE_IDENTITY_RESULT: ${{ needs.storage-identity-acceptance.result }}
+          DESKTOP_BUNDLE_RESULT: ${{ needs.studio-desktop-runtime.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
         run: >-
@@ -3486,6 +3488,7 @@ jobs:
           && test "$WINDOWS_RESULT" = success
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
           && test "$STORAGE_IDENTITY_RESULT" = success
+          && test "$DESKTOP_BUNDLE_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
 
       - name: Require successful native Go Windows refusal
@@ -3565,6 +3568,13 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: studio-window-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
+      - name: Retrieve the desktop bundle's and installer's coverage
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: studio-bundle-coverage
           path: ${{ runner.temp }}/shd-platform-coverage
 
       - name: Coverage union gate

@@ -195,7 +195,8 @@ python tools/pytest_shards.py record --reports=test-results --output=pytest-dura
 ```
 
 Both planning tools read the modules below `tests`. For a suite in another
-directory, give that directory as `--tests-root`.
+directory, give that directory as `--tests-root`. The desktop bundle workflow
+plans `studio/desktop/tests` this way.
 
 The planner uses `SCN_CI_SHARD_COUNT` for both the plan and the matrix indices.
 The planner projects run times only when it has measured more than half the

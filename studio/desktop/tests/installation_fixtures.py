@@ -40,6 +40,26 @@ def desktop_bundles() -> tuple[Path, Path]:
     return first, second
 
 
+@pytest.fixture(scope="session")
+def assembled_runtime() -> tuple[Path, Path]:
+    """Require the runtime from which the lane composed its bundles.
+
+    Returns
+    -------
+    tuple[pathlib.Path, pathlib.Path]
+        Interpreter prefix with the complete installed closure, and the receipt that the
+        wheel assembly wrote for it.
+    """
+    raw = os.environ.get("SC_NEUROCORE_DESKTOP_TEST_ASSEMBLY")
+    assert raw, "Set SC_NEUROCORE_DESKTOP_TEST_ASSEMBLY to the JSON array [runtime, receipt]."
+    values: object = json.loads(raw)
+    assert isinstance(values, list) and len(values) == 2
+    runtime, receipt = Path(str(values[0])), Path(str(values[1]))
+    assert runtime.is_absolute() and runtime.is_dir()
+    assert receipt.is_absolute() and receipt.is_file()
+    return runtime, receipt
+
+
 @pytest.fixture
 def installation_environment(tmp_path: Path) -> dict[str, str]:
     """Select the same disposable user for API, bundled commands and OS launch.

@@ -980,7 +980,7 @@
     ]
   },
   "counts": {
-    "github_workflows": 32,
+    "github_workflows": 33,
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
@@ -3339,7 +3339,8 @@
       "neurons/reference_receipts/*.json",
       "neurons/model_descriptors/*.toml",
       "studio/verified_readiness.json",
-      "studio/desktop/icon.svg"
+      "studio/desktop/icon.svg",
+      "studio/desktop/install.sh"
     ]
   },
   "project": {
@@ -3379,6 +3380,7 @@
       ".github/workflows/scorecard.yml",
       ".github/workflows/security-scanners.yml",
       ".github/workflows/stale.yml",
+      ".github/workflows/studio-desktop-bundle.yml",
       ".github/workflows/studio-desktop-installation.yml",
       ".github/workflows/studio-desktop-runtime.yml",
       ".github/workflows/v3-engine.yml",

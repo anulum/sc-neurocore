@@ -158,9 +158,32 @@ path with the original prefix unavailable, then exercise its real generated
 entry points and core/native/SDK/Qt imports. Verify the installed records again
 after movement. Successful archive integrity alone does not prove relocation.
 
-After runtime qualification, create and verify the source manifest with
-`sc_neurocore.studio.desktop.bundle`. Prepare the Linux delivery from this
-verified bundle and write it to a new file outside the source directory.
+After runtime qualification, compose the complete bundle:
+
+```bash
+python -m tools.compose_studio_bundle \
+  --runtime "$runtime_prefix" \
+  --assembly "$apply_receipts/result.json" \
+  --output "$new_bundle_directory" \
+  --version "$bundle_version" \
+  --compatibility-key "$data_contract_sha256"
+```
+
+The command copies the runtime and adds the two files that the installer needs
+beside it: `install.sh`, which starts the installation with the bundled Python,
+and the menu icon. Both come from the package installed in that runtime, so a
+bundle never mixes source revisions. It also adds the empty directory
+`PySide6/Qt/resources/locales`. Qt WebEngine 6.12 creates that directory in its
+own installation when it shows the first page. Without it in the sealed content,
+the first start would change the installed version, and the installer would
+refuse to replace, roll back or remove it. The command then seals the content in
+`bundle.json` and prints the build identity. It refuses a receipt that is not
+the completed assembly of this runtime, an output inside the runtime and an
+existing output. A bundle refused at the seal stays without `bundle.json`, for
+inspection. Composing a bundle does not qualify its compatibility key.
+
+Prepare the Linux delivery from this verified bundle and write it to a new file
+outside the source directory.
 
 ```bash
 python -m sc_neurocore.studio.desktop.archive --prepare-release \
@@ -183,6 +206,28 @@ application launch, compilation, save/restart/reopen, export, update and
 data-preserving rollback. SDK and federation-host acceptance remain separate
 requirements. Runtime assembly does not change the Studio interface or its
 layout.
+
+## Test the complete bundle
+
+Every CI run also assembles the runtime with the wheel built from its own source
+and composes two bundles from it (`.github/workflows/studio-desktop-bundle.yml`).
+Four parallel shards run every test in `studio/desktop/tests` that needs a
+complete bundle: delivery archives, first installation, update, rollback,
+removal, ownership, damage, recovery and the start from the application menu.
+A new test joins them as soon as it uses the `desktop_bundles` or the
+`assembled_runtime` fixture. One plan per run gives each test module to one
+shard, longest first by the durations of the last run on `main` in which every
+shard passed. The last job verifies that every planned module ran.
+
+`studio/desktop/bundle-coverage.ini` covers the five delivery and installer
+modules and the composing tool, with no exclusions and a 100% threshold for
+statements and branches. The coverage union receives the statements of the five
+package modules.
+
+To run one of these tests by hand, set `SC_NEUROCORE_DESKTOP_TEST_BUNDLES` to a
+JSON array of two bundle directories. The tests of the composing tool need
+`SC_NEUROCORE_DESKTOP_TEST_ASSEMBLY`, a JSON array of the assembled runtime and
+its `result.json`.
 
 ## Test inputs
 

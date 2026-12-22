@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5806
+expected_file_count = 5808
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -23255,3 +23255,11 @@ rationale = "Hold the bounded display projection, its empty-bucket invariant and
 [[file]]
 path = "tests/test_studio_pipeline_process.py"
 rationale = "Run the isolated Studio pipeline task with and without EDA limits and refuse malformed payloads."
+
+[[file]]
+path = "studio/desktop/tests/test_compose_bundle.py"
+rationale = "Compose complete bundles from the real assembled runtime and refuse a foreign receipt, an occupied output and invalid metadata."
+
+[[file]]
+path = "tools/compose_studio_bundle.py"
+rationale = "Copy an assembled runtime, add the bootstrap and icon of the installed package and seal the complete bundle."

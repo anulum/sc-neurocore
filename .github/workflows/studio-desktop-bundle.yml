@@ -1,0 +1,397 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Complete Studio desktop bundle, its delivery and its installer
+
+name: Studio desktop bundle qualification
+
+on:
+  workflow_call:
+    inputs:
+      artifact_id:
+        description: Artefact of this run with the interpreter, pip and engine
+        required: true
+        type: string
+      manifest_sha256:
+        description: SHA-256 of that artefact's own file list
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
+  PIP_CONFIG_FILE: /dev/null
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  OPENBLAS_NUM_THREADS: "1"
+  OMP_NUM_THREADS: "1"
+  LC_ALL: C
+  PYTHONPATH: ${{ github.workspace }}/src:${{ github.workspace }}
+
+jobs:
+  bundle-runtime:
+    name: Assemble the desktop runtime of this source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+          cache-dependency-path: requirements/studio-assembly-tools-linux-x86_64.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+      - name: Install verified npm
+        uses: ./.github/actions/setup-npm
+      - name: Build the Studio interface the wheel carries
+        working-directory: studio/frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install the locked controller outside the target runtime
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/studio-bundle-control"
+          "$RUNNER_TEMP/studio-bundle-control/bin/python" -m pip install --require-hashes \
+            --only-binary :all: -r requirements/studio-assembly-tools-linux-x86_64.txt
+          echo "$RUNNER_TEMP/studio-bundle-control/bin" >> "$GITHUB_PATH"
+      - name: Check the composing tool and the bundle's own tests
+        env:
+          MYPYPATH: src:bridge:.
+        run: |
+          set -euo pipefail
+          files=(
+            tools/compose_studio_bundle.py
+            studio/desktop/tests/installation_{fixtures,diagnostics}.py
+            studio/desktop/tests/test_{archive,release_archive,compose_bundle}.py
+            studio/desktop/tests/test_{bundle,install}*.py
+          )
+          ruff check "${files[@]}"
+          ruff format --check "${files[@]}"
+          ruff check --isolated --config 'lint.pydocstyle.convention = "numpy"' \
+            --select D,E902 --ignore-noqa --no-cache "${files[@]}"
+          mypy --strict --explicit-package-bases "${files[@]}"
+          bandit -q -c pyproject.toml tools/compose_studio_bundle.py
+      - name: Receive this run's interpreter, pip and engine
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          artifact-ids: ${{ inputs.artifact_id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/studio-bundle/inputs
+          merge-multiple: true
+      - name: Assemble the complete runtime with this source's own wheel
+        env:
+          EXPECTED_MANIFEST: ${{ inputs.manifest_sha256 }}
+          SC_NEUROCORE_STUDIO_UI: required
+        run: |
+          set -euo pipefail
+          namespace="$RUNNER_TEMP/studio-bundle"
+          data="$namespace/inputs/data"
+          mkdir -p "$namespace"/{wheels,staging}
+          printf '%s  %s\n' "$EXPECTED_MANIFEST" "$namespace/inputs/inputs.sha256" | sha256sum --check --strict
+          (cd "$data" && sha256sum --check --strict --quiet ../inputs.sha256)
+          python -m pip download --quiet --require-hashes --only-binary :all: --dest "$namespace/wheels" \
+            -r requirements/studio-bundle-linux-x86_64.txt
+          cp "$data"/wheels/{pip,sc_neurocore_engine}-*.whl "$namespace/wheels/"
+          python -m build --wheel --no-isolation --outdir "$namespace/wheels" .
+          python -m tools.studio_desktop_wheel_catalog --directory "$namespace/wheels" \
+            --output "$namespace/wheels/catalog.json" --python-version 3.14.11 --platform linux-x86_64
+          tar --extract --gzip --file "$data/portable-python.tar.gz" --directory "$namespace/staging"
+          python - "$namespace/wheels/catalog.json" > "$namespace/runtime-seed.txt" <<'PY'
+          import sys
+          from pathlib import Path
+
+          from tools.studio_desktop_wheel_catalog import read_catalog
+
+          for wheel in read_catalog(Path(sys.argv[1])).wheels:
+              print(f"{wheel.path.as_uri()} --hash=sha256:{wheel.sha256}")
+          PY
+          uv --no-config --offline pip install --python "$namespace/staging/python/bin/python3.14" --system \
+            --no-index --no-deps --require-hashes --only-binary :all: --link-mode copy \
+            --reinstall-package pip -r "$namespace/runtime-seed.txt"
+          python -m tools.studio_desktop_install_wheels --runtime "$namespace/staging/python" \
+            --catalog "$namespace/wheels/catalog.json" --uv "$(command -v uv)" \
+            --receipts "$namespace/receipts" --timeout-seconds 900 --apply
+          tar --create --zstd --file "$namespace/runtime.tar.zst" --directory "$namespace" \
+            staging receipts/result.json
+      - name: Restore the durations main measured last
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/studio-bundle-timings
+          key: ${{ github.repository }}-studio-bundle-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ github.repository }}-studio-bundle-timings-v1-
+      - name: Plan every test of the bundle once, longest first
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/studio-bundle/plan" folder=studio/desktop/tests
+          mkdir -p "$plan" "$RUNNER_TEMP/studio-bundle-timings"
+          # A test module belongs to this lane when it asks for a complete bundle or its runtime.
+          grep -lZE 'desktop_bundles|assembled_runtime' "$folder"/test_*.py > "$plan/modules.nul"
+          python -m tools.pytest_shard_plan --tests-root="$folder" create \
+            --coverage-discovery="$plan/modules.nul" --compatibility-discovery="$plan/modules.nul" \
+            --lanes=3.14 --coverage-lane=3.14 --shard-count=4 \
+            --history="$RUNNER_TEMP/studio-bundle-timings" --target-seconds=1200 --output="$plan/plan.json"
+      - name: Share the plan with every shard
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-bundle-plan
+          path: ${{ runner.temp }}/studio-bundle/plan/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Share the assembled runtime with every shard
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-desktop-bundle-runtime
+          path: ${{ runner.temp }}/studio-bundle/runtime.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  bundle-acceptance:
+    name: Studio desktop bundle (shard ${{ matrix.shard }})
+    runs-on: ubuntu-24.04
+    needs: [bundle-runtime]
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # As many shards as the plan has; each composes both complete bundles.
+      matrix:
+        shard: [1, 2, 3, 4]
+    env:
+      QT_QPA_PLATFORM: xcb
+      QTWEBENGINE_CHROMIUM_FLAGS: --disable-gpu
+      SC_NEUROCORE_DESKTOP_TEST_WM_ROOT: /
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+          cache-dependency-path: requirements/studio-assembly-tools-linux-x86_64.txt
+      - name: Install the locked test environment and the desktop's system libraries
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth openbox wmctrl xdotool curl xdg-utils desktop-file-utils \
+            libegl1 libgl1 libnss3 libasound2t64 libxcb-cursor0 libxkbcommon-x11-0 \
+            libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 \
+            libxcomposite1 libxdamage1 libxrandr2 libxtst6 libdbus-1-3 fonts-dejavu-core
+          python -m venv "$RUNNER_TEMP/studio-bundle-control"
+          "$RUNNER_TEMP/studio-bundle-control/bin/python" -m pip install --require-hashes \
+            --only-binary :all: -r requirements/studio-assembly-tools-linux-x86_64.txt
+          echo "$RUNNER_TEMP/studio-bundle-control/bin" >> "$GITHUB_PATH"
+      - name: Let isolated commands import the measured source
+        # An isolated interpreter (-I) ignores PYTHONPATH, so its environment names the source.
+        run: |
+          set -euo pipefail
+          site="$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+          printf '%s\n' "$GITHUB_WORKSPACE/src" > "$site/studio-source.pth"
+      - name: Receive the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: studio-bundle-plan
+          digest-mismatch: error
+          path: ${{ runner.temp }}/studio-bundle/plan
+      - name: Receive the assembled runtime
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: studio-desktop-bundle-runtime
+          digest-mismatch: error
+          path: ${{ runner.temp }}/studio-bundle
+      - name: Compose two complete bundles
+        run: |
+          set -euo pipefail
+          namespace="$RUNNER_TEMP/studio-bundle"
+          # The receipt names the runtime's own path, so it is unpacked where it was assembled.
+          tar --extract --zstd --same-permissions --file "$namespace/runtime.tar.zst" --directory "$namespace"
+          rm "$namespace/runtime.tar.zst"
+          version="$(python -c 'import tomllib
+          print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          key="$(printf 'desktop bundle acceptance' | sha256sum | cut -d ' ' -f 1)"
+          for number in 1 2; do
+            python -m tools.compose_studio_bundle --runtime "$namespace/staging/python" \
+              --assembly "$namespace/receipts/result.json" --output "$namespace/bundle-$number" \
+              --version "$version+acceptance.$number" --compatibility-key "$key"
+          done
+      - name: Install, update, roll back and remove the real bundles
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARD_COUNT: ${{ strategy.job-total }}
+          RECEIPT: ${{ runner.temp }}/studio-bundle-results/test-results-py3.14-shard${{ matrix.shard }}
+          COVERAGE_RCFILE: ${{ github.workspace }}/studio/desktop/bundle-coverage.ini
+          COVERAGE_FILE: ${{ runner.temp }}/studio-bundle-results/coverage/.coverage.shard${{ matrix.shard }}
+          SC_NEUROCORE_DESKTOP_STACK_LOG: ${{ runner.temp }}/studio-bundle-run/stacks.txt
+        run: |
+          set -euo pipefail
+          bundles="$RUNNER_TEMP/studio-bundle" namespace="$RUNNER_TEMP/studio-bundle-run"
+          mkdir -p "$namespace"/{home,tmp,config,data,state,cache,runtime} "$RECEIPT" "${COVERAGE_FILE%/*}"
+          chmod 700 "$namespace/runtime"
+          python -m tools.pytest_shard_plan --tests-root=studio/desktop/tests select \
+            --plan="$bundles/plan/plan.json" --lane=3.14 --shard="$SHARD/$SHARD_COUNT" \
+            > "$namespace/selected.nul"
+          mapfile -d '' -t files < "$namespace/selected.nul"
+          export SC_NEUROCORE_DESKTOP_TEST_BUNDLES="[\"$bundles/bundle-1\", \"$bundles/bundle-2\"]"
+          export SC_NEUROCORE_DESKTOP_TEST_ASSEMBLY="[\"$bundles/staging/python\", \"$bundles/receipts/result.json\"]"
+          export HOME="$namespace/home" TMPDIR="$namespace/tmp"
+          export XDG_CONFIG_HOME="$namespace/config" XDG_DATA_HOME="$namespace/data"
+          export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
+          export XDG_RUNTIME_DIR="$namespace/runtime"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$namespace/runtime/private-bus"
+          xvfb-run -a --server-args='-screen 0 1600x1100x24' \
+            python -B -m coverage run -m pytest -vv -o addopts= -o faulthandler_timeout=0 \
+            -p studio.desktop.tests.installation_diagnostics -p no:cacheprovider \
+            "${files[@]}" --basetemp="$namespace/pytest" --junitxml="$RECEIPT/test-results-batch-001.xml"
+          python - "$RECEIPT/test-results-batch-001.xml" "${files[@]}" <<'PY'
+          import sys
+
+          from defusedxml import ElementTree as ET
+
+          cases = list(ET.parse(sys.argv[1]).iter("testcase"))
+          assert all(case.find("skipped") is None for case in cases), "An installer case was skipped."
+          ran = {case.get("classname").replace(".", "/") + ".py" for case in cases}
+          assert ran == set(sys.argv[2:]), f"The shard ran {sorted(ran)}, planned {sys.argv[2:]}."
+          PY
+          mv "$namespace/selected.nul" "$RECEIPT/shard-executed.nul"
+      - name: Hand over the shard's coverage and its executed modules
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-bundle-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/studio-bundle-results/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Preserve the shard's diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-bundle-diagnostics-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/studio-bundle-results/**/*.xml
+            ${{ runner.temp }}/studio-bundle-run/stacks.txt
+            ${{ runner.temp }}/studio-bundle-run/pytest/**/*.txt
+            ${{ runner.temp }}/studio-bundle-run/pytest/**/*.png
+            !${{ runner.temp }}/studio-bundle-run/pytest/**/application/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  bundle-coverage:
+    name: Studio desktop bundle coverage
+    runs-on: ubuntu-24.04
+    needs: [bundle-acceptance]
+    timeout-minutes: 10
+    env:
+      COVERAGE_RCFILE: ${{ github.workspace }}/studio/desktop/bundle-coverage.ini
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+      - name: Install the locked coverage tools
+        run: >-
+          python -m pip install --require-hashes --only-binary :all:
+          -r requirements/ci-dev.txt
+      - name: Receive the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: studio-bundle-plan
+          digest-mismatch: error
+          path: ${{ runner.temp }}/studio-bundle/plan
+      - name: Receive every shard's coverage and executed modules
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: studio-bundle-shard-*
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/studio-bundle-results
+      - name: Verify that the shards ran every test of the bundle once
+        run: |
+          set -euo pipefail
+          plan="$RUNNER_TEMP/studio-bundle/plan" folder=studio/desktop/tests
+          grep -lZE 'desktop_bundles|assembled_runtime' "$folder"/test_*.py > "$RUNNER_TEMP/modules.nul"
+          python -m tools.pytest_shard_plan --tests-root="$folder" verify --plan="$plan/plan.json" \
+            --reports="$RUNNER_TEMP/studio-bundle-results" --coverage-lane=3.14 \
+            --coverage-discovery="$RUNNER_TEMP/modules.nul" --compatibility-discovery="$RUNNER_TEMP/modules.nul"
+      - name: Require every statement and branch of the bundle and its installer
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/studio-bundle-results/coverage/.coverage
+        run: |
+          set -euo pipefail
+          python -m coverage combine "${COVERAGE_FILE%/*}"
+          python -m coverage report --show-missing
+      - name: Record the installer's statements for the coverage union
+        # The union counts statements, and coverage does not combine them with the branch data
+        # above, so the lines those real runs executed are written out on their own.
+        env:
+          COVERAGE_FILE: ${{ runner.temp }}/studio-bundle-results/coverage/.coverage
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/studio-bundle-union"
+          python - "$COVERAGE_FILE" "$RUNNER_TEMP/studio-bundle-union/.coverage.studio-bundle" <<'PY'
+          import sys
+
+          from coverage import CoverageData
+
+          measured = CoverageData(basename=sys.argv[1])
+          measured.read()
+          executed = {}
+          for module in ("archive", "bundle", "install", "installation", "installation_registration"):
+              source = f"src/sc_neurocore/studio/desktop/{module}.py"
+              lines = measured.lines(source)
+              if not lines:
+                  raise SystemExit(f"No shard measured {source}.")
+              executed[source] = lines
+          statements = CoverageData(basename=sys.argv[2])
+          statements.add_lines(executed)
+          statements.write()
+          PY
+      - name: Preserve the installer's statements
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: studio-bundle-coverage
+          path: ${{ runner.temp }}/studio-bundle-union/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record the measured durations for the next plan
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: >-
+          python tools/pytest_shards.py record --tests-root=studio/desktop/tests
+          --reports="$RUNNER_TEMP/studio-bundle-results"
+          --output="$RUNNER_TEMP/studio-bundle-timings/3.14.json"
+      - name: Keep the durations when every shard on main has passed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/studio-bundle-timings
+          key: ${{ github.repository }}-studio-bundle-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}

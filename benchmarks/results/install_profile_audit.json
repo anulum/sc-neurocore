@@ -144,7 +144,8 @@
     "neurons/reference_receipts/*.json",
     "neurons/model_descriptors/*.toml",
     "studio/verified_readiness.json",
-    "studio/desktop/icon.svg"
+    "studio/desktop/icon.svg",
+    "studio/desktop/install.sh"
   ],
   "passed": true,
   "polyglot_research_sources_in_wheel": [],

@@ -196,7 +196,7 @@ SC-NeuroCore is positioned for neuromorphic R&D, stochastic accelerator design, 
 | Optional extras | 33 |
 | Python test files | 5851 |
 | Public documentation pages | 691 |
-| GitHub Actions workflows | 32 |
+| GitHub Actions workflows | 33 |
 
 Evidence boundary: this snapshot is a static inventory. Performance, coverage, hardware, and scientific-fidelity claims require their own committed evidence artefacts.
 <!-- capability-snapshot:end -->

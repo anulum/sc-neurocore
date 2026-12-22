@@ -531,3 +531,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
+
+  bundle:
+    name: Complete desktop bundle and its installer
+    needs: [inputs]
+    uses: ./.github/workflows/studio-desktop-bundle.yml
+    with:
+      artifact_id: ${{ needs.inputs.outputs.artifact_id }}
+      manifest_sha256: ${{ needs.inputs.outputs.manifest_sha256 }}

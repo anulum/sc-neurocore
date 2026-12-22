@@ -276,6 +276,7 @@ sc_neurocore = [
     "neurons/model_descriptors/*.toml",
     "studio/verified_readiness.json",
     "studio/desktop/icon.svg",
+    "studio/desktop/install.sh",
 ]
 
 [tool.deptry]
@@ -648,12 +649,6 @@ omit = [
     # sleep/report_generator.py + sleep/sleep_optimizer.py are now covered
     # (tests/test_sleep_optimizer.py, 100%); no longer omitted.
     "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
-    # --- Retained Studio omissions (source-rooted groups, recording modules measured) ---
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/archive.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/bundle.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/install.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation.py",
-    "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/installation_registration.py",
 ]
 
 [tool.coverage.report]
