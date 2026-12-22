@@ -178,7 +178,7 @@ that are planned but not yet implemented in this repository.
     - `EnergyProfiler`: 45nm Energy (J) and CO2e estimation.
 - **`security/`**
     - `WatermarkInjector`: Backdoor weight injection.
-    - `ZKPVerifier`: Zero-Knowledge Proof commitments.
+    - `ZKPVerifier`: SHA-256 commitment to a bitstream and the check of its full opening (not zero-knowledge).
     - `DigitalImmuneSystem`: Anomaly detection and threat response.
     - `AsimovGovernor`: Ethical constraint implementation.
 - **`verification/`**

@@ -48,15 +48,15 @@ def run_horizons_demo() -> None:
     swarm = SwarmCoupling(coupling_strength=0.5)
     swarm.synchronize(agent_a, agent_b)
 
-    # 4. ZKP
-    print("\n[4] Testing ZKP Verifier...")
+    # 4. Hash commitment and its opening
+    print("\n[4] Testing the commitment to a bitstream...")
     zkp = ZKPVerifier()
     test_bits = np.array([1, 1, 0, 1], dtype=np.uint8)
     commit = zkp.commit(test_bits)
     print(f"    Commitment: {commit[:16]}...")
     chal = zkp.generate_challenge(commit)
     print(f"    Challenge Index: {chal}")
-    valid = zkp.verify(commit, chal, 1, test_bits)
+    valid = zkp.verify(commit, chal, int(test_bits[chal % test_bits.size]), test_bits)
     print(f"    Verification: {valid}")
 
 

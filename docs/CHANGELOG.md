@@ -21,6 +21,11 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   of an image) and CVE-2026-144966 (script through the text of an image). Sphinx moves to 9.2.0, the first release that
   admits it.
 
+- `ZKPVerifier.verify` checks what it is given: the opened stream against the commitment, the challenge against the one
+  the commitment asks for, and the stated bit against the stream. It returned `True` for every input before. The
+  documentation now says what the protocol is, a hash commitment with a full opening, and no longer calls it a
+  zero-knowledge proof.
+
 - The locks move PyYAML to 6.0.5. Up to 6.0.4, a long base-60 integer in a YAML document costs time that grows with the
   square of its length, also through the safe loader (CVE-2026-142207). `MindDescriptionLanguage.decode` reads YAML with
   the PyYAML you have installed: if you decode documents from others, install PyYAML 6.0.5 or newer. Without it, the

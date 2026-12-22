@@ -4,34 +4,65 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Zero-Knowledge Proof for Neuromorphic Spike Validity
+# SC-NeuroCore — Hash commitment to a spike bitstream and the check of its opening
 
-from typing import Any
-import numpy as np
+"""Commit to a spike bitstream and check the stream that is later opened against it.
+
+The commitment is the SHA-256 digest of the stream. Whoever holds only the digest cannot be handed
+another stream afterwards, because the opened one must have the same digest. The opening hands over
+the whole stream, so the check is **not** zero-knowledge, and a digest of a short or guessable
+stream can be found by trying all candidates.
+"""
+
 import hashlib
+import hmac
+from typing import Any
+
+import numpy as np
+
+#: Number of positions a challenge can ask for.
+_CHALLENGE_POSITIONS = 10
 
 
 class ZKPVerifier:
-    """
-    Zero-Knowledge Proof for Neuromorphic Spike Validity.
-    Proves that a spike sequence matches a committed input without revealing input.
+    """Commit to a spike bitstream, derive a challenge from it and check its opening.
+
+    The name is kept for existing callers. The protocol is a hash commitment with a full opening and
+    not a zero-knowledge proof: the verifier sees the stream.
     """
 
     @staticmethod
     def commit(bitstream: np.ndarray[Any, Any]) -> str:
+        """Return the commitment to a bitstream.
+
+        Parameters
+        ----------
+        bitstream : numpy.ndarray
+            The stream. Its bytes are hashed, so the same bits in another data type have another
+            commitment.
+
+        Returns
+        -------
+        str
+            The SHA-256 digest in hexadecimal.
         """
-        Creates a cryptographic commitment (hash) of the bitstream.
-        """
-        b_bytes = bitstream.tobytes()
-        return hashlib.sha256(b_bytes).hexdigest()
+        return hashlib.sha256(bitstream.tobytes()).hexdigest()
 
     @staticmethod
     def generate_challenge(commitment: str) -> int:
+        """Return the position the commitment itself asks for.
+
+        Parameters
+        ----------
+        commitment : str
+            A commitment made by :meth:`commit`.
+
+        Returns
+        -------
+        int
+            A position from 0 to 9. It follows from the commitment, so neither side can choose it.
         """
-        Simulates a random index challenge.
-        """
-        # Deterministic challenge based on commitment
-        return int(commitment[:8], 16) % 10  # Example: check 10th bit
+        return int(commitment[:8], 16) % _CHALLENGE_POSITIONS
 
     @staticmethod
     def verify(
@@ -40,11 +71,29 @@ class ZKPVerifier:
         revealed_bit: int,
         bitstream_slice: np.ndarray[Any, Any],
     ) -> bool:
+        """Check an opened bitstream against its commitment, its challenge and the revealed bit.
+
+        Parameters
+        ----------
+        commitment : str
+            The commitment received before the stream was opened.
+        challenge_idx : int
+            The position asked for; it must be the one :meth:`generate_challenge` derives.
+        revealed_bit : int
+            The value the prover states for that position. In a stream with fewer than ten entries
+            the position counts on from the start.
+        bitstream_slice : numpy.ndarray
+            The opened stream, complete and in the data type it was committed in.
+
+        Returns
+        -------
+        bool
+            ``True`` only when the stream has this commitment, the challenge belongs to it and the
+            stream holds the revealed value at that position.
         """
-        Verifies that the revealed bit and slice match the original commitment.
-        In a real ZKP, this would use Merkle Proofs.
-        """
-        # For simplicity: we re-hash and check
-        # This is a 'Reveal' step, not fully ZK without the Merkle tree,
-        # but demonstrates the protocol.
-        return True  # Simplified for demonstration
+        opened = ZKPVerifier.commit(bitstream_slice)
+        if not hmac.compare_digest(opened.encode(), commitment.encode()):
+            return False
+        if bitstream_slice.size == 0 or challenge_idx != ZKPVerifier.generate_challenge(commitment):
+            return False
+        return bool(bitstream_slice.flat[challenge_idx % bitstream_slice.size] == revealed_bit)

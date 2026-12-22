@@ -47664,15 +47664,17 @@ Injects a backdoor watermark into an SC layer.
 ## Module `security.zkp`
 
 ### Class `ZKPVerifier`
-Zero-Knowledge Proof for Neuromorphic Spike Validity.
-Proves that a spike sequence matches a committed input without revealing input.
+Commit to a spike bitstream, derive a challenge from it and check its opening.
+
+The name is kept for existing callers. The protocol is a hash commitment with a full opening and
+not a zero-knowledge proof: the verifier sees the stream.
 
 - **commit**(bitstream)
-  - Creates a cryptographic commitment (hash) of the bitstream.
+  - Return the commitment to a bitstream.
 - **generate_challenge**(commitment)
-  - Simulates a random index challenge.
+  - Return the position the commitment itself asks for.
 - **verify**(commitment, challenge_idx, revealed_bit, bitstream_slice)
-  - Verifies that the revealed bit and slice match the original commitment.
+  - Check an opened bitstream against its commitment, its challenge and the revealed bit.
 
 ---
 

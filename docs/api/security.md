@@ -1,7 +1,7 @@
 # Security
 
 Safety and trust infrastructure: ethical constraint enforcement, immune-system anomaly
-detection, model watermarking, and zero-knowledge proof verification.
+detection, model watermarking, and hash commitments to spike bitstreams.
 
 ## Ethics
 
@@ -27,6 +27,6 @@ detection, model watermarking, and zero-knowledge proof verification.
 
 ::: sc_neurocore.security.side_channel_benchmark
 
-## Zero-Knowledge Proofs
+## Bitstream Commitment
 
 ::: sc_neurocore.security.zkp
