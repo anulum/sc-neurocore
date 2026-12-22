@@ -52,6 +52,7 @@ from sc_neurocore.studio.training_contract import (
     TrainingConfigError,
     resolve_training_config,
 )
+from sc_neurocore.studio.training_refusals import require_served_samples
 from sc_neurocore.studio.training_resume import (
     TrainingResumeMismatch,
     TrainingResumeState,
@@ -322,7 +323,9 @@ class TrainingJob:
         """
         for name in monitor.layer_names:
             raster = monitor.get(name)
-            if raster is not None:
+            # Named invariant (owner ruling 2026-12-18): every pass runs every layer at least
+            # once, and the counts are read after a pass, so each layer has a raster.
+            if raster is not None:  # pragma: no branch - named invariant
                 previous_sum, previous_size = counts.get(name, (0.0, 0))
                 counts[name] = (
                     previous_sum + float(raster.float().sum().item()),
@@ -491,8 +494,9 @@ class TrainingJob:
             if self._finish_if_stopped(epoch, monitor):
                 return
 
-            train_loss = epoch_loss / max(total, 1)
-            train_acc = correct / max(total, 1)
+            require_served_samples("training", total)
+            train_loss = epoch_loss / total
+            train_acc = correct / total
 
             model.eval()
             eval_loss = 0.0
@@ -518,8 +522,9 @@ class TrainingJob:
             if self._finish_if_stopped(epoch, monitor):
                 return
 
-            val_loss = eval_loss / max(eval_total, 1)
-            val_acc = eval_correct / max(eval_total, 1)
+            require_served_samples("validation", eval_total)
+            val_loss = eval_loss / eval_total
+            val_acc = eval_correct / eval_total
 
             layer_rates = {
                 name: count / max(size, 1) for name, (count, size) in layer_counts.items()

@@ -145,6 +145,21 @@ def test_seeded_synthetic_training_preserves_metrics_and_weight_artifact(
     assert [event["event"] for event in events] == ["config", "epoch", "completed"]
 
 
+def test_every_epoch_reports_a_rate_for_every_spiking_layer(tmp_path: Path) -> None:
+    """Even one timestep runs every layer, so no epoch leaves a layer out."""
+    import_module("torch")
+    context = _context(tmp_path, "sj_training_layer_rates")
+    config = {**_SYNTHETIC_CONFIG, "epochs": 2, "hidden": [8, 4], "timesteps": 1}
+
+    run_training_process_task(context, config)
+
+    log = tmp_path / context.job_id / TRAINING_EVENT_LOG_ARTIFACT_PATH
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+    epochs = [event["data"]["layer_spike_rates"] for event in events if event["event"] == "epoch"]
+    assert [set(rates) for rates in epochs] == [{"lifs.0", "lifs.1", "lifs.2"}] * 2
+    assert all(0.0 <= rate <= 1.0 for rates in epochs for rate in rates.values())
+
+
 @pytest.mark.parametrize(
     ("batch_size", "trained", "validated"),
     [(103, 309, 103), (104, 312, 103), (409, 409, 103), (410, 409, 103), (100_000, 409, 103)],

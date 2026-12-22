@@ -19,7 +19,14 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.cli import main
-from sc_neurocore.studio._ice40_route_replay import retain_ice40_replay, router_arguments
+from sc_neurocore.studio._ice40_route_replay import (
+    ICE40_REPLAY_FILES,
+    ICE40_REPLAY_ROOT,
+    ICE40_SYNTHESIS_FILES,
+    retain_ice40_replay,
+    router_arguments,
+    synthesis_scripts,
+)
 from tests.test_evidence_packet import (
     DESIGNS,
     TOOL_TIMEOUT_S,
@@ -61,6 +68,40 @@ def routed_packet(tmp_path_factory: pytest.TempPathFactory) -> Path:
     )
     assert read_json(output / _ROUTE)["place_and_route"]["success"] is True
     return output
+
+
+def test_retained_inputs_are_the_tool_run_byte_for_byte(tmp_path: Path) -> None:
+    """Retain every routing input unchanged, with its digest and the commands that used it.
+
+    The step copies files and runs no tool, so it needs none here. A destination that exists
+    is refused, and its files stay as they were.
+    """
+    scratch, output = tmp_path / "run", tmp_path / "packet" / ICE40_REPLAY_ROOT
+    scratch.mkdir()
+    inputs = {name: f"{name}\r\n\u00b5s\n".encode() for name in ICE40_REPLAY_FILES}
+    for name, data in {**inputs, "nextpnr.log": b"not an input"}.items():
+        (scratch / name).write_bytes(data)
+    scripts = synthesis_scripts("dense_top")
+
+    recipe = retain_ice40_replay(scratch, output, scripts, 24)
+
+    commands = dict(
+        zip(ICE40_SYNTHESIS_FILES, (text.encode("utf-8") for text in scripts), strict=True)
+    )
+    retained = {path.name: path.read_bytes() for path in output.iterdir()}
+    assert retained == {**inputs, **commands}
+    assert recipe == {
+        "root": ICE40_REPLAY_ROOT,
+        "yosys_scripts": list(ICE40_SYNTHESIS_FILES),
+        "router": "nextpnr-ice40",
+        "arguments": router_arguments(24),
+        "sha256": {name: hashlib.sha256(data).hexdigest() for name, data in retained.items()},
+    }
+
+    (scratch / "report.json").write_bytes(b"{}")
+    with pytest.raises(FileExistsError):
+        retain_ice40_replay(scratch, output, scripts, 48)
+    assert {path.name: path.read_bytes() for path in output.iterdir()} == retained
 
 
 @pytest.mark.parametrize("rebuild", [False, True], ids=["original-netlist", "from-target-rtl"])

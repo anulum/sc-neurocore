@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from pathlib import Path
+import itertools
 import json
 import math
 import pytest
@@ -162,6 +163,43 @@ class TestJobLifecycle:
         assert job.weight_checkpoint is None
         evidence = json.loads((tmp_path / "training" / "evidence.json").read_text())
         assert evidence["status"] == "cancelled"
+
+    @pytest.mark.parametrize(
+        ("boundary", "epochs_reported"),
+        [(1, 0), (2, 0), (3, 0), (4, 0), (5, 0), (6, 1)],
+        ids=[
+            "before the epoch",
+            "before the batch",
+            "after the last batch",
+            "before validation",
+            "after validation",
+            "after the last epoch",
+        ],
+    )
+    def test_a_stop_is_honoured_at_every_boundary_of_a_run(
+        self, tmp_path: Path, boundary: int, epochs_reported: int
+    ) -> None:
+        """Whichever boundary first sees the request ends the run, without a result.
+
+        One epoch of one training batch and one validation batch asks for a stop six times.
+        """
+        pytest.importorskip("torch")
+        asked = itertools.count(1)
+        context = _context(f"sj_training_stop_{boundary}", tmp_path)
+        job = TrainingJob(
+            {**_SMALLEST_RUN, "batch_size": 100_000},
+            job_id=context.job_id,
+            cancelled=lambda: next(asked) >= boundary,
+        )
+
+        with pytest.raises(StudioJobCancelled, match="stopped"):
+            job.run_blocking(context)
+
+        assert next(asked) == boundary + 1
+        assert (job.status, job.final_metrics, job.weight_checkpoint) == ("stopped", None, None)
+        events = [job.metrics.get_nowait()["event"] for _ in range(job.metrics.qsize())]
+        assert events.count("epoch") == epochs_reported
+        assert events.count("stopped") == 1 and "completed" not in events
 
     def test_blocking_training_writes_terminal_evidence(self, tmp_path: Path) -> None:
         """A real bounded run writes its weights, status and action evidence.

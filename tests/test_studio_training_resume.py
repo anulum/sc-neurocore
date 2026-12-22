@@ -19,12 +19,20 @@ position being restored into a run it does not belong to.
 from __future__ import annotations
 
 import io
+import json
+import os
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from sc_neurocore.datasets.encoders import EventBinning
+from sc_neurocore.datasets.manifest import build_manifest
+from sc_neurocore.datasets.splits import group_split
 from sc_neurocore.studio._training_job import TrainingJob
+from sc_neurocore.studio.event_training_contract import EventTrainingContract
+from sc_neurocore.studio.event_training_data import DATASET_ROOT_ENV
 from sc_neurocore.studio.platform.training_process import run_training_process_task
 from sc_neurocore.studio.platform.training_weight_loader import load_training_resume_block
 from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH
@@ -37,6 +45,7 @@ from sc_neurocore.studio.training_resume import (
     dataset_fingerprint,
     resume_state_from_payload,
 )
+from tests.event_dataset_support import write_shd
 from tests.test_studio_training_job import _context
 
 pytest.importorskip("torch")
@@ -84,6 +93,40 @@ def _resumed(
         resume_state=resume,
     )
     return job.run_blocking(context)
+
+
+@pytest.fixture
+def two_event_splits(tmp_path: Path) -> Iterator[tuple[dict[str, Any], dict[str, Any]]]:
+    """Return two run configurations over the same real recordings, split by two seeds."""
+    root = tmp_path / "recordings"
+    write_shd(root, {"train": [0, 0, 1, 1, 2, 2, 3, 3], "test": [4]})
+    manifest = build_manifest("shd", root, version="generated-format-fixture")
+    configurations = [
+        {
+            **_CONFIG,
+            "dataset": "shd",
+            "epochs": 1,
+            "batch_size": 3,
+            "timesteps": 4,
+            "event_data": EventTrainingContract(
+                manifest,
+                group_split(manifest, fractions={"train": 0.5, "evaluation": 0.5}, seed=seed),
+                EventBinning(1.0, 4, 700, 1, "merge"),
+                "train",
+                "evaluation",
+            ).to_dict(),
+        }
+        for seed in (7, 8)
+    ]
+    previous = os.environ.get(DATASET_ROOT_ENV)
+    os.environ[DATASET_ROOT_ENV] = str(root)
+    try:
+        yield configurations[0], configurations[1]
+    finally:
+        if previous is None:
+            os.environ.pop(DATASET_ROOT_ENV, None)
+        else:
+            os.environ[DATASET_ROOT_ENV] = previous
 
 
 class TestExactResume:
@@ -207,6 +250,25 @@ class TestResumeRefusals:
             _resumed(tmp_path, "sj_cfg_target", {**_CONFIG, "lr": 0.5}, first, resume)
 
         assert raised.value.field == "configuration"
+
+    def test_a_resume_onto_another_event_split_is_refused_before_training(
+        self, tmp_path: Path, two_event_splits: tuple[dict[str, Any], dict[str, Any]]
+    ) -> None:
+        """The same recordings split another way are other training data."""
+        config, other = two_event_splits
+        first = _saved_checkpoint(tmp_path, "sj_events", config)
+        resume = resume_state_from_payload(first["checkpoint"]["resume_state"])
+
+        with pytest.raises(TrainingResumeMismatch) as refused:
+            _resumed(tmp_path, "sj_other_split", {**other, "epochs": 2}, first, resume)
+
+        assert refused.value.field == "event data contract"
+        assert refused.value.expected == resume.dataset_fingerprint != refused.value.actual
+        log = tmp_path / "sj_other_split" / TRAINING_EVENT_LOG_ARTIFACT_PATH
+        events = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+        assert "epoch" not in [json.loads(event)["event"] for event in events]
+        continued = _resumed(tmp_path, "sj_same_split", {**config, "epochs": 2}, first, resume)
+        assert continued["training_status"] == "completed"
 
     def test_continuing_for_more_epochs_is_not_a_mismatch(self, tmp_path: Path) -> None:
         """Asking for more epochs is the ordinary reason to resume."""

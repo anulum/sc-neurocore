@@ -111,6 +111,11 @@
    "code_sha256": "7eb12d61f9ab83cf98fa7be496fc79694d155ff95aebf41b2e8be99a95dcd61b"
   },
   {
+   "path": "src/sc_neurocore/studio/_training_job.py",
+   "function": "_accumulate_spike_counts",
+   "code_sha256": "d1d272b03ef6b1bc28d27aced89bf331a24057e3024e43c9497308ecc74ce7fe"
+  },
+  {
    "path": "src/sc_neurocore/studio/_training_events.py",
    "function": "_event_from_platform_record",
    "code_sha256": "fd00399e6a583933d3b6c8935598677f4f8dd6ae81d0eb3bd2ebb0d351bb0cec"
@@ -152,14 +157,6 @@
   }
  ],
  "licences_pending": [
-  {
-   "path": "src/sc_neurocore/studio/_training_job.py",
-   "function": "_accumulate_spike_counts",
-   "code_sha256": "d1d272b03ef6b1bc28d27aced89bf331a24057e3024e43c9497308ecc74ce7fe",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
-  },
   {
    "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
    "function": "_result_mapping",
@@ -739,6 +736,11 @@
    "code_sha256": "fd00399e6a583933d3b6c8935598677f4f8dd6ae81d0eb3bd2ebb0d351bb0cec"
   },
   {
+   "path": "src/sc_neurocore/studio/_training_job.py",
+   "function": "_accumulate_spike_counts",
+   "code_sha256": "d1d272b03ef6b1bc28d27aced89bf331a24057e3024e43c9497308ecc74ce7fe"
+  },
+  {
    "path": "src/sc_neurocore/studio/_training_stream.py",
    "function": "_stream_metrics",
    "code_sha256": "842d39441cec3cf0e008853e819f17d271886ac8e6af6be50092b1c63f631765"
@@ -1093,9 +1095,7 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/viz/plots.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/equation_ir.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/platform/identity_io.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_ice40_route_replay.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_control.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/_training_job.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/model_introspection.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/api/training_weights.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/studio/desktop/__main__.py",
