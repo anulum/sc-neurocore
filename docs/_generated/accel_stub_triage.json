@@ -9,7 +9,7 @@
     "unclear": 3,
     "unclear_stubs": 4,
     "decided_by_reading": 20,
-    "ambiguous_stubs_resolved": 2,
+    "ambiguous_stubs_resolved": 3,
     "stubs_mojo": 309,
     "stubs_julia": 280,
     "stubs_julia_parseable_unloaded": 20,
@@ -10628,15 +10628,15 @@
         "numeric": [
           "torch calls"
         ],
-        "operators": 1,
+        "operators": 2,
         "basis": "a"
       },
       "stubs": [
         {
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/encoding.mojo",
-          "rule": "stem_by_lines",
-          "verbatim_line_share": "8/9",
+          "rule": "ambiguous",
+          "verbatim_line_share": null,
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10645,7 +10645,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/training/encoding.jl",
           "rule": "header",
-          "verbatim_line_share": "11/21",
+          "verbatim_line_share": "0/21",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -10814,7 +10814,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/utils.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "33/50",
+          "verbatim_line_share": "26/50",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10823,7 +10823,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/training/utils.jl",
           "rule": "header",
-          "verbatim_line_share": "27/81",
+          "verbatim_line_share": "22/81",
           "loaders": [],
           "named_by": [],
           "declared": null

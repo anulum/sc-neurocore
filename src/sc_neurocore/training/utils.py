@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Callable
 
 import torch
@@ -37,18 +38,31 @@ def reset_states(monitors: list[Any] | None = None) -> None:
 
 
 class SpikeMonitor:
-    """Record spikes per layer during forward pass.
+    """Record the spikes of every spiking cell of a model during forward passes.
 
-    Attach to a SpikingNet or ConvSpikingNet to capture spike activity
-    at each layer per timestep. Useful for raster plots and diagnostics.
+    A spiking cell is a module with a ``surrogate_fn``, for example those of
+    ``SpikingNet`` and ``ConvSpikingNet``. Each of its calls adds one time step: the
+    returned tensor, or the first one of a returned tuple.
 
-        monitor = SpikeMonitor(model)
-        spk, mem = model(x)
-        raster = monitor.get("lifs.0")  # (T, batch, n_neurons)
-        monitor.reset()
+    Parameters
+    ----------
+    model : nn.Module
+        Model whose cells are observed until :meth:`remove`.
+
+    Examples
+    --------
+    >>> import torch
+    >>> from sc_neurocore.training import SpikingNet
+    >>> model = SpikingNet(n_input=4, n_hidden=8, n_output=2, n_layers=1)
+    >>> monitor = SpikeMonitor(model)
+    >>> spike_counts, membrane = model(torch.ones(5, 3, 4))
+    >>> monitor.layer_names
+    ['lifs.0', 'lifs.1']
+    >>> monitor.get("lifs.0").shape
+    torch.Size([5, 3, 8])
     """
 
-    def __init__(self, model: nn.Module):
+    def __init__(self, model: nn.Module) -> None:
         self.model = model
         self._hooks: list[Any] = []
         self._records: dict[str, list[torch.Tensor]] = {}
@@ -62,15 +76,27 @@ class SpikeMonitor:
                 self._hooks.append(hook)
 
     def _make_hook(self, name: str) -> Callable[..., None]:
-        def hook(module, input, output):  # type: ignore[no-untyped-def]
-            # output is (spike, v_next) or (spike, v_next, a_next) etc.
-            if isinstance(output, tuple) and len(output) >= 1:
-                self._records[name].append(output[0].detach())
+        def hook(_module: nn.Module, _inputs: tuple[Any, ...], output: Any) -> None:
+            spikes = output[0] if isinstance(output, tuple) and output else output
+            if isinstance(spikes, torch.Tensor):
+                self._records[name].append(spikes.detach())
 
         return hook
 
     def get(self, name: str) -> torch.Tensor | None:
-        """Get recorded spikes for a named module. Returns (T, *shape) or None."""
+        """Return the recorded spikes of a cell.
+
+        Parameters
+        ----------
+        name : str
+            One of :attr:`layer_names`.
+
+        Returns
+        -------
+        torch.Tensor or None
+            Shape ``(T, *shape)`` over all calls since the last :meth:`reset`, which
+            must have had one batch size. None if nothing is recorded under the name.
+        """
         if name in self._records and self._records[name]:
             return torch.stack(self._records[name])
         return None
@@ -94,7 +120,20 @@ class SpikeMonitor:
 
 
 def model_info(model: nn.Module) -> dict[str, Any]:
-    """Quick architecture summary for SNN models."""
+    """Summarise the parameters and the spiking cells of a model.
+
+    Parameters
+    ----------
+    model : nn.Module
+        Any module; cells are the submodules with a ``surrogate_fn``.
+
+    Returns
+    -------
+    dict
+        ``total_params``, ``trainable_params`` and ``spiking_cells`` as counts,
+        ``cell_types`` as sorted class names and ``learnable_dynamics`` as the names of
+        the trained leak and threshold parameters.
+    """
     n_params = sum(p.numel() for p in model.parameters())
     n_trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
@@ -138,16 +177,32 @@ def population_decode(
     Returns
     -------
     torch.Tensor
-        Decoded values, shape (batch,) or (batch, d).
+        Decoded values, shape (batch,) or (batch, d). A sample without spikes has no
+        decoded value: it is NaN and sends no gradient back.
+
+    Raises
+    ------
+    ValueError
+        If the counts are not two-dimensional or the preferred values do not name one
+        value or vector for each neuron.
     """
+    if spike_counts.dim() != 2:
+        raise ValueError(
+            f"spike_counts must have the shape (batch, n_neurons), got {tuple(spike_counts.shape)}"
+        )
+    n_neurons = spike_counts.shape[1]
     if preferred_values is None:
-        preferred_values = torch.arange(
-            spike_counts.shape[1], dtype=spike_counts.dtype, device=spike_counts.device
+        preferred_values = torch.arange(n_neurons, device=spike_counts.device)
+    if preferred_values.dim() not in (1, 2) or preferred_values.shape[0] != n_neurons:
+        raise ValueError(
+            f"preferred_values must have {n_neurons} rows, one for each neuron, "
+            f"got the shape {tuple(preferred_values.shape)}"
         )
 
-    total = spike_counts.sum(dim=1, keepdim=True).clamp(min=1e-8)
-    weights = spike_counts / total
-
-    if preferred_values.dim() == 1:
-        return (weights * preferred_values.unsqueeze(0)).sum(dim=1)
-    return torch.einsum("bn,nd->bd", weights, preferred_values)
+    counts = spike_counts.to(torch.promote_types(spike_counts.dtype, torch.float32))
+    dtype = torch.promote_types(counts.dtype, preferred_values.dtype)
+    total = counts.sum(dim=1, keepdim=True)
+    silent = total == 0
+    weights = (counts / total.masked_fill(silent, 1.0)).to(dtype)
+    decoded = weights @ preferred_values.to(dtype)
+    return decoded.masked_fill(silent if decoded.dim() == 2 else silent[:, 0], math.nan)

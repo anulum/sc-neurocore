@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5824
+expected_file_count = 5819
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -11679,18 +11679,6 @@ path = "tests/test_meta_plasticity/test_meta_plasticity_synaptic_tagging.py"
 rationale = "Exercise the meta-plasticity engine: synaptic tagging."
 
 [[file]]
-path = "tests/test_training/test_encoding_delta_encode.py"
-rationale = "Exercise the surrogate-gradient training stack: encoding delta encode."
-
-[[file]]
-path = "tests/test_training/test_encoding_latency_encode.py"
-rationale = "Exercise the surrogate-gradient training stack: encoding latency encode."
-
-[[file]]
-path = "tests/test_training/test_encoding_rate_encode.py"
-rationale = "Exercise the surrogate-gradient training stack: encoding rate encode."
-
-[[file]]
 path = "tests/test_training/test_losses_spike_l1_loss.py"
 rationale = "Exercise the surrogate-gradient training stack: losses spike l1 loss."
 
@@ -11733,18 +11721,6 @@ rationale = "Exercise the surrogate-gradient training stack: snn modules recurre
 [[file]]
 path = "tests/test_training/test_snn_modules_synaptic_cell_contracts.py"
 rationale = "Exercise the surrogate-gradient training stack: snn modules synaptic cell contracts."
-
-[[file]]
-path = "tests/test_training/test_utils_population_decode.py"
-rationale = "Exercise the surrogate-gradient training stack: utils population decode."
-
-[[file]]
-path = "tests/test_training/test_utils_reset_states.py"
-rationale = "Exercise the surrogate-gradient training stack: utils reset states."
-
-[[file]]
-path = "tests/test_training/test_utils_spike_monitor.py"
-rationale = "Exercise the surrogate-gradient training stack: utils spike monitor."
 
 [[file]]
 path = "tests/test_spintronic/test_spintronic_mapper_aging_model.py"
@@ -19151,10 +19127,6 @@ path = "tests/test_torch_training_conv_spiking_net.py"
 rationale = "Exercise SC-NeuroCore: torch training conv spiking net."
 
 [[file]]
-path = "tests/test_torch_training_encoding.py"
-rationale = "Exercise SC-NeuroCore: torch training encoding."
-
-[[file]]
 path = "tests/test_torch_training_end_to_end.py"
 rationale = "Exercise SC-NeuroCore: torch training end to end."
 
@@ -19201,10 +19173,6 @@ rationale = "Exercise SC-NeuroCore: torch training synaptic cell."
 [[file]]
 path = "tests/test_torch_training_training_loops.py"
 rationale = "Exercise SC-NeuroCore: torch training training loops."
-
-[[file]]
-path = "tests/test_torch_training_utilities.py"
-rationale = "Exercise SC-NeuroCore: torch training utilities."
 
 [[file]]
 path = "tests/test_variability_edge_cases_allan_factor_edge.py"
@@ -23327,3 +23295,15 @@ rationale = "Delay every synapse of a trained linear layer."
 [[file]]
 path = "tests/test_training/test_delay_linear.py"
 rationale = "Compare the learnable delays with their definition and a projection."
+
+[[file]]
+path = "src/sc_neurocore/training/encoding.py"
+rationale = "Convert values and signals to spike trains for training."
+
+[[file]]
+path = "tests/test_training/test_encoding.py"
+rationale = "Compare the spike encoders with their definitions."
+
+[[file]]
+path = "tests/test_training/test_utils.py"
+rationale = "Monitor, summarise and decode real spiking networks."

@@ -68423,19 +68423,70 @@ ValueError
 ## Module `training.encoding`
 
 ### Function `rate_encode(x, n_timesteps)`
-Poisson rate coding. Higher values spike more often.
+Draw spikes whose probability per step is the input value.
 
-x: values in &#91;0, 1&#93;, shape (*batch). Returns (T, *batch).
+Parameters
+----------
+x : torch.Tensor
+    Finite values of any shape. Values outside ``&#91;0, 1&#93;`` are clamped.
+n_timesteps : int
+    Number of time steps, at least 1.
+
+Returns
+-------
+torch.Tensor
+    Independent spikes, shape ``(n_timesteps, *x.shape)``.
+
+Raises
+------
+ValueError
+    If ``x`` holds a NaN or an infinity or ``n_timesteps`` is below 1.
 
 ### Function `latency_encode(x, n_timesteps, tau)`
-Time-to-first-spike latency coding. Stronger input → earlier spike.
+Give each value one spike, the earlier the larger the value is.
 
-x: values in &#91;0, 1&#93;, shape (*batch). Returns (T, *batch).
+The spike falls into step ``floor(tau * (1 - x))``. Values whose step lies beyond the
+window spike in its last step, so ``n_timesteps >= tau`` keeps all steps apart.
+
+Parameters
+----------
+x : torch.Tensor
+    Finite values of any shape. Values outside ``&#91;1e-6, 1&#93;`` are clamped.
+n_timesteps : int
+    Number of time steps, at least 1.
+tau : float
+    Number of steps over which the values are spread, positive and finite.
+
+Returns
+-------
+torch.Tensor
+    Exactly one spike for each value, shape ``(n_timesteps, *x.shape)``.
+
+Raises
+------
+ValueError
+    If ``x`` holds a NaN or an infinity, ``n_timesteps`` is below 1 or ``tau`` is
+    not positive and finite.
 
 ### Function `delta_encode(x, threshold)`
-Delta coding: spike on temporal change exceeding threshold.
+Spike where a signal changes by more than a threshold from one step to the next.
 
-x: shape (T, *batch). Returns same shape with spikes where |dx| > threshold.
+Parameters
+----------
+x : torch.Tensor
+    Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
+threshold : float
+    Change that must be exceeded, in either direction; finite and not negative.
+
+Returns
+-------
+torch.Tensor
+    Spikes in the shape of ``x``. The first step has no predecessor and never spikes.
+
+Raises
+------
+ValueError
+    If ``x`` holds a NaN or an infinity or ``threshold`` is negative or not finite.
 
 ---
 
@@ -69303,19 +69354,32 @@ Heaviside forward, triangular window backward.
 ## Module `training.utils`
 
 ### Class `SpikeMonitor`
-Record spikes per layer during forward pass.
+Record the spikes of every spiking cell of a model during forward passes.
 
-Attach to a SpikingNet or ConvSpikingNet to capture spike activity
-at each layer per timestep. Useful for raster plots and diagnostics.
+A spiking cell is a module with a ``surrogate_fn``, for example those of
+``SpikingNet`` and ``ConvSpikingNet``. Each of its calls adds one time step: the
+returned tensor, or the first one of a returned tuple.
 
-    monitor = SpikeMonitor(model)
-    spk, mem = model(x)
-    raster = monitor.get("lifs.0")  # (T, batch, n_neurons)
-    monitor.reset()
+Parameters
+----------
+model : nn.Module
+    Model whose cells are observed until :meth:`remove`.
+
+Examples
+--------
+>>> import torch
+>>> from sc_neurocore.training import SpikingNet
+>>> model = SpikingNet(n_input=4, n_hidden=8, n_output=2, n_layers=1)
+>>> monitor = SpikeMonitor(model)
+>>> spike_counts, membrane = model(torch.ones(5, 3, 4))
+>>> monitor.layer_names
+&#91;'lifs.0', 'lifs.1'&#93;
+>>> monitor.get("lifs.0").shape
+torch.Size(&#91;5, 3, 8&#93;)
 
 - **__init__**(model)
 - **get**(name)
-  - Get recorded spikes for a named module. Returns (T, *shape) or None.
+  - Return the recorded spikes of a cell.
 - **layer_names**()
   - Return names of modules that currently have spike hooks attached.
 - **reset**()
@@ -69337,7 +69401,19 @@ with fresh zero-initialized hidden states. To reset a single
 monitor, call ``monitor.reset()`` directly.
 
 ### Function `model_info(model)`
-Quick architecture summary for SNN models.
+Summarise the parameters and the spiking cells of a model.
+
+Parameters
+----------
+model : nn.Module
+    Any module; cells are the submodules with a ``surrogate_fn``.
+
+Returns
+-------
+dict
+    ``total_params``, ``trainable_params`` and ``spiking_cells`` as counts,
+    ``cell_types`` as sorted class names and ``learnable_dynamics`` as the names of
+    the trained leak and threshold parameters.
 
 ### Function `population_decode(spike_counts, preferred_values)`
 Decode spike counts with a population-vector weighted average.
@@ -69355,7 +69431,14 @@ preferred_values : torch.Tensor or None
 Returns
 -------
 torch.Tensor
-    Decoded values, shape (batch,) or (batch, d).
+    Decoded values, shape (batch,) or (batch, d). A sample without spikes has no
+    decoded value: it is NaN and sends no gradient back.
+
+Raises
+------
+ValueError
+    If the counts are not two-dimensional or the preferred values do not name one
+    value or vector for each neuron.
 
 ---
 

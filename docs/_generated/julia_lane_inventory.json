@@ -7885,7 +7885,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/training/encoding.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "11/21",
+      "verbatim_line_share": "0/21",
       "transcription_candidates": []
     },
     {
@@ -7955,7 +7955,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/training/utils.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "27/81",
+      "verbatim_line_share": "22/81",
       "transcription_candidates": []
     },
     {

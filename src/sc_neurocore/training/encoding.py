@@ -8,42 +8,106 @@
 
 """Spike encoding: convert continuous values to spike trains.
 
-All encoders return tensors of shape (T, *input_shape) with values in {0, 1}.
+All encoders return ``float32`` tensors with values in {0, 1} and time as the first axis.
 """
 
 from __future__ import annotations
+
+import math
 
 import torch
 
 
 def rate_encode(x: torch.Tensor, n_timesteps: int) -> torch.Tensor:
-    """Poisson rate coding. Higher values spike more often.
+    """Draw spikes whose probability per step is the input value.
 
-    x: values in [0, 1], shape (*batch). Returns (T, *batch).
+    Parameters
+    ----------
+    x : torch.Tensor
+        Finite values of any shape. Values outside ``[0, 1]`` are clamped.
+    n_timesteps : int
+        Number of time steps, at least 1.
+
+    Returns
+    -------
+    torch.Tensor
+        Independent spikes, shape ``(n_timesteps, *x.shape)``.
+
+    Raises
+    ------
+    ValueError
+        If ``x`` holds a NaN or an infinity or ``n_timesteps`` is below 1.
     """
-    x = x.clamp(0.0, 1.0)
-    return (torch.rand(n_timesteps, *x.shape, device=x.device) < x.unsqueeze(0)).float()
+    probability = _finite_values(x, n_timesteps).clamp(0.0, 1.0)
+    return (torch.rand(n_timesteps, *x.shape, device=x.device) < probability).float()
 
 
 def latency_encode(x: torch.Tensor, n_timesteps: int, tau: float = 5.0) -> torch.Tensor:
-    """Time-to-first-spike latency coding. Stronger input → earlier spike.
+    """Give each value one spike, the earlier the larger the value is.
 
-    x: values in [0, 1], shape (*batch). Returns (T, *batch).
+    The spike falls into step ``floor(tau * (1 - x))``. Values whose step lies beyond the
+    window spike in its last step, so ``n_timesteps >= tau`` keeps all steps apart.
+
+    Parameters
+    ----------
+    x : torch.Tensor
+        Finite values of any shape. Values outside ``[1e-6, 1]`` are clamped.
+    n_timesteps : int
+        Number of time steps, at least 1.
+    tau : float
+        Number of steps over which the values are spread, positive and finite.
+
+    Returns
+    -------
+    torch.Tensor
+        Exactly one spike for each value, shape ``(n_timesteps, *x.shape)``.
+
+    Raises
+    ------
+    ValueError
+        If ``x`` holds a NaN or an infinity, ``n_timesteps`` is below 1 or ``tau`` is
+        not positive and finite.
     """
-    x = x.clamp(1e-6, 1.0)
-    spike_time = (tau * (1.0 - x)).long().clamp(0, n_timesteps - 1)
-    spikes = torch.zeros(n_timesteps, *x.shape, device=x.device)
-    timesteps = torch.arange(n_timesteps, device=x.device)
-    for t in range(n_timesteps):
-        spikes[t] = (spike_time == t).float()
-    return spikes
+    if not 0.0 < tau < math.inf:
+        raise ValueError(f"tau must be positive and finite, got {tau}")
+    values = _finite_values(x, n_timesteps).clamp(1e-6, 1.0)
+    spike_step = (tau * (1.0 - values)).clamp(max=n_timesteps - 1).long()
+    steps = torch.arange(n_timesteps, device=x.device).view(-1, *[1] * x.dim())
+    return (steps == spike_step).float()
+
+
+def _finite_values(x: torch.Tensor, n_timesteps: int) -> torch.Tensor:
+    """Return the values in single precision or better, or refuse them."""
+    if n_timesteps < 1:
+        raise ValueError(f"n_timesteps must be at least 1, got {n_timesteps}")
+    if not torch.isfinite(x).all():
+        raise ValueError("x must hold finite values only")
+    return x.to(torch.promote_types(x.dtype, torch.float32))
 
 
 def delta_encode(x: torch.Tensor, threshold: float = 0.1) -> torch.Tensor:
-    """Delta coding: spike on temporal change exceeding threshold.
+    """Spike where a signal changes by more than a threshold from one step to the next.
 
-    x: shape (T, *batch). Returns same shape with spikes where |dx| > threshold.
+    Parameters
+    ----------
+    x : torch.Tensor
+        Finite signal, shape ``(T, *batch)``. Integers and booleans are compared exactly.
+    threshold : float
+        Change that must be exceeded, in either direction; finite and not negative.
+
+    Returns
+    -------
+    torch.Tensor
+        Spikes in the shape of ``x``. The first step has no predecessor and never spikes.
+
+    Raises
+    ------
+    ValueError
+        If ``x`` holds a NaN or an infinity or ``threshold`` is negative or not finite.
     """
-    dx = torch.zeros_like(x)
-    dx[1:] = x[1:] - x[:-1]
-    return (dx.abs() > threshold).float()
+    if not 0.0 <= threshold < math.inf:
+        raise ValueError(f"threshold must be finite and not negative, got {threshold}")
+    if not torch.isfinite(x).all():
+        raise ValueError("x must hold finite values only")
+    signal = x if x.is_floating_point() else x.long()
+    return (torch.diff(signal, dim=0, prepend=signal[:1]).abs() > threshold).float()

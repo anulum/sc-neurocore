@@ -565,8 +565,9 @@ Convert continuous values to binary spike trains for SNN input.
 
 ### rate_encode
 
-Poisson rate coding. Each timestep, spike with probability proportional
-to input value. Works for any static data.
+Rate coding. In each time step a value spikes with a probability equal to
+the value itself, independently of all others. Values outside `[0, 1]` are
+clamped. Works for any static data.
 
 ```python
 from sc_neurocore.training import rate_encode
@@ -578,7 +579,8 @@ spikes = rate_encode(x, n_timesteps=25)  # (25, 64, 784)
 ### latency_encode
 
 Time-to-first-spike. Stronger inputs spike earlier. Each neuron fires
-exactly once. Information is in spike timing, not rate.
+exactly once, in step `floor(tau * (1 - x))` or in the last step if the
+window is shorter. Information is in spike timing, not rate.
 
 ```python
 from sc_neurocore.training import latency_encode
@@ -591,7 +593,8 @@ spikes = latency_encode(x, n_timesteps=25, tau=5.0)
 ### delta_encode
 
 Spike on temporal change. For event-based or streaming data where
-change matters more than absolute value.
+change matters more than absolute value. Unsigned integer data such as
+camera frames is compared without wrap-around; the first step never spikes.
 
 ```python
 from sc_neurocore.training import delta_encode
@@ -599,6 +602,9 @@ from sc_neurocore.training import delta_encode
 # x: (T, *batch) — temporal sequence
 spikes = delta_encode(x, threshold=0.1)  # spike where |dx| > 0.1
 ```
+
+All three encoders refuse a NaN or an infinity in the input with a
+`ValueError`, and a window, `tau` or `threshold` that no spike time follows from.
 
 ---
 
@@ -711,7 +717,7 @@ for name in monitor.layer_names:
     spikes = monitor.get(name)  # (T, batch, n_neurons) or None
     print(f"{name}: {spikes.shape if spikes is not None else 'no spikes'}")
 
-monitor.reset()   # clear recorded data (keep hooks)
+monitor.reset()   # clear recorded data (keep hooks), also before another batch size
 monitor.remove()  # remove hooks entirely
 ```
 
@@ -735,7 +741,9 @@ info = model_info(model)
 ### population_decode
 
 Weighted average readout instead of argmax. Computes the centroid of
-spike-count distribution over preferred values.
+spike-count distribution over preferred values. A sample without any spike
+has no centroid: its result is NaN and it sends no gradient back. Replace it
+with `torch.nan_to_num` or leave such samples out of the loss.
 
 ```python
 from sc_neurocore.training import population_decode
@@ -765,6 +773,10 @@ passed for Ruff, NumPy docstrings, strict mypy, and
 instrumentation for this Torch utility currently fails during Torch import with
 `RuntimeError: function '_has_torch_function' already has a docstring`; the same
 production-path tests pass without coverage instrumentation.
+
+On 2026-12-22 the import error did not occur with coverage.py 7.18.0 and PyTorch
+2.15.0 on CPython 3.14.11. Under coverage, `tests/test_training/test_utils.py`
+(`39 passed`) reached every statement and branch of the module.
 
 ---
 

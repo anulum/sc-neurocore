@@ -232,6 +232,12 @@ AMBIGUOUS_STUBS: dict[str, Resolution] = {
         "reason": _TWIN,
         "reader": "aadb",
     },
+    "src/sc_neurocore/accel/mojo/kernels/encoding.mojo": {
+        "module": "src/sc_neurocore/training/encoding.py",
+        "reason": "The stub has the functions rate_encode, latency_encode and delta_encode with torch calls, which "
+        "are those of the training copy; the datasets copy has poisson_encode and works on NumPy arrays",
+        "reader": "f5e9",
+    },
     "src/sc_neurocore/accel/mojo/kernels/grn.mojo": {
         "module": "src/sc_neurocore/adapters/holonomic/grn.py",
         "reason": _TWIN,

@@ -12,8 +12,8 @@
     "transcription_rule_header_source_of_truth": 0,
     "transcription_rule_header_stem": 278,
     "transcription_rule_file_stem": 4,
-    "transcription_rule_stem_by_lines": 25,
-    "transcription_rule_ambiguous": 2,
+    "transcription_rule_stem_by_lines": 24,
+    "transcription_rule_ambiguous": 3,
     "transcription_rule_none": 0,
     "library_literals": 111,
     "library_literals_attributed_to_mojo": 51,
@@ -1517,10 +1517,13 @@
       "declared": "mirror",
       "built_by_builder": false,
       "loaders": [],
-      "transcribed_module": "src/sc_neurocore/training/encoding.py",
-      "transcription_rule": "stem_by_lines",
-      "verbatim_line_share": "8/9",
-      "transcription_candidates": []
+      "transcribed_module": null,
+      "transcription_rule": "ambiguous",
+      "verbatim_line_share": null,
+      "transcription_candidates": [
+        "src/sc_neurocore/datasets/encoding.py",
+        "src/sc_neurocore/training/encoding.py"
+      ]
     },
     {
       "path": "src/sc_neurocore/accel/mojo/kernels/energy.mojo",
@@ -4747,7 +4750,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/training/utils.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "33/50",
+      "verbatim_line_share": "26/50",
       "transcription_candidates": []
     },
     {

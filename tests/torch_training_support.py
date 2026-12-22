@@ -39,8 +39,6 @@ from sc_neurocore.training import (
     triangular,
     # Encoding
     rate_encode,
-    latency_encode,
-    delta_encode,
     # Losses
     spike_count_loss,
     membrane_loss,
@@ -52,10 +50,7 @@ from sc_neurocore.training import (
     train_epoch,
     evaluate,
     # Utilities
-    SpikeMonitor,
     model_info,
-    population_decode,
-    reset_states,
 )
 
 __all__ = [
@@ -82,8 +77,6 @@ __all__ = [
     "straight_through",
     "triangular",
     "rate_encode",
-    "latency_encode",
-    "delta_encode",
     "spike_count_loss",
     "membrane_loss",
     "spike_rate_loss",
@@ -92,9 +85,6 @@ __all__ = [
     "auto_device",
     "train_epoch",
     "evaluate",
-    "SpikeMonitor",
     "model_info",
-    "population_decode",
-    "reset_states",
     "__all__",
 ]
