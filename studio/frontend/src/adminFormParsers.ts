@@ -129,20 +129,21 @@ export function jsonObjects(value: FormDataEntryValue | null): Record<string, un
 /**
  * Read the identity form as a patch for the accounts route.
  *
- * `expires_at_utc` is always `null`: this form does not offer an expiry, and
- * sending the field as null is how the route is told not to change it.
+ * This form offers no expiry, but the route replaces it with whatever it is sent, and `null` means that the
+ * account never ends. So the account's own expiry goes back with every change.
  *
  * @param form - The submitted form.
+ * @param expiresAt - When the account ends, or `null` when it never does.
  * @returns The patch body.
  */
-export function identityUpdateFromForm(form: FormData): {
+export function identityUpdateFromForm(form: FormData, expiresAt: string | null): {
   active: boolean;
-  expires_at_utc: null;
+  expires_at_utc: string | null;
   roles: string[];
 } {
   return {
     active: form.get("active") === "on",
-    expires_at_utc: null,
+    expires_at_utc: expiresAt,
     roles: textList(form.get("roles")),
   };
 }

@@ -229,7 +229,7 @@ describe("AdminPanelView", () => {
 
   it("saves a service account's roles and activity", async () => {
     await render({
-      identityAccounts: [{ active: true, activeLabel: "active", expiresAt: "never", principalId: "svc-admin", rolesText: "studio.admin, studio.viewer" }],
+      identityAccounts: [{ active: true, activeLabel: "active", expiresAt: null, principalId: "svc-admin", rolesText: "studio.admin, studio.viewer" }],
     });
     input("svc-admin roles").value = " studio.viewer ,, ";
     input("svc-admin active").click();
@@ -281,7 +281,7 @@ describe("AdminPanelView", () => {
     input("operator browser active").click();
     await press(button("Save operator browser user"));
     expect(actions.onUpdateIdentityBrowserUser).toHaveBeenCalledWith("operator", {
-      active: true, expires_at_utc: null, roles: ["studio.viewer", "studio.admin"],
+      active: true, expires_at_utc: "2030-01-01T00:00:00Z", roles: ["studio.viewer", "studio.admin"],
     });
     expect(actions.onRotateIdentityBrowserUserPassword).not.toHaveBeenCalled();
   });
@@ -301,7 +301,7 @@ describe("AdminPanelView", () => {
   });
 
   it("locks the identity and audit controls while such a request is on its way", async () => {
-    await render({ identityAccounts: [{ active: true, activeLabel: "active", expiresAt: "never", principalId: "svc-admin", rolesText: "" }], identityBrowserUsers: [BROWSER_USER] }, true);
+    await render({ identityAccounts: [{ active: true, activeLabel: "active", expiresAt: null, principalId: "svc-admin", rolesText: "" }], identityBrowserUsers: [BROWSER_USER] }, true);
     for (const name of [
       "Refresh operator status", "Refresh identity accounts", "Refresh audit status", "Export audit events", "Refresh job status",
       "svc-admin roles", "svc-admin active", "Save svc-admin identity",

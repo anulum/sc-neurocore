@@ -574,7 +574,7 @@ describe("admin shell model", () => {
       {
         active: true,
         activeLabel: "active",
-        expiresAt: "never",
+        expiresAt: null,
         principalId: "svc-admin",
         rolesText: "studio.admin, studio.viewer",
       },

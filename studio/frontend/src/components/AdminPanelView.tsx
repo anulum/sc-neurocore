@@ -8,7 +8,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 
-import type { AdminShellModel } from "../adminShell";
+import type { AdminIdentityAccountModel, AdminIdentityBrowserUserModel, AdminShellModel } from "../adminShell";
 import type { StudioEvidenceBundleRequest } from "../api/client";
 import {
   evidenceBundleRequestFromForm,
@@ -94,16 +94,16 @@ export default function AdminPanelView({
   const [evidenceJobIds, setEvidenceJobIds] = useState("");
 
   /**
-   * Change one service account's roles, activity or expiry.
+   * Change one service account's roles or activity.
    *
    * @param event - The submission.
-   * @param principalId - The account being changed.
+   * @param account - The account being changed.
    */
-  function submitIdentityUpdate(event: SyntheticEvent<HTMLFormElement>, principalId: string) {
+  function submitIdentityUpdate(event: SyntheticEvent<HTMLFormElement>, account: AdminIdentityAccountModel) {
     event.preventDefault();
     void onUpdateIdentityServiceAccount(
-      principalId,
-      identityUpdateFromForm(new FormData(event.currentTarget)),
+      account.principalId,
+      identityUpdateFromForm(new FormData(event.currentTarget), account.expiresAt),
     );
   }
 
@@ -140,17 +140,17 @@ export default function AdminPanelView({
    * credential is never changed as a side effect of editing roles.
    *
    * @param event - The submission.
-   * @param username - The user being changed.
+   * @param user - The user being changed.
    */
-  function submitBrowserUserUpdate(event: SyntheticEvent<HTMLFormElement>, username: string) {
+  function submitBrowserUserUpdate(event: SyntheticEvent<HTMLFormElement>, user: AdminIdentityBrowserUserModel) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const nextSecret = formText(form.get("newSecret"));
     void (async () => {
-      await onUpdateIdentityBrowserUser(username, identityUpdateFromForm(form));
+      await onUpdateIdentityBrowserUser(user.username, identityUpdateFromForm(form, user.expiresAt));
       if (nextSecret.length > 0) {
-        await onRotateIdentityBrowserUserPassword(username, nextSecret);
+        await onRotateIdentityBrowserUserPassword(user.username, nextSecret);
         const secretInput = formElement.elements.namedItem("newSecret");
         if (secretInput instanceof HTMLInputElement) {
           secretInput.value = "";
@@ -259,7 +259,7 @@ export default function AdminPanelView({
             <form
               key={account.principalId}
               className="admin-audit-row admin-identity-row"
-              onSubmit={(event) => { submitIdentityUpdate(event, account.principalId); }}
+              onSubmit={(event) => { submitIdentityUpdate(event, account); }}
             >
               <span>{account.activeLabel}</span>
               <strong>{account.principalId}</strong>
@@ -282,7 +282,7 @@ export default function AdminPanelView({
                 />
                 Active
               </label>
-              <small>{account.expiresAt}</small>
+              <small>{account.expiresAt ?? "never"}</small>
               <button
                 aria-label={`Save ${account.principalId} identity`}
                 disabled={auditLoading}
@@ -366,7 +366,7 @@ export default function AdminPanelView({
             <form
               key={user.username}
               className="admin-audit-row admin-identity-row"
-              onSubmit={(event) => { submitBrowserUserUpdate(event, user.username); }}
+              onSubmit={(event) => { submitBrowserUserUpdate(event, user); }}
             >
               <span>{user.activeLabel}</span>
               <strong>{user.username}</strong>
@@ -389,7 +389,7 @@ export default function AdminPanelView({
                 />
                 Active
               </label>
-              <small>{user.principalId} - {user.expiresAt}</small>
+              <small>{user.principalId} - {user.expiresAt ?? "never"}</small>
               <label>
                 New secret
                 <input

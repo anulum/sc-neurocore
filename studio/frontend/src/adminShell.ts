@@ -210,7 +210,8 @@ export interface AdminAuditArchiveEntryModel {
 export interface AdminIdentityAccountModel {
   active: boolean;
   activeLabel: "active" | "disabled";
-  expiresAt: string;
+  /** When the account ends, exactly as the server gave it, or `null` when it never does. */
+  expiresAt: string | null;
   principalId: string;
   rolesText: string;
 }
@@ -219,7 +220,8 @@ export interface AdminIdentityAccountModel {
 export interface AdminIdentityBrowserUserModel {
   active: boolean;
   activeLabel: "active" | "disabled";
-  expiresAt: string;
+  /** When the account ends, exactly as the server gave it, or `null` when it never does. */
+  expiresAt: string | null;
   principalId: string;
   rolesText: string;
   username: string;
@@ -601,7 +603,7 @@ function buildIdentityBrowserUsers(
     .map((user) => ({
       active: user.active,
       activeLabel: user.active ? "active" : "disabled",
-      expiresAt: user.expires_at_utc ?? "never",
+      expiresAt: user.expires_at_utc,
       principalId: user.principal_id,
       rolesText: user.roles.join(", "),
       username: user.username,
@@ -623,7 +625,7 @@ function buildIdentityAccounts(
     .map((account) => ({
       active: account.active,
       activeLabel: account.active ? "active" : "disabled",
-      expiresAt: account.expires_at_utc ?? "never",
+      expiresAt: account.expires_at_utc,
       principalId: account.principal_id,
       rolesText: account.roles.join(", "),
     }));

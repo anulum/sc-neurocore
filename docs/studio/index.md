@@ -542,6 +542,9 @@ runtime features:
   browser-user changes that would remove the final active admin path. The Admin
   panel exposes create, lifecycle, and secret-rotation controls without
   returning password verifier material.
+  `PATCH` replaces the expiry with the value it is sent, and `null` means that
+  the account never ends. The panel offers no expiry of its own: it sends back
+  the one that the account has.
 - Identity mutations retain deliberate validation messages with `422` and
   use `Studio identity request could not be validated.` for unexpected
   validation faults. Unicode usernames and passwords are supported. Expiry

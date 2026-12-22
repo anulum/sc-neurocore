@@ -53,13 +53,14 @@ describe("jsonObjects", () => {
 });
 
 describe("identityUpdateFromForm", () => {
-  it("maps active checkbox and roles list", () => {
+  it("maps active checkbox and roles list, and sends the expiry it was given", () => {
     const form = new FormData();
     form.set("active", "on");
     form.set("roles", "studio.admin, studio.operator");
-    expect(identityUpdateFromForm(form)).toEqual({
+    expect(identityUpdateFromForm(form, null).expires_at_utc).toBeNull();
+    expect(identityUpdateFromForm(form, "2030-01-01T00:00:00Z")).toEqual({
       active: true,
-      expires_at_utc: null,
+      expires_at_utc: "2030-01-01T00:00:00Z",
       roles: ["studio.admin", "studio.operator"],
     });
   });
