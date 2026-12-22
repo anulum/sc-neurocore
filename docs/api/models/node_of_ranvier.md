@@ -85,6 +85,7 @@ components from the same channel protein:
 The persistent component activates ~17 mV more negative than the
 transient, providing a depolarising boost in the subthreshold range
 that:
+
 - Lowers the firing threshold from ~−30 mV to ~−40 mV
 - Enhances signal transmission fidelity at low stimulus amplitudes
 - Increases excitability to extracellular stimulation (clinical relevance)
@@ -160,6 +161,7 @@ At steady state (all gates at x_∞), the total ionic current is:
 $$I_{ion}(V) = g_{NaT} m_\infty^3 h_\infty (V-E_{Na}) + g_{NaP} p_\infty^3 (V-E_{Na}) + g_{Ks} s_\infty (V-E_K) + g_L(V-E_L)$$
 
 **At V = −80 mV (rest):**
+
 - m_∞³ ≈ 10⁻⁶, h_∞ ≈ 1.0 → INaT ≈ 3000·10⁻⁶·(−130) ≈ −0.39 nA/cm²
 - p_∞³ ≈ (7×10⁻⁴)³ ≈ 3.4×10⁻¹⁰ → INaP ≈ 0
 - s_∞ ≈ 0.007 → IKs ≈ 80·0.007·10 = 5.6 nA/cm²
@@ -167,6 +169,7 @@ $$I_{ion}(V) = g_{NaT} m_\infty^3 h_\infty (V-E_{Na}) + g_{NaP} p_\infty^3 (V-E_
 - **Total ≈ 75.2 nA/cm² (outward)** → V is slightly above −80 at true rest
 
 **At V = −40 mV (subthreshold):**
+
 - m_∞³ ≈ 0.030, h_∞ ≈ 0.11 → INaT ≈ 3000·0.0033·(−90) ≈ −891
 - p_∞³ ≈ 0.15 → INaP ≈ 5·0.15·(−90) ≈ −67.5
 - s_∞ ≈ 0.27 → IKs ≈ 80·0.27·50 = 1080
@@ -174,6 +177,7 @@ $$I_{ion}(V) = g_{NaT} m_\infty^3 h_\infty (V-E_{Na}) + g_{NaP} p_\infty^3 (V-E_
 - **Total ≈ 472 nA/cm² (outward)** → below threshold
 
 **At V = −30 mV (threshold region):**
+
 - m_∞³ ≈ 0.17, h_∞ ≈ 0.03 → INaT ≈ 3000·0.0051·(−80) ≈ −1224
 - p_∞³ ≈ 0.56 → INaP ≈ 5·0.56·(−80) ≈ −224
 - IKs + IL ≈ 1520
@@ -247,6 +251,7 @@ on threshold due to its more negative activation range.
 ### Why g_NaT = 3000 mS/cm²?
 
 The extremely high Nav1.6 density at nodes is a consequence of:
+
 1. **Tiny membrane area:** nodes are ~1 µm × 10 µm circumference
    ≈ 30 µm² — all channels are packed into this minuscule patch
 2. **Safety factor requirement:** the current from one node must
@@ -267,7 +272,7 @@ dt_sub = 0.025 ms satisfies this constraint.
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. Nav1.6 transient activation (m):
    m_inf = σ(V; -26.8, 9.2)
    τ_m = 0.025 + 0.14/(1 + ((V+25)/10)²)
@@ -331,6 +336,7 @@ between the passive response and the INaT activation threshold.
 ### Example 3: Effect of Kv7 Block (g_Ks = 0)
 
 Removing Kv7 (simulating linopirdine):
+
 - Resting potential unchanged (IKs minimal at rest)
 - After-hyperpolarisation eliminated → V returns faster to rest
 - Firing threshold slightly lowered (less opposing outward current)
@@ -365,6 +371,7 @@ sustained depolarising effect that accumulates over longer pulses.
 **Relative (h recovering):** ~3–10 ms (stronger stimulus needed)
 
 The relative refractory period is determined by:
+
 - h recovery (τ_h ≈ 3 ms at V = −80 mV)
 - s deactivation (τ_s ≈ 40 ms) — elevated IKs opposes re-excitation
 
@@ -388,6 +395,7 @@ block occurs.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - 4 Boltzmann functions: 4 × ~20 LUT = ~80
 - 4 time constant computations: 4 × ~10 = ~40
 - m³ computation: 2 DSP
@@ -399,6 +407,7 @@ block occurs.
 ### Fixed-Point Precision
 
 **Q16.16 required** due to the extreme dynamic range:
+
 - g_NaT = 3000: needs 12 integer bits
 - g_NaP = 5.0: needs 3 integer bits
 - m³h product at rest ≈ 10⁻⁶: needs many fractional bits
@@ -406,6 +415,7 @@ block occurs.
 ### Timing
 
 At 100 MHz with 20 sub-steps:
+
 - Per sub-step: ~15 cycles
 - Total: 20 × 15 = 300 cycles = 3.0 µs
 - Benchmark: CPU 3.99 µs/step → FPGA comparable per-node,
@@ -501,6 +511,7 @@ NodeOfRanvier model is used when:
 
 DBS electrodes activate axons of passage by depolarising nodes of
 Ranvier.  The MRG model predicts:
+
 - **Activation threshold:** proportional to 1/g_NaT and electrode distance²
 - **Fibre diameter selectivity:** larger fibres (more nodes, larger g_NaT)
   are recruited first
@@ -510,6 +521,7 @@ Ranvier.  The MRG model predicts:
 ### Multiple Sclerosis
 
 Demyelination in MS disrupts the paranodal seal, causing:
+
 - Ion channel redistribution (Nav1.6 spreading along denuded axon)
 - Increased capacitative load (exposed axonal membrane)
 - Conduction block when safety factor drops below 1

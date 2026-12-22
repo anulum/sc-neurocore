@@ -4,6 +4,7 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
+
 # SC-NeuroCore — Stable Engine Bridge Contracts
 
 Stable engine consumers should use explicit wrapper modules under
@@ -839,7 +840,6 @@ system and engine-feature profile used for comparison; inherited Python protocol
 members and optional native exports can vary with that profile. Matching names
 or successful global-reference serialization does not establish matching model
 dynamics or support for serializing a live neuron instance.
-
 
 ## Native graph observation windows
 

@@ -43,6 +43,7 @@ voltage-gated ion channels):
    because the prestin density creates a net shortening
 
 The charge movement follows a two-state Boltzmann distribution characterised by:
+
 - **V_pk** (~-40 mV): voltage at peak nonlinear capacitance (NLC)
 - **z_e** (~0.7): effective charge valence of the conformational change
 - **Q_max** (~0.8 pC): total movable charge
@@ -66,6 +67,7 @@ The complete amplification loop:
 5. **Cycle-by-cycle**: operates at the frequency of the incoming sound
 
 This active feedback provides:
+
 - **40–60 dB gain** for weak sounds (threshold sensitivity)
 - **Frequency selectivity** sharpened by ~10× compared to passive mechanics
 - **Compressive nonlinearity** — gain decreases with increasing sound level
@@ -88,6 +90,7 @@ This active feedback provides:
 ### Overview
 
 The OuterHairCell model implements two coupled processes:
+
 1. **Mechanoelectrical transduction (MET):** Stereocilia displacement → receptor potential
 2. **Prestin electromotility:** Receptor potential → somatic length change (motility)
 
@@ -99,6 +102,7 @@ The motility state variable provides the mechanical output for cochlear feedback
 $$p_{open} = \frac{1}{1 + \exp\!\left(-\frac{x - x_{half}}{s}\right)}$$
 
 where:
+
 - $x$ is the stereocilia displacement (nm)
 - $x_{half} = 20.0$ nm is the half-activation displacement
 - $s = 6.0$ nm is the slope factor
@@ -121,6 +125,7 @@ to weak sounds.
 $$\frac{dV}{dt} = \frac{-(V - V_{rest}) + g_{MET} \cdot p_{open} \cdot (0 - V)}{\tau}$$
 
 where:
+
 - $V_{rest} = -70.0$ mV
 - $g_{MET} = 15.0$ (dimensionless conductance scaling)
 - $\tau = 0.3$ ms (membrane time constant)
@@ -138,6 +143,7 @@ The prestin motor is modelled as a two-state Boltzmann charge transfer:
 $$\text{compact} = \frac{1}{1 + \exp\!\left(\frac{z_e \cdot (V - V_{pk})}{V_t}\right)}$$
 
 where:
+
 - $z_e = 0.7$ is the effective charge valence
 - $V_{pk} = -40.0$ mV is the peak NLC voltage
 - $V_t = 26.0$ mV is the thermal voltage ($kT/e$ at 37°C)
@@ -162,6 +168,7 @@ $$\text{asym} = \begin{cases}
 \end{cases}$$
 
 With $a_{factor} = 0.3$:
+
 - Contraction is scaled by 1.3 (enhanced)
 - Elongation is scaled by 0.7 (reduced)
 
@@ -330,7 +337,7 @@ All defaults from `OuterHairCell::new()` in
 
 ### Code structure (`engine/src/neurons/sensory/outer_hair_cell.rs`)
 
-```
+```text
 step(displacement: f64) → f64:
     // MET transduction
     p_open = σ((displacement - x_half) / s_met)
@@ -395,6 +402,7 @@ is not used in the current `step()` implementation.
 ### Clinical use of NLC
 
 NLC is measured clinically using electrophysiology to assess OHC health:
+
 - **Normal NLC peak at ~-40 mV:** Healthy OHCs
 - **Shifted or absent NLC:** Prestin dysfunction (e.g., salicylate ototoxicity)
 - **Reduced NLC amplitude:** OHC degeneration
@@ -406,11 +414,12 @@ NLC is measured clinically using electrophysiology to assess OHC health:
 In a complete cochlear model, the OHC motility output feeds back to the basilar
 membrane mechanics:
 
-```
+```text
 Sound → BM displacement → OHC MET → V → prestin motility → BM force → (loop)
 ```
 
 The gain and phase of this feedback loop determine:
+
 - **Gain:** Amplification magnitude (40–60 dB for weak sounds)
 - **Bandwidth:** Frequency selectivity (Q factor of ~5–10 in base)
 - **Compression:** Level-dependent gain (30 dB input → 1 dB/dB output growth)

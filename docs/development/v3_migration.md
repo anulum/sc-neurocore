@@ -77,7 +77,6 @@ computing layers via surrogate gradients:
   before zero-step dry-run calls; PyO3 rejects malformed SSGF matrix shapes
   before entering Rust
 
-
 ## SSGF Integration and Property Testing (February 2026)
 
 ### SSGF Integration

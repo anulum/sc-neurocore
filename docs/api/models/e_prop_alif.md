@@ -133,6 +133,7 @@ adaptation.
 
 The pseudo-derivative is a **surrogate gradient** for the non-differentiable
 spike function:
+
 - ψ = 0 when |V − θ| > 1 (far from threshold: no learning signal)
 - ψ = 0.3 when V = θ (at threshold: maximum learning signal)
 - Linear interpolation between
@@ -153,6 +154,7 @@ creates a long temporal window for credit assignment.
 ### Connection to BPTT
 
 E-prop is an online approximation to truncated BPTT:
+
 - BPTT: exact gradients, O(T) memory, biologically implausible
 - E-prop: approximate gradients via eligibility traces, O(1) memory,
   biologically plausible (only local information + global error)
@@ -168,6 +170,7 @@ converges to near-BPTT performance.
 ### Spike-frequency adaptation
 
 With constant input, the firing rate decreases over time:
+
 - Early: θ ≈ θ_base = 1.0 → easy to spike
 - Later: a accumulates → θ increases → harder to spike
 - Steady state: a converges where decay (α_a) balances spike increments
@@ -175,6 +178,7 @@ With constant input, the firing rate decreases over time:
 ### Eligibility trace dynamics
 
 The eligibility trace tracks near-threshold voltage excursions:
+
 - When V is far from θ: e_trace decays (ψ = 0)
 - When V approaches θ: e_trace accumulates (ψ > 0)
 - After spike: e_trace continues to decay slowly (τ_a = 200 ms)
@@ -186,6 +190,7 @@ which synapses recently contributed to near-threshold activity.
 
 The step() function computes e_trace but does not apply weight updates.
 Learning requires a separate outer loop:
+
 1. Call step() to get spike and update e_trace
 2. Compute learning signal L_t (from error/reward)
 3. Update weights: Δw = η × L_t × e_trace
@@ -200,6 +205,7 @@ This separation allows flexible learning rule implementations.
 
 The e-prop paper demonstrated that ALIF neurons with eligibility traces
 can learn:
+
 - TIMIT speech recognition (word error rate competitive with LSTM)
 - Delayed match-to-sample tasks
 - Evidence accumulation (similar to Wong-Wang decision tasks)
@@ -221,6 +227,7 @@ is the same; only the external learning signal differs.
 ### Why ALIF (not plain LIF)?
 
 Adaptation (via the dynamic threshold) is critical for e-prop performance:
+
 - Creates slow dynamics that encode temporal context
 - The slow τ_a provides a long credit assignment window
 - Matches the slow timescales of many cognitive tasks (~100 ms)
@@ -257,7 +264,7 @@ trace support for biologically plausible learning.
 
 ## Numerical Considerations
 
-- **No exp() per step:** α_m and α_a precomputed in __post_init__.
+- **No exp() per step:** α_m and α_a precomputed in `__post_init__`.
   step() uses only multiply and compare — no transcendental functions.
 - **Stable decay:** α_m, α_a ∈ (0, 1) → V and a always decay. No
   numerical instability possible.
@@ -353,7 +360,7 @@ See `tests/test_model_e_prop_alif.py`.
 
 ### Test execution
 
-```
+```text
 26/26 PASSED in 2.27s
 ├── TestEPropALIFIsolation: 5 tests
 │   ├── defaults (v=0, a=0, e=0, tau_m=20, tau_a=200)
@@ -394,7 +401,7 @@ See `tests/test_model_e_prop_alif.py`.
 |-------|--------|-------|
 | Import + construction | ✓ PASS | v=0, a=0, e_trace=0 |
 | step() → int {0,1} | ✓ PASS | Standard binary output |
-| Alpha precomputed | ✓ PASS | α_m, α_a in __post_init__ |
+| Alpha precomputed | ✓ PASS | α_m, α_a in `__post_init__` |
 | Adaptive threshold | ✓ PASS | a increments, θ rises |
 | a decays | ✓ PASS | Between spikes |
 | ISI lengthens | ✓ PASS | Adaptation effect |
@@ -413,9 +420,9 @@ See `tests/test_model_e_prop_alif.py`.
 
 **ALL 26 PIPELINE TESTS PASSED. MODEL IS END-TO-END FUNCTIONAL.**
 
-10. **E-prop approximates BPTT:** The eligibility trace mechanism
-    provides an online, biologically plausible alternative to
-    backpropagation through time for recurrent SNN training.
+**E-prop approximates BPTT:** The eligibility trace mechanism
+provides an online, biologically plausible alternative to
+backpropagation through time for recurrent SNN training.
 
 ---
 

@@ -224,7 +224,6 @@ Python and Julia garbage collection, 16 worker calls and process exit refusal.
 The direct callback corpus independently exercises native layouts and refusal
 slot custody. These checks do not establish support for every host platform.
 
-
 ## Verification
 
 The public conversion files are covered by the scoped NumPy-docstring policy:

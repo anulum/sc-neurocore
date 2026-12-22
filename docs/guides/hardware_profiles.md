@@ -226,6 +226,7 @@ for neuron dynamics.
 ### Trap
 
 Emits a `$fatal` assertion guarded by `synthesis translate_off`, meaning:
+
 - **Simulation**: halts immediately on overflow with a diagnostic message
 - **Synthesis**: zero hardware cost (assertion is stripped)
 

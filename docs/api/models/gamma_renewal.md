@@ -36,7 +36,7 @@ For small timesteps this reduces to $h(t)dt$, but the bounded interval transform
 
 ## Infrastructure Pipeline
 
-```
+```text
 GammaRenewalNeuron
 ├── step(rate_override) → int {0,1} (stochastic)
 ├── Population: works (no current input needed)
@@ -56,7 +56,6 @@ Polyglot mirrors enforce the same renewal-boundary contract. Rust, Go, and Julia
 | Analysis | 1 | spike_count |
 | **Total** | **15** | |
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -73,30 +72,37 @@ Polyglot mirrors enforce the same renewal-boundary contract. Rust, Go, and Julia
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `GammaRenewalNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 53 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(GammaRenewalNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **N/A** — stochastic model, exact parity not applicable.
 
 ---

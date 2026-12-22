@@ -15,12 +15,14 @@ accepted and the feedstock publishes packages.
    version the recipe sets. The digest can exist only after that sdist is on
    PyPI, so the tagged tree keeps the placeholder and the filled recipe lives
    in the staged-recipes pull request or the feedstock:
+
    ```bash
    VERSION=$(sed -n 's/^{% set version = "\(.*\)" %}$/\1/p' conda/meta.yaml)
    DEST=$(mktemp -d)
    pip download "sc-neurocore==${VERSION}" --no-binary :all: --no-deps -d "$DEST"
    sha256sum "$DEST/sc_neurocore-${VERSION}.tar.gz"
    ```
+
    Compare the result with the `sha256` digest PyPI lists for that file
    before using it.
 4. Open a PR against `conda-forge/staged-recipes`

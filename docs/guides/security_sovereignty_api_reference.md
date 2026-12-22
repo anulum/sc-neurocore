@@ -24,6 +24,7 @@ def from_constraints(
 ```
 
 **Auto-selection logic**: `data_width` auto-derived from `max_power_budget_mw`:
+
 - <10 mW → 8-bit | 10–100 mW → 16-bit | >100 mW / None → 16-bit
 
 `fraction` auto-derived: `max(min_precision_bits, data_width // 2)`, clamped to `data_width - 1`.

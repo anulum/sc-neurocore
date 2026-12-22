@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # FitzHugh-Nagumo source and implementation fidelity
 
 `FitzHughNagumoNeuron` implements a transformed form of FitzHugh's (1961)

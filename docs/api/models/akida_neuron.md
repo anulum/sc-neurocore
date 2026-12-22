@@ -77,6 +77,7 @@ Between events, the state is frozen.
 ### Modulation factor μ
 
 Controls how quickly later events are attenuated:
+
 - μ = 1.0: no decay, all events contribute equally (pure integrator)
 - μ = 0.75: moderate decay (default) — 7th event contributes 18% of first
 - μ = 0.5: strong decay — 7th event contributes 0.8% of first
@@ -85,6 +86,7 @@ Controls how quickly later events are attenuated:
 ### Integer truncation
 
 `int(weight * modulation^rank)` truncates toward zero. This means:
+
 - Small weights with high rank may contribute 0 (truncated to zero)
 - The neuron has a natural "forgetting" of late events via truncation
 - This matches the Akida hardware where accumulation uses fixed-point
@@ -98,6 +100,7 @@ Controls how quickly later events are attenuated:
 The core idea: **the order of arriving spikes encodes information.**
 
 In biological vision:
+
 - A natural image is presented to the retina
 - Different neurons respond at different latencies
 - The neurons with the highest contrast respond first (rank 0)
@@ -110,6 +113,7 @@ reach threshold fastest when the pattern is present — first-to-spike wins.
 ### First-to-spike classification
 
 In an Akida network:
+
 - Input layer: encodes stimulus as ranked spike sequence
 - Hidden layer: Akida neurons accumulate ranked spikes
 - Output layer: first neuron to spike = predicted class
@@ -122,6 +126,7 @@ requires counting spikes over a time window.
 
 Each Akida neuron fires **at most once** per presentation. This extreme
 sparsity means:
+
 - Energy per classification ∝ number of spikes (not number of neurons)
 - BrainChip claims 10–100× energy efficiency over GPU inference
 - The single-spike constraint is enforced by the `_spiked` flag
@@ -164,13 +169,14 @@ parameter is the integer synaptic weight of the incoming spike.
 The standard SC-NeuroCore pipeline calls `step(current)` where `current`
 is a float from PoissonInput. The Akida neuron casts this to `int()` via
 `int(weight * modulation^rank)`. This means:
+
 - PoissonInput(weight=30.0) → step(30.0) → int(30.0 × 1.0) = 30 ✓
 - The float current is effectively treated as an integer weight
 - Works correctly but the semantics differ from other models
 
 ### Presentation cycle
 
-```
+```text
 1. reset()                    # Clear state for new stimulus
 2. for event in stimulus:
 3.     spike = neuron.step(weight)  # Accumulate ranked event
@@ -191,6 +197,7 @@ number of events. This is because less decay → more cumulative charge.
 ### Architecture
 
 BrainChip Akida is a commercial neuromorphic processor:
+
 - **Akida 1000 (AKD1000):** 1.2M neurons, 10B synapses, 28nm TSMC
 - **Akida 2.0:** Vision Transformer support, temporal processing
 - **Power:** 1–30 mW (task-dependent)
@@ -200,6 +207,7 @@ BrainChip Akida is a commercial neuromorphic processor:
 
 The Akida architecture processes events in order of arrival. The rank-order
 decay ensures that:
+
 - The most salient features (first to arrive) dominate the decision
 - The network can classify in 5–10 events (5–10 μs) instead of
   thousands of timesteps
@@ -223,7 +231,7 @@ inference — at the cost of flexibility (no temporal dynamics, no recurrence).
 
 ### Test execution
 
-```
+```text
 33/33 PASSED in 1.29s
 ├── TestAkidaIsolation: 7 tests
 │   ├── defaults, binary return, integer state
@@ -313,7 +321,7 @@ inference — at the cost of flexibility (no temporal dynamics, no recurrence).
 
 ## Infrastructure Pipeline Diagram
 
-```
+```text
 AkidaNeuron
 ├── step(weight) → int {0, 1}
 │   ├── Event-driven: V += int(w × μ^rank) on non-zero input

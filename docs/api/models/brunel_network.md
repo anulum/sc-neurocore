@@ -34,6 +34,7 @@ Brunel (2000) identified four distinct regimes by varying the ratio of external 
 ### Why this model
 
 The Brunel model is a fundamental tool in computational neuroscience for understanding:
+
 - How cortical circuits maintain stability despite strong recurrent excitation
 - Why cortical firing is irregular (the "balanced state" explanation)
 - How gamma oscillations emerge from E-I interactions
@@ -262,6 +263,7 @@ This is one of the cheapest models in the library — suitable for building larg
 ### Example 1: Steady-state response
 
 With $I_{ext} = 1.0$, defaults:
+
 - $r_e^* = 1.0 / 1.133 = 0.883$ Hz
 - $r_i^* = 0.5 \times 0.883 / 1.2 = 0.368$ Hz
 - Drive to E: $0.2 \times 0.883 - 0.8 \times 0.368 + 1.0 = 0.177 - 0.294 + 1.0 = 0.883$ (self-consistent)
@@ -269,6 +271,7 @@ With $I_{ext} = 1.0$, defaults:
 ### Example 2: Oscillation period
 
 At the SI-fast boundary ($J_{ei} = 1.6$, $g = 8$):
+
 - Eigenvalues become complex with larger imaginary part
 - Expected oscillation: $f \approx 15-25$ Hz (beta/low-gamma)
 - Period: ~40-65 ms
@@ -276,6 +279,7 @@ At the SI-fast boundary ($J_{ei} = 1.6$, $g = 8$):
 ### Example 3: Benchmark
 
 From pipeline benchmarks (i5-11600K, Rust):
+
 - `brunel_100k_steps`: **3.48 ms** (34.8 ns/step)
 - This is 2 coupled ODEs × 100,000 iterations
 - Equivalent to 10 seconds of simulated time at dt=0.1 ms
@@ -315,6 +319,7 @@ The key simplification is the transfer function: Brunel's original paper derives
 ### Rust unit tests
 
 Tests in `engine/src/neurons/population/brunel_network.rs` and `engine/src/brunel.rs`:
+
 - Resting state stability (zero input → rates stay at initial)
 - Step response (positive input → r_e rises)
 - E/I balance (r_i tracks r_e with delay)
@@ -367,6 +372,7 @@ This was a paradigm shift: irregularity is not a bug, it is a feature of balance
 ### Multi-area extensions
 
 For multi-region brain models, Brunel units represent cortical columns or areas:
+
 - Long-range E→E connections between areas (no long-range I→I)
 - Hierarchical coupling (sensory → association → frontal)
 - Conduction delays between areas (10-30 ms)
@@ -454,6 +460,7 @@ For BCI applications, a Brunel-type model can serve as a cortical decoder stage:
 Starting from rest ($r_e = 0.1$, $r_i = 0.1$), apply $I_{ext} = 1.0$:
 
 **Step 0 (t=0):**
+
 - drive_e = $0.2 \times 0.1 - 0.8 \times 0.1 + 1.0 = 0.02 - 0.08 + 1.0 = 0.94$
 - drive_i = $0.5 \times 0.1 - 0.2 \times 0.1 = 0.05 - 0.02 = 0.03$
 - $\phi$(drive_e) = $1.0 \times (0.94 - 0) = 0.94$ (above threshold)
@@ -464,18 +471,22 @@ Starting from rest ($r_e = 0.1$, $r_i = 0.1$), apply $I_{ext} = 1.0$:
 - $r_i(0.1) = 0.1 + 0.1 \times (-0.007) = 0.0993$
 
 **Step 10 (t=1 ms):**
+
 - $r_e \approx 0.15$, $r_i \approx 0.095$
 - Excitation rising, inhibition declining slightly (I sees reduced E-I drive)
 
 **Step 100 (t=10 ms):**
+
 - $r_e \approx 0.55$, $r_i \approx 0.20$
 - Both rising, inhibition catching up
 
 **Step 500 (t=50 ms):**
+
 - $r_e \approx 0.85$, $r_i \approx 0.35$
 - Near steady state ($r_e^* = 0.883$, $r_i^* = 0.368$)
 
 **Step 1000 (t=100 ms):**
+
 - $r_e \approx 0.882$, $r_i \approx 0.367$
 - Converged within 1% of analytical fixed point
 
@@ -484,6 +495,7 @@ Starting from rest ($r_e = 0.1$, $r_i = 0.1$), apply $I_{ext} = 1.0$:
 With $J_{ei} = 1.6$ (double default), $g = 8$:
 
 **Step 0:** Same initial conditions, $I_{ext} = 1.0$
+
 - drive_e = $0.2 \times 0.1 - 1.6 \times 0.1 + 1.0 = 0.86$
 - $r_e$ starts rising
 
@@ -498,6 +510,7 @@ The oscillation period is ~35 ms (28 Hz, low gamma) — consistent with the eige
 ### Walkthrough 3: Network silencing
 
 With $J_{ei} = 2.4$ ($g = 12$, extreme inhibition):
+
 - Inhibition overwhelms excitation for any reasonable input
 - $\phi$(drive_e) = 0 because $J_{ei} r_i > J_{ee} r_e + I_{ext}$
 - Network settles to $r_e = 0$, $r_i = 0$
@@ -512,17 +525,20 @@ The system has a 2D phase space $(r_e, r_i)$. Key features:
 ### Nullclines
 
 **E-nullcline** ($dr_e/dt = 0$): $r_e = \phi(J_{ee} r_e - J_{ei} r_i + I)$
+
 - This is a curve in $(r_e, r_i)$ space
 - For threshold-linear $\phi$: a straight line when $r_e > 0$
 - Slope: $dr_i/dr_e|_{E-null} = (J_{ee} - 1) / J_{ei}$
 
 **I-nullcline** ($dr_i/dt = 0$): $r_i = \phi(J_{ie} r_e - J_{ii} r_i)$
+
 - Another straight line when $r_i > 0$
 - Slope: $dr_i/dr_e|_{I-null} = J_{ie} / (1 + J_{ii})$
 
 ### Fixed point
 
 The intersection of the two nullclines gives the steady state. With defaults:
+
 - E-nullcline slope: $(0.2 - 1) / 0.8 = -1.0$
 - I-nullcline slope: $0.5 / 1.2 = 0.417$
 

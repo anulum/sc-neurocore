@@ -12,7 +12,7 @@ evaluation uses numerically stable analytic removable-singularity
 limits (`expm1` linoid form) so every rate is exact and continuous at
 its singular voltage.
 
-### Atomicity, Parity, and Legacy Configurations
+## Atomicity, Parity, and Legacy Configurations
 
 - `step(current)` validates before touching state and computes the
   whole 20-sub-step update on candidate values: a non-finite `current`
@@ -46,6 +46,7 @@ its singular voltage.
 ### Two-compartment structure
 
 The neuron has two electrically coupled compartments:
+
 - **Soma:** Passive (leak + coupling). Receives external input.
 - **Axon:** Active (Na⁺ + K⁺ channels). Generates action potentials.
 
@@ -58,6 +59,7 @@ initiate at the axon initial segment (AIS) and backpropagate to the soma
 $$C_s \frac{dV_s}{dt} = -g_L(V_s - E_L) + \kappa(V_a - V_s) + I_{ext}$$
 
 The soma has:
+
 - Leak current $g_L(V_s - E_L)$
 - Coupling current $\kappa(V_a - V_s)$ — bidirectional electrical coupling
 - External input $I_{ext}$
@@ -120,6 +122,7 @@ area, not by channel properties.**
 
 This contradicts the classical HH view where different channels produce
 different patterns. Mainen & Sejnowski demonstrated that:
+
 - A neuron with large soma → RS (current spreads, slow depolarisation)
 - A neuron with small soma → Chattering (fast local depolarisation)
 - Same channels in both cases
@@ -152,7 +155,7 @@ at the axon initial segment, where Nav1.6 channels cluster at ~1000/µm²
 
 ## Pipeline Position
 
-```
+```text
 External input (current injection, synaptic)
         │
         ▼
@@ -177,10 +180,12 @@ External input (current injection, synaptic)
 ```
 
 ### Inputs
+
 - `current: f64` — external current to **soma** in µA/cm²
 - Typical range: 100–1000 µA/cm² (high values needed due to current spreading)
 
 ### Outputs
+
 - `i32` — spike indicator (0 or 1), detected at soma
 - Internal state: vs, va, m, h, n accessible for recording
 
@@ -283,6 +288,7 @@ The axonal conductances are 300× the soma leak. This creates a fast
 ### Cost breakdown
 
 20 sub-steps per call. Each sub-step requires:
+
 - 3 safe_rate evaluations (alpha_m, beta_m proxy, alpha_n) — 3× branch + exp
 - 3 direct exp evaluations (beta_m, alpha_h, beta_n) — 3× exp
 - 2 current calculations (I_Na, I_K) — 2× multiply chain
@@ -303,6 +309,7 @@ Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 ### Stiffness
 
 The model is stiff due to:
+
 - **Fast axonal dynamics:** $g_{Na}/C_a = 30000$ gives a characteristic
   time ~0.03 ms. dt = 0.005 ms provides ~6 sub-steps per fast timescale.
 - **Slow soma dynamics:** $g_L/C_s = 1.0$ gives ~1 ms timescale.
@@ -323,6 +330,7 @@ test `mainen_weak_negative_no_crash` exercises moderate negative input
 
 The coupling current $\kappa(V_a - V_s)$ enters with opposite sign in
 each compartment, ensuring current conservation:
+
 - Soma sees: $+\kappa(V_a - V_s)$ (positive when axon more depolarised)
 - Axon sees: $-\kappa(V_a - V_s)$ (negative when axon more depolarised)
 
@@ -348,6 +356,7 @@ in a separate (axon) compartment and backpropagate to the soma.
 ## Python/Rust Parity
 
 The Python and Rust implementations are algorithmically identical:
+
 - Same alpha/beta rate functions with same coefficients
 - Same safe_rate singularity protection
 - Same 20 sub-steps per call
@@ -487,6 +496,7 @@ reduce area at the cost of latency.
 ### Mainen & Sejnowski (1996) key results
 
 The original paper demonstrated:
+
 1. A single set of channel properties can produce all cortical firing
    patterns (RS, IB, chattering) by varying morphology alone
 2. Dendritic area determines whether the neuron integrates (large soma →
@@ -557,6 +567,7 @@ current is artificially high at initialisation. After equilibration
 ### AP propagation fidelity
 
 The 2-compartment structure naturally models:
+
 - **AP initiation delay:** Current must flow from soma to axon, then
   threshold must be reached at the axon. This adds ~0.1 ms latency.
 - **Backpropagation filtering:** The soma receives a low-pass filtered
@@ -565,6 +576,7 @@ The 2-compartment structure naturally models:
 ### Population synchronisation
 
 In a network of MainenSejnowski neurons with synaptic input to soma:
+
 - All neurons have the same soma→axon delay
 - This introduces a consistent latency that affects network synchrony
 - Gap junctions (not modelled) between axons would enhance synchrony

@@ -138,7 +138,7 @@ for L in [64, 256, 1024, 4096]:
 
 Expected output confirms 1/L scaling:
 
-```
+```text
 L=   64  σ²_theory=0.003906  σ²_empirical=0.003900
 L=  256  σ²_theory=0.000977  σ²_empirical=0.000980
 L= 1024  σ²_theory=0.000244  σ²_empirical=0.000242

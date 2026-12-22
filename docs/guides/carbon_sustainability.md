@@ -38,7 +38,7 @@ The estimator calculates two components:
 2. **Operational CO₂** — Energy consumption over a 5-year lifetime using
    grid-average carbon intensity (0.4 kg CO₂/kWh global average, adjustable).
 
-```
+```text
 Total CO₂ = Manufacturing + (Power × Hours × Grid_Intensity)
 ```
 

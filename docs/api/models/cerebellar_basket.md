@@ -12,6 +12,7 @@
 Cerebellar basket cells are GABAergic interneurons of the molecular layer that provide perisomatic inhibition onto Purkinje cell somata and proximal dendrites. They form the characteristic basket-like plexus (pinceau) around Purkinje cell bodies and AIS, exerting powerful feed-forward inhibition in the cerebellar cortex.
 
 Key electrophysiological features:
+
 - Fast spiking with pronounced afterhyperpolarisation (AHP)
 - A-type K+ current (transient outward, Kv4-family)
 - Ca2+-activated K+ current driving medium AHP

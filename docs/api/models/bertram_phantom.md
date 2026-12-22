@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # BertramPhantomBurster
 
 `BertramPhantomBurster` implements the four-state pancreatic beta-cell phantom

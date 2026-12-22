@@ -2,6 +2,7 @@
 
 **Module:** `engine/src/neurons/sensory/inner_hair_cell.rs` (Rust) / `sc_neurocore_engine.InnerHairCell` (PyO3)
 **References:**
+
 - Meddis, R. (2006). Auditory-nerve first-spike latency and auditory absolute threshold: A computer model. *JASA* 119(1), 406–417.
 - Lopez-Poveda, E. A. & Eustaquio-Martín, A. (2006). A biophysical model of the inner hair cell. *J Assoc Res Otolaryngol* 7(3), 218–235.
 - Hudspeth, A. J. (2014). Integrating the active process of hair cells with cochlear function. *Nat Rev Neurosci* 15, 600–614.
@@ -200,6 +201,7 @@ The Hill coefficient n=2 provides cooperativity: release is negligible below ~0.
 When a sustained stimulus is applied, the vesicle pool $q$ depletes because release ($f_{Ca} \cdot q$) exceeds replenishment ($y(M-q) + x_r \cdot w$). The cleft concentration $c$ rises transiently then falls as $q$ empties — this is the neural correlate of auditory adaptation. Recovery occurs when the stimulus ends: $q$ refills via the $y(M-q)$ term, and the reprocessing store $w$ returns vesicles via $x_r \cdot w$.
 
 Time constants of adaptation:
+
 - **Rapid** (~1 ms): governed by $k_{rel}$ (release rate) — pool depletion onset
 - **Short-term** (~10-50 ms): governed by $y$ and $x_r$ — pool refilling vs continued release
 - **Long-term** (~100+ ms): governed by the $w \to q$ pathway ($x_r = 0.005$ ms⁻¹ → $\tau \approx 200$ ms)
@@ -303,6 +305,7 @@ For electroacoustic stimulation (EAS) devices, the IHC model can run in parallel
 ### Real-time audio processing
 
 At 44.1 kHz audio sample rate (dt ≈ 0.023 ms), a 100-IHC cochlear model requires:
+
 - 100 × 2,500 cycles = 250,000 cycles per audio sample
 - At 100 MHz: 250,000 / 100M = 2.5 ms per sample
 - Audio sample period: 22.7 us
@@ -329,18 +332,21 @@ At 44.1 kHz audio sample rate (dt ≈ 0.023 ms), a 100-IHC cochlear model requir
 Starting from rest ($V = -60$ mV, $[Ca] = 0.05$ uM, $q = 8$, $c = 0$, $w = 0$):
 
 **t = 0 ms:** Displacement jumps from 0 to 50 nm.
+
 - $p_{open} = 1/(1+\exp(-(50-50)/10)) = 0.5$
 - $I_{MET} = 10 \times 0.5 \times (0 - (-60)) = 300$ (normalised units)
 - $dV/dt = (-(-60-(-60)) + 300) / 0.5 = 600$ mV/ms
 - V at t=0.025 ms: $-60 + 600 \times 0.025 = -45$ mV
 
 **t = 0.025 ms:** First sub-step complete.
+
 - $m_{Ca}(-45) = 1/(1+\exp(-(-45-(-35))/8)) = 1/(1+\exp(10/8)) = 0.222$
 - $ca_{entry} = 0.5 \times 0.222^2 = 0.0247$
 - $d[Ca]/dt = -0.05/1.0 + 0.0247 = -0.0253$
 - Ca at t=0.025 ms: $0.05 + (-0.0253) \times 0.025 = 0.0494$ uM
 
 **t = 0.5 ms (20 steps):** Near steady-state for V.
+
 - $V \approx -20$ mV (depolarised plateau)
 - $m_{Ca}(-20) = 1/(1+\exp(-15/8)) = 0.867$
 - $[Ca]_{ss} \approx 0.5 \times 0.752 = 0.376$ uM
@@ -348,16 +354,19 @@ Starting from rest ($V = -60$ mV, $[Ca] = 0.05$ uM, $q = 8$, $c = 0$, $w = 0$):
 - Vigorous vesicle release begins
 
 **t = 5 ms (200 steps):** Adaptation onset.
+
 - $q$ has dropped from 8 to ~5 (partial depletion)
 - $c$ has risen from 0 to ~0.8 (peak cleft concentration)
 - $w$ has risen from 0 to ~0.15 (reprocessing begins)
 
 **t = 50 ms (2000 steps):** Adapted state.
+
 - $q \approx 2.5$ (severely depleted)
 - $c \approx 0.35$ (adapted level — 44% of peak)
 - $w \approx 0.6$ (reprocessing store filling)
 
 **t = 100 ms (stimulus off):** Recovery phase.
+
 - $V$ returns to −60 mV within ~2 ms ($\tau = 0.5$ ms)
 - $[Ca]$ returns to 0.05 uM within ~5 ms ($\tau_{Ca} = 1$ ms)
 - $q$ recovers to ~8 over ~200 ms ($1/y + 1/x_r \approx 300$ ms effective)
@@ -369,6 +378,7 @@ For sinusoidal stereocilia displacement at frequency $f$:
 $$x(t) = A \sin(2\pi f t)$$
 
 The MET Boltzmann acts as a half-wave rectifier with low-pass characteristics:
+
 - **Below 1 kHz:** $V$ follows the stimulus cycle (AC component dominant). The DC shift grows with amplitude because the Boltzmann saturates asymmetrically.
 - **1–5 kHz:** AC component rolls off due to membrane $\tau = 0.5$ ms ($f_{3dB} = 1/(2\pi\tau) \approx 318$ Hz). DC component persists.
 - **Above 5 kHz:** Only DC receptor potential remains. Ca²⁺ and vesicle release respond to the sustained DC level, not the individual cycles. This is why auditory nerve fibres cannot phase-lock above ~5 kHz.
@@ -378,6 +388,7 @@ The membrane time constant is thus the key parameter for the transition from tem
 ### Example 3: Forward masking
 
 Two tone bursts separated by a gap:
+
 1. **Masker** (0-50 ms, 80 nm): Strong response, $q$ depletes to ~2.
 2. **Gap** (50-60 ms, 0 nm): $V$ recovers but $q$ barely recovers in 10 ms.
 3. **Probe** (60-70 ms, 80 nm): Weak response because $q$ is still depleted.
@@ -415,7 +426,7 @@ The probe response is ~30% of the masker response at 10 ms gap. At 100 ms gap, p
 
 ### Position in the auditory pathway
 
-```
+```text
 Sound → Outer ear → Middle ear → Basilar membrane → [IHC] → Auditory nerve
                                        ↑                         ↓
                                   OHC amplifier          Cochlear nucleus
@@ -432,6 +443,7 @@ The IHC sits at the critical junction between mechanical and neural processing. 
 ### Tonotopic organisation
 
 Each IHC responds to a narrow frequency band determined by its position on the basilar membrane:
+
 - **Base** (near oval window): high frequencies (20 kHz in humans)
 - **Apex** (helicotrema): low frequencies (20 Hz)
 - **Logarithmic mapping:** ~3 mm per octave in humans
@@ -441,6 +453,7 @@ A full cochlear model requires ~3,500 IHC instances, each with different frequen
 ### Innervation pattern
 
 Each IHC contacts 10–30 type I auditory nerve fibres (ANFs):
+
 - **High spontaneous rate (SR > 18 sp/s):** Low threshold, wide dynamic range, ~60% of ANFs
 - **Medium SR (0.5–18 sp/s):** Intermediate properties, ~25%
 - **Low SR (< 0.5 sp/s):** High threshold, narrow dynamic range, ~15%
@@ -505,6 +518,7 @@ The model captures the three-stage adaptation observed experimentally. The recov
 ### Rate-level functions
 
 At steady state, the cleft concentration $c_{ss}$ as a function of displacement amplitude $A$ follows a sigmoidal curve:
+
 - **Threshold:** ~10 nm displacement (~20 dB SPL at characteristic frequency)
 - **Saturation:** ~200 nm (~80 dB SPL)
 - **Dynamic range:** ~60 dB

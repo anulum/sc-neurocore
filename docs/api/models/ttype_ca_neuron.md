@@ -21,6 +21,7 @@ channels activate near the resting potential (-65 to -50 mV) and inactivate with
 sustained depolarisation.
 
 Three genes encode T-type channels in mammals:
+
 - **CaV3.1 (α1G):** Fastest kinetics, dominant in thalamic relay neurons
 - **CaV3.2 (α1H):** Intermediate kinetics, hippocampus, sensory neurons
 - **CaV3.3 (α1I):** Slowest kinetics, thalamic reticular nucleus
@@ -33,6 +34,7 @@ spike (LTS)** — a broad, slow calcium depolarisation (duration ~20–50 ms, am
 a **burst of Na⁺ spikes** riding on top of the calcium plateau.
 
 The LTS requires a specific sequence:
+
 1. **Prolonged hyperpolarisation** (below -75 mV for >100 ms): removes inactivation
    (de-inactivation), priming T-type channels for opening
 2. **Release from hyperpolarisation** or mild depolarisation: T-type channels open,
@@ -256,6 +258,7 @@ Step-by-step analysis of the rebound burst:
 ### Window current at rest
 
 At V = -65 mV (resting potential):
+
 - m_T,∞² = 0.005
 - s_∞ = 0.01
 - I_T = 0.1 × 0.005 × 0.01 × (-65 - 120) = -9.25 × 10⁻⁶ µA/cm²
@@ -355,7 +358,7 @@ the first depolarising input. After a few hundred ms at rest, s will decay to ~0
 
 ### Code structure (`channels/t_type_ca.rs:76–134`)
 
-```
+```text
 step(current) → i32:
     input = gain × current
     sub_steps = 50

@@ -87,6 +87,7 @@ attention of standard Transformers with a Gaussian kernel over Euclidean distanc
 $$\alpha_{ij} = \frac{\exp\!\left(-\frac{\|\mathbf{q}_i - \mathbf{k}_j\|^2}{2\sigma^2}\right)}{\sum_{m=1}^{M} \exp\!\left(-\frac{\|\mathbf{q}_i - \mathbf{k}_m\|^2}{2\sigma^2}\right)}$$
 
 where $\sigma$ is the bandwidth parameter controlling attention sharpness:
+
 - Small $\sigma$ concentrates attention on the nearest keys (sharp, selective).
 - Large $\sigma$ distributes attention uniformly (broad, smoothing).
 
@@ -214,6 +215,7 @@ learned representations to downstream tasks. The cell is the "document", genes
 are "words", and expression levels determine the "word order" (rank-value encoding).
 
 Pretraining objectives:
+
 - **Masked gene prediction (Geneformer):** analogous to masked language modelling in BERT.
 - **Contrastive learning (scKGBERT):** learn embeddings where similar cells cluster.
 
@@ -228,6 +230,7 @@ interactions. scKGBERT addresses this by incorporating the STRING protein-protei
 interaction database (Szklarczyk et al. 2023).
 
 STRING aggregates interactions from:
+
 - Experimental data (co-crystallisation, yeast two-hybrid, etc.)
 - Curated pathway databases (KEGG, Reactome)
 - Text mining of biomedical literature
@@ -291,7 +294,7 @@ measured biological data.
 
 ### 3.1 Module location
 
-```
+```text
 sc_neurocore/
   bio/
     __init__.py          # exports rank_value_encode, ScKGBERTInterface, GeneformerInterface
@@ -306,7 +309,7 @@ explicit import. It is not loaded by default when importing `sc_neurocore`.
 
 ### 3.2 Data flow
 
-```
+```text
 Raw scRNA-seq counts (or normalised expression)
     │
     ▼
@@ -330,7 +333,7 @@ rank_value_encode()          ← shared utility
 The `GeneticRegulatoryLayer` in `sc_neurocore.bio.grn` models the pathway from
 neural activity to protein production to parameter modulation:
 
-```
+```text
 dP/dt = alpha * spikes - beta * P
 ```
 
@@ -649,6 +652,7 @@ def rank_value_encode(
 **Raises:** No explicit exceptions. Empty expression vectors return an empty array.
 
 **Algorithmic detail:**
+
 - Weighting: `weighted = expression * (1 / (global_medians + 1e-10))` if medians provided.
 - Filter: indices where `expression > 0`.
 - Sort: `np.argsort(-weighted[nonzero_indices])`.
@@ -913,12 +917,14 @@ Each row sums to 1.0. Returns `[[]]` if fewer than 2 genes are expressed.
 ### 7.1 Measurement methodology
 
 All benchmarks measured on:
+
 - **CPU:** Intel Core i5-11600K (6 cores / 12 threads, 3.9 GHz base, 4.9 GHz boost)
 - **Python:** CPython 3.12
 - **NumPy:** system-installed (no MKL)
 - **Method:** `pytest-benchmark` with automatic round calibration
 
 Default interface parameters unless otherwise noted:
+
 - `ScKGBERTInterface`: d_model=64, n_genes=2000, sigma=1.0
 - `GeneformerInterface`: d_model=256, n_genes=2000, n_heads=4
 
@@ -1049,7 +1055,7 @@ DOI: 10.1038/ncomms14049
 Theodoris CV.
 "Geneformer v2: Foundation model trained on 95 million single-cell transcriptomes."
 Hugging Face model repository (2024).
-https://huggingface.co/ctheodoris/Geneformer
+<https://huggingface.co/ctheodoris/Geneformer>
 
 ---
 
@@ -1081,6 +1087,7 @@ errors when the expression vector is longer than the model's vocabulary.
 ### A.4 Numerical stability
 
 Both attention mechanisms use the log-sum-exp trick:
+
 1. Subtract the maximum log-weight per row before exponentiation.
 2. Add $10^{-30}$ to the denominator to prevent division by zero.
 
@@ -1095,6 +1102,7 @@ The interfaces in this module implement the core algorithmic components of
 scKGBERT and Geneformer, not the complete training pipelines. Specifically:
 
 **What is implemented:**
+
 - Rank-value encoding (tokenisation)
 - Gaussian attention (scKGBERT)
 - Multi-head self-attention (Geneformer)
@@ -1105,6 +1113,7 @@ scKGBERT and Geneformer, not the complete training pipelines. Specifically:
 - Cell type prediction via prototype matching (scKGBERT)
 
 **What is not implemented (out of scope):**
+
 - Pretraining loops (gradient descent, loss computation, backpropagation)
 - Layer normalisation, residual connections, feed-forward sub-layers
 - Positional encoding beyond rank-position weighting

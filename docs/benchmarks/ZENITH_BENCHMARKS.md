@@ -6,12 +6,15 @@ Measurements are recorded precisely matching physical memory limits against CPU 
 ## How to Reproduce on Your Hardware
 
 To execute this benchmark matrix locally and evaluate your own hardware architectures limits:
+
 ```bash
 python benchmarks/bench_zenith_e2e.py --scale 100000 1000000 10000000 --rules all
 ```
+
 *Note: Default scale is `1_000_000` nodes for quick local runs. Use `--scale 10000000` for true exascale previews (requires ≥ 16 GB RAM).*
 
 ## Hardware & Environment Overview
+
 - **System Memory:** 31.1 GB RAM
 - **Logical CPU Cores:** 12
 - **PyTorch Device:** `cpu` (Fallback from unsupported CUDA architecture)
@@ -22,12 +25,16 @@ python benchmarks/bench_zenith_e2e.py --scale 100000 1000000 10000000 --rules al
 > The Rust numbers represent purely CPU-bound Rayon multithreaded bounds tracking exact deterministic physics overheads out of process.
 
 ## Parity Bound Verifications
+
 Physical hardware architectures require symmetric execution constraints across framework FFI boundaries explicitly bypassing floating-point errors.
+
 - **Formal Torch/Rust Step Parity (Deterministic)**: ✓ `PASS` *(Tolerance: 1e-6)*
 - **Rust Exascale `.scal` Load Identity**: ✓ `PASS` *(Tolerance: 1e-6)*
 
 ### 1. PyTorch Surrogate Autograd Throughput
+
 Measuring backpropagation graph traversals mimicking ML scaling frameworks natively out-of-place.
+
 | Rule | Forward Pass | Backward Proxy Map | Total Backprop Loop |
 |------|--------------|--------------------|---------------------|
 | **ELIGENT** | `181.79 ms` | `45.91 ms` | **227.70 ms** |
@@ -38,7 +45,9 @@ Measuring backpropagation graph traversals mimicking ML scaling frameworks nativ
 *Note: The hardware fallbacked to multi-threaded CPU tensors on the test machine.*
 
 ### 2. Rust Native Physics Deterministic Limits
+
 Measures the bare-metal Rayon simulation limit passing strictly boolean physical layouts.
+
 | Rule | Deterministic Parallel `step_analog` | Memory Topology Size |
 |------|--------------------------------------|----------------------|
 | **ELIGENT** | `697.46 ms` | 190.73 MB |
@@ -47,6 +56,7 @@ Measures the bare-metal Rayon simulation limit passing strictly boolean physical
 | **BCM** | `705.27 ms` | 152.58 MB |
 
 ### 3. Exascale Persistence Protocol (`.scal` IO)
+
 Demonstrating direct `mmap`-ready memory write/reads bypassing the Python `pickle` Global Interpreter Lock bounds directly across OS storage arrays.
 
 | Rule | File Size | Disk Write Speed | Dump Latency | Disk Read Speed | Load Latency |
@@ -57,4 +67,5 @@ Demonstrating direct `mmap`-ready memory write/reads bypassing the Python `pickl
 | **BCM** | 152.58 MB | `228.06 MB/s` | `669.04 ms` | `1169.25 MB/s`| **`130.49 ms`** |
 
 ## See Also
+
 For extremely specific and parallel GPU scaling limits bridging `autonomous_learning` across PyTorch and pure-Rust edge deployment bindings natively via WGSL, see the [End-to-End GPU Benchmark Report](ZENITH_BENCHMARKS_GPU.md).

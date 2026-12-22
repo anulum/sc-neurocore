@@ -66,6 +66,7 @@ cells and showed it shapes network oscillation properties.
 ### The SC-NeuroCore Implementation
 
 The GapJunctionNeuron combines:
+
 1. **LIF membrane dynamics** with spike-and-reset
 2. **Gap junction current** with Cx36 voltage-dependent rectification
 3. **Tonic current** for intrinsic excitability
@@ -92,6 +93,7 @@ $$g_{eff}(V_j) = g_{gap} \cdot g_\infty(V_j)$$
 $$g_\infty(V_j) = g_{min} + \frac{1 - g_{min}}{1 + e^{A(|V_j| - V_0)}}$$
 
 with parameters from the Rust code:
+
 - g_min = 0.1 (10% residual conductance)
 - A = 0.1 mV⁻¹ (voltage sensitivity)
 - V_0 = 30 mV (half-inactivation voltage)
@@ -130,6 +132,7 @@ the current would be linear: I = g_gap · V_j, growing without bound.
 ### Spike-and-Reset Dynamics
 
 When V reaches V_threshold (−50 mV):
+
 1. V is reset to V_reset (−65 mV)
 2. Refractory timer is set to 2 ms
 3. During refractory: no voltage update, step returns 0
@@ -248,7 +251,7 @@ firing from small perturbations.
 
 ### Algorithm
 
-```
+```text
 1. If in refractory period:
    refrac_timer -= dt
    Return 0 (no spike)
@@ -424,6 +427,7 @@ different temperatures.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - Rectification sigmoid (exp + division): ~15 LUT (or small LUT table)
 - g_eff · V_j multiply: 1 DSP
 - Leak + I_tonic accumulation: ~5 LUT
@@ -434,6 +438,7 @@ different temperatures.
 ### Fixed-Point Precision
 
 **Q8.8 feasible:**
+
 - V range [−100, 40]: 8 signed integer bits
 - g_gap = 0.15: 8 fractional bits adequate (0.15 × 256 ≈ 38)
 - g_∞ [0.1, 1.0]: 8 fractional bits sufficient
@@ -441,6 +446,7 @@ different temperatures.
 ### Timing
 
 At 100 MHz:
+
 - Rectification LUT + multiply: ~3 cycles
 - Leak + V update: ~2 cycles
 - **Total: ~5 cycles = 50 ns**
@@ -493,6 +499,7 @@ subthreshold oscillations (3–9 Hz) that produce precisely-timed
 climbing fibre signals to the cerebellum.
 
 A minimal IO model uses GapJunctionNeuron instances with:
+
 - g_gap ≈ 0.05–0.2 (variable coupling strength)
 - i_tonic ≈ 0.5–1.0 (near threshold)
 - Network topology: small-world (local clusters + long-range connections)

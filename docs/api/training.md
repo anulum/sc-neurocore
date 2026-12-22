@@ -142,7 +142,7 @@ flowchart LR
 
 **Surrogate gradient shapes** (backward pass — gradient magnitude vs distance from threshold):
 
-```
+```text
     gradient
     ▲
 1.0 │  ╱╲   atan (wide, stable)
@@ -194,7 +194,7 @@ tensors.
 
 Leaky Integrate-and-Fire. The workhorse spiking neuron.
 
-```
+```text
 v[t] = beta * v[t-1] + I[t]
 spike[t] = H(v[t] - threshold)
 v[t] -= spike[t] * threshold
@@ -239,7 +239,7 @@ spike, v_next = cell(current, v)  # v_next = v + current (no decay)
 Dual-exponential synaptic current + membrane. Two state variables provide
 more realistic temporal filtering of synaptic input.
 
-```
+```text
 i_syn[t] = alpha * i_syn[t-1] + I[t]
 v[t] = beta * v[t-1] + i_syn[t]
 ```
@@ -256,7 +256,7 @@ Adaptive LIF (Bellec et al., 2020). Threshold increases after each spike,
 implementing spike-frequency adaptation — the network learns when to
 suppress firing.
 
-```
+```text
 v[t] = beta * v[t-1] + I[t]
 theta[t] = theta_0 + beta_adapt * a[t]
 a[t] = rho * a[t-1] + spike[t-1]
@@ -278,7 +278,7 @@ Exponential IF (Fourcaud-Trocmé et al., 2003). An exponential term creates
 a sharp voltage upstroke near threshold, modelling the sodium channel
 activation in cortical neurons.
 
-```
+```text
 v[t] = beta * v[t-1] + delta_T * exp((v[t-1] - v_rh) / delta_T) + I[t]
 ```
 
@@ -298,7 +298,7 @@ Adaptive Exponential IF (Brette & Gerstner, 2005). Combines the
 exponential upstroke with an adaptation current `w` that modulates firing
 patterns. Can reproduce tonic, adapting, bursting, and irregular spiking.
 
-```
+```text
 v[t] = beta * v[t-1] + delta_T * exp((v - v_rh) / delta_T) - w[t-1] + I[t]
 w[t] = rho * w[t-1] + a * (v[t-1] - v_rest) + b * spike[t]
 ```
@@ -322,7 +322,7 @@ retained, but this recurrence is not presented as the complete Lapicque 1907
 polarization-threshold experiment; see the source/SC split on the
 [Lapicque model page](models/lapicque.md).
 
-```
+```text
 v[t] = (1 - dt/tau) * (v[t-1] - v_rest) + v_rest + (R * dt / tau) * I[t]
 ```
 
@@ -341,7 +341,7 @@ Alpha synapse neuron (Rall, 1967). Separate excitatory and inhibitory
 synaptic currents with independent time constants. Models the biological
 separation of glutamatergic and GABAergic synapses.
 
-```
+```text
 i_exc[t] = alpha_exc * i_exc[t-1] + I_exc[t]
 i_inh[t] = alpha_inh * i_inh[t-1] + I_inh[t]
 v[t] = beta * v[t-1] + i_exc[t] - i_inh[t]
@@ -359,7 +359,7 @@ Second-order LIF with inertial acceleration term (Dayan & Abbott, 2001).
 The acceleration `a` acts as a low-pass filter that smooths input current
 before reaching the membrane, producing smoother voltage trajectories.
 
-```
+```text
 a[t] = alpha * a[t-1] + I[t]
 v[t] = beta * v[t-1] + a[t]
 ```

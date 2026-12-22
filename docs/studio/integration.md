@@ -74,7 +74,7 @@ cancellation and export behavior.
 The pipeline builds hardware for the network drawn on the Canvas, or says
 exactly why it cannot:
 
-```
+```text
 Network Graph → Validate → Simulate → Lower → Co-simulate → Synthesise
 ```
 

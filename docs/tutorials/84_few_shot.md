@@ -56,12 +56,14 @@ weights = learner.export_weights()
 ### How HAAM Works
 
 Storage: Hebbian outer product stores input-output association.
-```
+
+```text
 W += lr * (label_vector ⊗ input_pattern)
 ```
 
 Retrieval: Matrix-vector multiply + winner-take-all.
-```
+
+```text
 scores = cosine(W[class], query_pattern)
 predicted = argmax(scores)
 ```

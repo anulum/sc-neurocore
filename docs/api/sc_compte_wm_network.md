@@ -186,13 +186,13 @@ remains explicitly unclaimed.
 
 Inspect that environment without simulation:
 
-```
+```text
 PYTHONPATH=src python benchmarks/bench_sc_compte_wm_network_all_runtimes.py --show-environment
 ```
 
 Reproduce the complete five-runtime recording:
 
-```
+```text
 PYTHONPATH=src python benchmarks/bench_sc_compte_wm_network_all_runtimes.py --steps 1000 --repeats 3
 ```
 

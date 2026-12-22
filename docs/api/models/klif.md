@@ -39,6 +39,7 @@ This is particularly valuable for:
 ### Relation to biological neurons
 
 The KLIF is an abstraction far removed from biophysical reality:
+
 - No ion channels, no conductances, no reversal potentials
 - No refractory period
 - No adaptation
@@ -57,6 +58,7 @@ synaptic efficacy or input resistance of a biological neuron.
 $$v(t) = \alpha \cdot v(t-1) + k \cdot I(t)$$
 
 where:
+
 - $v$ is the membrane potential
 - $\alpha = \exp(-dt/\tau)$ is the pre-computed leak factor
 - $k$ is the learnable input scaling factor
@@ -221,7 +223,7 @@ The constructor `new(tau, k, dt)` computes α at creation time.
 
 ### Code structure (`engine/src/neurons/trivial/klif.rs`)
 
-```
+```text
 step(current) → i32:
     v = α × v + k × current
 
@@ -287,6 +289,7 @@ When a single input pulse I₀ is applied at t = 0 (I = 0 for t > 0):
 $$v(t) = k \cdot I_0 \cdot \alpha^{t-1} \quad \text{for } t \geq 1$$
 
 The voltage decays exponentially with rate α. For α = 0.905:
+
 - After 10 steps: v = k·I₀ × 0.905¹⁰ = 0.368 × k·I₀
 - After 20 steps: v = k·I₀ × 0.905²⁰ = 0.135 × k·I₀
 - After 50 steps: v = k·I₀ × 0.905⁵⁰ = 0.007 × k·I₀
@@ -379,6 +382,7 @@ where $\frac{\partial L}{\partial k} = \sum_t \frac{\partial L}{\partial v_t} \c
 | Throughput | Neurons/s | ~50 M |
 
 **Key advantages for FPGA:**
+
 - Minimal resource footprint: 2 DSP + ~100 LUTs per neuron
 - No exponentials at runtime (α pre-computed)
 - Fixed-point friendly: all operations are multiply-add
@@ -544,6 +548,7 @@ use both weight and gain diversity.
 ### Layer-wise k distributions
 
 In trained networks, k values often develop layer-specific distributions:
+
 - **Input layer:** k values reflect per-feature sensitivity
 - **Hidden layers:** k values encode processing gain
 - **Output layer:** k values encode class-specific confidence
@@ -553,7 +558,7 @@ In trained networks, k values often develop layer-specific distributions:
 For network inference, many KLIF neurons can be computed simultaneously using
 vectorised operations:
 
-```
+```text
 V[batch] = α × V[batch] + k[batch] * I[batch]
 spikes[batch] = V[batch] >= V_θ
 V[batch] = where(spikes, V_reset, V[batch])

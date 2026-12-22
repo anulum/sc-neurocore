@@ -191,7 +191,6 @@ At I=10: ISI = 20 steps (measured). Perfectly constant (CV(ISI) < 0.01).
 7. **Analysis pipeline cross-validated:** firing_rate ≈ spike_count/duration to
    within 1.0 Hz.
 
-
 ---
 
 ## Local Measured Performance (2026-06-18)
@@ -227,30 +226,37 @@ Go, Julia, and Mojo.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `SpikeResponseNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` as a binary spike indicator.
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 No spikes at I=5.0 (model requires different drive or is sub-threshold at this current).
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(SpikeResponseNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Polyglot parity
+
 Python, Rust safety, Go, Julia, and Mojo produce identical spike counts in the
 2026-06-18 local regression artefact.
 

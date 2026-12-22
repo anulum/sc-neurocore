@@ -20,8 +20,8 @@ maintained normalised recurrence evaluates
 
 \[
 \dot v = \frac{-(v-v_{rest}) + \Delta_T
-  \exp((v-v_{rh})/\Delta_T)}{\tau}
-  + \frac{-w+I}{C_m},
+  \exp((v-v_{rh})/\Delta_T)}{\tau} +
+  \frac{-w+I}{C_m},
 \]
 
 \[

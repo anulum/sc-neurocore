@@ -471,6 +471,7 @@ must follow one order: each destination may import only destinations earlier
 in it.
 
 `tools/sc_nc_split_map.json` holds that plan:
+
 - the order of the destinations;
 - the destinations each one may import;
 - the destination of every top-level package and module of `src/sc_neurocore`;

@@ -10,6 +10,7 @@ The five variants below are available as reusable modules in this package.
 ## The Problem
 
 Standard batch normalisation assumes:
+
 1. Continuous activations → violated (spikes are binary)
 2. Stable statistics → violated (distribution changes every timestep)
 
@@ -118,7 +119,8 @@ BN computes: `y = gamma * (x - mean) / sqrt(var + eps) + beta`
 The spike decision is: `spike = (y > V_th)`
 
 Combining:
-```
+
+```text
 spike = (gamma * (x - mean) / sqrt(var + eps) + beta > V_th)
 spike = (x > (V_th - beta) * sqrt(var + eps) / gamma + mean)
 spike = (x > new_threshold)

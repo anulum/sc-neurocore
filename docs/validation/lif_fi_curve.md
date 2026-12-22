@@ -7,13 +7,14 @@ analytical firing rate for a deterministic leaky integrate-and-fire neuron.
 
 For a LIF with membrane equation dv/dt = -(v - v_rest)/tau + R*I:
 
-```
+```text
 v_ss = v_rest + R * I * tau
 ISI = tau * ln((v_ss - v_reset) / (v_ss - v_threshold))
 f = 1 / (ISI + t_ref)
 ```
 
 With normalised units (v_rest=0, v_th=1, v_reset=0, R=1, tau=20ms):
+
 - Rheobase: I_rh = V_th / (R * tau) = 0.05
 - ISI at I=0.1: 20 * ln(2) = 13.863 ms
 

@@ -119,6 +119,7 @@ print(f"Novel pattern:   {err_new:.4f}")  # higher than A or B
 | **Total per synapse** | **~300 LUTs** | **~10 LUTs** |
 
 For a 100-input, 10-output predictive coding layer:
+
 - Conventional: ~300K LUTs (won't fit on most FPGAs)
 - SC: ~10K LUTs (fits easily on iCE40 HX8K)
 

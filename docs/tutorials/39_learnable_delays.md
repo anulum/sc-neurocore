@@ -15,7 +15,7 @@ simultaneously (for coincidence detection) and which should be staggered
 (for sequence recognition). Research shows delays can replace entire
 layers — same accuracy with fewer parameters.
 
-```
+```text
     Standard SNN (no delays)         With trainable delays
     ─────────────────────────         ───────────────────────
     input A ──┐                      input A ──[d=0]──┐
@@ -109,13 +109,13 @@ proj = Projection(src_pop, tgt_pop, weight=0.1, delay=delay_array)
 
 For each synapse connecting input i to output j with delay d:
 
-```
+```text
 delayed_input[j] = sum_i W[j,i] * interp(history, t - D[j,i])
 ```
 
 Where `interp` linearly interpolates between integer delay bins:
 
-```
+```text
 interp(history, t - 2.3) = 0.7 * history[t-2] + 0.3 * history[t-3]
 ```
 

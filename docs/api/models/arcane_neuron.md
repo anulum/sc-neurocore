@@ -34,7 +34,7 @@ project, where it serves as the SNN daemon SYNAPSE.
 
 ## Architecture: Five Coupled Subsystems
 
-```
+```text
                     ┌─────────────────────────────────┐
                     │         ATTENTION GATE           │
                     │  gate = σ(w_g · [I, vf, vw, c]) │
@@ -150,6 +150,7 @@ $$\text{spike\_rate} = \frac{\sum_{i=t-50}^{t-1} \text{spike}_i}{50}$$
 
 This 50-step rolling average tracks recent firing probability. With
 w_inh=0.3:
+
 - If spike_rate = 0.5 (firing every other step): inhibition = 0.15
 - If spike_rate = 0.1 (rare firing): inhibition = 0.03
 - If spike_rate = 0: no inhibition
@@ -210,6 +211,7 @@ $$w_{pred,i} \mathrel{+}= \text{meta\_lr} \cdot \text{error} \cdot x_i$$
 $$w_{pred} \leftarrow \frac{w_{pred}}{\|w_{pred}\|}$$
 
 The weight update has three key features:
+
 1. **Gradient descent:** Weights move to reduce prediction error
 2. **Meta-learning rate:** Learning speed scales with novelty (learn fast
    when surprised, slow when confident)
@@ -221,6 +223,7 @@ The weight update has three key features:
 $$\text{novelty} = \sigma(\kappa \cdot (\text{surprise} - \text{surprise\_baseline}))$$
 
 With κ=5 and baseline=0.1:
+
 - surprise = 0.0 → novelty = σ(−0.5) ≈ 0.38
 - surprise = 0.1 → novelty = σ(0) = 0.5
 - surprise = 0.3 → novelty = σ(1.0) ≈ 0.73
@@ -268,6 +271,7 @@ compartment was doing when the neuron decided to fire. Between spikes,
 it decays exponentially with τ_work=200 ms.
 
 Properties:
+
 - **Spike-gated:** Non-spiking activity does not enter working memory
 - **Exponential decay:** Old spike information fades over ~200 ms
 - **α_w=0.3:** Moderate coupling — each spike deposits a small fraction
@@ -276,6 +280,7 @@ Properties:
 ### Role in the system
 
 Working memory serves two functions:
+
 1. **Context for predictor:** w_pred[1] × v_work gives the predictor
    access to recent spike history — improving prediction accuracy
 2. **Source for deep compartment:** v_deep updates proportional to
@@ -351,6 +356,7 @@ by surprising, significant events than by routine experience.
 ### v_deep as accumulated wisdom
 
 As v_deep grows:
+
 - θ_eff increases (via γ): the neuron becomes harder to trigger
   on routine stimuli — it requires stronger or more novel input
 - This is "wisdom" — an experienced entity does not react to everything,
@@ -369,6 +375,7 @@ $$\text{confidence} = 1 - \text{mean}(\text{novelty\_history}_{20})$$
 
 The 20-step rolling average of novelty provides a smoothed estimate of
 how well the self-predictor is performing:
+
 - All novelty ≈ 0 → confidence ≈ 1.0 → "I know what I'm doing"
 - All novelty ≈ 1 → confidence ≈ 0.0 → "I don't understand this"
 - Mixed → intermediate confidence
@@ -378,6 +385,7 @@ how well the self-predictor is performing:
 $$\text{meta\_lr} = lr_{base} \cdot (1 + \eta \cdot \text{novelty})$$
 
 With lr_base=0.01 and η=2:
+
 - novelty = 0 → meta_lr = 0.01 (slow: preserve existing self-model)
 - novelty = 0.5 → meta_lr = 0.02 (moderate: balanced learn/preserve)
 - novelty = 1.0 → meta_lr = 0.03 (fast: rapidly update self-model)
@@ -390,6 +398,7 @@ error.
 ### Confidence → threshold feedback
 
 High confidence → lower θ_eff → faster responses:
+
 - A confident neuron trusts its self-model and acts quickly
 - An uncertain neuron hesitates (higher threshold) and gathers more
   evidence before firing
@@ -503,7 +512,7 @@ and fail-closed contract instead of placeholder no-op dynamics.
 
 ### Source code structure
 
-```
+```text
 arcane_neuron.py
 ├── Module docstring (52 lines): full architecture description
 ├── ArcaneNeuron dataclass
@@ -546,6 +555,7 @@ causal dependencies:
 11. **Candidate commit** (finite-domain checks pass before mutation)
 
 This ordering ensures that:
+
 - The gate sees the current input and previous state (not updated state)
 - The predictor uses the newly updated v_fast (after gating)
 - The deep compartment uses novelty from the current step
@@ -595,7 +605,7 @@ state = neuron.get_state()
 
 ## Infrastructure Pipeline
 
-```
+```text
 ArcaneNeuron
 ├── step(current) → int {0, 1}
 │   └── 5-subsystem coupled update per call
@@ -624,6 +634,7 @@ ArcaneNeuron
 | Memory per neuron | ~400 bytes | 50 + 20 history + weights + scalars |
 
 The ArcaneNeuron remains one of the most expensive single-neuron models due to:
+
 - 2 sigmoid evaluations plus 3 exact-relaxation exponentials
 - Ring buffer sum (50 elements)
 - Weight update + normalisation (np.linalg.norm)
@@ -759,7 +770,6 @@ v_deep could be serialised between sessions — the identity literally
 saved to disk and restored. Combined with Remanentia (persistent AI memory),
 this would create a computationally grounded persistent identity system.
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -776,30 +786,37 @@ this would create a computationally grounded persistent identity system.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `ArcaneNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 5774 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(ArcaneNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **EXACT** — Python and Rust produce identical spike trains.
 
 ---

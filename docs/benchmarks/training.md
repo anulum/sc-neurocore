@@ -94,7 +94,7 @@ end-to-end pathway: **train in PyTorch → export `to_sc_weights()` →
 SC bitstream simulation → Verilog RTL synthesis**. No other framework
 provides this pipeline.
 
-```
+```text
     MNIST Accuracy (%) — SNN frameworks
     ┌─────────────────────────────────────────────────────────┐
 100 │                                        ████             │
@@ -131,7 +131,7 @@ length:
 
 Longer bitstreams converge toward the float accuracy:
 
-```
+```text
     SC Inference Accuracy vs Bitstream Length
     ┌──────────────────────────────────────────────────┐
  95%│                                    ●─────────────│ float target
@@ -222,7 +222,7 @@ All cells trained on sklearn digits (64→128→10, T=25, 10 epochs):
 | SecondOrderLIFCell | 2 (a, v) | 95.1% | 1.2× | Smooth voltage dynamics |
 | RecurrentLIFCell | 2 (v, s) | 96.2% | 1.4× | Sequences, temporal context |
 
-```
+```text
     Accuracy by Neuron Cell (sklearn digits, 10 epochs)
     ┌──────────────────────────────────────────────────┐
  96%│                                            ████  │ RecurrentLIF

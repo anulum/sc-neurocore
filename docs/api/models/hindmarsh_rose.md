@@ -49,6 +49,7 @@ bursting.
 ### 1.3 Slow Subsystem (z)
 
 The slow variable $z$ acts as a negative feedback:
+
 - During spiking: $x$ is large → $s(x - x_r) > z$ → $z$ increases
 - $z$ increasing shifts the x-nullcline upward → eventually silences
   the fast subsystem (saddle-node bifurcation of cycles)
@@ -73,7 +74,7 @@ balance checks.
 Go, Rust safety, and Julia counterpart surfaces use the same candidate-first
 fourth-order Runge-Kutta update as the default Python path:
 
-```
+```text
 k1 = f(x, y, z, I)
 k2 = f(x + 0.5dt·k1x, y + 0.5dt·k1y, z + 0.5dt·k1z, I)
 k3 = f(x + 0.5dt·k2x, y + 0.5dt·k2y, z + 0.5dt·k2z, I)
@@ -160,6 +161,7 @@ or Type I bursting in Rinzel's classification). The mechanism:
 
 For specific parameter ranges (notably $r \approx 0.001$, $b \approx 3$,
 $I \approx 3.25$), the HR model exhibits chaotic bursting:
+
 - Irregular burst durations
 - Non-periodic interburst intervals
 - Positive Lyapunov exponent
@@ -207,7 +209,7 @@ conditions is the origin of chaos in the HR model.
 
 ## 3. Pipeline Position
 
-```
+```text
 sc_neurocore Pipeline
 ├── Python layer
 │   └── sc_neurocore.neurons.models.hindmarsh_rose.HindmarshRoseNeuron

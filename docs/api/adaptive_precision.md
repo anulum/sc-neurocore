@@ -39,7 +39,7 @@ non-finite weight layers, and non-finite or negative sensitivity maps. One
 dimensional layer and sensitivity vectors remain supported and are serialized as
 single-output rows.
 
-### Studio error targets and resource cost
+## Studio error targets and resource cost
 
 Studio auto-tune and formal-bundle requests use one fixed objective,
 `minimal_luts_under_error_target`. It minimises the estimated cost

@@ -13,7 +13,7 @@ deploy to FPGA.
 
 A DVS pixel fires when log-intensity changes by a threshold:
 
-```
+```text
 event = (x, y, timestamp_us, polarity)
 ```
 
@@ -73,6 +73,7 @@ print(f"Mean spike rate: {spike_trains.mean():.4f}")
 ```
 
 The `dt_us` parameter controls temporal resolution:
+
 - 1000 µs (1 ms): standard SNN timestep, good balance
 - 100 µs: high temporal resolution, many bins, sparse
 - 10000 µs (10 ms): coarse, fewer bins, denser per bin

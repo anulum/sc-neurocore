@@ -13,7 +13,7 @@ communication protocol for neuromorphic systems. When a neuron fires,
 its address (ID) is broadcast as a packet. Only active neurons generate
 traffic — idle neurons consume zero bandwidth.
 
-```
+```text
 Traditional bus: clock every cycle → N neurons × N timesteps data
 AER bus: fire event only → proportional to spike count
 ```
@@ -109,7 +109,7 @@ Add the origin only when converting a local spike time to an absolute tick.
 
 ## Packet Format
 
-```
+```text
 AER-over-UDP packet (up to 1500 bytes of UDP payload):
 
 Header (8 bytes):
@@ -134,7 +134,7 @@ The payload limit excludes IP and UDP headers.
 
 Connect multiple FPGAs via standard Ethernet switches:
 
-```
+```text
 FPGA_A (layer 1) → Ethernet switch → FPGA_B (layer 2) → FPGA_C (readout)
 ```
 
@@ -157,7 +157,8 @@ receiver_c = AERReceiver(port=9000)
 ```
 
 Bandwidth at 1% firing rate, 10K neurons per FPGA:
-```
+
+```text
 Events/second: 10,000 × 0.01 × 1000 Hz = 100,000 events/s
 Bandwidth: 100,000 × 8 bytes = 800 KB/s (0.6% of Gigabit Ethernet)
 ```

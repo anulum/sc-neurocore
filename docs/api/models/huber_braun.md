@@ -91,6 +91,7 @@ $$\frac{\tau_{sr}}{\tau_{sd}} = 2.0$$
 
 The slow repolarising current has twice the time constant of the
 depolarising one. This asymmetry determines:
+
 - Burst duration (dominated by $\tau_{sd}$ = 10 ms)
 - Inter-burst interval (dominated by $\tau_{sr}$ = 20 ms)
 
@@ -105,6 +106,7 @@ External current must overcome this SR bias to trigger depolarisation.
 ### Bifurcation structure
 
 The model exhibits a rich bifurcation structure (Braun et al. 1998):
+
 - **Tonic spiking** at high $g_{sd}/g_{sr}$ ratio
 - **Bursting** at intermediate ratios
 - **Subthreshold oscillations** at low ratios
@@ -303,10 +305,12 @@ manually by adjusting $g_{sd}$ and $g_{sr}$.
 ### Relationship to other cold receptor models
 
 The Huber-Braun model is a simplification of:
+
 - **Braun-Voigt (1986):** 4 conductances (fast Na, fast K, slow Na, slow K)
 - **Feudel et al. (2000):** Extended Huber-Braun with fast subsystem
 
 And is conceptually related to:
+
 - **FitzHugh-Nagumo:** Same 2-variable oscillator structure, but HB has
   conductance-based (not polynomial) dynamics
 - **Morris-Lecar:** Similar slow dynamics, but ML has Ca²⁺ activation
@@ -337,6 +341,7 @@ With default parameters and $I = 0$: V* ≈ −50 mV (near $E_L$).
 ### Stability
 
 The Jacobian eigenvalues determine oscillatory behaviour:
+
 - **Real, negative:** Stable node (no oscillation)
 - **Complex with negative real part:** Damped oscillation
 - **Complex with positive real part:** Unstable spiral → limit cycle
@@ -412,6 +417,7 @@ parameters for the activation functions:
 
 The SD activation half-voltage differs by 15 mV between implementations.
 This means:
+
 - **Python:** SD activates at more hyperpolarised voltages → easier to
   depolarise → different oscillation regime
 - **Rust:** SD activates at more depolarised voltages → requires stronger
@@ -508,6 +514,7 @@ threshold — explaining the depolarisation block behaviour.
 ### Published validation
 
 Braun et al. (1998) validated the model against:
+
 - Lingual nerve recordings from cat (cold fibres)
 - ISI histograms matching experimental data
 - Bifurcation diagrams matching temperature protocols
@@ -564,6 +571,7 @@ cancelling the outward currents.
 ### Energy balance during oscillation
 
 During one oscillation cycle:
+
 - **Depolarisation phase:** SD current dominates (inward), charging C_m
 - **Repolarisation phase:** SR current dominates (outward), discharging C_m
 - **Return phase:** Leak drives V toward E_L between bursts

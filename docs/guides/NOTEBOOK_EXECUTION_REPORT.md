@@ -35,7 +35,7 @@
 
 ## Test Suite
 
-```
+```text
 340 passed in 29.48s
 ```
 
@@ -67,7 +67,7 @@
 
 ## Raw Execution Log
 
-```
+```text
 08_equation_to_verilog.ipynb: PASS (395582B)
 09_topology_and_dynamics.ipynb: PASS (494620B)
 10_spike_train_analysis.ipynb: PASS (161579B)

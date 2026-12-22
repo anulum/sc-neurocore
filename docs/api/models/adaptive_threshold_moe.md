@@ -74,6 +74,7 @@ For inference without temporal state, the neuron computes a single-step activati
 $$s_{INT} = \max\left(\text{round}\left(\frac{x}{V_{th}}\right), 0\right)$$
 
 No membrane potential is accumulated or carried forward. This mode is useful for:
+
 - **Single-frame inference** where temporal dynamics are not needed
 - **ANN-to-SNN conversion** as a drop-in replacement for ReLU
 - **Benchmarking** to compare with static activation functions
@@ -165,7 +166,7 @@ dynamics, bridging the gap between rate-coded SNNs and ANN activations.
 
 ## 3. Pipeline Position
 
-```
+```text
 Input tensor (float, from previous layer / embedding / MoE gate)
     │
     ▼
@@ -422,6 +423,7 @@ From previous Criterion benchmark suite (commit 27299c8b):
 | `step()` | ~4 ns | ~354× |
 
 The Rust implementation benefits from:
+
 - No Python object overhead per call
 - No GIL contention
 - Direct f64 register operations
@@ -521,11 +523,13 @@ with identical operation ordering.
 ### Why EMA instead of batch statistics?
 
 Batch normalisation (Zheng et al. 2021) computes threshold from batch statistics, which:
+
 - Requires access to the full batch (not available in online / streaming inference)
 - Introduces batch-size dependence in the threshold
 - Needs separate running statistics for train vs eval modes
 
 The EMA approach:
+
 - Works in both online and batch settings
 - Adapts continuously without mode switching
 - Has a single tunable parameter (alpha)
@@ -543,6 +547,7 @@ SpikingBrain chose input-dependent adaptation over gradient-based learning becau
 ### Why integer spike counts instead of real-valued output?
 
 The integer constraint:
+
 - Ensures exact zero for inactive neurons (true sparsity, not near-zero)
 - Enables efficient sparse matrix operations (integer indexing)
 - Maps naturally to neuromorphic hardware (pulse counts)

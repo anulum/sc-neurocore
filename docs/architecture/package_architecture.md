@@ -123,7 +123,7 @@ from sc_neurocore import (
 
 ## Hardware (Verilog RTL)
 
-```
+```text
 hdl/
   sc_bitstream_encoder.v      -- LFSR-based stochastic encoder (SEED_INIT param)
   sc_bitstream_synapse.v      -- AND-gate SC multiplier

@@ -63,7 +63,7 @@ label = mem.query(noisy_cat_vec)  # -> "cat"
 
 Encode country-capital pairs using the Multiply-Add-Permute (MAP) scheme:
 
-```
+```text
 record = bind(role_country, country) XOR-bundled-with bind(role_capital, capital)
 ```
 

@@ -25,7 +25,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs/guides/supported_workflows.md"
 _BLOCK = re.compile(
-    r"<!-- workflow: (?P<name>[a-z0-9-]+) -->\n```python\n(?P<code>.*?)```\n\n"
+    r"<!-- workflow: (?P<name>[a-z0-9-]+) -->\n\n```python\n(?P<code>.*?)```\n\n"
     r"Expected output:\n\n```text\n(?P<output>.*?)```\n",
     re.DOTALL,
 )

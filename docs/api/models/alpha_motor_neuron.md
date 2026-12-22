@@ -12,6 +12,7 @@
 Alpha motor neurons are the final common pathway from the central nervous system to skeletal muscle. Located in the ventral horn of the spinal cord, they innervate extrafusal muscle fibres to produce force. They are among the largest neurons in the nervous system (soma diameter 50-80 µm), with correspondingly lower input resistance and higher rheobase than cortical neurons.
 
 Key electrophysiological features:
+
 - Persistent inward current (PIC) from L-type Ca2+ channels enables plateau potentials — self-sustained firing after brief input, a mechanism for graded force control
 - Ca2+-dependent afterhyperpolarisation (AHP) from SK channels limits firing rate and produces the characteristic linear f-I relationship
 - Larger soma → higher membrane capacitance (C_m = 1.5 µF/cm²) → slower dynamics

@@ -40,7 +40,7 @@ compiler emitting SystemVerilog.
 Values are represented as Bernoulli bitstreams where the proportion
 of 1-bits encodes the value:
 
-```
+```text
 Value 0.7 → Bitstream: [1,1,0,1,1,1,0,1,1,1,...] (70% ones)
 ```
 

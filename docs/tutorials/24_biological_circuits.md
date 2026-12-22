@@ -171,7 +171,7 @@ print(f"L5 total spikes: {results['l5'].sum()}")
 
 ### Information flow
 
-```
+```text
 Thalamus → L4 → L2/3 exc ←→ L2/3 inh
                   ↓
                  L5 → cortical output
@@ -258,6 +258,7 @@ print(f"Total excitatory spikes: {exc_spikes_total}")
 ### Why gamma matters
 
 Gamma oscillations are implicated in:
+
 - **Attention**: attended stimuli produce stronger gamma
 - **Working memory**: items are held in gamma-frequency activity
 - **Binding**: features of an object oscillate in phase

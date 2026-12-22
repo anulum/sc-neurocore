@@ -235,7 +235,7 @@ evidence.
 
 ### 3.1 Architecture Diagram
 
-```
+```text
 ┌─────────────────────────────────────────────────────────┐
 │                    User's Trained SNN                     │
 │   (snnTorch / Norse / Rockpool / Sinabs / SpikingJelly)  │
@@ -507,7 +507,8 @@ sc-neurocore scnir audit-hdl build/ --output build/scnir_handoff_audit.json
 ```
 
 Output:
-```
+
+```text
 [1/4] Loading model: model.nir
   Loaded 7 nodes
 [2/4] Building NeuronGraph...
@@ -701,7 +702,7 @@ values and accumulates warnings.
 
 ### 6.4 CLI: `compile-nir`
 
-```
+```text
 sc-neurocore compile-nir <model> [options]
 ```
 
@@ -868,11 +869,11 @@ Weight ROM artefact size depends on network size:
    Eshraghian, J. K. *et al.* "Training spiking neural networks using
    lessons from deep learning." *Proc. IEEE*, 111(9):1016–1054, 2023.
 
-7. **Norse framework:**
+6. **Norse framework:**
    Pehle, C. and Pedersen, J. E. "Norse — A deep learning library for
    spiking neural networks." *Zenodo*, DOI: 10.5281/zenodo.4422025, 2021.
 
-8. **Euler discretisation stability for neuron ODEs:**
+7. **Euler discretisation stability for neuron ODEs:**
    Hansel, D. *et al.* "On numerical simulations of integrate-and-fire
    neural networks." *Neural Comput.*, 10(2):467–483, 1998.
 

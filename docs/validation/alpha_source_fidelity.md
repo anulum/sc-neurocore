@@ -32,7 +32,7 @@ Each step applies the exact filter relaxation per cascade and the exact
 alpha-current convolution for the membrane, with the equal-time-constant
 limit handled analytically in every production lane:
 
-```
+```text
 a' = ss + (a - ss) * exp(-dt / tau),           ss = tau * I
 i' = ss + exp(-dt / tau) * ((i - ss) + (a - ss) * dt / tau)
 v' = v_ss + (v - v_ss) * exp(-dt / tau_v) + C_exc - C_inh

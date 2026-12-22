@@ -65,7 +65,7 @@ Each control channel (P, I, D) uses a population of neurons with
 different preferred values. The population spike rate encodes the
 control signal magnitude:
 
-```
+```text
 Control value 0.5 → population fires at ~50% of max rate
 Control value 1.0 → population fires at ~100% of max rate
 Control value 0.0 → population is silent

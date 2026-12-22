@@ -59,7 +59,7 @@ Dispatch: `(n_neurons, n_samples, 1)` — one workgroup per (neuron, sample)
 
 Counter-based RNG producing 4 random u32 values per round:
 
-```
+```text
 Input: (counter[4], key[2])
 10 rounds of: {
     x0 = mulhi(R0, counter[0]) ^ key[0] ^ counter[3]
@@ -77,7 +77,7 @@ $W_0 = \text{0x9E3779B9}$ (golden ratio), $W_1 = \text{0xBB67AE85}$.
 The PRNG is implemented in WGSL with 16-bit decomposition for `mulhilo` since
 WGSL has no native 64-bit integer multiplication.
 
-### u64 emulation via vec2<u32>
+### u64 emulation via `vec2<u32>`
 
 WGSL has no native u64 type. Bitstreams are packed as `vec2<u32>` (2 × 32 bits = 64 bits).
 AND and popcount operate on both halves independently:
@@ -123,6 +123,7 @@ to massively parallel GPU compute shaders.
 | Metal | Best on macOS | Apple-only |
 
 wgpu was chosen because:
+
 1. **Cross-platform:** Vulkan (Linux/Windows), Metal (macOS), DX12 (Windows)
 2. **Rust-native:** First-class Rust API, no FFI overhead
 3. **Production-grade:** Powers Firefox WebGPU implementation
@@ -134,11 +135,13 @@ wgpu was chosen because:
 Two design alternatives were considered:
 
 **Option A: Upload CPU random bytes to GPU**
+
 - Simple: generate bitstreams on CPU, upload packed words via PCIe
 - Bottleneck: PCIe bandwidth (8-16 GB/s) limits throughput at batch scale
 - For 1K inputs × 1024-bit bitstreams × 256 batch = 32 MB/batch → 2 ms upload alone
 
 **Option B: GPU-native RNG (chosen)**
+
 - Philox PRNG generates random bits directly on GPU
 - Only probabilities (f32, small) and output (f32, small) cross PCIe
 - For 1K inputs: upload 4 KB probabilities, download 4 KB output
@@ -160,7 +163,7 @@ If unset, wgpu's `HighPerformance` heuristic selects the most powerful adapter.
 
 ## 3. Pipeline Position
 
-```
+```text
 Python / Rust application
     │
     ▼
@@ -554,6 +557,7 @@ With a proper x16 connection, the RX 6600 XT would likely outperform the GTX 106
 ### Memory bandwidth analysis
 
 For 512×256 layer with length=1024:
+
 - Weight reads: $512 \times 256 \times 16 \times 8$ = 16.7 MB
 - Input reads: $512 \times 16 \times 8$ = 65 KB (negligible)
 - Output writes: $256 \times 4$ = 1 KB (negligible)
@@ -567,7 +571,7 @@ with workgroup synchronisation overhead).
 ## 8. Citations
 
 1. **wgpu.** "wgpu: Safe and portable GPU abstraction in Rust."
-   https://wgpu.rs/ — Cross-platform GPU compute framework.
+   <https://wgpu.rs/> — Cross-platform GPU compute framework.
 
 2. **Philox PRNG.** Salmon, J. K. et al. "Parallel Random Numbers: As Easy as 1, 2, 3."
    SC '11: Proceedings of the International Conference for High Performance Computing,
@@ -579,7 +583,7 @@ with workgroup synchronisation overhead).
    — Theoretical foundation for bitstream-based computation.
 
 4. **WGSL specification.** W3C. "WebGPU Shading Language."
-   https://www.w3.org/TR/WGSL/ — Shader language used for compute kernels.
+   <https://www.w3.org/TR/WGSL/> — Shader language used for compute kernels.
 
 5. **GPU-accelerated SNNs.** Knight, J. C. & Nowotny, T. "GPUs outperform current
    HPC and neuromorphic solutions in terms of speed and energy when simulating a
@@ -616,6 +620,7 @@ All tests passing with `cargo test --features gpu`:
 
 GPU and CPU outputs agree within 5% relative tolerance (at the scale of n_inputs).
 The remaining difference arises from:
+
 - Different PRNG (Philox on GPU vs rand on CPU)
 - f32 accumulation on GPU vs f64 on CPU
 - Different operation ordering (parallel vs sequential)
@@ -629,6 +634,7 @@ These differences are within the inherent stochastic noise of the bitstream comp
 ### Why two kernels instead of one fused kernel?
 
 Separating encode and accumulate allows:
+
 1. **Memory efficiency:** Encoded bitstreams can be reused across neurons
 2. **Debugging:** Each stage can be tested independently
 3. **Flexibility:** Different encode strategies (Bernoulli, LFSR, Sobol) can be

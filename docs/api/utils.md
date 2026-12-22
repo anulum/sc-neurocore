@@ -29,6 +29,7 @@ for `encode()`.
   different states.
 
 For chaotic-rng test coverage and implementation details:
+
 - `src/sc_neurocore/utils/bitstreams.py`
 - `src/sc_neurocore/chaos/rng.py`
 - `tests/test_chaotic_encoder.py`
@@ -91,6 +92,7 @@ The method controls the precision/speed tradeoff:
 | `variance` | Quick sizing from `p(1-p)/epsilon^2` without confidence input. |
 
 Validation:
+
 - `tests/test_adaptive_length.py`
 - `tests/test_cordiv_division_sc_divide.py` and
   `tests/test_cordiv_division_adaptive_length.py` (empirical check of division
@@ -108,7 +110,7 @@ Multi-dimensional low-discrepancy sequences for per-synapse decorrelation.
 
 ::: sc_neurocore.utils.rng.RNG
 
-#### `RNG` contract
+### `RNG` contract
 
 - `RNG(seed=None)` delegates entropy selection to NumPy; integer seeds must be
   non-negative. Boolean seeds are rejected because they alias integer seeds.

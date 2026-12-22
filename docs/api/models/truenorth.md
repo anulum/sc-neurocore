@@ -69,6 +69,7 @@ With default leak=0, the neuron is a **perfect integrator:**
 $$V_t = V_0 + \sum_{k=0}^{t-1} I_k$$
 
 V accumulates all input without any decay. This means:
+
 - A single input of 100 triggers a spike (V=100 ≥ threshold=100)
 - 100 inputs of 1 each also trigger a spike (V=100)
 - The neuron has infinite memory — all past inputs contribute equally
@@ -86,6 +87,7 @@ V_ss → -∞ if I < leak (clamped by negative threshold).
 ### Threshold for constant input (leak=0)
 
 With constant integer input I per step:
+
 - Steps to first spike: $\lceil\theta / I\rceil$ (ceiling, since V must reach ≥ θ)
 - For I=10, θ=100: 10 steps to first spike
 - For I=1, θ=100: 100 steps to first spike
@@ -115,6 +117,7 @@ to 0, receives I ≥ θ, spikes again). Maximum rate = 1 spike/step.
 ### Deterministic accumulate-and-fire
 
 The TrueNorth neuron is the simplest deterministic spiking model:
+
 1. Accumulate weighted input (integer addition)
 2. Subtract leak (integer subtraction)
 3. Compare against threshold
@@ -125,6 +128,7 @@ No noise, no exponential, no gating variables, no differential equations.
 ### Monotonic f-I relationship
 
 Higher input → faster threshold crossing → more spikes:
+
 - I=5, θ=100: spike every 20 steps
 - I=10, θ=100: spike every 10 steps
 - I=50, θ=100: spike every 2 steps
@@ -135,6 +139,7 @@ The f-I curve is exactly $f = I / \theta$ (for leak=0, constant I).
 ### Negative threshold behaviour
 
 With inhibitory input (negative weighted_input):
+
 - V decreases below 0
 - If V < -100 (−threshold): V resets to 0
 - This prevents the neuron from needing excessive excitation to recover
@@ -143,6 +148,7 @@ With inhibitory input (negative weighted_input):
 
 The leak parameter acts as constant subtraction — equivalent to tonic
 (background) inhibition. Higher leak → higher effective threshold:
+
 - leak=0: pure integrator
 - leak=5: requires net input > 5 per step to accumulate
 - leak=10: requires net input > 10 per step
@@ -154,6 +160,7 @@ The leak parameter acts as constant subtraction — equivalent to tonic
 ### Architecture (Merolla et al. 2014)
 
 TrueNorth is a neuromorphic chip fabricated in 28 nm CMOS:
+
 - **1 million neurons** per chip (4096 cores × 256 neurons/core)
 - **256 million synapses** per chip
 - **Power:** 65 mW at real-time operation (1 kHz tick rate)
@@ -166,6 +173,7 @@ for synaptic connectivity. All computation is digital (integer).
 
 The extreme simplicity of the neuron model (no multiplication, no
 exponentiation) enables:
+
 - Massive parallelism: 256 neurons computed in parallel per core
 - Low power: ~20 pJ per synaptic event
 - Small area: each neuron is ~50 transistors
@@ -304,7 +312,6 @@ See `tests/test_model_truenorth.py`. No bugs found.
 10. **1 million neurons per chip:** The hardware context explains the
     simplicity — every transistor saved per neuron is multiplied by 10⁶.
 
-
 ---
 
 ## Theoretical Context
@@ -326,6 +333,7 @@ transistor saved per neuron is multiplied by 10⁶.
 ### Neurosynaptic core design
 
 Each TrueNorth core contains:
+
 - **256 neurons:** Leaky integrate-and-fire with configurable leak
 - **256 × 256 crossbar:** Binary/ternary synaptic weights
 - **Threshold register:** Per-neuron threshold (positive and negative)
@@ -351,6 +359,7 @@ is unmatched by any other platform.
 ### Applications
 
 TrueNorth has been deployed for:
+
 - **Real-time video classification** at 400 fps, 200 mW (Esser et al.
   2016) — recognising objects in streaming video with human-level
   accuracy using a convolutional SNN

@@ -39,7 +39,7 @@ functions. The package has no module-level globals.
 
 ## 2. Architecture
 
-```
+```text
                 ┌─────────────────────────────┐
                 │ SwarmEvolver (GA, weights)  │
                 │   pop_size × n_eval_steps   │
@@ -96,7 +96,7 @@ Per-agent SNN dimensions (defaults): 20-channel sensory in, 16 hidden
 units, 2 motor channels (speed, turn). Total trainable weights per
 agent:
 
-```
+```text
 n_weights = n_hidden * n_sensory     # W_in   = 16 × 20 = 320
           + n_hidden * n_hidden      # W_rec  = 16 × 16 = 256
           + n_motor  * n_hidden      # W_out  = 2  × 16 =  32
@@ -175,6 +175,7 @@ implement).
 finite one-dimensional vector with exactly `n_sensory` entries. It then
 runs one tick of the recurrent sigmoid network and returns motor
 commands:
+
 - `speed = (tanh(W_out[0] @ firing_rate) + 1) * 0.5 * max_speed`
   — clipped to `[0, max_speed]`
 - `turn = tanh(W_out[1] @ firing_rate) * π` — clipped to `[-π, π]`
@@ -186,10 +187,12 @@ state. The chemical-output side channel is read from sensory channel 19
 and clamped to `[0, 1]`.
 
 `act(speed, turn)` advances the agent's `position` and `heading`:
+
 ```python
 heading = (heading + turn) % (2π)
 position += speed * (cos heading, sin heading)
 ```
+
 Both motor commands must be finite.
 
 `reset(rng=None, width, height)` zeroes the membrane / firing rate
@@ -241,6 +244,7 @@ falloff.
 ### 4.2 `step(dt, fields=None)`
 
 For each agent:
+
 1. Build the 20-channel sensory vector (§3.1).
 2. Call `agent.think(sensory)` → `(speed, turn)`.
 3. Call `agent.act(speed * dt, turn * dt)`.
@@ -259,6 +263,7 @@ Then once per step:
 ### 4.3 `get_state()`
 
 Returns a JSON-serialisable snapshot:
+
 ```python
 {"step": step_count,
  "positions": [[x, y], ...],
@@ -296,7 +301,7 @@ Three coupled field layers on a `grid_size × grid_size` lattice:
 
 ### 5.1 Chemical Laplacian diffusion
 
-```
+```text
 ∂C/∂t = D · ∇²C - λ · C
 ```
 

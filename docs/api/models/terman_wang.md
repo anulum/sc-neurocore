@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # TermanWangOscillator
 
 **Module:** `sc_neurocore.neurons.models.terman_wang`

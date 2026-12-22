@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Miri and Kani on the core engine -->
+
 # Miri and Kani on the core engine
 
 `crates/core_engine` is the C-FFI surface that Python (`sc_neurocore._native.core_engine_bridge`)

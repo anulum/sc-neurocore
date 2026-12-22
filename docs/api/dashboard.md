@@ -35,7 +35,7 @@ for step in range(100):
 
 **Output:**
 
-```
+```text
 --- SC DASHBOARD | Step 42 ---
 Neuron   | Rate     | Trend (Last 5)
 ----------------------------------------

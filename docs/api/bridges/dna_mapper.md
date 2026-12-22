@@ -117,7 +117,7 @@ encodes logical `1`/`0`.
 This module implements the seesaw gate architecture from
 Qian & Winfree (2011):
 
-```
+```text
 Input A ─┐        ┌──── Output
          ├──[AND]──┤
 Input B ─┘        └──── Waste
@@ -137,7 +137,7 @@ Each gate consists of:
 All thermodynamic calculations use the SantaLucia (1998) unified
 nearest-neighbour model:
 
-```
+```text
 ΔG°₃₇ = ΔG°init + Σᵢ ΔG°ᵢ,ᵢ₊₁
 ```
 
@@ -175,7 +175,7 @@ back into the façade.
 
 ### 3.2 Component Dependency Graph
 
-```
+```text
                     BitstreamToDNA
                     ╱            ╲
     StrandDisplacement     EnzymaticGate
@@ -202,7 +202,7 @@ back into the façade.
 
 ### 3.3 Data Flow
 
-```
+```text
 SC Gate Spec  ──→  SequenceDesigner  ──→  Compiler  ──→  DNACircuitDesign
      │                                                        │
      │                                                   ┌────┼────┐
@@ -449,7 +449,7 @@ output.
 **Architecture:** Dual-threshold cascade.
 The select signal activates one of two pathways, implementing:
 
-```
+```text
 P(out) = S · P(A) + (1 - S) · P(B)
 ```
 

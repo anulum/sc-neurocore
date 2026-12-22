@@ -10,21 +10,28 @@ Thank you for your interest in SC-NeuroCore. Contributions are welcome under the
 
 1. **Fork** the repository
 2. **Clone** your fork and create a feature branch:
+
    ```bash
    git clone https://github.com/<your-user>/sc-neurocore.git
    cd sc-neurocore
    git checkout -b feature/your-feature
    ```
+
 3. **Install dev dependencies and git hooks:**
+
    ```bash
    pip install -e ".[dev]"
    make install-hooks
    ```
+
 4. **Build** the Rust engine (optional, for engine work):
+
    ```bash
    cd engine && maturin develop --release && cd ..
    ```
+
 5. **Run the preflight gate** to verify your setup:
+
    ```bash
    make preflight
    ```
@@ -522,13 +529,15 @@ These checks do not attest federation-host adoption or hardware execution.
 Follow the Conventional Commits form, `type(scope)!: summary`. The scope is lower case and optional, and `!`
 marks a breaking change. The types are `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`,
 `revert`, `security`, `style` and `test`, plus the project's `bench`, `evidence` and `release`:
-```
+
+```text
 feat(scope): short description
 fix(scope): short description
 docs(scope): short description
 ```
 
 `tools/commit_subject_check.py` holds every subject to this form at three points:
+
 - **When you commit:** the `commit-msg` hook of `.githooks` (`make install-hooks`), or pre-commit's
   `conventional-commit-subject` hook (`pre-commit install --hook-type commit-msg`).
 - **Before a push:** the push hook's preflight checks every commit of the range.
@@ -537,7 +546,8 @@ docs(scope): short description
 Git's own merge subjects are left as they are. A `fixup!` or `squash!` commit passes the hook but not the push.
 
 Examples:
-```
+
+```text
 feat(bitstream): add rotate_left method for HDC permutation
 fix(simd): correct AVX2 popcount for non-aligned buffers
 docs(readme): update benchmark table for v3.8
@@ -546,6 +556,7 @@ docs(readme): update benchmark table for v3.8
 ## What to Contribute
 
 **High-value contributions:**
+
 - New SIMD kernels (ARM SVE, RISC-V Vector)
 - Additional HDC similarity metrics
 - Jupyter notebook tutorials
@@ -553,6 +564,7 @@ docs(readme): update benchmark table for v3.8
 - Bug reports with reproducible test cases
 
 **Please discuss first** (open an issue) before:
+
 - Changing the public Python API
 - Modifying the IR op set
 - Adding new crate dependencies

@@ -126,6 +126,7 @@ Forward Euler with **100 sub-steps** per `step()` call (dt=0.01, loop
 ### Current balance at rest
 
 At V = −65 mV with default gate values:
+
 - I_Na = 120 × 0.05³ × 0.6 × (−65 − 50) = 120 × 7.5e-5 × (−115) ≈ −1.035 (inward)
 - I_K = 36 × 0.32⁴ × (−65 − (−77)) = 36 × 0.01049 × 12 ≈ 4.53 (outward)
 - I_L = 0.3 × (−65 − (−54.4)) = 0.3 × (−10.6) ≈ −3.18 (inward)
@@ -140,6 +141,7 @@ Each gate relaxes to $x_\infty(V) = \alpha_x / (\alpha_x + \beta_x)$
 with time constant $\tau_x = 1 / (\alpha_x + \beta_x)$.
 
 At rest (V = −65):
+
 - m_∞ = α_m / (α_m + β_m). With α_m(-65) = 0.1×25/(1-exp(-2.5)) ≈ 0.305,
   β_m = 4.0. m_∞ ≈ 0.305/4.305 ≈ 0.071. (Default m=0.05 is close.)
 - h_∞ ≈ 0.07/(0.07+β_h(-65)). β_h(-65) = 1/(1+exp(3.0)) ≈ 0.047.
@@ -160,6 +162,7 @@ near rest (stabilising).
 
 $\alpha_m$ and $\alpha_n$ have removable singularities at V=−40 and V=−55
 respectively (0/0 form). L'Hôpital's rule gives:
+
 - $\lim_{V \to -40} \alpha_m = 0.1 \times 10 \times 1 = 1.0$
 - $\lim_{V \to -55} \alpha_n = 0.01 \times 10 \times 1 = 0.1$
 
@@ -172,6 +175,7 @@ Both verified analytically and by test.
 ### Type-II excitability
 
 The HH model exhibits **Type-II excitability** — a hallmark property:
+
 - Firing rate onset is discontinuous: the neuron is silent below threshold,
   then jumps to a finite minimum frequency at onset
 - f–I curve is non-monotonic: rate peaks at moderate current, then
@@ -286,7 +290,7 @@ qualitative analysis.
 
 ## Infrastructure Pipeline
 
-```
+```text
 HodgkinHuxleyNeuron
 ├── step(current) → int {0, 1}
 ├── 100 sub-steps per call (dt=0.01ms, 1ms biological time)
@@ -299,6 +303,7 @@ HodgkinHuxleyNeuron
 ```
 
 **Used in 3 model_zoo architectures:**
+
 - `decision_making_circuit`: excitatory pools (pool_A, pool_B, nonselective)
 - `auditory_processing`: cochlear and integration layers
 - `visual_cortex_v1`: simple cells (orientation-tuned)
@@ -374,7 +379,6 @@ See `tests/test_model_hodgkin_huxley.py`. No bugs found.
     decision_making_circuit, auditory_processing, and visual_cortex_v1 —
     the most-used biophysical model in the model_zoo.
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -391,30 +395,37 @@ See `tests/test_model_hodgkin_huxley.py`. No bugs found.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `HodgkinHuxleyNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 1 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(HodgkinHuxleyNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **EXACT** — Python and Rust produce identical spike trains.
 
 ---
@@ -676,6 +687,7 @@ Measured on i5-11600K, single-threaded.
 ### Computational cost breakdown
 
 Each `step()` call executes 100 sub-steps. Per sub-step:
+
 - 6 exp() evaluations (α_m, β_m, α_h, β_h, α_n, β_n)
 - 3 gate updates (m, h, n)
 - 3 current evaluations (I_Na, I_K, I_L)

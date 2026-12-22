@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Conductance-Oscillator Co-Simulation Fidelity
 
 This page records the measured Python-versus-Verilog co-simulation fidelity of

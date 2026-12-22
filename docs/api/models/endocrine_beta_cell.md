@@ -52,6 +52,7 @@ of time in the active phase) increases with glucose concentration
 and correlates with insulin secretion rate.
 
 The burst mechanism involves three timescales:
+
 - **Fast** (~10 ms): spike upstroke (CaL) and downstroke (K_dr)
 - **Medium** (~100 ms): Ca²⁺ accumulation during each spike burst
 - **Slow** (~1–10 s): K_Ca-mediated burst termination and
@@ -71,6 +72,7 @@ with explicit K_ATP gating to allow glucose-dependent modulation.
 ### Clinical Relevance
 
 Beta cell dysfunction underlies:
+
 - **Type 2 diabetes:** progressive loss of bursting pattern →
   impaired insulin pulsatility → insulin resistance
 - **Neonatal diabetes:** K_ATP channel mutations (KCNJ11, ABCC8) →
@@ -122,6 +124,7 @@ potential of beta cells.
 $$I_{K_{ATP}} = g_{K_{ATP}} \cdot (1 - \text{ATP}) \cdot (V - E_K)$$
 
 The K_ATP conductance is modulated by the ATP level parameter (0 to 1):
+
 - ATP = 0 (low glucose): g_eff = g_K_ATP → fully open → hyperpolarised
 - ATP = 0.3 (moderate glucose): g_eff = 0.7·g_K_ATP → partially open → bursting
 - ATP = 1 (high glucose): g_eff = 0 → fully closed → continuous spiking
@@ -169,6 +172,7 @@ contributes Ca²⁺ entry.
 $$J_{decay} = -\frac{[Ca]_i}{\tau_{Ca}}$$
 
 The time constant τ_Ca = 100 ms represents combined removal by:
+
 - SERCA pump (reuptake into ER)
 - PMCA (extrusion across plasma membrane)
 - Mitochondrial uptake
@@ -186,6 +190,7 @@ that drives bursting.
 
 The beta cell model is a classic **fast-slow system** with two
 timescales:
+
 - **Fast subsystem** (V, n): membrane dynamics, timescale ~5–20 ms
 - **Slow variable** ([Ca²⁺]ᵢ): Ca²⁺ dynamics, timescale ~100 ms
 
@@ -287,13 +292,14 @@ regime.
 
 4 sub-steps per dt = 0.5 ms, giving dt_sub = 0.125 ms.  This is
 sufficient because:
+
 - CaL has instantaneous gating (no differential equation)
 - K_dr τ_n ≥ 5 ms (dt_sub << τ_min)
 - Ca²⁺ τ_Ca = 100 ms (very slow)
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. CaL activation (instantaneous):
    m_CaL = σ(V; -20, 8)
 2. K_dr n gate:
@@ -338,6 +344,7 @@ events with interburst gaps.
 g_katp_eff = 3.0 · 0.9 = 2.7 mS/cm²
 
 At V = −70 mV:
+
 - I_CaL = 5 · σ(−70;−20,8) · (−70−50) = 5 · 0.0017 · (−120) ≈ −1.0 (inward)
 - I_Kdr = 4 · 0.01⁴ · 5 ≈ 0 (negligible, n → 0)
 - I_KATP = 2.7 · (−70−(−75)) = 2.7 · 5 = 13.5 (outward, dominant)
@@ -361,6 +368,7 @@ overcome K_ATP, initiating a spike burst.  During the burst:
 - After ~200 ms: Ca²⁺ ≈ 0.15 µM, SK deactivates → next burst
 
 Typical burst parameters at defaults:
+
 - Spikes per burst: ~5–10
 - Burst duration: ~100 ms
 - Interburst interval: ~200 ms
@@ -451,6 +459,7 @@ burst fraction.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - 2 Boltzmann functions (m_CaL, n_∞): 2 × ~20 LUT = ~40
 - 1 time constant (τ_n): ~10 LUT
 - K_ATP multiply: 1 DSP
@@ -465,6 +474,7 @@ burst fraction.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - V range [−100, 40]: 8 integer bits
 - Ca range [0, ~5]: 3 integer bits
 - n range [0, 1]: full 16 fractional bits
@@ -475,6 +485,7 @@ is modest (no g_NaT = 3000 like in the myelinated axon).
 ### Timing
 
 At 100 MHz with 4 sub-steps:
+
 - Per sub-step: ~8 cycles (2 Boltzmann + multiplies + accum)
 - Total per step: 4 × 8 = 32 cycles = 320 ns
 - Benchmark: CPU 185 ns/step → FPGA comparable for single cell,
@@ -553,6 +564,7 @@ the coordinated [Ca²⁺] oscillations observed in intact islets.
 
 Within islets, delta cells (somatostatin) and alpha cells (glucagon)
 modulate beta cell activity:
+
 - **Somatostatin (δ cells):** inhibits CaL → reduces Ca²⁺ entry →
   lower insulin secretion
 - **Glucagon (α cells):** stimulates adenylate cyclase → cAMP →

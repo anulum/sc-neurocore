@@ -41,7 +41,7 @@ $\mathbf{s}$ = stimulus history, $\mathbf{y}$ = spike history.
 
 ## Infrastructure Pipeline
 
-```
+```text
 GLMNeuron
 ├── step(stimulus, uniform=None) → int {0,1}
 │     uniform=None  → Bernoulli draw from the seeded generator
@@ -92,7 +92,6 @@ reconstructible through Rust `GLMNeuron::new_legacy_constant_filters` and PyO3
 | Backend parity | `tests/test_glm_neuron_backends.py` | engine, legacy engine configuration, safety Rust, Go, Julia, custody claims |
 | Hosted gate | `.github/workflows/ci.yml` | exact statement/branch coverage and backend execution |
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -109,30 +108,37 @@ reconstructible through Rust `GLMNeuron::new_legacy_constant_filters` and PyO3
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `GLMNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 1478 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(GLMNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 Exact under the explicit-uniform sample contract
 (`tests/test_glm_neuron_backends.py`): the engine binding, standalone
 safety Rust, Go, and Julia reproduce the Python spike train and history

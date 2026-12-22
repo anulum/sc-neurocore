@@ -20,7 +20,7 @@ which ones are actually used, and where in the codebase they fire.
 
 ## 1. Hierarchy at a glance
 
-```
+```text
 Exception
 ├── SCNeuroError                        # base — catch-all for sc-neurocore
 │   ├── SCEncodingError(ValueError)     # probability / bitstream out of range
@@ -123,6 +123,7 @@ The error message always names the install command (e.g.
 ### 3.3 `SCCompilerError` (3 raise sites)
 
 Raised by `compiler/pipeline.py` when:
+
 - `target_fpga` is not in the supported set (line 90)
 - output filename is invalid (line 43)
 - compiler `path` escapes its work directory (line 79)
@@ -301,6 +302,7 @@ Coverage breakdown:
 | `test_raise_and_catch` | `BitstreamOverflowError("overflow")` raises and matches `SCNeuroError` with the `overflow` substring |
 
 Not covered (see §6 / §7):
+
 - The 4 broad domain `ValueError`-mixed exceptions
 - The 2 `RuntimeError`-mixed runtime exceptions
 - Catching via stdlib `ValueError` / `RuntimeError`

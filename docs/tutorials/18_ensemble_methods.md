@@ -15,7 +15,7 @@ In conventional DNNs, ensembles improve accuracy by ~1-3%.
 In SC networks, ensembles are more impactful because they reduce
 the inherent bitstream noise:
 
-```
+```text
 Single network noise:   σ ∝ 1/√L
 Ensemble of N networks: σ ∝ 1/√(N·L)
 
@@ -195,7 +195,7 @@ print(f"Weighted prediction: {pred}")
 
 On FPGA, ensemble members run in parallel — no latency increase:
 
-```
+```text
                 ┌──── Network 1 ────┐
    Input ──────├──── Network 2 ────├──── Majority ──── Output
    (shared)    ├──── Network 3 ────├     Vote

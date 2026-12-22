@@ -9,7 +9,7 @@ application.
 
 ## Decision Tree
 
-```
+```text
 What is your goal?
 │
 ├─ FPGA deployment → FixedPointLIFNeuron (bit-true Q8.8 RTL match)
@@ -98,6 +98,7 @@ What is your goal?
 ## Quick Start Examples
 
 ### Simple LIF network
+
 ```python
 from sc_neurocore.neurons import StochasticLIFNeuron
 
@@ -107,6 +108,7 @@ for t in range(1000):
 ```
 
 ### Biophysical Hodgkin-Huxley
+
 ```python
 from sc_neurocore.neurons import HodgkinHuxleyNeuron
 
@@ -116,6 +118,7 @@ for t in range(1000):
 ```
 
 ### Cortical L5 pyramidal with BAC firing
+
 ```python
 from sc_neurocore.neurons.models.hay_l5 import HayL5PyramidalNeuron
 
@@ -125,6 +128,7 @@ for t in range(1000):
 ```
 
 ### Hardware deployment (Intel Loihi)
+
 ```python
 from sc_neurocore.neurons import LoihiCUBANeuron
 
@@ -133,6 +137,7 @@ spike = loihi.step(weighted_input=200)
 ```
 
 ### Population-level EEG simulation
+
 ```python
 from sc_neurocore.neurons import JansenRitUnit
 
@@ -143,6 +148,7 @@ eeg_signal = [jr.step(p_ext=220.0) for _ in range(10000)]
 ## Model Categories
 
 ### 1. Integrate-and-Fire Family (26 models)
+
 The workhorse of SNN simulation. Fast, analytically tractable.
 
 LIF, FixedPointLIF, HomeostaticLIF, IF, ALIF, Lapicque, ExpIF, QIF,
@@ -151,6 +157,7 @@ PerfectIntegrator, NLIF, COBA, AdaptiveThreshold, PLIF, NonResetting,
 GatedLIF, SigmaDelta, KLIF, ILIF, IntegerQIF
 
 ### 2. Biophysical / Conductance-Based (12 models)
+
 Ion-channel-level detail. For understanding spike generation mechanisms.
 
 HodgkinHuxley, ConnorStevens, WangBuzsaki, PinskyRinzel, Destexhe,
@@ -158,67 +165,79 @@ HuberBraun, GutkinErmentrout, TraubMiles, GolombFS, MainenSejnowski,
 Pospischil, DeSchutterPurkinje
 
 ### 3. Multi-Compartment (4 models)
+
 Separate soma and dendrite dynamics. For dendritic computation.
 
 HayL5Pyramidal, BoothRinzel, Dendrify, TwoCompartmentLIF
 
 ### 4. Adaptive (4 models)
+
 Spike-frequency adaptation and threshold dynamics.
 
 AdEx, Izhikevich, MihalasNiebur, BendaHerz,
 SCStochasticRateAdaptation (count-neutral compatibility identity)
 
 ### 5. Oscillatory / Qualitative (7 models)
+
 Phase-plane dynamics, bifurcation analysis.
 
 FitzHughNagumo, MorrisLecar, HindmarshRose, ResonateAndFire, Theta,
 FitzHughRinzel, TermanWang
 
 ### 6. Bursting (6 models)
+
 Periodic bursts of spikes followed by quiescence.
 
 Chay, ButeraRespiratory, ShermanRinzelKeizer, PlantR15,
 BertramPhantom, Pernarowski
 
 ### 7. Map-Based / Discrete (6 models)
+
 Discrete-time iteration, no ODE solver needed. Fastest option.
 
 Rulkov, Chialvo, CourageNekorkin, Medvedev, IbarzTanaka, Cazelles
 
 ### 8. Population / Neural Mass (6 models)
+
 Model whole brain regions, not individual neurons.
 
 WilsonCowan, JansenRit, WongWang, ErmentroutKopell, AmariNeuralField,
 Wendling, LarterBreakspear
 
 ### 9. Hardware-Specific (9 models)
+
 Match the behaviour of specific neuromorphic chips.
 
 LoihiCUBA, Loihi2, TrueNorth, BrainScaleSAdEx, SpiNNakerLIF,
 SpiNNaker2, DPI, Akida, SigmaDelta
 
 ### 10. Stochastic / Statistical (5 models)
+
 Probabilistic spike generation.
 
 Poisson, InhomogeneousPoisson, GalvesLocherbach, GLM, GammaRenewal
 
 ### 11. Synaptic (3 models)
+
 Detailed synaptic current dynamics.
 
 Alpha, Synaptic (dual-exponential), TsodyksMarkram
 
 ### 12. ML / Modern (8 models)
+
 Designed for gradient-based training.
 
 ParametricLIF, GatedLIF, LearnableNeuronModel, LiquidTimeConstant,
 ClosedFormContinuous, ParallelSpiking, EPropALIF, SuperSpike
 
 ### 13. Rate / Abstract (4 models)
+
 Non-spiking, continuous-valued models.
 
 McCullochPitts, SigmoidRate, ThresholdLinearRate, WilsonHR
 
 ### 14. Other (2 models)
+
 McKean (source Heaviside caricature), SC triangular McKean-like recurrence,
 Astrocyte (glial Ca2+)
 

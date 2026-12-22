@@ -62,6 +62,7 @@ The MPI runner partitions populations across ranks:
 | Inhibitory (2,500) | 625 | 625 | 625 | 625 |
 
 Each rank:
+
 1. Steps its local neurons
 2. Gathers local spikes
 3. Allgather spikes across all ranks (MPI_Allgather)

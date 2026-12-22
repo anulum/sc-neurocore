@@ -23,7 +23,7 @@ network registers each object by type (`Population`, `Projection`,
 `SpikeMonitor`, `StateMonitor`, `RateMonitor`, `TimedArray`, `PoissonInput`,
 `StepCurrent`) and runs the appropriate per-step pipeline:
 
-```
+```text
 each timestep t:
   for each population: zero its current accumulator
   apply stimuli → currents
@@ -457,10 +457,12 @@ Q8.8 holds `[-128, 127.99609375]`; `v_threshold=300` or a gain `R·dt = 256`
 needs a wider format, for example `data_width=32, fraction=16`.
 
 The exporter writes two files:
+
 - `sc_network_top.v` — the neuron modules and the top
-- `params.vh` — the data width, fraction and `\`define POP_<i>_SIZE n`
+- `params.vh` — the data width, fraction and `` `define POP_<i>_SIZE n ``
 
 Limitations:
+
 - Projections and topology are not exported, only the neurons
 - The format rounds the parameters (`e^(-dt/tau)`, `dt/tau_mem`); spike trains
   equal the model's exactly where the arithmetic is exact
@@ -481,7 +483,7 @@ and FPGA project files, use `sc-neurocore compile` (see `api/cli.md`) or
 `mpi_runner.py` provides round-robin partitioning of populations across MPI
 ranks with `MPI_Allgatherv` spike exchange every timestep:
 
-```
+```text
 each rank r:
   local_pops = {i for i in range(n_pops) if i % size == r}
   for t in range(n_steps):

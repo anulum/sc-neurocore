@@ -118,6 +118,7 @@ that generates epileptiform patterns.
 The original Jansen-Rit model has 3 populations (pyramidal, excitatory,
 inhibitory) with 6 ODEs. Wendling adds the slow GABA_B population (y3, y8),
 creating 8 ODEs. This additional degree of freedom enables:
+
 - Epileptiform spike-wave complexes
 - Pre-ictal gamma oscillations
 - Transition dynamics between EEG states
@@ -154,6 +155,7 @@ these equilibria produce the transitions between EEG states.
 ### Normal oscillation (default parameters)
 
 With default parameters and p_ext=220:
+
 - The output (y1 − y2 − y3) oscillates at ~10 Hz (alpha band)
 - Amplitude is moderate and regular
 - This represents normal background EEG
@@ -161,6 +163,7 @@ With default parameters and p_ext=220:
 ### Epileptiform activity
 
 By increasing a_exc or decreasing g_slow:
+
 - The E/I balance shifts toward excitation
 - Large-amplitude spikes appear in the output
 - These correspond to interictal epileptiform discharges (IEDs)
@@ -314,7 +317,6 @@ See `tests/test_model_wendling.py`. No bugs found.
 11. **Clinically relevant:** The model's primary application is simulating
     and classifying epileptiform EEG patterns — a direct clinical use case
     in computational epilepsy research.
-
 
 ---
 

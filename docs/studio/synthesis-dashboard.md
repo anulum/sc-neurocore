@@ -73,7 +73,7 @@ job. Changing the FPGA target clears both results and the export selection.
 
 ### End-to-End Pipeline
 
-```
+```text
 Schema-backed catalogue model
   → [Generate RTL] source plus traceability
   → [Run RTL co-sim] current bit-exact RTL/C report

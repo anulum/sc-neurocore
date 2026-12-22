@@ -66,6 +66,7 @@ assert p.max_freq_mhz == 25000
 ```
 
 **Compilation considerations**:
+
 - Use 16-bit data widths for high-bandwidth photonic links
 - Combine with `map_ucie_protocol()` (§64) for chiplet lane assignment
 - Combine with `plan_multi_die_floorplan()` (§54) for die layout
@@ -131,6 +132,7 @@ and Single Event Effects (SEE) tolerance. Deployed on ISS, Mars rovers.
 | `frontgrade_leon5` | Frontgrade | LEON5-FT | `space_qualified` | Q16.16 | 250 MHz |
 
 **Compilation considerations**:
+
 - Use TMR (Triple Modular Redundancy) for SEU hardening
 - Combine with `schedule_seu_scrubbing()` (§65) for configuration memory
 - Combine with `generate_fault_tree()` (§50) for DO-254 Level A
@@ -227,6 +229,7 @@ modifying SC-NeuroCore source code.
 **Side effects**: Registers profiles in global `_PROFILES` registry.
 
 **TOML format**:
+
 ```toml
 [[profile]]
 name = "my_chip"

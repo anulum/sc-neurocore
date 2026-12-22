@@ -11,7 +11,7 @@ crosstalk, and emitter responsibilities.
 
 Install the Rust acceleration + layout tooling with:
 
-```
+```text
 pip install "sc-neurocore[optics]"
 ```
 
@@ -130,10 +130,10 @@ $$
 \begin{aligned}
 H_y^{n+1/2}[i+\tfrac{1}{2}] &=
 H_y^{n-1/2}[i+\tfrac{1}{2}]
-- \frac{\Delta t}{\mu_0 \Delta x}\big(E_z^{n}[i+1] - E_z^{n}[i]\big), \\
+-\frac{\Delta t}{\mu_0 \Delta x}\big(E_z^{n}[i+1] - E_z^{n}[i]\big), \\
 E_z^{n+1}[i] &=
 E_z^{n}[i]
-- \frac{\Delta t}{\varepsilon_i \Delta x}
+-\frac{\Delta t}{\varepsilon_i \Delta x}
 \big(H_y^{n+1/2}[i+\tfrac{1}{2}] - H_y^{n+1/2}[i-\tfrac{1}{2}]\big).
 \end{aligned}
 $$
@@ -173,10 +173,10 @@ $$
 \begin{aligned}
 E_{zx}^{n+1}[i,j] &=
 c^a_x[i,j]\, E_{zx}^n[i,j]
-+ c^b_x[i,j]\, \big(H_y^{n+1/2}[i,j] - H_y^{n+1/2}[i-1,j]\big), \\
++c^b_x[i,j]\, \big(H_y^{n+1/2}[i,j] - H_y^{n+1/2}[i-1,j]\big), \\
 E_{zy}^{n+1}[i,j] &=
 c^a_y[i,j]\, E_{zy}^n[i,j]
-- c^b_y[i,j]\, \big(H_x^{n+1/2}[i,j] - H_x^{n+1/2}[i,j-1]\big), \\
+-c^b_y[i,j]\, \big(H_x^{n+1/2}[i,j] - H_x^{n+1/2}[i,j-1]\big), \\
 E_z^{n+1}[i,j] &= E_{zx}^{n+1}[i,j] + E_{zy}^{n+1}[i,j],
 \end{aligned}
 $$
@@ -259,7 +259,7 @@ photonics, Luceda IPKISS) can consume the layout unchanged.
 The optics subsystem sits downstream of the SC IR compiler and
 upstream of the physical tooling (FDTD sanity, GDSII tape-out).
 
-```
+```text
 SC bitstream (from neuron / compiler)
        │
        ▼
@@ -357,7 +357,7 @@ print(f"GDSII written  : {info['filename']} "
 Typical output (CPython 3.12, sc-neurocore-engine wheel built from
 the repo):
 
-```
+```text
 Target         : SiPh-Generic
 Modulators     : 67
 Power mean_mW  : 0.3333

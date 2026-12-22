@@ -3,6 +3,7 @@
 This document contains automated hardware profiling results evaluating the `autonomous_learning` PyTorch GPU `TorchRuleLayer` bindings against native Rust WGPU compute pipelines mapping biological plasticity directly to edge devices via cross-platform shaders.
 
 ## Hardware & Environment Overview
+
 - **System Memory:** 31.1 GB RAM
 - **Compute Device:** NVIDIA GeForce GTX 1060 6GB (Pascal `sm_61`)
 - **Backend Enablers:** PyTorch 2.7.1+cu118 (GPU), Rust 1.80 (WGPU/Vulkan Shader), pollster 0.3.0

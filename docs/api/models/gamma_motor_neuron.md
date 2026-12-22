@@ -20,10 +20,12 @@
 Gamma motor neurons innervate intrafusal muscle fibres within muscle spindles, regulating proprioceptive sensitivity without producing extrafusal force. They form the efferent arm of the fusimotor system, adjusting spindle tension to maintain sensitivity across the full range of muscle lengths and velocities.
 
 Two functional subtypes:
+
 - **Dynamic gamma** (bag1 fibres): enhances velocity sensitivity of primary (Ia) afferents. Higher firing rate, weaker adaptation.
 - **Static gamma** (bag2/chain fibres): enhances length sensitivity of both primary (Ia) and secondary (II) afferents. Lower firing rate, stronger adaptation.
 
 Key electrophysiological features:
+
 - Smaller soma than alpha motor neurons → lower rheobase
 - Lower sustained firing rates (5-30 Hz) than alpha (10-50 Hz)
 - Spike-frequency adaptation via slow K+ current

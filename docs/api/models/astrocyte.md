@@ -96,6 +96,7 @@ cell model, not a spiking neuron.
 ### IP3R (inositol trisphosphate receptor)
 
 The IP3R is an intracellular Ca²⁺ channel on the ER membrane:
+
 - **Activation by IP3:** m_inf = IP3/(IP3+d1). Requires IP3 binding.
 - **Co-activation by Ca²⁺:** n_inf = Ca/(Ca+d5). Requires Ca²⁺ binding
   (Ca²⁺-induced Ca²⁺ release, CICR).
@@ -105,6 +106,7 @@ The IP3R is an intracellular Ca²⁺ channel on the ER membrane:
 ### Calcium-Induced Calcium Release (CICR)
 
 The positive feedback loop:
+
 1. Ca²⁺ binds IP3R → channel opens → more Ca²⁺ released from ER
 2. Released Ca²⁺ binds more IP3Rs → even more release
 3. This creates a regenerative Ca²⁺ wave
@@ -132,6 +134,7 @@ Total calcium $c_0$ is constant. This reduces the system from 4 to 3 ODEs
 
 The Li-Rinzel model produces Ca²⁺ oscillations with period ~10–100 s.
 The mechanism:
+
 - Rising phase: CICR (positive feedback via n_inf)
 - Peak: h inactivation (negative feedback)
 - Falling phase: SERCA pump removes Ca²⁺
@@ -140,6 +143,7 @@ The mechanism:
 ### IP3 as slow modulator
 
 IP3 production (from glutamate input) controls the oscillation regime:
+
 - Low IP3: stable low Ca²⁺ (no oscillation)
 - Moderate IP3: Ca²⁺ oscillation
 - High IP3: stable high Ca²⁺ (no oscillation)
@@ -154,6 +158,7 @@ This is a classical **Hopf bifurcation** controlled by the IP3 parameter.
 
 The AstrocyteModel represents a **glial cell** (astrocyte), not a neuron.
 Astrocytes do not produce action potentials. Instead, they communicate via:
+
 - Ca²⁺ waves (intracellular and intercellular)
 - Gliotransmitter release (glutamate, D-serine, ATP)
 - K⁺ buffering (spatial potassium regulation)
@@ -162,6 +167,7 @@ Astrocytes do not produce action potentials. Instead, they communicate via:
 
 The `current` parameter represents glutamate-driven IP3 production via
 metabotropic glutamate receptors (mGluR). When a nearby neuron fires:
+
 1. Glutamate released into synapse
 2. Astrocyte mGluR binds glutamate → PLC activation → IP3 production
 3. IP3 opens IP3R → Ca²⁺ release from ER
@@ -171,6 +177,7 @@ metabotropic glutamate receptors (mGluR). When a nearby neuron fires:
 
 The astrocyte forms the third element of the "tripartite synapse"
 (Araque et al. 1999):
+
 - Pre-synaptic neuron → glutamate
 - Post-synaptic neuron → response
 - Astrocyte → modulation (Ca²⁺-dependent gliotransmitter release)
@@ -334,6 +341,7 @@ Astrocytes are coupled via gap junctions (connexin-43), forming a
 **syncytium** that can propagate Ca²⁺ waves over millimetres. These
 intercellular waves coordinate neural activity across brain regions
 and are implicated in:
+
 - Epileptic seizure propagation
 - Cortical spreading depression (migraine)
 - Sleep-wake transitions
@@ -352,7 +360,7 @@ modulation.
 
 ### Test execution
 
-```
+```text
 18/18 PASSED in 6.27s
 ├── TestAstrocyteIsolation: 5 tests (defaults, float return, 3-var evolve, finite 100k, reset)
 ├── TestIP3R: 3 tests (m_inf/n_inf, h de-inactivation, CICR)

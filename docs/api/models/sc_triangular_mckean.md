@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # SCTriangularMcKeanNeuron
 
 `SCTriangularMcKeanNeuron` preserves the former SC-NeuroCore recurrence as an

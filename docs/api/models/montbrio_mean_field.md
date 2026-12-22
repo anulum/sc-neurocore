@@ -120,6 +120,7 @@ $$\tau \frac{dr}{dt} = \frac{\Delta}{\pi\tau} + 2rv$$
 $$\tau \frac{dv}{dt} = v^2 + \bar{\eta} + I_{ext} + J\tau r - (\pi\tau r)^2$$
 
 where:
+
 - r(t) ≥ 0: population firing rate (instantaneous, in Hz)
 - v(t): mean membrane potential (in QIF coordinates, not mV)
 - Δ > 0: heterogeneity width (Lorentzian half-width)
@@ -191,6 +192,7 @@ Trace: tr(J) = 4v*/τ
 Determinant: det(J) = (4v*² - 2r*(Jτ - 2π²τ²r*)) / τ²
 
 **Stability conditions:**
+
 - tr(J) < 0 ↔ v* < 0 (stable if mean potential is negative)
 - det(J) > 0 (positive curvature condition)
 
@@ -209,6 +211,7 @@ $$r^*_{Hopf} = \frac{J}{2\pi^2\tau}$$
 | Moderate η̄, J near critical | Limit cycles | Collective oscillations |
 
 The transition between rest and oscillation can be:
+
 - **Abrupt** (saddle-node + Hopf): hysteresis, bistability
 - **Smooth** (SNIC): continuous onset, Type I macroscopic excitability
 
@@ -314,7 +317,7 @@ $$v_{n+1} = v_n + \Delta t \left[\frac{v_n^2 + \bar{\eta} + I + J\tau r_n - (\pi
 
 ### Algorithm
 
-```
+```text
 1. Compute effective input: I_eff = gain · current
 2. Rate equation:
    dr = Δ/(π·τ²) + 2·r·v/τ
@@ -409,12 +412,14 @@ have v* < 0, consistent with the trace condition.
 ### Exact vs Approximate Mean-Field
 
 The MPR model's exactness holds under specific conditions:
+
 1. N → ∞ (thermodynamic limit)
 2. All-to-all coupling (mean-field interaction)
 3. Lorentzian distribution of η
 4. QIF single-neuron dynamics
 
 Violations of these conditions introduce errors:
+
 - **Finite N:** fluctuations of order 1/√N around the MPR prediction
 - **Sparse coupling:** corrections depend on network topology (degree distribution)
 - **Non-Lorentzian heterogeneity:** Gaussian heterogeneity requires approximate methods (e.g., moment closure)
@@ -458,6 +463,7 @@ all oscillation periods and halves all frequencies.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - v² computation: 1 DSP
 - (πτr)² computation: 1 DSP
 - Accumulations and multiplies: 1 DSP
@@ -469,6 +475,7 @@ all oscillation periods and halves all frequencies.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - r range [0, 100]: needs 7 integer bits
 - v range [−50, 50]: needs 7 integer bits (including sign)
 - 16 fractional bits give resolution ~1.5×10⁻⁵, adequate for the
@@ -481,6 +488,7 @@ functions are required.
 ### Timing
 
 At 100 MHz:
+
 - All computations: ~5 cycles (2 multiplies + 3 additions, pipelined)
 - **Total: 5 cycles = 50 ns per step**
 - Benchmark comparison: CPU 39.2 ns/step → FPGA is comparable for

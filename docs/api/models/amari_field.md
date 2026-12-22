@@ -20,7 +20,7 @@ For site `i` on a periodic uniform grid,
 
 $$
 \tau\frac{du_i}{dt} = -u_i
-  + \Delta x\sum_j w(d(i,j))H(u_j) + I_i,
+  +\Delta x\sum_j w(d(i,j))H(u_j) + I_i,
 $$
 
 where

@@ -97,7 +97,7 @@ flowchart LR
 
 ### 2.2 AER Bridge Module
 
-```
+```text
 ┌───────────────────────────────────────────────────┐
 │  sc_dvs_aer_bridge                                │
 │                                                    │
@@ -525,7 +525,7 @@ for i in range(4):
 For sensors with SPI interfaces (DAVIS 346, IMX636 SPI mode),
 the event deserialiser precedes the AER bridge:
 
-```
+```text
 SPI MISO → Shift Register → Event Parser → dvs_valid/addr/pol/ts → AER Bridge
 ```
 

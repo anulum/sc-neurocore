@@ -35,6 +35,7 @@ both glutamate binding (presynaptic) AND postsynaptic depolarisation to conduct.
 $$I_{\text{NMDA}} = g_{\text{NMDA}} \cdot \text{glutamate} \cdot B(V_d) \cdot (V_d - E_{\text{NMDA}})$$
 
 where:
+
 - $g_{\text{NMDA}}$ is the NMDA conductance (default: 1.5)
 - glutamate is the presynaptic neurotransmitter concentration [0, 1]
 - $B(V_d)$ is the Mg²⁺ block factor at dendritic potential
@@ -206,7 +207,7 @@ For completeness, properties present in real NMDA channels but not in this model
 
 ## 3. Pipeline Position
 
-```
+```text
 Presynaptic neuron                    External input
      │                                      │
      ▼ (glutamate)                          ▼ (i_soma)
@@ -517,6 +518,7 @@ universal across cortical neuron models. To change E_L, subclass and override.
 
 AMPA channels provide fast excitation (decay ~2ms) complementary to NMDA's
 slow excitation (decay ~100ms). We omit AMPA because:
+
 1. The model focuses on NMDA coincidence detection specifically
 2. The `i_soma` input can represent AMPA-like fast excitation externally
 3. Adding AMPA would double the number of parameters without adding new qualitative behaviour
@@ -551,6 +553,7 @@ or use a different neuron model.
 ### Glutamate as a normalised variable
 
 The `glutamate` input is treated as a dimensionless concentration in [0, 1], where:
+
 - 0 = no glutamate release
 - 1 = maximal (saturating) glutamate concentration
 

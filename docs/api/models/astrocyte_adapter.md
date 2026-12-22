@@ -77,6 +77,7 @@ are observed to release gliotransmitter (Parpura & Bhatt 1998). Below
 ### Adapter pattern
 
 The AstrocyteNeuron follows the **Adapter design pattern** (GoF):
+
 - **Target interface:** `step(current) → int`, `v` attribute, `reset()`
 - **Adaptee:** AstrocyteModel (step → float)
 - **Adapter:** AstrocyteNeuron (thresholds Ca²⁺ → int)
@@ -84,6 +85,7 @@ The AstrocyteNeuron follows the **Adapter design pattern** (GoF):
 ### Ca²⁺ oscillation → spike bursts
 
 When the underlying AstrocyteModel oscillates:
+
 - Rising phase: Ca²⁺ crosses 0.3 µM → spike = 1
 - Peak: Ca²⁺ >> 0.3 µM → continuous spikes
 - Falling phase: Ca²⁺ drops below 0.3 µM → spike = 0
@@ -96,6 +98,7 @@ oscillation waveform and ca_threshold.
 ### Properties accessible
 
 The adapter exposes:
+
 - `ca` (property): current Ca²⁺ concentration
 - `ip3` (property): current IP3 concentration
 - `v` (attribute): = Ca²⁺ (pseudo-voltage)
@@ -140,6 +143,7 @@ print(f"Gliotransmitter release events: {mon.count}")
 ### Tripartite synapse wiring
 
 With the adapter, astrocytes can participate in Network wiring:
+
 - **Neuron → Astrocyte:** Excitatory projection carries glutamate →
   drives IP3 production → Ca²⁺ oscillation → "spikes"
 - **Astrocyte → Neuron:** Projection carries gliotransmitter effect →
@@ -182,7 +186,7 @@ access to the underlying Ca²⁺/IP3 dynamics.
 - **Source:** `src/sc_neurocore/neurons/models/astrocyte_adapter.py` — 90 lines.
 - **Composition:** Contains an AstrocyteModel instance (`_astro`).
 - **Properties:** `ca` and `ip3` delegate to `_astro`.
-- **__post_init__:** Creates AstrocyteModel with configured dt.
+- **`__post_init__`:** Creates AstrocyteModel with configured dt.
 - **Dataclass:** Uses `@dataclass`.
 - **Polyglot status:** Python owns the full adapter behaviour. Rust, Go, and
   Julia safety/service stubs exist for this surface, but this documentation
@@ -192,7 +196,7 @@ access to the underlying Ca²⁺/IP3 dynamics.
 
 ## Infrastructure Pipeline
 
-```
+```text
 AstrocyteNeuron (adapter)
 ├── step(current) → int {0, 1}
 │   └── delegates to AstrocyteModel.step()
@@ -298,6 +302,7 @@ are currently pipeline-limited.
 ### Limitations of the pattern
 
 The threshold conversion is a lossy transformation:
+
 - The continuous rate/concentration information is reduced to binary
 - The threshold choice affects the spike pattern significantly
 - For models with multi-dimensional output (WongWang returns tuple),
@@ -319,7 +324,7 @@ and preserve the continuous dynamics information. Currently not implemented.
 
 ### Test execution
 
-```
+```text
 18/18 PASSED in 3.82s
 ├── TestAdapterIsolation: 5 tests (defaults, binary return, v=Ca, reset, properties)
 ├── TestThreshold: 4 tests (fires when Ca>0.3, silent below, configurable, duty cycle)

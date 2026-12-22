@@ -5,7 +5,7 @@
 > names directories only; the counts (model modules, documentation pages, test
 > files and more) are generated in
 > [`docs/_generated/capability_snapshot.md`](docs/_generated/capability_snapshot.md).
-
+>
 > Last updated: 2026-11-15
 
 SC-NeuroCore is a three-tier stochastic computing framework: a Rust SIMD
@@ -13,7 +13,7 @@ engine, a Python simulation layer, and Verilog RTL for FPGA deployment.
 
 ## Directory Map
 
-```
+```text
 sc-neurocore/
 ├── engine/                 Rust crate (PyO3 bindings via bridge/)
 │   ├── src/
@@ -120,7 +120,7 @@ sc-neurocore/
 
 ## Data Flow
 
-```
+```text
                     +---------------------------------------------+
                     |           Python API                        |
                     |  (model modules, training, analysis)        |
@@ -166,7 +166,7 @@ The SHD (Spiking Heidelberg Digits) pipeline runs from training to a
 synthesised netlist and a PYNQ-Z2 driver package. Co-simulation checks the
 Verilog against its Q8.8 reference; no board run has validated it yet:
 
-```
+```text
 SpikingJelly DCLS max training (Vertex AI T4)
     |  75.2% test, cosine sigma 15 -> 0.23, 0% rounding drop
     v

@@ -223,6 +223,7 @@ with open("component.xml", "w") as f:
 ```
 
 The generated XML includes:
+
 - Bus interfaces (AXI4-Lite slave, clock, reset)
 - Port definitions with bit widths
 - File sets referencing the Verilog source

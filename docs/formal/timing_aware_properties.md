@@ -44,7 +44,7 @@ A `cover` on the synchronised-output transition keeps the proof non-vacuous. Thi
 
 Tasks register in a consumer's `formal_manifest.py` drift gate with the triple `(mode, engine, depth)` used by `example_*.sby`:
 
-```
+```text
 [options]
 mode bmc            # or `prove` for k-induction; the monitors reset cleanly and are induction-friendly
 depth <BOUND + margin>   # CDC: SYNC_DEPTH + 4; latency: BOUND + 2

@@ -33,24 +33,25 @@ and **hardware resource cost** (DSP/gate utilisation).
 ## Mathematical Foundation
 
 A Q*m*.*n* fixed-point number uses:
+
 - ***m* integer bits**, including the sign bit in two’s complement
 - ***n* fractional bits** (determining resolution)
 
 The value of a raw integer `r` in Q*m*.*n* format is:
 
-```
+```text
 value = r / 2^n
 ```
 
 **Encoding** a float to Q-format:
 
-```
+```text
 raw = round(value × 2^n)
 ```
 
 **Range** of representable values:
 
-```
+```text
 min = -2^(m+n-1) / 2^n = -2^(m-1)
 max = (2^(m+n-1) - 1) / 2^n = 2^(m-1) - 2^(-n)
 ```
@@ -411,7 +412,7 @@ python -m sc_neurocore.neurons precision lif
 
 Output (abridged):
 
-```
+```text
 Precision analysis for: LIF
 ========================================================================
 

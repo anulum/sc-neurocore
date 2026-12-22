@@ -20,6 +20,7 @@
 Golgi cells are large inhibitory interneurons in the cerebellar granular layer. They provide tonic and phasic GABAergic/glycinergic inhibition to granule cells at glomeruli, forming feedforward and feedback inhibitory loops that control granule cell excitability and temporal filtering of mossy fibre input.
 
 Key features:
+
 - **Spontaneous pacemaker firing** (3-10 Hz): driven by persistent Na (INaP) + Ih + depolarised leak
 - **11 ionic currents** (Solinas 2007): Na_t, Na_p, K_dr, K_A, K_M, Ca_T, Ca_N, BK, SK, Ih, leak
 - **Two Ca channels**: T-type (low-voltage, rebound) and N-type (high-voltage, AHP trigger)

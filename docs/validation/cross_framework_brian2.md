@@ -11,6 +11,7 @@ and efficient neural simulator. eLife 8:e47314.
 ## Test 1: Single LIF (Exact Parity)
 
 Identical LIF neuron with constant current in both simulators:
+
 - ODE: dv/dt = (-v + 14mV) / 20ms
 - Threshold: 10mV, Reset: 0mV
 - dt = 0.1ms, duration = 500ms

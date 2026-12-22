@@ -10,7 +10,7 @@ implementations that compile directly to FPGA.
 
 Standard self-attention computes:
 
-```
+```text
 Attention(Q, K, V) = softmax(Q @ K^T / sqrt(d_k)) @ V
 ```
 
@@ -21,7 +21,7 @@ energy of an addition.
 Spike-Driven Self-Attention (SSA, Zhou et al. 2023) replaces the
 softmax-scaled dot product with binary spike gating:
 
-```
+```text
 SSA(Q, K, V) = SpikeFunction(Q) AND SpikeFunction(K)^T @ V
 ```
 
@@ -105,7 +105,7 @@ for t in range(200):
 
 The SSM evolves a hidden state h:
 
-```
+```text
 h[t] = A @ h[t-1] + B @ x[t]     # linear state update
 y[t] = C @ h[t]                    # linear readout
 spike[t] = y[t] > threshold        # spike output gate
@@ -149,13 +149,13 @@ CPG encoding has two advantages over sinusoidal:
 
 Stochastic computing uses AND gates for multiplication:
 
-```
+```text
 P(A AND B) = P(A) × P(B)    (for independent bitstreams)
 ```
 
 SSA uses AND operations between binary spike vectors for attention:
 
-```
+```text
 attention_weight[i,j] = spike_Q[i] AND spike_K[j]
 ```
 

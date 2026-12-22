@@ -39,12 +39,14 @@ SC-NeuroCore is a stochastic computing framework that represents numerical value
 The universal data structure enabling seamless domain conversion.
 
 **Capabilities:**
+
 - Probability to bitstream: `to_bitstream(length=1024)`
 - Bitstream to probability: `to_prob()` via temporal averaging
 - Probability to quantum: `to_quantum()` via Bloch sphere mapping
 - Domain detection and automatic conversion
 
 **Implementation:**
+
 ```python
 ts = TensorStream.from_prob([0.3, 0.7, 0.5])
 bitstream = ts.to_bitstream(length=1024)  # Binary {0,1}^N
@@ -52,6 +54,7 @@ quantum = ts.to_quantum()                  # |ψ⟩ = α|0⟩ + β|1⟩
 ```
 
 **Physics:**
+
 - Bernoulli sampling: P(bit=1) = probability value
 - Born rule: p = |β|² for quantum conversion
 - θ = p × π for Bloch sphere angle
@@ -63,6 +66,7 @@ quantum = ts.to_quantum()                  # |ψ⟩ = α|0⟩ + β|1⟩
 Central coordination system for multi-layer processing pipelines.
 
 **Capabilities:**
+
 - Layer registration and dependency management
 - Automatic forward pass ordering
 - State synchronization across layers
@@ -76,6 +80,7 @@ Central coordination system for multi-layer processing pipelines.
 Metacognitive capabilities for self-monitoring systems.
 
 **Capabilities:**
+
 - Performance introspection
 - Resource usage tracking
 - Anomaly self-detection
@@ -89,6 +94,7 @@ Metacognitive capabilities for self-monitoring systems.
 Continuous operation and recovery mechanisms.
 
 **Capabilities:**
+
 - State persistence and recovery
 - Graceful degradation under failures
 - Self-healing architecture
@@ -102,6 +108,7 @@ Continuous operation and recovery mechanisms.
 Distributed state management for fault tolerance.
 
 **Capabilities:**
+
 - State synchronization across instances
 - Consensus mechanisms
 - Conflict resolution
@@ -114,6 +121,7 @@ Distributed state management for fault tolerance.
 Model Definition Language parser for configuration.
 
 **Capabilities:**
+
 - Network architecture specification
 - Parameter configuration
 - Training pipeline definition
@@ -128,12 +136,14 @@ Model Definition Language parser for configuration.
 Fully-connected layer with stochastic computing.
 
 **Specifications:**
+
 - Configurable neuron count (n_neurons)
 - Variable bitstream length (default: 2048)
 - Per-neuron parameter customization
 - STDP-compatible weight update
 
 **Operations:**
+
 - Forward: AND-based multiplication
 - Accumulation: Popcount summation
 - Activation: FSM-based sigmoid/tanh
@@ -147,12 +157,14 @@ Fully-connected layer with stochastic computing.
 Stochastic convolution for spatial feature extraction.
 
 **Specifications:**
+
 - Kernel sizes: 1×1 to 7×7
 - Stride and padding support
 - Depthwise separable option
 - Pooling integration
 
 **Hardware Mapping:**
+
 - Each kernel weight: 1 AND gate
 - Spatial sharing reduces gate count
 - Suitable for edge vision processing
@@ -164,11 +176,13 @@ Stochastic convolution for spatial feature extraction.
 Temporal sequence processing with internal state.
 
 **Implementations:**
+
 - StochasticRNN: Basic recurrence
 - StochasticLSTM: Long short-term memory gates
 - StochasticGRU: Gated recurrent unit
 
 **Memory Efficiency:**
+
 - State stored as compact bitstreams
 - Temporal correlation preserved
 - Gradient-free Hebbian alternatives
@@ -180,6 +194,7 @@ Temporal sequence processing with internal state.
 Self-attention mechanism for transformers.
 
 **Capabilities:**
+
 - Multi-head attention
 - Stochastic Q, K, V projections
 - Causal masking for autoregressive models
@@ -194,6 +209,7 @@ Self-attention mechanism for transformers.
 High-performance SIMD-optimized layer.
 
 **Optimizations:**
+
 - 64-bit packed bitstream operations
 - NumPy vectorized AND/XOR/popcount
 - Cache-friendly memory layout
@@ -208,6 +224,7 @@ High-performance SIMD-optimized layer.
 Hardware-inspired crossbar array simulation.
 
 **Features:**
+
 - Crossbar array topology
 - Conductance-based weights
 - Non-ideal device effects (stuck-at, drift)
@@ -222,6 +239,7 @@ Hardware-inspired crossbar array simulation.
 Multi-modal data fusion capabilities.
 
 **Capabilities:**
+
 - Late fusion (decision level)
 - Early fusion (feature level)
 - Cross-modal attention
@@ -234,6 +252,7 @@ Multi-modal data fusion capabilities.
 Online learning with stochastic plasticity.
 
 **Learning Rules:**
+
 - Hebbian: Δw ∝ x·y
 - Anti-Hebbian: Δw ∝ -x·y
 - STDP: Timing-dependent updates
@@ -248,13 +267,15 @@ Online learning with stochastic plasticity.
 Leaky Integrate-and-Fire with stochastic threshold.
 
 **Parameters:**
+
 - v_rest: Resting potential (default: 0.0)
 - v_threshold: Spike threshold (default: 1.0)
 - tau_mem: Membrane time constant (default: 20.0 ms)
 - noise_std: Membrane noise (default: 0.02)
 
 **Dynamics:**
-```
+
+```text
 dV/dt = -(V - V_rest)/τ + I(t) + noise
 spike if V > V_threshold + stochastic_noise
 ```
@@ -268,6 +289,7 @@ spike if V > V_threshold + stochastic_noise
 Biologically plausible spiking dynamics.
 
 **Capabilities:**
+
 - Regular spiking (RS)
 - Fast spiking (FS)
 - Intrinsically bursting (IB)
@@ -275,7 +297,8 @@ Biologically plausible spiking dynamics.
 - Low-threshold spiking (LTS)
 
 **Equations:**
-```
+
+```text
 dv/dt = 0.04v² + 5v + 140 - u + I
 du/dt = a(bv - u)
 if v ≥ 30 mV: v ← c, u ← u + d
@@ -288,6 +311,7 @@ if v ≥ 30 mV: v ← c, u ← u + d
 Multi-compartment dendritic computation.
 
 **Features:**
+
 - Spatial input separation
 - Local dendritic nonlinearities
 - Dendritic spike generation
@@ -300,6 +324,7 @@ Multi-compartment dendritic computation.
 Self-regulating firing rate maintenance.
 
 **Mechanisms:**
+
 - Threshold adaptation
 - Synaptic scaling
 - Intrinsic plasticity
@@ -312,6 +337,7 @@ Self-regulating firing rate maintenance.
 Integer-only computation for hardware.
 
 **Specifications:**
+
 - 8-bit or 16-bit state variables
 - Fixed-point arithmetic
 - No floating-point operations
@@ -326,6 +352,7 @@ Integer-only computation for hardware.
 Core stochastic synapse implementation.
 
 **Operations:**
+
 - Weight: AND gate (1 gate)
 - Accumulation: Popcount
 - Delay: Shift register
@@ -339,12 +366,14 @@ Core stochastic synapse implementation.
 Spike-Timing-Dependent Plasticity for unsupervised learning.
 
 **Learning Rule:**
-```
+
+```text
 Δw = A+ × exp(-Δt/τ+) if Δt > 0 (LTP)
 Δw = A- × exp(+Δt/τ-) if Δt < 0 (LTD)
 ```
 
 **Parameters:**
+
 - A+, A-: Learning rates
 - τ+, τ-: Time constants (default: 20 ms)
 
@@ -355,7 +384,8 @@ Spike-Timing-Dependent Plasticity for unsupervised learning.
 Three-factor learning for reinforcement.
 
 **Rule:**
-```
+
+```text
 Δw = η × eligibility × reward
 eligibility = ∫ STDP(t) × exp(-t/τ_e) dt
 ```
@@ -367,6 +397,7 @@ eligibility = ∫ STDP(t) × exp(-t/τ_e) dt
 Vector dot product via stochastic streams.
 
 **Implementation:**
+
 - Element-wise AND
 - Parallel popcount
 - Scaled output probability
@@ -380,6 +411,7 @@ Vector dot product via stochastic streams.
 High-dimensional vector symbolic architecture.
 
 **Operations:**
+
 | Operation | Mathematical | Implementation |
 |-----------|--------------|----------------|
 | Bind | c = a ⊕ b | XOR |
@@ -395,6 +427,7 @@ High-dimensional vector symbolic architecture.
 Transformer architecture in stochastic domain.
 
 **Components:**
+
 - Multi-head self-attention (SC)
 - Feed-forward network (SC)
 - Layer normalization (approximate)
@@ -409,6 +442,7 @@ Transformer architecture in stochastic domain.
 Message-passing on graph structures.
 
 **Capabilities:**
+
 - GCN-style aggregation
 - GraphSAGE sampling
 - Attention-based weighting
@@ -421,6 +455,7 @@ Message-passing on graph structures.
 Combinatorial optimization via spin dynamics.
 
 **Algorithm:**
+
 1. Initialize random spins S_i ∈ {-1, +1}
 2. Calculate local field H_i = ΣJ_ij×S_j + h_i
 3. Metropolis update with simulated annealing
@@ -429,6 +464,7 @@ Combinatorial optimization via spin dynamics.
 **Performance:** 21,259 steps/sec (50 spins)
 
 **Applications:**
+
 - MAX-CUT
 - Graph coloring
 - Traveling salesman
@@ -441,10 +477,12 @@ Combinatorial optimization via spin dynamics.
 Predictive modeling for planning.
 
 **Components:**
+
 - `predictive_model.py`: State transition prediction
 - `planner.py`: Action sequence optimization
 
 **Interface:**
+
 ```python
 model = PredictiveWorldModel(state_dim=10, action_dim=4)
 next_state = model.predict_next_state(current, action)
@@ -460,6 +498,7 @@ trajectory = model.forecast(initial, action_sequence)
 Privacy-preserving distributed training.
 
 **Protocol:**
+
 1. Local SC model training
 2. Weight aggregation (FedAvg)
 3. Differential privacy injection
@@ -472,6 +511,7 @@ Privacy-preserving distributed training.
 Continual learning without catastrophic forgetting.
 
 **Mechanisms:**
+
 - Elastic Weight Consolidation (EWC)
 - Progressive neural networks
 - Memory replay buffers
@@ -484,6 +524,7 @@ Continual learning without catastrophic forgetting.
 Evolutionary optimization of network topology.
 
 **Algorithms:**
+
 - NEAT: Topology and weight evolution
 - ES: Evolution strategies
 - CMA-ES: Covariance matrix adaptation
@@ -498,7 +539,8 @@ Evolutionary optimization of network topology.
 Nucleotide-based data encoding.
 
 **Encoding:**
-```
+
+```text
 00 → A (Adenine)
 01 → C (Cytosine)
 10 → G (Guanine)
@@ -516,6 +558,7 @@ Nucleotide-based data encoding.
 Boolean network dynamics for morphogenesis.
 
 **Model:**
+
 - Nodes: Gene expression states (0/1)
 - Edges: Regulatory interactions
 - Dynamics: Synchronous/asynchronous update
@@ -527,6 +570,7 @@ Boolean network dynamics for morphogenesis.
 Global brain state modulation.
 
 **Neuromodulators:**
+
 - Dopamine: Reward/motivation
 - Serotonin: Mood/arousal
 - Norepinephrine: Attention/alertness
@@ -539,6 +583,7 @@ Global brain state modulation.
 Theoretical connectome digitization.
 
 **Pipeline:**
+
 1. Connectome extraction (theoretical)
 2. Neuron type classification
 3. Synapse weight estimation
@@ -553,6 +598,7 @@ Theoretical connectome digitization.
 Classical-quantum interface.
 
 **Capabilities:**
+
 - Amplitude encoding from bitstreams
 - Measurement collapse simulation
 - Entanglement-inspired correlations
@@ -565,6 +611,7 @@ Classical-quantum interface.
 Topological quantum computing simulation.
 
 **Features:**
+
 - Non-Abelian anyons
 - Braiding operations
 - Topological protection
@@ -579,6 +626,7 @@ Topological quantum computing simulation.
 Discrete time crystal dynamics.
 
 **Physics:**
+
 - Period doubling: 2T oscillation
 - MBL disorder: Anderson localization
 - Floquet drive: Periodic pulses
@@ -592,6 +640,7 @@ Discrete time crystal dynamics.
 Belousov-Zhabotinsky reaction computing.
 
 **Mechanisms:**
+
 - Oscillatory reactions
 - Spatial pattern formation
 - Chemical logic gates
@@ -604,6 +653,7 @@ Belousov-Zhabotinsky reaction computing.
 Mycelium-inspired distributed computing.
 
 **Features:**
+
 - Nutrient-based signaling
 - Network growth/pruning
 - Resource optimization
@@ -616,6 +666,7 @@ Mycelium-inspired distributed computing.
 Mechanical spring-mass networks.
 
 **Model:**
+
 - Nodes: Mass positions
 - Edges: Spring stiffnesses
 - Dynamics: Relaxation/equilibrium
@@ -627,6 +678,7 @@ Mechanical spring-mass networks.
 Stellar-scale computing structure.
 
 **Concept:**
+
 - Dyson sphere layers
 - Solar energy harvesting
 - 10²⁶ W power budget
@@ -659,6 +711,7 @@ Universal constructor patterns.
 Hawking radiation information processing.
 
 **Theoretical Capacity:**
+
 - Bekenstein bound storage
 - Event horizon bandwidth
 - Information paradox resolution (simulated)
@@ -670,6 +723,7 @@ Hawking radiation information processing.
 Closed timelike curves (CTC) simulation.
 
 **Capabilities:**
+
 - Deutsch-style CTC circuits
 - Consistency enforcement
 - Grandfather paradox resolution
@@ -681,6 +735,7 @@ Closed timelike curves (CTC) simulation.
 Super-Turing computational models.
 
 **Models:**
+
 - Oracle machines
 - Infinite-time Turing machines
 - Accelerating Turing machines
@@ -704,6 +759,7 @@ Quantum vacuum fluctuation utilization.
 Optimal matter configuration for computation.
 
 **Limits:**
+
 - Landauer: 0.017 eV per bit erasure @ 300K
 - Bremermann: 1.36×10⁵⁰ bits/s/kg
 - Bekenstein: 2πRE/(ℏc ln2) bits
@@ -715,6 +771,7 @@ Optimal matter configuration for computation.
 Computation in thermodynamic equilibrium.
 
 **Strategies:**
+
 - Reversible computing (zero dissipation)
 - Adiabatic processes
 - Maximum entropy utilization
@@ -740,6 +797,7 @@ Meta-simulation detection and optimization.
 Neuromorphic spike validity verification.
 
 **Protocol:**
+
 1. Commitment: H(bitstream)
 2. Challenge: Random index selection
 3. Response: Bit reveal + Merkle proof
@@ -752,6 +810,7 @@ Neuromorphic spike validity verification.
 Value alignment and constraint enforcement.
 
 **Capabilities:**
+
 - Action veto based on ethical rules
 - Utility function bounds
 - Deontological constraints
@@ -764,6 +823,7 @@ Value alignment and constraint enforcement.
 Model ownership verification.
 
 **Techniques:**
+
 - Weight-space embedding
 - Output backdoor patterns
 - Statistical fingerprinting
@@ -775,6 +835,7 @@ Model ownership verification.
 Anomaly detection and defense.
 
 **Mechanisms:**
+
 - Pattern matching (innate)
 - Adaptive response learning
 - Self/non-self discrimination
@@ -786,6 +847,7 @@ Anomaly detection and defense.
 Mathematical correctness guarantees.
 
 **Properties:**
+
 - Boundedness proofs
 - Termination analysis
 - Invariant verification
@@ -797,6 +859,7 @@ Mathematical correctness guarantees.
 Runtime safety enforcement.
 
 **Features:**
+
 - Output bounds checking
 - Gradient clipping
 - Activation monitoring
@@ -811,6 +874,7 @@ Runtime safety enforcement.
 RTL code generation for FPGAs.
 
 **Output:**
+
 - Synthesizable Verilog-2001
 - Parameterized modules
 - Testbench generation
@@ -823,6 +887,7 @@ RTL code generation for FPGAs.
 Analog circuit simulation.
 
 **Features:**
+
 - Transistor-level models
 - CMOS gate netlists
 - Parasitic extraction
@@ -834,6 +899,7 @@ Analog circuit simulation.
 Model export for deployment.
 
 **Capabilities:**
+
 - ONNX format export
 - Operator conversion
 - Quantization support
@@ -846,6 +912,7 @@ Model export for deployment.
 Hardware abstraction layer.
 
 **Interfaces:**
+
 - FPGA (Xilinx, Intel)
 - USB/PCIe communication
 - DMA transfers
@@ -864,7 +931,8 @@ Digital twin synchronization.
 Laser interference computing.
 
 **Physics:**
-```
+
+```text
 I = I₁ + I₂ + 2√(I₁I₂)cos(φ)
 ```
 
@@ -877,6 +945,7 @@ I = I₁ + I₂ + 2√(I₁I₂)cos(φ)
 Brain-computer interface integration.
 
 **Protocols:**
+
 - EEG signal processing
 - Spike sorting
 - Motor imagery classification
@@ -889,6 +958,7 @@ Brain-computer interface integration.
 Dynamic vision sensor integration.
 
 **Features:**
+
 - Event-based processing
 - Microsecond temporal resolution
 - Low power operation
@@ -912,7 +982,7 @@ Dynamic vision sensor integration.
 
 ### 13.2 Inter-Layer Coupling
 
-```
+```text
 L1 → L2: Quantum modulation of receptor sensitivity
 L2 → L3: Second messengers drive gene expression
 L3 → L4: Protein synthesis affects gap junctions
@@ -948,6 +1018,7 @@ metrics = get_global_metrics(layers)
 ### 14.2 VIBRANA Visualization
 
 Glyph vector (6D) components:
+
 - φ alignment (Golden ratio)
 - Fibonacci alignment
 - Metatron flow
@@ -962,6 +1033,7 @@ Glyph vector (6D) components:
 ### 15.1 Energy Profiler (`profiling/energy.py` - 2,114 lines)
 
 **Energy Model (45nm CMOS):**
+
 | Operation | Energy |
 |-----------|--------|
 | AND gate | 0.1 fJ |
@@ -976,6 +1048,7 @@ Glyph vector (6D) components:
 ### 15.2 Consciousness Analysis (`analysis/consciousness.py` - 2,281 lines)
 
 **Metrics:**
+
 - Integrated Information (Φ)
 - Global Workspace access
 - Attention schemas
@@ -988,6 +1061,7 @@ Glyph vector (6D) components:
 Subjective experience modeling.
 
 **Qualia Turing Test:**
+
 1. Generate internal state representation
 2. Map to conceptual space
 3. Produce metaphorical description
@@ -1000,6 +1074,7 @@ Subjective experience modeling.
 Civilization-scale computing metrics.
 
 **Scale:**
+
 - Type I: 10¹⁶ W (planetary)
 - Type II: 10²⁶ W (stellar)
 - Type III: 10³⁶ W (galactic)
@@ -1030,6 +1105,7 @@ Civilization-scale computing metrics.
 ### 17.1 Bitstream Utilities (`utils/bitstreams.py` - 6,590 lines)
 
 Core bitstream operations:
+
 - Generation (Bernoulli, Sobol, LFSR)
 - Correlation management
 - Decorrelation techniques
@@ -1038,6 +1114,7 @@ Core bitstream operations:
 ### 17.2 Connectome Loader (`utils/connectomes.py` - 2,767 lines)
 
 Neural connectivity data:
+
 - C. elegans (302 neurons)
 - Drosophila partial
 - Custom format support
@@ -1045,6 +1122,7 @@ Neural connectivity data:
 ### 17.3 FSM Activations (`utils/fsm_activations.py` - 2,443 lines)
 
 Finite state machine nonlinearities:
+
 - Stochastic tanh
 - Stochastic sigmoid
 - Stochastic ReLU
@@ -1052,6 +1130,7 @@ Finite state machine nonlinearities:
 ### 17.4 RNG Sources (`utils/rng.py` - 870 lines)
 
 Random number generation:
+
 - Mersenne Twister
 - LFSR
 - Sobol sequences
@@ -1118,6 +1197,7 @@ SC-NeuroCore v2.2.0 represents a stochastic computing framework with:
 - **35 runnable experiments** demonstrating all capabilities
 
 The framework is ready for:
+
 1. Academic research and publication
 2. Hardware prototype development
 3. Edge AI deployment

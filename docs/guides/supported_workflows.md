@@ -26,6 +26,7 @@ statement about speed, about other inputs, or about hardware.
 Install profile: base package.
 
 <!-- workflow: stochastic-neuron -->
+
 ```python
 from sc_neurocore import StochasticLIFNeuron
 
@@ -48,6 +49,7 @@ seed to reproduce a run.
 Install profile: base package.
 
 <!-- workflow: bitstream-product -->
+
 ```python
 from sc_neurocore import RNG, bitstream_to_probability, generate_bernoulli_bitstream
 
@@ -77,6 +79,7 @@ shrinks with the stream length; 65,536 bits give about three decimal places.
 Install profile: base package.
 
 <!-- workflow: equation-neuron -->
+
 ```python
 from sc_neurocore.neurons.equation_builder import from_equations
 
@@ -114,6 +117,7 @@ generate the text; checking it against the Python model needs Icarus Verilog
 and is a source-checkout workflow.
 
 <!-- workflow: equation-to-verilog -->
+
 ```python
 from sc_neurocore.compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import from_equations

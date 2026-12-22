@@ -19,7 +19,7 @@ drives them lives in [`api/network.md`](network.md).
 
 Each timestep the network executes (`network.py:170`-onwards):
 
-```
+```text
 zero population currents
 ─► apply_stimuli(t, dt)              ← stimulus.get_current(t [, dt])
 ─► apply_projections(last_spikes)

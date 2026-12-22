@@ -113,6 +113,7 @@ print(curriculum.schedule_summary())
 ### Why Curriculum Helps SNNs
 
 SNNs are harder to train than ANNs because:
+
 1. Binary activations → sparse gradients
 2. Temporal unrolling → gradient decay over T timesteps
 3. Threshold sensitivity → small parameter changes cause large rate changes

@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Formal verification inventory and qualification -->
+
 # Tutorial 52: Formal Equivalence Verification
 
 Prove that your generated Verilog produces identical outputs to the
@@ -67,7 +68,7 @@ on `PATH`). `result.passed` is true only for `PROVED`.
 2. **Miter circuit**: Drives both DUT and reference with identical
    symbolic inputs (SymbiYosys explores ALL values):
 
-   ```
+   ```text
    [symbolic inputs] → DUT     → spike_dut, v_dut
                      → Reference → spike_ref, v_ref
 
@@ -104,12 +105,14 @@ sby = generate_sby(
 ## Proof Scope
 
 The current LIF equivalence proof covers:
+
 - Membrane potential update (leak + input + noise)
 - Threshold crossing and spike generation
 - Reset after spike
 - Q8.8 fixed-point arithmetic
 
 Not covered (future work):
+
 - Refractory period (set to 0 for equivalence)
 - Multi-neuron layer interactions
 - Synapse weight multiplication

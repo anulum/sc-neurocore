@@ -104,16 +104,18 @@ cell. Network weights and the connectivity footprint remain external.
 
 ## Python API
 
-    from sc_neurocore.neurons.models.compte_wm import CompteWMNeuron
+```text
+from sc_neurocore.neurons.models.compte_wm import CompteWMNeuron
 
-    cell = CompteWMNeuron()
-    event = cell.step(
-        current=1.0,
-        spike_in=True,          # recurrent NMDA event
-        external_spike=True,   # external AMPA event
-        inhibitory_spike=False,
-    )
-    state = cell.get_state()
+cell = CompteWMNeuron()
+event = cell.step(
+    current=1.0,
+    spike_in=True,          # recurrent NMDA event
+    external_spike=True,   # external AMPA event
+    inhibitory_spike=False,
+)
+state = cell.get_state()
+```
 
 get_state() returns v, s_ampa, s_nmda, x_nmda, s_gaba, and ref_remaining.
 reset() clears those dynamic values while preserving every configuration
@@ -122,13 +124,15 @@ without partial state mutation.
 
 The complete batch API is:
 
-    result = cell.simulate(
-        currents,
-        recurrent_nmda_events,
-        external_ampa_events,
-        inhibitory_gabaa_events,
-        backend="auto",
-    )
+```text
+result = cell.simulate(
+    currents,
+    recurrent_nmda_events,
+    external_ampa_events,
+    inhibitory_gabaa_events,
+    backend="auto",
+)
+```
 
 Each event array contains only zero or one. The result contains six complete
 state traces, the sampled output-event vector, and all six final-state values.

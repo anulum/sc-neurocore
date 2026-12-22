@@ -20,10 +20,12 @@
 A motor unit is the functional unit of motor control: one alpha motor neuron and all the muscle fibres it innervates. Each spike triggers a twitch contraction. At low firing rates, individual twitches are visible. At higher rates, twitches fuse into smooth force (tetanus). This rate coding mechanism is the primary way the nervous system controls force output.
 
 Two subtypes modelled:
+
 - **Slow (type S):** small motor neuron, low force twitches, fatigue-resistant. Recruited first (Henneman size principle).
 - **Fast (type FF):** large motor neuron, high force twitches, fatigable. Recruited last for maximal effort.
 
 Key features:
+
 - Spike → muscle twitch (additive force increment)
 - Force decays exponentially between spikes
 - Force saturates at 1.0 (normalised)

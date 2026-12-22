@@ -52,6 +52,7 @@ and later identified as HCN (hyperpolarisation-activated cyclic
 nucleotide-gated) channels.
 
 Key properties of I_f:
+
 - **Reversal potential:** ~−20 mV (mixed Na⁺/K⁺ permeability)
 - **Activation range:** −60 to −100 mV (hyperpolarisation-activated)
 - **Slow kinetics:** τ_y = 100–600 ms
@@ -63,6 +64,7 @@ Key properties of I_f:
 
 DiFrancesco and Noble (1985) constructed a comprehensive ionic model
 of the Purkinje fibre incorporating:
+
 - Experimental voltage-clamp data from cardiac tissue
 - The newly discovered I_f current
 - All five AP phases with correct timing
@@ -239,6 +241,7 @@ The diastolic depolarisation rate at −85 mV:
 $$\frac{dV}{dt}\bigg|_{phase4} \approx \frac{-I_f - I_L - I_{K1}}{C_m}$$
 
 At V = −85 mV:
+
 - I_f ≈ −0.39 nA (inward, depolarising)
 - I_K1 ≈ 0.4 · 1/(1+e^{(−85+90+10)/10}) · (−85+90) = 0.4·0.38·5 ≈ 0.76 nA (outward)
 - I_L = 0.03·(−85+50) = −1.05 nA (inward)
@@ -257,10 +260,12 @@ I_f activation, and additional outward currents prolong phase 4.
 ### Autonomic Modulation (Theoretical)
 
 **Sympathetic (β-adrenergic):**
+
 - cAMP shifts I_f activation positive → faster phase 4 → tachycardia
 - In the model: equivalent to increasing g_f or shifting y_∞ right
 
 **Parasympathetic (vagal, muscarinic):**
+
 - IKACh opens → hyperpolarises maximum diastolic potential
 - cAMP decreases → I_f activation shifts negative → slower phase 4
 - In the model: equivalent to reducing g_f or adding outward current
@@ -338,7 +343,7 @@ stability requires dt < 2·τ_min = 0.1 ms.  With dt = 0.5 ms and
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. Read current V and all gates
 2. Na activation (m):
    m_inf = σ(V; -40, 8)
@@ -449,6 +454,7 @@ mechanism.
 ### AP Duration Sensitivity
 
 The AP duration (APD) is primarily controlled by:
+
 - **g_CaL:** larger → longer plateau → longer APD
 - **g_Kr:** larger → faster repolarisation → shorter APD
 - **g_K1:** larger → steeper phase 3 → shorter APD (end only)
@@ -493,6 +499,7 @@ muscle) explains the fast Purkinje fibre conduction velocity.
 | BRAM (18Kb) | 0–1 | 280 | ≥213 |
 
 **Breakdown:**
+
 - 6 Boltzmann functions (m_∞, h_∞, d_∞, f_∞, xr_∞, y_∞): 6 × ~20 LUT = ~120
 - IK1 Boltzmann (instantaneous): ~20 LUT
 - 6 time constant computations (with division): 6 × ~10 LUT = ~60
@@ -505,11 +512,13 @@ muscle) explains the fast Purkinje fibre conduction velocity.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - V range [−120, 60] mV: 8 integer bits sufficient
 - Gate variables [0, 1]: 16 fractional bits adequate
 - Conductances span 3 orders (0.01 to 15): need careful scaling
 
 **Q8.8 marginal for this model:**
+
 - g_Na = 15 is fine, but g_f = 0.01 requires 7+ fractional bits
   for adequate resolution (0.01/256 ≈ 4×10⁻⁵ resolution)
 - Gate products m³h can be very small (~10⁻⁹ at rest): underflow risk
@@ -517,6 +526,7 @@ muscle) explains the fast Purkinje fibre conduction velocity.
 ### Timing
 
 At 100 MHz with 10 sub-steps:
+
 - Each sub-step: ~20 cycles (6 Boltzmann + 6 gate updates + 7 currents)
 - Per integration step: 10 × 20 = 200 cycles = 2.0 µs
 - Benchmark comparison: CPU 586.7 ns/step (sequential), FPGA 2.0 µs but
@@ -526,6 +536,7 @@ At 100 MHz with 10 sub-steps:
 
 For FPGA cardiac simulations, the model must reproduce clinically
 relevant timescales:
+
 - At 100 MHz, 1 ms simulated = 200 cycles × (1ms/0.5ms) = 400 clock cycles
 - Real-time factor: 400 / 100,000 = 0.004 → **250× faster than real time**
 - A single Zynq-7020 can simulate ~213 Purkinje fibres at 250× real time

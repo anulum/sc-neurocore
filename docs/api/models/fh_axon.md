@@ -75,6 +75,7 @@ where P_eff = P · F · [C]ₒ / 1000 absorbs constants into effective
 permeability units (mA/cm² at unit gating).
 
 **Key properties of GHK vs ohmic:**
+
 - At V = 0: I = P_eff · (r − 1) (finite, well-defined via L'Hôpital)
 - GHK current is **rectifying**: larger for one polarity than the other
 - At large |V|, GHK current saturates (unlike ohmic which grows linearly)
@@ -303,6 +304,7 @@ sciatic nerve at 20°C.
 ### Why 50 Sub-Steps?
 
 The α/β rate functions create extremely fast dynamics:
+
 - α_m at V = 50: ~5.6 ms⁻¹ → τ_m ≈ 0.17 ms
 - The GHK current has exponential nonlinearity, amplifying numerical
   instability compared to ohmic formulations
@@ -318,7 +320,7 @@ for the relatively slow benchmark (19.88 µs/step).
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. Compute α/β rates for all 4 gates at current V:
    αm, βm (Na activation)
    αh, βh (Na inactivation)
@@ -400,6 +402,7 @@ The regenerative Na⁺ current takes over, driving V rapidly to ~50 mV.
 ### Example 3: GHK vs Ohmic Comparison at V = 50 mV
 
 At V = 50 mV (AP peak):
+
 - GHK Na⁺: Φ(50, 0.12) ≈ −0.041 → near reversal, very small current
 - Ohmic Na⁺ equivalent: (50 − 53.6) = −3.6 mV → also small
 - GHK K⁺: Φ(50, 48) ≈ 1.98·(48 − 0.138)/0.862 ≈ 110
@@ -454,6 +457,7 @@ The FH rate constants were measured at 20°C.  For other temperatures:
 $$\alpha_T = \alpha_{20} \cdot Q_{10}^{(T-20)/10}$$
 
 Typical Q₁₀ values:
+
 - m, h rates: Q₁₀ ≈ 2.2
 - n, p rates: Q₁₀ ≈ 3.0
 
@@ -474,6 +478,7 @@ At 37°C (mammalian): rates increase 3–5×, AP duration decreases to
 | BRAM (18Kb) | 0–1 | 280 | ≥152 |
 
 **Breakdown:**
+
 - 8 α/β rate functions: 8 × ~25 LUT = ~200 (each needs exp + division)
 - GHK current (3 calls): 3 × ~20 LUT = ~60 (exp + division)
 - 4 gate updates: 4 DSP
@@ -487,6 +492,7 @@ At 37°C (mammalian): rates increase 3–5×, AP duration decreases to
 
 The FH model is the most computationally expensive neuron model in
 SC-NeuroCore per step, due to:
+
 1. **50 sub-steps** (5× more than most models)
 2. **8 α/β rate functions** each requiring an exp() evaluation
 3. **3 GHK functions** each requiring an exp() evaluation
@@ -503,6 +509,7 @@ due to the deep sub-step pipeline.
 ### Fixed-Point Precision
 
 **Q16.16 required:**
+
 - P_Na = 88.4: needs 7 integer bits
 - g_L = 30.3: needs 6 integer bits
 - GHK driving force can reach ~100+: needs 7 integer bits

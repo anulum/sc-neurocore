@@ -44,6 +44,7 @@ in sc-neurocore's `Network(fim_lambda=λ)` modifies WEIGHTS, not
 PHASES. It does not implement the same feedback loop as Kuramoto FIM.
 
 To properly test λ_c, we would need to:
+
 1. Remove shared Poisson drive (use independent noise per neuron)
 2. Measure PHASE coherence R, not rate CV
 3. Extract LIF phases from spike times (e.g., via Hilbert transform)

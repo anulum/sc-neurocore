@@ -306,6 +306,7 @@ recovers within N cycles".
 ### 10.5 No bug found in this audit
 
 Audit found and addressed:
+
 - contract hardening now enforces finite/bounded dataclass fields for
   `RadiationProfile`, `FaultInjectionResult`, and `ResilienceReport`;
 - `FaultInjector.inject` rejects malformed arrays, invalid enums, invalid BER,

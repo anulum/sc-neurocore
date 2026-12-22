@@ -29,6 +29,7 @@ At $x = 0$: $\phi(0) = \exp(0) = 1$, so the function is continuous.
 $$S[t+1] = \lambda \cdot S[t] + \phi(k_t) \otimes v_t$$
 
 where:
+
 - $S \in \mathbb{R}^d$ is the recurrent key-value state vector
 - $\lambda \in [0, 1)$ is the exponential decay factor (default: 0.95)
 - $k_t$ is the key at time $t$
@@ -112,6 +113,7 @@ SpikingBrain proposes combining two complementary attention mechanisms:
    the lossy global state.
 
 This hybrid design is motivated by neuroscience observations:
+
 - **Short-term memory** (hippocampal replay, working memory) operates on a timescale
   of seconds to minutes → modelled by the local window
 - **Long-term memory** (cortical consolidation) operates over hours to years →
@@ -153,7 +155,7 @@ would cost $O(16^2) = O(256)$.
 
 ## 3. Pipeline Position
 
-```
+```text
 Input sequence (spike train or embedding)
     │
     ▼
@@ -552,6 +554,7 @@ and predictability.
 ### Numerical stability
 
 The ELU+1 feature map ensures $\phi(x) > 0$ for all finite $x$:
+
 - $\phi(x) = x + 1 > 0$ for $x > 0$ (since $x > -1$ is always true for $x > 0$)
 - $\phi(x) = \exp(x) > 0$ for all $x \leq 0$
 

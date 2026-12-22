@@ -63,7 +63,7 @@ The update retains the remaining dependency graph. Its npm audit still includes
 development, optional and peer dependencies; a passing npm result does not
 qualify the other ecosystem jobs or the whole security packet.
 
-### npm advisories on development-only packages without a released fix
+## npm advisories on development-only packages without a released fix
 
 `tools/security_scan/npm_advisory_exceptions.toml` names npm advisories that the
 audit accepts for at most two weeks per review. The audit reads every finding.
@@ -139,7 +139,7 @@ report explicitly records both identities. Other local version suffixes are
 refused. This checks upstream package advisories; it does not attest that a
 particular CPU wheel has no build-specific vulnerability.
 
-### PyPI advisories without a released fix
+## PyPI advisories without a released fix
 
 `tools/security_scan/python_advisory_exceptions.toml` names pip-audit advisories
 that the Python lock audit and the security packet accept for at most two weeks
@@ -162,7 +162,7 @@ record cannot stay.
 An invalid table blocks the audit. The report lists each accepted finding with its
 review date. Each record lapses at its review date and must be renewed or removed.
 
-### Conda inventory and vulnerability matching
+## Conda inventory and vulnerability matching
 
 The Pixi lane installs its committed Mojo environment with `pixi install --locked`.
 Syft 1.57.0 catalogs its installed `conda-meta/*.json` records. Each URL, SHA-256,
@@ -191,7 +191,7 @@ can miss vulnerabilities or misattribute package names and version ranges.
 Complete installed-package inventory does not establish complete advisory
 coverage. See [Anchore's ecosystem documentation](https://oss.anchore.com/docs/guides/vulnerability/ecosystems/).
 
-### Exact vendor-source exceptions
+## Exact vendor-source exceptions
 
 Each record in `tools/security_scan/advisory_exceptions.toml` names one advisory,
 locked package version, artifact digest, vendor source path, source digest and

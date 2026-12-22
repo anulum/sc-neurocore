@@ -220,7 +220,7 @@ To verify a new module:
 
 If a proof fails, SymbiYosys generates a counterexample trace:
 
-```
+```text
 SBY  0:00:02  sc_lif_neuron  engine_0: Status returned by engine: FAIL
 SBY  0:00:02  sc_lif_neuron  writing trace to ...sc_lif_neuron/engine_0/trace.vcd
 ```

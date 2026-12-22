@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Hodgkin-Huxley source and implementation fidelity
 
 The direct source is Hodgkin and Huxley (1952), “A quantitative description

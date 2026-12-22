@@ -39,7 +39,7 @@ argument for API compatibility, but it no longer affects the result.
 Every backend binds the same flat contract, which is what makes cross-language
 parity checkable:
 
-```
+```text
 gpfa_em(Y, C0, d0, R0, tau, max_iter, tol)
     -> (trajectories, C, d, R, log_likelihoods)
 ```

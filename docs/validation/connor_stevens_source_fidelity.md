@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Connor-Stevens source and implementation fidelity
 
 `ConnorStevensNeuron` retains the established catalogue name and the

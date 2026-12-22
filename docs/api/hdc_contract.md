@@ -37,7 +37,7 @@ must update this page and its tests in the same commit.
 |-----------|------------|----------|
 | Bind | `XOR(v1, v2)` | self-inverse: `a⊗a = 0`, `(a⊗b)⊗b = a`; commutative; distance-preserving |
 | Bundle | position-wise majority | strict majority of ones → 1, of zeros → 0; exact ties (even counts only) follow `tie_policy` |
-| Permute | `numpy.roll(v, shifts)` | cyclic **right** rotation for positive `shifts`: `ρ(v)[i] = v[(i − shifts) mod D]`; `ρ_a∘ρ_b = ρ_{a+b}`; `ρ_{-k}` inverts `ρ_k` |
+| Permute | `numpy.roll(v, shifts)` | cyclic **right** rotation for positive `shifts`: element `i` of `ρ(v)` is `v[(i − shifts) mod D]`; `ρ_a∘ρ_b = ρ_{a+b}`; `ρ_{-k}` inverts `ρ_k` |
 
 ### Bundle tie policy
 

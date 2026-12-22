@@ -444,7 +444,7 @@ their stable contracts are accepted.
 
 ### JOSS submission & review
 
-- Submit via https://joss.theoj.org/papers/new
+- Submit via <https://joss.theoj.org/papers/new>
 - Respond to reviewer feedback (estimated 4-8 weeks)
 
 ### Wheel trimming
@@ -543,6 +543,7 @@ Progress (2026-05-21): `ArcaneZenithCognitiveCore` now exposes a built-in outer-
 
 Position SC-NeuroCore as reference implementation for formal SNN
 verification:
+
 - Liveness: every reachable marking can fire at least one transition
 - Boundedness: token counts within proven upper bounds
 - Deadlock freedom: compiler output is provably deadlock-free

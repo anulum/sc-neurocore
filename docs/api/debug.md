@@ -263,7 +263,7 @@ side idiomatic.
 
 ## 3. Position in the pipeline
 
-```
+```text
  ┌─────────────┐       ┌───────────────┐        ┌──────────────────┐
  │  SC network │──────▶│   sc_scope    │──────▶ │  LiveAnalyzer    │
  │ (hardware)  │       │ (transport +  │        │   + triggers     │
@@ -354,7 +354,7 @@ print(f"per_neuron worst: neuron {summary['per_neuron_mismatches'].argmax()}")
 
 Sample output on a 1000×32 trace with one injected spike flip:
 
-```
+```text
 first divergence at t=500 n=7
 voltage_diff=0.0000
 mismatch_rate=3.1250e-05

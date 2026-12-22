@@ -12,6 +12,7 @@
 Martinotti cells are adapting interneurons with ascending axons that arborise in layer 1, targeting apical dendrites of pyramidal neurons across multiple cortical columns. They are a morphological subtype within the SST+ population, distinguished by stronger adaptation and lower rheobase.
 
 Key electrophysiological features:
+
 - Pronounced spike-frequency adaptation (strong M-current, Kv7)
 - Low rheobase due to reduced capacitance (C_m=0.8)
 - T-type Ca2+ for rebound spiking

@@ -26,6 +26,7 @@ both hidden layers, int8 weights and the standard LIF neuron.
 ## Provenance
 
 **Training:** `data/masquelier_shd/train_dcls_max.py`.
+
 - DCLS "max" delays, with SIG annealed by cosine from 15 to 0.
 - Standard LIF neurons, seed 0.
 - L1 weight penalty 3e-5, then iterative epsilon pruning with fine-tuning.
@@ -34,6 +35,7 @@ both hidden layers, int8 weights and the standard LIF neuron.
 - Checkpoint sha256: `b37d345a400c71796274e002a3811cbe422a0c30c684805208cc76adbad0251f`.
 
 **Export:** `python tools/export_shd_int_network.py TRAINING_REPO RUN_DIR best.pth 0 OUT_JSON`.
+
 1. Each delay layer is evaluated at SIG = 0 with rounded positions, and every
    channel's kernel must be a single tap.
 2. The per-channel kernel gains fold into the next layer's weights.

@@ -22,6 +22,7 @@ Two opposing mechanisms govern STP:
 the available vesicle pool.  With repeated firing, the pool depletes
 faster than it can be refilled.  The effective synaptic weight
 decreases with increasing presynaptic rate.
+
 - Mechanism: vesicle depletion at the readily releasable pool
 - Recovery time: τ_d ≈ 100–500 ms (vesicle replenishment)
 - Dominant at: cortical excitatory synapses (pyramidal → pyramidal)
@@ -30,6 +31,7 @@ decreases with increasing presynaptic rate.
 the release probability.  Residual Ca²⁺ from prior spikes adds to the
 Ca²⁺ from the current spike, increasing the probability that docked
 vesicles will fuse.
+
 - Mechanism: residual presynaptic Ca²⁺ accumulation
 - Decay time: τ_f ≈ 20–200 ms (Ca²⁺ clearance)
 - Dominant at: hippocampal mossy fibre synapses, some cortical facilitating synapses
@@ -254,7 +256,7 @@ introduces a slight sequential bias but is accurate for dt ≪ min(τ).
 
 ### Algorithm
 
-```
+```text
 1. Input: I_eff = gain · current
 2. STP depression update:
    dx = (1-x)/τ_d − u·x·r
@@ -423,6 +425,7 @@ having dynamic (activity-dependent) coupling through the STP mechanism.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - u·x·J triple multiply: 2 DSP
 - STP updates (dx, du): 1 DSP (shared)
 - Rate update: 1 DSP
@@ -433,6 +436,7 @@ having dynamic (activity-dependent) coupling through the STP mechanism.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - r range [0, 200]: 8 integer bits
 - x, u range [0, 1]: 16 fractional bits
 - J = 5: 3 integer bits
@@ -440,6 +444,7 @@ having dynamic (activity-dependent) coupling through the STP mechanism.
 ### Timing
 
 At 100 MHz:
+
 - All computations: ~10 cycles
 - Benchmark: CPU 156.3 ns/step (notably slower due to 3 coupled
   differential equations with nonlinear interactions)

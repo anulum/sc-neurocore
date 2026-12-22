@@ -3,7 +3,7 @@
 © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
 © Code 2020–2026 Miroslav Šotek. All rights reserved.
 Contact: www.anulum.li | protoscience@anulum.li
-ORCID: https://orcid.org/0009-0009-3560-0851
+ORCID: <https://orcid.org/0009-0009-3560-0851>
 License: GNU AFFERO GENERAL PUBLIC LICENSE v3
 Commercial Licensing: Available
 
@@ -115,6 +115,7 @@ shifted = country_france.permute(1)
 ```
 
 Key properties verified by tests:
+
 - **Self-inverse**: `(a * b) * b == a` (similarity > 0.99)
 - **Quasi-orthogonality**: random 10k-bit vectors have similarity ~0.50
 - **Permute orthogonality**: `sim(v, permute(v, k))` ~0.50 for k >= 1
@@ -125,7 +126,7 @@ Key properties verified by tests:
 Maps Stochastic Colored Petri Nets to matrix algebra via two `DenseLayer`
 instances:
 
-```
+```text
 Places --[W_in]--> Transitions --[W_out]--> Places
   (marking)        (firing check)          (token production)
 ```
@@ -204,7 +205,7 @@ SCPN-Fusion-Core Packet C specification. The Fusion Core's neuro-symbolic
 compiler produces `{w_in, w_out, thresholds}` artifact dictionaries; the
 `PetriNetEngine` consumes them directly. This closes the loop:
 
-```
+```text
 SCPN-Fusion-Core Compiler  -->  artifacts dict  -->  PetriNetEngine.step()
      (Python, symbolic)                                 (Rust DenseLayer, SIMD)
 ```
@@ -317,6 +318,7 @@ through a single SIMD-accelerated bitstream engine. Existing approaches:
 - **CPN Tools**: Colored Petri net simulator with no neural or HDC capability.
 
 SC-NeuroCore v3.7 is, to our knowledge, the first engine where:
+
 1. An SNN `DenseLayer` forward pass doubles as a Petri net firing rule
 2. The same `BitStreamTensor` used for Bernoulli encoding also stores HDC hypervectors
 3. SIMD XOR+popcount serves both stochastic multiplication (AND+popcount) and HDC similarity (XOR+popcount) through the same dispatch infrastructure
@@ -325,6 +327,7 @@ SC-NeuroCore v3.7 is, to our knowledge, the first engine where:
 
 The v3.7 implementation shares the following concrete runtime components across
 the three compute paradigms:
+
 - The same `Vec<u64>` packed data layout
 - The same SIMD dispatch infrastructure (AVX-512/AVX2/NEON/portable)
 - The same rayon thread pool for parallelism
@@ -357,6 +360,7 @@ them natively on the same substrate as SNN computation.
 
 The combination of SNN + HDC within a single engine enables **neuro-symbolic
 architectures** where:
+
 - The neural layer (DenseLayer + LIF) handles pattern recognition and learning
 - The symbolic layer (HDCVector) handles compositional reasoning and memory
 - The transition layer (PetriNetEngine) handles state machines and control flow
@@ -371,6 +375,7 @@ SC-NeuroCore already has an IR compiler and SystemVerilog emitter (`ir_emit_sv`)
 The HDC operations (XOR, rotate, popcount) are **trivially synthesisable** to
 digital logic -- they map 1:1 to standard cells. This means a future FPGA or
 ASIC implementation of this shared bitstream runtime could execute:
+
 - Neural forward passes (AND gates + popcount trees)
 - HDC bind/bundle (XOR gates + majority voters)
 - Petri net transitions (same AND+popcount pipeline, different semantics)
@@ -382,6 +387,7 @@ registers rather than separate hardware blocks.
 
 Module C demonstrates that stochastic redundancy provides graceful degradation
 under bit-flip errors. At 1024-bit redundancy:
+
 - 40% random bit-flip rate still yields 100% correct Boolean decoding
 - This property is inherent to the stochastic computing paradigm
 
@@ -434,6 +440,7 @@ closer to a self-contained SCPN simulation engine.
 ### 7.2 Python Tests (29 new, 20 existing -- all passing)
 
 20 tests for `BitStreamTensor` + `HDCVector` covering:
+
 - Construction, from_packed roundtrip
 - XOR (allocating and in-place), hamming distance, rotate, bundle
 - Operator overloading (*, +), similarity, permute
@@ -441,6 +448,7 @@ closer to a self-contained SCPN simulation engine.
 - Symbolic query pattern (country-capital encoding)
 
 9 tests for `PetriNetEngine` covering:
+
 - Initialization, step dynamics, step count
 - History recording, reset, shape validation
 - Marking non-negativity invariant, token conservation

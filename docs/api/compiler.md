@@ -247,7 +247,7 @@ flowchart TB
 
 ### 2.2 Module Dependency Graph
 
-```
+```text
 sc_neurocore.compiler
 ├── equation_compiler               # Public equation-to-FPGA facade
 │   └── verilog_compiler            # Historical two-function facade
@@ -655,7 +655,6 @@ reason, derived from the capability matrix. `tools/hardware_path_support.py
 [supported-set table](../_generated/hardware_path_support.md), and a test fails
 when that file is not the current derivation.
 
-
 ### 3.8 One-Command Hardware Path of an Authored Equation
 
 Supply the ordered model declaration as JSON. This example uses Euler
@@ -689,7 +688,6 @@ report. Synthesis starts only after both traces agree. Where available,
 nextpnr runs for iCE40 and ECP5 using the digest-bound compile and parity
 records. The guarantee covers the recorded fixed-point comparisons.
 Board measurements and formal proofs have their own evidence.
-
 
 ## Stochastic dot-product design space
 
@@ -1875,11 +1873,11 @@ freshness. Design correctness still requires simulation and timing checks.
 
 2. **Yosys synthesis framework:**
    Wolf, C. "Yosys Open SYnthesis Suite."
-   https://yosyshq.net/yosys/, 2024.
+   <https://yosyshq.net/yosys/>, 2024.
 
 3. **CIRCT project:**
    LLVM Foundation. "Circuit IR Compilers and Tools."
-   https://circt.llvm.org/, 2024.
+   <https://circt.llvm.org/>, 2024.
 
 ---
 
@@ -2039,7 +2037,6 @@ library. A captureless C++14 lambda evaluates each argument once, preserving
 its type and keeping nested output growth linear. Those floating results differ from fixed-point approximations;
 portable C++ execution does not establish vendor HLS synthesis or FPGA timing.
 
-
 ## Rounding and Heaviside step
 
 `round(x)` rounds to the nearest integer with exact ties to even: `round(-1.5) = -2`, `round(-0.5) = 0`, and `round(2.5) = 2`. It takes one operand; decimal-place and output-array arguments are refused. `heaviside(x, at_zero)` takes two operands: negative inputs return zero, zero returns the complete second operand, and positive inputs return one. Both operands use the model's signed fixed-point format. Results saturate to that word, including formats that cannot represent positive one.
@@ -2059,7 +2056,6 @@ assert recompile_ir(compiled.graph.to_text()).graph.to_text() == compiled.graph.
 ```
 
 In strict-unit models, `round` rounds the magnitude in base units and retains the physical dimension; a display value of 1250 mV therefore rounds to 1 V. `heaviside` may compare a physical quantity with zero, but its second operand and result must be dimensionless. A symbolic derivative through either discontinuity is refused when it depends on the differentiation variable; independent step coefficients remain supported.
-
 
 ## Reciprocal square root
 
@@ -2093,7 +2089,6 @@ requires a provably positive argument, such as `v*v+1`; `rsqrt(v)` and
 `rsqrt(v*v)` refuse an unproven domain. State-independent calls remain opaque
 coefficients. Native source replay retains the authored function and units;
 the same integer program drives direct RTL and native SCIR/CIRCT lowering.
-
 
 ## General real powers
 

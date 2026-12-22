@@ -89,6 +89,7 @@ second argument triggers the STP update.
 $$dt (0.1) \ll \tau_m (20) \ll \tau_d (200) \ll \tau_f (600) \text{ ms}$$
 
 Four well-separated timescales:
+
 1. **dt (0.1 ms):** Integration timestep
 2. **τ_m (20 ms):** Membrane integration
 3. **τ_d (200 ms):** Depression recovery (vesicle refilling)
@@ -136,6 +137,7 @@ Strong facilitation after 5–10 rapid spikes.
 ### Depression-dominant vs facilitation-dominant
 
 The net effect depends on the balance:
+
 - **Depression-dominant** (τ_d < τ_f): x depletes faster than u builds
   → PSP amplitude decreases with repeated stimulation
 - **Facilitation-dominant** (τ_f > τ_d): u builds faster than x depletes
@@ -159,6 +161,7 @@ At high rate (f → ∞): x_ss → 0 → I_syn → 0 (complete depression).
 ### Update ordering matters
 
 The implementation updates in order:
+
 1. Recovery (x toward 1, u toward U)
 2. Facilitation (u += U·(1−u))
 3. Compute I_syn = A·u·x
@@ -176,6 +179,7 @@ are consumed.
 ### Paired-pulse facilitation/depression
 
 Two presynaptic spikes separated by interval Δt:
+
 - **Short Δt (< 50 ms):** Facilitation dominates → second PSP > first
   (paired-pulse facilitation)
 - **Long Δt (> 200 ms):** Depression dominates → second PSP < first
@@ -185,6 +189,7 @@ Two presynaptic spikes separated by interval Δt:
 ### Frequency-dependent filtering
 
 The STP acts as a frequency filter:
+
 - **Low-rate input (< 5 Hz):** Full synaptic strength (x ≈ 1, u ≈ U)
 - **Moderate-rate (5–20 Hz):** Facilitation → amplified response
 - **High-rate (> 50 Hz):** Depression → attenuated response
@@ -316,7 +321,6 @@ See `tests/test_model_tsodyks_markram.py`. No bugs found.
 
 10. **Only model with presynaptic STP:** Unique in SC-NeuroCore.
 
-
 ---
 
 ## Theoretical Context
@@ -334,12 +338,14 @@ or structural changes — it arises from presynaptic vesicle dynamics.
 The model captures two opposing mechanisms:
 
 **Short-term depression (STD):**
+
 - Each spike releases a fraction $U$ of available vesicles
 - Available fraction $x$ decreases with each spike
 - Recovery: $x$ returns to 1 with time constant $\tau_D$
 - Effect: high-frequency input → weaker synapses
 
 **Short-term facilitation (STF):**
+
 - Each spike transiently increases release probability $u$
 - Facilitated state $u$ decays back to $U_0$ with time constant $\tau_F$
 - Effect: successive spikes in a burst produce larger responses
@@ -357,6 +363,7 @@ maintaining the memory indefinitely without continuous metabolic cost.
 ### Temporal filtering
 
 The TM synapse acts as a band-pass filter for presynaptic firing rate:
+
 - **Low rate:** Full vesicle pool ($x \approx 1$), minimal facilitation
   ($u \approx U_0$) → baseline transmission
 - **Moderate rate:** Facilitation dominates ($u$ increases) → amplified
@@ -377,6 +384,7 @@ of two successive postsynaptic responses. In the TM model:
 - PPR ≈ 1: balanced or long inter-stimulus interval
 
 The PPR depends on the inter-stimulus interval (ISI):
+
 - Short ISI (<50 ms): strong depression or facilitation
 - Long ISI (>500 ms): both $x$ and $u$ have recovered → PPR ≈ 1
 
@@ -406,6 +414,7 @@ suitable for prefrontal cortex working memory circuits.
 ### Clinical relevance
 
 STP dysfunction is implicated in:
+
 - **Schizophrenia:** Altered facilitation/depression ratio in PFC
 - **Autism:** Enhanced depression at glutamatergic synapses
 - **Epilepsy:** Reduced depression allows runaway excitation

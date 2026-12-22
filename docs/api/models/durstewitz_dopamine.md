@@ -103,6 +103,7 @@ simultaneous effects:
 ### Net effect: up-state stabilisation
 
 The three D1 effects combine to:
+
 - **Stabilise existing up-states** (NMDA enhancement sustains)
 - **Prevent premature up-state entry** (Na⁺ shift + K⁺ enhancement)
 - **Reduce noise-driven transitions** (K⁺ enhancement)
@@ -114,6 +115,7 @@ memory; too little or too much impairs it.
 
 The NMDA current with Mg²⁺ block provides the positive feedback needed
 for bistability:
+
 - **Down state (V ≈ −65):** NMDA blocked → weak recurrence → stable rest
 - **Up state (V ≈ −50):** NMDA partially unblocked → strong recurrence →
   stable depolarised plateau
@@ -123,6 +125,7 @@ D1 agonism shifts the balance toward the up state (enhanced NMDA).
 ### m_inf Na⁺ shift
 
 The D1-induced shift of the Na⁺ activation midpoint:
+
 - d1=0: midpoint at −30 mV
 - d1=1: midpoint at −35 mV (shifted −5 mV)
 
@@ -139,11 +142,13 @@ shift reduces it significantly, preventing spurious spiking.
 
 The model was designed to explain persistent activity in PFC during
 working memory tasks (Goldman-Rakic 1995):
+
 1. Cue presentation → strong input → transition to up state
 2. Delay period → no input → NMDA recurrence maintains up state
 3. Response → up state read out and terminated
 
 D1 dopamine modulation controls the stability of this maintenance:
+
 - Low D1 → unstable up states → working memory failures
 - Optimal D1 → stable, selective up states → good WM performance
 - High D1 → overly stable → perseveration, difficulty switching
@@ -152,6 +157,7 @@ D1 dopamine modulation controls the stability of this maintenance:
 
 The model predicts the well-known inverted-U relationship between
 dopamine level and WM performance (Williams & Goldman-Rakic 1995):
+
 - d1=0.0: too excitable (no NA shift), noisy transitions
 - d1=0.3–0.5: optimal (balanced enhancement)
 - d1=1.0: too stable (strong K⁺), hard to initiate up states
@@ -159,6 +165,7 @@ dopamine level and WM performance (Williams & Goldman-Rakic 1995):
 ### D1=0 reduces to standard HH-like
 
 Without dopamine modulation (d1=0):
+
 - g_nmda' = g_nmda (no boost)
 - g_k' = g_k (no boost)
 - v_shift = 0 (no Na⁺ shift)
@@ -187,6 +194,7 @@ neuromodulation.
 ### Schizophrenia
 
 The dopamine hypothesis of schizophrenia (Howes & Kapur 2009) posits:
+
 - **Hyperdopaminergia** in striatum → positive symptoms
 - **Hypodopaminergia** in PFC → cognitive deficits (working memory)
 
@@ -234,7 +242,7 @@ and working memory deficits observed in ADHD.
 
 ## Infrastructure Pipeline
 
-```
+```text
 DurstewitzDopamineNeuron
 ├── step(current) → int {0, 1}
 ├── 1 Euler step + 6 exp() per call (dt=0.05ms)
@@ -309,7 +317,7 @@ See `tests/test_model_durstewitz_dopamine.py`.
 
 ### Test execution
 
-```
+```text
 12/12 PASSED in 10.38s
 ├── TestDurstewitzIsolation: 3 tests
 │   ├── step() → int {0,1}
@@ -370,6 +378,7 @@ activation stabilise these "up-states"?
 
 The model demonstrated that D1 agonism produces three synergistic
 effects that together stabilise persistent activity:
+
 1. Enhanced NMDA conductance — strengthens recurrent excitation
 2. Reduced Na⁺ window current — prevents premature spiking
 3. Enhanced K⁺ conductance — stabilises the up-state voltage
@@ -377,6 +386,7 @@ effects that together stabilise persistent activity:
 ### Prefrontal cortex working memory
 
 PFC neurons exhibit bistability during delay periods:
+
 - **Down-state** (~−65 mV): baseline firing, no maintained activity
 - **Up-state** (~−50 mV): persistent firing maintained by recurrent
   NMDA-mediated excitation
@@ -389,6 +399,7 @@ basis of working memory maintenance.
 ### D1 vs D2 dopamine
 
 The model specifically implements **D1 receptor** modulation:
+
 - D1 receptors are coupled to Gs proteins → increase cAMP → PKA
 - D1 activation enhances NMDA currents and K⁺ currents
 - D1 effects are slow (seconds) and modulatory, not fast synaptic

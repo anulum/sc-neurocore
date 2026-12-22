@@ -140,6 +140,7 @@ graph_out = to_nir(network)
 ## Nested Subgraphs
 
 NIR supports nested `NIRGraph` nodes. SC-NeuroCore wraps these as:
+
 - `SCSubgraphNode` for single-input single-output subgraphs
 - `SCMultiPortSubgraphNode` for multi-input/multi-output subgraphs
 

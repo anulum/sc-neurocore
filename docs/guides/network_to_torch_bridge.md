@@ -4,7 +4,7 @@
 <!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
-# SC-NeuroCore — Explicit bridge from declarative Network to differentiable torch execution
+<!-- SC-NeuroCore — Explicit bridge from declarative Network to differentiable torch execution -->
 
 # Network To Torch Bridge
 

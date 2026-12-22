@@ -32,7 +32,7 @@ $$
 $$
 v_{n+1} =
 V_\infty + (v_n - V_\infty)e^{-dt/\tau_m}
-+ \eta_n C(dt, \tau_m, \tau_\eta)
++\eta_n C(dt, \tau_m, \tau_\eta)
 $$
 
 where:

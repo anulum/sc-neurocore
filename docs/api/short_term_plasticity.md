@@ -60,12 +60,14 @@ depression updates $x$ after. This matches Markram et al. (1998) Eq. 3.
 The behaviour depends on the parameter ratios:
 
 **Depressing synapse** (high $U$, fast $\tau_d$, slow $\tau_f$):
+
 - First spike has large PSC (high $u \approx U = 0.5$, full $x = 1.0$)
 - Subsequent spikes: $x$ depletes faster than it recovers → PSC decreases
 - Models: cortical pyramidal-pyramidal (pyr-pyr) connections
 - Example: `new_depressing()` with $U = 0.5$, $\tau_d = 200$ ms, $\tau_f = 20$ ms
 
 **Facilitating synapse** (low $U$, slow $\tau_d$, fast $\tau_f$):
+
 - First spike has small PSC (low $u \approx U = 0.1$, full $x = 1.0$)
 - Subsequent spikes: $u$ grows faster than $x$ depletes → PSC increases
 - Models: cortical pyramidal-interneuron (pyr-FS) connections
@@ -226,7 +228,7 @@ neural code. Abbott & Regehr (2004) formalised this as a **temporal filter**:
 
 ## 3. Pipeline Position
 
-```
+```text
 Presynaptic spike train
     │
     ▼
@@ -492,6 +494,7 @@ Fastest of all 11 gap models — no `math.exp()`, pure arithmetic.
 ### Why facilitate before compute PSC, depress after?
 
 This ordering matches Markram et al. (1998) and captures the biological sequence:
+
 1. Ca²⁺ influx raises release probability (facilitation)
 2. Vesicle fusion occurs with the updated probability → PSC
 3. Released vesicles are consumed from the pool (depression)

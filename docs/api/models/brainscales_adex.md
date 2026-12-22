@@ -96,6 +96,7 @@ acceleration factor.
 ### Architecture (Schemmel et al. 2010; Pehle et al. 2022)
 
 BrainScaleS-2 is an **analog mixed-signal** neuromorphic processor:
+
 - **512 analog neuron circuits** per chip (AdEx model in analog electronics)
 - **130,000 plastic synapses** per chip
 - **1000× faster than biology:** Analog time constants are 1000× shorter
@@ -108,6 +109,7 @@ BrainScaleS-2 is an **analog mixed-signal** neuromorphic processor:
 
 The BrainScaleS approach uses **physical analog circuits** to implement
 the AdEx ODE:
+
 - Capacitors store membrane voltage (C_m is a physical capacitor)
 - Resistors implement the leak conductance (g_L is a physical resistor)
 - Exponential circuit implements the spike upstroke (using transistor
@@ -115,12 +117,14 @@ the AdEx ODE:
 - The dynamics evolve continuously in physical time — no digital clock
 
 Advantages:
+
 - **Extreme speed:** 1000× real-time without any clock cycles
 - **Low power:** ~200 mW per chip (analog computation is inherently
   energy-efficient for ODEs)
 - **Massively parallel:** All 512 neurons compute simultaneously
 
 Disadvantages:
+
 - **Fixed-point precision:** Analog components have ~6–8 bit effective
   resolution (vs 64-bit float in software)
 - **Device mismatch:** Manufacturing variations mean each neuron has
@@ -156,6 +160,7 @@ cancels in the update equations:
 $$dv = \frac{...}{\tau} \times \frac{dt \times hw\_speedup}{hw\_speedup} = \frac{...}{\tau} \times dt$$
 
 All analytical properties from the AdEx documentation apply:
+
 - Spike-frequency adaptation via w += b
 - ISI lengthening over time
 - Exponential spike initiation (delta_T controls sharpness)
@@ -165,6 +170,7 @@ All analytical properties from the AdEx documentation apply:
 ### Hardware calibration context
 
 On real BrainScaleS-2 hardware:
+
 - V_rest might be −64.7 instead of −65.0 (analog imprecision)
 - tau might be 19.3 instead of 20.0 (capacitor/resistor tolerance)
 - The calibration procedure maps desired parameters to DAC values
@@ -181,6 +187,7 @@ hardware context.
 ### Spike-frequency adaptation
 
 Identical to AdExNeuron:
+
 - Each spike increments w by b=7
 - Between spikes, w decays toward a(V−V_rest) with τ_w=100ms
 - ISI lengthens as w accumulates
@@ -199,7 +206,7 @@ With I=0: V decays to V_rest, w decays to 0. No spikes. Verified by test.
 
 ### Test execution
 
-```
+```text
 14/14 PASSED in 2.80s
 ├── TestBrainScaleSIsolation: 8 tests
 │   ├── construction (v=-65, w=0, hw_speedup=1000)
@@ -357,6 +364,7 @@ approach achieved competitive accuracy on MNIST and other benchmarks.
 ### Accelerated science applications
 
 The 1000× speedup enables:
+
 - **Evolutionary optimisation:** Evolve network configurations in
   minutes instead of hours
 - **Long-term plasticity:** Hours of biological STDP in seconds
@@ -367,6 +375,7 @@ The 1000× speedup enables:
 ### Analog noise as computational resource
 
 Device mismatch and analog noise in BSS-2 can be exploited:
+
 - Stochasticity for probabilistic inference
 - Regularisation (similar to dropout)
 - Model of biological neural variability

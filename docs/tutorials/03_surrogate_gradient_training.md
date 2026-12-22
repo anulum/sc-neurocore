@@ -76,7 +76,7 @@ lif = LIFCell(beta=0.9, threshold=1.0, surrogate_fn=atan_surrogate)
 
 Single-step dynamics:
 
-```
+```text
 v[t] = beta * v[t-1] + I[t]
 spike[t] = H(v[t] - threshold)     # Heaviside in forward, surrogate in backward
 v[t] -= spike[t] * threshold       # subtract reset

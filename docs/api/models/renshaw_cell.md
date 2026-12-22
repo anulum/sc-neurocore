@@ -20,6 +20,7 @@
 Renshaw cells are glycinergic inhibitory interneurons in the ventral horn of the spinal cord. They receive cholinergic excitation from motor neuron axon collaterals and provide recurrent (feedback) inhibition back to the same and synergist motor neuron pools. This recurrent inhibition circuit helps stabilise motor output, prevent oscillation, and sharpen the contrast between agonist and antagonist muscle activation.
 
 Key electrophysiological features:
+
 - High-frequency initial burst in response to motor neuron collateral input (nicotinic cholinergic drive)
 - Rapid adaptation: firing rate decays from initial burst within ~50 ms
 - Glycinergic output (inhibitory)

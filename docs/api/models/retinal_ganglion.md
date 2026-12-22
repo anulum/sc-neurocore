@@ -78,6 +78,7 @@ The RetinalGanglionCell implements a **point-process GLM** with three components
 $$\lambda(t) = \exp\!\bigl[k \ast s(t) + h \ast r(t) + b\bigr]$$
 
 where:
+
 - $k \ast s(t)$ is the convolution of the stimulus filter with recent inputs
 - $h \ast r(t)$ is the convolution of the history filter with recent spikes
 - $b$ is the baseline log-rate
@@ -131,7 +132,7 @@ the bipolar cell level.
 Both stimulus and history are stored in **ring buffers** with circular indexing.
 The convolution reads backward from the current write position:
 
-```
+```text
 convolve(buffer, kernel, write_idx):
     sum = 0
     for i in 0..n:
@@ -178,6 +179,7 @@ the history filter.
 ### Temporal frequency response
 
 The biphasic stimulus filter acts as a **band-pass** temporal filter:
+
 - Attenuates DC (steady state) — the excitatory and inhibitory lobes partially cancel
 - Peaks at ~50–200 Hz (depending on the relative timing of the two lobes)
 - Attenuates high frequencies — the Gaussian smoothing limits temporal resolution
@@ -187,6 +189,7 @@ This matches the temporal contrast sensitivity of biological RGCs.
 ### Refractory period analysis
 
 From the history filter:
+
 - At t = 0 ms after spike: h(0) = -15 × 1.0 + 0.3 × e^{-(5/3)²} = -15 + 0.003 ≈ -15
 - At t = 1 ms: h(1) = -15 × e^{-0.67} + 0.3 × e^{-(4/3)²} = -7.71 + 0.05 ≈ -7.66
 - At t = 3 ms: h(3) = -15 × e^{-2} + 0.3 × e^{-(2/3)²} = -2.03 + 0.19 ≈ -1.84
@@ -195,6 +198,7 @@ From the history filter:
 - At t = 10 ms: h(10) ≈ -0.01 + 0.07 ≈ +0.06
 
 The history filter creates:
+
 - **Absolute refractory** (~0–1 ms): h ≈ -15 to -8, effectively preventing any spike
 - **Relative refractory** (~1–5 ms): h ≈ -8 to -0.2, progressively reducing suppression
 - **Mild facilitation** (~5–10 ms): h ≈ +0.04, slightly increasing spike probability
@@ -245,11 +249,11 @@ All defaults from `RetinalGanglionCell::new()` in
 
 | Parameter | Default | Type | Description |
 |-----------|---------|------|-------------|
-| `stim_buffer` | [0.0; 20] | Vec<f64> | Stimulus ring buffer |
-| `stim_kernel` | [biphasic; 20] | Vec<f64> | Biphasic temporal filter |
+| `stim_buffer` | [0.0; 20] | `Vec<f64>` | Stimulus ring buffer |
+| `stim_kernel` | [biphasic; 20] | `Vec<f64>` | Biphasic temporal filter |
 | `stim_idx` | 0 | usize | Stimulus write position |
-| `hist_buffer` | [0.0; 30] | Vec<f64> | Spike history ring buffer |
-| `hist_kernel` | [refrac+burst; 30] | Vec<f64> | Post-spike history filter |
+| `hist_buffer` | [0.0; 30] | `Vec<f64>` | Spike history ring buffer |
+| `hist_kernel` | [refrac+burst; 30] | `Vec<f64>` | Post-spike history filter |
 | `hist_idx` | 0 | usize | History write position |
 | `baseline` | -3.0 | — | Baseline log-rate |
 | `on_centre` | true | bool | ON-centre (true) / OFF-centre (false) |
@@ -263,7 +267,7 @@ All defaults from `RetinalGanglionCell::new()` in
 
 ### Code structure (`engine/src/neurons/sensory/retinal_ganglion_cell.rs`)
 
-```
+```text
 step(input) → i32:
     // ON/OFF polarity
     effective = if on_centre: gain × input else: gain × (-input)
@@ -326,6 +330,7 @@ step(input) → i32:
 **Setup:** Default parameters, step input of 5.0 starting at step 0.
 
 **Step 1:** Input = 5.0 (ON-centre)
+
 1. stim_buffer[0] = 5.0
 2. Convolution: only stim_kernel[0] × 5.0 contributes (buffer mostly zero)
    stim_kernel[0] ≈ exp(-(0-3)²/8) - 0.5×exp(-(0-8)²/32) = exp(-1.125) - 0.5×exp(-2.0)
@@ -340,6 +345,7 @@ lobe of the stimulus filter overlaps with recent stimulus history.
 **Step ~5–8:** The biphasic filter's excitatory peak (centred at lag 3) now aligns
 with the strongest part of the stimulus onset. filtered_stim is maximised.
 If filtered_stim > 3.34 (needed to overcome baseline = -3.0 and reach λ×dt > 0.7):
+
 - log_rate > 0.34 → λ > 1.4 → λ×0.5 = 0.7 → SPIKE
 
 **After first spike:** History filter injects h(0) ≈ -15, strongly suppressing the
@@ -385,6 +391,7 @@ $$S(x, y) = \frac{A_c}{\sigma_c^2} e^{-r^2/2\sigma_c^2} - \frac{A_s}{\sigma_s^2}
 where r² = x² + y² and σ_s > σ_c (surround wider than centre).
 
 To use with this model, pre-filter the stimulus spatially:
+
 1. Convolve the image with the difference-of-Gaussians spatial filter
 2. Pass the filtered value at the cell's location as input to `step()`
 
@@ -418,6 +425,7 @@ To use with this model, pre-filter the stimulus spatially:
 | Latency at 100 MHz | | 300–500 ns |
 
 **Optimisation:** The 50 multiply-adds can be pipelined or parallelised:
+
 - Fully parallel: 50 DSP slices, 1 cycle
 - Serialised: 1 DSP slice, 50 cycles
 - Time-multiplexed: useful if simulating many RGCs sharing hardware

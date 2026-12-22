@@ -42,7 +42,7 @@ Polyglot mirrors enforce the same parameter/input boundary. Rust, Go, and Julia 
 
 ## Infrastructure Pipeline
 
-```
+```text
 GalvesLocherbachNeuron
 ├── step(weighted_input) → int {0,1} (stochastic)
 ├── Population: PoissonInput(weight=1.0, rate=500Hz)
@@ -58,7 +58,6 @@ GalvesLocherbachNeuron
 | Network | 2 | Population, spikes |
 | Analysis | 1 | spike_count |
 | **Total** | **14** | |
-
 
 ---
 
@@ -76,30 +75,37 @@ GalvesLocherbachNeuron
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `GalvesLocherbachNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 10000 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(GalvesLocherbachNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **N/A** — stochastic model, exact parity not applicable.
 
 ---

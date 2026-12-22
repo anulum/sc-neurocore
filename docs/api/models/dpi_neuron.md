@@ -27,6 +27,7 @@ The two coupled current-domain dynamics are
 \tau\frac{dI_{mem}}{dt} = \frac{I_{mem}}{I_\tau}
 \left(
 \frac{I_{in}}{1+I_{mem}/I_g}
+
 - I_\tau + I_{fb} - I_{ahp}
 \right),
 \]
@@ -36,6 +37,7 @@ The two coupled current-domain dynamics are
 \frac{I_{ahp}}{I_{\tau ahp}}
 \left(
 \frac{I_{spk}r(t)}{1+I_{ahp}/I_{ga}}
+
 - I_{\tau ahp}
 \right).
 \]

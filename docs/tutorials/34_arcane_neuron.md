@@ -9,7 +9,7 @@ No equivalent exists in any other toolkit.
 
 ## The Five Compartments
 
-```
+```text
 Input ──► GATE ──► FAST (tau=5ms) ──► WORKING (tau=200ms) ──► DEEP (tau=10s)
             ↑                                                       │
             └──── CONFIDENCE ◄──── NOVELTY ◄──── PREDICTOR ◄───────┘
@@ -128,7 +128,7 @@ print(f"Surprised learning rate: {surprised_lr:.4f}")  # higher
 
 ## 5. The Core Equations
 
-```
+```text
 gate = sigmoid(w_g @ [I, v_fast, v_work, confidence])
 I_eff = gate * I
 

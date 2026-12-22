@@ -357,7 +357,6 @@ Verilog modules in `hdl/` are verified via:
 - Testbenches in `tb/` with golden-vector comparison
 - Co-simulation parity checks against Python reference
 
-
 ## Typed scalar native IR
 
 Local Linux qualification exercises the default-feature Rust graph API, normal

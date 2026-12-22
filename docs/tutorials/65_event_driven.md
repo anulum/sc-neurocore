@@ -79,7 +79,7 @@ Larger weights or denser convergence keep the network active.
 4. **Idle neurons:** Never touched until they receive an event. A neuron
    that receives no input for 100 ms costs zero compute.
 
-```
+```text
 Algorithm:
   while event_queue not empty and t < duration:
       (t, target, weight) = event_queue.pop_min()
@@ -146,12 +146,14 @@ when no input spike arrives.
 ## When to Use Event-Driven vs Clock-Driven
 
 **Event-driven** is better when:
+
 - Network is large (>10K neurons)
 - Activity is sparse (<5% firing rate)
 - Delays are heterogeneous
 - Power efficiency matters (FPGA/ASIC deployment)
 
 **Clock-driven** is better when:
+
 - Network is small (<1K neurons)
 - Activity is dense (>20% firing rate)
 - You need exact timing alignment with external signals

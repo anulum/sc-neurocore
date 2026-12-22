@@ -42,6 +42,7 @@ reach 100+ GHz with near-zero switching energy (~10⁻¹⁹ J per gate).
 | `mit_josephson` | MIT-LL | Josephson-JJ | 8-bit |
 
 **Compilation notes**:
+
 - Use 8-bit or narrower data widths (gate budgets are small)
 - Overflow: saturate (no wrap — metastability risk at 4K)
 - SFQ pulse timing requires careful pipeline depth
@@ -149,6 +150,7 @@ demonstrated game-playing biological neural networks.
 | `cortical_labs_dishbrain` | Cortical Labs | DishBrain | 8-bit |
 
 **Compilation notes**:
+
 - Output is stimulation protocol, not RTL
 - Time constants are biological (ms–s scale)
 - Stochastic behaviour — no deterministic guarantee
@@ -211,6 +213,7 @@ Weebit Nano demonstrates 200 TOPS/W, licensed to TI and Onsemi.
 | `adesto_cbram` | Adesto | CBRAM | 8-bit |
 
 **Compilation notes**:
+
 - Weights stored as conductance states (analog)
 - Use drift compensation (§32) for long-term reliability
 - 8-bit is typical due to conductance resolution limits
@@ -324,6 +327,7 @@ ISS, Mars rovers, and deep-space missions.
 | `frontgrade_leon5` | Frontgrade | LEON5-FT | 32-bit | 250 MHz |
 
 **Compilation notes**:
+
 - Use TMR (Triple Modular Redundancy) via §7 SEU hardening
 - Combine with §50 fault tree for DO-254 Level A certification
 - Use supply chain risk scorer (§36) for ITAR compliance
@@ -360,6 +364,7 @@ provides natural nonlinear activation without transistors.
 | `imec_mtj_reservoir` | imec | MTJ-Reservoir | 8-bit |
 
 **Compilation notes**:
+
 - Reservoir computing mode: only readout layer trained
 - Use 8-bit widths (sub-fJ switching limits precision)
 - Ideal for temporal signal processing (EEG, vibration)
@@ -386,6 +391,7 @@ interfacing for in-vivo bioelectronic medicine.
 | `linkoping_organic` | Linköping | Organic-NN | 8-bit |
 
 **Compilation notes**:
+
 - Output is stimulation/recording protocol, not RTL
 - Wet computing: ionic time constants (100 ms – 10 s)
 - Biocompatible — no heavy metals
@@ -408,6 +414,7 @@ deployment for government, defence, and critical infrastructure.
 | `andes_ax45mpv` | Andes | AX45MPV | 16-bit | 1.5 GHz |
 
 **Compilation notes**:
+
 - Open ISA: no license fees or export restrictions
 - Use UCIe protocol mapper (§64) for chiplet-based designs
 - Combine with SBOM generator (§61) for EU CRA compliance
@@ -518,6 +525,7 @@ p = HardwareProfile.from_constraints(
 | `cortical_labs_dishbrain` | Cortical Labs | DishBrain | 8-bit |
 
 **Compilation notes**:
+
 - Uses the `map_wetware_mea` (§79) intelligence feature to translate SNN topology into spatio-temporal stimulations.
 
 ---

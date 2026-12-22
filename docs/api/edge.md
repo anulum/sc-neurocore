@@ -190,7 +190,7 @@ intrinsic burst) match the published $(a,b,c,d)$ tuples exactly.
 
 ### 1.8 Weight-blob wire format
 
-```
+```text
 offset | size | field
 -------+------+----------------------
   0    |  4   | magic  = 0x5343_574C ("SCWL")
@@ -293,7 +293,7 @@ Both shutdown paths reap the child.
 
 ## 3. Position in the pipeline
 
-```
+```text
         ┌──────────────────────────────────────────────┐
         │                Python design                  │
         │  (train / evolve a network, export weights)   │

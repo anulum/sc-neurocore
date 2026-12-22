@@ -420,6 +420,7 @@ model.get_state()     # → dict of current state variables
 ```
 
 Multi-input models accept additional arguments:
+
 - `AlphaNeuron.step(exc_current, inh_current)`
 - `COBALIFNeuron.step(current, delta_ge, delta_gi)`
 - `PinskyRinzelNeuron.step(current_soma, current_dend)`
@@ -427,6 +428,7 @@ Multi-input models accept additional arguments:
 - `CompteWMNeuron.step(current, spike_in)`
 
 Neural mass models return `float` (firing rate or EEG potential):
+
 - `WilsonCowanUnit`, `JansenRitUnit`, `WendlingNeuron`
 - `ErmentroutKopellPopulation`, `LarterBreakspearNeuron`
 - `SigmoidRateNeuron`, `SiegertTransferFunction`

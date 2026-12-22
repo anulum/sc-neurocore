@@ -469,7 +469,7 @@ claiming an approximate pass.
 
 Write ODEs in Brian2-style syntax in the Monaco editor:
 
-```
+```text
 dv/dt = -(v - E_L) / tau_m + I / C
 
 # threshold: v > -50
@@ -1047,7 +1047,6 @@ edits withdraw adoption while verified historical results remain exportable.
 See [background graph jobs](../studio/network-canvas.md#background-graph-jobs)
 for all six routes, limits, cancellation, restart and byte-custody details.
 
-
 ### Example: POST /api/simulate
 
 ```json
@@ -1153,7 +1152,6 @@ published absolute URL and omits capabilities. A federation SDK without UI
 entry-digest and bridge capability support is
 refused with a fixed diagnostic. This flag does not grant era admission,
 bridge services, backend access or host adoption.
-
 
 The destination must be new. The command snapshots the frontend, runs the same
 Node federation verifier on those bytes, and emits

@@ -75,7 +75,7 @@ values or `NaN` candidates appropriate to their low-level surface.
 
 ## Pipeline Coverage
 
-```
+```text
 GutkinErmentroutNeuron
 ├── Python: sc_neurocore.neurons.models.gutkin_ermentrout
 ├── Rust engine: engine/src/neurons/simple_spiking/gutkin_ermentrout.rs

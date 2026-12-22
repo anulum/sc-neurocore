@@ -25,7 +25,7 @@ Euler:
 $$
 \tilde\theta_{n+1}
 = \theta_n + \Delta t\left[(1-\cos\theta_n)
-+ (1+\cos\theta_n)gI_n\right].
++(1+\cos\theta_n)gI_n\right].
 $$
 
 It records an event when the unwrapped candidate crosses the configured phase

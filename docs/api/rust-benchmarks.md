@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Rust benchmark documentation -->
+
 # Rust Engine Benchmarks
 
 All measurements via Criterion 0.8, single-threaded, pure CPU.
@@ -222,12 +223,12 @@ compute cycles for the 64x32 dense contract.
 | Gamma motor | 161 µs (10k) | **16.1 ns** | 1 | LIF + adaptation |
 | Upper motor | 601.68 µs | **601.68 ns** | 4 | Pospischil RS + Ca²⁺, exact gates + conductance membrane |
 | Renshaw cell | 4.92 ms | **4.92 µs** | 50 | exact WB gates + adaptation |
-
-> Renshaw cell remeasured 2026-05-31 after exact gate, adaptation, conductance integration, and fail-closed state guards.
 | Motor unit | 327 µs (10k) | **32.7 ns** | 1 | exact LIF + force model |
 
+> Renshaw cell remeasured 2026-05-31 after exact gate, adaptation, conductance integration, and fail-closed state guards.
+>
 > Motor unit remeasured 2026-05-31 after exact membrane, adaptation, force-decay, subtype-parity, and fail-closed state guards.
-
+>
 > Alpha motor is the most expensive per-step model due to WB gating (50 sub-steps),
 > PIC evaluation, Ca2+ dynamics, and AHP computation at each sub-step.
 
@@ -237,25 +238,25 @@ compute cycles for the 64x32 dense contract.
 |-------|-------|--------|----------|-----------|-------|
 | Granule cell (D'Angelo 2001) | 10k | 7.64 ms | **764 ns** | 4 | exact gates + 8 conductances: Na, K_dr, K_A, Ca_T, K_Ca, Ih, leak, tonic GABA |
 | Golgi cell (Solinas 2007) | 1k | 2.96 ms | **2.96 µs** | 10 | exact gates + 11 currents: Na_t, Na_p, K_dr, K_A, K_M, Ca_T, Ca_N, BK, SK, Ih, leak |
-
-> Granule cell remeasured 2026-05-31 after exact gate, calcium, conductance integration, full polyglot parity, and fail-closed state guards.
-
-> Golgi cell remeasured 2026-05-31 after exact gate, calcium, conductance integration, full polyglot parity, and fail-closed state guards.
 | Stellate cell | 1k | 6.08 ms | **6.08 µs** | 50 | exact WB gates + exact Kv3.1 + conductance membrane |
 | Lugaro cell | 10k | 230.56 µs | **23.06 ns** | 1 | exact LIF + adaptation + 5-HT |
 | Unipolar brush cell | 10k | 211.47 µs | **21.15 ns** | 1 | LIF + persistent NMDA-like, exact relaxation |
 | DCN neuron | 1k | 2.71 ms | **2.71 µs** | 20 | exact gates + 7 currents: Na_t, Na_p, K_dr, Ca_T, AHP, Ih, leak |
 
+> Granule cell remeasured 2026-05-31 after exact gate, calcium, conductance integration, full polyglot parity, and fail-closed state guards.
+>
+> Golgi cell remeasured 2026-05-31 after exact gate, calcium, conductance integration, full polyglot parity, and fail-closed state guards.
+>
 > Lugaro cell remeasured 2026-05-31 after exact membrane/adaptation relaxation,
 > Python/Rust/Go/Julia/Rust-safety parity, Mojo metadata alignment, and
 > fail-closed state guards.
-
+>
 > Stellate cell remeasured 2026-05-31 after exact Wang-Buzsáki h/n gates,
 > exact Kv3.1 p-gate relaxation, exact conductance-form membrane integration,
 > Python/Rust/Go/Julia/Rust-safety parity, and fail-closed state guards.
-
+>
 > DCN neuron remeasured 2026-05-31 after exact gate, calcium, conductance integration, full polyglot parity, and fail-closed state guards.
-
+>
 > Granule cell uses four exact-integration sub-steps for D'Angelo-style
 > conductance dynamics and tonic GABA inhibition.
 

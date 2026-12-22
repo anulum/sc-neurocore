@@ -32,6 +32,7 @@ processing. The LNM addresses this by making three core parameters trainable:
 ### Biological interpretation of γ
 
 The γ·σ(v) term loosely models several biological mechanisms:
+
 - **Persistent Na⁺ current (INaP):** Subthreshold depolarisation-dependent inward
   current that amplifies weak inputs (when γ > 0)
 - **NMDA receptor autaptic current:** Self-excitatory NMDA-mediated feedback
@@ -209,7 +210,7 @@ All defaults from `LearnableNeuronModel::new()` in
 
 ### Code structure (`engine/src/neurons/simple_spiking/lnm.rs`)
 
-```
+```text
 step(current) → i32:
     f_v = 1 / (1 + exp(-f_slope × (v - f_shift)))
     v = α × v + β × current + γ × f_v
@@ -314,6 +315,7 @@ heterogeneity observed in cortical neurons.
 ### Gradient flow properties
 
 The LNM has better gradient flow than standard LIF because:
+
 1. The sigmoid feedback term provides continuous gradients through the network
 2. The three parameters create a richer gradient landscape
 3. The γ term prevents "dead neuron" problem (neurons that never fire during training)
@@ -339,6 +341,7 @@ feedback.
 ### Regularisation
 
 Common regularisation strategies for LNM training:
+
 - **α ∈ (0, 1):** Enforce via α = sigmoid(α_raw) to prevent unstable dynamics
 - **β > 0:** Enforce via β = softplus(β_raw)
 - **γ penalty:** L2 on γ to prevent runaway self-excitation
@@ -505,6 +508,7 @@ v ∈ [-1, 2] with <1% error, avoiding exp() entirely.
 ### INT8 inference
 
 For extreme efficiency, the entire LNM can be computed in INT8:
+
 - v: Q4.4 (range [-8, 7.9375], resolution 0.0625)
 - α, β, γ: Q0.8 (range [0, 0.996], resolution 0.00391)
 - σ(v): 16-entry LUT returning Q0.8
@@ -526,6 +530,7 @@ For extreme efficiency, the entire LNM can be computed in INT8:
 ### SNN classification (MNIST, DVS-Gesture)
 
 The LNM is designed for supervised SNN training on classification tasks:
+
 1. Input encoding: rate coding or direct input
 2. Hidden layers: LNM neurons with trained (α, β, γ) per neuron
 3. Output layer: LNM neurons, class = argmax(spike count)
@@ -546,6 +551,7 @@ LIF reservoirs, potentially improving separation of input trajectories.
 ### Neuromorphic edge inference
 
 The LNM's 3-parameter per-neuron overhead is minimal for hardware:
+
 - Trained weights + per-neuron (α, β, γ) stored in on-chip SRAM
 - Runtime: 3 multiply-adds + 1 sigmoid LUT per step
 

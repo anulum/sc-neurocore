@@ -49,6 +49,7 @@ E/I network.  The NMDA gating variable s acts as a slow integrator of
 excitatory activity, providing the feedback needed for bistability.
 
 The model captures three regimes:
+
 - **Low NMDA:** standard E/I dynamics, no persistent activity
 - **Moderate NMDA:** bistability — stimulus triggers a transition to a
   persistent "up" state that outlasts the input
@@ -101,6 +102,7 @@ has the steady-state solution:
 $$s_\infty(r_e) = \frac{\gamma r_e}{1 + \gamma r_e}$$
 
 This is a saturating function of r_e:
+
 - At low r_e: s ≈ γ·r_e (linear)
 - At high r_e: s → 1 (saturation)
 - Half-saturation at r_e = 1/γ = 1/0.641 ≈ 1.56 Hz
@@ -272,7 +274,7 @@ asymmetry compared to simultaneous update but is stable for dt ≪ τ_i.
 
 ### Algorithm
 
-```
+```text
 1. Input: I_eff = gain · current
 2. NMDA gating update:
    ds = (-s + γ · r_e · (1-s)) / τ_s
@@ -416,6 +418,7 @@ At default steady state with I = 0: r_e = r_i ≈ 0, s ≈ 0 → R_EI = 0
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - 5 coupling multiplies: 2 DSP (shared pipeline)
 - Transfer function (threshold + max): ~10 LUT
 - 3 rate updates (multiply-accumulate): 1 DSP
@@ -427,6 +430,7 @@ At default steady state with I = 0: r_e = r_i ≈ 0, s ≈ 0 → R_EI = 0
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - r_e, r_i range [0, 200]: 8 integer bits
 - s range [0, 1]: 16 fractional bits adequate
 - Coupling constants all < 1: full fractional precision
@@ -436,6 +440,7 @@ At default steady state with I = 0: r_e = r_i ≈ 0, s ≈ 0 → R_EI = 0
 ### Timing
 
 At 100 MHz:
+
 - All computations: ~8 cycles (5 multiplies + 3 adds, pipelined)
 - Total: 8 cycles = 80 ns per step
 - Benchmark: CPU 60.5 ns/step → FPGA comparable single-unit

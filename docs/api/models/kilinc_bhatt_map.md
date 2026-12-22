@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # KilincBhattMapNeuron compatibility alias
 
 `KilincBhattMapNeuron` is a deprecated compatibility alias for

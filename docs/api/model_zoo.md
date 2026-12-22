@@ -46,6 +46,7 @@ print(net.spike_monitors[0].count)
 | Monitors | 2 | output_spikes, hidden_spikes |
 
 **Parameters:**
+
 - `n_hidden` (int, default=128): Hidden layer size
 - LIF params: τ_mem=10ms, v_threshold=1.0, v_rest=0.0, v_reset=0.0, noise_std=0.0
 - Weight scaling: Xavier-uniform — w_ih = √(2/784) × 20, w_ho = √(2/n_hidden) × 20
@@ -72,6 +73,7 @@ provides a winner-take-all readout (highest firing neuron = predicted digit).
 | Monitors | 1 | gesture_spikes (output only) |
 
 **Parameters:**
+
 - `n_classes` (int, default=11): Number of gesture classes (DVS128 has 11)
 - Weight: w_ih=0.5, w_ho=0.8 (uniform, not Xavier)
 - Connection probability: 0.2 (input→hidden), 0.4 (hidden→output)
@@ -96,6 +98,7 @@ input at 800 Hz simulates realistic event rates from dynamic gestures.
 | Monitors | 2 | shd_output_spikes, shd_recurrent_spikes |
 
 **Key design features:**
+
 - **Recurrent connectivity:** The rec→rec projection (weight=0.15, p=0.1)
   creates temporal memory — the recurrent layer integrates information
   across time, critical for speech recognition.
@@ -120,6 +123,7 @@ input at 800 Hz simulates realistic event rates from dynamic gestures.
 | Monitors | 2 | exc_spikes, inh_spikes |
 
 **Parameters:**
+
 - `n_exc` (int, default=800): Excitatory neurons
 - `n_inh` (int, default=200): Inhibitory neurons
 - `g` (float, default=5.0): Inhibitory strength ratio (|J_I| = g × J_E)
@@ -129,6 +133,7 @@ input at 800 Hz simulates realistic event rates from dynamic gestures.
 - J_E = 0.1, J_I = −g × J_E = −0.5 (default)
 
 **Dynamical regimes** (Brunel 2000, Fig. 8):
+
 - g=3, η=2: Asynchronous irregular (AI)
 - g=5, η=2: Synchronous irregular (SI) — **default**
 - g=6, η=4: Synchronous regular (SR)
@@ -164,11 +169,13 @@ of balanced network dynamics observed in cortex.
 | L6 | 50 | 10 |
 
 **Intra-layer connectivity (per layer):**
+
 - E→I: weight=2.0, probability=0.2
 - I→E: weight=−3.0, probability=0.2
 - E→E: weight=1.0, probability=0.1
 
 **Feedforward (inter-layer):**
+
 - L4_E → L23_E (thalamocortical relay)
 - L23_E → L5_E (corticofugal output)
 - L5_E → L6_E (deep layer feedback)
@@ -179,6 +186,7 @@ upward to L2/3 (superficial), downward to L5 (output) and L6 (feedback).
 This matches the canonical cortical microcircuit.
 
 **Parameters:**
+
 - `n_layers` (int, default=6, effective max=4): Number of layers to include
 - PospischilNeuron params: g_m=0.07 (slow M-type current for regular spiking)
 
@@ -198,12 +206,14 @@ This matches the canonical cortical microcircuit.
 | Monitors | 2 × n_oscillators | one per half-centre |
 
 **Parameters:**
+
 - `n_oscillators` (int, default=4): Number of oscillator pairs (4 = quadruped)
 - HindmarshRose params: b=3.0, r=0.005, s=4.0 (bursting regime)
 - Mutual inhibition: weight=−2.0, probability=0.8 (within pair)
 - Inter-oscillator coupling: weight=1.0, probability=0.5 (excitatory, circular)
 
 **How it works:**
+
 1. Each oscillator pair consists of a flexor and extensor half-centre
 2. Mutual inhibition (−2.0) ensures alternation: when flexor bursts,
    extensor is suppressed, and vice versa
@@ -212,6 +222,7 @@ This matches the canonical cortical microcircuit.
 4. Circular topology: last oscillator couples back to first
 
 **Locomotion gaits** (set by coupling weight and phase lag):
+
 - Walk: π/2 phase lag between adjacent limbs
 - Trot: π phase lag between diagonal limbs
 - Gallop: near-synchronous fore/hind
@@ -232,6 +243,7 @@ This matches the canonical cortical microcircuit.
 | Monitors | 2 | pool_A_spikes, pool_B_spikes |
 
 **Parameters:**
+
 - `n_per_pool` (int, default=240): Neurons per selective pool
 - Pool A/B drive: 800Hz, weight=15.0
 - Nonselective drive: 600Hz, weight=10.0
@@ -239,6 +251,7 @@ This matches the canonical cortical microcircuit.
 - n_inh = max(15, n_per_pool // 4)
 
 **Connectivity weights:**
+
 - Within-pool recurrent: 3.0 (potentiated NMDA-like)
 - Pool→Inhibitory: 2.0
 - Inhibitory→Pool: −4.0 (cross-inhibition via shared I pool)
@@ -268,6 +281,7 @@ Compte et al. (2000) 2,560-cell network
 | Monitors | 2 | wm_exc_spikes, wm_inh_spikes |
 
 **Parameters:**
+
 - `n_neurons` (int, default=500): Total neurons (80% E, 20% I)
 - CompteWMNeuron params: g_nmda=0.165, g_ampa=0.005, τ_nmda=100ms, Mg²⁺=1.0
 - E→E: ring_topology with k nearest neighbours, weight=0.5
@@ -302,12 +316,14 @@ creates the nonlinearity needed for bistability.
 | Monitors | 2 | cochlear_spikes, integration_spikes |
 
 **Parameters:**
+
 - `n_channels` (int, default=32): Tonotopic frequency channels
 - cochlear→onset: weight=3.0, probability=0.4
 - onset→onset: weight=−2.0, probability=0.2 (lateral inhibition)
 - onset→integration: weight=3.0, probability=0.3
 
 **Processing pipeline:**
+
 1. **Cochlear layer:** HH neurons model auditory nerve fibre dynamics.
    Each neuron represents one frequency channel of a gammatone filterbank.
 2. **Onset layer:** WangBuzsaki fast-spiking neurons with lateral inhibition
@@ -336,6 +352,7 @@ bushy cells in the cochlear nucleus.
 | Monitors | 2 × n_orientation | one per population |
 
 **Parameters:**
+
 - `n_orientation` (int, default=8): Number of orientation channels
 - `n_per_orientation` (int, default=50): Neurons per simple cell population
 - n_complex = max(1, n_per_orientation // 2)
@@ -344,6 +361,7 @@ bushy cells in the cochlear nucleus.
 
 **Cross-orientation inhibition:**
 Weight decreases with orientation distance:
+
 - Adjacent (dist=1): w = −1/2 = −0.500
 - Two apart (dist=2): w = −1/3 = −0.333
 - Three apart (dist=3): w = −1/4 = −0.250
@@ -413,6 +431,7 @@ print(net.spike_monitors[0].count)
 ```
 
 **Error handling:**
+
 - Unknown name → `ValueError` with list of available models
 - Missing weight file → `FileNotFoundError`
 - Registry/schema or projection-layout mismatch → `ValueError` before weight mutation
@@ -457,7 +476,7 @@ See `tests/test_model_zoo_plugin_contracts.py`.
 
 All 10 architectures produce a `Network` object with the standard pipeline:
 
-```
+```text
 model_zoo.configs.<builder>()
 ├── Population(NeuronModel, n, label, params)
 │   └── step_all(current) → binary spike vector
@@ -476,6 +495,7 @@ model_zoo.configs.<builder>()
 ```
 
 **Simulation loop (per timestep):**
+
 1. Zero all current buffers
 2. Apply stimuli (PoissonInput → target population current)
 3. Propagate spikes through projections (CSR matrix-vector)
@@ -507,6 +527,7 @@ Measured on Intel Xeon E5-2620v4 (ML350 Gen8), Python 3.12, backend="python".
 | v1 (n_orient=2, n_per=5) | 15 | ~30K | 50ms |
 
 **Bottleneck analysis:**
+
 - Feedforward LIF networks (mnist, dvs, shd) are fastest — simple
   neuron model, no recurrence overhead
 - Biophysical models (cortical, cpg, decision, wm) are 3–5× slower due to

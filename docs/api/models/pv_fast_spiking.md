@@ -12,6 +12,7 @@
 Parvalbumin-positive (PV+) interneurons are the most abundant cortical inhibitory cell type (~40% of GABAergic neurons). They provide fast, precise perisomatic inhibition onto pyramidal cells, generating gamma oscillations (30-80 Hz) critical for sensory processing, attention, and working memory.
 
 Key electrophysiological features:
+
 - Narrow action potentials (~0.3 ms at half-width)
 - High sustained firing rates (>200 Hz)
 - No spike-frequency adaptation

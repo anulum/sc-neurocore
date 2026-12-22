@@ -116,7 +116,7 @@ Training starts through the Studio job manager. In the web backend,
 module callers can still use the legacy in-process thread path for local
 compatibility. The lifecycle is:
 
-```
+```text
 idle → starting → running → completed | stopped | failed | interrupted | unknown
 ```
 
@@ -669,7 +669,7 @@ immediate response.
 
 Server-Sent Events stream. Each message is a JSON object:
 
-```
+```text
 data: {"event": "config", "data": {"job_id": "...", "device": "cuda", ...}}
 data: {"event": "batch", "data": {"epoch": 0, "batch": 10, "loss": 2.31, "accuracy": 0.12}}
 data: {"event": "epoch", "data": {"epoch": 0, "train_loss": 2.28, "val_loss": 2.30, "train_accuracy": 0.15, "val_accuracy": 0.13, "layer_spike_rates": {"lifs.0": 0.08}, "param_snapshot": {}}}

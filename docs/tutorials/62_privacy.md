@@ -45,6 +45,7 @@ print(f"Changed:         {(raw_spikes != private_spikes).sum()}")
 ### How Randomised Response Works
 
 For each spike position, with probability p = 1/(1 + e^ε):
+
 - If spike=1: flip to 0 (suppress a real spike)
 - If spike=0: flip to 1 (inject a false spike)
 

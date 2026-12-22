@@ -40,7 +40,7 @@ membrane:
 $$
 \frac{d v^\text{fast}}{dt}
 = \frac{1}{\tau_f}\!\left(-v^\text{fast} + I^\text{eff}_t
-- w_\text{inh}\,\bar r_t\right),
+-w_\text{inh}\,\bar r_t\right),
 $$
 
 where $\bar r_t$ is a 50-sample trailing spike-rate. A spike fires when
@@ -98,7 +98,7 @@ $$
 $$
 \frac{d v^\text{deep}}{dt}
 = \frac{1}{\tau_\text{deep}}\!\left(-v^\text{deep}_t
-  + \alpha_d\, v^\text{work}_t\, n_t\right),
+  +\alpha_d\, v^\text{work}_t\, n_t\right),
 \qquad \alpha_d = 0.05.
 $$
 
@@ -229,7 +229,7 @@ ArcaneZenith sits between sensory current input and downstream
 spike-consuming layers. The meta-plasticity feedback loop is internal;
 the external interface is simply ``step(current) -> spike``.
 
-```
+```text
               ┌──────────────────────────────────────────┐
               │            ArcaneZenithCognitiveCore     │
               │                                          │
@@ -316,7 +316,7 @@ print(f"lr_base             : {core.neuron.lr_base:.6f}")
 
 Typical output (CPython 3.12 with PyTorch 2.5):
 
-```
+```text
 spike rate          : 0.021
 identity drift      : 0.0003
 confidence          : 0.500

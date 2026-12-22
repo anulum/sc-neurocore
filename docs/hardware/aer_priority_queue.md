@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # AER Priority Queue and Backpressure Contract
 
 `sc_aer_priority_queue.v` is the NEU-C.4 hardware-control queue for

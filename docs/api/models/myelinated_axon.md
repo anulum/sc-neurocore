@@ -33,6 +33,7 @@ simply a point-source and a wire, but two distinct electrical
 compartments coupled through paranodal seal resistances.
 
 The double-cable captures phenomena that single-cable models miss:
+
 - **Periaxonal space:** the gap between the axon membrane and the
   myelin sheath creates a second current pathway
 - **Paranodal seal:** the junction between node and internode has
@@ -53,6 +54,7 @@ different from the soma or axon initial segment:
 | Leak | — | Resting conductance | Moderate (~7 mS/cm²) |
 
 Notably absent from nodes are:
+
 - **Kv1 channels:** concentrated at juxtaparanodes (under myelin)
 - **Kv3 channels:** present in some nodes but not dominant
 
@@ -75,6 +77,7 @@ transient) and does not inactivate, providing:
 ### Clinical Applications
 
 The MRG model is the standard for:
+
 - **Functional electrical stimulation (FES):** designing electrode
   configurations for nerve stimulation
 - **Deep brain stimulation (DBS):** predicting which axons are
@@ -125,6 +128,7 @@ $$p_\infty(V) = \frac{1}{1 + e^{-(V + 44)/5}}$$
 $$\tau_p(V) = 1.0 + \frac{6.0}{1 + \left(\frac{V + 40}{10}\right)^2}$$
 
 The persistent component has:
+
 - More negative V½ (−44 vs −26.8 mV) → activates before transient
 - No inactivation gate → sustained current during depolarisation
 - Steep slope (k = 5 mV vs 9.2 mV) → sharp threshold
@@ -138,6 +142,7 @@ $$s_\infty(V) = \frac{1}{1 + e^{-(V + 30)/10}}$$
 $$\tau_s(V) = 20 + \frac{60}{1 + \left(\frac{V + 30}{15}\right)^2}$$
 
 Kv7 channels are responsible for the M-current, which:
+
 - Stabilises the membrane against sustained depolarisation
 - Controls firing frequency in repetitive stimulation
 - Is the target of retigabine (anticonvulsant) and linopirdine
@@ -224,6 +229,7 @@ $$SF = \frac{I_{available}}{I_{threshold}}$$
 
 For normal myelination: SF ≈ 5–7 (robust propagation).
 In demyelination (reduced myelin, increased C_i and g_L,myelin):
+
 - Mild (C_i × 10): SF ≈ 2–3, slowed conduction
 - Severe (C_i × 100): SF < 1, **conduction block**
 
@@ -314,7 +320,7 @@ maintain temporal alignment.
 
 ### Algorithm
 
-```
+```text
 1. Compute effective input: I_eff = gain · current
 2. Paranodal coupling currents:
    I_para_to_node = g_para · (V_inter - V_node)
@@ -333,7 +339,7 @@ maintain temporal alignment.
 
 ### NodeOfRanvier Sub-Stepping (per sub-step, dt_sub = 0.025 ms)
 
-```
+```text
 1. Nav1.6 transient activation (m):
    m_inf = σ(V; -26.8, 9.2)
    τ_m = 0.025 + 0.14/(1 + ((V+25)/10)²)
@@ -413,6 +419,7 @@ at V = −65 mV, p_∞ ≈ 0.017, giving INaP ≈ 5 · 0.017³ · (−65−50) �
 ### Example 3: Demyelination (C_i = 0.1)
 
 Increasing C_i from 0.001 to 0.1 (100× = partial demyelination):
+
 - Internode time constant: τ = 0.1/0.011 ≈ 9 ms (vs 0.09 ms normal)
 - Conduction delay through internode increases dramatically
 - Safety factor decreases (internode absorbs more charge)
@@ -430,6 +437,7 @@ At rest (dV/dt = 0, I_ext = 0, gates at steady state, V_i = V_n):
 $$g_{NaT} m_\infty^3 h_\infty (V-E_{Na}) + g_{NaP} p_\infty^3 (V-E_{Na}) + g_{Ks} s_\infty (V-E_K) + g_L(V-E_L) = 0$$
 
 At V = −80 mV:
+
 - m_∞³·h_∞ ≈ 10⁻⁶ · 1.0 ≈ 10⁻⁶ → INaT ≈ 3000·10⁻⁶·(−130) ≈ −0.39
 - p_∞³ ≈ (7×10⁻⁴)³ ≈ 3.4×10⁻¹⁰ → INaP ≈ 0
 - s_∞ ≈ 0.007 → IKs ≈ 80·0.007·10 = 5.6
@@ -476,6 +484,7 @@ increases → current leaks from under the myelin → loss of insulation
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - 4 Boltzmann functions (m, h, p, s): 4 × ~20 LUT = ~80
 - 4 time constant computations: 4 × ~10 = ~40
 - 4 current computations (incl. m³, p³): 6 DSP
@@ -487,6 +496,7 @@ increases → current leaks from under the myelin → loss of insulation
 ### Fixed-Point Precision
 
 **Q16.16 required:**
+
 - g_NaT = 3000 needs 12 integer bits (including sign)
 - g_L,myelin = 0.001 needs 10+ fractional bits
 - The dynamic range spans 6 orders of magnitude — Q8.8 is insufficient
@@ -494,6 +504,7 @@ increases → current leaks from under the myelin → loss of insulation
 ### Timing
 
 At 100 MHz with 20 node sub-steps:
+
 - Per sub-step: ~15 cycles (4 Boltzmann + gates + 4 currents)
 - Internode update: ~5 cycles
 - Total per step: 20 × 15 + 5 = 305 cycles = 3.05 µs

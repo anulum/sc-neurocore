@@ -174,7 +174,7 @@ Mojo acceleration is a *peer* of the Rust engine — both sit below the
 Python simulation layer and accelerate the same class of hot paths.
 Users pick one via configuration; defaults remain Rust.
 
-```
+```text
  Python SC network (src/sc_neurocore/)
         │
         ▼
@@ -248,7 +248,7 @@ print(f"popcount({bits}) = {v}")   # 8 + 8 + 22 = 38
 Verified output on the reference host (Linux x86-64, Mojo from pixi,
 2026-04-20):
 
-```
+```text
 kernel dir : /<repo>/src/sc_neurocore/accel/mojo
 pixi bin   : <your-home>/.pixi/bin/pixi
 popcount([65280, 4080, 3405691582]) = 38
@@ -300,7 +300,7 @@ The Mojo file groups kernels by stage. Each kernel takes and returns
 trivial. Top-level function table (line numbers refer to the current
 ``kernels.mojo``):
 
-```
+```text
 popcount_u32             (L19)   scalar
 popcount_slice           (L27)   reduction
 sc_and, sc_or, sc_xor    (L33–)  scalar

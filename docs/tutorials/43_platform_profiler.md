@@ -84,16 +84,19 @@ ECP5 or Artix-7.
 ## Interpreting Results
 
 **Choose FPGA when:**
+
 - Energy budget < 1 mW (battery, implant, sensor node)
 - Latency requirement < 100 µs (real-time control)
 - Network fits on target device
 
 **Choose Rust when:**
+
 - Network is too large for FPGA
 - Need flexibility (change network without resynthesis)
 - Server deployment with high throughput
 
 **Choose Python when:**
+
 - Prototyping and experimentation
 - Integration with other Python libraries
 - Training (FPGA can't train)

@@ -12,6 +12,7 @@
 Cone photoreceptors mediate photopic (bright light) colour vision. Roughly 6 million cones per human retina (concentrated in the fovea) provide colour discrimination and high temporal resolution at the cost of lower absolute sensitivity than rods.
 
 Key features:
+
 - Same transduction cascade as rods (rhodopsin/opsin -> transducin -> PDE -> cGMP -> CNG), but with faster kinetics at every stage
 - Lower sensitivity (higher light threshold) than rods
 - Much faster dark adaptation: tau_rec = 50 ms vs 500 ms for rods

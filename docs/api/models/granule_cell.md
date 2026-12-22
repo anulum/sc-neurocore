@@ -49,7 +49,7 @@ The membrane update integrates:
 $$
 C_m\frac{dV}{dt} =
 -(I_{Na} + I_{Kdr} + I_{KA} + I_{CaT} + I_{KCa} + I_h + I_L + I_{GABA})
-+ g\,I_{ext}
++g\,I_{ext}
 $$
 
 with the maintained current definitions:

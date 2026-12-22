@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # SCChaoticMapNeuron
 
 `SCChaoticMapNeuron` preserves SC-NeuroCore's original two-state,

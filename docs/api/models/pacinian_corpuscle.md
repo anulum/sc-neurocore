@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — PacinianCorpuscle model reference -->
+
 # PacinianCorpuscle
 
 **Module:** `engine/src/neurons/sensory/pacinian_corpuscle.rs`
@@ -19,6 +20,7 @@
 Pacinian corpuscles are rapidly adapting (RA/RAII) mechanoreceptors located deep in the dermis and subcutaneous tissue, as well as in joint capsules and periosteum. Their lamellated structure acts as a mechanical high-pass filter.
 
 Key features:
+
 - Respond to vibration and transient pressure changes, not sustained pressure
 - Lamellar capsule filters out static components: only dynamic (onset/offset) signals reach the nerve terminal
 - Best frequency response at 200-300 Hz (Meissner corpuscles handle lower frequencies)

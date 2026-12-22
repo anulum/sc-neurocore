@@ -56,6 +56,7 @@ the Rust implementation prevents numerical overshoot.
 $$\frac{d[Ca^{2+}]_i}{dt} = -k_{Ca} \cdot I_{Ca} - \frac{[Ca^{2+}]_i}{\tau_{Ca}}$$
 
 Two terms:
+
 1. **Ca²⁺ influx:** $-k_{Ca} \cdot I_{Ca}$ (positive when $I_{Ca} < 0$, i.e. inward Ca current)
 2. **Ca²⁺ decay:** $-[Ca]_i / \tau_{Ca}$ (pumps, buffers, extrusion)
 
@@ -87,6 +88,7 @@ neuroscience because:
   decrease then increase, forming a parabolic pattern
 
 R15 was the model system where:
+
 - Endogenous bursting was first characterised (Strumwasser 1965)
 - The role of Ca²⁺ in burst termination was demonstrated (Gorman & Thomas 1978)
 - Mathematical models of bursting were developed (Plant & Kim 1976)
@@ -120,6 +122,7 @@ The very slow Ca²⁺ time constant (500 ms) sets the inter-burst interval
 ### Historical significance
 
 Plant & Kim (1976) was one of the first models to:
+
 1. Incorporate Ca²⁺ dynamics into a HH-type model
 2. Demonstrate that slow Ca²⁺ accumulation can terminate bursts
 3. Reproduce the parabolic ISI pattern experimentally observed in R15
@@ -130,7 +133,7 @@ Plant & Kim (1976) was one of the first models to:
 
 ## Pipeline Position
 
-```
+```text
 External input (current injection)
         │
         ▼
@@ -151,10 +154,12 @@ External input (current injection)
 ```
 
 ### Inputs
+
 - `current: f64` — external current in µA/cm²
 - Typical range: 0–5 µA/cm² (sensitive to small currents)
 
 ### Outputs
+
 - `i32` — spike indicator (0 or 1)
 - Internal state: v, m, h, n, ca accessible for recording
 
@@ -280,6 +285,7 @@ the large electrochemical gradient for Ca²⁺ in marine invertebrates
 ### Cost breakdown
 
 5 sub-steps per call. Each sub-step requires:
+
 - 3 safe_rate evaluations (alpha_m, alpha_n, and one proxy) — 3× branch + exp
 - 3 direct exp evaluations (beta_m, alpha_h, beta_n) — 3× exp
 - 1 Ca channel sigmoid (m_Ca_inf) — 1× exp
@@ -299,6 +305,7 @@ Measured 2026-04-05 on i5-11600K @ 3.90 GHz, Criterion 0.8.
 ### Ca²⁺ stability
 
 The Ca²⁺ equation can produce negative values if:
+
 - $I_{Ca}$ is large and positive (outward, i.e. V > E_Ca)
 - [Ca]_i is small and decay term dominates
 
@@ -316,6 +323,7 @@ for long simulations.
 
 At large negative or very high positive input, the model can diverge
 because:
+
 - V is driven beyond the linear conductance regime
 - exp() evaluations in alpha/beta overflow
 - Ca²⁺ accumulates without bound
@@ -344,6 +352,7 @@ of slow Ca²⁺ dynamics in burst termination.
 ## Python/Rust Parity
 
 The Python and Rust implementations are algorithmically identical:
+
 - Same alpha/beta rate functions
 - Same Ca²⁺ dynamics with `.max(0.0)` clamp
 - Same KCa Hill function with Kd = 0.5
@@ -487,6 +496,7 @@ Parity status verified in pipeline tests.
 ### Key experimental validations
 
 Plant & Kim (1976) compared model output to:
+
 - Intracellular recordings from R15 in isolated abdominal ganglion
 - Burst duration (2–10 seconds in vivo, model matches with tuning)
 - ISI pattern (parabolic — decreasing then increasing ISIs within burst)
@@ -545,6 +555,7 @@ This matches the observed Ca²⁺ rise from 0.1 to ~0.87 µM over a burst.
 ### Parameter space
 
 The model has three main dynamical regimes:
+
 1. **Quiescent:** V stable at rest, no spiking (low I_ext, high g_KCa)
 2. **Bursting:** Alternating active/silent phases (intermediate parameters)
 3. **Tonic spiking:** Continuous firing, no Ca-mediated termination (high I_ext, low g_KCa)
@@ -558,6 +569,7 @@ the slow subsystem as g_KCa decreases below a critical value.
 ### Fast-slow decomposition
 
 The 5D system separates into:
+
 - **Fast subsystem:** (V, m, h, n) — HH spike dynamics (~0.1 ms timescale)
 - **Slow subsystem:** (Ca) — burst dynamics (~500 ms timescale)
 

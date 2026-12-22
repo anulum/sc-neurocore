@@ -106,6 +106,7 @@ converting numerical corruption into a zero-rate result.
 ### Subthreshold regime (I < V_threshold − V_rest)
 
 When μ = V_rest + I < V_threshold:
+
 - u_threshold > 0 → the integrand exp(u²)(1+erf(u)) grows rapidly
 - The integral is large → t_ISI is large → rate ≈ 0
 
@@ -115,6 +116,7 @@ For I < 15: rate ≈ 0 (verified: I=0, 5, 10 all give rate < 0.01 Hz).
 ### Suprathreshold regime (I > V_threshold − V_rest)
 
 When μ > V_threshold:
+
 - u_threshold < 0 → the integrand is small (erf near -1, exp < 1)
 - The integral is small → t_ISI approaches τ_rp → rate → 1000/τ_rp
 
@@ -131,6 +133,7 @@ refractory period limits the output.
 ### Rate at known current
 
 At I=20 (μ = −45 > V_threshold = −50):
+
 - Measured: rate ≈ 53.5 Hz
 - This is in the "just suprathreshold" regime — the integral is moderate,
   giving t_ISI ≈ 18.7 ms
@@ -209,6 +212,7 @@ achieves 7 significant digits.
 **Critical limitation:** `step()` returns the firing rate in Hz as a float.
 The SC-NeuroCore Network pipeline expects `step() → int` for spike
 detection. When placed in a Network:
+
 - Population.step_all() casts the float return to spike detection
 - Any rate > 0 registers as a "spike" — semantically incorrect
 
@@ -329,7 +333,6 @@ See `tests/test_model_siegert.py`. No bugs found.
 
 10. **Pipeline-limited:** Float return prevents standard Network integration.
     This is inherent to the analytical mean-field approach and is not a bug.
-
 
 ---
 

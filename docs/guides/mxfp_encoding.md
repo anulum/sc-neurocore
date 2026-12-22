@@ -94,7 +94,7 @@ flowchart LR
 
 ### 2.2 Block Memory Layout
 
-```
+```text
 ┌─────────────────────────────────────────────────┐
 │  MXFP Block (136 bits for MXFP4)                │
 │                                                   │
@@ -108,7 +108,7 @@ flowchart LR
 
 ### 2.3 Integration with Hardware Accelerators
 
-```
+```text
 ┌─────────────────────────────────────────────┐
 │  Training (FP32/FP16/BF16)                  │
 │  PyTorch / JAX / TensorFlow                 │
@@ -315,7 +315,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3, MXFP8_E5M2]:
 
 ### 6.1 MXFP4 Bit Layout (per element)
 
-```
+```text
 ┌───┬───┬───┬───┐
 │ S │ E1│ E0│ M │
 │ 1b│ 1b│ 1b│1b │
@@ -328,7 +328,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3, MXFP8_E5M2]:
 
 ### 6.2 MXFP6 Bit Layout (per element)
 
-```
+```text
 ┌───┬───┬───┬───┬───┬───┐
 │ S │ E2│ E1│ E0│ M1│ M0│
 │ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│
@@ -337,7 +337,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3, MXFP8_E5M2]:
 
 ### 6.3 MXFP8 E4M3 Bit Layout (per element)
 
-```
+```text
 ┌───┬───┬───┬───┬───┬───┬───┬───┐
 │ S │ E3│ E2│ E1│ E0│ M2│ M1│ M0│
 │ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│
@@ -346,7 +346,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3, MXFP8_E5M2]:
 
 ### 6.4 MXFP8 E5M2 Bit Layout (per element)
 
-```
+```text
 ┌───┬───┬───┬───┬───┬───┬───┬───┐
 │ S │ E4│ E3│ E2│ E1│ E0│ M1│ M0│
 │ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│ 1b│
@@ -355,7 +355,7 @@ for cfg in [MXFP4, MXFP6, MXFP8_E4M3, MXFP8_E5M2]:
 
 ### 6.5 Shared Exponent Block Header
 
-```
+```text
 ┌───┬───┬───┬───┬───┬───┬───┬───┐
 │ E7│ E6│ E5│ E4│ E3│ E2│ E1│ E0│   8-bit biased exponent
 └───┴───┴───┴───┴───┴───┴───┴───┘

@@ -12,6 +12,7 @@
 Somatostatin-positive (SST+) interneurons constitute ~30% of cortical GABAergic neurons. They are low-threshold spiking (LTS) cells that target distal dendrites of pyramidal neurons, providing frequency-dependent inhibition that shapes dendritic integration and cortical gain control.
 
 Key electrophysiological features:
+
 - Spike-frequency adaptation driven by M-current (Kv7)
 - Rebound bursting via T-type Ca2+ channels (low-threshold)
 - Voltage sag from h-current (Ih / HCN channels)

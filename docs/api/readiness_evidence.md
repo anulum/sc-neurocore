@@ -218,7 +218,7 @@ captured artifacts.
 A receipt records one execution of the evidence command. Use the publication
 command to record it and refresh every catalogue view together:
 
-```
+```text
 python tools/record_readiness_receipt.py record --model LapicqueNeuron --facet cosim --profile lapicque \
     -- python -m pytest "tests/test_cosim_lapicque.py::test_source_q3232_preserves_first_attainment_and_polarization_bound"
 ```
@@ -250,7 +250,7 @@ Stage the receipt, its sidecar and the three generated files in the same commit.
 If updating the views fails, the immutable receipt remains. Repair the reported
 problem and refresh the views without running the validator again:
 
-```
+```text
 python tools/record_readiness_receipt.py refresh
 ```
 

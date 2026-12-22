@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Lean proofs of the arithmetic kernels -->
+
 # Lean proofs of the arithmetic kernels
 
 `formal/lean/` is a Lake project pinned to Lean 4.36.0 (`formal/lean/lean-toolchain`). It uses

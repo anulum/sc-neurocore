@@ -435,7 +435,7 @@ end
 
 ### 8.1 Cross-Repo Integration Map
 
-```
+```text
 SC-NEUROCORE                    SCPN-QUANTUM-CONTROL         SCPN-PHASE-ORCHESTRATOR
 ─────────────                   ────────────────────         ───────────────────────
 quantum_cognition/              bridge/snn_adapter.py        adapters/neurocore_bridge.py
@@ -568,6 +568,7 @@ steps = brain.learn_from_repo("/path/to/repo", max_chunks=50) -> list[LearningSt
 ```
 
 The loop:
+
 1. `get_llm_guidance(chunk.summary)` → FOCUS / EXPLORE / STABILIZE; without an explicit local LLM endpoint it deterministically returns STABILIZE
 2. `process_content(vector, directive)` → spike indices
 3. Spikes feed back into SpinPoolMPS via `apply_measurement()`
@@ -710,7 +711,7 @@ PYTHONPATH=src python -m pytest tests/test_quantum_cognition.py -q
 | `test_gotm_brain.py` | `TestContentChunk` | 2 | Create, to_dict |
 | | `TestTextExtraction` | 5 | Python docstrings, Rust doc comments, chunking, skip dirs |
 | | `TestIndexFile` | 4 | Python, markdown, Rust indexing, unknown ext |
-| | `TestIndexRepo` | 4 | Full repo walk, __pycache__ skip, error handling, weight sorting |
+| | `TestIndexRepo` | 4 | Full repo walk, `__pycache__` skip, error handling, weight sorting |
 | | `TestEmbedChunks` | 4 | Shape, normalisation, determinism, content discrimination |
 | | `TestGOTMBrain` | 13 | Init, validation, LLM guidance, process, learn_step, learn_from_repo, state, history, reset, entanglement evolution |
 | | `TestLearningStep` | 1 | to_dict serialisation |

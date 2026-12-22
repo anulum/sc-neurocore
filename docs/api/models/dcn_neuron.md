@@ -20,6 +20,7 @@
 Deep cerebellar nuclei (DCN) neurons are the main output neurons of the cerebellum. They receive massive GABAergic inhibition from Purkinje cells and excitatory input from mossy fibre and climbing fibre collaterals. DCN neurons relay cerebellar computations to the thalamus, brainstem, and spinal cord.
 
 Key features:
+
 - **7 ionic currents**: INa_t, INaP, IK_dr, ICa_T, IAHP, Ih, IL
 - **Rebound bursting**: T-type Ca²⁺ de-inactivates during Purkinje inhibition → burst on release
 - **Persistent Na (INaP)**: amplifies subthreshold depolarisation, contributes to spontaneous activity

@@ -31,7 +31,7 @@ and returns a spike flag plus internal state. That's it.
 The AdEx model (Brette & Gerstner, 2005) adds exponential
 voltage amplification and a slow adaptation variable:
 
-```
+```text
 dV/dt = -g_L(V - E_L) + g_L·Δ_T·exp((V - V_T)/Δ_T) - w + I
 dw/dt = (a·(V - E_L) - w) / τ_w
 

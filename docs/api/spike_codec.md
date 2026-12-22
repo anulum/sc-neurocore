@@ -98,7 +98,6 @@ Waveforms and stateful streams use their separate entry points.
 recommend_codec is a deterministic raster configuration heuristic, not a
 measured performance ranking or latency guarantee; see its API priority rules.
 
-
 ::: sc_neurocore.spike_codec.registry
     options:
       show_root_heading: true
@@ -286,7 +285,6 @@ periods. Unfinished intervals continue across calls as long as both ends
 receive the same window sizes in order. Call `reset()` on both ends at the
 start of an independent recording. The `backend` attribute reports the
 effective implementation.
-
 
 Threshold-crossing events in 1 ms bins and spike-band power, computed from raw
 int16 samples with integer filters and a streaming noise estimate, coded with

@@ -27,6 +27,7 @@ research tier:
 | `verify_link` | `verify_hardware_link.py` | Diagnostic CLI that probes FPGA, Evo 2, Opentrons OT-2 |
 
 Module-level constants:
+
 - `__tier__ = "research"` — flag that the module is not stable API.
 - `RealityHardwareError(ImportError)` — raised when hardware mode is
   requested but PYNQ libraries are missing.
@@ -202,6 +203,7 @@ class RealityHardwareError(ImportError):
 ```
 
 Subclass of `ImportError`, raised by `_connect_to_fpga` when:
+
 - PYNQ Python library not importable, or
 - bitstream file not found at given path or fallback path, or
 - bitstream loaded but lacks the expected IP block, or

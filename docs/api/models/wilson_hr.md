@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # WilsonHRNeuron
 
 **Module:** `sc_neurocore.neurons.models.wilson_hr`

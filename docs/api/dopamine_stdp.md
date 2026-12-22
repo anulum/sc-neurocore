@@ -34,6 +34,7 @@ On a postsynaptic spike: $\text{trace}_{post} \leftarrow \text{trace}_{post} + 1
 $$\frac{de}{dt} = -\frac{e}{\tau_e} + \text{STDP}(\Delta t) \cdot \delta(t_{spike})$$
 
 where the STDP contributions are:
+
 - On a presynaptic spike: $e \leftarrow e + a^- \cdot \text{trace}_{post}$ (LTD)
 - On a postsynaptic spike: $e \leftarrow e + a^+ \cdot \text{trace}_{pre}$ (LTP)
 
@@ -221,7 +222,7 @@ constant baseline to the reward signal.
 
 ## 3. Pipeline Position
 
-```
+```text
 Pre spike ──────────┐
                     │
 Post spike ───────���─┤
@@ -434,7 +435,7 @@ Decorated with `@dataclass`. Defined in `src/sc_neurocore/synapses/dopamine_stdp
 **`step(pre_spike: bool, post_spike: bool, reward: float) -> float`** — Returns weight.
 **`reset() -> None`** — Reset eligibility, dopamine, traces to 0.
 
-### Rust parity: identical equations including exp(-dt/τ) trace decay.
+### Rust parity: identical equations including exp(-dt/τ) trace decay
 
 ---
 

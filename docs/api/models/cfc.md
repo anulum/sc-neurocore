@@ -29,6 +29,7 @@ $$\sigma_\tau = \frac{1}{1 + \exp(-(w_\tau I + \text{bias}))}$$
 $$\tau_{eff} = \max(\tau_{base} \cdot \sigma_\tau, \; 0.1)$$
 
 The effective time constant depends on the input via a sigmoid gate:
+
 - High input → σ_τ ≈ 1 → τ_eff ≈ τ_base (slow dynamics)
 - Low input → σ_τ ≈ 0 → τ_eff ≈ 0.1 (fast dynamics, clamped)
 - The sigmoid "selects" how fast the neuron responds to the current input
@@ -38,6 +39,7 @@ The effective time constant depends on the input via a sigmoid gate:
 $$f_{target} = \tanh(w_x \cdot x + w_{in} \cdot I)$$
 
 The target is a nonlinear mixture of the current state x and input I:
+
 - $w_x$: self-feedback weight (default 0.8)
 - $w_{in}$: input weight (default 1.0)
 - tanh bounds the target to [-1, 1]
@@ -113,6 +115,7 @@ $$x_{new} = \alpha \cdot x_{old} + (1 - \alpha) \cdot f_{target}$$
 
 This is an exponentially-weighted moving average (EMA) between the old
 state and the target. The mixing coefficient α:
+
 - α → 1 (large τ_eff): x changes slowly (strong memory)
 - α → 0 (small τ_eff): x jumps to f_target (fast response)
 
@@ -149,6 +152,7 @@ CfC replaces this Euler step with the exact exponential solution:
 $$x_{t+1} = x_t \cdot e^{-dt/\tau} + f_{target} \cdot (1 - e^{-dt/\tau})$$
 
 The CfC is:
+
 - More accurate (no Euler error)
 - More stable (exact decay, no overshoot)
 - Slightly more expensive (2 extra exp() per step)
@@ -159,6 +163,7 @@ The CfC is:
 $$f_{target} = \tanh(\cdot) \in [-1, 1]$$
 
 Since x interpolates between old x and f_target:
+
 - If x starts in [-1, 1] and f_target ∈ [-1, 1]:
   x stays in [-1, 1] (convex combination preserves bounds)
 - The spike threshold at 1.0 is at the upper bound of f_target
@@ -171,6 +176,7 @@ Since x interpolates between old x and f_target:
 
 The most distinctive feature: the neuron's response speed adapts to
 the input magnitude:
+
 - Weak input: slow integration (large τ_eff) — careful accumulation
 - Strong input: fast response (small τ_eff) — quick reaction
 - This creates a natural attention/salience mechanism
@@ -186,11 +192,13 @@ the input magnitude:
 
 The state x feeds back into f_target: $f_{target} = \tanh(0.8x + I)$.
 When x is already high (near 1):
+
 - f_target is pushed higher (positive feedback)
 - x approaches threshold faster
 - Creates a "momentum" effect — once x starts rising, it accelerates
 
 When x is low (near 0):
+
 - f_target ≈ tanh(I) — dominated by input
 - Response is proportional to input
 
@@ -323,7 +331,7 @@ See `tests/test_model_cfc.py`. No bugs found.
 
 ### Test execution
 
-```
+```text
 20/20 PASSED in 4.57s
 ├── TestCFCIsolation: 5 tests (defaults, binary, x evolves, finite 50k, reset)
 ├── TestCFCAnalytical: 5 tests (exact solution, τ_eff input-dep, σ_τ at zero,

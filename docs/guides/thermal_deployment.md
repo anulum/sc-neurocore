@@ -27,6 +27,7 @@ T_J = T_A + P_{\text{total}} \cdot \theta_{JA}
 $$
 
 where:
+
 - $T_A$ = ambient temperature (°C), typically 25–85°C
 - $P_{\text{total}}$ = total package power dissipation (W)
 - $\theta_{JA}$ = junction-to-ambient thermal resistance (°C/W)
@@ -132,7 +133,7 @@ flowchart TB
 
 ### 2.2 Thermal Analysis Pipeline
 
-```
+```text
 ┌────────────────────────────────────────────────────┐
 │  estimate_power()                                   │
 │  └─► PowerEstimate (dynamic_mw, static_mw, ...)   │
@@ -149,7 +150,7 @@ flowchart TB
 
 A separate quick-check estimator for feasibility studies:
 
-```
+```text
 estimate_thermal_envelope()
   └─► ThermalEnvelopeEstimate (T_j, margin, PASS/FAIL)
 ```

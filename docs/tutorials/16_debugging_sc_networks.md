@@ -220,6 +220,7 @@ trace_forward([layer1, layer2, layer3], x)
 ```
 
 Look for:
+
 - **Mean collapsing to 0.5**: weight collapse
 - **Std shrinking to 0**: all outputs identical
 - **Many dead/saturated neurons**: encoding problems

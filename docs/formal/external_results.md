@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — External formal evidence -->
+
 # External formal evidence
 
 The formal workflow distinguishes native hosted proofs from independently
@@ -125,7 +126,6 @@ The workflow accepts a fully qualified resource-incomplete row separately
 from PASS, displays its status and prominent count, and excludes it from the
 native-proof total. A green evidence gate can therefore include explicitly
 reviewed incomplete rows. Their scientific proof obligations remain open.
-
 
 ## Solver placement
 

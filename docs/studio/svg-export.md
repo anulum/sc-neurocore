@@ -63,7 +63,7 @@ event times, including when the server omits full-resolution state arrays.
 
 For headless/automated export (CLI scripts, CI pipelines, paper builds):
 
-```
+```text
 POST /api/export/svg
 Content-Type: application/json
 

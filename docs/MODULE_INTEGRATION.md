@@ -22,8 +22,6 @@ At that snapshot, modules were:
 3. Verified with full regression from the new locations
 4. Documented with class/function inventories for downstream documentation
 
-
-
 ---
 
 ## Module Registry
@@ -31,6 +29,7 @@ At that snapshot, modules were:
 ### Safety & Certification
 
 #### safety_cert — fail-closed safety-evidence organisation
+
 - **Source:** ten responsibility modules plus the compatibility facade under
   `src/sc_neurocore/safety_cert/`
 - **Tests:** `tests/test_safety_cert/` — **456 focused tests**
@@ -50,6 +49,7 @@ This library organises evidence. It does not grant certification, approval, or
 conformity.
 
 #### fault_injection — Resilience Testing
+
 - **Source:** `src/sc_neurocore/fault_injection/fault_injection.py`
 - **Tests:** `tests/test_fault_injection/test_fault_injection.py` — **22 tests**
 - **Key Classes:**
@@ -63,6 +63,7 @@ conformity.
 ### ASIC & Hardware
 
 #### asic_flow — Multi-PDK ASIC Generation
+
 - **Sources:** `src/sc_neurocore/asic_flow/{pdk,design,decks,signoff,constraints,estimation,flow,hierarchy,readiness}.py`
 - **Compatibility facade:** `src/sc_neurocore/asic_flow/asic_flow.py`
 - **Tests:** `tests/test_asic_flow/` — **100 focused tests**
@@ -74,6 +75,7 @@ conformity.
   - `TapeOutChecklist` — evidence-derived readiness state
 
 #### uvm_gen — UVM Testbench Generator
+
 - **Compatibility facade:** `src/sc_neurocore/uvm_gen/uvm_gen.py`
 - **Sources:** `src/sc_neurocore/uvm_gen/{_rtl,_config,_benchmark,_component_emitters,_harness_emitters,_generator}.py`
 - **Tests:** `tests/test_uvm_gen/` — **90 focused tests**
@@ -88,6 +90,7 @@ conformity.
   responsibility split.
 
 #### chiplet — Multi-Die Chiplet Generator
+
 - **Sources:** `src/sc_neurocore/chiplet/{topology,routing,thermal,rtl,link_protocols,power,partition}.py`
 - **Compatibility facade:** `src/sc_neurocore/chiplet/chiplet_gen.py`
 - **Tests:** `tests/test_chiplet/test_chiplet_*.py` — **134 focused tests**
@@ -98,6 +101,7 @@ conformity.
   - `RoutingTable` / `PartitionAssignment` — Routing and graph-to-die placement
 
 #### nir_bridge — NIR-to-Silicon Interchange
+
 - **Hardware-graph sources:** `src/sc_neurocore/nir_bridge/neuron_graph.py`
   is the historical facade over seven acyclic responsibility modules for graph
   contracts, node classification, hierarchy inlining, dense lowering,
@@ -121,6 +125,7 @@ conformity.
 ### Physical Substrates
 
 #### spintronic — Magnetic-Domain SC Mapper
+
 - **Source:** `src/sc_neurocore/spintronic/spintronic_mapper.py`
 - **Tests:** `tests/test_spintronic/test_spintronic_mapper.py` — **66 tests**
 - **Key Classes:**
@@ -130,6 +135,7 @@ conformity.
   - `TMRCalculator` — Tunnelling magnetoresistance estimation
 
 #### memristor — Memristor Crossbar Mapper
+
 - **Source:** `src/sc_neurocore/memristor/memristor_mapper.py`
 - **Tests:** `tests/test_memristor/test_memristor_mapper.py` — **70 tests**
 - **Key Classes:**
@@ -139,6 +145,7 @@ conformity.
   - `CrossbarEstimator` — Power/area estimation
 
 #### analog_bridge — Stochastic-to-Analog Bridge
+
 - **Source:** `src/sc_neurocore/analog_bridge/analog_bridge.py`
 - **Tests:** `tests/test_analog_bridge/test_analog_bridge.py` — **27 tests**
 - **Key Classes:**
@@ -147,6 +154,7 @@ conformity.
   - `ADCModel` — Analog-to-digital input model
 
 #### optics — Photonic compilation and crosstalk analysis
+
 - **Compatibility facade:** `src/sc_neurocore/optics/photonic_emitter.py`
 - **Sources:** seven bounded `_photonic_*` responsibility modules for types,
   conversion, FDTD, compilation, Meep, crosstalk, and bitstream emission
@@ -167,6 +175,7 @@ conformity.
 ### Exascale & Runtime
 
 #### hypervisor — Neuromorphic Multi-Tenant Hypervisor
+
 - **Source:** `src/sc_neurocore/hypervisor/hypervisor.py`
 - **Tests:** `tests/test_hypervisor/test_hypervisor.py` — **78 tests**
 - **Key Classes:**
@@ -177,6 +186,7 @@ conformity.
   - `HealthMonitor` — Watchdog and heartbeat monitoring
 
 #### digital_twin/twinsync — Digital Twin Synchronization
+
 - **Source:** `src/sc_neurocore/digital_twin/twinsync.py`
 - **Tests:** `tests/test_twinsync/test_twinsync.py` — **72 tests**
 - **Key Classes:**
@@ -193,6 +203,7 @@ conformity.
 ### Frontiers
 
 #### evo_substrate — Self-Replicating Evolutionary Substrate
+
 - **Source:** `src/sc_neurocore/evo_substrate/` — 156-line compatibility
   facade over 14 responsibility modules; no implementation file exceeds 304
   lines
@@ -228,6 +239,7 @@ conformity.
   - `ComplexityTracker` — Open-ended complexity metric
 
 #### meta_plasticity — Mutable Plasticity Rules
+
 - **Source:** `src/sc_neurocore/meta_plasticity/meta_plasticity.py`
 - **Tests:** `tests/test_meta_plasticity/test_meta_plasticity.py` — **72 tests**
 - **Key Classes:**
@@ -237,6 +249,7 @@ conformity.
   - `ConsolidationScheduler` — Memory consolidation timing
 
 #### autonomous_learning — High-Performance Online Plasticity Engine
+
 - **Source:** `crates/autonomous_learning/`, `src/sc_neurocore/_native/`, `src/sc_neurocore/accel/go/autonomous_learning/`
 - **Tests:** `tests/test_learning/` — **3 tests (Parity & Unit)**
 - **Key Classes:**
@@ -245,6 +258,7 @@ conformity.
   - `autonomous_learning.PlasticityRule` (Go) — Go Cgo wrapper
 
 #### bioware — Biological-Hardware Interface
+
 - **Source:** `src/sc_neurocore/bioware/` — historical facade plus nine responsibility modules and shared validation
 - **Tests:** `tests/test_bioware/` — **200 tests**
 - **Key Classes:**
@@ -255,6 +269,7 @@ conformity.
   - `BiologicalSTDP` / `BCMPlasticity` / `HomeostaticPlasticity` — Caller-managed plasticity adapters
 
 #### federated — Federated SC Learning
+
 - **Source:** `src/sc_neurocore/federated/federated_sc.py`
 - **Tests:** `tests/test_federated/test_federated_sc.py` — **93 tests**
 - **Key Classes:**
@@ -264,6 +279,7 @@ conformity.
   - `ModelCompressor` — Communication-efficient compression
 
 #### bci_studio — BCI Closed-Loop Control
+
 - **Source:** `src/sc_neurocore/bci_studio/bci_primitives.py`, `bci_studio.py`
 - **Tests:** `tests/test_bci/` — **32 tests**
 - **Key Classes:**
@@ -276,6 +292,7 @@ conformity.
 ### Unification
 
 #### explainability — SC Explainability Tools
+
 - **Source:** `src/sc_neurocore/explainability/explainability.py`
 - **Tests:** `tests/test_explainability/test_explainability.py` — **71 tests**
 - **Key Classes:**
@@ -284,6 +301,7 @@ conformity.
   - `FormalPropertyLink` — Formal verification anchoring
 
 #### neuro_symbolic — Predictive Coding Primitives
+
 - **Source:** `src/sc_neurocore/neuro_symbolic/predictive_coding.py`
 - **Tests:** `tests/test_neuro_symbolic/test_predictive_coding.py` — **34 tests**
 - **Key Classes:**
@@ -292,6 +310,7 @@ conformity.
   - `VerifiableInference` — Formally verifiable reasoning
 
 #### stochastic_doctor — Bitstream Diagnostics
+
 - **Source:** `src/sc_neurocore/stochastic_doctor/diagnostics.py`
 - **Tests:** `tests/test_stochastic_doctor/test_diagnostics.py` — **16 tests**
 - **Key Classes:**
@@ -300,6 +319,7 @@ conformity.
   - `BitstreamAuditReport` — Full audit trail
 
 #### model_zoo — Auto-Verilog Model Zoo
+
 - **Source:** `src/sc_neurocore/model_zoo/model_zoo.py`
 - **Tests:** `tests/test_model_zoo/test_model_zoo.py` — **37 tests**
 - **Key Classes:**

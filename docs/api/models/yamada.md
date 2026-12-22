@@ -158,6 +158,7 @@ regime, where it modulates excitability.
 ### Square-wave bursting
 
 The characteristic bursting pattern:
+
 - **Burst:** 5–20 rapid spikes at high frequency
 - **Inter-burst interval:** 100–500 ms of silence (q recovery)
 - **Regular period:** Bursts repeat with consistent timing
@@ -262,7 +263,7 @@ identical ending `(v, n, q)` state across repeats.
 
 ## Infrastructure Pipeline
 
-```
+```text
 YamadaNeuron
 ├── step(current) → int {0, 1}
 ├── 1 candidate-first RK4 macro-step + 16 exp() per call (dt=0.05ms)
@@ -359,7 +360,6 @@ The Yamada model implements **fold/subcritical Hopf** bursting — one of
 the 16 topologically distinct bursting types classified by Izhikevich
 (2000). The active phase terminates when the limit cycle collides with
 an unstable fixed point via a subcritical Hopf bifurcation.
-
 
 ---
 
@@ -515,6 +515,7 @@ The Rust implementation processes ~8,300,000 steps/s vs Python's
 
 This is among the highest speedups in the library because the
 Yamada model has:
+
 - No sub-stepping (single Euler step per call)
 - Only 4 exp() per step
 - Only 3 state variable updates
@@ -536,7 +537,7 @@ single-step, 4-exp() design makes it ~90× faster than HH per
 
 ---
 
-## Test Coverage
+## Test Coverage of the Technical Reference
 
 | Category | Tests | What is verified |
 |----------|------:|-----------------|
@@ -611,7 +612,6 @@ single-step, 4-exp() design makes it ~90× faster than HH per
 **ALL 23 PIPELINE TESTS PASSED. MODEL IS END-TO-END FUNCTIONAL.**
 **Rust parity: EXACT (no defects found).**
 **Criterion: 120 µs / 1K steps (120 ns/step, ~200× Python speedup).**
-
 
 ## Benchmark Note
 

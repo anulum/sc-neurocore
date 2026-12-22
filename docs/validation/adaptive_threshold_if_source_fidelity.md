@@ -45,7 +45,7 @@ the identity above replaces them.
 Both state equations are linear with piecewise-constant input, so the
 maintained step is the exact closed-form flow, never an Euler step:
 
-```
+```text
 v'     = (v_rest + I) + (v - (v_rest + I)) * exp(-dt / tau_m)
 theta' = theta_rest   + (theta - theta_rest) * exp(-dt / tau_theta)
 spike  = (v' >= theta')

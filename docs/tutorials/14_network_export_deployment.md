@@ -83,6 +83,7 @@ export_to_rust([layer1, layer2], "model_rust.json")
 ```
 
 Run with the Rust engine:
+
 ```bash
 sc-neurocore-engine run model_rust.json --input data.npy --output predictions.npy
 ```

@@ -76,7 +76,7 @@ boundaries explicit for DMA and host-side packet accounting.
 
 The core building block is a fully-connected layer:
 
-```
+```text
                 ┌─────────────────────────────────┐
   N inputs ──►  │  N×M AND gates (weight multiply) │
                 │  M MUX trees (weighted sum)       │
@@ -137,6 +137,7 @@ iceprog sc_lif_neuron.bin
 ```
 
 For ECP5:
+
 ```bash
 yosys -p "read_verilog hdl/sc_dense_layer_top.v; synth_ecp5 -top sc_dense_layer_top; stat"
 nextpnr-ecp5 --85k --json sc_dense_layer_top.json --lpf constraints.lpf --textcfg sc_dense_layer_top.config
@@ -170,7 +171,7 @@ See Tutorial 09 for the complete co-simulation flow.
 
 All hardware arithmetic uses Q8.8 (16-bit signed, 8 fractional bits):
 
-```
+```text
 Multiply: (A × B) >> 8
   - A, B are int16 (Q8.8)
   - Product is int32
@@ -208,7 +209,7 @@ pseudo-random sequences using a 16-bit linear feedback shift register:
 inside `hdl/sc_bitstream_encoder.v`, which uses the polynomial and taps below.
 The period of 65,535 was checked by stepping those taps from the seed 0xACE1.)
 
-```
+```text
 Polynomial: x¹⁶ + x¹⁴ + x¹³ + x¹¹ + 1
 Period: 65,535 (2¹⁶ - 1)
 Taps: bits 15, 13, 12, 10
@@ -238,7 +239,7 @@ An ECP5-85K has 83,640 LUTs → fits a 100→256 layer.
 
 SC power is dominated by switching activity (toggle rate ≈ 50%):
 
-```
+```text
 P = C_eff × V² × f × N_gates × activity
 
 For iCE40 at 100 MHz, 1.2V:

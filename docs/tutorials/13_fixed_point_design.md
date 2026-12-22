@@ -14,7 +14,7 @@ systematic verification against the floating-point reference.
 FPGAs have no floating-point units (or expensive ones). Fixed-point
 arithmetic uses integer ALUs with an implicit binary point:
 
-```
+```text
 Q8.8 format (16-bit signed):
   bit 15: sign
   bits 14-8: integer part (-128 to 127)
@@ -42,7 +42,8 @@ print(f"V as float: {v / 256:.4f}")
 ```
 
 The internal computation:
-```
+
+```text
 V_next = clamp_s16((leak_k * V_mem) >> 8 + (gain_k * I_t) >> 8)
 spike  = V_next >= THRESHOLD
 V_out  = 0 if spike else V_next
@@ -197,6 +198,7 @@ print(f"First 5: {lines[:5]}")
 ```
 
 In Verilog, load with:
+
 ```verilog
 reg signed [15:0] weights [0:N*M-1];
 initial $readmemh("layer_weights.hex", weights);

@@ -116,7 +116,7 @@ checks run before them and are not included.
 
 ## Architecture
 
-```
+```text
 diagnostics.py ──┬── PyO3 (stochastic_doctor_core.so)  ← primary
                  ├── Python/NumPy fallback              ← secondary
                  └── SC_NEUROCORE_NO_RUST=1             ← force Python

@@ -55,7 +55,7 @@ print(f"Reduced features: {X_train_sc.shape[1]}, range [{X_train_sc.min():.2f}, 
 
 Two-layer fully connected SNN:
 
-```
+```text
 50 inputs → [VectorizedSCLayer: 128 neurons] → [VectorizedSCLayer: 10 neurons] → argmax
 ```
 
@@ -196,7 +196,7 @@ for L in [64, 128, 256, 512, 1024]:
 
 Expected trend:
 
-```
+```text
 L=   64  Accuracy: ~75%
 L=  128  Accuracy: ~80%
 L=  256  Accuracy: ~85%

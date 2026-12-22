@@ -12,6 +12,7 @@
 Taste receptor cells (Type II cells) transduce sweet, bitter, and umami stimuli in taste buds. They lack conventional synapses and instead release ATP through CALHM1/3 channels as a paracrine transmitter to gustatory afferent nerves.
 
 Key features:
+
 - Tastant binding to T1R/T2R GPCRs activates gustducin -> PLC-beta2 -> IP3 production
 - IP3 triggers Ca2+ release from endoplasmic reticulum (ER) stores via IP3R3
 - Ca2+ activates TRPM5 channels -> depolarisation -> CALHM1/3 opening -> ATP release

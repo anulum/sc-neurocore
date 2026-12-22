@@ -201,7 +201,7 @@ yosys -p "read_verilog -formal -sv hdl/sc_aer_priority_queue.v hdl/formal/sc_aer
 
 ## 4. Deployment Flow
 
-```
+```text
 Python Network Spec
         │
         ▼
@@ -249,22 +249,22 @@ Scaling to a 16-input, 8-neuron dense layer with STDP: ~1,500 LUT, ~800 FF.
 
 | Item | Supplier | URL |
 |------|----------|-----|
-| Arty A7-35T | Digilent | https://digilent.com/shop/arty-a7/ |
-| PYNQ-Z2 | TUL | https://www.tulembedded.com/FPGA/ProductsPYNQ-Z2.html |
-| Nexys A7 | Digilent | https://digilent.com/shop/nexys-a7/ |
-| Ultra96-V2 | Avnet | https://www.avnet.com/wps/portal/us/products/avnet-boards/avnet-board-families/ultra96-v2/ |
-| DE10-Lite | Terasic | https://www.terasic.com.tw/cgi-bin/page/archive.pl?No=1021 |
-| iCEBreaker | 1BitSquared | https://1bitsquared.com/products/icebreaker |
-| INA219 | Adafruit | https://www.adafruit.com/product/904 |
-| Vivado | AMD/Xilinx | https://www.xilinx.com/support/download.html |
-| Quartus Lite | Intel | https://www.intel.com/content/www/us/en/products/details/fpga/development-tools/quartus-prime/resource.html |
-| OSS CAD Suite | YosysHQ | https://github.com/YosysHQ/oss-cad-suite-build/releases |
-| Icarus Verilog | Steve Williams | http://iverilog.icarus.com/ |
+| Arty A7-35T | Digilent | <https://digilent.com/shop/arty-a7/> |
+| PYNQ-Z2 | TUL | <https://www.tulembedded.com/FPGA/ProductsPYNQ-Z2.html> |
+| Nexys A7 | Digilent | <https://digilent.com/shop/nexys-a7/> |
+| Ultra96-V2 | Avnet | <https://www.avnet.com/wps/portal/us/products/avnet-boards/avnet-board-families/ultra96-v2/> |
+| DE10-Lite | Terasic | <https://www.terasic.com.tw/cgi-bin/page/archive.pl?No=1021> |
+| iCEBreaker | 1BitSquared | <https://1bitsquared.com/products/icebreaker> |
+| INA219 | Adafruit | <https://www.adafruit.com/product/904> |
+| Vivado | AMD/Xilinx | <https://www.xilinx.com/support/download.html> |
+| Quartus Lite | Intel | <https://www.intel.com/content/www/us/en/products/details/fpga/development-tools/quartus-prime/resource.html> |
+| OSS CAD Suite | YosysHQ | <https://github.com/YosysHQ/oss-cad-suite-build/releases> |
+| Icarus Verilog | Steve Williams | <http://iverilog.icarus.com/> |
 
 ---
 
 ## 7. Academic / Volume Discounts
 
-- **Xilinx University Program (XUP):** Free Vivado licenses + discounted boards for accredited institutions. Apply at https://www.xilinx.com/support/university.html
-- **Intel FPGA University Program:** Free Quartus + device support. Apply at https://www.intel.com/content/www/us/en/developer/topic-technology/fpga-academic/overview.html
-- **Digilent Academic:** 25–40% discount for verified educators/students at https://digilent.com/shop/academic/
+- **Xilinx University Program (XUP):** Free Vivado licenses + discounted boards for accredited institutions. Apply at <https://www.xilinx.com/support/university.html>
+- **Intel FPGA University Program:** Free Quartus + device support. Apply at <https://www.intel.com/content/www/us/en/developer/topic-technology/fpga-academic/overview.html>
+- **Digilent Academic:** 25–40% discount for verified educators/students at <https://digilent.com/shop/academic/>

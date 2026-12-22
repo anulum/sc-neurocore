@@ -31,6 +31,7 @@ rust_layer = create_plasticity_layer(count=128, rule_type=RULE_STDP, backend="ru
 rust_layer.step(pre_spikes=[True] * 128, post_spikes=[False] * 128, rewards=[0.0] * 128, dt=0.001)
 rust_layer.save("rule_layer.scal")
 ```
+
 See the full end-to-end integration demo in [`examples/zenith_hybrid_resnet.py`](https://github.com/anulum/sc-neurocore/blob/main/examples/zenith_hybrid_resnet.py).
 
 ## Bio-hybrid Closed-Loop with ArcaneZenith (Experimental)

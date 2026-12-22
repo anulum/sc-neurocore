@@ -59,9 +59,11 @@ other than zero (`AdExNeuron` has no refractory period).
 ### LIF (iafCell -> StochasticLIFNeuron)
 
 NeuroML specifies LIF with conductance and capacitance:
+
 - `C` (pF), `leakConductance` (nS), `leakReversal` (mV)
 
 SC-NeuroCore uses time constant:
+
 - `tau_mem = C / leakConductance` (ms)
 - Voltages normalised relative to leak reversal
 
@@ -96,4 +98,4 @@ tests import documents that libNeuroML wrote and validated.
 
 ## Reference
 
-NeuroML 2 specification: https://docs.neuroml.org/Userdocs/Schemas/Cells.html
+NeuroML 2 specification: <https://docs.neuroml.org/Userdocs/Schemas/Cells.html>

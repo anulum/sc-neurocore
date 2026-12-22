@@ -12,6 +12,7 @@
 Chandelier cells (axo-axonic cells) are a distinct class of PV+ interneurons that exclusively target the axon initial segment (AIS) of pyramidal neurons. Unlike perisomatic-targeting basket cells, chandelier cells form characteristic cartridge-like synaptic boutons along the AIS, giving them direct control over action potential initiation.
 
 Key electrophysiological features:
+
 - Delayed first spike (Kv1 / D-type current)
 - Narrow action potentials (Kv3.1)
 - Fast-spiking capability, but with longer latency than PV+ basket cells

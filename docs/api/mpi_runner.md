@@ -75,7 +75,7 @@ without attempting any partitioning.
 
 ## 3. Architecture
 
-```
+```text
                        ┌─────────────────────────┐
                        │ Network.run(backend=    │
                        │   "mpi", duration, dt)  │
@@ -204,7 +204,7 @@ blob to every other rank.
 For each local population index `idx` the rank prepends a 2-element
 header (`int32 idx`, `int32 n`), then appends the spike bytes:
 
-```
+```text
 chunks = []
 for idx in local_indices:
     spikes = local_spikes.get(idx, zeros(pop[idx].n, dtype=int8))
@@ -222,7 +222,7 @@ ever run cross-architecture).
 
 ### 6.2 Two-stage collective
 
-```
+```text
 send_count = int32(send_buf.size)
 recv_counts = empty(size, dtype=int32)
 comm.Allgather(send_count, recv_counts)        # who is sending how much
@@ -239,7 +239,7 @@ rank's full packed blob.
 
 ### 6.3 Unpacking
 
-```
+```text
 all_spikes = {}
 pos = 0
 while pos < total:

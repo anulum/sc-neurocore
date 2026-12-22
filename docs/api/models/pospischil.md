@@ -74,6 +74,7 @@ M-current conductance $g_M$ and a few other parameters.
 Before this paper, each cell type had its own model with different
 equations, making comparisons difficult. The Pospischil model provides
 a **unified minimal framework** where:
+
 - Cell type = parameter set
 - Same equations everywhere
 - Differences emerge from conductance ratios
@@ -108,6 +109,7 @@ activate varies across cell types due to different Nav subunit expression
 ### Historical context
 
 The Pospischil model descends from:
+
 1. **Hodgkin-Huxley (1952):** Original 4-ODE squid axon
 2. **Traub-Miles (1991):** Shifted HH kinetics for mammalian cortex
 3. **McCormick et al. (1992):** Added I_M for adaptation
@@ -117,7 +119,7 @@ The Pospischil model descends from:
 
 ## Pipeline Position
 
-```
+```text
 External input (current injection, synaptic, Poisson)
         │
         ▼
@@ -137,10 +139,12 @@ External input (current injection, synaptic, Poisson)
 ```
 
 ### Inputs
+
 - `current: f64` — external current in µA/cm²
 - Typical range: 0–20 µA/cm² for RS, 0–50 for FS
 
 ### Outputs
+
 - `i32` — spike indicator (0 or 1)
 - Internal state: v, m, h, n, p accessible for recording
 
@@ -296,6 +300,7 @@ sodium spike rather than a first-order approximation of it.
 
 The candidate-first RK4 integrator is mirrored across Python, the Rust engine,
 Julia, Go and Mojo:
+
 - Same alpha/beta rate functions with the same coefficients
 - Same L'Hôpital singularity limit (no per-backend epsilon divergence)
 - Same `p_inf` and `tau_p` formulas
@@ -522,6 +527,7 @@ After equilibration to true rest, $n \to n_\infty$ and currents balance.
 ### Published validation
 
 Pospischil et al. (2008) validated against:
+
 - Intracellular recordings from cat visual cortex (McCormick et al.)
 - Spike shape matching (half-width, AHP depth)
 - f-I curve shapes for each cell type
@@ -574,12 +580,14 @@ match within ~15% of experimental data for RS and FS types.
 ### Cortical column model
 
 A minimal cortical column can be constructed with:
+
 - **80 RS neurons** (excitatory pyramidal, g_M = 0.07)
 - **20 FS neurons** (inhibitory PV+, g_M = 0)
 - Sparse random connectivity (p ≈ 0.1)
 - External Poisson input
 
 The adaptation in RS neurons provides:
+
 - Transient responses to stimulus onset
 - Contrast gain control (adapting neurons respond to changes, not DC)
 - Working memory support (persistent activity requires recurrent NMDA)

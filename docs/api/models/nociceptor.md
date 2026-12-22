@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Nociceptor model documentation -->
+
 # Nociceptor
 
 **Module:** `engine/src/neurons/sensory/nociceptor.rs`
@@ -19,6 +20,7 @@
 Nociceptors are high-threshold sensory neurons that detect noxious (tissue-damaging) stimuli. Their cell bodies reside in dorsal root ganglia (DRG) or trigeminal ganglia, with free nerve endings in skin, muscle, and viscera.
 
 Key features:
+
 - High activation threshold: only noxious-intensity stimuli produce firing
 - TTX-resistant Na+ channels (Nav1.8, Nav1.9) produce slow, broad action potentials
 - Peripheral sensitisation (hyperalgesia): repeated noxious stimulation lowers firing threshold via inflammatory mediators (PGE2, bradykinin, NGF)

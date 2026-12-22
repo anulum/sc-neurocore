@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — MerkelCell model reference -->
+
 # MerkelCell
 
 **Module:** `engine/src/neurons/sensory/merkel_cell.rs`
@@ -44,6 +45,7 @@ SAI afferents are characterised by their response to sustained, static skin inde
    adapts — firing continues as long as the stimulus is present
 
 This contrasts with:
+
 - **RA (rapidly adapting, Meissner):** Responds only at onset/offset, fully adapts
 - **SAII (slowly adapting type II, Ruffini):** Responds to skin stretch, very slow adaptation
 - **Pacinian (rapidly adapting II):** Responds to vibration (40–800 Hz), fully adapts
@@ -100,6 +102,7 @@ Two state variables: V (membrane potential) and adapt (slow adaptation current).
 $$\tau \frac{dV}{dt} = -(V - V_{rest}) + \text{gain} \cdot P - w$$
 
 where:
+
 - $\tau = 5.0$ ms is the membrane time constant
 - $V_{rest} = -65.0$ mV is the resting potential
 - $P$ is the pressure input (clamped ≥ 0)
@@ -118,6 +121,7 @@ $$V(t+dt) = V_\infty + (V(t)-V_\infty)\exp(-dt/\tau)$$
 $$\tau_{adapt} \frac{dw}{dt} = a_{adapt} \cdot (V - V_{rest}) - w$$
 
 where:
+
 - $\tau_{adapt} = 200.0$ ms is the adaptation time constant (very slow)
 - $a_{adapt} = 0.3$ is the adaptation coupling strength
 
@@ -141,6 +145,7 @@ The adaptation variable w acts as a **slow negative feedback**:
 4. Lower V → w decreases (slowly, τ = 200 ms)
 
 This creates the characteristic SAI discharge pattern:
+
 - **Initial burst:** w ≈ 0 at onset → full drive → high firing rate
 - **Adaptation:** w builds up → effective drive decreases → rate drops
 - **Steady state:** w reaches equilibrium where spike-triggered adaptation balances
@@ -287,7 +292,7 @@ All defaults from `MerkelCell::new()` in
 
 ### Code structure (`engine/src/neurons/sensory/merkel_cell.rs`)
 
-```
+```text
 step(pressure) → i32:
     if state or pressure is invalid:
         return 0 without mutation
@@ -327,12 +332,14 @@ step(pressure) → i32:
 **Setup:** Default parameters, constant pressure P = 15.0.
 
 **Step 1 (t = 0.5 ms):**
+
 1. drive = 1.5 × 15 - 0 = 22.5
 2. V += (-(-65-(-65)) + 22.5)/5 × 0.5 = 22.5/5 × 0.5 = 2.25
 3. V = -65 + 2.25 = -62.75 mV
 4. adapt += (0.3 × (-62.75-(-65)) - 0)/200 × 0.5 = (0.3×2.25)/200 × 0.5 = 1.69×10⁻³
 
 **Step 6 (~3 ms):** V approaches threshold.
+
 1. V ≈ -52 mV, adapt ≈ 0.01
 2. Next step: V crosses -50 → spike, V = -70
 
@@ -361,6 +368,7 @@ the same change in firing rate.
 
 When a textured surface is scanned across the fingertip, each Merkel cell fires in
 proportion to the local pressure at its receptive field:
+
 - Ridge: high pressure → high firing rate
 - Valley: low pressure → low firing rate
 
@@ -370,6 +378,7 @@ of the texture that is transmitted to S1 cortex.
 ### Prosthetic applications
 
 Biomimetic tactile sensors for prosthetic hands often use SAI-like encoding because:
+
 1. It provides sustained force information (crucial for grip)
 2. The adaptation reduces redundant information (efficient coding)
 3. The onset transient signals contact events (important for reflexes)
@@ -402,6 +411,7 @@ each cell's rate encoding local pressure at its receptive field location.
 ### Temporal population response
 
 During scanning (moving a textured surface across the fingertip):
+
 - Each cell receives a time-varying pressure signal
 - The adaptation tracks the local pressure history
 - The population output is a spatiotemporal firing pattern that encodes both
@@ -414,6 +424,7 @@ encodes stimulus intensity. However, the precise spike timing within the initial
 burst also carries information about stimulus onset dynamics.
 
 The MerkelCell model preserves both:
+
 - Rate information (through the sustained adapted firing rate)
 - Onset timing (through the unadapted initial burst)
 

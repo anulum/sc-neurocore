@@ -42,6 +42,7 @@ print(f"Search space: ~{space.space_size:,} architectures")
 ## Step 2: Run NAS
 
 NSGA-II optimises two objectives simultaneously:
+
 1. **Maximise accuracy** (proxy or real training)
 2. **Minimise FPGA cost** (LUTs + BRAMs + energy)
 

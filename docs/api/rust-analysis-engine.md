@@ -8,7 +8,7 @@ Gaussian elimination), FFT (via `rustfft`), and stochastic processes
 
 ## Architecture
 
-```
+```text
 engine/src/analysis/
   mod.rs              -- 22 pub mod declarations
   basic.rs            -- spike_times, isi, firing_rate, spike_count, bin_spike_train
@@ -154,8 +154,8 @@ Spike-LFP coupling via analytic signal (Hilbert transform with `rustfft`).
 
 | Function | Returns | Description |
 |----------|---------|-------------|
-| `phase_locking_value` | `f64` | PLV = |mean(exp(j * phase_at_spikes))| |
-| `spike_field_coherence` | `(Vec<f64>, Vec<f64>)` | SFC = |S_xy|^2 / (S_xx * S_yy), plus freqs |
+| `phase_locking_value` | `f64` | `PLV = abs(mean(exp(j * phase_at_spikes)))` |
+| `spike_field_coherence` | `(Vec<f64>, Vec<f64>)` | `SFC = abs(S_xy)^2 / (S_xx * S_yy)`, plus freqs |
 | `spike_phase_histogram` | `(Vec<i64>, Vec<f64>)` | Phase histogram in [-pi, pi] |
 
 ### sorting_quality

@@ -105,7 +105,7 @@ flowchart TB
 
 ### 2.2 Multi-Target Compilation Stack
 
-```
+```text
 ┌──────────────────────────────────────────────────┐
 │ Layer 1: Model Definition (equations)             │
 ├──────────────────────────────────────────────────┤
@@ -362,7 +362,7 @@ print(f'Portable: {s.compatible_profiles}/{s.total_profiles} ({s.score}/100)')
 
 ### 6.1 Comparison Table Format
 
-```
+```text
 ╔══════════════╦════════╦════════╦═══════╦═══════╦════════╗
 ║ Target       ║ Bits   ║ DSPs   ║ LUTs  ║ Fmax  ║ Safe?  ║
 ╠══════════════╬════════╬════════╬═══════╬═══════╬════════╣
@@ -545,7 +545,7 @@ for e in mmap.entries[:5]:
 
 ### 8.8 Complete Deployment Workflow
 
-```
+```text
 ┌─────────────────────────────────────────────────┐
 │  1. score_portability()             — §48       │
 │  2. recommend_target()              — §34       │

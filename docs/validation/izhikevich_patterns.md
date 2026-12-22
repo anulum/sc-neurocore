@@ -10,7 +10,7 @@ from Izhikevich (2003) Table 1 and Izhikevich (2004) extended patterns.
 
 ## Model
 
-```
+```text
 v' = 0.04v² + 5v + 140 - u + I
 u' = a(bv - u)
 if v >= 30 mV: v ← c, u ← u + d

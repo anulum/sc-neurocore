@@ -35,7 +35,6 @@ We will acknowledge receipt within 48 hours and aim to provide a fix within
 The [threat model](docs/development/threat_model.md) names the assets, the attackers, each trust
 boundary and the control that stands at it, with the risks that remain.
 
-
 SC-NeuroCore is a neuromorphic computing simulation library. It does not handle
 user authentication, financial data, or network services in its default
 configuration. Security concerns are primarily:
@@ -50,16 +49,19 @@ configuration. Security concerns are primarily:
 ## Hardening Measures in Place
 
 ### Rust Engine Safety
+
 The v3 Rust engine uses safe Rust by default. All `unsafe` blocks are limited
 to SIMD intrinsics with documented invariants. PyO3 boundary types enforce
 correct Python ↔ Rust conversions.
 
 ### Input Validation
+
 - Pickle allowlist restricts deserialization to known-safe classes
 - Path traversal prevention on file I/O operations
 - Array shape/dtype validation on all public API entry points
 
 ### Dependency Auditing
+
 - **Rust:** `cargo audit` in CI
 - **Python:** A small base install contract, declared in `pyproject.toml`
   and listed with its declared ranges in the committed `sbom.cdx.json`. No
@@ -70,6 +72,7 @@ correct Python ↔ Rust conversions.
   requirements.
 
 ### Release provenance
+
 - Both PyPI packages, `sc-neurocore` and `sc-neurocore-engine`, are uploaded
   through trusted publishing, and their files carry PyPI provenance
   attestations. For the engine this holds from the first release after

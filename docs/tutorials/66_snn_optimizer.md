@@ -7,6 +7,7 @@ parameter count and FPGA resource usage without retraining.
 ## Why Optimise
 
 Trained SNNs contain waste:
+
 - **Dead neurons:** never fire during validation → zero contribution
 - **Redundant neurons:** identical weight patterns → mergeable
 - **Silent layers:** consecutive layers where activity drops to near-zero → fusible

@@ -46,7 +46,7 @@ buttons. If the server does not confirm storage, the preview stays open.
 Check the databank before retrying to avoid sending a duplicate.
 
 Schema and privacy refusals return HTTP 400 with an authored sentence in
-`detail`. Several violations are joined in validation order with `; `.
+`detail`. Several violations are joined in validation order with a semicolon and a space.
 The explanation names the permitted fields or rule, without copying submitted
 key names, values or filesystem paths. A refused contribution creates no
 databank file and appends nothing to an existing one. Fix the reported fields
@@ -395,7 +395,7 @@ cd studio/frontend && npm run dev  # http://localhost:5173
 
 ## Architecture
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │                    Visual SNN Design Studio                       │
 ├──────────┬──────────┬──────────┬──────────┬──────────────────────┤
@@ -924,11 +924,12 @@ adjust parameters with sliders — the trace view updates live.
 
 Switch to ODE mode to write custom equations with syntax highlighting:
 
-```
+```text
 dv/dt = -(v - E_L) / tau_m + I / C
 ```
 
 The Monaco editor provides SC-NeuroCore-specific syntax highlighting:
+
 - **Blue bold:** ODE derivatives (`dv/dt`, `dw/dt`)
 - **Teal:** parameters (`E_L`, `tau_m`, `g_Na`, `V_threshold`)
 - **Light blue:** state variables (`v`, `w`, `m`, `h`, `n`)
@@ -1034,6 +1035,7 @@ import refuses are listed in [Network Canvas](network-canvas.md#nir-exportimport
 ### Training Monitor
 
 Start SNN training from the browser. Configure:
+
 - Dataset (synthetic 64D or MNIST 784D)
 - 6 surrogate gradient functions (atan, fast sigmoid, superspike, sigmoid, STE, triangular)
 - Learnable beta (membrane leak) and threshold
@@ -1102,7 +1104,7 @@ each supported target and the aggregate matrix.
 
 One-click pipeline from the Network Canvas:
 
-```
+```text
 Network Graph → Validate → Simulate → Lower → Co-simulate → Synthesise
 ```
 

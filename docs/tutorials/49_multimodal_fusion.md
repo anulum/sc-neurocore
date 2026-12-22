@@ -131,7 +131,7 @@ audio = ModalityConfig("audio", n_channels=32, dt_us=500, latency_us=10000)
 On FPGA, each modality has its own AER input port. The fusion module
 merges events from all ports into a single timestep buffer:
 
-```
+```text
 DVS AER  ──┐
 Audio AER ─┤→ Fusion crossbar → Unified spike buffer → SNN
 IMU AER  ──┘

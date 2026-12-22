@@ -56,7 +56,7 @@ At each timestep t, three quantities are updated locally:
 1. **Eligibility trace** e(t): tracks how each synapse contributed to
    the neuron's membrane potential. Decays with time constant tau_trace.
 
-   ```
+   ```text
    e(t) = alpha * e(t-1) + spike_pre(t) * pseudo_derivative(t)
    ```
 
@@ -112,17 +112,20 @@ for t in range(1000):
 ## When to Use Which
 
 **Use BPTT** (standard `train_epoch()`) when:
+
 - Sequence length ≤ 100 timesteps
 - GPU memory is available
 - Maximum accuracy matters more than deployment constraints
 
 **Use E-prop** when:
+
 - Sequence length > 1000 timesteps or unbounded
 - Deploying on neuromorphic hardware (Loihi, BrainScaleS)
 - Biological plausibility is a requirement
 - Training on streaming data (BCI, robotics)
 
 **Use OnlineTrainer** when:
+
 - Feedforward architecture (no recurrence)
 - Continuous online adaptation needed
 - Edge deployment with limited memory

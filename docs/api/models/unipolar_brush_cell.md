@@ -252,7 +252,7 @@ conductance-density gate.
 
 ### Algorithm (closed-form first-order relaxation)
 
-```
+```text
 1. Validate finite configuration, bounded state, and finite current:
    τ_m > 0, τ_p > 0, Δt > 0, gains ≥ 0, V_reset < V_th
 2. Rectify input:
@@ -273,6 +273,7 @@ conductance-density gate.
 ### Computational Efficiency
 
 The UBC model remains compact:
+
 - 2 state variables
 - 2 `expm1` evaluations per step
 - 0 sub-steps
@@ -384,6 +385,7 @@ The UBC acts as a temporal filter with transfer function:
 $$H(f) = \frac{g}{\tau_m} \cdot \frac{1}{j2\pi f + 1/\tau_m} \cdot \left(1 + \frac{p_{gain}}{j2\pi f \tau_p + 1}\right)$$
 
 The magnitude response has two corner frequencies:
+
 - f₁ = 1/(2π·τ_m) = 1/(2π·8) ≈ 20 Hz (membrane cutoff)
 - f₂ = 1/(2π·τ_p) = 1/(2π·200) ≈ 0.8 Hz (persistent current cutoff)
 
@@ -438,6 +440,7 @@ records.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - persistent update (multiply-accumulate): 1 DSP
 - V update (subtract + add + divide): ~10 LUT (or shared DSP)
 - Input rectification (max): ~2 LUT
@@ -447,6 +450,7 @@ records.
 ### Fixed-Point Precision
 
 **Q8.8 sufficient:**
+
 - V range [−100, 60]: 8 signed integer bits
 - persistent range [0, ~60]: 7 integer bits
 - gain = 2.5: 8 fractional bits adequate
@@ -454,6 +458,7 @@ records.
 ### Timing
 
 At 100 MHz:
+
 - All computations: ~3 cycles = 30 ns
 - CPU benchmark: 9.3 ns/step → FPGA slightly slower per neuron
 - 3546 in parallel: effective ~8.5 ps/neuron/step
@@ -461,6 +466,7 @@ At 100 MHz:
 ### Vestibular Cerebellar Circuit
 
 A minimal vestibulocerebellar model:
+
 - 100 mossy fibres → 50 UBCs → 1000 granule cells → 10 Purkinje cells
 - UBCs (50 × 15 LUT = 750 LUT) + granule cells (1000 × ~10 LUT)
 - Total: ~11,000 LUT → fits on Zynq-7020 with margin
@@ -505,7 +511,7 @@ A minimal vestibulocerebellar model:
 
 The UBC's position in the circuit:
 
-```
+```text
 Vestibular nerve → Mossy fibre → UBC brush synapse
                                    ↓
                                Granule cell (via UBC axon)
@@ -522,6 +528,7 @@ vestibulo-ocular reflex (~200 ms).
 
 UBC axons also contact Golgi cells, which provide feedback inhibition
 onto granule cells.  This creates a temporal contrast mechanism:
+
 - **Short-term:** UBC excites granule cells directly (prolonged)
 - **Long-term:** UBC activates Golgi cells → granule cell inhibition
   eventually overtakes the excitation

@@ -7,6 +7,7 @@
 <!-- SC-NeuroCore — FPGA hardware manual -->
 
 # SC-NeuroCore FPGA Hardware Manual
+
 **Version:** 4.3.0
 **Date**: April 13, 2026
 **Status**: Release Candidate
@@ -18,6 +19,7 @@
 The **SC-NeuroCore** is a custom hardware accelerator for the **Sentient-Consciousness Projection Network (SCPN)** framework. It is optimized for the massively parallel simulation of phase-coupled stochastic neurons. By utilizing **Stochastic Computing (SC)**, the core achieves high energy efficiency and fault tolerance, making it suitable for deployment in neuromorphic sensors, biological interfaces, and autonomous robotic systems.
 
 ### 1.1 Key Features
+
 - **Stochastic Arithmetic**: Multiplication via AND gates, addition via MUX logic.
 - **Leaky Integrate-and-Fire (LIF) Neurons**: Runtime-configurable leak and gain.
 - **AXI-Lite Interface**: Standardized control and configuration for PYNQ and other SoC platforms.
@@ -31,16 +33,20 @@ The **SC-NeuroCore** is a custom hardware accelerator for the **Sentient-Conscio
 The SC-NeuroCore is organized into three primary layers: the **Interface Layer**, the **Stochastic Processing Core**, and the **Measurement Bank**.
 
 ### 2.1 Interface Layer (AXI-Lite)
+
 The interface is managed by the `sc_axil_cfg` module. It provides a memory-mapped register bank for the host CPU (e.g., ARM Cortex-A9 on PYNQ-Z2) to configure weights, inputs, and biological parameters.
 
 ### 2.2 Stochastic Processing Core
+
 The core (`sc_dense_layer_core`) orchestrates the conversion of fixed-point values into bitstreams and the subsequent neural computation.
-1.  **Encoders**: 16-bit LFSR-based stochastic bitstream generators.
-2.  **Synapses**: Logical AND gates performing probabilistic multiplication.
-3.  **Accumulators**: Population count (PopCount) logic for spatial summation.
-4.  **Neurons**: Digital LIF cores with membrane potential persistence.
+
+1. **Encoders**: 16-bit LFSR-based stochastic bitstream generators.
+2. **Synapses**: Logical AND gates performing probabilistic multiplication.
+3. **Accumulators**: Population count (PopCount) logic for spatial summation.
+4. **Neurons**: Digital LIF cores with membrane potential persistence.
 
 ### 2.3 Measurement Bank
+
 The `sc_firing_rate_bank` accumulates spikes over the duration of a simulation run and provides a fixed-point estimate of the firing rate for each neuron, which can be read back via the AXI interface.
 
 ---
@@ -143,23 +149,29 @@ unselected sticky fault evidence latched for later operator inspection.
 ## 4. Module Descriptions
 
 ### 4.1 `sc_bitstream_encoder.v`
+
 Converts an unsigned 16-bit threshold into a stochastic bitstream. This word
 is compared directly with the LFSR state; it is not signed Q8.8. `0x0000`
 produces no events, `0xC000` represents approximately 0.75, and `0xFFFF`
 is almost unity. The strict comparison and nonzero LFSR states mean the largest
 word does not produce an event on every clock. Current endpoints, neuron leak
 and gain remain signed Q8.8 values.
+
 - **Algorithm**: A 16-bit Linear Feedback Shift Register (LFSR) generates a pseudo-random sequence. The output bit is '1' if `LFSR_val < input_val`.
 - **Note**: Each encoder should be initialized with a unique seed to prevent cross-correlation errors.
 
 ### 4.2 `sc_lif_neuron.v`
+
 Implements Leaky Integrate-and-Fire dynamics using fixed-point arithmetic.
+
 - **Update Rule**: `V(t+1) = V(t) + gain * I(t) - leak * V(t)`
 - **Firing**: If `V(t+1) >= V_thresh`, emit a spike and reset `V(t) = 0`.
 - **Optimization**: The leak and gain are implemented as multipliers, allowing for real-time biological tuning.
 
 ### 4.3 `sc_firing_rate_bank.v`
+
 Estimates the firing frequency of the neuron population.
+
 - Each lane increments on a spike when `run_active` and `step_valid` are high.
   The standalone counter wraps at 16 bits. The AXI wrapper uses 32-bit counters.
 - With `run_active` low, `run_done` captures the low 32 bits of the
@@ -174,14 +186,15 @@ Estimates the firing frequency of the neuron population.
 ## 5. Synthesis and Deployment
 
 ### 5.1 Xilinx Vivado Workflow
-1.  **Project Creation**: Target the `xc7z020clg400-1` (PYNQ-Z2).
-2.  **IP Packaging**: Use the `hdl/` directory as the source for a new IP block.
-3.  **Block Design**:
+
+1. **Project Creation**: Target the `xc7z020clg400-1` (PYNQ-Z2).
+2. **IP Packaging**: Use the `hdl/` directory as the source for a new IP block.
+3. **Block Design**:
     - Instantiate the `ZYNQ7 Processing System`.
     - Connect the `M_AXI_GP0` port to the SC-NeuroCore via an `AXI Interconnect`.
     - Map the core to the `0x43C00000` address space.
-4.  **Constraints**: Apply standard timing constraints for 100 MHz AXI clock.
-5.  **Bitstream**: Generate the bitstream and export the `.bit` and `.hwh` files.
+4. **Constraints**: Apply standard timing constraints for 100 MHz AXI clock.
+5. **Bitstream**: Generate the bitstream and export the `.bit` and `.hwh` files.
 
 ### 5.2 Host Register Sequence
 

@@ -88,7 +88,7 @@ Typical values on PolarFire SoC at 250 MHz:
 
 ### 2.1 System-Level Integration
 
-```
+```text
 ┌───────────────────────────────────────────────────────────┐
 │  RISC-V SoC (PolarFire / Efinix Titanium)                │
 │                                                           │
@@ -111,7 +111,7 @@ Typical values on PolarFire SoC at 250 MHz:
 
 The generated C driver provides three abstraction levels:
 
-```
+```text
 ┌──────────────────────────────────────┐
 │ Application Layer                     │
 │ • neuron_tick() — periodic update    │
@@ -182,6 +182,7 @@ driver = generate_riscv_driver(
 ```
 
 This generates:
+
 - Standard MMIO accessors (`enable`, `disable`, `reset`, `set_current`)
 - Per-parameter setters (`set_e_l`, `set_tau_m`, `set_c`)
 - A weak `sc_lif_read_current()` hook that integrators override with their
@@ -201,6 +202,7 @@ driver = generate_riscv_driver(
 ```
 
 This generates:
+
 - Zephyr-style `k_work` queue integration
 - `k_timer` periodic tick at 1 ms
 - DTS (Device Tree Source) compatible base address
@@ -575,7 +577,7 @@ Device Tree Source (DTS):
 
 4. **Zephyr RTOS documentation:**
    Zephyr Project. "Zephyr Project Documentation."
-   https://docs.zephyrproject.org/, 2024.
+   <https://docs.zephyrproject.org/>, 2024.
 
 5. **AXI4-Lite protocol specification:**
    Arm Ltd. "AMBA AXI and ACE Protocol Specification."

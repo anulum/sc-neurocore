@@ -269,7 +269,7 @@ tiles.
 
 ## 3. Position in the pipeline
 
-```
+```text
     ┌─────────────────────┐       ┌───────────────────────┐
     │  Python SC network  │──────▶│   VerilogGenerator    │
     │  (layers + cores)   │       │  (string templating)  │
@@ -383,7 +383,7 @@ Outputs:
 Real Yosys 0.33 run on the default monitor design (`synth` command,
 generic cell library — no PDK mapping):
 
-```
+```text
 === neuro_safe_monitor ===
   Number of wires:                333
   Number of wire bits:            493
@@ -398,7 +398,7 @@ generic cell library — no PDK mapping):
 
 Those are the exact numbers emitted by
 
-```
+```text
 yosys -p "read_verilog -sv .../safety_monitor.sv;
           hierarchy -top neuro_safe_monitor;
           synth; stat"
@@ -421,7 +421,7 @@ SpiceGenerator.generate_crossbar(W, "build/xbar_16x16.sp")
 
 Example generated block:
 
-```
+```text
 * Memristor Crossbar 16x16
 .PARAM VDD=1.0
 
@@ -543,7 +543,7 @@ output of Yosys 0.33 on Ubuntu 24.04.
    airborne systems*. NASA Contractor Report 4551. (Sticky-violation
    rationale.)
 2. Wolf C. et al. (2012–present). *Yosys Open Synthesis Suite*.
-   https://yosyshq.net/yosys/
+   <https://yosyshq.net/yosys/>
 3. Ajayi T. et al. (2019). *OpenROAD: Toward a Self-Driving, Open-Source
    Digital Layout Implementation Tool Chain*. GOMAC Tech.
 4. Strukov D.B., Snider G.S., Stewart D.R., Williams R.S. (2008). *The

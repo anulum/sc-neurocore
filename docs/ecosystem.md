@@ -17,7 +17,6 @@ measurement teams and collaborators assessing the work. SC-NeuroCore is the
 existing software workbench; the smaller components, general circuit platform
 and manufacturing integrations are at the stages shown below.
 
-
 _Last reviewed: 2026-12-04 against each repository's canonical local main.
 Repository mirroring, package release and physical qualification have their
 own evidence._
@@ -237,7 +236,6 @@ qualified local controller and site authority.
 [download JPG](assets/sc_neurocore_partner_entry_map.jpg).
 Use the [discipline matrix](#where-your-team-fits) for direct project links and
 [project summaries](#specialized-repositories) for exact ownership boundaries.
-
 
 ## Public workbench and future products
 

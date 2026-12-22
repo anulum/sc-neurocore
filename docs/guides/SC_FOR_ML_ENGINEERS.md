@@ -44,7 +44,7 @@ integrates input over the bitstream length and fires when a threshold
 is crossed. The output firing rate is a non-linear function of the
 input — similar to a soft threshold or sigmoid.
 
-```
+```text
 Input probability p → LIF → Output firing rate f(p)
 
 For typical parameters:
@@ -235,8 +235,8 @@ that exploit SC properties:
 3. **Progressive precision**: Start with L=64 for early layers (feature
    detection is noise-tolerant), increase to L=512 for final layers
    (classification needs precision)
-4. **Reservoir + readout**: Fixed random SC reservoir (no training noise)
-   + linear readout (no SC noise in training)
+4. **Reservoir + readout**: Fixed random SC reservoir (no training noise) +
+   linear readout (no SC noise in training)
 
 ## Importing models from other SNN frameworks
 

@@ -121,7 +121,7 @@ node level.  Each multiplication in the ODE expression tree produces a
 wide intermediate wire (`2*DW` bits).  When pipelining is enabled, this
 wire is registered before truncation:
 
-```
+```text
 ┌─────────┐     ┌──────────┐     ┌──────────┐     ┌──────────┐
 │ operand  │────►│ multiply │────►│ register │────►│ truncate │
 │ a, b     │     │ a * b    │     │ _mulN_r  │     │ >>> frac │
@@ -131,12 +131,14 @@ wire is registered before truncation:
 ```
 
 **Without pipeline** (combinational):
+
 ```verilog
 wire signed [31:0] _mul0 = a * b;
 wire signed [15:0] _t0 = (_mul0 >>> 8);
 ```
 
 **With pipeline** (registered):
+
 ```verilog
 wire signed [31:0] _mul0 = a * b;
 reg  signed [31:0] _mul0_r;
@@ -145,6 +147,7 @@ wire signed [15:0] _t0 = (_mul0_r >>> 8);
 ```
 
 The compiler also adds:
+
 - `output wire [N:0] latency` port reporting total pipeline depth
 - `assign latency = K;` where K is the number of pipeline registers
 
@@ -153,7 +156,7 @@ The compiler also adds:
 The adaptive precision compiler generates three Verilog modules in a
 single output file:
 
-```
+```text
 ┌──────────────────────────────────────────────────────────────────┐
 │ Top-Level Wrapper (sc_adaptive_neuron)                          │
 │                                                                  │
@@ -180,6 +183,7 @@ single output file:
 ```
 
 Key design decisions:
+
 - **Full-module instantiation**: each datapath is a complete, independently
   synthesisable neuron module.  This avoids error-prone partial sharing of
   combinational logic.

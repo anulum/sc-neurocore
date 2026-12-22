@@ -122,6 +122,7 @@ probs = firing_rates_to_sc_probs(spike_dict, duration_ms=1000.0, max_rate_hz=100
 ### Supported formats
 
 SpikeInterface reads data from:
+
 - **Neuropixels** (SpikeGLX, Open Ephys)
 - **Utah arrays** (Blackrock NEV/NSx)
 - **Plexon** (PLX, PL2)
@@ -159,7 +160,7 @@ for unit_id in exp_trains:
 
 ## Workflow Summary
 
-```
+```text
 Lab Recording
      │
      ▼

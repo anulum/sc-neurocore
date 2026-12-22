@@ -94,6 +94,7 @@ $$\sigma'(V_{threshold}) = \frac{1}{(0 + 1)^2} = 1.0 \quad \text{(maximum, at th
 $$\sigma'(V_{threshold} \pm 1/\beta) \approx \frac{1}{4} \quad \text{(quarter maximum)}$$
 
 The surrogate gradient is:
+
 - **Maximum at threshold:** σ'(V_th) = 1.0
 - **Decays as 1/distance²:** Fast decay away from threshold
 - **Always positive:** σ' > 0 everywhere (no sign changes)
@@ -121,6 +122,7 @@ $$e_t = \sum_{s=0}^{t} \alpha_e^{t-s} \sigma'(V_s)$$
 
 This is an exponentially-weighted running sum of near-threshold events.
 Properties:
+
 - **Causal:** Only depends on past voltage (no future information)
 - **Local:** Computed from the neuron's own voltage (no backpropagation)
 - **Decaying:** Old events contribute less (τ_e = 10 ms window)
@@ -147,11 +149,13 @@ recent inputs contributed to the current voltage state.
 ### Near-threshold gradient amplification
 
 When V approaches the threshold:
+
 - σ'(V) increases toward 1.0
 - trace accumulates rapidly
 - Learning signal is strongest
 
 When V is far from threshold:
+
 - σ'(V) ≈ 0
 - trace decays
 - Learning signal is weak
@@ -175,6 +179,7 @@ trace = neuron.trace  # Accumulated eligibility
 
 Apart from the trace computation, the neuron behaves identically to a
 standard exponential-decay LIF:
+
 - Subthreshold: V decays with α_m ≈ 0.905
 - Suprathreshold: spike, reset to V_reset = 0
 - Monotonic f-I curve
@@ -315,7 +320,6 @@ See `tests/test_model_superspike_neuron.py`. No bugs found.
     training of spiking networks — the surrogate gradient bridges the
     differentiability gap of discrete spikes.
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -332,30 +336,37 @@ See `tests/test_model_superspike_neuron.py`. No bugs found.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `SuperSpikeNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 10000 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(SuperSpikeNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **EXACT** — Python and Rust produce identical spike trains.
 
 ---

@@ -115,7 +115,9 @@ original measurement context and do not qualify the current source.
 Run the maintained NumPy/native stochastic pipeline with its configured
 dimensions, bitstream lengths, simulation steps and repetition count:
 
-    python benchmarks/sc_network_benchmark.py --json report.json --markdown
+```bash
+python benchmarks/sc_network_benchmark.py --json report.json --markdown
+```
 
 Schema 2 JSON stores one row per completed repetition. Each row identifies the
 backend, neuron count, bitstream length, zero-based repetition index, seed and
@@ -562,6 +564,7 @@ events applied as instantaneous voltage jumps (v += w), matching Brian2's
 
 Prior to v3.10.0, three wiring bugs prevented the Brunel network
 from firing. All three were fixed in v3.10.0:
+
 1. `v_reset` never passed (defaulted to 0.0 instead of 10.0)
 2. Delta-PSC diluted through `R * I * dt` instead of direct `v += w`
 3. Poisson drive fed as steady current instead of voltage kicks
@@ -710,7 +713,7 @@ and one forward pass). Weight matrix size is the float64 weight array only.
 | 128x64 (medium) | 0.062 | 73.13 | 13.2 |
 | 256x128 (large) | 0.250 | 292.31 | 26.2 |
 
-Peak allocation scales as O(N_neurons * N_inputs * L / 8) bytes for the
+Peak allocation scales as `O(N_neurons * N_inputs * L / 8)` bytes for the
 packed bitstream arrays, which dominate the weight matrix by ~1000x.
 
 ---
@@ -1086,7 +1089,6 @@ wire and reconstructed-output hashes against the earlier Windows run.
 [Historical Windows samples](https://github.com/anulum/sc-neurocore/blob/5652af701064584ff288910345aaad6bffbb95d5/benchmarks/results/delta_codec_backends.json).
 [Benchmark reproduction](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 
-
 ## Framed spike rasters in Python and Rust
 
 The paired runs used an HP ProLiant ML350p Gen8 with two Intel Xeon
@@ -1144,7 +1146,6 @@ record also includes its Windows packet parity evidence.
 [Linux samples and hardware](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/raster_stream_backends.json).
 [Historical ML350 capture and Windows parity](https://github.com/anulum/sc-neurocore/blob/8d7a6f55046e635611290c47d6890c7f9725a603/benchmarks/results/raster_stream_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
-
 
 ## Linux codec measurement conditions
 
@@ -1257,7 +1258,6 @@ ADC units.
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
 [PhysioNet recording and licence](https://physionet.org/content/eegmmidb/1.0.0/).
 
-
 ### Windows waveform measurements
 
 On Windows 11 Home (build 26300), CPython 3.14.10 with zlib-ng 2.2.4
@@ -1343,7 +1343,6 @@ dispersion, device and source identities, and peak worker memory.
 [Previous MSI Linux measurements](https://github.com/anulum/sc-neurocore/blob/7e6894932fa04713a93e6c9f7c3b7a25020a27ce/benchmarks/results/waveform_stream_backends.json).
 [Historical Radeon, GeForce and Windows measurements](https://github.com/anulum/sc-neurocore/blob/e604a528bd3783858bb0ac1fd1a031d1def4a2da/benchmarks/results/waveform_stream_backends.json).
 [Reproduction commands](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/README.md).
-
 
 ## Address-event packets and localhost UDP
 
@@ -2228,7 +2227,6 @@ taskset -c 4 python benchmarks/bench_simulation_spike_recording.py --output simu
 
 Choose an available logical CPU and a work volume with room for the
 temporary files. The benchmark reports its actual affinity.
-
 
 ## Lossless waveform file baselines
 

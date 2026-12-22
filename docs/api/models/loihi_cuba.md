@@ -18,6 +18,7 @@ hardware without requiring access to the physical chip.
 ### Intel Loihi 1
 
 Intel Loihi (2018) is a neuromorphic research chip containing:
+
 - 128 neuromorphic cores, each with 1,024 compartments (neuron units)
 - 128K neurons total per chip
 - On-chip learning with programmable synaptic plasticity rules
@@ -25,6 +26,7 @@ Intel Loihi (2018) is a neuromorphic research chip containing:
 - ~30 mW power consumption (100× more energy-efficient than GPU for sparse SNNs)
 
 The Loihi neuron model is a **fixed-point CUBA LIF** with integer arithmetic:
+
 - All state variables are 32-bit integers
 - Leak is implemented as integer division (bit-shift approximation)
 - No floating-point operations anywhere in the data path
@@ -47,6 +49,7 @@ mode for Loihi 1.
 ### Why integer arithmetic?
 
 Neuromorphic hardware uses integer arithmetic for several reasons:
+
 1. **Power efficiency:** Integer ALUs consume ~10× less power than FPUs
 2. **Area efficiency:** Integer units require ~5× less silicon area
 3. **Determinism:** Integer arithmetic is bit-exact across all platforms
@@ -70,6 +73,7 @@ variable u. The computation uses only **integer addition, subtraction, and divis
 $$u \leftarrow u - \operatorname{trunc}(u / \tau_u) + I_{weighted}$$
 
 where:
+
 - $u$ is the synaptic current state (i32)
 - $\tau_u = 5$ is the synaptic decay divisor
 - $I_{weighted}$ is the external input (i32, pre-weighted)
@@ -85,6 +89,7 @@ $$\tau_{eff} \approx \frac{\tau_u}{\ln(\tau_u / (\tau_u - 1))} = \frac{5}{\ln(5/
 $$v \leftarrow v - \operatorname{trunc}(v / \tau_v) + u$$
 
 where:
+
 - $v$ is the membrane potential (i32)
 - $\tau_v = 10$ is the membrane decay divisor
 
@@ -115,12 +120,14 @@ $$\text{if } v \geq V_\theta: \quad v \leftarrow V_{reset}, \; \text{return } 1$
 
 Both runtimes divide with truncation toward zero: Rust's `/` in the engine, and
 `sc_neurocore.utils.numerics.trunc_div` in the Python model.
+
 - 7 / 5 = 1 (not 1.4)
 - -7 / 5 = -1 (not -2)
 - 3 / 5 = 0 (small values don't decay)
 
 **Quantisation floor:** For |v| < τ_v, the leak term v/τ_v rounds to 0, meaning very
 small voltage values don't decay at all. This creates a "sticky zero" region:
+
 - For τ_v = 10: values 0–9 don't decay
 - For τ_u = 5: values 0–4 don't decay
 
@@ -154,12 +161,14 @@ For constant I > I_rheo, the ISI depends on how quickly v accumulates from reset
 (v = 0) to threshold (v = 1000).
 
 At I = 100 (strong input):
+
 - u_ss = 500
 - v grows approximately: v(t) ≈ 500t × (1 - (9/10)^t) / (1 - 9/10)
 - Roughly: v ≈ 500t for the first few steps (before leak matters)
 - Time to threshold: ~1000/500 = 2 steps
 
 At I = 25 (just above threshold):
+
 - u_ss = 125
 - v_ss = 1250 (above threshold → fires periodically)
 - ISI ≈ τ_v × ln(v_ss / (v_ss - V_θ)) ≈ 10 × ln(1250/250) ≈ 10 × 1.61 = 16 steps
@@ -272,7 +281,7 @@ not floating-point. This matches the Loihi hardware's native data type.
 
 ### Code structure (`loihi_cuba.rs:31–40`)
 
-```
+```text
 step(weighted_input: i32) → i32:
     u = u - u/τ_u + weighted_input
     v = v - v/τ_v + u
@@ -335,6 +344,7 @@ With I = 100, first spike at step 6. After reset, v builds up again from 0.
 The integer division creates a staircase decay pattern instead of smooth exponential:
 
 For τ_v = 10, starting from v = 100:
+
 - Step 1: v = 100 - 100/10 + 0 = 100 - 10 = 90
 - Step 2: v = 90 - 90/10 = 90 - 9 = 81
 - Step 3: v = 81 - 81/10 = 81 - 8 = 73
@@ -364,6 +374,7 @@ which can cause subtle differences from floating-point implementations.
 ### Overflow considerations
 
 With i32, the maximum value is 2,147,483,647. With τ_u = 5 and sustained large input:
+
 - u_ss = 5 × I_max
 - v_ss = 50 × I_max
 - v overflows if I_max > 42,949,672
@@ -399,6 +410,7 @@ not replace a vendor SDK run or a physical-board validation artefact.
 | Integer division | Barrel shifter (1 cycle) |
 
 **Known differences from Loihi 1 silicon until board evidence is attached:**
+
 - SC-NeuroCore uses arbitrary i32 tau values; Loihi uses power-of-2 only
 - SC-NeuroCore has full 32-bit precision; Loihi uses 24-bit compartments
 - SC-NeuroCore division is general; Loihi uses bit-shift (faster but coarser)
@@ -591,6 +603,7 @@ and different compilation flags can produce bit-level differences.
 ### Loihi fidelity checklist
 
 To ensure SC-NeuroCore LoihiCUBA matches the actual Loihi 1 hardware:
+
 - [x] Integer-only arithmetic
 - [x] Division-based leak (not exponential)
 - [x] Two-stage (u → v) integration

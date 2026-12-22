@@ -61,10 +61,11 @@ Impact: wrong API path chosen, user-visible slowdown.
 ### Workstream B: Benchmark Baseline Integrity
 
 1. Define comparison sets:
-- SC-NeuroCore v2 pure Python path.
-- SC-NeuroCore v2 NumPy vectorized path.
-- SC-NeuroCore v3 forward/fast/fused/batch.
-- Optional external libraries (Norse/Sinabs/Lava CPU) with pinned versions.
+    - SC-NeuroCore v2 pure Python path.
+    - SC-NeuroCore v2 NumPy vectorized path.
+    - SC-NeuroCore v3 forward/fast/fused/batch.
+
+    - Optional external libraries (Norse/Sinabs/Lava CPU) with pinned versions.
 2. Use one canonical harness:
 `python examples/03_benchmark_report.py --matrix --json`.
 3. Record machine fingerprint:
@@ -77,12 +78,14 @@ CPU model, SIMD tier, OS, Python version, Rust version, thread count.
 ### Workstream C: Hardware-Centric Validation
 
 1. Run RTL/co-sim with cycle counters:
-- dense layer datapath
-- LIF update pipeline
+    - dense layer datapath
+
+    - LIF update pipeline
 2. Produce metrics:
-- cycles/sample
-- max throughput at target clock
-- end-to-end latency in us at 100/200/300 MHz
+    - cycles/sample
+    - max throughput at target clock
+
+    - end-to-end latency in us at 100/200/300 MHz
 3. Add provisional power estimate:
 toggle-rate based estimate + TODO hooks for vendor timing/power reports.
 4. Publish:
@@ -93,14 +96,16 @@ toggle-rate based estimate + TODO hooks for vendor timing/power reports.
 ### Workstream D: Documentation and Onboarding
 
 1. Update `README.md` and `docs/getting-started.md` with explicit path policy:
-- `forward_fast` for small batches
-- `forward_batch_numpy` for larger batches
+    - `forward_fast` for small batches
+
+    - `forward_batch_numpy` for larger batches
 2. Add one copy-paste benchmark quickstart:
 `python examples/03_benchmark_report.py`.
 3. Add FAQ entries:
-- "Why is fused slower on one sample?"
-- "What does the `512x`-class speedup compare against, and which artefact anchors it?"
-- "How do I get hardware-relevant metrics?"
+    - "Why is fused slower on one sample?"
+    - "What does the `512x`-class speedup compare against, and which artefact anchors it?"
+
+    - "How do I get hardware-relevant metrics?"
 4. Add a one-page index:
 `docs/SC_NEUROCORE_PERFORMANCE_INDEX.md` linking all benchmark/hardware docs.
 

@@ -167,6 +167,7 @@ not bring Ca²⁺ into the cell.
 $$J_{IP3R} = V_{IP3R} \cdot \frac{[IP_3]}{[IP_3] + K_{IP3}} \cdot \frac{[Ca]_i}{[Ca]_i + K_{Ca,IP3}} \cdot [Ca]_{store}$$
 
 This is a three-factor product:
+
 - IP₃ activation: Michaelis–Menten with K_m = K_{IP3} = 0.3 µM
 - Ca²⁺ co-activation: Michaelis–Menten with K_m = K_{Ca,IP3} = 0.3 µM
 - Store content: release scales linearly with available Ca²⁺
@@ -211,6 +212,7 @@ constant over many oscillation cycles.
 The slow wave emerges from the interaction of two coupled oscillators:
 
 **Membrane oscillator (V–BK loop):**
+
 1. CaL activation depolarises the membrane
 2. Depolarisation increases Ca²⁺ entry
 3. Rising [Ca²⁺]ᵢ activates BK channels
@@ -218,6 +220,7 @@ The slow wave emerges from the interaction of two coupled oscillators:
 5. At negative potentials, CaL deactivates → cycle restarts
 
 **Ca²⁺ oscillator (IP₃R–SERCA loop):**
+
 1. IP₃ primes the IP₃R for Ca²⁺ co-activation
 2. A small Ca²⁺ rise (from CaL entry or spontaneous release) triggers CICR
 3. Explosive Ca²⁺ release from stores
@@ -226,6 +229,7 @@ The slow wave emerges from the interaction of two coupled oscillators:
 6. SERCA + linear decay reduce [Ca²⁺]ᵢ → cycle restarts
 
 The two oscillators are coupled through:
+
 - **Ca²⁺ → membrane:** BK activation by [Ca²⁺]ᵢ
 - **Membrane → Ca²⁺:** CaL entry provides the trigger for CICR
 
@@ -241,6 +245,7 @@ The IP₃ concentration acts as a bifurcation parameter:
 | > 1.0 µM | Tonic | Sustained elevated [Ca²⁺]ᵢ, store depletion |
 
 In GI smooth muscle, IP₃ production is regulated by:
+
 - **Muscarinic receptors (M₃):** acetylcholine from enteric neurons
   activates phospholipase C (PLC) → IP₃ production
 - **Stretch receptors:** mechanical distension activates PLC
@@ -320,7 +325,7 @@ effective step size of 0.25 ms.  This is necessary because:
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. Read current V, d, f, Ca, Ca_store
 2. CaL activation:
    d_inf = σ(V; -20, 6)
@@ -403,6 +408,7 @@ equilibrium with partially depleted stores.
 With default IP₃ = 0.5 µM:
 
 The slow wave cycle proceeds through phases:
+
 1. **Rising phase** (0–50 ms): Ca²⁺ release via IP₃R depolarises membrane
    through reduced BK–CaL balance.  CaL activation (d → d_inf ≈ 0.5 at
    V ≈ −25 mV) amplifies depolarisation.
@@ -414,6 +420,7 @@ The slow wave cycle proceeds through phases:
    BK deactivates.  System ready for next cycle.
 
 Typical slow wave parameters at default settings:
+
 - Period: ~1.5–3 s (4–8/min)
 - Amplitude: ~40 mV (−60 to −20 mV)
 - Ca²⁺ peak: ~1–2 µM
@@ -423,6 +430,7 @@ Typical slow wave parameters at default settings:
 ### Example 3: External Current Drive (I_ext = 2.0)
 
 Applying tonic excitatory current shifts the slow wave:
+
 - Resting potential depolarises (less negative)
 - CaL activation increases → more Ca²⁺ entry
 - Frequency increases (shorter inter-wave interval)
@@ -532,6 +540,7 @@ regime.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - 4 Boltzmann functions (d_∞, f_∞, b_V, b_Ca): 4 × ~20 LUT = ~80 LUT
   (each requires exp approximation or LUT)
 - 2 time constant computations (τ_d, τ_f with division): 2 × ~15 LUT = ~30
@@ -545,12 +554,14 @@ regime.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - V range [−100, 40] mV: needs ≥8 integer bits
 - Ca range [0, ~200] µM: needs ≥8 integer bits
 - Gate variables [0, 1]: 16 fractional bits give 1.5×10⁻⁵ resolution
 - Conductances: all <10, comfortably in Q16.16
 
 **Q8.8 marginal:**
+
 - Ca_store up to 100–200 µM overflows 8-bit integer range (max 127)
 - Gate dynamics lose resolution at 8 fractional bits
 - Not recommended for this model
@@ -558,6 +569,7 @@ regime.
 ### Timing
 
 At 100 MHz with 4 sub-steps:
+
 - Each sub-step: ~15 cycles (pipelined Boltzmann + multiplies)
 - Total per integration step: 4 × 15 = 60 cycles = 600 ns
 - Benchmark comparison: CPU does 149.8 ns/step, but with sequential
@@ -624,6 +636,7 @@ depends on the frequency mismatch between cells.
 ### Neuromodulatory Input
 
 The enteric nervous system modulates smooth muscle through:
+
 - **Excitatory (ACh):** increases IP₃ → higher frequency
 - **Inhibitory (NO, VIP):** hyperpolarises (cGMP→K⁺ channels)
 - **Sensory (substance P):** increases CaL conductance

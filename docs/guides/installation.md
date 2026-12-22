@@ -74,6 +74,7 @@ If you are changing the Rust bridge locally, install `bridge/` in the same
 environment or run source-tree commands with `PYTHONPATH=src:bridge`.
 
 Build docs locally:
+
 ```bash
 pip install mkdocs mkdocs-material mkdocstrings[python]
 mkdocs serve

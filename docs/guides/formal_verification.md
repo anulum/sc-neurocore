@@ -128,7 +128,7 @@ flowchart LR
 The generated SVA module uses SystemVerilog `bind` to attach assertions
 to the compiled neuron without modifying its source code:
 
-```
+```text
 ┌──────────────────────────────────┐
 │  sc_equation_neuron.v            │
 │  (compiled neuron — unmodified)  │
@@ -146,7 +146,7 @@ to the compiled neuron without modifying its source code:
 
 The `.sby` file coordinates the formal verification run:
 
-```
+```text
 [options]        → mode (bmc/prove/cover), depth
 [engines]        → solver backend (smtbmc/aiger + boolector/z3/yices)
 [script]         → Yosys commands (read_verilog, prep)
@@ -321,7 +321,7 @@ sby sc_lif.sby
 
 ### 5.3 Interpret Results
 
-```
+```text
 SBY  0:00:05  sc_lif  engine_0: ##   0:00:01  Checking assertions in step 0..
 SBY  0:00:05  sc_lif  engine_0: ##   0:00:01  Checking assertions in step 1..
 ...
@@ -391,7 +391,7 @@ bind sc_lif sc_lif_sva sva_inst (.*);
 
 ### 6.2 SymbiYosys Script Example
 
-```
+```text
 # Auto-generated SymbiYosys script for sc_lif
 # SC-NeuroCore formal verification flow
 # Run: sby sc_lif.sby
@@ -594,7 +594,7 @@ evidence = generate_certification_evidence(
 ## References
 
 1. **SymbiYosys documentation:**
-   https://symbiyosys.readthedocs.io/en/latest/
+   <https://symbiyosys.readthedocs.io/en/latest/>
 
 2. **Boolector SMT solver:**
    Brummayer, R. & Biere, A. "Boolector: An Efficient SMT Solver for

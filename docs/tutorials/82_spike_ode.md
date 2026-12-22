@@ -8,6 +8,7 @@ precision. This package exposes the adaptive solver as a reusable layer.
 ## Why Adaptive Stepping
 
 Fixed-timestep integration (dt=0.1ms) wastes compute:
+
 - 99% of timesteps: membrane is far from threshold → Euler is fine
 - 1% of timesteps: membrane crosses threshold → exact timing matters
 
@@ -56,7 +57,7 @@ print(f"Mean rate: {spike_counts.mean():.3f} spikes/interval")
 
 ## Adaptive Stepping Algorithm
 
-```
+```text
 for each input x:
     t = 0
     dt = dt_init
@@ -83,6 +84,7 @@ for each input x:
 ```
 
 The solver adapts step size based on proximity to threshold:
+
 - Far from threshold: large steps (fast)
 - Near threshold: small steps (precise)
 - At crossing: bisection to sub-timestep precision

@@ -181,7 +181,7 @@ coordinates with a topology term:
 
 $$
 C(g) = H\!\left(\frac{|\mathbf{g}|}{\lVert\mathbf{g}\rVert_1}\right)
-  + \log_2\!\left(1 + N_{\text{neurons}}N_{\text{layers}}c\right).
+  +\log_2\!\left(1 + N_{\text{neurons}}N_{\text{layers}}c\right).
 $$
 
 :class:`BloatPenalizer` subtracts a parsimony term from the composite score:
@@ -286,7 +286,7 @@ distributed GA (Whitley, 1999) adapted to hardware-aware selection.
 
 ## 3. Position in the pipeline
 
-```
+```text
 +------------------+    +-------------------+    +------------------+
 |  ArcaneZenith    |    |    evo_substrate  |    |     bioware      |
 |  cognitive core  |<---|  (this module)    |--->|  MEA closed-loop |
@@ -385,7 +385,7 @@ for gen in range(20):
 Sample output from a real run (`industrial_mode=True`, 16-organism
 seed, 20 generations, `rng_seed=7`):
 
-```
+```text
 gen   1  pop=16  best=0.042  diversity=0.006
 gen   5  pop=16  best=0.044  diversity=0.008
 gen  10  pop=16  best=0.044  diversity=0.008
@@ -650,54 +650,54 @@ shape only and must not be used as release, regression, or publication evidence.
 
 **Honest caveats on the "cold" column:**
 
-* **Go** — the `./evo_substrate_bench` binary must exist on disk. A
+- **Go** — the `./evo_substrate_bench` binary must exist on disk. A
   fresh `go build -o evo_substrate_bench .` takes ~3 s the first time
   (compiler + module cache cold); the 2 ms figure above is the binary's
   own execution wall after build. The repo's `.gitignore` already skips
   the compiled binary, and the pytest + parity harness rebuild it on
   demand.
-* **Mojo** — the ~1.1 s includes pixi env activation (~200 ms), Mojo
+- **Mojo** — the ~1.1 s includes pixi env activation (~200 ms), Mojo
   JIT compile (~800 ms), and Python interop bootstrap (~100 ms). Running
   the same `.mojo` file a second time in the SAME pixi env keeps the
   JIT result in the `.pixi/envs/default` mojo cache, so warm runs are
   ~700 ms. There is no truly "warm" Mojo because every subprocess
   restart re-pays the JIT cost.
-* **Julia** — ~3 s cold is dominated by `JSON.jl` + `SHA.jl` precompile
+- **Julia** — ~3 s cold is dominated by `JSON.jl` + `SHA.jl` precompile
   (~2.5 s) plus Julia runtime startup (~500 ms). Inside an already-hot
   Julia session this drops to ~20 ms per `evolve_run` call. The Julia
   runner is the right choice when the surrounding experiment is *also*
   Julia (e.g. a `DifferentialEquations.jl` fitness function); as a
   per-call backend from Python, the subprocess overhead dominates.
-* **Rust** — the 0.57 ms is *warm* in-process via the PyO3 extension.
+- **Rust** — the 0.57 ms is *warm* in-process via the PyO3 extension.
   First import incurs a ~10 ms module load, amortised across any
   non-trivial run.
 
 #### 7.3.3 When to pick which backend
 
-* **Per-call from Python orchestration** — Rust PyO3. The other three
+- **Per-call from Python orchestration** — Rust PyO3. The other three
   subprocess startup costs (2 ms – 3 s) make them unusable for the
   inner loop, which calls `evolve_generation` thousands of times.
-* **Long experiments (1 000+ generations, 100+ pop)** — any subprocess
+- **Long experiments (1 000+ generations, 100+ pop)** — any subprocess
   backend amortises; pick by what else your experiment touches. Julia
   if you reach into DiffEq / Plots; Go if you already have a Go service
   mesh; Mojo if you use other SIMD kernels in the same pixi env.
-* **Audit / cross-check** — run the same config through two backends
+- **Audit / cross-check** — run the same config through two backends
   and compare the JSON. Rust ↔ Julia is byte-exact; any mismatch
   indicates a regression in one of them.
 
 #### 7.3.4 Testing the 4-backend parity set
 
-* Rust: `cargo test --manifest-path crates/evo_substrate_core/Cargo.toml` —
+- Rust: `cargo test --manifest-path crates/evo_substrate_core/Cargo.toml` —
   17 unit tests.
-* Julia: `JULIA_DEPOT_PATH=build/julia-depot julia
+- Julia: `JULIA_DEPOT_PATH=build/julia-depot julia
   --project=src/sc_neurocore/accel/julia/evo_substrate
   src/sc_neurocore/accel/julia/evo_substrate/test_evo_runner.jl` — 17 unit
   tests (PRNG, roundtrip, fitness, safety, determinism).
-* Go: `(cd src/sc_neurocore/accel/go/evo_substrate && go test -v ./...)` —
+- Go: `(cd src/sc_neurocore/accel/go/evo_substrate && go test -v ./...)` —
   8 unit tests (PRNG, roundtrip, id-shape, fitness, safety, determinism).
-* Mojo: `pytest tests/test_evo_substrate/test_mojo_runner.py` — 7
+- Mojo: `pytest tests/test_evo_substrate/test_mojo_runner.py` — 7
   side-validated unit tests driven from Python.
-* Cross-language parity: `JULIA_DEPOT_PATH=build/julia-depot pytest
+- Cross-language parity: `JULIA_DEPOT_PATH=build/julia-depot pytest
   tests/test_evo_substrate/test_multilang_parity_*.py` — 18 tests (schema,
   Rust↔Julia bit-exact, Rust↔Go tolerance, Rust↔Mojo structure, determinism).
 

@@ -13,7 +13,7 @@ to modern SC neural networks. This tutorial bridges the gap between
 A stochastic bitstream of length L encoding probability p is a sequence
 of i.i.d. Bernoulli(p) random variables:
 
-```
+```text
 B = (b_1, b_2, ..., b_L)  where b_i ~ Bernoulli(p)
 
 P(b_i = 1) = p
@@ -41,7 +41,7 @@ costs 4× the bitstream length — diminishing returns.
 
 For independent bitstreams A ~ Bernoulli(p_a) and B ~ Bernoulli(p_b):
 
-```
+```text
 C = A AND B
 
 P(C = 1) = P(A=1) · P(B=1) = p_a · p_b
@@ -53,7 +53,8 @@ are independent. Independence is the fundamental requirement.
 ### Correlation destroys accuracy
 
 If A and B share the same random source:
-```
+
+```text
 P(A AND B) = P(A=1, B=1) = p_a·p_b + ρ·√(p_a(1-p_a)·p_b(1-p_b))
 
 where ρ is the Pearson correlation between the bitstreams.
@@ -91,7 +92,7 @@ stochastic MIN operation, not multiplication.
 
 A 2:1 multiplexer with select line S ~ Bernoulli(0.5):
 
-```
+```text
 C = S ? A : B
 
 P(C=1) = P(S=1)·P(A=1) + P(S=0)·P(B=1) = 0.5·p_a + 0.5·p_b
@@ -100,7 +101,7 @@ P(C=1) = P(S=1)·P(A=1) + P(S=0)·P(B=1) = 0.5·p_a + 0.5·p_b
 This computes the scaled sum (p_a + p_b)/2. For N inputs with
 random selection:
 
-```
+```text
 P(C=1) = (1/N) Σ p_i
 ```
 
@@ -110,12 +111,13 @@ Exact arithmetic average — no carry propagation, no overflow.
 
 Every SC operation adds noise. For a chain of K operations:
 
-```
+```text
 Total variance ≈ Σ_k Var(output_k) / L_k
 ```
 
 In a multi-layer network with layers of sizes N_1, N_2, ..., N_K:
-```
+
+```text
 Output σ ≈ √(K / L)  (rough approximation)
 ```
 
@@ -151,7 +153,7 @@ for depth in [1, 2, 3, 5, 8]:
 Unipolar SC represents [0, 1]. For signed values [-1, 1], use
 bipolar encoding:
 
-```
+```text
 Value x ∈ [-1, 1]
 P(bit=1) = (x + 1) / 2
 
@@ -162,7 +164,8 @@ P(XNOR = 1) = P(A=1)·P(B=1) + P(A=0)·P(B=0)
 ```
 
 Converting back to bipolar values:
-```
+
+```text
 x_a = 2p_a - 1,  x_b = 2p_b - 1
 XNOR encodes: x_a · x_b
 ```
@@ -173,12 +176,13 @@ XNOR is an exact signed multiplier in bipolar SC.
 
 The Fisher information of a Bernoulli(p) bitstream of length L:
 
-```
+```text
 I(p) = L / (p(1-p))
 ```
 
 Cramér-Rao lower bound on estimator variance:
-```
+
+```text
 Var(p̂) ≥ 1/I(p) = p(1-p)/L
 ```
 
@@ -228,7 +232,7 @@ Use Sobol only when computing single values, not products.
 
 For a two-layer SC network with layers W₁ (n×m) and W₂ (m×k):
 
-```
+```text
 h = SC_forward(W₁, x)     error: σ_h ≈ √(n/(L·m))
 y = SC_forward(W₂, h)     error: σ_y ≈ √(m/(L·k)) + propagated σ_h
 
@@ -236,6 +240,7 @@ Total output error: σ_y ≈ √(1/L) · (√(n/m) + √(m/k))
 ```
 
 This predicts:
+
 - Wider layers (larger m) reduce noise (more averaging in the MUX tree)
 - Output error scales as 1/√L (confirming the fundamental limit)
 - Deeper networks accumulate errors additively
@@ -244,7 +249,7 @@ This predicts:
 
 The mutual information between SC input and output:
 
-```
+```text
 I(X; Y) ≤ L · C_BSC(p_e)
 
 where C_BSC(p_e) = 1 - H(p_e) is the binary symmetric channel capacity
@@ -252,7 +257,8 @@ and p_e is the effective bit error rate.
 ```
 
 For L=256 and a well-designed SC circuit (p_e ≈ 0.01):
-```
+
+```text
 I(X; Y) ≤ 256 · (1 - H(0.01)) ≈ 256 · 0.92 ≈ 235 bits
 ```
 

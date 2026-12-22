@@ -170,6 +170,7 @@ CaV2.2/N-type) during the action potential.
 
 A spike is detected when $V \geq V_{threshold}$ (default: -20 mV) during any sub-step.
 Upon spiking:
+
 1. The membrane potential is reset: $V \leftarrow -65$ mV
 2. Ca²⁺ is incremented: $[\text{Ca}^{2+}] \leftarrow [\text{Ca}^{2+}] + 0.3$
 3. The spike flag is set: `fired = 1`
@@ -183,6 +184,7 @@ The model uses **forward Euler** with 50 sub-steps per call:
 $$\Delta t_{sub} = \frac{dt}{50} = \frac{0.5}{50} = 0.01 \; \text{ms}$$
 
 This fine temporal resolution is necessary because:
+
 - WB Na⁺ gating with φ = 5 produces sub-millisecond activation
 - The m∞ computation requires accurate V at each sub-step
 - Ca²⁺ decay must be resolved between closely spaced spikes
@@ -372,7 +374,7 @@ All defaults from `BKNeuron::new()` in `channels/bk.rs:55`:
 
 ### Code structure (`channels/bk.rs:77–137`)
 
-```
+```text
 step(current) → i32:
     input = gain × current
     sub_steps = 50
@@ -493,6 +495,7 @@ BK channels are targets of several pharmacological agents:
 
 To simulate **iberiotoxin block** in the model, set `g_bk = 0`. This will convert the
 BKNeuron to a standard WB model and should:
+
 - Broaden action potentials
 - Abolish the fAHP
 - Remove spike frequency adaptation
@@ -535,6 +538,7 @@ BK channel mutations (KCNMA1) are associated with several human disorders:
 | Throughput | Neurons/s | ~100K–133K |
 
 **Key optimisation opportunities:**
+
 - The 50 sub-steps dominate latency; reducing to 10–20 with RK4 could save ~60–80%
 - BK gating uses a single sigmoid (1 exp), much cheaper than the 4 exp calls for WB α/β
 - Ca²⁺ decay is a simple multiply-accumulate, negligible resource cost

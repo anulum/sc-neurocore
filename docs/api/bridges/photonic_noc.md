@@ -10,6 +10,7 @@ literature defaults; not measured against a specific tape-out.
 
 This page covers one of three speculative hardware bridges. The
 sister bridges live at:
+
 - DNA strand displacement: [`api/bridges/dna_mapper.md`](dna_mapper.md)
 - D-Wave / Ising annealing: planned `api/bridges/quantum_annealing.md`
 
@@ -20,7 +21,7 @@ sister bridges live at:
 Compiles an SC neural network's **adjacency matrix** into a
 photonic network-on-chip (NoC) specification:
 
-```
+```text
 SC Network adjacency  →  Waveguide Router  →  MZI Compiler  →  Power Budget
        (NxN)               (Manhattan path)    (gate cascade)    (loss + OSNR)
                                   ↓                  ↓                ↓
@@ -168,6 +169,7 @@ analyser") while the symbol stays as written.
 ### 4.5 `ThermalPhaseShifter` (lines 595-664)
 
 Thermo-optic phase shift model. For a TiN heater on Si waveguide:
+
 - `phase_per_mw_per_um` ≈ 0.025 rad/(mW·μm) (typical)
 - `time_constant_us` ≈ 5–10 μs (TiN heater thermal time)
 
@@ -232,6 +234,7 @@ feasibility flag, crosstalk threshold check, and end-to-end
 `SCToPhotonic.compile`.
 
 What is NOT covered:
+
 - gdstk GDSII export round-trip (skips silently when gdstk absent
   in the test env)
 - Wafer-scale (N>1000) routing
@@ -284,6 +287,7 @@ The bridge produces a layout + a static power-budget number. It
 does NOT verify that the resulting MZI cascade implements the
 intended SC computation in the optical domain. A real validation
 loop would require:
+
 - FDTD or eigenmode simulation per MZI (Lumerical, Ansys, Tidy3D)
 - Bit-error-rate Monte Carlo against the SC reference
 - Process-variation sensitivity analysis

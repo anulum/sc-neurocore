@@ -315,7 +315,7 @@ with open("report.md", "w") as f:
 
 ## Complete Verification Flow
 
-```
+```text
 ┌─────────────────────────────────────────────────┐
 │  1. verify_ode_stability()          — §43       │
 │  2. classify_model_complexity()     — §38       │

@@ -60,7 +60,7 @@ wave function collapse in quantum mechanics.
 
 The random number generator is a 64-bit xorshift (Marsaglia 2003):
 
-```
+```text
 x ^= x << 13
 x ^= x >> 7
 x ^= x << 17
@@ -179,7 +179,7 @@ analogy more faithfully.
 
 ## 3. Pipeline Position
 
-```
+```text
 Complex input (I_re, I_im) or scalar current
     │
     ▼

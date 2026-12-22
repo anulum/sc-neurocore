@@ -73,6 +73,7 @@ Loads the **N-MNIST** dataset:
 saccadic eye movements. 10 classes.
 
 Returns `(samples, labels)`:
+
 - `samples`: list of `(N_events, 4)` arrays with columns
   `[x, y, polarity, timestamp_ms]`; real N-MNIST recordings use `float64`
   to retain timestamp precision before binning. Synthetic samples use `float32`.
@@ -273,6 +274,7 @@ spike-encoded through Lauscher's artificial cochlea model. 700 input
 channels.
 
 Returns `(samples, labels)`:
+
 - `samples`: list of `(T_per_sample, 700)` `bool` arrays (binned spike
   rasters). `T_per_sample` is `min(ceil(times.max() / (dt_ms/1000)) + 1, T)`.
 - `labels`: `int64` array
@@ -370,7 +372,6 @@ supply executable paths. The parent checks the complete binary result, bounds
 its wait and kills/reaps the child on timeout or interruption. Input/native
 buffers and pipe copies consume additional memory beyond the returned matrix.
 
-
 Rust `sc_neurocore_dvs::read_dvs_recording(path, maximum_bytes)` returns an owned
 row-major `Vec<f64>` under the same recording contract. Build the command from
 the repository root:
@@ -410,7 +411,6 @@ compilation time for individual recordings. Its 30-second
 communication deadline includes runtime startup; timeout and interruption kill
 and reap the child. No JuliaCall project or package installation is involved.
 
-
 The Mojo `read_dvs_recording(path, maximum_bytes)` API in
 `accel/mojo/kernels/dvs_recordings.mojo` returns an owned row-major
 `List[Float64]`. It parses inert NPY metadata and converts stored scalars natively;
@@ -433,6 +433,7 @@ Linux with a 16-byte host C long-double ABI.
 ### 2.4 Common contracts
 
 All three loaders:
+
 - Raise `FileNotFoundError` with the dataset's download URL embedded
   in the message when `root` does not exist (`_check_root`,
   `loaders.py:73`).

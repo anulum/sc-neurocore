@@ -208,7 +208,7 @@ emits summary frames always and sample frames only on request.
 
 ## 5. Position in the pipeline
 
-```
+```text
 ┌────────────────────┐           ┌──────────────────────┐
 │   MCU / FPGA side  │  bytes    │  hil_debugger (Go)   │
 │  (Rust runtime)    │──────────▶│  WebSocket server    │
@@ -310,13 +310,13 @@ dir so the repo never ships generated Python modules.
 ## 8. Citations
 
 1. Google (2022–present). *Protocol Buffers Version 3 Language
-   Specification*. https://protobuf.dev/programming-guides/proto3/
+   Specification*. <https://protobuf.dev/programming-guides/proto3/>
 2. Protobuf team (2023). *Proto3 wire format and varint encoding*.
-   https://protobuf.dev/programming-guides/encoding/
+   <https://protobuf.dev/programming-guides/encoding/>
 3. Varda K. (2008). *Protocol Buffers: Google's Data Interchange
    Format*. Google Open Source Blog, 7 July 2008.
 4. Burkov D. (2021). *gRPC + prost: idiomatic Protobuf in Rust*.
-   https://github.com/tokio-rs/prost
+   <https://github.com/tokio-rs/prost>
 5. Alaghi A., Hayes J.P. (2013). *Exploiting correlation in stochastic
    circuit design*. ICCD-2013, 39–46. (SCC definition for the
    `correlation` field.)
@@ -392,7 +392,7 @@ representation of the reference frame used in §7
 `protoc` + `protobuf 7.34.1` produce the same bytes at every call, so
 this is re-derivable.
 
-```
+```text
 Offset  Hex (16 bytes per line)
 ──────────────────────────────────────────────────────────────────────
   0x00  08 c0 c4 07                               // tag 1, varint timestamp_ms=123456

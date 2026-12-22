@@ -45,6 +45,7 @@ print(f"200 + 100 = {result}, carry={carry}")  # 44, 1 (8-bit overflow)
 
 Each bit is encoded as a spike rate (0% = 0, 100% = 1). The
 carry chain propagates through a sequence of LIF neurons where:
+
 - Two input spikes within one timestep → output spike + carry
 - One input spike → output spike, no carry
 - Zero input spikes → no output

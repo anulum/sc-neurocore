@@ -135,6 +135,7 @@ $$g_c = 0.1 \text{ mS/cm²}$$
 
 This is weak coupling relative to the ionic conductances (g_Na=120). The
 weak coupling means:
+
 - Soma and dendrite can have substantially different voltages
 - The soma can spike while the dendrite is at plateau
 - The dendrite can be at plateau while the soma is subthreshold
@@ -147,6 +148,7 @@ are divided by p (soma) or 1−p (dendrite). With p=0.5: symmetric.
 ### Ca²⁺ accumulates during plateau
 
 During the dendritic plateau (V_d ≈ −40):
+
 - s_∞(−40) = 1/(1+exp(−(−40+22)/5)) = 1/(1+exp(−3.6)) ≈ 0.96 (nearly full)
 - I_Ca = 14 × 0.96² × (−40 − 80) = 14 × 0.92 × (−120) ≈ −1548 µA/cm²
   (strong inward current)
@@ -162,12 +164,14 @@ terminates the plateau.
 ### Motoneuron plateau potentials
 
 The model reproduces **plateau potentials** observed in spinal motoneurons:
+
 - A brief excitatory input triggers a sustained firing state (up state)
 - The firing continues after the input ceases (self-sustaining)
 - A brief inhibitory input can terminate the firing (return to down state)
 
 This is the neural basis of **persistent inward currents (PICs)** in
 motoneurons, which contribute to:
+
 - Sustained muscle contraction
 - Motor unit recruitment/derecruitment
 - Spinal cord injury pathophysiology (spasticity from PIC dysregulation)
@@ -175,6 +179,7 @@ motoneurons, which contribute to:
 ### Very slow model (364.69s for 15 tests)
 
 The model runs 4 sub-steps per call, each with:
+
 - 8 Boltzmann evaluations (8 exp() per sub-step)
 - 6 ionic current computations
 - 6 state variable updates
@@ -223,7 +228,7 @@ SC-NeuroCore — the only one with dendritic Ca²⁺ channels and bistability.
 
 ### Test execution
 
-```
+```text
 15/15 PASSED in 364.69s (6 min 4 s — slowest test file in the library)
 ├── TestBoothRinzelIsolation: 9 tests
 │   ├── construction (vs=-65, vd=-65, h=0.9, n=0, q=0, ca=0)
@@ -378,6 +383,7 @@ L-type Ca²⁺ currents in dendrites — that can maintain a neuron
 in a depolarised "up-state" without ongoing synaptic input.
 
 PICs are critical for:
+
 - **Self-sustained firing:** Motoneurons continue firing after a
   brief synaptic input, maintaining muscle contraction
 - **Plateau potentials:** Dendritic Ca²⁺ PICs produce sustained
@@ -387,6 +393,7 @@ PICs are critical for:
 ### Two-compartment architecture
 
 The soma-dendrite separation is essential for PIC-mediated bistability:
+
 - **Soma** ($V_s$): Generates Na⁺/K⁺ action potentials (fast spiking)
 - **Dendrite** ($V_d$): Hosts Ca²⁺ PICs and K(Ca) channels (slow plateau)
 - **Coupling** ($g_c$): Electrotonic coupling between compartments
@@ -399,6 +406,7 @@ dendrite to maintain a plateau independently of somatic spiking.
 
 Motoneuron disease (ALS) involves progressive degeneration of
 spinal motoneurons. The Booth-Rinzel model predicts that:
+
 - Reduced dendritic Ca²⁺ conductance ($g_{Ca}$) → loss of PICs →
   loss of self-sustained firing → muscle weakness
 - Increased K(Ca) → premature plateau collapse → fatigue

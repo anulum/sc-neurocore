@@ -90,7 +90,8 @@ print(f"Margin: {pos_goodness - neg_goodness:.3f}")
 ### CSDP Learning Rule
 
 For each layer independently:
-```
+
+```text
 Positive phase: dW = lr * spike_post * spike_pre^T      (Hebbian)
 Negative phase: dW = -lr * spike_post * spike_pre^T     (anti-Hebbian)
 ```
@@ -102,6 +103,7 @@ backpropagation between layers — each layer learns independently.
 ### Why CSDP Matters for Hardware
 
 CSDP's local learning rule maps directly to on-chip STDP:
+
 - No global error signal needed
 - No backward pass through the network
 - Each synapse updates based on local pre/post spike timing

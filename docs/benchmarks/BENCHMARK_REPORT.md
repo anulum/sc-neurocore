@@ -63,6 +63,7 @@ cargo bench --bench full_bench prng_xoshiro
 | prng_xoshiro_fill_1024 | 1.5879 us - 1.7596 us |
 
 Interpretation:
+
 - Fused encode+AND+popcount path is functionally correct and benchmarked end-to-end.
 - Batched dense API reduces Python-level overhead substantially vs per-sample loops.
 - Multi-neuron LIF remains above the Blueprint 400x target on this host.

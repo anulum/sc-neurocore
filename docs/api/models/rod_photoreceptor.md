@@ -91,6 +91,7 @@ cascade with Ca²⁺-dependent guanylyl cyclase feedback:
 $$\frac{d[\text{cGMP}]}{dt} = \alpha_{GC}([\text{Ca}^{2+}]) - \frac{S \cdot I}{\tau_{act}} \cdot [\text{cGMP}] + 0.001 \cdot (1 - [\text{cGMP}])$$
 
 where:
+
 - $\alpha_{GC}$ is the Ca²⁺-dependent guanylyl cyclase rate (see below)
 - $S = 0.01$ is the light sensitivity
 - $I$ is the light intensity (clamped ≥ 0)
@@ -105,6 +106,7 @@ transient overshoot during light adaptation when GC is strongly activated by low
 $$\alpha_{GC}([\text{Ca}^{2+}]) = \alpha_{max} \cdot \frac{K_{GC}^n}{K_{GC}^n + [\text{Ca}^{2+}]^n}$$
 
 where:
+
 - $\alpha_{max} = 0.05$ is the maximum GC synthesis rate
 - $K_{GC} = 0.5$ is the Ca²⁺ half-inhibition constant
 - $n = 4$ is the Hill coefficient (high cooperativity via GCAP1/GCAP2)
@@ -147,6 +149,7 @@ nonlinearity creates a sharp transition between open and closed states.
 $$\frac{d[\text{Ca}^{2+}]}{dt} = \eta_{Ca} \cdot f_{CNG} - \frac{[\text{Ca}^{2+}]}{\tau_{Ca}}$$
 
 where:
+
 - $\eta_{Ca} = 0.3$ is the Ca²⁺ entry gain (per unit CNG current)
 - $\tau_{Ca} = 30$ ms is the Ca²⁺ extrusion time constant (NCKX exchanger)
 - $f_{CNG}$ is the CNG channel open fraction (= cGMP³)
@@ -216,12 +219,14 @@ The Ca²⁺ → GC → cGMP → CNG → Ca²⁺ feedback loop operates as:
 4. cGMP partially recovers → CNG partially reopens → partial adaptation
 
 The **loop gain** determines adaptation strength:
+
 - High η_Ca, steep Hill (n=4): strong feedback → better adaptation
 - Low η_Ca or shallow Hill: weak feedback → limited adaptation
 
 ### Single-photon response
 
 For the single-photon response, the sensitivity parameter S = 0.01 would produce:
+
 - PDE rate = 0.01 × 1 / 20 = 0.0005 per ms
 - This is a very small perturbation of cGMP
 - With cGMP ≈ 1.0: d(cGMP) = -0.0005 per ms → after 50 ms: cGMP ≈ 0.975
@@ -350,7 +355,7 @@ loop, not a single recovery time constant.
 
 ### Code structure (`engine/src/neurons/sensory/rod_photoreceptor.rs`)
 
-```
+```text
 step(light) → f64:
     light_clamped = max(light, 0)
 
@@ -556,6 +561,7 @@ println!("V: {:.1}, cGMP: {:.3}, Ca: {:.3}", rod.v, rod.cgmp, rod.ca);
 **Dark-adapted state:** cGMP = 1.0, Ca = 1.0, V = -40 mV
 
 **At step 1 (light on):**
+
 1. gc_rate: Ca = 1.0, Ca⁴ = 1.0, K_gc⁴ = 0.0625
    gc = 0.05 × 0.0625/(0.0625 + 1.0) = 0.05 × 0.0588 = 0.00294
 2. pde = 0.01 × 50/20 = 0.025

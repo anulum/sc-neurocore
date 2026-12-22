@@ -11,25 +11,29 @@ Traditional Artificial Intelligence (like Transformers or CNNs) operates on cont
 
 **sc-neurocore** is a neuromorphic framework designed to bridge this gap. By modeling neurons as discrete spike-generators, we achieve several advantages:
 
-1.  **Temporal Precision**: Information is encoded in the *timing* of spikes, not just their magnitude.
-2.  **Power Efficiency**: In hardware (like the PYNQ-Z2), neurons only "consume" energy when they spike. Most of the time, the system is silent.
-3.  **Biological Realism**: It allows us to simulate the lower layers of the SCPN (L1-L4) with high fidelity, capturing the "jitter" and "resonance" that continuous models miss.
+1. **Temporal Precision**: Information is encoded in the *timing* of spikes, not just their magnitude.
+2. **Power Efficiency**: In hardware (like the PYNQ-Z2), neurons only "consume" energy when they spike. Most of the time, the system is silent.
+3. **Biological Realism**: It allows us to simulate the lower layers of the SCPN (L1-L4) with high fidelity, capturing the "jitter" and "resonance" that continuous models miss.
 
 ---
 
 ## 2. Key Concepts
 
 ### Neurons: The Leaky Integrator
+
 Imagine a bucket with a small hole in the bottom. Water (input current) flows in. If the water reaches the top, the bucket tips over (spikes) and empties (resets). The hole represents the **leak**, ensuring that if input stops, the "voltage" eventually returns to zero.
 
 ### Synapses: The Weighted Bridge
+
 Information travels between neurons via synapses. A synapse has a **weight**. If a pre-synaptic neuron spikes, the post-synaptic neuron receives a "kick" proportional to that weight. In `sc-neurocore`, weights can be static or adaptive (learning).
 
 ### Learning: STDP
+
 **Spike-Timing-Dependent Plasticity (STDP)** is a biological learning rule.
-*   If Neuron A spikes just *before* Neuron B, the connection between them is strengthened (Causality).
-*   If Neuron A spikes *after* Neuron B, the connection is weakened.
-*   This allows the network to learn temporal patterns without a global "error" signal (backpropagation).
+
+- If Neuron A spikes just *before* Neuron B, the connection between them is strengthened (Causality).
+- If Neuron A spikes *after* Neuron B, the connection is weakened.
+- This allows the network to learn temporal patterns without a global "error" signal (backpropagation).
 
 ---
 
@@ -44,9 +48,10 @@ In the SCPN framework, Layer 1 is a quantum substrate. Quantum events are probab
 ## 4. Relationship to SCPN
 
 `sc-neurocore` serves as the high-performance hardware backend for the SCPN.
-*   **L1-L2**: Directly mapped to stochastic neurons and spintronic synapses.
-*   **L3-L4**: Implemented as structural constraints on the neuromorphic mesh.
-*   **L15-L16**: The Director AI monitors the "total spike entropy" of the neurocore to judge system health.
+
+- **L1-L2**: Directly mapped to stochastic neurons and spintronic synapses.
+- **L3-L4**: Implemented as structural constraints on the neuromorphic mesh.
+- **L15-L16**: The Director AI monitors the "total spike entropy" of the neurocore to judge system health.
 
 ---
 

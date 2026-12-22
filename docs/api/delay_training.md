@@ -44,7 +44,7 @@ flowchart TB
     style Synapse fill:#fff3e0
 ```
 
-```
+```text
 Interpolation detail — differentiable delay readout:
 
     spike history:  ──┬──○──●──○──●──○──○──●──○──

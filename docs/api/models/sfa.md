@@ -19,8 +19,8 @@ lengthens the inter-spike interval.
 $$
 \tau_m \frac{dV}{dt}
 = -(V - V_{\text{rest}})
-- g_{\text{sfa}}(V - E_K)
-+ R I
+-g_{\text{sfa}}(V - E_K)
++R I
 $$
 
 where:
@@ -189,7 +189,7 @@ $$
 I_{\text{eff}}
 = \frac{
 V_\theta - V_{\text{rest}}
-+ g_{\text{sfa}}(V_\theta - E_K)
++g_{\text{sfa}}(V_\theta - E_K)
 }{R}
 $$
 

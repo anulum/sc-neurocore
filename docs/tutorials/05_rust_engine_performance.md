@@ -16,7 +16,7 @@ cd engine && maturin develop --release
 sc-neurocore info
 ```
 
-```
+```text
 sc-neurocore 4.x.x
 Python 3.14.x
 Rust engine: 4.x.x (avx2)

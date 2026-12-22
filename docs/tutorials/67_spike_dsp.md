@@ -49,7 +49,8 @@ print(f"Smoothing ratio: {filtered.sum() / max(spike_train.sum(), 1):.2f}")
 ### How It Works
 
 At each timestep t:
-```
+
+```text
 membrane[t] = sum(coeff[k] * spike[t-k] for k in range(n_taps))
 output[t] = 1 if membrane[t] > threshold else 0
 ```
@@ -76,7 +77,8 @@ print(f"Output rate: {filtered.mean():.4f}")
 ```
 
 The IIR transfer function in spike domain:
-```
+
+```text
 H(z) = gain / (1 - decay * z^{-1})
 ```
 

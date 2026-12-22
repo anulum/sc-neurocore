@@ -44,8 +44,8 @@ $$
 \mathrm{halt\_triggered}(s) = \mathbf{false} \iff s.\mathrm{coherence} \ge s.\mathrm{limit}.
 $$
 
-Proof: unfold ``halt_triggered``, apply ``decide_eq_false_iff_not``
-+ ``Nat.not_lt`` (both pure core). Captured in
+Proof: unfold ``halt_triggered``, apply ``decide_eq_false_iff_not`` +
+``Nat.not_lt`` (both pure core). Captured in
 ``safety_bounds.lean`` under the controller-safety section.
 
 **Monitor polarity projections** — ``safe_of_halt_false``,
@@ -208,8 +208,8 @@ Alternatives considered:
   shim work.
 
 Lean 4 wins on (a) matching the statement shape of the safety
-bounds 1:1, (b) tight tactic-level proof automation via ``omega``
-+ ``simp``, and (c) core lemmas such as ``Int.sq_nonneg`` and
+bounds 1:1, (b) tight tactic-level proof automation via ``omega`` +
+``simp``, and (c) core lemmas such as ``Int.sq_nonneg`` and
 ``Int.mul_nonneg`` for the two non-linear bounds, without Mathlib.
 
 **Hardware-proof correspondence.** ``safety_monitor.sv`` (module
@@ -217,7 +217,7 @@ bounds 1:1, (b) tight tactic-level proof automation via ``omega``
 six Lean statements above. Each check latches a sticky bit of
 ``violation_flags``, and any violation raises ``hardware_halt``:
 
-```
+```text
     Lean statement               ←→  monitor check (violation_flags bit)
     ----------------------------     -----------------------------------
     monitor_soundness            ←→  current or voltage above its limit,
@@ -246,7 +246,7 @@ board run for the monitor is committed yet.
 Formal verification sits at the *outermost* of SC-NeuroCore's safety
 concentric rings. From inside out:
 
-```
+```text
    SC compute kernel (inner loop — Rust SIMD / Mojo / Julia)
              │
              ▼  runs every tick
@@ -308,7 +308,7 @@ if engine.is_available():
 Verified output on the reference host (Linux x86-64, Lean
 4.30.0-rc2 from ``elan``, 2026-04-20):
 
-```
+```text
 Lean binary: <your-home>/.elan/bin/lean
 Proof file : /<repo>/src/sc_neurocore/formal/proofs/safety_bounds.lean
 Available  : True

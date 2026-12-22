@@ -52,6 +52,7 @@ near 1.0. This observation motivates the use of Poisson models for:
 ### Limitations of Poisson models
 
 Biological spike trains deviate from Poisson in several ways:
+
 1. **Refractory period:** Real neurons have a ~1–2 ms absolute refractory period where
    P(spike) = 0 regardless of rate. The Poisson model can produce unrealistically short
    ISIs. For this, use `GammaRenewalNeuron` (shape_k > 1) instead.
@@ -72,6 +73,7 @@ At each timestep, the probability of emitting a spike is:
 $$P(\text{spike in } [t, t+dt]) = 1 - \exp\!\left(-\max(0, \lambda(t)) \cdot \frac{dt}{1000}\right)$$
 
 where:
+
 - $\lambda(t)$ is the instantaneous firing rate in Hz (passed as argument to `step()`)
 - $dt$ is the timestep in ms (default: 1.0 ms)
 - The factor 1/1000 converts from Hz (spikes/s) to spikes/ms
@@ -240,7 +242,7 @@ without specifying the seed.
 
 ### Code structure (`special.rs:59–67`)
 
-```
+```text
 step(rate_hz) → i32:
     p = 1 - exp(-max(rate_hz, 0) × dt_ms / 1000)
     if rng.random() < p:
@@ -257,15 +259,16 @@ step(rate_hz) → i32:
    Each `step()` call is independent of all previous calls.
 
 3. **Rate clamped:** `rate_hz.max(0.0)` prevents negative probabilities.
+
 4. **Polyglot mirrors:** Rust and Go safety mirrors validate `dt_ms` and deterministically emit only saturated-probability spikes; Julia uses the bounded probability with stochastic Bernoulli sampling.
 
-4. **No spike count limit:** P > 1 is possible if rate × dt > 1000, producing
+5. **No spike count limit:** P > 1 is possible if rate × dt > 1000, producing
    spikes every step (effective rate cap at 1/dt spikes/step).
 
-5. **reset() is a no-op:** There is no state to reset (the PRNG state is not
+6. **reset() is a no-op:** There is no state to reset (the PRNG state is not
    reset, so the random sequence continues).
 
-6. **Rust parity: N/A:** The stochastic nature means exact spike-for-spike
+7. **Rust parity: N/A:** The stochastic nature means exact spike-for-spike
    comparison between Python and Rust is only possible with the same RNG seed
    and identical PRNG implementation.
 
@@ -278,6 +281,7 @@ step(rate_hz) → i32:
 $$P(\text{spike}) = 50 \times 1.0 / 1000 = 0.05$$
 
 Each step: 5% chance of a spike. Over 1000 steps (1 second):
+
 - Expected spikes: 50
 - Standard deviation: √50 ≈ 7.1
 - 95% CI: [36, 64]

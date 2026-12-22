@@ -105,7 +105,7 @@ where decision timing is >10ms.
 
 Multi-clock is natural on FPGA — each layer has its own clock enable:
 
-```
+```text
 Fast clock ─── Layer 1 (every cycle)
              ├─ Clock divider /5 ─── Layer 2 (every 5th cycle)
              └─ Clock divider /10 ── Layer 3 (every 10th cycle)

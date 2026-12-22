@@ -847,7 +847,6 @@ exists to prevent. Resolve an `unknown` job through
 `manager._ledger.transition(job_id, "interrupted", reason="verified by …")`
 once you have established what happened to its supervisor.
 
-
 ### Event input custody
 
 Training configurations retain their 4,096-byte row limit. Complete event input

@@ -61,9 +61,9 @@ K⁺, and leak conductances:
 
 $$
 C_m \frac{dV}{dt} = -(g_\text{Na} m^3 h (V - E_\text{Na})
-+ g_\text{K} n^4 (V - E_\text{K})
-+ g_\text{L} (V - E_\text{L}))
-+ I,
++g_\text{K} n^4 (V - E_\text{K})
++g_\text{L} (V - E_\text{L}))
++I,
 $$
 
 $$
@@ -90,8 +90,8 @@ Default $\tau_w = 12.5$, $a = 0.7$, $b = 0.8$.
 
 $$
 C_m \frac{dV}{dt} = -g_\text{Ca}\, m_\infty(V) (V - E_\text{Ca})
-- g_\text{K}\, w (V - E_\text{K})
-- g_\text{L} (V - E_\text{L}) + I,
+-g_\text{K}\, w (V - E_\text{K})
+-g_\text{L} (V - E_\text{L}) + I,
 $$
 
 $$
@@ -165,8 +165,8 @@ $$
 
 $$
 \dot{\rho} = -\frac{i}{\hbar}[H, \rho]
-+ \sum_k \gamma_k\!\left(L_k \rho L_k^\dagger
-- \tfrac{1}{2}\{L_k^\dagger L_k, \rho\}\right).
++\sum_k \gamma_k\!\left(L_k \rho L_k^\dagger
+-\tfrac{1}{2}\{L_k^\dagger L_k, \rho\}\right).
 $$
 
 Two-level system with a single Lindblad dephasing operator; used as
@@ -223,7 +223,7 @@ Julia is a reference path — it never sits on the SC inference hot
 path. It lives beside the GPU / JAX / MPI backends under
 ``src/sc_neurocore/accel/``:
 
-```
+```text
 Python SC network
        │
        ▼
@@ -284,7 +284,7 @@ print(f"wall: {time.perf_counter() - t0:.2f} s")
 Measured on the reference host (Linux x86-64, Julia 1.12.6, cold
 JIT cache):
 
-```
+```text
 =======================================================
 SC-NeuroCore Julia ODE Suite — Full Benchmark
 =======================================================

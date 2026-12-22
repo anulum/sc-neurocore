@@ -122,12 +122,14 @@ timescale of seconds (bursting period), while V and n operate on ms.
 The Ca²⁺-activated K⁺ current $I_{K(Ca)} = g_{K(Ca)} \cdot [Ca]/(Ca+1)
 \cdot (V - E_K)$ is always outward (hyperpolarising) when V > E_K.
 As Ca²⁺ accumulates during a burst:
+
 - kca_act increases: 0.091 (rest) → 0.5 (Ca=1) → 0.9 (Ca=9)
 - I_K(Ca) grows → overwhelms excitatory drive → burst ends
 
 ### V and n clipping
 
 Both V and n are explicitly clipped (V ∈ [−200, 200], n ∈ [0, 1]):
+
 - V clipping prevents Euler divergence from the fast Ca²⁺ current
 - n clipping ensures the gating variable stays physical
 
@@ -149,6 +151,7 @@ This is conservative — exp(500) ≈ 1.4 × 10²¹⁷ would overflow float64.
 
 The Chay model was designed to explain the oscillatory electrical activity
 of pancreatic beta cells, which exhibit:
+
 - Bursts of action potentials (5–15 seconds active)
 - Silent inter-burst intervals (5–20 seconds)
 - Burst period controlled by glucose concentration (mapped to I_ext)
@@ -156,6 +159,7 @@ of pancreatic beta cells, which exhibit:
 ### Insulin secretion coupling
 
 In real beta cells:
+
 - Spikes open voltage-gated Ca²⁺ channels
 - Ca²⁺ influx triggers insulin vesicle exocytosis
 - Burst frequency encodes glucose concentration
@@ -166,6 +170,7 @@ The model's Ca²⁺ variable directly represents this physiological [Ca²⁺]_i.
 ### Input (glucose) controls regime (theoretical)
 
 In the original Chay 1985 paper:
+
 - Low I (low glucose): resting, no spikes
 - Moderate I: bursting (periodic spiking/silence)
 - High I (high glucose): continuous spiking (no bursting)
@@ -220,7 +225,7 @@ Yamada produce similar bursting from different mathematical mechanisms.
 
 ## Infrastructure Pipeline
 
-```
+```text
 ChayNeuron
 ├── step(current) → int {0, 1}
 ├── 1 Euler step + 2 exp() per call (dt=0.02ms)
@@ -322,7 +327,7 @@ See `tests/test_model_chay.py`.
 
 ### Test execution
 
-```
+```text
 21/21 PASSED in 96.77s
 ├── TestChayIsolation: 4 tests
 │   ├── defaults (v=-50, n=0.1, ca=0.1, g_k=1400, dt=0.02)
@@ -401,6 +406,7 @@ the conductance ratio would need to be adjusted (lower g_K or higher g_Ca).
 Pancreatic beta-cell dysfunction is the primary cause of type 2 diabetes.
 The Chay model captures the electrical activity that drives insulin
 secretion:
+
 - Normal: bursting → oscillatory Ca²⁺ → pulsatile insulin release
 - Diabetes: reduced bursting → flat Ca²⁺ → impaired insulin secretion
 - The model predicts that changes in g_K(Ca) or Ca²⁺ clearance (k_ca)
@@ -409,6 +415,7 @@ secretion:
 ### Pharmacological targets
 
 The model's parameters map to drug targets:
+
 - **Sulfonylureas** (glibenclamide): block K_ATP channels → reduce g_K →
   increase excitability → more bursting
 - **Calcium channel blockers** (nifedipine): reduce g_Ca → fewer spikes
@@ -428,6 +435,7 @@ pattern: periodic bursts of action potentials riding on slow waves of
 membrane depolarisation, separated by silent interburst intervals.
 
 This bursting pattern depends on the interplay between:
+
 - Fast Ca²⁺ inward current (depolarising, driving spikes)
 - Delayed rectifier K⁺ current (repolarising each spike)
 - Ca²⁺-activated K⁺ current (slow hyperpolarisation, terminating bursts)

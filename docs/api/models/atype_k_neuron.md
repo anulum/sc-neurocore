@@ -19,6 +19,7 @@ the delayed rectifier K⁺ current (IK), which activates at more
 positive voltages and does not inactivate.
 
 Key channel properties (from Connor & Stevens, 1971):
+
 - **Activation:** V½ ≈ −50 mV, fast (τ ≈ 2 ms) — activates before
   the Na⁺ channels
 - **Inactivation:** V½ ≈ −70 mV, slow (τ ≈ 50 ms) — removes IA over
@@ -167,6 +168,7 @@ When a step current is applied from V_rest = −65 mV:
    V rises to Na⁺ threshold.  First spike fires.
 
 The latency depends on the input strength:
+
 - Weak input (near threshold): latency ≈ 50–200 ms (IA must fully
   inactivate)
 - Strong input (well above threshold): latency ≈ 5–20 ms (input
@@ -175,6 +177,7 @@ The latency depends on the input strength:
 ### Interspike Interval Modulation
 
 During each ISI (V ≈ −65 mV after reset):
+
 - a decays toward a_∞(−65) ≈ 0.27 with τ = 2 ms (fast)
 - b recovers toward b_∞(−65) ≈ 0.30 with τ = 50 ms (slow)
 
@@ -231,7 +234,7 @@ from regular-spiking to fast-spiking.
 
 ### Algorithm (50 sub-steps, dt_sub = 0.01 ms)
 
-```
+```text
 For each sub-step:
   1. WB rates → m_inf, α_h, β_h, α_n, β_n
   2. IA gating:
@@ -332,6 +335,7 @@ ramp inputs — the quintessential temporal filtering property.
 Pulse 1 (I = 5 for 5 ms): fast enough to bypass IA → spike.
 
 Pulse 2 at interval Δt:
+
 - Δt = 10 ms: b ≈ 0.10 (still inactivated) → spike (IA weak)
 - Δt = 50 ms: b ≈ 0.22 (partially recovered) → spike (IA moderate)
 - Δt = 200 ms: b ≈ 0.29 (near-fully recovered) → spike delayed or
@@ -346,6 +350,7 @@ This paired-pulse protocol reveals the IA recovery time course.
 ### IA as a Temporal Filter
 
 IA implements a **high-pass temporal filter** on the input:
+
 - Slow inputs (ramp, <10 Hz): IA has time to activate → opposed → attenuated
 - Fast inputs (step, >50 Hz): IA too slow to activate → bypassed → transmitted
 
@@ -415,6 +420,7 @@ toward Type I excitability — from a resonator toward an integrator.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - WB α/β rates (4 exp): ~60 LUT
 - IA Boltzmann (2 sigmoid): ~20 LUT
 - m_inf³, n⁴, a³: 3 DSP
@@ -432,6 +438,7 @@ without extreme dynamic range.
 ### Timing
 
 At 100 MHz with 50 sub-steps:
+
 - Per sub-step: ~10 cycles
 - Total: 500 cycles = 5.0 µs
 - CPU benchmark: from STUB ~3 µs/step range (similar to SK)
@@ -483,6 +490,7 @@ modelled by the base WB model.
 
 The IA-mediated first-spike latency creates a natural temporal delay
 between input arrival and output firing, which has implications for:
+
 - **Feedforward timing:** FS interneurons fire before RS cells,
   creating a feedforward inhibition window
 - **Rate coding:** IA limits the maximum RS firing rate, compressing
@@ -503,6 +511,7 @@ values — a cross-domain application of the same channel model.
 
 IA affects the AP waveform even though it inactivates before the Na⁺
 threshold.  The residual IA during the rising phase:
+
 - Slows the upstroke slightly (competing with Na⁺)
 - Widens the AP base
 - Reduces the peak amplitude by 2–5 mV

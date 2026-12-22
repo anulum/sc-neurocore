@@ -440,7 +440,6 @@ integer variant, the printer uses `i64(N)` or `u64(N)`. In particular,
 encoded as 256. Both explicit tags preserve their constructor across text
 round-trips and refuse malformed or overflowing literals.
 
-
 ## Clocked streams and packed words
 
 `bitstream<N>` denotes one physical bit per clock with a positive observation
@@ -497,7 +496,6 @@ includes the declared phase, accumulator and held-count storage before synthesis
 optimization. Packed counting is combinational. LUT and critical-path heuristics
 are not post-synthesis utilization or timing measurements; use synthesis and
 post-route reports for platform capacity or clock-frequency decisions.
-
 
 ## Explicit scalar words
 
@@ -665,7 +663,6 @@ and one width of mux logic for an enabled store. These are static estimates;
 board resource usage, clock frequency and routed timing require actual synthesis
 and implementation reports. Register transactions provide an IR building block;
 they do not establish general equation, integrator, event or RNG lowering.
-
 
 ## Runtime checks
 

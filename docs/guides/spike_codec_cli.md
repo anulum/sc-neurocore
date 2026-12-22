@@ -832,7 +832,6 @@ Only the raster is compressed. The combined files can be larger than
 the source JSON. Keep both files stable during conversion. The digests
 detect mismatched contents and provide no proof of origin.
 
-
 ### SCPN exchange time and memory
 
 The table compares the script at `21f028327` with direct frame collection.

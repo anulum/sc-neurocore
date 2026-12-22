@@ -133,7 +133,8 @@ assert np.array_equal(recovered, spikes)
 ```
 
 Architecture:
-```
+
+```text
 Encoder: actual → predict → XOR → ISI encode → bytes
                     ↑
                     └── update(actual)

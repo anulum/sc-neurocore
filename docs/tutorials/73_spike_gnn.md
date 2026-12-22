@@ -70,7 +70,7 @@ Each message-passing round proceeds in four steps:
 4. **Decode:** Output spike counts per node form the next-layer input
    or final prediction.
 
-```
+```text
 For each message round:
   for each node v:
     membrane[v] = 0

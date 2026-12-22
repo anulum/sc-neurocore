@@ -65,7 +65,7 @@ you can **prove** it mathematically.
 
 Interval arithmetic propagates value bounds through every operation:
 
-```
+```text
 [a, b] + [c, d] = [a+c, b+d]
 [a, b] − [c, d] = [a−d, b−c]
 [a, b] × [c, d] = [min(ac,ad,bc,bd), max(ac,ad,bc,bd)]
@@ -225,6 +225,7 @@ with open("sc_izh_sva.sv", "w") as f:
 The SVA module contains four categories of formal properties:
 
 #### Overflow Assertions
+
 ```systemverilog
 a_no_overflow_v: assert property (
     disable iff (!rst_n)
@@ -233,6 +234,7 @@ a_no_overflow_v: assert property (
 ```
 
 #### Reachability Covers
+
 ```systemverilog
 c_spike_reachable: cover property (
     disable iff (!rst_n) spike_out == 1'b1
@@ -242,6 +244,7 @@ c_spike_reachable: cover property (
 Proves that the spike output **can** be reached — a basic sanity check.
 
 #### Input Assumptions
+
 ```systemverilog
 m_I_t_bound: assume property (
     disable iff (!rst_n)
@@ -252,6 +255,7 @@ m_I_t_bound: assume property (
 Constrains formal verification tools to only explore valid input ranges.
 
 #### Stability Checks
+
 ```systemverilog
 a_v_not_stuck_max: assert property (
     disable iff (!rst_n)

@@ -9,7 +9,7 @@ C-FFI bridges.
 
 ## C-FFI Bridge Architecture
 
-```
+```text
 ┌──────────────────────────────────────────────────────────┐
 │                   Python (mainline)                       │
 │                                                          │

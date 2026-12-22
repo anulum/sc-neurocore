@@ -12,6 +12,7 @@
 Vasoactive intestinal peptide-positive (VIP+) interneurons are a specialised disinhibitory cell class (~15% of cortical GABAergic neurons). They preferentially inhibit SST+ and PV+ interneurons, releasing pyramidal cells from inhibition. This disinhibitory motif is central to attentional gating and top-down modulation.
 
 Key electrophysiological features:
+
 - Irregular/accommodating firing pattern
 - High input resistance (small soma, bipolar morphology)
 - Prominent A-type K+ current (Kv4) causing first-spike delay and accommodation

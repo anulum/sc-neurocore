@@ -17,7 +17,7 @@ showing the current step, percentage, and description.
 Connect via WebSocket to `/ws/progress`, authenticate when route-policy
 enforcement is enabled, send a JSON request, and receive progress frames:
 
-```
+```text
 Client → Server: {"op": "characterize", "config": {"name": "AdExNeuron", "current": 15.0}}
 
 Server → Client: {"type": "progress", "step": "trace", "pct": 0, "msg": "Running default simulation"}
@@ -79,6 +79,7 @@ session token through the `studio-bearer.<token>` subprotocol.
 ### WebSocket: /ws/progress
 
 **Request:**
+
 ```json
 {
   "op": "characterize",
@@ -93,6 +94,7 @@ session token through the `studio-bearer.<token>` subprotocol.
 ```
 
 **Operations:**
+
 - `characterize` — full model characterisation with f-I + sensitivity
 - `heatmap` — 2D parameter sweep (requires `param_x`, `param_y`, `x_min`/`x_max`/`x_steps`, `y_min`/`y_max`/`y_steps` in config)
 - `scan` — scan the runtime catalogue (no config needed)
@@ -138,6 +140,6 @@ messages to a `queue.Queue`. The async WebSocket handler polls the queue
 and forwards messages to the client. This avoids blocking the event loop
 while the CPU-intensive simulation runs.
 
-```
+```text
 Client ←WebSocket→ AsyncIO handler ←Queue→ Daemon thread (simulation)
 ```

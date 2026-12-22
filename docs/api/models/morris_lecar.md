@@ -68,7 +68,7 @@ $$
 The baseline Euler implementation computes $m_\infty$, $w_\infty$, and
 $\lambda$ from the old voltage, then updates V and w:
 
-```
+```text
 f_V(V, w, I_ext) =
   (-g_Ca * m_inf(V) * (V - E_Ca) - g_K * w * (V - E_K)
    -g_L * (V - E_L) + I_ext) / C_m
@@ -111,12 +111,14 @@ excitability depending on parameter values, making it the primary
 teaching and research tool for excitability classification:
 
 **Type-I excitability** (SNLC bifurcation):
+
 - Parameters: V3 = 2, V4 = 30, phi = 0.04
 - Onset of oscillation at zero frequency (saddle-node on limit cycle)
 - Continuous f-I curve: arbitrarily slow spiking near threshold
 - No subthreshold oscillations
 
 **Type-II excitability** (Hopf bifurcation):
+
 - Parameters: V3 = 12, V4 = 17.4, phi = 1/15 (default)
 - Onset at finite frequency (subcritical or supercritical Hopf)
 - Discontinuous f-I curve: minimum frequency at onset
@@ -166,6 +168,7 @@ The Morris-Lecar model exhibits a rich bifurcation structure as the
 input current I is varied:
 
 **Type-II (default parameters, Hopf):**
+
 1. I < I_hopf: Stable fixed point on left branch, neuron is silent
 2. I = I_hopf: Subcritical Hopf bifurcation, unstable limit cycle
    appears, then folds to create a stable limit cycle
@@ -174,6 +177,7 @@ input current I is varied:
 5. I > I_block: Stable fixed point on right branch, depolarisation block
 
 **Type-I (V3=2, V4=30, phi=0.04, SNLC):**
+
 1. I < I_snlc: Stable fixed point and saddle point (on the N-shaped
    V-nullcline middle branch)
 2. I = I_snlc: Saddle-node on limit cycle — the fixed point and saddle
@@ -206,7 +210,7 @@ peaks, then decreases back to zero.
 
 ## 3. Pipeline Position
 
-```
+```text
 sc_neurocore Pipeline
 ├── Python layer
 │   └── sc_neurocore.neurons.models.morris_lecar.MorrisLecarNeuron

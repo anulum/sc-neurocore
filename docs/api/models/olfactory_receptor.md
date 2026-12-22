@@ -40,6 +40,7 @@ magnitude of odorant concentration). This is achieved through two mechanisticall
 distinct negative feedback pathways:
 
 **1. Ca²⁺/Calmodulin (CaM) fast adaptation (τ ≈ 500 ms):**
+
 - Ca²⁺ entering through CNG channels binds calmodulin (CaM)
 - Ca²⁺/CaM complex directly binds to the CNG channel, reducing its cAMP affinity
 - This shifts the dose-response curve rightward without reducing maximal current
@@ -47,6 +48,7 @@ distinct negative feedback pathways:
 - This pathway is modelled by the `adapt` state variable
 
 **2. PDE4 slow adaptation (τ ≈ 300 ms):**
+
 - Elevated cAMP activates protein kinase A (PKA)
 - PKA phosphorylates and activates phosphodiesterase 4 (PDE4)
 - Active PDE4 hydrolyses cAMP, reducing its concentration
@@ -84,6 +86,7 @@ to respond to concentration changes (contrast) rather than absolute concentratio
 ### Overview
 
 The OlfactoryReceptorNeuron model implements the complete transduction-to-spike cascade:
+
 1. Odorant concentration → cAMP production (Hill function)
 2. cAMP → depolarising drive (scaled to mV)
 3. Membrane dynamics (LIF)
@@ -99,6 +102,7 @@ modulated by the Ca²⁺/CaM adaptation:
 $$\text{cAMP}_{prod} = \frac{C}{C + 1} \cdot (1 - 0.8 \cdot \text{adapt})$$
 
 where:
+
 - $C$ is the odorant concentration (≥ 0, arbitrary units)
 - The Hill function $C/(C+1)$ has half-maximal activation at $C = 1$
 - The adaptation factor $(1 - 0.8 \cdot \text{adapt})$ reduces production by up to 80%
@@ -134,6 +138,7 @@ $$\frac{d[\text{PDE4}]}{dt} = \frac{[\text{cAMP}] - [\text{PDE4}]}{\tau_{PDE4}}$
 
 PDE4 tracks cAMP with a delay determined by τ_PDE4 = 300 ms. This is the core of the
 slow adaptation pathway:
+
 1. cAMP rises rapidly (τ_cAMP = 50 ms) in response to odorant
 2. PDE4 follows with a 300 ms delay
 3. As PDE4 rises, it degrades cAMP, reducing the steady-state cAMP level
@@ -178,6 +183,7 @@ operate on hundreds-of-milliseconds timescales in this model).
 ### Spike mechanism
 
 Spike detected when $V \geq V_{threshold}$ (-45 mV):
+
 - $V \leftarrow V_{reset}$ (-70 mV)
 - Return 1
 
@@ -188,6 +194,7 @@ No spike-triggered changes to cAMP, adapt, or PDE4 — these evolve continuously
 Forward Euler, single step (no sub-stepping):
 
 The update order is:
+
 1. cAMP (production - PDE4 degradation)
 2. PDE4 (tracks cAMP with delay)
 3. V (driven by cAMP-dependent current)
@@ -201,7 +208,7 @@ a slightly tighter coupling than if computed in parallel.
 
 ## Signal Flow Diagram
 
-```
+```text
 Odorant concentration (C)
     │
     ▼
@@ -238,22 +245,26 @@ Spike output (to olfactory bulb)
 When a constant odorant concentration C is applied at t = 0:
 
 **Phase 1: Onset (0–50 ms)**
+
 - cAMP rises rapidly (τ_cAMP = 50 ms) toward C/(C+1)
 - PDE4 and adapt are still near zero (much slower time constants)
 - Firing rate increases rapidly
 
 **Phase 2: Peak response (50–200 ms)**
+
 - cAMP near steady state (without adaptation)
 - PDE4 beginning to rise, tracking cAMP
 - Ca²⁺/CaM adaptation beginning (adapt starts tracking Ca proxy)
 - Firing rate at or near peak
 
 **Phase 3: Fast adaptation (200–1000 ms)**
+
 - CaM adaptation reduces cAMP production by up to 80%
 - PDE4 accumulates and begins degrading cAMP
 - Both pathways now active → rapid decline in firing rate
 
 **Phase 4: Steady state (>1000 ms)**
+
 - All variables at equilibrium
 - Firing rate substantially lower than peak (adapted response)
 - PDE4 ≈ steady-state cAMP (tracking complete)
@@ -359,7 +370,7 @@ All defaults from `OlfactoryReceptorNeuron::new()` in
 
 ### Code structure (`engine/src/neurons/sensory/olfactory_receptor_neuron.rs`)
 
-```
+```text
 step(concentration) → i32:
     conc = max(concentration, 0)  // rectify negative input
 
@@ -426,6 +437,7 @@ step(concentration) → i32:
 **Setup:** Default parameters, step odorant C = 5.0 applied at t = 0.
 
 **Step 1 (t = 0.5 ms):**
+
 1. conc = 5.0
 2. camp_prod = 5/(5+1) × (1 - 0.8×0) = 0.833 × 1.0 = 0.833
 3. pde4_deg = 1.5 × 0 × 0 = 0.0
@@ -474,6 +486,7 @@ adapted firing rate → reduced dynamic range.
 | Latency at 100 MHz | | 80–120 ns |
 
 **Key considerations:**
+
 - The Hill function C/(C+1) requires 1 division per step
 - PDE4 degradation requires 2 multiplications (k_pde4 × pde4 × camp)
 - Ca²⁺ proxy requires 1 comparison + 1 subtraction + 1 division

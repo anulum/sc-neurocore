@@ -139,7 +139,7 @@ Measured with `time.perf_counter()`. Python backend, no Rust acceleration.
 
 ## Numerical Considerations
 
-- **No exp overflow:** alpha = exp(−dt/tau) is computed once in __post_init__.
+- **No exp overflow:** alpha = exp(−dt/tau) is computed once in `__post_init__`.
   No per-step exp() call.
 - **State bounded by reset:** After spike, both paths zero. Without spikes,
   v_pos/v_neg converge to I/(1−alpha), which is finite for alpha < 1.
@@ -224,7 +224,7 @@ Measured with `time.perf_counter()`. Python backend, no Rust acceleration.
 
 ### Test execution
 
-```
+```text
 29/29 PASSED in 2.40s
 ├── TestCLIFIsolation: 5 tests
 │   ├── construction (v_pos=0, v_neg=0, tau=10, θ=1, dt=1)
@@ -303,6 +303,7 @@ standard discrete-time LIF. CLIF is a strict generalisation.
 ### Surrogate gradient training
 
 The dual-path architecture enables better gradient flow:
+
 - **Positive path:** Standard surrogate gradient at +θ threshold
 - **Negative path:** Symmetric surrogate gradient at −θ threshold
 - **Both paths active simultaneously:** Gradients flow through
@@ -324,6 +325,7 @@ $$\text{spike} = \begin{cases} +1 & \text{if } v_{pos} - v_{neg} \geq \theta \\ 
 
 The ternary output {-1, 0, +1} is directly compatible with ternary
 weight quantisation (TWN; Li et al. 2016). In this scheme:
+
 - Weights are {-1, 0, +1}
 - Multiply-accumulate reduces to addition/subtraction
 - Memory: 2 bits per weight (vs 32 for float)
@@ -372,6 +374,7 @@ LIF.
 ### Burst mechanism in CLIF
 
 When strong sustained positive input drives v_pos well above θ:
+
 - First spike: diff = v_pos ≥ θ → spike +1, both reset to 0
 - Next step: v_pos += I (recharges immediately)
 - If I ≥ θ: spike again immediately → sustained firing at every step
@@ -382,6 +385,7 @@ timestep. The onset of this regime occurs at I = θ(1 - α).
 ### Information capacity
 
 With T timesteps and N neurons:
+
 - Binary LIF: $2^{NT}$ possible spike patterns → $NT$ bits
 - Ternary CLIF: $3^{NT}$ possible patterns → $NT \log_2 3 ≈ 1.585NT$ bits
 

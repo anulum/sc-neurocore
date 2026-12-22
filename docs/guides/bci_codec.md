@@ -5,6 +5,7 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SC-NeuroCore — Neural data compression guide -->
+
 # Neural Data Compression Library
 
 Two compression layers: raw waveform (10-bit ADC) and spike raster (binary).
@@ -32,7 +33,7 @@ establish a current side-by-side performance qualification of the catalogue.
 
 End-to-end pipeline from raw 10-bit ADC to compressed telemetry bytes:
 
-```
+```text
 Raw ADC (T, N, 10-bit)
     |
     +-- Spike Detection (MAD noise est. + threshold crossing)
@@ -319,7 +320,6 @@ and reset both ends at the next independent boundary. Protect raw packets
 with an outer integrity check because some changes still decode as valid
 symbols.
 
-
 - Detection: second-order Butterworth high-pass at 250 Hz with Q14
   coefficients; noise from a streaming estimate of the median of the filtered
   `|y|` (steps shrinking from 1/32 to 1/4096 over a 100 ms warm-up); an event
@@ -507,7 +507,7 @@ kernels and native ISI. The world-model path shares NumPy probability
 evaluation and can use a native weight update. In quantised mode the
 predictor sees the compact raster after merging complete timing bins.
 
-```
+```text
 Encoder:                          Decoder:
   predict → XOR → ISI encode       ISI decode → XOR → recover
       ↑                                              ↑

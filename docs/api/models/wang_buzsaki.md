@@ -176,6 +176,7 @@ and is directly compatible with NetworkRunner. No wrapper macros needed.
 ### Analysis integration
 
 All SC-NeuroCore analysis functions work with this model's spike output:
+
 - `spike_count(monitor)` — total spikes
 - `isi(monitor)` — inter-spike intervals (verifies gamma band)
 - `firing_rate(monitor)` — mean rate across time bins
@@ -188,6 +189,7 @@ All SC-NeuroCore analysis functions work with this model's spike output:
 
 By setting $\tau_m \to 0$ (instantaneous activation), the WB model
 reduces from 4 ODEs (HH) to 3 ODEs. This is valid because:
+
 - Na⁺ activation (m) is the fastest process in the HH model ($\tau_m \approx 0.1$ ms)
 - On the 0.5 ms timescale of interneuron dynamics, m has reached
   steady state before h or n change appreciably
@@ -197,6 +199,7 @@ reduces from 4 ODEs (HH) to 3 ODEs. This is valid because:
 ### Phi acceleration
 
 $\phi=5$ makes h and n dynamics 5× faster than standard HH:
+
 - $\phi=1$: slow recovery, lower maximum rate, broader spikes
 - $\phi=5$: fast recovery, high maximum rate, narrow spikes
 
@@ -509,6 +512,7 @@ synchronises at gamma frequency through the ING mechanism:
 4. Cycle repeats at ~30–80 Hz (set by GABA_A decay time)
 
 The requirements for ING synchronisation are:
+
 - Sufficiently fast spike dynamics (φ ≥ 3)
 - GABA_A decay time constant ~5–10 ms
 - Heterogeneous drive (prevents trivial synchrony)
@@ -540,6 +544,7 @@ information processing.
 
 Gamma oscillation disruption is a biomarker for several neurological
 and psychiatric conditions:
+
 - **Schizophrenia:** Reduced 40 Hz auditory steady-state response
 - **Epilepsy:** Pathological high-frequency oscillations (>80 Hz)
 - **Alzheimer's disease:** Reduced gamma power during memory tasks

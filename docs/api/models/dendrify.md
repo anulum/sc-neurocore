@@ -18,6 +18,7 @@ $$\tau_d \frac{dV_d}{dt} = -(V_d - V_{rest}) + I_{ext} - g_c(V_d - V_s)$$
 $$V_d \geq d_{threshold} \text{ (while not active)}: \quad d_{active} \leftarrow \text{True}, \quad d_{timer} \leftarrow d_{duration}$$
 
 During plateau ($d_{active} = \text{True}$):
+
 - Inject $d_{amplitude} = 30$ mV into soma
 - Decrement timer: $d_{timer} -= dt$
 - When $d_{timer} \leq 0$: $d_{active} \leftarrow \text{False}$
@@ -84,6 +85,7 @@ Forward Euler, single step per call. Dendrite updated first, then soma.
 ### Active dendrite: all-or-nothing plateau
 
 The dendritic spike mechanism is **binary** (all-or-nothing):
+
 - **Inactive** (v_d < d_threshold): no dendritic contribution
 - **Active** (v_d ≥ d_threshold): 30 mV plateau for 10 ms
 
@@ -96,6 +98,7 @@ dendritic branch.
 
 The coupling term $g_c(V_d - V_s)$ appears in both equations with
 opposite sign:
+
 - **Dendrite equation:** $-g_c(V_d - V_s)$ → current flows out of
   dendrite toward soma (when V_d > V_s)
 - **Soma equation:** $+g_c(V_d - V_s)$ → current flows into soma
@@ -106,6 +109,7 @@ Current conservation: the coupling is symmetric and lossless.
 ### Dendritic plateau drives burst
 
 During the 10 ms plateau:
+
 - d_inject = 30 mV per step (added to soma equation)
 - This is a massive drive: 30 mV on top of the leak/coupling dynamics
 - The soma rapidly reaches threshold → spike → reset to −65 mV
@@ -123,12 +127,14 @@ The number of spikes in a dendritic-driven burst ≈ d_duration / ISI.
 
 The dendritic threshold (−35) is 15 mV above the somatic threshold (−50).
 This means:
+
 - Weak input: soma fires (v_d < −35, no plateau)
 - Strong input: dendrite also fires → plateau → burst
 
 ### Plateau refractoriness
 
 After the 10 ms plateau ends (d_timer → 0):
+
 - d_active becomes False
 - A new plateau can be triggered immediately if v_d is still above −35
 - There is no refractory period for the dendritic spike
@@ -148,6 +154,7 @@ After the 10 ms plateau ends (d_timer → 0):
 ### Supralinear amplification
 
 The dendritic plateau creates a **supralinear** input-output relationship:
+
 - Below d_threshold: response is linear (LIF-like)
 - Above d_threshold: response jumps by 30 mV → massive burst
 - This is the "dendritic nonlinearity" proposed by Beniaguev et al.
@@ -170,6 +177,7 @@ input-output mapping. This challenges the traditional view that single
 neurons are simple threshold units.
 
 Key findings:
+
 1. **Dendritic nonlinearities** (NMDA spikes) create complex, location-
    dependent input processing
 2. A single L5 pyramidal cell implements ~1000 distinct nonlinear
@@ -180,6 +188,7 @@ Key findings:
 ### Implications for SNN theory
 
 If single neurons are "deep," then:
+
 - Standard point-neuron SNN theory underestimates computational power
 - Network capacity grows exponentially with dendritic complexity
 - The DendrifyNeuron provides the minimal model that captures this
@@ -228,7 +237,7 @@ DendrifyNeuron is the only model with an **active dendritic spike mechanism.**
 
 ## Infrastructure Pipeline
 
-```
+```text
 DendrifyNeuron
 ├── step(current) → int {0, 1}
 ├── 1 Euler step per call (dt=0.1ms, no exp)
@@ -406,6 +415,7 @@ NMDA-mediated dendritic plateau potentials have been directly observed:
   dendrites, branch-specific plasticity
 
 Measured properties matching this model:
+
 - Duration: 10–50 ms (model: d_duration = 10 ms)
 - Amplitude: 20–40 mV at soma (model: d_amplitude = 30 mV)
 - Threshold: 3–5 near-simultaneous synaptic inputs on same branch

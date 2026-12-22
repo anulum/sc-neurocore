@@ -49,7 +49,7 @@ resting potentials remain mathematically consistent after reset.
 
 ## Infrastructure Pipeline
 
-```
+```text
 FractionalLIFNeuron
 ├── step(current) → int {0,1}
 ├── Population: PoissonInput(weight=0.5, rate=200Hz)
@@ -67,7 +67,6 @@ FractionalLIFNeuron
 | Analysis | 1 | spike_count |
 | **Total** | **55** | scoped module validation |
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -84,30 +83,37 @@ FractionalLIFNeuron
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `FractionalLIFNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 10000 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(FractionalLIFNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **EXACT** — Python and Rust produce identical spike trains.
 
 ---

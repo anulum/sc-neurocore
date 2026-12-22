@@ -210,11 +210,13 @@ This creates the voltage-dependent switching:
 ### Tonic vs burst firing modes
 
 **Tonic mode** (depolarised, V > −60 mV):
+
 - $h_T \approx 0$ (inactivated) → $I_T = 0$
 - Na⁺/K⁺ dynamics dominate → regular spiking
 - This is the "relay" mode: faithfully transmits sensory input
 
 **Burst mode** (from hyperpolarised state, V < −80 mV):
+
 1. During hyperpolarisation: $h_T$ de-inactivates ($h_T \to 1$)
 2. Upon release: $m_T$ activates (V rises above −57 mV)
 3. $I_T$ produces a low-threshold Ca²⁺ spike (slow, broad)
@@ -227,10 +229,12 @@ thalamocortical neurons.
 ### $\tau_{h_T}$: the critical timescale
 
 The $h_T$ time constant controls the burst timing:
+
 - At V < −81 mV: $\tau_{h_T} = 30.8 + 211.4 \times \ldots$ (up to 240+ ms)
 - At V ≥ −81 mV: $\tau_{h_T} = 10$ ms (fast inactivation)
 
 The asymmetry is crucial:
+
 - De-inactivation (V < −81): slow (100–240 ms) → requires sustained
   hyperpolarisation for bursting
 - Re-inactivation (V > −81): fast (10 ms) → burst terminates quickly

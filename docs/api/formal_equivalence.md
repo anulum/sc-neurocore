@@ -36,7 +36,7 @@ A **miter** instantiates the device-under-test (DUT) and the reference side by
 side, drives both with identical free inputs and a shared reset, and asserts
 that their outputs agree on every post-reset cycle:
 
-```
+```text
         ┌──────────── free inputs (checker explores all values) ────────────┐
    clk ─┤                                                                    │
         │   ┌───────────┐  outputs_dut                                       │

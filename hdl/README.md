@@ -76,6 +76,7 @@ reference for that network, and the core matches it bit for bit on every
 accumulator.
 
 **Step and arithmetic:**
+
 - One 2 ms input step is a fixed phase sequence. Layer 1 multiplies 4-bit counts
   by int8 weights; layers 2 and 3 add weight rows for spikes.
 - Delays are 0..30 steps through 32-slot histories.
@@ -83,11 +84,13 @@ accumulator.
   threshold and its membrane then resets to 0.
 
 **Sizing and refusal:**
+
 - Every width comes from a written bound for inputs of at most 1024 steps and
   counts of at most 15, so nothing saturates.
 - A longer or empty input raises `error` and does not run.
 
 **Two modes, one result:**
+
 - `ZERO_SKIP = 1` reads a weight row only for a non-zero input; `ZERO_SKIP = 0`
   reads every row.
 - Both give identical accumulators. `row_reads` reports which rows were read.
@@ -116,6 +119,7 @@ group's earlier design study as Golden Reference #0, it computes the exact same
 20 signed accumulators as `tools/shd_int_reference.py`.
 
 **Target leaf seam (filelist-only selection, zero target preprocessor branches):**
+
 - `hdl/shd_event/generic.f` — behavioural 1P macro model (`tech/generic/sc_sram_macro.v`),
   tiled memory wrapper (`tech/generic/sc_mem.v`), and pass-through clock-gate leaf
   (`tech/generic/cells_clkgate.v`).
@@ -127,6 +131,7 @@ group's earlier design study as Golden Reference #0, it computes the exact same
   (`tech/xilinx_7series/sc_mem.v`) and shared `tech/generic/cells_clkgate.v`.
 
 **Verification and synthesis evidence (simulation and synthesis only; no board or silicon run yet):**
+
 - `tools/cosim_shd_event_core.py` and `pytest tests/test_shd_event_core.py` cosimulate
   `tb_sc_shd_event_p.v` over `generic.f` and `xilinx_7series.f` in Icarus Verilog and
   Verilator against `tools/shd_int_reference.py`.

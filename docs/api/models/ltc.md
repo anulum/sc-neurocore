@@ -49,6 +49,7 @@ equations rather than discrete recurrence relations. The key innovations:
    for efficiency
 
 LTC networks achieved state-of-the-art performance on time-series tasks including:
+
 - Autonomous driving (lane-keeping with 19 neurons)
 - Medical time series (ICU vital signs prediction)
 - Natural language processing (sentiment analysis)
@@ -77,6 +78,7 @@ x crosses a threshold.
 $$\tau(I) = \max\!\bigl(\tau_{base} \cdot \sigma(w_\tau \cdot I + b), \; 0.1\bigr)$$
 
 where:
+
 - $\tau_{base} = 10.0$ is the base time constant
 - $w_\tau = -0.5$ is the input → τ coupling weight
 - $b = 0.0$ is the bias term
@@ -101,6 +103,7 @@ conductance and shortens the time constant.
 $$f(x, I) = \tanh(w_x \cdot x + w_{in} \cdot I)$$
 
 where:
+
 - $w_x = 0.8$ is the self-coupling weight
 - $w_{in} = 1.0$ is the input weight
 
@@ -127,10 +130,12 @@ Hard reset to 0.
 ### Critical behaviour
 
 The STUB noted a sharp transition at I ∈ [4, 4.5]:
+
 - Below I ≈ 4: x settles to a subthreshold equilibrium (~0.999)
 - Above I ≈ 4.5: x exceeds threshold → fires every step
 
 This sharp transition occurs because:
+
 1. f(x, I) = tanh(0.8x + I) → at I = 4, f ≈ tanh(4.8) ≈ 0.9997
 2. The equilibrium x_ss satisfying x = tanh(0.8x + I) is near 1.0
 3. When I pushes the equilibrium above V_θ = 1.0: continuous spiking
@@ -163,11 +168,13 @@ because the tanh asymptote approaches 1.0 from below.
 The input-dependent τ creates different processing modes:
 
 **Strong input (short τ):**
+
 - Fast approach to equilibrium (~1–2 steps)
 - Minimal temporal integration
 - Immediate response to input changes
 
 **Weak input (long τ):**
+
 - Slow approach to equilibrium (~10–50 steps)
 - Strong temporal integration (averaging)
 - Smooths rapid input fluctuations
@@ -254,7 +261,7 @@ All defaults from `LiquidTimeConstantNeuron::new()` in `rate.rs:241`:
 
 ### Code structure (`rate.rs:253–264`)
 
-```
+```text
 step(current) → i32:
     sigma_tau = 1 / (1 + exp(-(w_tau × current + bias)))
     τ = max(tau_base × sigma_tau, 0.1)
@@ -298,20 +305,24 @@ step(current) → i32:
 3. x += 1.0/1.82 × (-0 + 0.995) = 0.547
 
 **Step 2:**
+
 1. τ = 1.82 (same, input unchanged)
 2. f = tanh(0.8×0.547 + 3.0) = tanh(3.438) = 0.998
 3. x += 1/1.82 × (-0.547 + 0.998) = 0.547 + 0.248 = 0.795
 
 **Step 3:**
+
 1. τ = 1.82
 2. f = tanh(0.8×0.795 + 3.0) = tanh(3.636) = 0.999
 3. x += 1/1.82 × (-0.795 + 0.999) = 0.795 + 0.112 = 0.907
 
 **Step 4:**
+
 1. f = tanh(0.8×0.907 + 3.0) = tanh(3.726) = 0.999
 2. x += 1/1.82 × (-0.907 + 0.999) = 0.907 + 0.051 = 0.958
 
 **Step 5:**
+
 1. f = tanh(3.766) = 0.999
 2. x += 1/1.82 × (-0.958 + 0.999) = 0.958 + 0.023 = 0.981
 
@@ -551,6 +562,7 @@ require hundreds of LSTM units.
 
 The spiking variant (with threshold + reset as in SC-NeuroCore) is directly
 deployable on neuromorphic chips. The adaptive τ can be mapped to:
+
 - Loihi: Variable decay constant (programmatic neurocore update)
 - SpiNNaker: Per-neuron τ register updated each timestep
 - FPGA: Runtime-configurable shift register for leak

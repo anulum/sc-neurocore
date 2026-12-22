@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # SCResettingWilsonHRNeuron
 
 **Module:** `sc_neurocore.neurons.models.sc_resetting_wilson_hr`

@@ -31,7 +31,7 @@ quantises weights to Q8.8 fixed-point (the format used by the Verilog RTL).
 
 The deterministic demo configuration currently reports:
 
-```
+```text
   Float accuracy:     94.2%
   Q8.8 accuracy:      94.2%
   Max quantization error: 0.0019
@@ -46,7 +46,7 @@ relative to the representable range (−128 to +127.996).
 The same script runs inference using LFSR-based bitstream encoding that
 matches `hdl/sc_bitstream_encoder.v` cycle-exactly:
 
-```
+```text
   SC accuracy:        94.0% (100 samples, L=1024)
 ```
 

@@ -276,7 +276,6 @@ setup and encoding/decoding times, packet latency, event rate and bitrate.
 The two backends must encode the same bytes, cross-decode the packets and
 return identical bins, offsets and band-power values.
 
-
 The whole waveform benchmark runs all five WFC2 modes through installed
 Python and whole-container Rust wheels. Use the original mono challenge
 file `0052503c-2849-4f41-ab51-db382103690c.wav` and the pinned 64-channel
@@ -328,7 +327,6 @@ Compare the source and installed hashes for both the waveform codec and
 its section compressor before interpreting a timing difference.
 
 [Measured hardware and paired results](../docs/benchmarks/BENCHMARKS.md#whole-waveform-containers).
-
 
 The lossless waveform benchmark measures stream setup and every packet
 encode and decode on the pinned PhysioNet EEG recording. Install the

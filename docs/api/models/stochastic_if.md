@@ -82,6 +82,7 @@ Polyglot safety mirrors enforce the same parameter and input boundary. Rust and 
 ### Ornstein-Uhlenbeck process (subthreshold)
 
 Without the threshold mechanism, the voltage follows an OU process:
+
 - **Mean:** $\langle V \rangle = V_{rest} + \mu + I$ (at equilibrium)
 - **Variance:** $\text{Var}(V) = \sigma^2 / 2$ (stationary)
 - **Autocorrelation time:** $\tau_m = 20$ ms
@@ -90,6 +91,7 @@ Without the threshold mechanism, the voltage follows an OU process:
 
 The stationary firing rate of this model is given exactly by the Siegert
 formula (see `SiegertTransferFunction`). The parameters map directly:
+
 - $\mu_{Siegert} = V_{rest} + \mu + I$
 - $\sigma_{Siegert} = \sigma \sqrt{\tau_m / 2}$
 
@@ -155,6 +157,7 @@ regular firing).
 ### Rate increases with current
 
 Monotonic f–I relationship:
+
 - I=10 (near threshold): few spikes
 - I=15: more spikes (noise helps cross threshold)
 - I=20: many spikes (suprathreshold)
@@ -163,6 +166,7 @@ Monotonic f–I relationship:
 ### Larger sigma → more subthreshold spikes
 
 With subthreshold input (I=15), larger σ produces more spikes:
+
 - σ=1: few noise-driven spikes
 - σ=5: many noise-driven spikes
 
@@ -219,7 +223,7 @@ descriptions.
 
 ## Infrastructure Pipeline
 
-```
+```text
 StochasticIFNeuron
 ├── step(current) → int {0, 1}
 ├── 1 Euler-Maruyama step per call (dt=1.0ms)
@@ -318,6 +322,7 @@ dynamical regime of the Brunel balanced network.
 
 The Siegert transfer function of this model enables self-consistent
 mean-field equations for the network:
+
 1. Assume stationary rates r_E, r_I for E and I populations
 2. Compute mean input μ = J_E·r_E − J_I·r_I and noise σ from rates
 3. Apply Siegert to get output rates
@@ -430,7 +435,6 @@ Several important extensions of the basic StochasticIF exist:
 
 The StochasticIF as implemented in SC-NeuroCore provides the base
 case from which all these extensions can be understood.
-
 
 ---
 

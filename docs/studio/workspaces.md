@@ -47,7 +47,7 @@ Browsers without exact integer JSON support refuse large seeds explicitly.
 
 ## On disk
 
-```
+```text
 <projects root>/
   <name>/
     head.json          which revision is current

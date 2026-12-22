@@ -14,7 +14,7 @@ conditions without losing its original capabilities.
 
 ## Pipeline Overview
 
-```
+```text
 1. Train on Task A (standard backprop)
 2. Compute Fisher Information → identify critical weights
 3. Train on Task B with EWC penalty → learn B without forgetting A
@@ -69,7 +69,8 @@ print(f"EWC penalty: {penalty:.4f}")
 ```
 
 The penalty is:
-```
+
+```text
 L_EWC = (lambda/2) * sum_i F_i * (theta_i - theta_A_i)^2
 ```
 

@@ -361,6 +361,7 @@ principle that neural communication should encode surprises (unexpected
 events), not redundant confirmations of expected input.
 
 The model maintains:
+
 - **Prediction:** Exponential moving average of past input
 - **Error:** |input − prediction|
 - **Spike:** Emitted when error > threshold

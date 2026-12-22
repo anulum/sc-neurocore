@@ -20,6 +20,7 @@
 Upper motor neurons are layer 5 pyramidal cells in the primary motor cortex (M1) that project through the corticospinal tract to spinal motor neuron pools. They translate cortical motor plans into descending commands that drive alpha and gamma motor neurons.
 
 Key electrophysiological features:
+
 - Regular-spiking (RS) pattern with spike-frequency adaptation via M-current (Kv7)
 - High-threshold dendritic Ca2+ spikes (L-type Ca2+) enable coincidence detection between basal and apical dendritic input (BAC firing, Larkum 2013)
 - Standard cortical pyramidal morphology (apical dendrite reaching L1)

@@ -33,7 +33,7 @@ configuration needed.
 The editor expects one ODE per line in the form `dX/dt = ...`, followed
 by `# threshold:` and `# reset:` directives:
 
-```
+```text
 dv/dt = -(v - E_L) / tau_m + I / C_m
 # threshold: v >= V_threshold
 # reset: v = E_L
@@ -41,7 +41,7 @@ dv/dt = -(v - E_L) / tau_m + I / C_m
 
 Multi-variable models work the same way:
 
-```
+```text
 # Adaptive Exponential (AdEx)
 dv/dt = -(v - E_L) / tau_m + delta_T * exp((v - V_T) / delta_T) / tau_m - w / C_m + I / C_m
 dw/dt = a * (v - E_L) / tau_w - w / tau_w

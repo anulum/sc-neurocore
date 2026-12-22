@@ -140,6 +140,7 @@ The graded transmitter release is a Boltzmann sigmoid:
 $$\text{release}(V) = \frac{1}{1 + e^{-(V - V_{half})/k}} = \sigma(V; -40, 5)$$
 
 **Properties:**
+
 - At V = V_half = −40 mV: release = 0.5 (half-maximal)
 - At V = −60 mV (rest): release = 1/(1+e⁴) ≈ 0.018 (near-zero)
 - At V = −20 mV: release = 1/(1+e⁻⁴) ≈ 0.982 (near-maximal)
@@ -172,6 +173,7 @@ $$f(V) = \frac{-g_L(V - E_L) + g_{in} \cdot I_{ext}}{C_m}$$
 
 is a linear function of V with negative slope (−g_L/C_m).  This
 guarantees:
+
 - **Unique fixed point** at V_ss (globally stable)
 - **No oscillations** (1D systems cannot oscillate)
 - **Exponential convergence** with rate 1/τ
@@ -233,7 +235,7 @@ $$V_{n+1} = V_n + \Delta t \cdot \frac{-g_L(V_n - E_L) + g_{in} \cdot I_{ext}}{C
 
 ### Algorithm
 
-```
+```text
 1. Compute effective input: I_eff = gain · current
 2. Membrane dynamics:
    dV = (-g_L · (V - E_L) + g_in · I_eff) / C_m
@@ -363,6 +365,7 @@ typical operating point of graded synapses (mid-range potential).
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - Leak current multiply: 1 DSP (or ~5 LUT for shift-based)
 - Input scaling: shared with DSP pipeline
 - Saturation clamp: ~3 LUT (comparator + mux)
@@ -374,6 +377,7 @@ typical operating point of graded synapses (mid-range potential).
 ### Fixed-Point Precision
 
 **Q8.8 sufficient:**
+
 - V range [−80, −10]: fits in 8-bit signed integer
 - g_L = 0.05: needs ~5 fractional bits (0.05 × 256 ≈ 13)
 - Release output [0, 1]: 8 fractional bits give 0.4% resolution
@@ -384,6 +388,7 @@ multiply-accumulate per step.
 ### Timing
 
 At 100 MHz:
+
 - 1 multiply + 1 add + clamp: ~3 cycles = 30 ns
 - Benchmark: CPU 46.6 ns/step → FPGA **faster than CPU** even for
   single neuron
@@ -462,7 +467,7 @@ creates a continuous, analogue coupling between neurons.
 
 A minimal retinal circuit using GradedSynapseNeuron:
 
-```
+```text
 Photoreceptor (graded) → Bipolar cell (graded) → Ganglion cell (spiking)
                        ↕
               Horizontal cell (graded, lateral inhibition)

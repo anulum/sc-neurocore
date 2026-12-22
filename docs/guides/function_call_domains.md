@@ -390,12 +390,12 @@ its result wire and coefficient tables. A mismatch invalidates the bound.
 
 In Q32.32 the proof uses three overlapping intervals.
 
-* Up to 5, the base is at least one and the upper bound on its real
+- Up to 5, the base is at least one and the upper bound on its real
   fourth power stays below the first signed overflow.
-* From 5 through 22, the complete generated C kernel scan covers
+- From 5 through 22, the complete generated C kernel scan covers
   73,014,444,033 codes. The compiler checks the digest of the integer
   exponential program before applying this result.
-* From 22 upward, the exponential can only be the positive rail or the
+- From 22 upward, the exponential can only be the positive rail or the
   preceding code. The compiler checks both with signed narrowing.
 
 To repeat the middle interval check, generate a map neuron and append

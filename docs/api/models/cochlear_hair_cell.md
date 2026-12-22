@@ -22,6 +22,7 @@ with Boltzmann mechano-electrical transduction (MET).
 $$P_{open}(x) = \frac{1}{1 + \exp\left(-\frac{x - x_0}{\delta}\right)}$$
 
 where:
+
 - $x$ is the basilar membrane displacement (nm)
 - $x_0 = 0$ nm is the half-activation displacement (default)
 - $\delta = 0.1$ nm is the Boltzmann slope factor
@@ -40,6 +41,7 @@ patch-clamp recordings of mammalian IHCs (Kros et al. 1992).
 $$I_{MET} = g_{max} \cdot P_{open}(x) \cdot (V - E_{MET})$$
 
 where:
+
 - $g_{max} = 10.0$ is the maximum MET channel conductance
 - $V$ is the receptor potential (mV)
 - $E_{MET} = 0$ mV is the MET channel reversal potential
@@ -53,6 +55,7 @@ high K⁺ concentration (+80 mV endocochlear potential driving inward current at
 $$C \frac{dV}{dt} = -g_L (V - E_L) - I_{MET} + I_{ext}$$
 
 where:
+
 - $C = 10$ pF is the membrane capacitance
 - $g_L = 1.0$ is the leak conductance
 - $E_L = -60$ mV is the resting potential
@@ -154,6 +157,7 @@ The Boltzmann activation saturates at large displacements:
 The linear operating range is approximately $\pm 0.1$ nm (within $\pm \delta$),
 corresponding to ~30 dB SPL dynamic range per IHC. The full auditory dynamic range
 (0-120 dB SPL) is achieved through:
+
 1. Outer hair cell amplification (cochlear amplifier)
 2. Population coding (low-SR vs high-SR auditory nerve fibres)
 3. Central gain adjustment
@@ -247,7 +251,7 @@ $$\text{release} \propto [Ca]^{3.5}$$
 
 ## 3. Pipeline Position
 
-```
+```text
 Sound wave → Basilar membrane mechanics (gammatone filter)
     │
     ▼ displacement (nm)
@@ -538,6 +542,7 @@ significantly. For adaptation, add a tip-link adaptation module upstream.
 
 IHCs are graded neurons — they do not spike. However, the SC-NeuroCore framework
 expects `step() -> int` returning a spike indicator. We provide both:
+
 - `glutamate_release` (graded, biophysically accurate)
 - `step() -> int` (binary, framework-compatible)
 

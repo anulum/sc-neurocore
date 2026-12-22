@@ -159,7 +159,6 @@ recorded microseconds. This avoids a float32 rounding step before temporal
 binning, including events exactly on a bin or window boundary. The eager
 N-MNIST loader uses the same precision; encoded training inputs remain float32.
 
-
 ## Training Monitor input
 
 Select N-MNIST, SHD or DVS-CIFAR10 in the Training Monitor. Import an event
@@ -188,7 +187,6 @@ The browser checks the event envelope against the dataset and training window;
 server admission still verifies the full declaration, digests and recordings.
 An incompatible saved declaration is reported instead of silently dropping it.
 
-
 ## Continue a completed training run
 
 Select the completed source run in the Training Monitor, keep its input and
@@ -201,7 +199,6 @@ position. The monitor follows the new job and labels the operation
 The two operations remain separate controls and are disabled while an input
 draft is waiting to be applied. Failed admission leaves the source run selected
 so its settings can be corrected and retried.
-
 
 ## Native recording decoding
 

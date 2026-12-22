@@ -93,6 +93,7 @@ SpiNNaker2 ARM core.
 ### Integer arithmetic only
 
 The model uses exclusively integer operations:
+
 - Multiplication: `(V - V_rest) * decay_mult` → integer multiply
 - Division: `>> decay_shift` → integer right-shift (truncation toward zero)
 - Addition: `+ V_rest + current` → integer add
@@ -113,6 +114,7 @@ For x = 500: exact = 474.609, truncated = 474. The error is < 1 LSB.
 ### Refractory period
 
 During refractory (_refrac_count > 0):
+
 - No membrane integration
 - No spike possible
 - Counter decrements each step
@@ -149,6 +151,7 @@ The default 243/256 ≈ 0.949 corresponds to τ ≈ 19 steps.
 ### Integer neuron dynamics
 
 The neuron operates entirely in the integer domain:
+
 - Subthreshold: V accumulates input until reaching threshold (1024)
 - At threshold: V resets to 0, refractory counter set
 - During refractory: neuron is inert (no input integration)
@@ -157,6 +160,7 @@ The neuron operates entirely in the integer domain:
 ### Firing rate
 
 With constant integer input I:
+
 - Each step adds I to the decayed V
 - Steady-state V (without threshold): V_ss = I × 256/(256-243) = I × 19.7
 - For V_ss ≥ 1024: need I ≥ 52 (approximate)
@@ -165,6 +169,7 @@ With constant integer input I:
 ### Quantisation effects
 
 Integer arithmetic introduces quantisation:
+
 - Small currents (I < 3) may never accumulate to threshold due to
   truncation eating the increments
 - The truncation bias systematically reduces V — the neuron requires
@@ -319,7 +324,6 @@ See `tests/test_model_spinnaker2.py`. No bugs found.
 8. **Fast model:** ~800K steps/s in Python — integer arithmetic is
    faster than float (no exp() calls).
 
-
 ---
 
 ## Measured Performance (2026-04-04)
@@ -336,30 +340,37 @@ See `tests/test_model_spinnaker2.py`. No bugs found.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `SpiNNaker2Neuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 No spikes at I=5.0 (model requires different drive or is sub-threshold at this current).
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(SpiNNaker2Neuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Rust parity
+
 **EXACT** — Python and Rust produce identical spike trains.
 
 ---

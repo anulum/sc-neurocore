@@ -29,6 +29,7 @@ For a complete sequence with expected outcomes and recovery steps, use the
 - **Dismissal:** "Skip Tour" link or reaching the final step
 - **Persistence:** `localStorage` key `sc-studio-onboarding-dismissed`
 - **Reset:** clear the key in browser DevTools to see the tour again:
+
   ```js
   localStorage.removeItem("sc-studio-onboarding-dismissed");
   ```

@@ -28,7 +28,6 @@ no range reduction, so the error grows with the function's slope and does not sh
 with more fraction bits. These figures state the current lowering; they are not a
 target.
 
-
 | Function | Table domain | Q4.4 | Q1.7 | Q8.8 | Q4.12 | Q1.15 | Q9.9 | Q12.12 | Q16.16 | Q8.24 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `x ** (1/3)` | [-16, 16) | 0.3969 / 0.3969 | 0.4894 / 0.4894 | 0.4947 / 2.528 | 0.4997 / 0.4997 | 0.5 / 0.5 | 0.4974 / 3.836 | 0.4997 / 10.19 | 0.5 / 29.49 | 0.5 / 2.526 |

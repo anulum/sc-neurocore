@@ -17,7 +17,7 @@ extensibility, security, reliability, and advanced co-design capabilities.
 2. [Target Selection and Topology Planning (§34–§41)](#target-selection-and-topology-planning-3441)
 3. [Full-Stack Deployment Analysis (§42–§51)](#full-stack-deployment-analysis-4251)
 4. [Extensibility and Reporting (§52–§59)](#extensibility-and-reporting-5259)
-5. [Quick Reference Table](#quick-reference-table)
+5. [Quick Reference Table](#quick-reference-table-2683)
 6. [Usage Patterns](#usage-patterns)
 
 ---
@@ -710,7 +710,7 @@ with open("compilation_report.md", "w") as f:
 
 ---
 
-## Quick Reference Table
+## Quick Reference Table (§26–§59)
 
 | § | Function | Category |
 |---|----------|----------|
@@ -1197,7 +1197,7 @@ print(f"Optical fanout: {router.optical_fanout_per_beam}")
 
 ---
 
-## Quick Reference Table
+## Quick Reference Table (§26–§83)
 
 | § | Function | Category |
 |---|----------|----------|

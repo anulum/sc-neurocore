@@ -63,7 +63,7 @@ spikes equal the Python model's bit for bit for any `a`.
 
 ## Infrastructure Pipeline
 
-```
+```text
 ParametricLIFNeuron
 ├── step(current) → int {0,1} (deterministic)
 ├── Population: PoissonInput(weight=1.5, rate=500Hz)
@@ -89,7 +89,6 @@ Key finding: spike return is based on **updated** V (post-step), not pre-step V.
 The pre-step check only controls the reset mechanism. This is a subtle but
 important implementation detail for surrogate gradient training.
 
-
 ---
 
 ## Measured Performance (2026-06-01)
@@ -108,30 +107,37 @@ important implementation detail for surrogate gradient training.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `ParametricLIFNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` (spike indicator) or `float` (rate/potential).
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 10000 spikes in 10,000 steps at I=5.0.
 **Status: PASS**
 
 ### 4. State stability (200,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(ParametricLIFNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Native safety mirrors
+
 Go, Julia, and Rust preserve the previous state when runtime state or candidate
 voltage is invalid.
 

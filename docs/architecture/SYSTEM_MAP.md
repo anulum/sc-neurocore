@@ -85,7 +85,7 @@ optional dependencies are imported inside handlers rather than by the parser.
 
 ## 3. The spine: end-to-end data flow
 
-```
+```text
  float input
     │  BitstreamEncoder (LFSR x^16+x^14+x^13+x^11+1, or Sobol/Halton quasi-random)
     ▼
@@ -313,6 +313,7 @@ the remainder is classified from the structural inventory and refined in the
 private audit.
 
 ### A. SC substrate & arithmetic — *Core*
+
 `core` · `math` · `utils` · `encoding` · `conversion` · `compression` ·
 `stochastic_doctor` · `doctor` · `constants.py` · `exceptions.py`
 → Bitstreams, SC arithmetic, encoders, codecs, diagnostics. `exceptions` is the
@@ -326,15 +327,18 @@ replaces every other caught document fault with a fixed sentence. Neither module
 imports Studio or a numerical backend.
 
 ### B. Spike coding / DSP — *Core*
+
 `spike_codec` · `spike_dsp` · `spike_norm` · `spike_ode` · `spike_gnn`
 → BCI-grade compression, spike-train filtering, normalisation. **MAINTAINED**
 (codecs) / DRAFT (`spike_gnn`, `spike_ode`).
 
 ### C. Neurons & synapses — *Core*
+
 `neurons` (<!-- count:studio_catalogue_models -->185<!-- /count --> models) · `synapses` · `sources` · `recorders`
 → The model library + I/O. **MAINTAINED.**
 
 ### D. Plasticity & continual learning — *Core / Research*
+
 `learning` · `plasticity.py` · `meta_plasticity` · `homeostasis` ·
 `online_learning` · `continual` · `contrastive` · `few_shot` · `transfer` ·
 `distillation`
@@ -351,6 +355,7 @@ length-checked native operation. The compiled crate is authoritative; the
 former `accel/rust/safety/learning_bridge.rs` transcript mirror was removed.
 
 ### E. Network & dynamics — *Core*
+
 `network` · `layers` · `reservoir` · `topology` · `graphs` · `ensembles` ·
 `residual` · `temporal_hierarchy` · `spatial` · `event_driven` · `fusion`
 → Simulation engine + SC layers. **MAINTAINED** (network, layers, reservoir,
@@ -358,26 +363,31 @@ topology) / DRAFT (graphs, event_driven, temporal_hierarchy, fusion, residual,
 spatial, ensembles — research prototypes not yet wired into the `Network` core).
 
 ### F. SCPN integration — *Core*
+
 `scpn` (16-layer L1–L16 stack) · `adapters` (holonomic L1–L16, JAX)
 → Bridge to the SCPN ecosystem. **MAINTAINED.**
 
 ### G. Hardware compiler & IR — *Core*
+
 `compiler` · `chip_compiler` · `ir` · `hdl` · `hdl_gen` · `hardware`
 → IR → SV/MLIR → RTL (see §6). **MAINTAINED.**
 
 ### H. EDA / ASIC / verification — *Core*
+
 `asic_flow` · `chiplet` · `uvm_gen` · `verification` · `formal` · `safety_cert`
 → ASIC flow, chiplet, formal proofs, UVM, and safety-evidence organisation.
 **MAINTAINED** (asic_flow, chiplet, formal; safety_cert as a library-only,
 non-certifying evidence surface) / DRAFT (uvm_gen, verification).
 
 ### I. Acceleration & polyglot — *Core*
+
 `accel` (rust/julia/go/mojo/jax) · `_native` · `bridges`
 → Backend selection + compiled kernels (see §5). **MAINTAINED** (rust path,
 `_native`) / Research (julia/go/mojo per-package surfaces are mixed prototypes,
 not canonical dispatch; each needs its own compile/parity evidence).
 
 ### J. Interop, serving & deployment — *Core / Research*
+
 `nir_bridge` (18/18 NIR primitives; Norse/snnTorch/SpikingJelly/Sinabs/Rockpool) ·
 `export` (ONNX) · `datasets` · `model_zoo` · `models` · `studio` (FastAPI web) ·
 `serve` · `hub` · `integrations` (Lava) · `interfaces` · `comm` · `federated` ·
@@ -386,6 +396,7 @@ not canonical dispatch; each needs its own compile/parity evidence).
 studio) / DRAFT (serve, hub, federated, hypervisor, comm, pipeline).
 
 ### K. Training & optimisation — *Core / Research*
+
 `training` (Torch surrogate-gradient) · `qat` · `nas` · `optimizer` ·
 `snn_optimizer` · `augmentation` · `autofit`
 → Gradient training (6 surrogate-gradient paths, 11 neuron cells), QAT, NAS.
@@ -394,6 +405,7 @@ evolutionary search is delegated to the Rust engine with no Python fallback) / D
 (qat, snn_optimizer, augmentation, autofit).
 
 ### L. Neuromorphic substrates & physical I/O — *mostly Research*
+
 `bio` · `bioware` · `memristor` · `spintronic` · `optics` · `analog_bridge` ·
 `sensors` · `drivers` · `edge` · `robotics` · `world_model` · `transformers` ·
 `hdc` · `symbolic` · `neuro_symbolic` · `evo_substrate` · `digital_twin` ·
@@ -427,6 +439,7 @@ root of an explicitly tested acyclic import graph; public symbol identity and
 pickle compatibility remain anchored to the historical facade.
 
 ### M. Analysis, explainability, profiling, energy — *Research (most)*
+
 `analysis` (spike-train toolkit, 127 functions) · `spike_train_statistics` (the
 nine-function statistics core, shipped in the wheel and re-exported by `analysis`) ·
 `explain` · `explainability` · `debug` · `profiler` · `profiling` · `viz` ·
@@ -435,6 +448,7 @@ nine-function statistics core, shipped in the wheel and re-exported by `analysis
 (analysis, spike_train_statistics, profiler, energy_accounting) / DRAFT (others).
 
 ### N. Quantum & cognition — *Research (experimental)*
+
 `quantum` (Qiskit/PennyLane VQC bridge) · `bridges.quantum_annealing`
 (validated Ising/QUBO orchestration with optional native/D-Wave backends) ·
 `quantum_cognition` (Fisher–Posner, experimental) · `chaos` · `physics`
@@ -444,6 +458,7 @@ QPU-validation or quantum-advantage claim. `quantum_cognition` and
 **EXPERIMENTAL** — flagged in audit.
 
 ### O. Safety, security, resilience — *Core / Research*
+
 `security` · `privacy` · `resilience` · `fault_injection` · `safety_cert` ·
 `identity` · `control` · `swarm` · `sleep` · `generative`
 → Threat detection, privacy, fault injection, persistent-identity substrate
@@ -451,6 +466,7 @@ QPU-validation or quantum-advantage claim. `quantum_cognition` and
 some Research-tier. Detailed in audit.
 
 ### P. Wire contracts & misc — *Core*
+
 `proto` (core.proto / telemetry.proto, HIL wire contract) · `experimental` ·
 `experiments` · `benchmarks`
 → Protocol buffers + experiment harnesses.

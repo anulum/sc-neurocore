@@ -98,6 +98,7 @@ the Na⁺ conductance.
 Fast-spiking neurons have a characteristic near-linear f-I curve without
 adaptation. Once threshold is reached, firing rate increases monotonically
 with current. There is no spike frequency adaptation because:
+
 - No Ca²⁺-dependent K⁺ channels (no AHP)
 - No M-current (no slow K⁺)
 - Kv3 deactivates rapidly → no cumulative effect
@@ -323,6 +324,7 @@ narrow spikes, no adaptation, high-frequency capability.
 ### Kv3 channels in disease
 
 Kv3.1 (KCNC1) mutations cause:
+
 - **Myoclonus epilepsy (EPM7):** Loss of fast repolarisation → impaired
   high-frequency firing → gamma deficit
 - **Schizophrenia:** Reduced Kv3 expression in PFC → impaired gamma →
@@ -335,6 +337,7 @@ by reducing the Kv3 conductance.
 ### Golomb et al. 2007 key results
 
 The original paper demonstrated that:
+
 1. Kv3 channels are necessary and sufficient for the FS phenotype
 2. The ratio $g_{Kv3}/g_{K_{dr}}$ determines spike width
 3. FS interneurons operate in a specific region of conductance space
@@ -344,10 +347,12 @@ The original paper demonstrated that:
 ### Relationship to other FS models
 
 The GolombFS model is more biophysically detailed than:
+
 - **WangBuzsaki (1996):** Single K channel, no Kv3 distinction
 - **Erisir et al. (1999):** Kv1 + Kv3, but different kinetics
 
 And simpler than:
+
 - **Golomb & Amitai (1997):** Full 5-current FS model with Ca²⁺
 - **Tateno & Robinson (2006):** 7-current model with Kv3.1 + Kv3.2
 
@@ -361,6 +366,7 @@ and computational efficiency (711 ns/step).
 ### State space structure
 
 The 4D system (V, h, n, p) can be partially reduced by noting:
+
 - h and n operate on similar timescales (0.5 and 2.0 ms)
 - p operates on an intermediate timescale (1.0 ms)
 - m is algebraic (no dynamics)
@@ -470,11 +476,13 @@ where $m_\infty$ becomes large (V > −30 mV). The rheobase is approximately
 ### Time constant sensitivity (Python, voltage-dependent)
 
 At spike peak (V ≈ +20 mV):
+
 - tau_h ≈ 0.5 ms (fast inactivation)
 - tau_n ≈ 0.1 ms (fast K activation — enables narrow spike)
 - tau_p ≈ 0.1 ms (fast Kv3 activation — the FS key)
 
 At rest (V = −65 mV):
+
 - tau_h ≈ 14.5 ms (slow recovery from inactivation)
 - tau_n ≈ 11.5 ms (slow K deactivation)
 - tau_p ≈ 4.1 ms (moderate Kv3 deactivation)
@@ -508,6 +516,7 @@ high-frequency firing: rapid repolarisation + moderate recovery.
 ### Published validation
 
 Golomb et al. (2007) validated against:
+
 - Intracellular recordings from FS interneurons in rat somatosensory cortex
 - Spike width measurements (WT vs Kv3 knockout)
 - f-I curves matching experimental data
@@ -545,6 +554,7 @@ neurons with inhibitory coupling would produce population gamma.
 ### PING mechanism
 
 The Pyramidal-Interneuron Network Gamma (PING) mechanism uses:
+
 - Excitatory pyramidal cells driving FS interneurons
 - FS interneurons providing feedback inhibition
 - The E→I→E loop oscillates at gamma frequency

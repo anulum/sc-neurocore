@@ -53,7 +53,7 @@ print(f"Peak importance at t={peak_time}")
 
 At each timestep, the attribution propagates backward through weights:
 
-```
+```text
 attribution[t, i] = sum_j(w[i,j] * spike[t,i] * decay^(T-t))
 ```
 

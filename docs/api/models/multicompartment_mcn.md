@@ -148,6 +148,7 @@ neuron where:
 4. **Soma** integrates gated input and generates spikes
 
 This architecture enables:
+
 - **Selective attention:** Top-down signals gate relevant bottom-up information
 - **Working memory:** Sustained apical input maintains the gate open, allowing
   continuous integration of basal input over long timescales
@@ -211,7 +212,7 @@ where the apical gate provides the mechanism for credit assignment.
 
 ## 3. Pipeline Position
 
-```
+```text
 Bottom-up input (x_b)          Top-down context (x_a)
      │                                │
      ▼                                ▼

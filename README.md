@@ -75,6 +75,7 @@ that neuron lowered to Verilog — each with the output it prints. The same
 blocks are run by the tests, from the source tree and from an installed wheel.
 
 For biological closed-loop BCI implementations (experimental), install the bioware optional dependencies:
+
 ```bash
 pip install "sc-neurocore[bioware]"
 ```

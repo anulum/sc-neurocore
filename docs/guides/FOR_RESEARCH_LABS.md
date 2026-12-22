@@ -114,7 +114,7 @@ simulation matches synthesisable Verilog RTL cycle-exactly.
 
 ### Pipeline
 
-```
+```text
 Train (PyTorch) → Quantise (Q8.8) → Simulate (bitstreams) → Compile (IR) → Synthesise (Yosys/Vivado)
 ```
 

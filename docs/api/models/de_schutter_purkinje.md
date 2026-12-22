@@ -113,6 +113,7 @@ spike waveform.
 ### P-type Ca²⁺ current
 
 The P-type (Purkinje-type) Ca²⁺ channel is unique to Purkinje cells:
+
 - **Activation (m_CaP):** Half at −19 mV (suprathreshold) → activates
   during spikes. Fast τ = 0.3 ms.
 - **Inactivation (h_CaP):** Half at −48 mV, slow τ = 45 ms →
@@ -126,6 +127,7 @@ Purkinje cells — it is the dominant Ca²⁺ channel in cerebellar tissue.
 The full De Schutter & Bower model (1142 compartments) produces complex
 spikes — bursts of 2–5 spikelets triggered by climbing fibre input. The
 simplified version captures the essential Ca²⁺/K(Ca) interaction:
+
 1. Na⁺ spike → depolarisation
 2. CaP activates → Ca²⁺ influx
 3. Ca²⁺ activates K(Ca) → AHP
@@ -152,6 +154,7 @@ captures the 5 most important.
 ### Purkinje cell physiology
 
 Cerebellar Purkinje cells are remarkable neurons:
+
 - **Largest dendritic tree** in the mammalian brain (~200,000 synapses)
 - **Only output** of the cerebellar cortex (inhibitory, to deep nuclei)
 - **Highest spontaneous rate** in the brain (30–100 Hz simple spikes)
@@ -161,6 +164,7 @@ Cerebellar Purkinje cells are remarkable neurons:
 ### Ca²⁺ dynamics
 
 Ca²⁺ enters through P-type channels during spikes:
+
 - Each spike: small Ca²⁺ increase (~0.001 mM)
 - During burst: Ca²⁺ accumulates
 - Between bursts: ca_decay (0.02 ms⁻¹) clears Ca²⁺
@@ -211,7 +215,7 @@ Highest ionic current complexity in SC-NeuroCore: 5 currents, 7 state vars.
 
 ## Infrastructure Pipeline
 
-```
+```text
 DeSchutterPurkinjeNeuron
 ├── step(current) → int {0, 1}
 ├── 5 RK4 sub-steps per call (dt=0.01ms, 0.05ms biological)
@@ -289,7 +293,7 @@ See `tests/test_model_de_schutter_purkinje.py`.
 
 ### Test execution
 
-```
+```text
 19/19 PASSED locally
 ├── TestDeSchutterIsolation: 3 tests
 │   ├── step() → int {0,1}
@@ -348,6 +352,7 @@ See `tests/test_model_de_schutter_purkinje.py`.
 
 Purkinje cells are central to the **Marr-Albus theory of cerebellar
 learning** (Marr 1969, Albus 1971):
+
 - Parallel fibres (from granule cells) provide a rich, high-dimensional
   input representing sensory/motor context
 - Climbing fibres (from inferior olive) provide an error signal
@@ -356,6 +361,7 @@ learning** (Marr 1969, Albus 1971):
 
 De Schutter & Bower (1994) showed that the dendritic Ca²⁺ dynamics
 (captured by the P-type current in this model) are critical for:
+
 - Complex spike generation (climbing fibre → dendritic Ca²⁺ spike)
 - Dendritic plateau potentials
 - Local Ca²⁺ transients that trigger LTD
@@ -363,6 +369,7 @@ De Schutter & Bower (1994) showed that the dendritic Ca²⁺ dynamics
 ### Ataxia and cerebellar disease
 
 Purkinje cell loss or dysfunction causes **cerebellar ataxia:**
+
 - Spinocerebellar ataxias (SCA1–SCA48): genetic Purkinje degeneration
 - Alcohol cerebellar degeneration: Purkinje cells are selectively vulnerable
 - The model predicts that changes in Ca²⁺ channel density (g_CaP) or
@@ -398,6 +405,7 @@ detailed single-neuron simulations ever published.
 ### Purkinje cell uniqueness
 
 Purkinje cells are unique in neuroscience for:
+
 1. Largest dendritic tree (fan-shaped, 200,000 synapses)
 2. Only output of cerebellar cortex
 3. Highest spontaneous rate (30–100 Hz)

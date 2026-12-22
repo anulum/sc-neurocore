@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # Reference Trace Harness
 
 The reference-trace harness validates schema-driven neuron models against

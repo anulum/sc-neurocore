@@ -104,8 +104,8 @@ from sc_neurocore.integrations.lava_bridge import (
 
 Plus the package `__init__.py` now re-exports the 5 always-importable
 symbols (so `from sc_neurocore.integrations import X` works for the
-helpers without `lava-nc`) and conditionally exposes `SCDenseProcess`
-+ `PySCDenseModel` only when `HAS_LAVA` is True. See §1 for the
+helpers without `lava-nc`) and conditionally exposes `SCDenseProcess` +
+`PySCDenseModel` only when `HAS_LAVA` is True. See §1 for the
 import patterns.
 
 Regression coverage:
@@ -134,6 +134,7 @@ return quantised * (2 ** weight_exp)
 SC weights live in `[0, 1]` (probability scale); Loihi expects signed
 integers with configurable bit width. The mapping is **`weight - 0.5`
 shifted to ±max**:
+
 - `w = 0.0` → `-127`
 - `w = 0.5` → `0`
 - `w = 1.0` → `+127`
@@ -217,6 +218,7 @@ When `HAS_LAVA is True`, two Lava classes are defined.
 ### 6.1 `SCDenseProcess(AbstractProcess)`
 
 A Lava `Process` with:
+
 - `s_in: InPort(shape=(n_inputs,))` — incoming spike vector
 - `s_out: OutPort(shape=(n_outputs,))` — outgoing spike vector
 - `weights: Var(shape=(n_out, n_in))` — quantised weight matrix
@@ -240,6 +242,7 @@ def run_spk(self) -> None:
 ```
 
 This is **integer current-based LIF**:
+
 - `(v * decay) // 256` — linear decay scaled by the integer `decay`
   field (default 128 → keeps half the membrane each step)
 - `+ current` — synaptic input from `weights @ spikes_in`

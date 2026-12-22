@@ -243,7 +243,7 @@ can exceed 10 ms⁻¹), requiring dt_sub = 0.01 ms for stability.
 
 ### Algorithm per Sub-Step
 
-```
+```text
 1. Compute WB rates at current V:
    α_m, β_m (Na activation — used only for m_inf)
    α_h, β_h (Na inactivation)
@@ -324,6 +324,7 @@ no effect on V).
 ### Example 3: Strong SK (g_SK = 5)
 
 With stronger SK, adaptation is more pronounced:
+
 - Initial rate still ~100 Hz (Ca ≈ 0 initially)
 - After 3 spikes: Ca ≈ 0.6, sk_∞ ≈ 0.59, ISK ≈ 74 nA
 - Firing effectively pauses for ~200 ms until Ca decays
@@ -407,6 +408,7 @@ average.
 ### Bifurcation with g_SK
 
 As g_SK increases from 0, the system transitions:
+
 - g_SK = 0: tonic firing (WB model)
 - g_SK = 1–3: adapted firing (decreasing rate)
 - g_SK = 3–6: bursting (SK-mediated pauses between burst clusters)
@@ -442,6 +444,7 @@ and hippocampal neurons.
 | BRAM (18Kb) | 0 | 280 | N/A |
 
 **Breakdown:**
+
 - WB α/β rates (4 exp functions): ~60 LUT
 - m_inf³ computation: 1 DSP
 - n⁴ computation: 1 DSP
@@ -456,6 +459,7 @@ and hippocampal neurons.
 ### Fixed-Point Precision
 
 **Q16.16 recommended:**
+
 - V range [−100, 60]: 8 integer bits
 - g_Na = 35: 6 integer bits
 - Ca range [0, ~5]: 3 integer bits
@@ -464,6 +468,7 @@ and hippocampal neurons.
 ### Timing
 
 At 100 MHz with 50 sub-steps:
+
 - Per sub-step: ~10 cycles
 - Total: 50 × 10 = 500 cycles = 5.0 µs
 - Benchmark: CPU 2.79 µs/step → FPGA comparable single-neuron,
@@ -536,6 +541,7 @@ model, this is equivalent to increasing kd_kca (shifting the Hill
 function rightward).
 
 Cholinergic modulation of SK is a key mechanism for:
+
 - Attentional gating (ACh from basal forebrain → cortex)
 - Memory encoding (ACh suppresses mAHP → higher firing rates → LTP)
 - Sleep–wake transitions (cholinergic tone modulates SK throughout cortex)

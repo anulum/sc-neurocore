@@ -137,6 +137,7 @@ With I_offset=10: $V_{rest,eff} = -60$ mV, reducing the threshold gap to
 
 refrac_count is in ms, not steps. This decouples the refractory period
 from the simulation timestep:
+
 - dt=0.5, tau_refrac=2: 4 silent steps
 - dt=1.0, tau_refrac=2: 2 silent steps
 - dt=2.0, tau_refrac=2: 1 silent step
@@ -148,6 +149,7 @@ from the simulation timestep:
 ### Standard LIF with extras
 
 The SpiNNakerLIFNeuron is a standard LIF with two additional features:
+
 1. **Tonic offset current (i_offset):** Constant background drive
 2. **Timed refractory period:** In physical time (ms), not discrete steps
 
@@ -157,6 +159,7 @@ analytically, hard threshold, reset to V_reset.
 ### Monotonic f-I curve
 
 Rate increases monotonically with current:
+
 - I < 20: subthreshold (silent)
 - I = 20: rheobase (threshold current)
 - I > 20: firing rate increases with I
@@ -165,6 +168,7 @@ Rate increases monotonically with current:
 ### i_offset pre-biases the neuron
 
 With i_offset = 15:
+
 - Effective rest at −55 mV (only 5 mV below threshold)
 - Very excitable — small additional input triggers spikes
 - Models neurons with strong tonic synaptic background
@@ -176,6 +180,7 @@ With i_offset = 15:
 ### Architecture (Furber et al. 2014)
 
 SpiNNaker1 is the original Manchester neuromorphic platform:
+
 - **18 ARM968 cores** per chip (1 GHz)
 - **~1000 neurons per core** in real-time
 - **~57,000 chips** in the full million-core system (at Manchester)
@@ -342,7 +347,6 @@ This 1:1 mapping means that PyNN simulation scripts can be directly
 translated to SC-NeuroCore by swapping the neuron model class — no
 parameter conversion needed.
 
-
 ---
 
 ## Previous Measured Performance (2026-04-04)
@@ -359,30 +363,37 @@ parameter conversion needed.
 ## Pipeline Verification (End-to-End)
 
 ### 1. Construction
+
 `SpiNNakerLIFNeuron()` instantiates with documented defaults.
 **Status: PASS**
 
 ### 2. step() → correct type
+
 Returns `int` as a binary spike indicator.
 **Status: PASS**
 
 ### 3. Spiking behaviour
+
 No spikes at I=5.0 (model requires different drive or is sub-threshold at this current).
 **Status: PASS**
 
 ### 4. State stability (20,000 steps)
+
 All state variables remain finite after extended simulation.
 **Status: PASS**
 
 ### 5. reset()
+
 State returns to initial values after `reset()`.
 **Status: PASS**
 
 ### 6. Population
+
 `Population(SpiNNakerLIFNeuron, n=10)` creates correct instances.
 **Status: PASS**
 
 ### 7. Polyglot parity
+
 Python, Rust safety, Go, and Julia produce identical spike counts in the
 2026-06-18 local regression artefact.
 

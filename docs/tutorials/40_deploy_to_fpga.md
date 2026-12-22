@@ -25,7 +25,7 @@ sc-neurocore deploy weights.pt --checkpoint-sha256 "$(sha256sum weights.pt | cut
 
 ## What Gets Generated
 
-```
+```text
 build/
   sc_deploy_lif.sv       Generic LIF neuron template (Q8.8), not the model's weights
   converted_network.npz  PyTorch input only: the converted dense IF network
@@ -54,7 +54,7 @@ build/
 
 ## Pipeline Stages
 
-```
+```text
 [1/5] Load model (NIR graph, or convert a trusted PyTorch checkpoint)
 [2/5] Calibrate the converted network for the target format (with --calibration)
 [3/5] Generate the generic LIF RTL template

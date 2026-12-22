@@ -18,7 +18,7 @@ with 70% ones encodes the value 0.7. This is mathematically equivalent
 to rate coding, but with a critical hardware advantage: multiplication
 becomes a single AND gate.
 
-```
+```text
 Rate coding:   rate = (spike count) / (time window)
 SC coding:     probability = (1-count in bitstream) / (bitstream length)
 
@@ -39,13 +39,15 @@ Both represent values in [0, 1]. The difference is operational:
 ### The StochasticLIFNeuron in detail
 
 Standard LIF:
-```
+
+```text
 dV/dt = -(V - V_rest)/τ_m + I(t)/C_m
 if V ≥ V_th: spike, V → V_reset
 ```
 
 SC-NeuroCore LIF:
-```
+
+```text
 V_prob = leak * V_prob + gain * I_prob
 V_prob is a probability in [0, 1]
 spike = (V_prob ≥ threshold_prob)
@@ -68,7 +70,8 @@ signals — verified in benchmarks against Brian2 Brunel networks.
 ### STDP implementation
 
 Traditional STDP computes Δw from precise spike timing:
-```
+
+```text
 Δw = A+ × exp(-|Δt|/τ+)  if pre before post
 Δw = -A- × exp(-|Δt|/τ-)  if post before pre
 ```

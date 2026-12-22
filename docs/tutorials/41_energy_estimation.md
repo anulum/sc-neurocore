@@ -9,6 +9,7 @@ No Vivado, no Yosys, no hardware. Just answers.
 ## Why This Matters
 
 Every SNN paper claims "energy efficiency" but most either:
+
 - Estimate from FLOPs (ignoring memory access, which dominates energy)
 - Use Loihi/TrueNorth numbers (not comparable to custom FPGA designs)
 - Omit hardware numbers entirely

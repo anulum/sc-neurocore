@@ -105,12 +105,13 @@ analysis.
 | `clustering_coefficient` | `_clustering()` — local Watts–Strogatz coefficient averaged over nodes | O(N · k³) |
 | `avg_path_length` | `_avg_path_length()` — BFS from up to 100 source nodes | O(min(100, N) · (N + E)) |
 | `degree_mean` / `_std` / `_max` | `adj.sum(axis=1)` | O(N²) |
-| `hub_neurons` | top-5 by degree, `np.argsort(-degrees)[:5]` | O(N log N) |
+| `hub_neurons` | top-5 by degree, the first five of `np.argsort(-degrees)` | O(N log N) |
 | `small_world_sigma` | `(C/C_rand) / (L/L_rand)` per Humphries & Gurney 2008 | O(1) after C and L |
 | `assortativity` | `np.corrcoef` over edge endpoints' degrees | O(E) |
 | `modularity` | Newman 2006 Q with connected-components partition | O(N²) for the dense matrix step |
 
 `C_rand` and `L_rand` are the Erdős–Rényi expected values:
+
 - `C_rand ≈ k / N`
 - `L_rand ≈ ln(N) / ln(k)`
 
@@ -203,7 +204,7 @@ session; the remaining FAIL is the absence of a Rust path
 
 `TopologyAnalyzer.analyze()` now populates the field via Newman's Q:
 
-```
+```text
 Q = (1 / 2m) · Σ_ij [A_ij − (k_i · k_j) / 2m] · δ(c_i, c_j)
 ```
 
@@ -216,6 +217,7 @@ Newman M. E. J. "Modularity and community structure in networks."
 *PNAS* 103(23):8577-8582 (2006).
 
 Verified expected values on hand-crafted graphs:
+
 - single complete graph K₅ → Q = 0.0 (no community structure)
 - two disjoint K₅ cliques → Q = 0.5 (Newman 2006 example)
 - three equal disjoint cliques → Q = 2/3 (theoretical maximum 1 − 1/k)
@@ -290,6 +292,7 @@ small-world detection on a Watts-Strogatz example, hub
 identification.
 
 Not covered:
+
 - The `modularity = 0.0` dead-field anti-pattern (§6.1)
 - The 100-BFS-source approximation behaviour at N > 100 (§7.2)
 - Directed-graph metrics on a genuinely directed input (§7.4)

@@ -260,8 +260,7 @@ Rust value via PyO3) would close this.
 
 Tracked as task #38.
 
-### 7.4 `IZH_SPIKE_THRESHOLD = 30.0` is the spike-detect peak,
-not an adaptive membrane threshold
+### 7.4 `IZH_SPIKE_THRESHOLD = 30.0` is the spike-detect peak, not an adaptive membrane threshold
 
 Closed. The source comment now identifies `30.0` mV as the spike-detect peak
 and explicitly says it is not an adaptive membrane threshold.

@@ -145,6 +145,7 @@ bitstream length, and whether DSP48 blocks are used for multiplies.
 ### `ImportError: cannot import name 'sc_neurocore_engine'`
 
 The Rust engine is not installed. Either:
+
 - Build the local source bridge with `maturin develop --release` from the
   checkout.
 - Install a matching release wheel when one is provided for your platform.

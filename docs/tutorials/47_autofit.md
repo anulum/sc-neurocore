@@ -126,6 +126,7 @@ print(f"Verified RMSE: {rmse:.2f} mV")
 ## Integration with Studio
 
 In the Visual Studio:
+
 1. Import a voltage trace (CSV) via the Import button
 2. The trace appears as an overlay on the Trace view
 3. Browse models and visually compare against the imported data
@@ -134,6 +135,7 @@ In the Visual Studio:
 ## FPGA Deployment
 
 The fitted model deploys directly to FPGA:
+
 ```python
 # Fit → compile → synthesise
 best_model = results[0].create_model()

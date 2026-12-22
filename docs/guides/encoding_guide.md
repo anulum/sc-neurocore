@@ -35,6 +35,7 @@ measured accuracy and spike efficiency on MNIST.
 ## Pareto-Optimal Encodings
 
 For MNIST classification:
+
 - **Best accuracy**: repeat_binary (91.9%)
 - **Best efficiency**: latency (88.1% at 142 spikes)
 - **Best balance**: rate (90.4%, standard choice, well-understood)

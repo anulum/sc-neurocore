@@ -1,4 +1,5 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
 # AiharaMapNeuron
 
 `AiharaMapNeuron` implements the reduced chaotic neuron described by Aihara's

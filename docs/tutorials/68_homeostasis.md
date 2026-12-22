@@ -10,6 +10,7 @@ The regulator provides bounded feedback for training or deployment loops.
 ## Why Homeostasis
 
 Without regulation, SNNs are fragile:
+
 - Too much excitation → runaway activity → epileptic-like seizures
 - Too much inhibition → network goes silent → no computation
 - Training changes weights → activity drifts → performance degrades
@@ -58,7 +59,8 @@ Three regulation mechanisms, matching biology:
 
 1. **Threshold homeostasis:** Populations above the target band get higher
    thresholds. Populations below the target band get lower thresholds.
-   ```
+
+   ```text
    thresholds += threshold_step        # overactive population
    thresholds -= threshold_step        # quiet population
    ```
@@ -100,7 +102,7 @@ for epoch in range(100):
 
 The consolidation interval is derived from `duration_fraction`:
 
-```
+```text
 interval = max(1, int(1.0 / duration_fraction))
 ```
 
@@ -108,7 +110,8 @@ With `duration_fraction=0.1`, sleep runs at positive epoch multiples of 10
 (`10`, `20`, `30`, ...).
 
 Each sleep cycle applies power-law decay to weak synapses:
-```
+
+```text
 relative = abs(w_old) / max(abs(w_old))
 decay_factor = clip(1 - duration_fraction * relative^decay_exponent, 0.5, 1.0)
 w_new = w_old * decay_factor + replay_noise
@@ -159,7 +162,7 @@ for epoch in range(50):
 
 Homeostatic regulation runs on-chip as a simple feedback loop:
 
-```
+```text
 Per neuron, every N timesteps:
   if firing_rate > target + margin:
     threshold += step

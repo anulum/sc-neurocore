@@ -12,13 +12,14 @@ accuracy gap between training and deployment.
 
 ## The Problem
 
-```
+```text
 Train (float32) → Quantise (Q8.8) → Deploy (FPGA)
                   ↑ accuracy drops here
 ```
 
 With QAT:
-```
+
+```text
 Train (float32 + simulated Q8.8) → Deploy (Q8.8 FPGA)
                                    ↑ no surprise accuracy drop
 ```
@@ -56,13 +57,15 @@ print(f"Unique values: {len(np.unique(hw_weights))}")  # 256 for 8-bit
 ### How STE Works
 
 During the forward pass, weights are quantised:
-```
+
+```text
 w_q = round(w * 2^fraction_bits) / 2^fraction_bits
 ```
 
 During the backward pass, the quantisation step is ignored — gradients
 pass through as if quantisation didn't happen:
-```
+
+```text
 dL/dw = dL/dw_q   (straight-through)
 ```
 
@@ -107,7 +110,7 @@ print(f"Memory: {weights.nbytes:,} → {t_weights.nbytes // 16:,} bytes (ternary
 On FPGA, ternary weights require only 2 bits of storage and zero
 multiplier LUTs:
 
-```
+```text
 if weight == +1: output += input
 if weight == -1: output -= input
 if weight ==  0: (skip)

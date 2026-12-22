@@ -21,6 +21,7 @@ via calcium-dependent gliotransmitter release.
 $$\frac{dCa}{dt} = -\frac{Ca}{\tau_{ca}} + \frac{\delta_{Ca}}{dt} \cdot S_{pre}(t)$$
 
 where:
+
 - $Ca$ is the astrocytic intracellular calcium concentration
 - $\tau_{ca} = 500$ ms is the calcium decay time constant
 - $\delta_{Ca} = 0.1$ is the calcium increment per presynaptic spike
@@ -38,6 +39,7 @@ Calcium is clamped to non-negative values: $Ca \geq 0$.
 $$I_{glio} = \begin{cases} g_{glio} & \text{if } Ca > Ca_{thresh} \\ 0 & \text{otherwise} \end{cases}$$
 
 where:
+
 - $g_{glio} = 2.0$ is the gliotransmitter current amplitude
 - $Ca_{thresh} = 0.5$ is the calcium threshold for release
 
@@ -51,6 +53,7 @@ Heaviside function approximates the sharp sigmoidal release probability.
 $$\tau_m \frac{dV}{dt} = -(V - E_L) + I_{ext} + I_{glio}$$
 
 where:
+
 - $\tau_m = 20.0$ ms is the membrane time constant
 - $E_L = -65.0$ mV is the leak reversal potential
 - $I_{ext}$ is the external input current
@@ -97,6 +100,7 @@ The system has two timescales:
 2. **Slow** ($\tau_{ca} = 500$ ms): Astrocytic calcium dynamics
 
 This separation of timescales means:
+
 - Neuronal spiking responds rapidly to input changes
 - Astrocytic modulation integrates activity over ~500 ms
 - The gliotransmitter feedback is slow and homeostatic, not fast and synaptic
@@ -144,6 +148,7 @@ presynaptic activity → astrocyte calcium → gliotransmitter → postsynaptic 
 ### Astrocyte functions not modelled
 
 For completeness, astrocytes also:
+
 - **Regulate K⁺:** Buffer extracellular potassium, preventing depolarisation block
 - **Provide metabolic support:** Lactate shuttle to neurons
 - **Modulate blood flow:** Neurovascular coupling via Ca²⁺-dependent vasodilation
@@ -205,7 +210,7 @@ separation between fast neural and slow glial timescales observed in vivo.
 
 ## 3. Pipeline Position
 
-```
+```text
 Presynaptic neuron                     External current
      │ (spikes)                              │
      ▼                                       ▼

@@ -116,6 +116,7 @@ for target in ["loihi2", "akida", "spinnaker2", "xylo"]:
 ## Integration with Studio
 
 In the Visual Studio:
+
 1. Design network on Canvas
 2. Train in Training Monitor
 3. Select chip target from dropdown

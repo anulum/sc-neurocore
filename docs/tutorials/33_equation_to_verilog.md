@@ -278,8 +278,8 @@ numeric contract reports it for every table a neuron uses, and
 accepted state and event envelope.
 
 The index is `(x - lo) >> shift`, computed in a signed width that holds every
-argument plus the table offset (`expr_lut_tables.lut_offset_width`): `data_width
-+ 1` bits where that suffices, wider at formats whose integer range is narrower
+argument plus the table offset (`expr_lut_tables.lut_offset_width`): `data_width +
+1` bits where that suffices, wider at formats whose integer range is narrower
 than 16 (Q4.12, Q1.15, Q4.4, Q1.7). Before 2026-10-18 those formats wrapped the
 offset, and both the RTL and the C kernel read wrong entries (for example
 `exp(0) = 0` at Q4.12).

@@ -19,7 +19,7 @@ the identity mapping.
 Instead of adding the shortcut to the *output* (after spiking), add it
 to the *membrane potential* (before spiking):
 
-```
+```text
 Standard residual:  spike(W@x + x)     ← identity lost through spike()
 MS-ResNet:          spike(W@x) + x_mem  ← identity preserved in membrane
 ```
@@ -51,7 +51,7 @@ surrogate gradients works even at 400+ layers.
 
 Add the shortcut *after* spiking, element-wise:
 
-```
+```text
 SEW: spike(W@x) + x    ← addition in spike domain (can exceed 1)
 ```
 
@@ -117,7 +117,7 @@ the architecture exactly — accuracy should reproduce within ~0.5%.
 The membrane shortcut is natural for FPGA — the shortcut is just a wire
 from input to the membrane register's input MUX:
 
-```
+```text
 Input ──┬── Weight multiply ── Membrane ── Spike ── Output
         │                        ↑
         └────────────────────────┘  (membrane shortcut = wire)

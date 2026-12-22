@@ -54,6 +54,7 @@ print(metrics.summary())
 ## How Auto-Criticality Works
 
 Standard reservoirs require manual tuning of:
+
 - **Spectral radius** — eigenvalue magnitude of recurrent weight matrix
 - **Input scaling** — how strongly inputs drive the reservoir
 - **Leak rate** — membrane decay time constant
@@ -62,7 +63,7 @@ Standard reservoirs require manual tuning of:
 The auto-critical reservoir uses mean-field theory to compute the
 optimal spectral radius analytically:
 
-```
+```text
 sigma_optimal = 1 / sqrt(p * N * <f'(x)^2>)
 ```
 
@@ -93,6 +94,7 @@ predictions = reservoir.train_and_predict_temporal(temporal_x, temporal_y, test_
 ## FPGA Deployment
 
 Reservoirs are ideal for FPGA because:
+
 1. **Fixed weights** — no weight updates during inference → no write ports
 2. **Sparse connectivity** — CSR storage uses minimal BRAMs
 3. **Simple readout** — one dense layer, easily pipelined

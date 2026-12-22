@@ -106,9 +106,11 @@ the transformation $V = \tan(\theta/2)$. This was shown by Ermentrout
 The 2D system has rich dynamics:
 
 **Fixed points:** Setting dr/dt = 0 and dv/dt = 0:
+
 - r* = −v* Δ/(2πτ v*)... (transcendental, requires numerical solution)
 
 **Key bifurcations:**
+
 - **Saddle-node:** At critical η̄, the stable and unstable fixed points
   collide → onset of sustained firing
 - **Hopf:** At critical J, the fixed point destabilises → oscillatory
@@ -149,6 +151,7 @@ feedback proportional to r². This prevents runaway excitation.
 
 Unlike spiking neuron models that return int {0, 1}, this model returns
 the population firing rate r as a float. In the SC-NeuroCore pipeline:
+
 - Population clips float to {0, 1} (spike if r > 0.5, etc.)
 - This means the continuous rate information is partially lost
 - For full rate dynamics, use the model in isolation or with custom
@@ -277,7 +280,7 @@ See `tests/test_model_ermentrout_kopell.py`.
 
 ### Test execution
 
-```
+```text
 23/23 PASSED in 1.89s
 ├── TestErmentroutKopellIsolation: 7 tests
 │   ├── construction (r=0.1, v=-2.0)

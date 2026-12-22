@@ -36,7 +36,7 @@ carries a firing-pattern tag.
 The probe (`sc_neurocore.studio.behavior_probe`) sweeps each model across a
 scale-robust ladder of constant currents:
 
-```
+```text
 0.0, 1.0, 4.0, 16.0, 64.0, 256.0, 1024.0
 ```
 
@@ -91,7 +91,7 @@ The facet is guarded by two cheap gates and one reproducibility gate:
 
 The recorded measurement is regenerated with:
 
-```
+```text
 python tools/populate_behavior_tags.py            # probe + write tags + manifest
 python tools/populate_behavior_tags.py --check     # re-probe and verify only
 ```

@@ -136,15 +136,18 @@ accept this cadence; the encoder has no output-ready input. See the dated
 current source, resource counts and cycle measurements.
 
 For a 1000-neuron network firing at 10 Hz with 1 MHz clock:
+
 - **Clock-driven**: 1000 neurons × 1M cycles/s = 1 billion operations/s
 - **Event-driven**: 10,000 events/s × ~32 fanout = 320K operations/s (**3000x fewer**)
 
 Use event-driven modules when:
+
 - Network firing rates are sparse (<50 Hz average)
 - Power budget is critical (edge deployment)
 - FPGA resource constraints limit dense matrix operations
 
 Use clock-driven modules when:
+
 - Bit-exact Python-Verilog co-simulation is needed
 - Network is dense (most neurons active every cycle)
 - Deterministic timing is required for formal verification

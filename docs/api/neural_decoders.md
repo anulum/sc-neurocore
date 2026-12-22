@@ -203,7 +203,7 @@ The embedded sequence passes through self-attention with a lower-triangular
 causal mask:
 
 $$\text{scores}_{ij} = \frac{\mathbf{e}_i^T \mathbf{e}_j}{\sqrt{d_{\text{model}}}}
-+ M_{ij}$$
++M_{ij}$$
 
 where the mask $M_{ij} = 0$ if $j \leq i$ and $M_{ij} = -10^9$ if $j > i$.
 This ensures each position can only attend to itself and earlier positions.
@@ -262,6 +262,7 @@ $$\mathcal{L} = -\frac{1}{N}\sum_{i=1}^{N}
 {\sum_{j=1}^{N} \exp\!\left(\text{sim}(\mathbf{z}_i, \mathbf{z}_j) / \tau\right)}$$
 
 where:
+
 - $\mathbf{z}_i$ is the anchor embedding (encoded from $\mathbf{x}_i$)
 - $\mathbf{z}_i^+$ is the positive embedding (encoded from $\mathbf{x}_i^+$)
 - $\tau$ is the temperature parameter controlling distribution sharpness
@@ -402,7 +403,7 @@ produces a more uniform distribution.
 
 ### Data flow
 
-```
+```text
                       +-----------------+
                       | Population      |
                       | .step_all()     |
@@ -729,6 +730,7 @@ Standard scaled dot-product attention with numerical stability.
 | `reset` | `()` | `None` | Clear cached unit embeddings and re-initialise latent queries |
 
 **Internal state:**
+
 - `_latent_queries`: `np.ndarray [n_latents, d_model]` — learnable queries
 - `_unit_embeddings`: `dict[int, np.ndarray]` — per-unit embedding cache (lazily populated)
 
@@ -755,6 +757,7 @@ Standard scaled dot-product attention with numerical stability.
 | `reset` | `()` | `None` | Reset hidden state $\mathbf{h}$ to zero |
 
 **Internal state:**
+
 - `_A`: `np.ndarray [d_state]` complex128 — diagonal SSM matrix (HiPPO-LegS)
 - `_B`: `np.ndarray [d_state, d_model]` complex128 — input matrix
 - `_C`: `np.ndarray [d_model, d_state]` complex128 — output matrix
@@ -782,6 +785,7 @@ Standard scaled dot-product attention with numerical stability.
 | `decode` | `(spike_trains, dt=1.0)` | `np.ndarray [n_bins, d_model]` | Full pipeline: bin, embed, predict |
 
 **Internal state:**
+
 - `_embed_w`: `np.ndarray [d_model, n_neurons]` or `None` — lazily initialised embedding weights
 - `_embed_b`: `np.ndarray [d_model]` or `None` — embedding bias
 - `_output_w`: `np.ndarray [d_model, d_model]` — output projection weights
@@ -812,12 +816,14 @@ Standard scaled dot-product attention with numerical stability.
 | `transform` | `(data)` | `np.ndarray [n, d_output]` | Alias for `encode()` |
 
 **Internal state:**
+
 - `_w1`: `np.ndarray [d_hidden, d_input]` — layer 1 weights
 - `_b1`: `np.ndarray [d_hidden]` — layer 1 bias
 - `_w2`: `np.ndarray [d_output, d_hidden]` — layer 2 weights
 - `_b2`: `np.ndarray [d_output]` — layer 2 bias
 
 **Private methods (used internally by `fit()`):**
+
 - `_forward_and_loss(anchors, positives)` — forward pass with cached intermediates
 - `_backward(cache)` — analytical gradient computation
 
