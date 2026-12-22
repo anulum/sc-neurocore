@@ -352,6 +352,33 @@ testpaths = ["tests"]
 # deprecation warning before SC-NeuroCore tests run.
 addopts = ["-p", "no:nengo"]
 
+[tool.pymarkdown]
+# Rules of the Markdown hook. A page may open with a YAML header, as the paper and the white paper do.
+extensions.front-matter.enabled = true
+# Bullets are dashes; a line of prose or of a formula that starts with "+" is then reported, not
+# taken for a list.
+plugins.md004.style = "dash"
+# The site's renderer nests a list at four spaces under any item; the rule expects another column
+# under a numbered item, so following it would flatten those lists on the site.
+plugins.md007.enabled = false
+# Prose is wrapped by hand, and tables, links and formulas cannot be.
+plugins.md013.enabled = false
+# The changelog repeats "### Added" and "### Fixed" under every release.
+plugins.md024.siblings_only = true
+# A list may continue the numbers of an earlier one, as "Additional References" does.
+plugins.md029.allow_extended_start_values = true
+# HTML the pages use on purpose: licence comments, anchors, line breaks in cells, collapsible
+# blocks, the centred header, and subscripts and superscripts in chemical formulas.
+plugins.md033.allowed_elements = "!--,a,br,details,div,p,small,sub,summary,sup"
+# A line in emphasis is a caption, a contents entry or a closing note here, not a heading.
+plugins.md036.enabled = false
+# Code blocks are fenced, so each one can name its language.
+plugins.md046.style = "fenced"
+# Underscores in formulas are subscripts, which the rule reads as emphasis.
+plugins.md049.enabled = false
+# The site makes its anchors by other rules than the ones this check assumes.
+plugins.md051.enabled = false
+
 [tool.coverage.run]
 source = ["sc_neurocore"]
 source_dirs = ["src/sc_neurocore"]

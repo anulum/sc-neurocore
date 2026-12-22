@@ -55,6 +55,22 @@ repos:
       - id: yamllint
         args: [--strict]
 
+  - repo: https://github.com/jackdewinter/pymarkdown
+    rev: 4b13b0235c9921966e8093b46948041075c80460  # v0.9.42
+    hooks:
+      # Lints Markdown with the [tool.pymarkdown] rules of pyproject.toml.
+      - id: pymarkdown
+        # Left out: the changelog and its copy on the site, which take the linter nearly
+        # twenty minutes and change in most commits; vendored crates; byte-for-byte records of past
+        # runs; pages written by scripts/generate_docs.py and tools/capability_manifest.py; the
+        # journal paper, whose sections are top-level headings by the journal's format; and the
+        # pull request form, whose headings sit under the request's title.
+        exclude: |
+          (?x)^(
+            bridge/vendor/.*|results/posner_external_data/.*|docs/API_REFERENCE\.md|
+            docs/_generated/.*|(docs/)?CHANGELOG\.md|paper/paper\.md|\.github/pull_request_template\.md
+          )$
+
   - repo: local
     hooks:
       # hadolint 2.16.1, the release the pre-commit workflow installs after checking its
