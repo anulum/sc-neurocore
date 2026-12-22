@@ -191,6 +191,10 @@ export default function AdminPanelView({
     });
   }
 
+  // A figure nobody has asked for is unknown, not zero: the log's come with its export, the queue's with its status.
+  const logged = (value: number | string) => model.audit.exported ? value : "unknown";
+  const queued = (value: number | string) => model.jobs.asked ? value : "unknown";
+
   return (
     <div className="admin-panel">
       <section className="admin-section">
@@ -255,9 +259,9 @@ export default function AdminPanelView({
         <div className="admin-audit-list">
           {model.identityAccounts.length === 0 ? (
             <div className="admin-audit-row">
-              <span>unavailable</span>
+              <span>unknown</span>
               <strong>No persistent accounts loaded</strong>
-              <small>service-account store not returned by backend</small>
+              <small>Press Accounts to read them; there may be none</small>
             </div>
           ) : model.identityAccounts.map((account) => (
             <form
@@ -362,9 +366,9 @@ export default function AdminPanelView({
           </form>
           {model.identityBrowserUsers.length === 0 ? (
             <div className="admin-audit-row">
-              <span>unavailable</span>
+              <span>unknown</span>
               <strong>No browser users loaded</strong>
-              <small>browser-user store not returned by backend</small>
+              <small>Press Accounts to read them; there may be none</small>
             </div>
           ) : model.identityBrowserUsers.map((user) => (
             <form
@@ -439,16 +443,16 @@ export default function AdminPanelView({
         <div className="admin-metrics">
           <div><span>Sink</span><strong>{model.audit.sinkType}</strong></div>
           <div><span>Health</span><strong>{model.audit.healthLabel}</strong></div>
-          <div><span>Events</span><strong>{model.audit.total}</strong></div>
-          <div><span>Denied</span><strong>{model.audit.denied}</strong></div>
-          <div><span>Browser auth</span><span style={{ fontWeight: 700 }}>{model.audit.browserAuth}</span></div>
-          <div><span>Auth allowed</span><span style={{ fontWeight: 700 }}>{model.audit.browserAuthAllowed}</span></div>
-          <div><span>Auth denied</span><span style={{ fontWeight: 700 }}>{model.audit.browserAuthDenied}</span></div>
-          <div><span>Latest auth</span><span style={{ fontWeight: 700 }}>{model.audit.latestBrowserAuthAction ?? "none"}</span></div>
-          <div><span>Identity lifecycle</span><span style={{ fontWeight: 700 }}>{model.audit.identityLifecycle}</span></div>
-          <div><span>Identity allowed</span><span style={{ fontWeight: 700 }}>{model.audit.identityLifecycleAllowed}</span></div>
-          <div><span>Identity denied</span><span style={{ fontWeight: 700 }}>{model.audit.identityLifecycleDenied}</span></div>
-          <div><span>Latest identity</span><span style={{ fontWeight: 700 }}>{model.audit.latestIdentityLifecycleAction ?? "none"}</span></div>
+          <div><span>Events</span><strong>{logged(model.audit.total)}</strong></div>
+          <div><span>Denied</span><strong>{logged(model.audit.denied)}</strong></div>
+          <div><span>Browser auth</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuth)}</span></div>
+          <div><span>Auth allowed</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuthAllowed)}</span></div>
+          <div><span>Auth denied</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuthDenied)}</span></div>
+          <div><span>Latest auth</span><span style={{ fontWeight: 700 }}>{logged(model.audit.latestBrowserAuthAction ?? "none")}</span></div>
+          <div><span>Identity lifecycle</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycle)}</span></div>
+          <div><span>Identity allowed</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycleAllowed)}</span></div>
+          <div><span>Identity denied</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycleDenied)}</span></div>
+          <div><span>Latest identity</span><span style={{ fontWeight: 700 }}>{logged(model.audit.latestIdentityLifecycleAction ?? "none")}</span></div>
         </div>
         {model.audit.error && <div className="admin-warning">{model.audit.error}</div>}
         {model.audit.lastError && <div className="admin-warning">{model.audit.lastError}</div>}
@@ -491,17 +495,21 @@ export default function AdminPanelView({
         </div>
         <div className="admin-metrics">
           <div><span>Health</span><strong>{model.jobs.healthLabel}</strong></div>
-          <div><span>Active</span><strong>{model.jobs.active}</strong></div>
-          <div><span>Completed</span><strong>{model.jobs.completed}</strong></div>
-          <div><span>Process</span><strong>{model.jobs.processCount}</strong></div>
-          <div><span>Thread</span><strong>{model.jobs.threadCount}</strong></div>
-          <div><span>Timed out</span><strong>{model.jobs.timedOut}</strong></div>
+          <div><span>Active</span><strong>{queued(model.jobs.active)}</strong></div>
+          <div><span>Completed</span><strong>{queued(model.jobs.completed)}</strong></div>
+          <div><span>Process</span><strong>{queued(model.jobs.processCount)}</strong></div>
+          <div><span>Thread</span><strong>{queued(model.jobs.threadCount)}</strong></div>
+          <div><span>Timed out</span><strong>{queued(model.jobs.timedOut)}</strong></div>
         </div>
         <div className="admin-audit-list">
           <div className="admin-audit-row">
-            <span>{model.jobs.configured ? "configured" : "unconfigured"}</span>
+            <span>{queued(model.jobs.configured ? "configured" : "unconfigured")}</span>
             <strong>{model.jobs.allowedKinds}</strong>
-            <small>{model.jobs.failed} failed jobs recorded by the local worker manager</small>
+            <small>
+              {model.jobs.asked
+                ? `${model.jobs.failed} failed jobs recorded by the local worker manager`
+                : "Press Status to ask the local worker manager"}
+            </small>
           </div>
           {model.jobs.resourceProfiles.map((profile) => (
             <div key={profile} className="admin-audit-row">
@@ -734,10 +742,16 @@ export default function AdminPanelView({
       <section className="admin-section">
         <div className="admin-section-header">
           <h2>Capabilities</h2>
-          <span>{model.capabilities.registered} registered</span>
+          <span>{model.capabilities.healthLabel === "unknown" ? "unknown" : `${model.capabilities.registered} registered`}</span>
         </div>
         <div className="admin-audit-list">
-          {model.unhealthyCapabilities.length === 0 ? (
+          {!model.capabilities.loaded ? (
+            <div className="admin-audit-row">
+              <span>unknown</span>
+              <strong>No capability registry loaded</strong>
+              <small>The service has not said what it can do</small>
+            </div>
+          ) : model.unhealthyCapabilities.length === 0 ? (
             <div className="admin-audit-row">
               <span>ready</span>
               <strong>All registered capabilities healthy</strong>

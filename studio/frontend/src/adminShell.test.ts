@@ -405,6 +405,7 @@ describe("admin shell model", () => {
       browserAuth: 0,
       browserAuthAllowed: 0,
       browserAuthDenied: 0,
+      exported: true,
       healthLabel: "unhealthy",
       identityLifecycle: 0,
       identityLifecycleAllowed: 0,
@@ -425,6 +426,7 @@ describe("admin shell model", () => {
     expect(model.capabilities).toEqual({
       registered: 2,
       unhealthy: 1,
+      loaded: true,
       healthLabel: "degraded",
     });
   });
@@ -485,6 +487,7 @@ describe("admin shell model", () => {
       completed: 4,
       configured: true,
       failed: 0,
+      asked: true,
       healthLabel: "attention",
       processCount: 3,
       resourceProfiles: ["compiler: 3s, 16777216 bytes, thread+process"],

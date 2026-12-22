@@ -525,6 +525,10 @@ runtime features:
   shows total, allowed, denied, and latest action labels for each class so
   login/session/logout activity and account/password-rotation activity can be
   checked without exposing secret material.
+- The Admin panel reads `unknown` for every audit, job, and capability figure
+  the service has not been asked for, so an unasked service is not taken for a
+  healthy one. **Status** tells the audit log's health, **Export** its counts
+  and latest actions, and the job section's **Status** the queue's figures.
 - The Admin panel Audit archive section archives quarantined audit rows and
   purges old archives. A purge cannot be undone, so it takes only what a
   reviewed plan names. **Review** asks how many of the newest archives to keep

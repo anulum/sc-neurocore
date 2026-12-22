@@ -184,17 +184,6 @@ const BROWSER_USER = {
 };
 
 describe("AdminPanelView", () => {
-  it("says what has not been loaded yet", async () => {
-    await render();
-    const text = container.textContent;
-    expect(text).toContain("No persistent accounts loaded");
-    expect(text).toContain("No browser users loaded");
-    expect(text).toContain("All registered capabilities healthy");
-    expect(container.querySelector(".admin-evidence-section .admin-section-header span")?.textContent).toBe("ready");
-    expect(container.querySelectorAll(".admin-manifest-row, .admin-artifact-row, .admin-job-row")).toHaveLength(0);
-    expect(warnings()).toEqual([]);
-  });
-
   it("refreshes each status on request, the readiness panel's two buttons included", async () => {
     await render();
     for (const name of ["Refresh operator status", "Refresh identity accounts", "Refresh audit status", "Export audit events", "Refresh job status"]) {
@@ -224,7 +213,7 @@ describe("AdminPanelView", () => {
 
   it("shows the audit picture's errors and recent events, naming an anonymous principal", async () => {
     await render({
-      audit: { ...EMPTY.audit, error: "export failed", lastError: "AuditPathIsDirectory", latestBrowserAuthAction: "studio.auth.login", latestIdentityLifecycleAction: null },
+      audit: { ...EMPTY.audit, exported: true, error: "export failed", lastError: "AuditPathIsDirectory", latestBrowserAuthAction: "studio.auth.login", latestIdentityLifecycleAction: null },
       recentAuditEvents: [
         {
           action: "studio.audit.export", decision: "deny", event_hash: "hash-1", previous_event_hash: null, principal_id: "operator-1",
@@ -255,7 +244,7 @@ describe("AdminPanelView", () => {
       executionModel: "process", finishedAt: "t1", jobId: "sj_1", kind: "synthesis", owner: "operator-1", status: "completed" as const,
     };
     await render({
-      jobs: { ...EMPTY.jobs, configured: true, resourceProfiles: ["compiler: 3s"] },
+      jobs: { ...EMPTY.jobs, asked: true, configured: true, resourceProfiles: ["compiler: 3s"] },
       jobRecords: [job, { ...job, jobId: "sj_2", status: "failed", error: "yosys exited 1" }],
     });
     const rows = [...container.querySelectorAll(".admin-job-row small:first-of-type")].map((item) => item.textContent);
@@ -340,20 +329,5 @@ describe("AdminPanelView", () => {
       ...form,
     ];
     expect(controls.filter((element) => !element.disabled)).toEqual([]);
-  });
-
-  it("names each unhealthy capability with its reason", async () => {
-    await render({
-      capabilities: { ...EMPTY.capabilities, registered: 2 },
-      unhealthyCapabilities: [{
-        capability_id: "studio.synthesis_dashboard", title: "Synthesis Dashboard", summary: "", status: "unavailable",
-        healthy: false, message: "Yosys unavailable.", requirements: [], evidence: [], ui_placement: "Admin", docs_path: null,
-      }],
-    });
-    expect(container.textContent).toContain("2 registered");
-    expect(container.textContent).not.toContain("All registered capabilities healthy");
-    const row = [...container.querySelectorAll(".admin-audit-row")].find((item) => item.querySelector("strong")?.textContent === "Synthesis Dashboard");
-    expect(row?.querySelector("span")?.textContent).toBe("unavailable");
-    expect(row?.querySelector("small")?.textContent).toBe("Yosys unavailable.");
   });
 });

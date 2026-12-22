@@ -79,7 +79,9 @@ export interface AdminAuditModel {
   browserAuth: number;
   browserAuthAllowed: number;
   browserAuthDenied: number;
-  healthLabel: "ready" | "unhealthy";
+  /** Whether the log was exported, which is where the counts and the latest actions come from. */
+  exported: boolean;
+  healthLabel: "ready" | "unhealthy" | "unknown";
   identityLifecycle: number;
   identityLifecycleAllowed: number;
   identityLifecycleDenied: number;
@@ -94,19 +96,23 @@ export interface AdminAuditModel {
 
 /** The capability row: how many are registered and how many are unhealthy. */
 export interface AdminCapabilityModel {
+  /** Whether the service has said what it can do. */
+  loaded: boolean;
   registered: number;
   unhealthy: number;
-  healthLabel: "ready" | "degraded";
+  healthLabel: "ready" | "degraded" | "unknown";
 }
 
 /** The job-queue row: counts, configuration, and what the queue accepts. */
 export interface AdminJobModel {
   active: number;
   allowedKinds: string;
+  /** Whether the queue has answered. */
+  asked: boolean;
   completed: number;
   configured: boolean;
   failed: number;
-  healthLabel: "ready" | "attention" | "unconfigured";
+  healthLabel: "ready" | "attention" | "unconfigured" | "unknown";
   processCount: number;
   resourceProfiles: string[];
   threadCount: number;
@@ -285,7 +291,6 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
   const recentAuditEvents = input.auditExport?.events.slice(-8).reverse() ?? [];
   const auditStatus = input.operatorStatus?.audit ?? input.auditStatus;
   const jobStatus = input.operatorStatus?.jobs ?? input.jobStatus;
-  const operatorCapabilities = input.operatorStatus?.capabilities;
 
   return {
     audit: {
@@ -294,7 +299,8 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
       browserAuth: auditSummary.browserAuth,
       browserAuthAllowed: auditSummary.browserAuthAllowed,
       browserAuthDenied: auditSummary.browserAuthDenied,
-      healthLabel: auditStatus?.healthy === false ? "unhealthy" : "ready",
+      exported: input.auditExport !== null,
+      healthLabel: auditStatus === null ? "unknown" : auditStatus.healthy ? "ready" : "unhealthy",
       identityLifecycle: auditSummary.identityLifecycle,
       identityLifecycleAllowed: auditSummary.identityLifecycleAllowed,
       identityLifecycleDenied: auditSummary.identityLifecycleDenied,
@@ -302,7 +308,7 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
       latestAction: auditSummary.latestAction,
       latestBrowserAuthAction: auditSummary.latestBrowserAuthAction,
       latestIdentityLifecycleAction: auditSummary.latestIdentityLifecycleAction,
-      sinkType: auditStatus?.sink_type ?? auditSummary.sinkType,
+      sinkType: auditStatus?.sink_type ?? (input.auditExport === null ? "unknown" : auditSummary.sinkType),
       total: auditSummary.total,
       truncated: auditSummary.truncated,
     },
@@ -314,12 +320,7 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
       input.auditArchiveRestore,
       input.auditError,
     ),
-    capabilities: {
-      registered: operatorCapabilities?.total_count ?? input.capabilities.length,
-      unhealthy: operatorCapabilities?.unavailable_count ?? unhealthyCapabilities.length,
-      healthLabel: (operatorCapabilities?.unavailable_count ?? unhealthyCapabilities.length) === 0
-        ? "ready" : "degraded",
-    },
+    capabilities: buildCapabilityModel(input.capabilities, input.operatorStatus),
     jobs: buildJobModel(jobStatus),
     evidenceBundle: buildEvidenceBundleModel(
       input.evidenceBundle,
@@ -638,10 +639,32 @@ function buildIdentityAccounts(
 }
 
 /**
+ * Build the capability row.
+ *
+ * A service has at least one capability, so an empty registry is one that has
+ * not arrived. Then nothing is known, unless the operator status counted them.
+ *
+ * @param capabilities - The registry, empty until it arrives.
+ * @param operatorStatus - The operator status, or `null`.
+ * @returns The row's state.
+ */
+function buildCapabilityModel(capabilities: StudioCapability[], operatorStatus: StudioOperatorStatus | null): AdminCapabilityModel {
+  const loaded = capabilities.length > 0;
+  const registered = operatorStatus?.capabilities.total_count ?? capabilities.length;
+  const unhealthy = operatorStatus?.capabilities.unavailable_count ?? capabilities.filter((capability) => !capability.healthy).length;
+  return {
+    loaded,
+    registered,
+    unhealthy,
+    healthLabel: !loaded && operatorStatus === null ? "unknown" : unhealthy === 0 ? "ready" : "degraded",
+  };
+}
+
+/**
  * Build the job-queue row.
  *
- * A queue that has not answered is `unconfigured` rather than empty: zero
- * jobs and no queue are different states and the label says which.
+ * A queue that has not answered is `unknown`, neither empty nor `unconfigured`:
+ * zero jobs, no queue and no answer are different states and the label says which.
  *
  * @param jobStatus - The queue's status, or `null`.
  * @returns The row's state.
@@ -651,10 +674,11 @@ function buildJobModel(jobStatus: StudioJobStatus | null): AdminJobModel {
     return {
       active: 0,
       allowedKinds: "unavailable",
+      asked: false,
       completed: 0,
       configured: false,
       failed: 0,
-      healthLabel: "unconfigured",
+      healthLabel: "unknown",
       processCount: 0,
       resourceProfiles: [],
       threadCount: 0,
@@ -665,6 +689,7 @@ function buildJobModel(jobStatus: StudioJobStatus | null): AdminJobModel {
   return {
     active: jobStatus.active_count,
     allowedKinds: jobStatus.allowed_kinds.join(", "),
+    asked: true,
     completed: jobStatus.completed_count,
     configured: jobStatus.configured,
     failed: jobStatus.failed_count,

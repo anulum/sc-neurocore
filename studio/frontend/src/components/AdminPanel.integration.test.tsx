@@ -16,7 +16,9 @@ import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
+import { fetchStudioCapabilities, fetchStudioJobStatus, loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
+import { loadRecordingCatalogue, recordingStatus, stageRecording, submitRecording } from "../api/recordingsApi";
+import type { StudioJobStatus } from "../api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import AdminPanel from "./AdminPanel";
@@ -39,16 +41,9 @@ let host: HTMLDivElement;
 interface IdentityOnDisk { principal_id: string; roles: string[]; active: boolean; expires_at_utc: string | null }
 
 beforeAll(async () => {
-  server = await startCandidateTestServer(password, ["studio.admin"]);
+  // Without synthesis tools one capability of the service is really unavailable.
+  server = await startCandidateTestServer(password, ["studio.admin"], "empty");
   dom.happyDOM.setURL(server.origin);
-  // A row from before the log kept hashes: the service cannot verify it, so it counts as quarantined.
-  const log = join(server.root, "audit.jsonl");
-  const later = await readFile(log, "utf-8").catch(() => "");
-  await writeFile(log, `${JSON.stringify({
-    action: "studio.legacy", decision: "allow", principal_id: "operator", reason: "authorized",
-    request_id: "req-legacy", route: "/api/legacy", schema_version: "studio.audit.v1",
-    timestamp_utc: "2026-06-20T00:00:00Z",
-  })}\n${later}`);
   // Two machines' accounts, which only an operator's file can add, and a user; one of each ends on a day.
   const file = join(server.root, "identity.json");
   const identities = JSON.parse(await readFile(file, "utf-8")) as { service_accounts: unknown[]; browser_users: Record<string, unknown>[] };
@@ -61,7 +56,7 @@ beforeAll(async () => {
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
     beforeAsyncRequest: async ({ request }) => {
-      const text = request.method === "GET" ? "" : await request.clone().text();
+      const text = request.headers.get("content-type") === "application/json" ? await request.clone().text() : "";
       requests.push({ call: `${request.method} ${new URL(request.url).pathname}`, body: text === "" ? null : JSON.parse(text) as unknown });
     },
     // Only the delivery of a real answer waits; nothing in it is read or changed.
@@ -146,6 +141,28 @@ function button(name: string): HTMLButtonElement {
   return found;
 }
 
+/**
+ * One section of the panel.
+ *
+ * @param title - Its heading.
+ * @returns The section.
+ */
+function section(title: string): Element {
+  const found = [...host.querySelectorAll(".admin-section")].find((part) => part.querySelector("h2")?.textContent === title);
+  if (found === undefined) throw new Error(`The panel has no section ${title}.`);
+  return found;
+}
+
+/**
+ * The figures of a section by their labels.
+ *
+ * @param title - The section's heading.
+ * @returns What each figure reads.
+ */
+const figures = (title: string) => Object.fromEntries([...section(title).querySelectorAll(".admin-metrics > div")].map((figure): [string, string] => [
+  figure.firstElementChild?.textContent ?? "", figure.lastElementChild?.textContent ?? "",
+]));
+
 /** Every warning on the panel, in its order. */
 const warnings = () => [...host.querySelectorAll(".admin-warning")].map((warning) => warning.textContent);
 /** Wait until the panel's own request is over: its controls are locked while one is on its way. */
@@ -188,6 +205,92 @@ async function stored(principal: string): Promise<IdentityOnDisk> {
   if (found === undefined) throw new Error(`The service has no account ${principal}.`);
   return found;
 }
+
+it("says unknown of everything the service was not asked for, and its answer after that", async () => {
+  const audit = ["Sink", "Health", "Events", "Denied", "Browser auth", "Auth allowed", "Auth denied", "Latest auth",
+    "Identity lifecycle", "Identity allowed", "Identity denied", "Latest identity"];
+  const jobs = ["Health", "Active", "Completed", "Process", "Thread", "Timed out"];
+  const unknown = (labels: string[]) => Object.fromEntries(labels.map((label) => [label, "unknown"]));
+  const queue = (status: StudioJobStatus) => ({
+    Active: `${status.active_count}`, Completed: `${status.completed_count}`,
+    Process: `${status.process_count}`, Thread: `${status.thread_count}`, "Timed out": `${status.timed_out_count}`,
+  });
+  const firstRow = (title: string) => section(title).querySelector(".admin-audit-row")?.textContent;
+  expect(figures("Audit")).toEqual(unknown(audit));
+  expect(figures("Jobs")).toEqual(unknown(jobs));
+  expect(firstRow("Jobs")).toBe("unknownunavailablePress Status to ask the local worker manager");
+  expect(section("Capabilities").querySelector(".admin-section-header span")?.textContent).toBe("unknown");
+  expect(firstRow("Capabilities")).toBe("unknownNo capability registry loadedThe service has not said what it can do");
+  expect([...section("Identity").querySelectorAll("div.admin-audit-row")].map((row) => row.textContent)).toEqual([
+    "unknownNo persistent accounts loadedPress Accounts to read them; there may be none",
+    "unknownNo browser users loadedPress Accounts to read them; there may be none",
+  ]);
+  expect(host.querySelector(".admin-evidence-section .admin-section-header span")?.textContent).toBe("ready");
+  expect(host.querySelectorAll(".admin-manifest-row, .admin-artifact-row, .admin-job-row")).toHaveLength(0);
+  expect(warnings()).toEqual([]);
+
+  // The status tells the log's health, and only the export what is in it.
+  button("Refresh audit status").click();
+  await shows(() => figures("Audit").Health !== "unknown");
+  await settled();
+  expect(figures("Audit")).toEqual({ ...unknown(audit), Sink: "jsonl", Health: "ready" });
+  button("Export audit events").click();
+  await shows(() => figures("Audit").Events !== "unknown");
+  await settled();
+  const exported = get().auditExport?.events ?? [];
+  const those = (prefix: string, decision = "") => exported.filter((event) => event.action.startsWith(prefix) && event.decision.startsWith(decision));
+  const latest = (prefix: string) => those(prefix).at(-1)?.action ?? "none";
+  expect(those("studio.auth.").length).toBeGreaterThan(0);
+  expect(figures("Audit")).toEqual({
+    Sink: "jsonl", Health: "ready", Events: `${get().auditExport?.event_count ?? 0}`, Denied: `${those("", "deny").length}`,
+    "Browser auth": `${those("studio.auth.").length}`, "Auth allowed": `${those("studio.auth.", "allow").length}`,
+    "Auth denied": `${those("studio.auth.", "deny").length}`, "Latest auth": latest("studio.auth."),
+    "Identity lifecycle": `${those("studio.identity.").length}`, "Identity allowed": `${those("studio.identity.", "allow").length}`,
+    "Identity denied": `${those("studio.identity.", "deny").length}`, "Latest identity": latest("studio.identity."),
+  });
+
+  button("Refresh job status").click();
+  await shows(() => figures("Jobs").Health !== "unknown");
+  await settled();
+  const status = await fetchStudioJobStatus();
+  expect(figures("Jobs")).toEqual({ ...queue(status), Health: "ready" });
+  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}0 failed jobs recorded by the local worker manager`);
+
+  // A recording that is none: its inspection really fails in the worker.
+  const { signal } = new AbortController();
+  const unreadable = await stageRecording(new File(["data"], "notes.npy"), "npy", await loadRecordingCatalogue(signal), signal, () => undefined);
+  const { job_id } = await submitRecording("inspect", unreadable, {}, signal);
+  await expect.poll(async () => (await recordingStatus(job_id, signal)).status, { timeout: 60_000, interval: 50 }).toBe("failed");
+  button("Refresh job status").click();
+  await shows(() => figures("Jobs").Health !== "ready");
+  await settled();
+  expect(figures("Jobs")).toEqual({ ...queue(await fetchStudioJobStatus()), Health: "attention" });
+  expect(firstRow("Jobs")).toBe(`configured${status.allowed_kinds.join(", ")}1 failed jobs recorded by the local worker manager`);
+
+  // The operator status counts the capabilities, but only the registry names them.
+  const { capabilities } = await fetchStudioCapabilities();
+  const counted = () => section("Capabilities").querySelector(".admin-section-header span")?.textContent;
+  button("Refresh operator status").click();
+  await shows(() => counted() === `${capabilities.length} registered`);
+  await settled();
+  expect(firstRow("Capabilities")).toBe("unknownNo capability registry loadedThe service has not said what it can do");
+  await get().loadCapabilities();
+  await shows(() => firstRow("Capabilities")?.startsWith("unknown") === false);
+  expect([...section("Capabilities").querySelectorAll(".admin-audit-row")].map((row) => row.textContent))
+    .toEqual(["unavailableSynthesis DashboardOne or more capability requirements are unavailable."]);
+}, 90_000);
+
+it("calls every capability healthy only when the service has them all", async () => {
+  const equipped = await startCandidateTestServer(undefined, undefined, "yosys-only");
+  try {
+    dom.happyDOM.setURL(equipped.origin);
+    await get().loadCapabilities();
+    await shows(() => section("Capabilities").querySelector(".admin-audit-row")?.textContent
+      === "readyAll registered capabilities healthyCapability registry loaded from backend contract");
+  } finally {
+    await equipped.stop();
+  }
+}, 90_000);
 
 describe("an account that ends on a day", () => {
   it.each([
