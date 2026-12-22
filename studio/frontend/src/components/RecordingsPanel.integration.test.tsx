@@ -624,9 +624,10 @@ describe("cancelling", () => {
     let pressed = false;
     // The page gives the upload back when the job has ended, and draws the end only afterwards.
     givenBack = () => { queueMicrotask(() => { pressed = cancel.isConnected; cancel.click(); }); };
-    await shows(() => receipt() !== null);
+    // Compared as a whole, so that a run that ends otherwise says what the page showed instead.
+    await expect.poll(() => ({ status: status(), alerts: alerts(), receipt: receipt() !== null }), { timeout: 60_000, interval: 10 })
+      .toEqual({ status: "Recording inspected.", alerts: [], receipt: true });
     expect(pressed).toBe(true);
-    expect(status()).toBe("Recording inspected.");
     expect(cancel.isConnected).toBe(false);
     expect(asked(CANCEL)).toBe(0);
   }, 90_000);
