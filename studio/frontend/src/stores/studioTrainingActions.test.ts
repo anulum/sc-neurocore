@@ -15,7 +15,6 @@ import {
   downloadTrainingCheckpoint,
   fetchStudioJobArtifact,
   fetchTrainingJobs,
-  fetchTrainingStatus,
   importTrainingCheckpoint,
   restoreTrainingWeights,
 } from "../api/client";
@@ -121,128 +120,6 @@ function answer<F extends (...args: never[]) => Promise<unknown>>(_: F, value: o
   return value as Awaited<ReturnType<F>>;
 }
 
-const job = (id: string, status: string) => ({ job_id: id, status, config: null });
-const EARLIER_VERDICT = { verdict: "earlier" } as unknown as StudioState["trainingPreregistrationVerdict"];
-const EARLIER_CONVERSION = { result: "earlier" } as unknown as StudioState["trainingConversionResult"];
-const status = (id: string, value: string) =>
-  answer(fetchTrainingStatus, { job_id: id, status: value, preregistration_verdict: null, final_metrics: null });
-
-/** A store following job `id`, selected through the real action, with its stream recorded. */
-async function following(id = "sj_1", value = "running") {
-  recordStreams();
-  const made = studioStore();
-  made.store.setState({ trainingJobs: [job(id, value)] as StudioState["trainingJobs"] });
-  vi.mocked(fetchTrainingStatus).mockResolvedValueOnce(status(id, value));
-  await made.store.getState().selectTrainingJob(id);
-  return made;
-}
-
-describe("the event stream", () => {
-  it("appends each epoch of the followed job, and none after another job is followed", async () => {
-    const { store } = await following();
-    const metrics = { epoch: 1 } as unknown as Parameters<StreamHandlers["onEpoch"]>[0];
-    latestStream().handlers.onEpoch(metrics);
-    expect(store.getState().trainingEpochs).toEqual([metrics]);
-    store.setState({ trainingJobId: "sj_other" });
-    latestStream().handlers.onEpoch(metrics);
-    expect(store.getState().trainingEpochs).toEqual([metrics]);
-  });
-
-  it("marks a running job disconnected, but not a finished one", async () => {
-    const { store } = await following();
-    latestStream().handlers.onDisconnected();
-    expect(store.getState().trainingStatus).toBe("disconnected");
-    store.setState({ trainingStatus: "completed" });
-    latestStream().handlers.onDisconnected();
-    expect(store.getState().trainingStatus).toBe("completed");
-  });
-
-  it("reports a stream error for a running job and lists the jobs again", async () => {
-    const { store } = await following();
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "running")]));
-    latestStream().handlers.onError("worker lost");
-    expect(store.getState().error).toBe("worker lost");
-    expect(store.getState().trainingStatus).toBe("failed");
-    await vi.waitFor(() => { expect(fetchTrainingJobs).toHaveBeenCalled(); });
-  });
-
-  it("only lists the jobs again on a stream error after the job finished, and ignores an outdated stream", async () => {
-    const { store } = await following();
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "completed")]));
-    store.setState({ trainingStatus: "completed" });
-    latestStream().handlers.onError("late");
-    expect(store.getState().error).toBeNull();
-    await vi.waitFor(() => { expect(fetchTrainingJobs).toHaveBeenCalledOnce(); });
-    store.setState({ trainingJobId: "sj_other" });
-    latestStream().handlers.onError("outdated");
-    latestStream().handlers.onTerminal("stopped");
-    expect(store.getState().error).toBeNull();
-    expect(fetchTrainingJobs).toHaveBeenCalledOnce();
-  });
-
-  it("reads a completed job's sealed verdict and lists until the list agrees", async () => {
-    vi.useFakeTimers();
-    const { store } = await following();
-    vi.mocked(fetchTrainingStatus)
-      .mockResolvedValueOnce(status("sj_1", "running"))
-      .mockResolvedValueOnce(status("sj_1", "completed"));
-    vi.mocked(fetchTrainingJobs)
-      .mockResolvedValueOnce(answer(fetchTrainingJobs, [job("sj_1", "running")]))
-      .mockResolvedValueOnce(answer(fetchTrainingJobs, [job("sj_1", "completed")]));
-    store.setState({ trainingPreregistrationVerdict: EARLIER_VERDICT, trainingConversionResult: EARLIER_CONVERSION });
-    latestStream().handlers.onTerminal("completed");
-    expect(store.getState().trainingStatus).toBe("completed");
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(fetchTrainingStatus).toHaveBeenCalledTimes(3);
-    expect(fetchTrainingJobs).toHaveBeenCalledTimes(2);
-    // The sealed record carries neither, so both are read as none and replace the earlier ones.
-    expect(store.getState().trainingPreregistrationVerdict).toBeNull();
-    expect(store.getState().trainingConversionResult).toBeNull();
-  });
-
-  it("does not read a verdict for a job that ended without completing, nor stop on a job the list dropped", async () => {
-    vi.useFakeTimers();
-    const { store } = await following();
-    vi.mocked(fetchTrainingStatus).mockResolvedValueOnce(status("sj_1", "stopped"));
-    vi.mocked(fetchTrainingJobs).mockResolvedValueOnce(answer(fetchTrainingJobs, []));
-    store.setState({ trainingStatus: "stopped", trainingPreregistrationVerdict: EARLIER_VERDICT });
-    latestStream().handlers.onTerminal("stopped");
-    await vi.advanceTimersByTimeAsync(10);
-    expect(store.getState().trainingStatus).toBe("stopped");
-    expect(store.getState().trainingPreregistrationVerdict).toBe(EARLIER_VERDICT);
-    expect(fetchTrainingJobs).toHaveBeenCalledOnce();
-  });
-
-  it("lists what the server says once the job never seals within the reads", async () => {
-    vi.useFakeTimers();
-    const { store } = await following();
-    vi.mocked(fetchTrainingStatus).mockResolvedValue(status("sj_1", "running"));
-    vi.mocked(fetchTrainingJobs).mockResolvedValue(answer(fetchTrainingJobs, [job("sj_1", "running")]));
-    latestStream().handlers.onTerminal("completed");
-    await vi.advanceTimersByTimeAsync(250 * 41);
-    expect(fetchTrainingStatus).toHaveBeenCalledTimes(41);
-    expect(fetchTrainingJobs).toHaveBeenCalled();
-    expect(store.getState().trainingStatus).toBe("completed");
-  });
-
-  it("reports a verdict read the server refuses", async () => {
-    const { store } = await following();
-    vi.mocked(fetchTrainingStatus).mockRejectedValueOnce(new Error("refused"));
-    latestStream().handlers.onTerminal("completed");
-    await vi.waitFor(() => { expect(store.getState().trainingJobsError).toBe("Error: refused"); });
-  });
-
-  it("drops a verdict read whose job is no longer followed", async () => {
-    const { store } = await following();
-    const late = deferred<Awaited<ReturnType<typeof fetchTrainingStatus>>>();
-    vi.mocked(fetchTrainingStatus).mockReturnValueOnce(late.promise);
-    latestStream().handlers.onTerminal("completed");
-    store.setState({ trainingJobId: "sj_other" });
-    late.reject(new Error("late"));
-    await vi.waitFor(() => { expect(fetchTrainingStatus).toHaveBeenCalledTimes(2); });
-    expect(store.getState().trainingJobsError).toBeNull();
-  });
-});
 
 describe("checkpoints", () => {
   it("exports nothing without a job, writes the checkpoint of one, and reports a refusal", async () => {

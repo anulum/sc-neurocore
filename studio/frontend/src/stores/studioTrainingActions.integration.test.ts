@@ -8,7 +8,9 @@
 
 // @vitest-environment happy-dom
 
+import { appendFile, glob, readdir, readFile } from "node:fs/promises";
 import { connect, createServer, type Socket } from "node:net";
+import { join } from "node:path";
 
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -16,6 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { fetchTrainingStatus, startTraining, stopTraining } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { parseStudioJson } from "../studioJson";
+import { connectStudioTrainingEventSource } from "../studioTrainingStream";
 import { trainingRequestBody } from "../trainingRequest";
 import { useStudioStore } from "./studio";
 
@@ -156,23 +159,44 @@ async function reaches(job: string, status: string): Promise<void> {
   while ((await fetchTrainingStatus(job)).status !== status) await new Promise((resolve) => { setTimeout(resolve, 250); });
 }
 
+/**
+ * The processes the service works in: its own children.
+ *
+ * @returns Their ids.
+ */
+async function workers(): Promise<number[]> {
+  const threads = `/proc/${String(server?.pid)}/task`;
+  const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
+  return lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
+}
+
 const JOBS = "GET /api/training/jobs", START = "POST /api/training/start", STOP = "POST /api/training/stop";
 /** A run the service no longer has, as after it lost its records; its refusals are answers and can be kept back. */
 const FORGOTTEN = "sj_0000000000000000";
 const statusOf = (job: string) => `GET /api/training/status/${job}`;
+const eventsOf = (job: string) => `GET /api/training/stream/${job}`;
 const asked = (line: string) => requests.filter((request) => request === line).length;
 const listed = () => get().trainingJobs.map((job) => job.job_id);
 
 describe("the runs of the service", () => {
-  /** A finished run, and one that goes on for as long as these cases take. */
+  /** A finished run with a verdict, and a run that goes on for as long as these cases take. */
   let finished = "", running = "";
 
   beforeAll(async () => {
     dom.happyDOM.setURL(origin);
-    finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1 }))).job_id;
+    finished = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1,
+      preregistration: { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." } }))).job_id;
     await reaches(finished, "completed");
     running = (await startTraining(trainingRequestBody({ ...initial.trainingConfig, epochs: 1_000_000 }))).job_id;
-  }, 150_000);
+    // Its process first loads the training library, which no case below has to wait for.
+    await new Promise<void>((resolve, reject) => {
+      const events = connectStudioTrainingEventSource(running, {
+        onEpoch: () => { events.close(); resolve(); },
+        onDisconnected: () => { reject(new Error("The events of the run were lost.")); },
+        onError: (message) => { reject(new Error(message)); }, onTerminal: (status) => { reject(new Error(status)); },
+      });
+    });
+  }, 300_000);
 
   afterAll(async () => {
     dom.happyDOM.setURL(origin);
@@ -372,6 +396,7 @@ describe("the runs of the service", () => {
 
     it("end where they are, and a finished one stays finished", async () => {
       get().setTrainingConfig("epochs", 1_000_000);
+      get().setTrainingConfig("preregistration", { metric: "val_accuracy", threshold: 0, rationale: "Any accuracy will do." });
       await get().startTraining();
       const started = get().trainingJobId;
       await expect.poll(() => get().trainingEpochs.length, { timeout: 90_000, interval: 50 }).toBeGreaterThan(0);
@@ -385,6 +410,8 @@ describe("the runs of the service", () => {
       await stop;
       expect(get()).toMatchObject({ trainingJobId: started, trainingStatus: "stopped", error: null });
       await expect.poll(() => get().trainingJobs.find((job) => job.job_id === started)?.status, { timeout: 30_000, interval: 50 }).toBe("stopped");
+      // A run that did not reach its end has no verdict, registered or not.
+      expect(get().trainingPreregistrationVerdict).toBeNull();
 
       await get().selectTrainingJob(finished);
       await get().stopTraining();
@@ -430,6 +457,225 @@ describe("the runs of the service", () => {
       expect(get().error).toBe(await refusal("/api/training/stop"));
       expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running" });
     }, 60_000);
+  });
+
+  /**
+   * Follow a run whose events are kept from the page, beside an observer that asks for the same events
+   * after the page: once the observer has been told how they end, so has the page.
+   *
+   * @param job - The run.
+   * @returns How to let the events through; it tells how they ended.
+   */
+  async function followKept(job: string): Promise<() => Promise<string>> {
+    const page = holdAnswer(eventsOf(job));
+    await get().selectTrainingJob(job);
+    await page.answered;
+    const observer = holdAnswer(eventsOf(job));
+    const ended = new Promise<string>((resolve) => {
+      connectStudioTrainingEventSource(job, { onEpoch: () => undefined, onDisconnected: () => { resolve("lost"); },
+        onError: () => { resolve("failed"); }, onTerminal: resolve });
+    });
+    await observer.answered;
+    return async () => {
+      page.release();
+      observer.release();
+      const end = await ended;
+      await dom.happyDOM.waitUntilComplete();
+      return end;
+    };
+  }
+
+  describe("followed by their events", () => {
+    const CRITERION = { metric: "conversion_accuracy_drop", threshold: 1, rationale: "Any drop will do." } as const;
+    const listedAs = (job: string | null) => get().trainingJobs.find((entry) => entry.job_id === job)?.status;
+
+    it("end with the verdict and the conversion the service has sealed", async () => {
+      get().setTrainingConfig("epochs", 1);
+      get().setTrainingConfig("model_kind", "qcfs_conversion");
+      get().setTrainingConfig("preregistration", CRITERION);
+      await get().startTraining();
+      const started = get().trainingJobId ?? "";
+      expect(get()).toMatchObject({ trainingPreregistrationVerdict: null, trainingConversionResult: null });
+      await expect.poll(() => listedAs(started), { timeout: 240_000, interval: 50 }).toBe("completed");
+      expect(get()).toMatchObject({ trainingStatus: "completed", trainingJobsError: null,
+        trainingPreregistrationVerdict: { metric: CRITERION.metric, threshold: CRITERION.threshold, passed: true } });
+      expect(get().trainingConversionResult).not.toBeNull();
+      const { trainingPreregistrationVerdict: verdict, trainingConversionResult: conversion } = get();
+      await get().selectTrainingJob(started);
+      expect(get()).toMatchObject({ trainingPreregistrationVerdict: verdict, trainingConversionResult: conversion });
+    }, 270_000);
+
+    it("show the epochs of the followed run alone", async () => {
+      await follow(running);
+      const epochs = get().trainingEpochs;
+      expect(epochs.map((metrics) => metrics.epoch)).toEqual(epochs.map((_, index) => index + (epochs[0]?.epoch ?? 0)));
+      useStudioStore.setState({ trainingJobId: finished });
+      const shown = get().trainingEpochs.length;
+      const arrivals: number[] = [];
+      const other = connectStudioTrainingEventSource(running, {
+        onEpoch: () => { arrivals.push(performance.now()); }, onDisconnected: () => undefined, onError: () => undefined, onTerminal: () => undefined,
+      });
+      try {
+        // The service looks for new epochs once a second, so by then the store's own stream has had some as well.
+        await expect.poll(() => (arrivals.at(-1) ?? 0) - (arrivals[0] ?? 0), { timeout: 60_000, interval: 20 }).toBeGreaterThan(2_100);
+      } finally { other.close(); }
+      expect(get().trainingEpochs).toHaveLength(shown);
+    }, 90_000);
+
+    it("stay ended when their events are cut off after the end", async () => {
+      const line = await wire();
+      try {
+        dom.happyDOM.setURL(line.origin);
+        await get().loadTrainingJobs();
+        // The page can learn of the end from an answer before the events tell it; these never do, so the loss comes first.
+        const deliver = await followKept(running);
+        useStudioStore.setState({ trainingStatus: "stopped" });
+        line.cut();
+        expect(await deliver()).toBe("lost");
+        expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "stopped", error: null });
+      } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 60_000);
+
+    it("say why one failed, and list it as failed", async () => {
+      const before = await workers();
+      get().setTrainingConfig("epochs", 1_000_000);
+      await get().startTraining();
+      const started = get().trainingJobId;
+      const own = async () => (await workers()).filter((id) => !before.includes(id));
+      await expect.poll(own, { timeout: 30_000, interval: 50 }).toHaveLength(1);
+      for (const id of await own()) process.kill(id, "SIGKILL");
+      await expect.poll(() => get().trainingStatus, { timeout: 60_000, interval: 50 }).toBe("failed");
+      const said = get().error;
+      expect(said).toMatch(/\S/);
+      await expect.poll(() => listedAs(started), { timeout: 30_000, interval: 50 }).toBe("failed");
+
+      // Followed again, it is known to have failed: its events only bring a new list.
+      await get().selectTrainingJob(started ?? "");
+      const lists = asked(JOBS);
+      expect(get()).toMatchObject({ trainingStatus: "failed", error: null });
+      await expect.poll(() => asked(JOBS), { timeout: 30_000, interval: 20 }).toBe(lists + 1);
+      expect(get()).toMatchObject({ trainingStatus: "failed", error: null });
+
+      // Events that arrive once another run is followed ask for nothing and say nothing.
+      const deliver = await followKept(started ?? "");
+      useStudioStore.setState({ trainingJobId: finished, trainingStatus: "running" });
+      requests.length = 0;
+      expect(await deliver()).toBe("failed");
+      expect(requests).toEqual([]);
+      expect(get()).toMatchObject({ trainingStatus: "running", error: null });
+    }, 150_000);
+
+    it("say nothing of their end, or of its loss, once another run is followed", async () => {
+      await get().loadTrainingJobs();
+      const deliver = await followKept(finished);
+      useStudioStore.setState({ trainingJobId: running, trainingStatus: "running" });
+      requests.length = 0;
+      expect(await deliver()).toBe("completed");
+      expect(requests).toEqual([]);
+      expect(get()).toMatchObject({ trainingJobId: running, trainingStatus: "running", trainingEpochs: [] });
+
+      const line = await wire();
+      try {
+        dom.happyDOM.setURL(line.origin);
+        const deliver = await followKept(running);
+        useStudioStore.setState({ trainingJobId: finished, trainingStatus: "stopping" });
+        line.cut();
+        expect(await deliver()).toBe("lost");
+        expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "stopping" });
+      } finally { dom.happyDOM.setURL(origin); await line.close(); }
+    }, 90_000);
+
+    it("say why the verdict of a run that ended could not be read", async () => {
+      get().setTrainingConfig("epochs", 1);
+      const leave = useStudioStore.subscribe((state) => { if (state.trainingStatus === "completed") dom.happyDOM.setURL(gone); });
+      await get().startTraining();
+      const started = get().trainingJobId ?? "";
+      try { await expect.poll(() => get().trainingJobsError, { timeout: 180_000, interval: 50 }).not.toBeNull(); } finally { leave(); }
+      expect(get().trainingJobsError).toContain(await refusal(`/api/training/status/${started}`));
+      expect(get()).toMatchObject({ trainingJobId: started, trainingStatus: "completed" });
+    }, 210_000);
+
+    it("say nothing of a verdict, read or not, once another run is followed", async () => {
+      await get().loadTrainingJobs();
+      const events = holdAnswer(eventsOf(finished));
+      await get().selectTrainingJob(finished);
+      await events.answered;
+      const answer = holdAnswer(statusOf(finished));
+      events.release();
+      await answer.answered;
+      await get().selectTrainingJob(running);
+      requests.length = 0;
+      answer.release();
+      await expect.poll(() => get().trainingEpochs.length, { timeout: 60_000, interval: 20 }).toBeGreaterThan(0);
+      expect(get()).toMatchObject({ trainingJobId: running, trainingJobsError: null, trainingPreregistrationVerdict: null });
+      expect(requests).toEqual([]);
+
+      const again = holdAnswer(eventsOf(finished));
+      await get().selectTrainingJob(finished);
+      await again.answered;
+      requests.length = 0;
+      dom.happyDOM.setURL(gone);
+      again.release();
+      while (asked(statusOf(finished)) === 0) await new Promise((resolve) => { setImmediate(resolve); });
+      useStudioStore.setState({ trainingJobId: running });
+      await dom.happyDOM.waitUntilComplete();
+      expect(get().trainingJobsError).toBeNull();
+    }, 90_000);
+
+    it("are listed again until the list on screen has their end", async () => {
+      await get().loadTrainingJobs();
+      const deliver = await followKept(finished);
+      // The list on screen is from before the end, and the reader's own refresh takes the place of the first reading, but fails.
+      useStudioStore.setState({ trainingJobs: get().trainingJobs.map((job) => job.job_id === finished ? { ...job, status: "running" } : job) });
+      const first = holdAnswer(JOBS);
+      requests.length = 0;
+      const end = deliver();
+      await first.answered;
+      dom.happyDOM.setURL(gone);
+      await get().loadTrainingJobs();
+      dom.happyDOM.setURL(origin);
+      expect(listedAs(finished)).toBe("running");
+      first.release();
+      expect(await end).toBe("completed");
+      await expect.poll(() => listedAs(finished), { timeout: 30_000, interval: 20 }).toBe("completed");
+      expect(asked(JOBS)).toBe(3);
+      expect(get().trainingJobsError).toBeNull();
+    }, 60_000);
+
+    it("ask for the list once when it can no longer be read after the end", async () => {
+      await get().loadTrainingJobs();
+      const events = holdAnswer(eventsOf(finished));
+      await get().selectTrainingJob(finished);
+      await events.answered;
+      // The run is not in the list on screen, and the service goes away once its status has been read.
+      useStudioStore.setState({ trainingJobs: [] });
+      const leave = useStudioStore.subscribe(() => { if (asked(statusOf(finished)) > 0) dom.happyDOM.setURL(gone); });
+      requests.length = 0;
+      events.release();
+      try { await expect.poll(() => get().trainingJobsError, { timeout: 30_000, interval: 20 }).not.toBeNull(); } finally { leave(); }
+      await dom.happyDOM.waitUntilComplete();
+      expect(asked(JOBS)).toBe(1);
+      expect(get().trainingJobsError).toContain(await refusal("/api/training/jobs"));
+    }, 60_000);
+
+    it("are listed as they are when a run that told of its end is never sealed", async () => {
+      get().setTrainingConfig("epochs", 1_000_000);
+      await get().startTraining();
+      const started = get().trainingJobId ?? "";
+      await expect.poll(() => get().trainingEpochs.length, { timeout: 240_000, interval: 50 }).toBeGreaterThan(0);
+      requests.length = 0;
+      // The worker writes its last event before the service seals the run; here it writes one and goes on.
+      for await (const file of glob(`jobs/**/${started}/**/training/events.jsonl`, { cwd: server?.root ?? "" })) {
+        await appendFile(join(server?.root ?? "", file), `${JSON.stringify({ event: "completed", data: {}, timestamp: 0 })}\n`);
+      }
+      await expect.poll(() => get().trainingStatus, { timeout: 30_000, interval: 50 }).toBe("completed");
+      await expect.poll(() => asked(JOBS), { timeout: 60_000, interval: 50 }).toBe(1);
+      expect(asked(statusOf(started))).toBe(40);
+      await expect.poll(() => get().trainingJobsLoading, { timeout: 30_000, interval: 20 }).toBe(false);
+      expect(listedAs(started)).toBe("running");
+      expect(get()).toMatchObject({ trainingPreregistrationVerdict: null, trainingJobsError: null });
+      await stopTraining(started);
+    }, 330_000);
   });
 
   it("are let go when the reader signs out, with every answer still on its way", async () => {
