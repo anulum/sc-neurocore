@@ -407,7 +407,7 @@ nav:
               - Neuro-Symbolic: api/neuro_symbolic.md
               - Stochastic Doctor: api/stochastic_doctor.md
               - Model Zoo (V2): api/model_zoo_v2.md
-          - Integration Reference: MODULE_INTEGRATION.md
+          - Module Reference: MODULE_INTEGRATION.md
           - Safety:
               - FMEA: safety/FMEA_SNN_COMPILER.md
               - Traceability: safety/TRACEABILITY_MATRIX.md

@@ -1,405 +1,318 @@
-# SC-NEUROCORE — Module Integration Reference
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Where the larger modules live and what to start with
+-->
 
-> **Status:** Historical integration inventory; use the live system map and
-> focused module evidence for current status
-> **Snapshot date:** 2026-04-16
-> **Snapshot tests:** 1,173 across 19 modules
-> **Languages:** Python, Go, Rust, SystemVerilog
+# Module Reference
 
----
+This page lists the larger modules of the library, where their source and tests are, and the classes to start with.
+It says what a module is for, not how far it is proven: the [system map](architecture/SYSTEM_MAP.md) and the page of
+each module name the evidence. `tests/test_docs_module_reference.py` holds the paths and the class names to the
+repository.
 
-## Overview
+## Safety and testing
 
-This document records the April 2026 migration from the research sandbox into
-the SC-NEUROCORE tree. Paths, tests, and readiness have continued to evolve;
-this inventory must not be used as a live certification or production-readiness
-claim.
+### safety_cert
 
-At that snapshot, modules were:
+Organises safety evidence: requirements, failure modes, proofs and their files.
 
-1. Copied (not moved) into `src/sc_neurocore/` and `tests/`
-2. Given clean module names (no `phase` prefixes)
-3. Verified with full regression from the new locations
-4. Documented with class/function inventories for downstream documentation
+- **Source:** `src/sc_neurocore/safety_cert/`
+- **Tests:** `tests/test_safety_cert/`
+- **Start with:**
+  - `Requirement` and `TraceabilityMatrix`: links from requirements to implementation and verification
+  - `FailureMode`, `FMEDA` and `ReliabilityMetrics`: arithmetic over the failure rates and the coverage that you supply
+  - `FormalProperty` and `FormalProofCertificate`: proof records with a hash over every field
+  - `CertificationGenerator` and `CertificationPackage`: assembly of the package, which refuses missing evidence
+  - `EvidenceItem` and `EvidenceBag`: SHA-256 manifests and their check on disk
 
----
+The module organises evidence. It grants no certification, approval or conformity.
 
-## Module Registry
+### fault_injection
 
-### Safety & Certification
+Injects faults into bitstreams and measures the damage.
 
-#### safety_cert — fail-closed safety-evidence organisation
+- **Source:** `src/sc_neurocore/fault_injection/`
+- **Tests:** `tests/test_fault_injection/`
+- **Start with:**
+  - `FaultInjector`: applies a fault model to a bitstream
+  - `FaultModel`: the kinds of fault
+  - `RadiationProfile`: typical bit error rates of radiation environments
+  - `ResilienceBenchmark`: repeated trials with error statistics
 
-- **Source:** ten responsibility modules plus the compatibility facade under
-  `src/sc_neurocore/safety_cert/`
-- **Tests:** `tests/test_safety_cert/` — **456 focused tests**
-- **Key Classes:**
-  - `Requirement` and `TraceabilityMatrix` — explicit implementation and
-    verification links
-  - `FailureMode`, `FMEDA`, and `ReliabilityMetrics` — arithmetic over
-    caller-supplied FIT/DC records
-  - `FormalProperty` and `FormalProofCertificate` — full-field evidence
-    hashing and reports
-  - `CertificationGenerator` and `CertificationPackage` — fail-closed
-    assembly and atomic materialisation
-  - `EvidenceItem` and `EvidenceBag` — path-safe SHA-256 manifests and
-    on-disk verification
+## Hardware generation
 
-This library organises evidence. It does not grant certification, approval, or
-conformity.
+### asic_flow
 
-#### fault_injection — Resilience Testing
+Writes the scripts of an ASIC flow for Yosys and OpenROAD.
 
-- **Source:** `src/sc_neurocore/fault_injection/fault_injection.py`
-- **Tests:** `tests/test_fault_injection/test_fault_injection.py` — **22 tests**
-- **Key Classes:**
-  - `FaultInjector` — Configurable bit-flip / stuck-at fault injector
-  - `FaultModel` — Fault type definitions (SEU, MBU, stuck-at)
-  - `RadiationProfile` — Space/terrestrial radiation models
-  - `ResilienceBenchmark` — Automated resilience scoring
+- **Source:** `src/sc_neurocore/asic_flow/`
+- **Tests:** `tests/test_asic_flow/`
+- **Start with:**
+  - `PDKConfig` and `OpenSourcePDKResolver`: process design kits, with SKY130 and GF180 found on disk
+  - `ASICFlowGenerator` and `ASICFlowBundle`: the complete set of scripts and its manifest
+  - `SynthesisGenerator`, `FloorplanGenerator` and `PlaceRouteGenerator`: the scripts of single steps
+  - `SignoffGenerator`, `MultiCornerAnalysis` and `OCVConfig`: sign-off scripts and their conditions
+  - `TapeOutChecklist`: the state of readiness, derived from the evidence
 
----
+### uvm_gen
 
-### ASIC & Hardware
+Writes a UVM test bench for an RTL module. No simulator of a vendor has run the generated bench yet.
 
-#### asic_flow — Multi-PDK ASIC Generation
+- **Source:** `src/sc_neurocore/uvm_gen/`
+- **Tests:** `tests/test_uvm_gen/`
+- **Start with:**
+  - `UVMGenerator`: writes the test bench
+  - `RTLModule`: the module under test
+  - `StimulusConfig`, `CoverageSpec` and `ScoreboardConfig`: random stimulus, coverage and the comparison with a golden model
 
-- **Sources:** `src/sc_neurocore/asic_flow/{pdk,design,decks,signoff,constraints,estimation,flow,hierarchy,readiness}.py`
-- **Compatibility facade:** `src/sc_neurocore/asic_flow/asic_flow.py`
-- **Tests:** `tests/test_asic_flow/` — **100 focused tests**
-- **Key Classes:**
-  - `PDKConfig`, `OpenSourcePDKResolver` — Sky130/GF180MCU and custom PDK inputs
-  - `ASICFlowGenerator`, `ASICFlowBundle` — deterministic decks and evidence manifests
-  - `SynthesisGenerator`, `FloorplanGenerator`, `PlaceRouteGenerator` — Yosys/OpenROAD decks
-  - `SignoffGenerator`, `MultiCornerAnalysis`, `OCVConfig` — signoff scripts and conditions
-  - `TapeOutChecklist` — evidence-derived readiness state
+### chiplet
 
-#### uvm_gen — UVM Testbench Generator
+Lays a network out over several dies.
 
-- **Compatibility facade:** `src/sc_neurocore/uvm_gen/uvm_gen.py`
-- **Sources:** `src/sc_neurocore/uvm_gen/{_rtl,_config,_benchmark,_component_emitters,_harness_emitters,_generator}.py`
-- **Tests:** `tests/test_uvm_gen/` — **90 focused tests**
-- **Key Classes:**
-  - `UVMGenerator` — Full UVM testbench emission
-  - `RTLModule` — RTL module abstraction
-  - `StimulusConfig` — Constrained-random stimulus
-  - `CoverageSpec` — Functional coverage specification
-  - `ScoreboardConfig` — Self-checking scoreboard
-- **Evidence boundary:** Stable Python API and byte-exact deterministic text;
-  emitted vendor-UVM/formal execution remains draft and is not promoted by the
-  responsibility split.
+- **Source:** `src/sc_neurocore/chiplet/`
+- **Tests:** `tests/test_chiplet/`
+- **Start with:**
+  - `ChipletTopology`: the dies and the links between them
+  - `ChipletGenerator`: routing RTL for the topology
+  - `PartitionAssignment` and `RoutingTable`: neurons on dies and routes between them
+  - `DieThermal` and `PackageThermalReport`: steady and transient temperatures
 
-#### chiplet — Multi-Die Chiplet Generator
+### nir_bridge
 
-- **Sources:** `src/sc_neurocore/chiplet/{topology,routing,thermal,rtl,link_protocols,power,partition}.py`
-- **Compatibility facade:** `src/sc_neurocore/chiplet/chiplet_gen.py`
-- **Tests:** `tests/test_chiplet/test_chiplet_*.py` — **134 focused tests**
-- **Key Classes:**
-  - `ChipletGenerator` — Die-level generation with UCIe/BoW links
-  - `ChipletTopology` — Die-to-die topology and interposer-link model
-  - `DieThermal` / `PackageThermalReport` — Steady-state and transient thermal analysis
-  - `RoutingTable` / `PartitionAssignment` — Routing and graph-to-die placement
+Reads and writes networks in the Neuromorphic Intermediate Representation.
 
-#### nir_bridge — NIR-to-Silicon Interchange
+- **Source:** `src/sc_neurocore/nir_bridge/`
+- **Tests:** `tests/test_nir_bridge/`
+- **Start with:**
+  - `NeuronGraph`: the hardware graph that the FPGA compiler takes
+  - `NeuronSpec`, `ConnectionSpec` and `HierarchyInstanceSpec`: its neurons, connections and nested graphs
 
-- **Hardware-graph sources:** `src/sc_neurocore/nir_bridge/neuron_graph.py`
-  is the historical facade over seven acyclic responsibility modules for graph
-  contracts, node classification, hierarchy inlining, dense lowering,
-  connection traversal, metadata, and conversion orchestration
-- **Focused tests:** `tests/test_nir_bridge/` owns parser, export, execution,
-  framework interop, SC-NIR/FPGA integration, graph architecture, and malformed
-  lowering contracts
-- **Pipeline:** `from_nir()` parses an external NIR graph; `from_scnetwork()`
-  produces a hardware `NeuronGraph`; `compile_network_to_fpga()` consumes the
-  graph without an adapter or duplicate intermediate representation
-- **Compatibility:** `NeuronSpec`, `ConnectionSpec`, `HierarchyInstanceSpec`,
-  `NeuronGraph`, and `from_scnetwork` retain their historical qualified names
-  and serialisation paths
-- **Boundaries:** nested graphs are flattened with hierarchy provenance;
-  flatten/scale/delay/threshold metadata is preserved or rejected when it
-  cannot be represented exactly; this orchestration surface has no numerical
-  Rust, Go, Julia, or Mojo kernel counterpart
+Nested graphs are flattened and keep their origin. Metadata that the hardware graph cannot hold is refused.
 
----
+## Physical substrates
 
-### Physical Substrates
+### spintronic
 
-#### spintronic — Magnetic-Domain SC Mapper
+Maps bitstreams and weights to arrays of spintronic devices.
 
-- **Source:** `src/sc_neurocore/spintronic/spintronic_mapper.py`
-- **Tests:** `tests/test_spintronic/test_spintronic_mapper.py` — **66 tests**
-- **Key Classes:**
-  - `SpintronicMapper` — Maps SC networks to MTJ arrays
-  - `MagneticDomainSim` — Micromagnetic co-simulation bridge
-  - `SpinTorqueModel` — STT/SOT write models
-  - `TMRCalculator` — Tunnelling magnetoresistance estimation
+- **Source:** `src/sc_neurocore/spintronic/`
+- **Tests:** `tests/test_spintronic/`
+- **Start with:**
+  - `SpintronicMapper` and `MappingResult`: the mapping to a crossbar
+  - `SpintronicArray` and `SpintronicDeviceConfig`: the array and its devices
+  - `MuMax3ScriptGenerator` and `MuMax3OutputParser`: scripts for the micromagnetic simulator MuMax3 and its results
+  - `AgingModel` and `RadiationModel`: wear and radiation
 
-#### memristor — Memristor Crossbar Mapper
+### memristor
 
-- **Source:** `src/sc_neurocore/memristor/memristor_mapper.py`
-- **Tests:** `tests/test_memristor/test_memristor_mapper.py` — **70 tests**
-- **Key Classes:**
-  - `CrossbarArray` — Memristive crossbar abstraction
-  - `ConductanceModel` — Non-linear conductance model
-  - `AgingSimulator` — Device degradation simulation
-  - `CrossbarEstimator` — Power/area estimation
+Maps weights to memristor crossbars.
 
-#### analog_bridge — Stochastic-to-Analog Bridge
+- **Source:** `src/sc_neurocore/memristor/`
+- **Tests:** `tests/test_memristor/`
+- **Start with:**
+  - `ConductanceModel`: variability of the conductance
+  - `WriteVerifyProtocol`: programming a cell and checking it
+  - `AgingSimulator`: drift over the lifetime
+  - `CrossbarEstimator`: power, latency and area
 
-- **Source:** `src/sc_neurocore/analog_bridge/analog_bridge.py`
-- **Tests:** `tests/test_analog_bridge/test_analog_bridge.py` — **27 tests**
-- **Key Classes:**
-  - `AnalogBridge` — SC-to-analog conversion layer
-  - `DACModel` — Digital-to-analog output model
-  - `ADCModel` — Analog-to-digital input model
+### analog_bridge
 
-#### optics — Photonic compilation and crosstalk analysis
+Quantises weights and thresholds for analogue substrates.
 
-- **Compatibility facade:** `src/sc_neurocore/optics/photonic_emitter.py`
-- **Sources:** seven bounded `_photonic_*` responsibility modules for types,
-  conversion, FDTD, compilation, Meep, crosstalk, and bitstream emission
-- **Focused verification:** **102 tests**, with exact 100% coverage over 702
-  statements and 214 branches in the facade and responsibility modules
-- **Key Classes:**
-  - `PhotonicCompiler` and `CompilationResult` — validated optical compilation,
-    netlist, FDTD, and GDSII orchestration
-  - `FDTDSolver` and `FDTD2DSolver` — NumPy Yee-grid simulation
-  - `MeepAdapter` — fail-closed optional pymeep bridge
-  - `CrosstalkModel` and `WaveguidePair` — coupled-mode crosstalk contracts
-- **Backend boundary:** the engine plus standalone Rust, Go, Julia, and Mojo
-  mirrors cover only crosstalk mathematics. Python exclusively owns FDTD,
-  Meep, compilation, netlist, GDSII, and filesystem behaviour.
+- **Source:** `src/sc_neurocore/analog_bridge/`
+- **Tests:** `tests/test_analog_bridge/`
+- **Start with:**
+  - `AnalogBridge` and `AnalogSubstrateProfile`: the quantisation and the chip's parameters
+  - `EventDrivenInterface`: bitstreams to address events and back
+  - `CalibrationRoutine`: adjustment to a measured chip
 
----
+### optics
 
-### Exascale & Runtime
+Simulates photonic parts and writes their netlists.
 
-#### hypervisor — Neuromorphic Multi-Tenant Hypervisor
+- **Source:** `src/sc_neurocore/optics/`
+- **Tests:** `tests/test_optics/`
+- **Start with:**
+  - `PhotonicCompiler` and `CompilationResult`: from a bitstream to a mapping, a netlist and a simulation
+  - `FDTDSolver` and `FDTD2DSolver`: field simulation in one and two dimensions
+  - `MeepAdapter`: simulation with Meep, when it is installed
+  - `CrosstalkModel` and `WaveguidePair`: crosstalk between waveguides
 
-- **Source:** `src/sc_neurocore/hypervisor/hypervisor.py`
-- **Tests:** `tests/test_hypervisor/test_hypervisor.py` — **78 tests**
-- **Key Classes:**
-  - `Hypervisor` — Multi-tenant SC workload manager
-  - `Tenant` — Isolated workload with resource quotas
-  - `ResourceAllocator` — FPGA tile / memory partitioning
-  - `PreemptionPolicy` — Priority-based preemption
-  - `HealthMonitor` — Watchdog and heartbeat monitoring
+## Running and observing
 
-#### digital_twin/twinsync — Digital Twin Synchronization
+### hypervisor
 
-- **Source:** `src/sc_neurocore/digital_twin/twinsync.py`
-- **Tests:** `tests/test_twinsync/test_twinsync.py` — **72 tests**
-- **Key Classes:**
-  - `TwinSession` — Time-warp optimistic simulation
-  - `NullMessageOptimizer` — Conservative sync lookahead
-  - `DeltaCheckpoint` — Memory-efficient state diffs
-  - `ReplayVerifier` — Deterministic replay verification
-  - `DriftAutoCorrector` — Real-time drift compensation
-  - `CheckpointAuditChain` — SHA-256 tamper-evident chain
-  - `TwinFederation` — Multi-twin GVT coordination
+Shares one fabric between several networks.
 
----
+- **Source:** `src/sc_neurocore/hypervisor/`
+- **Tests:** `tests/test_hypervisor/`
+- **Start with:**
+  - `Hypervisor` and `Tenant`: the manager and one network on it
+  - `Scheduler` and `SchedulingPolicy`: the division of the cycles
+  - `PreemptionManager`: stopping a tenant with its state kept
+  - `BitstreamFirewall`: address ranges of the tenants
+  - `SLAMonitor` and `RegionHealth`: service limits and the health of a region
 
-### Frontiers
+### digital_twin
 
-#### evo_substrate — Self-Replicating Evolutionary Substrate
+Keeps a model in step with a device.
 
-- **Source:** `src/sc_neurocore/evo_substrate/` — 156-line compatibility
-  facade over 14 responsibility modules; no implementation file exceeds 304
-  lines
-- **Tests:** `tests/test_evo_substrate/` — **160 tests** across 18 focused
-  modules, including architecture, Rust/Julia/Go/Mojo parity, and runtime-fault
-  contracts
-- **Boundaries:** `genome`/`organism` own state; `variation`, `fitness`,
-  `speciation`, and `selection` own search operators; `safety`, `deployment`,
-  and `emission` own fail-closed hardware boundaries; `replication` composes
-  the acyclic dependency graph
-- **Key Classes:**
-  - `Genome`, `TopologyGene`, `NeuronGene`, `PlasticityGene` — Genetic encoding
-  - `MutationEngine` — Point, structural, duplication, swap mutations
-  - `CrossoverEngine` — Multi-point crossover
-  - `FitnessEvaluator` — Multi-objective fitness
-  - `ReplicationEngine` — Generation-level evolution loop
-  - `OrganismEmitter` — NIR + Verilog organism emission
-  - `SafetyBounds` — Mutation space constraints
-  - `TileDeploymentTracker` — FPGA tile allocation
-  - `HallOfFame` — Historical best tracking
-  - `IslandModel` — Multi-deme with migration
-  - `NoveltyArchive` — Behavioural novelty search
-  - `ExtinctionDetector` — Stagnation-triggered mass extinction
-  - `CoevolutionArena` — Predator-prey dynamics
-  - `FormalSafetyGuard` — Pre-deployment validation
-  - `TournamentSelector` — Configurable selection pressure
-  - `ParetoFront` — NSGA-II style non-dominated front
-  - `AgeRegulator` — Maximum lifespan enforcement
-  - `BloatPenalizer` — Genome complexity regularization
-  - `CPPNGenome` — Compositional Pattern Producing Networks
-  - `HWFitnessCollector` — FPGA execution feedback
-  - `EvoStatisticsTracker` — Per-generation analytics
-  - `ComplexityTracker` — Open-ended complexity metric
+- **Source:** `src/sc_neurocore/digital_twin/`
+- **Tests:** `tests/test_twinsync/`
+- **Start with:**
+  - `TwinSession`: the synchronisation of both sides
+  - `TimeWarpEngine`: optimistic simulation with rollback
+  - `DeltaCheckpoint` and `CheckpointAuditChain`: stored differences and their chain of hashes
+  - `ReplayVerifier` and `DriftAutoCorrector`: replay and correction of drift
+  - `FPGAMismatchModel`: weights with the imperfections of a device
 
-#### meta_plasticity — Mutable Plasticity Rules
+## Learning and evolution
 
-- **Source:** `src/sc_neurocore/meta_plasticity/meta_plasticity.py`
-- **Tests:** `tests/test_meta_plasticity/test_meta_plasticity.py` — **72 tests**
-- **Key Classes:**
-  - `MetaPlasticityEngine` — Self-modifying learning rules
-  - `PlasticityRule` — Parameterised STDP/triplet rules
-  - `RuleEvolver` — Evolutionary plasticity rule search
-  - `ConsolidationScheduler` — Memory consolidation timing
+### evo_substrate
 
-#### autonomous_learning — High-Performance Online Plasticity Engine
+Evolves networks and their hardware layout.
 
-- **Source:** `crates/autonomous_learning/`, `src/sc_neurocore/_native/`, `src/sc_neurocore/accel/go/autonomous_learning/`
-- **Tests:** `tests/test_learning/` — **3 tests (Parity & Unit)**
-- **Key Classes:**
-  - `RustPlasticityRule` — FFI Python class mapping STDP/BCM/R-STDP to Rust backend
-  - `LearningBridgeAccel` — Julia C-FFI wrapper
-  - `autonomous_learning.PlasticityRule` (Go) — Go Cgo wrapper
+- **Source:** `src/sc_neurocore/evo_substrate/` and `crates/evo_substrate_core/`
+- **Tests:** `tests/test_evo_substrate/`
+- **Start with:**
+  - `Genome` with `TopologyGene`, `NeuronGene` and `PlasticityGene`: the genetic code
+  - `MutationEngine` and `CrossoverEngine`: variation
+  - `FitnessEvaluator` and `TournamentSelector`: selection
+  - `ReplicationEngine`: the loop over the generations
+  - `SafetyBounds` and `FormalSafetyGuard`: limits checked before a deployment
+  - `OrganismEmitter`: NIR and Verilog of an organism
 
-#### bioware — Biological-Hardware Interface
+### meta_plasticity
 
-- **Source:** `src/sc_neurocore/bioware/` — historical facade plus nine responsibility modules and shared validation
-- **Tests:** `tests/test_bioware/` — **200 tests**
-- **Key Classes:**
-  - `BioHybridSession` — Transactional one-frame MEA→AER→SC→opto orchestration
-  - `SpikeDetector` / `SpikeSorter` — MAD threshold detection and optional PCA/K-Means sorting
-  - `MEAToAERTranscoder` / `AERToSCConverter` — Bounded AER epoch and deterministic LFSR encoding
-  - `SCToOptoEncoder` — Area-aware optical-power budgeting
-  - `BiologicalSTDP` / `BCMPlasticity` / `HomeostaticPlasticity` — Caller-managed plasticity adapters
+Changes the parameters of learning rules while a network learns.
 
-#### federated — Federated SC Learning
+- **Source:** `src/sc_neurocore/meta_plasticity/`
+- **Tests:** `tests/test_meta_plasticity/`
+- **Start with:**
+  - `MetaPlasticityEngine` and `EngineConfig`: the engine
+  - `PlasticityRuleSet`: the parameters that it may change
+  - `RuleEvolver`: evolutionary search for rule sets
+  - `EWCProtection` and `SleepPhase`: protection and replay of what was learnt
 
-- **Source:** `src/sc_neurocore/federated/federated_sc.py`
+### Online plasticity (`_native`)
+
+Runs plasticity rules in Rust, on a GPU or in PyTorch.
+
+- **Source:** `src/sc_neurocore/_native/`, `crates/autonomous_learning/` and
+  `src/sc_neurocore/accel/go/autonomous_learning/`
+- **Tests:** `tests/test_learning/`
+- **Start with:**
+  - `RustPlasticityRule` and `RustRuleLayer`: one rule and a layer of them in Rust
+  - `RustWgpuRuleLayer`: the layer on a GPU
+
+### federated
+
+Trains one model on data that stays with its owners.
+
+- **Source:** `src/sc_neurocore/federated/`
 - **Tests:** `tests/test_federated/`
-- **Key Classes:**
-  - `FederatedRound` — One round from training to the aggregated gradient
-  - `FederatedAggregator` — Majority of the bitstreams and the check of commitments
-  - `DPMechanism` / `PrivacyAccountant` — Bit flips and the privacy cost of all rounds
-  - `SecretShare` — Separate XOR sharing of a bitstream; no round uses it
+- **Start with:**
+  - `FederatedRound`: one round from training to the aggregated gradient
+  - `FederatedAggregator`: the majority of the bitstreams and the check of commitments
+  - `DPMechanism` and `PrivacyAccountant`: bit flips and the privacy cost of all rounds
+  - `SecretShare`: separate XOR sharing of a bitstream; no round uses it
 
-#### bci_studio — BCI Closed-Loop Control
+## Biology
 
-- **Source:** `src/sc_neurocore/bci_studio/bci_primitives.py`, `bci_studio.py`
-- **Tests:** `tests/test_bci/` — **32 tests**
-- **Key Classes:**
-  - `BCIClosedLoopEngine` — Real-time neural decoding
-  - `StimulusGenerator` — Closed-loop stimulation
-  - `SafetyMonitor` — Charge density limiter
+### bioware
 
----
+Connects electrode recordings with a network and with optical stimulation.
 
-### Unification
+- **Source:** `src/sc_neurocore/bioware/`
+- **Tests:** `tests/test_bioware/`
+- **Start with:**
+  - `BioHybridSession`: one frame from the electrodes to the light
+  - `SpikeDetector` and `SpikeSorter`: detection and sorting of spikes
+  - `MEAToAERTranscoder` and `AERToSCConverter`: events and bitstreams
+  - `SCToOptoEncoder`: optical power within a budget
+  - `BiologicalSTDP`, `BCMPlasticity` and `HomeostaticPlasticity`: plasticity of the biological side
 
-#### explainability — SC Explainability Tools
+### bci_studio
 
-- **Source:** `src/sc_neurocore/explainability/explainability.py`
-- **Tests:** `tests/test_explainability/test_explainability.py` — **71 tests**
-- **Key Classes:**
-  - `ExplainabilityEngine` — Bitstream-level explanation generation
-  - `CausalAttributor` — Causal attribution for SC decisions
-  - `FormalPropertyLink` — Formal verification anchoring
+Closes the loop between neural signals and a feedback command.
 
-#### neuro_symbolic — Predictive Coding Primitives
+- **Source:** `src/sc_neurocore/bci_studio/`
+- **Tests:** `tests/test_bci/`
+- **Start with:**
+  - `BCIStudio`: the whole loop
+  - `BCIClosedLoopPrimitive`: one deterministic step with its trace
+  - `SpikeCodec`: lossy compression of the signals
+  - `LatencyProfiler`: percentiles of the latency
 
-- **Source:** `src/sc_neurocore/neuro_symbolic/predictive_coding.py`
-- **Tests:** `tests/test_neuro_symbolic/test_predictive_coding.py` — **34 tests**
-- **Key Classes:**
-  - `PredictiveCodingLayer` — Hierarchical prediction error
-  - `SymbolEncoder` — Hyperdimensional symbol binding
-  - `VerifiableInference` — Formally verifiable reasoning
+## Explanation and diagnosis
 
-#### stochastic_doctor — Bitstream Diagnostics
+### explainability
 
-- **Source:** `src/sc_neurocore/stochastic_doctor/diagnostics.py`
-- **Tests:** `tests/test_stochastic_doctor/test_diagnostics.py` — **16 tests**
-- **Key Classes:**
-  - `BitstreamDoctor` — Health diagnostics engine
-  - `CorrelationDetector` — Inter-stream correlation analysis
-  - `BitstreamAuditReport` — Full audit trail
+Records why a spike fired.
 
-#### model_zoo — Auto-Verilog Model Zoo
+- **Source:** `src/sc_neurocore/explainability/`
+- **Tests:** `tests/test_explainability/`
+- **Start with:**
+  - `SpikeDecisionTree` and `ProvenanceTrace`: the decision and its way from the input
+  - `SensitivityAnalyzer`: whether another threshold would change the decision
+  - `CausalAttributor`: the share of each neuron before it
+  - `VerifiabilityReport`: a report with hashes
 
-- **Source:** `src/sc_neurocore/model_zoo/model_zoo.py`
-- **Tests:** `tests/test_model_zoo/test_model_zoo.py` — **37 tests**
-- **Key Classes:**
-  - `PluginRegistry` — Neuron model plugin system
-  - `VerilogGenerator` — One-command Verilog emission
-  - `DocGenerator` — Auto-documentation from plugins
-  - `LIFPlugin`, `IzhikevichPlugin`, `AdExPlugin`, `HodgkinHuxleyPlugin`
+### neuro_symbolic
 
----
+Joins predictive coding with symbols stored as long binary vectors.
 
-## Test Summary
+- **Source:** `src/sc_neurocore/neuro_symbolic/` and `crates/neuro_symbolic/`
+- **Tests:** `tests/test_neuro_symbolic/`
+- **Start with:**
+  - `PredictiveCodingLayer`: a layer that passes prediction errors on
+  - `Hypervector` and `SymbolEncoder`: binary vectors for symbols
+  - `VerifiableInference` and `NeuroSymbolicSelfVerifier`: a prediction with its trace and the check of that trace
 
-| Module | Location | Tests |
-|--------|----------|------:|
-| safety_cert | `tests/test_safety_cert/` | 456 |
-| asic_flow | `tests/test_asic_flow/` | 100 |
-| fault_injection | `tests/test_fault_injection/` | 22 |
-| uvm_gen | `tests/test_uvm_gen/` | 90 |
-| hypervisor | `tests/test_hypervisor/` | 78 |
-| twinsync | `tests/test_twinsync/` | 72 |
-| spintronic | `tests/test_spintronic/` | 66 |
-| chiplet | `tests/test_chiplet/` | 245 |
-| memristor | `tests/test_memristor/` | 70 |
-| analog_bridge | `tests/test_analog_bridge/` | 27 |
-| bioware | `tests/test_bioware/` | 200 |
-| meta_plasticity | `tests/test_meta_plasticity/` | 72 |
-| evo_substrate | `tests/test_evo_substrate/` | 160 |
-| federated | `tests/test_federated/` | 93 |
-| bci_studio | `tests/test_bci/` | 32 |
-| explainability | `tests/test_explainability/` | 71 |
-| neuro_symbolic | `tests/test_neuro_symbolic/` | 34 |
-| stochastic_doctor | `tests/test_stochastic_doctor/` | 16 |
-| model_zoo | `tests/test_model_zoo/` | 37 |
-| **TOTAL** | | **1,242** |
+### stochastic_doctor
 
-## Running Tests
+Finds correlation and drift in bitstreams.
+
+- **Source:** `src/sc_neurocore/stochastic_doctor/` and `crates/stochastic_doctor_core/`
+- **Tests:** `tests/test_stochastic_doctor/`
+- **Start with:**
+  - `StochasticDoctor`: the diagnosis of a layer
+  - `BitstreamAuditReport` and `BitstreamAuditFinding`: its report
+  - `DriftDetector`: a moving average that notices drift
+
+### model_zoo
+
+Holds neuron models as plug-ins and ready-made networks.
+
+- **Source:** `src/sc_neurocore/model_zoo/`
+- **Tests:** `tests/test_model_zoo/`
+- **Start with:**
+  - `PluginRegistry` and `NeuronPlugin`: the plug-ins and their base class
+  - `LIFPlugin`, `IzhikevichPlugin`, `AdExPlugin` and `HodgkinHuxleyPlugin`: the models included
+  - `VerilogGenerator` and `DocGenerator`: SystemVerilog and documentation of a plug-in
+
+## Run the tests of a module
 
 ```bash
-# Single module
-python3 -m pytest tests/test_evo_substrate/ -q
-
-# All integrated modules
-python3 -m pytest tests/test_safety_cert tests/test_asic_flow tests/test_fault_injection \
-  tests/test_uvm_gen tests/test_hypervisor tests/test_twinsync tests/test_spintronic \
-  tests/test_chiplet tests/test_memristor tests/test_analog_bridge tests/test_bioware \
-  tests/test_meta_plasticity tests/test_evo_substrate tests/test_federated tests/test_bci \
-  tests/test_explainability tests/test_neuro_symbolic tests/test_stochastic_doctor \
-  tests/test_model_zoo -q
+python -m pytest tests/test_hypervisor/ -q
 ```
 
-## Provenance
+## Rust crates
 
-All modules were industrialized
-through a multi-pass gap analysis and hardening process. This document serves as the single source
-of truth for what was integrated, where it lives, and how it is tested.
+`engine/` is the only member of the workspace in `Cargo.toml`. It is built with maturin into the Python package
+`sc_neurocore_engine`. The crates below are built on their own, so that the engine's wheel does not depend on them:
 
----
-
-## Rust Crate Architecture
-
-The Research Rust crates (`tinysc_riscv`, `core_engine`, `autonomous_learning`, `neuro_symbolic`)
-remain as standalone crates and are **NOT** merged into `engine/`. Rationale:
-
-1. **`engine/`** is a single PyO3/maturin crate (`sc_neurocore_engine`) with `cdylib` + `rlib`
-   output, custom build config, and `bridge/` Python source path. Adding unrelated crates
-   would break the `maturin develop` / `pip install -e .` workflow.
-2. The Research Rust crates are standalone research crates with no Python binding.
-3. When any of them matures to production, it should be added as a **separate workspace member**
-   under a new top-level `crates/` directory (not inside `engine/`).
-
-### Future Workspace Migration (when ready)
-
-```toml
-# SC-NEUROCORE/Cargo.toml (new workspace root)
-[workspace]
-members = [
-    "engine",
-    "crates/tinysc_riscv",
-    "crates/neuro_symbolic",
-]
-```
-
-This preserves the engine's build integrity while enabling shared dependency resolution.
+| Crate | Purpose |
+| --- | --- |
+| `crates/autonomous_learning/` | Online plasticity rules with a C interface |
+| `crates/core_engine/` | Arithmetic of stochastic computing with a C interface |
+| `crates/evo_substrate_core/` | Hot paths of `evo_substrate` |
+| `crates/neuro_symbolic/` | Binary vectors for symbols and an associative memory |
+| `crates/spike_stats_core/` | Distances and correlations of spike trains |
+| `crates/stochastic_doctor_core/` | Correlation of bitstreams |
+| `crates/tinysc_riscv/` | A runtime for RISC-V microcontrollers without an operating system |

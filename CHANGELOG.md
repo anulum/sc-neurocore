@@ -407,6 +407,9 @@ All notable changes to the `sc-neurocore` project will be documented in this fil
   storage seed receipt's check that a write makes progress, had been removed only to raise coverage. The guards take
   their pragmas in the changes that follow.
 
+- The module reference (`docs/MODULE_INTEGRATION.md`) names the modules, classes, test folders and Rust crates that the
+  repository has. `tests/test_docs_module_reference.py` holds the page to them.
+
 - The user manual, `docs/guides/USER_MANUAL.md`, is written anew for version 4.3.0. The former text described classes
   and hardware figures that the library does not have. Every example shows its output and is run by a test.
   `tests/test_docs_user_manual.py` fails after a change of the version until the manual has been reviewed again.
