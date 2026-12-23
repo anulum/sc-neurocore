@@ -79,6 +79,11 @@ describe("studio analysis state helpers", () => {
       error: "solver offline",
       isSimulating: false,
     });
+    // A value without a prototype has no text of its own.
+    expect(studioAnalysisFailureState(Object.create(null))).toEqual({
+      error: "The failure has no printable description.",
+      isSimulating: false,
+    });
     expect(studioAnalysisErrorState("ODE mode required")).toEqual({ error: "ODE mode required" });
     expect(studioAnalysisIdleState()).toEqual({ isSimulating: false });
   });
