@@ -168,6 +168,18 @@ jobs:
           fi
           python tools/complexity_ratchet.py --base "$BASE"
 
+      - name: Docstring ratchet
+        # The base is the commit the complexity ratchet above compares with.
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "${BASE//0/}" ] || ! git cat-file -e "$BASE^{commit}"; then
+            git fetch --no-tags origin "$DEFAULT_BRANCH"
+            BASE=$(git merge-base HEAD FETCH_HEAD)
+          fi
+          python -m tools.docstring_ratchet --base "$BASE"
+
       - name: llms.txt drift
         run: python tools/generate_llms_txt.py --check
 

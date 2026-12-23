@@ -95,6 +95,7 @@ dev = [
     "mypy==2.4.1",
     "ruff==0.17.5",
     "bandit",
+    "pydoclint==0.12.0",
     "pyyaml",
     "onnx",
     "pint>=0.23",
@@ -836,6 +837,13 @@ ignore = [
 # package-by-package until `D` can be promoted to the global select.
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+
+# pydoclint compares each docstring with its signature. tools/docstring_ratchet.py holds its findings
+# and those of Ruff's D rules to the figures in tools/docstring_ceiling.toml.
+[tool.pydoclint]
+style = "numpy"
+skip-checking-short-docstrings = true
+check-arg-defaults = true
 
 [tool.bandit]
 skips = ["B101", "B311", "B404", "B603", "B607"]

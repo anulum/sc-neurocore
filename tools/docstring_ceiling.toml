@@ -1,0 +1,1485 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Docstring findings of each Python file, by rule
+
+# Written by `python -m tools.docstring_ratchet --update`; a figure falls and never rises.
+
+[files]
+"scripts/cosim_gen_and_check.py" = { DOC105 = 6, DOC203 = 2 }
+"scripts/generate_docs.py" = { DOC105 = 4, DOC203 = 1 }
+"scripts/generate_header.py" = { DOC105 = 6, DOC203 = 4, DOC501 = 2, DOC503 = 2 }
+"scripts/validate_configs.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/_host_identity.py" = { DOC105 = 1 }
+"src/sc_neurocore/accel/adaptive_threshold_if.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/alpha.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/backend.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/backend_selection.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 1 }
+"src/sc_neurocore/accel/benda_herz.py" = { D103 = 3 }
+"src/sc_neurocore/accel/contrastive_ssl.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/dvs_native.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/dvs_recordings.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/energy_lif.py" = { D103 = 3 }
+"src/sc_neurocore/accel/ermentrout_kopell_pop.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/event_recordings.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/adaptive_threshold_if/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/adc_to_spike/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/benda_herz/__init__.py" = { D103 = 1 }
+"src/sc_neurocore/accel/go/dcls_tent/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/ermentrout_kopell_pop/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/mixed_dense/__init__.py" = { D301 = 1, DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/go/sc_chaotic_map/__init__.py" = { D103 = 1, D104 = 1 }
+"src/sc_neurocore/accel/go/sc_stochastic_rate_adaptation/__init__.py" = { D103 = 1 }
+"src/sc_neurocore/accel/go/services/adaptive_loop/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/aer_router/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/analog_bridge/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/analyzer/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/app/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/bci/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/bci_studio/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/bitstreams/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/ccw_bridge/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/checkpoint/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/chip_spec/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/cli/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/compiler_export/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/configs/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/decoder/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/delay_linear/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/demonstration_convergence/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/diagnose/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/diagnostics/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/director/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/dvs/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/engine/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/estimator/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/evs_engine/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/federated_sc/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/hypervisor/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/l15_meta/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/l16_meta/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/l7_symbolic/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/l7_symbolic_coupling/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/loaders/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/logging/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/meta_plasticity/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/metrics/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/mlir_emitter/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/monitor/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/mpi_runner/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/network/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/neuroml/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/node_map/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/onnx_export/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/onnx_exporter/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/orchestrator/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/parser/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/photonic_emitter/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/photonic_noc/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/pipeline/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/plots/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/progress/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/project/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/projection/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/psn/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/quantization/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/real_world/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/registry/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/safety_monitor/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/sc_runtime/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/server/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/simulator/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/sleep_stage_detector/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/snn_modules/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/spatial_generative_demo/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/spike_predictor/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/streaming_codec/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/substrate/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/svg_export/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/synthesis/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/tcbo_demo_engine/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/telemetry/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/three_d_gen/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/training/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/twinsync/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/utils/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/uvm_gen/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/verify_hardware_link/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/waveform_codec/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/services/web_viz/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/go/wong_wang/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/gpu_backend.py" = { DOC001 = 2 }
+"src/sc_neurocore/accel/host_isa.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
+"src/sc_neurocore/accel/jax_backend.py" = { D200 = 5, D202 = 2 }
+"src/sc_neurocore/accel/jit_kernels.py" = { DOC105 = 2 }
+"src/sc_neurocore/accel/julia/adc_to_spike/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/julia/analysis/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/autofit/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/bio/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/bridges/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/chiplet/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/compiler/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/contrastive/ssl.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/julia/control/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/datasets/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/energy/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/event_recordings.py" = { DOC203 = 1 }
+"src/sc_neurocore/accel/julia/export/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/generative/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/hdl_gen/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/interfaces/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/layers/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/learning/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/math/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/mixed_dense/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/julia/model_zoo/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/nas/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/network/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/neurons/__init__.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2, DOC503 = 1 }
+"src/sc_neurocore/accel/julia/neurons/adaptive_threshold_if.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/julia/neurons/amari_field.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/benda_herz.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/brunel_wang.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/compte_wm.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/energy_lif.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/mat.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/mckean.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/non_resetting_lif.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/neurons/sc_chaotic_map.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/accel/julia/neurons/sigma_delta.py" = { D100 = 1 }
+"src/sc_neurocore/accel/julia/nir_bridge/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/optics/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/physics/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/quantum/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/scpn/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/julia/sleep/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/solvers/__init__.py" = { DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/accel/julia/spatial/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/spike_dsp/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/spintronic/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/studio/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/swarm/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/synapses/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/julia/transfer/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/lapicque.py" = { DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/__init__.py" = { DOC301 = 1 }
+"src/sc_neurocore/accel/mojo/adc_to_spike/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/benda_herz/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/contrastive_ssl/__init__.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/dcls_tent/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/ermentrout_kopell_pop/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/kernels/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/mojo/mixed_dense/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/native_library.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/runner.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3 }
+"src/sc_neurocore/accel/mojo/sc_chaotic_map/__init__.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/accel/mojo/sc_stochastic_rate_adaptation/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mojo/wong_wang/__init__.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/mpi_driver.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/poisson.py" = { DOC203 = 4 }
+"src/sc_neurocore/accel/resonate_and_fire.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/rust/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/rust/safety/__init__.py" = { D104 = 1 }
+"src/sc_neurocore/accel/sc_chaotic_map.py" = { D103 = 3 }
+"src/sc_neurocore/accel/sc_inference.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/accel/sc_normalized_energy_lif.py" = { D103 = 3 }
+"src/sc_neurocore/accel/sc_sigma_delta_accumulator.py" = { D103 = 2 }
+"src/sc_neurocore/accel/sc_stochastic_rate_adaptation.py" = { D103 = 3 }
+"src/sc_neurocore/accel/shd_recordings.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/accel/sigma_delta.py" = { D103 = 2 }
+"src/sc_neurocore/accel/vector_ops.py" = { DOC105 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/accel/wong_wang.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 3 }
+"src/sc_neurocore/adapters/base.py" = { D200 = 1, D401 = 1 }
+"src/sc_neurocore/adapters/holonomic/__init__.py" = { D401 = 1 }
+"src/sc_neurocore/adapters/holonomic/_jax_compat.py" = { D401 = 1 }
+"src/sc_neurocore/adapters/holonomic/dna_storage.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 2 }
+"src/sc_neurocore/adapters/holonomic/grn.py" = { D100 = 1, D105 = 1, D200 = 2, D205 = 1 }
+"src/sc_neurocore/adapters/holonomic/l10_fire.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l11_noos.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l12_gaian.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l13_source.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC203 = 2, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/adapters/holonomic/l14_trans.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l15_cons.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l16_meta.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l1_quantum.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l2_chem.py" = { D200 = 5, D205 = 1, D400 = 1, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l3_gen.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l4_cell.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l5_org.py" = { D200 = 5, D205 = 1, D400 = 1, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l6_plan.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC203 = 3, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/adapters/holonomic/l8_cosm.py" = { D200 = 4, D205 = 2, D400 = 2, D401 = 3 }
+"src/sc_neurocore/adapters/holonomic/l9_mem.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC203 = 3, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/adapters/holonomic/neuromodulation.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 1 }
+"src/sc_neurocore/adapters/importers.py" = { DOC105 = 5, DOC203 = 4 }
+"src/sc_neurocore/adapters/neuroml.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/adapters/sonata.py" = { D102 = 2, DOC101 = 5, DOC103 = 5, DOC105 = 1, DOC201 = 4, DOC203 = 6 }
+"src/sc_neurocore/adapters/spikeinterface.py" = { DOC105 = 4, DOC203 = 4 }
+"src/sc_neurocore/analysis/explainability.py" = { DOC105 = 1 }
+"src/sc_neurocore/analysis/phi_estimation.py" = { DOC105 = 2 }
+"src/sc_neurocore/analysis/spike_stats/causality.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6, DOC203 = 4 }
+"src/sc_neurocore/analysis/spike_stats/correlation.py" = { DOC105 = 12, DOC203 = 8 }
+"src/sc_neurocore/analysis/spike_stats/dimensionality.py" = { DOC105 = 3, DOC203 = 3 }
+"src/sc_neurocore/analysis/spike_stats/gpfa.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 3 }
+"src/sc_neurocore/analysis/spike_stats/neural_decoders.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/analysis/spike_stats/sorting_quality.py" = { DOC105 = 2 }
+"src/sc_neurocore/arcane_zenith.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/asic_flow/flow.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/asic_flow/pdk.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/audio/adaptive_engine.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/audio/evs_engine.py" = { DOC001 = 2, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC301 = 1, DOC605 = 2 }
+"src/sc_neurocore/audio/ssgf_engine.py" = { DOC301 = 1, DOC605 = 1 }
+"src/sc_neurocore/audio/user_profile.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/augmentation/curriculum.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/augmentation/spike_augment.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/autofit/fitter.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/bci_studio/bci_primitives.py" = { DOC105 = 1, DOC203 = 4 }
+"src/sc_neurocore/bci_studio/bci_studio.py" = { D101 = 1, D102 = 11 }
+"src/sc_neurocore/benchmarks/__init__.py" = { DOC203 = 1 }
+"src/sc_neurocore/benchmarks/metrics.py" = { D102 = 1, DOC105 = 1 }
+"src/sc_neurocore/benchmarks/mlperf_sc_report.py" = { D202 = 1 }
+"src/sc_neurocore/benchmarks/mlperf_sc_runner.py" = { D202 = 1 }
+"src/sc_neurocore/benchmarks/mlperf_sc_schema.py" = { D202 = 2 }
+"src/sc_neurocore/benchmarks/online_o1_adaptation.py" = { D202 = 2 }
+"src/sc_neurocore/benchmarks/stochastic_backprop.py" = { D202 = 4 }
+"src/sc_neurocore/bio/dna_storage.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 2 }
+"src/sc_neurocore/bio/grn.py" = { D100 = 1, D105 = 1, D200 = 2, D205 = 1 }
+"src/sc_neurocore/bio/neuromodulation.py" = { D100 = 1, D200 = 2, D205 = 1, D401 = 1 }
+"src/sc_neurocore/bio/transcriptomic.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/bioware/bioware_audit.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/bioware/bioware_contracts.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/bioware/bioware_experiment.py" = { DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC203 = 1, DOC501 = 4, DOC503 = 4 }
+"src/sc_neurocore/bioware/bioware_plasticity.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/bioware/bioware_validation.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/bridges/annealing_analysis.py" = { DOC301 = 1 }
+"src/sc_neurocore/bridges/annealing_compilers.py" = { DOC301 = 3 }
+"src/sc_neurocore/bridges/annealing_decomposition.py" = { DOC301 = 1 }
+"src/sc_neurocore/bridges/annealing_hardware.py" = { DOC301 = 2 }
+"src/sc_neurocore/bridges/annealing_solvers.py" = { DOC301 = 2 }
+"src/sc_neurocore/bridges/annealing_transforms.py" = { DOC301 = 3 }
+"src/sc_neurocore/bridges/dna_analysis.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC203 = 3 }
+"src/sc_neurocore/bridges/dna_bridge.py" = { DOC105 = 5, DOC203 = 1 }
+"src/sc_neurocore/bridges/dna_compilers.py" = { DOC105 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/bridges/dna_encoding.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/bridges/dna_lab.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/bridges/dna_sequences.py" = { DOC105 = 2 }
+"src/sc_neurocore/bridges/dna_simulation.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 7, DOC203 = 4 }
+"src/sc_neurocore/bridges/dna_thermodynamics.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC203 = 3 }
+"src/sc_neurocore/bridges/dna_types.py" = { DOC605 = 3 }
+"src/sc_neurocore/bridges/dna_views.py" = { DOC105 = 1 }
+"src/sc_neurocore/bridges/photonic_noc.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 11, DOC203 = 3, DOC605 = 4 }
+"src/sc_neurocore/chaos/rng.py" = { DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/chip_compiler/chip_spec.py" = { D102 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/chip_compiler/compiler.py" = { DOC105 = 1 }
+"src/sc_neurocore/chiplet/_rtl_die.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/chiplet/_rtl_links.py" = { DOC101 = 3, DOC103 = 3, DOC109 = 3, DOC110 = 3 }
+"src/sc_neurocore/chiplet/_rtl_top.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4 }
+"src/sc_neurocore/chiplet/_sv.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/chiplet/hierarchical_balancing.py" = { DOC301 = 2 }
+"src/sc_neurocore/chiplet/hierarchical_boundary.py" = { DOC301 = 1 }
+"src/sc_neurocore/chiplet/hierarchical_core.py" = { DOC301 = 1 }
+"src/sc_neurocore/chiplet/hierarchical_graph.py" = { DOC301 = 1 }
+"src/sc_neurocore/chiplet/partition.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/chiplet/rtl.py" = { DOC105 = 1 }
+"src/sc_neurocore/chiplet/thermal.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/chiplet/topology.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/cli/codec/legacy_rle.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/cli/codec/recording.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC109 = 3, DOC110 = 3, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/cli/commands/compile.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/cli/commands/deploy.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/cli/commands/formal.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/cli/commands/hardware_path.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/cli/commands/scnir.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/cli/commands/studio.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/cli/parser.py" = { DOC105 = 1 }
+"src/sc_neurocore/comm/aer_raster.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/comm/aer_udp.py" = { DOC105 = 2, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/_sby_runner.py" = { DOC105 = 2, DOC605 = 1 }
+"src/sc_neurocore/compiler/_verilog_registered_module.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/block_floating.py" = { D105 = 1 }
+"src/sc_neurocore/compiler/block_floating_quantization.py" = { D105 = 1 }
+"src/sc_neurocore/compiler/c_expr_emitter.py" = { DOC105 = 2, DOC203 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/c_fixed_emitter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/certification_gen.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/cocotb_gen.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/constraint_gen.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/cordic.py" = { DOC101 = 2, DOC103 = 2 }
+"src/sc_neurocore/compiler/cordic_native.py" = { DOC101 = 2, DOC103 = 2 }
+"src/sc_neurocore/compiler/cordic_verilog.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/diffusion_noise.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/equation_ir_compiler.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/equation_lowering.py" = { DOC105 = 1, DOC404 = 1 }
+"src/sc_neurocore/compiler/equivalence_check.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/equivalence_miter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/compiler/exact_normal.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2 }
+"src/sc_neurocore/compiler/expr_lut_tables.py" = { DOC105 = 5, DOC203 = 15, DOC503 = 1 }
+"src/sc_neurocore/compiler/fixed_expression_ranges.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/fixed_point_quantization.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/formal_evidence.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/formal_property_check.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/fpga_wrapper.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/function_call_accuracy.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/function_call_domains.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/function_unit_hardware.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/compiler/function_unit_ir.py" = { DOC105 = 4, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/compiler/function_unit_programs.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/function_units.py" = { DOC101 = 30, DOC103 = 30 }
+"src/sc_neurocore/compiler/guarantee_summary.py" = { DOC105 = 3, DOC203 = 7, DOC605 = 3 }
+"src/sc_neurocore/compiler/guard_bits.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/hardware_numeric_contract.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/compiler/host_driver_gen.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/intelligence/approximate_computing.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/auto_quantization.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/bit_true_kernel.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 1, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/compiler/intelligence/bitstream_flow.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/intelligence/bram_array.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/cdc_analyzer.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/cdc_synchroniser.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/compilation_cache.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/compiler/intelligence/compilation_report.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/compilation_summary.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/compliance_matrix.py" = { DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/compiler/intelligence/cxl_coherence.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/debug_probes.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/dispatch_planner.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/dvs_bridge.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/equivalence_sketch.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/fault_injection.py" = { D202 = 1 }
+"src/sc_neurocore/compiler/intelligence/fault_tree.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/hil_calibration.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/intelligence/hls_export.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/learning_export.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/intelligence/memory_map.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/multi_die_floorplan.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/mxfp_encoding.py" = { DOC501 = 1, DOC503 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/network_optimizer.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/nir_import.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/ode_stability.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/pareto_explorer.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/pim_layout.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/pipeline_wrapper.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/power_domain_wrapper.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/pqc_protection.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/provenance_chain.py" = { D202 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/reconfig_planner.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/sbom_gen.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/storage_recommendation.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/intelligence/target_recommender.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/tcl_gen.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/intelligence/timescale_partitioner.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/tmr_wrapper.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/ucie_partitioning.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/ucie_protocol_mapper.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/vhdl_emitter.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/intelligence/watermark.py" = { D202 = 1 }
+"src/sc_neurocore/compiler/intelligence/weight_noise.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/intelligence/weight_rom.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/ir_equivalence.py" = { DOC104 = 1, DOC105 = 1 }
+"src/sc_neurocore/compiler/ir_type_checker.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/layer_precision.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/length_planner.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/compiler/live_control_ops.py" = { D105 = 2 }
+"src/sc_neurocore/compiler/live_control_specs.py" = { D105 = 3 }
+"src/sc_neurocore/compiler/lut_accuracy.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 1, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/compiler/magnitude_function_programs.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1 }
+"src/sc_neurocore/compiler/magnitude_function_units.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/mixed_dense_kernel.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/mixed_dense_quantization.py" = { D105 = 1 }
+"src/sc_neurocore/compiler/mixed_precision_spec.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/multi_target.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/narrow_exponential_ranges.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/compiler/native_equation/arithmetic.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/native_equation/clock.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/native_equation/division.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/native_equation/events.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/native_equation/expressions.py" = { DOC105 = 2, DOC503 = 1 }
+"src/sc_neurocore/compiler/native_equation/functions.py" = { DOC105 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/native_equation/integrators.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/native_equation/replay.py" = { DOC203 = 1 }
+"src/sc_neurocore/compiler/native_equation/scheduling.py" = { DOC105 = 2 }
+"src/sc_neurocore/compiler/native_equation/source.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/native_equation/transactions.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/native_program.py" = { DOC105 = 3, DOC301 = 2 }
+"src/sc_neurocore/compiler/operator_abstraction.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/overflow_proof.py" = { DOC105 = 2, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/philox_threshold.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/pipeline.py" = { DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/compiler/pipeline_analysis.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/compiler/platforms/registry.py" = { DOC001 = 1, DOC105 = 3, DOC605 = 1 }
+"src/sc_neurocore/compiler/power_accuracy.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/power_estimator.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/power_unit_programs.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/power_units.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/precision_config.py" = { DOC605 = 2 }
+"src/sc_neurocore/compiler/precision_search.py" = { DOC301 = 1 }
+"src/sc_neurocore/compiler/precision_solver.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/proof_transforms.py" = { DOC105 = 2, DOC605 = 1 }
+"src/sc_neurocore/compiler/q_format.py" = { DOC605 = 2 }
+"src/sc_neurocore/compiler/quantization_reports.py" = { D105 = 2 }
+"src/sc_neurocore/compiler/random_unit_programs.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/random_units.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC203 = 4 }
+"src/sc_neurocore/compiler/reciprocal_root_programs.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/reciprocal_root_units.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/resource_estimator.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/riscv_driver.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/sby_formal.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/sensitivity_analysis.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/compiler/signed_literals.py" = { DOC203 = 1 }
+"src/sc_neurocore/compiler/slr_placement.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/compiler/sva_gen.py" = { DOC105 = 1 }
+"src/sc_neurocore/compiler/synapse_planner.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }
+"src/sc_neurocore/compiler/synapse_precision.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/testbench_gen.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/compiler/verilog_compiler_config.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/compiler/verilog_expr_emitter.py" = { DOC301 = 1 }
+"src/sc_neurocore/compiler/whitebox_taps.py" = { DOC605 = 1 }
+"src/sc_neurocore/compiler/wide_exponential_ranges.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/compiler/wide_function_accuracy.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler/wide_function_units.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/compiler_service.py" = { D105 = 2, D202 = 9 }
+"src/sc_neurocore/compression/pruning.py" = { DOC105 = 3, DOC203 = 3 }
+"src/sc_neurocore/compression/quantization.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/continual/engine.py" = { DOC105 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/contrastive/ssl.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/control/controllers.py" = { D102 = 3, DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/control/sc_runtime.py" = { D101 = 3, D102 = 8 }
+"src/sc_neurocore/conversion/ann_to_snn.py" = { DOC105 = 2, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/conversion/calibration.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/conversion/checkpoint_network.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/conversion/converted_io.py" = { DOC105 = 2 }
+"src/sc_neurocore/conversion/converted_snn.py" = { DOC105 = 5, DOC203 = 3, DOC301 = 1, DOC501 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/conversion/if_benchmark_cli.py" = { DOC105 = 1 }
+"src/sc_neurocore/conversion/if_benchmark_identity.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/conversion/if_benchmark_order.py" = { DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/conversion/if_benchmark_record.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/conversion/if_dispatch.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/conversion/if_encoding.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/conversion/if_inputs.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/conversion/if_julia.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/conversion/if_julia_configuration.py" = { DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/conversion/if_native.py" = { DOC105 = 1 }
+"src/sc_neurocore/conversion/if_native_types.py" = { DOC301 = 1 }
+"src/sc_neurocore/conversion/if_parameters.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/conversion/if_replay.py" = { DOC105 = 1 }
+"src/sc_neurocore/conversion/if_resources.py" = { DOC101 = 2, DOC103 = 2 }
+"src/sc_neurocore/conversion/loss_report.py" = { DOC105 = 3, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/conversion/model_trace.py" = { DOC203 = 1 }
+"src/sc_neurocore/conversion/qcfs.py" = { DOC105 = 1, DOC301 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/conversion/qcfs_dispatch.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 3 }
+"src/sc_neurocore/conversion/qcfs_kernel.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 4 }
+"src/sc_neurocore/conversion/qcfs_native.py" = { DOC101 = 2, DOC103 = 2, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/conversion/source_calibration.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/conversion/target_report.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/core/bipolar.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/core/bit_input.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/core/orchestrator.py" = { DOC105 = 1 }
+"src/sc_neurocore/core/sc_correlation.py" = { DOC101 = 3, DOC103 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/core/sc_error_bounds.py" = { DOC101 = 6, DOC103 = 6, DOC105 = 3, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/dashboard/text_dashboard.py" = { DOC301 = 1 }
+"src/sc_neurocore/datasets/dvs_projection.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/datasets/dvs_projection_receipt.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/datasets/encoders.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1, DOC605 = 2 }
+"src/sc_neurocore/datasets/encoding.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/datasets/event_samples.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/datasets/loaders.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 5, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/datasets/manifest.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC503 = 2, DOC605 = 3 }
+"src/sc_neurocore/datasets/splits.py" = { DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC203 = 2, DOC503 = 4, DOC605 = 1 }
+"src/sc_neurocore/debug/analyzer.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/debug/hil_client.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 1, DOC601 = 1, DOC602 = 1, DOC603 = 2, DOC605 = 5 }
+"src/sc_neurocore/debug/hil_debugger.py" = { D100 = 1, D401 = 2 }
+"src/sc_neurocore/debug/hil_server.py" = { DOC105 = 3, DOC203 = 2, DOC605 = 1 }
+"src/sc_neurocore/debug/sc_doctor.py" = { DOC105 = 1 }
+"src/sc_neurocore/debug/sc_scope.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC203 = 5, DOC601 = 1, DOC602 = 2, DOC603 = 3, DOC605 = 6 }
+"src/sc_neurocore/debug/tracer.py" = { DOC101 = 1, DOC103 = 1, DOC605 = 1 }
+"src/sc_neurocore/digital_twin/mismatch.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/digital_twin/twinsync.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 15, DOC203 = 16, DOC601 = 3, DOC602 = 2, DOC603 = 5, DOC605 = 6 }
+"src/sc_neurocore/distillation/distill.py" = { DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/doctor/__init__.py" = { D205 = 1, D209 = 1 }
+"src/sc_neurocore/doctor/diagnose.py" = { D101 = 1, D102 = 2, DOC105 = 1 }
+"src/sc_neurocore/drivers/physical_twin.py" = { D100 = 1 }
+"src/sc_neurocore/drivers/sc_neurocore_driver.py" = { D100 = 1, D200 = 2, D401 = 3, DOC301 = 1 }
+"src/sc_neurocore/drivers/verify_hardware_link.py" = { DOC105 = 1 }
+"src/sc_neurocore/edge/__init__.py" = { D205 = 1 }
+"src/sc_neurocore/edge/aer_router.py" = { DOC105 = 2, DOC301 = 1 }
+"src/sc_neurocore/edge/neuron.py" = { D102 = 6 }
+"src/sc_neurocore/edge/power_estimator.py" = { D102 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/edge/sobol.py" = { DOC105 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/edge/telemetry.py" = { D102 = 11 }
+"src/sc_neurocore/edge/web_deploy.py" = { D105 = 1, D202 = 2 }
+"src/sc_neurocore/edge/weights.py" = { D102 = 6, DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/encoding/encoders.py" = { DOC105 = 7, DOC203 = 7 }
+"src/sc_neurocore/encoding/optimizer.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/energy/estimator.py" = { DOC105 = 1 }
+"src/sc_neurocore/energy/folded_estimator.py" = { DOC105 = 1 }
+"src/sc_neurocore/energy_accounting/accountant.py" = { DOC105 = 2, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/energy_accounting/sustainability_profiler.py" = { D101 = 2, D102 = 13, D105 = 2 }
+"src/sc_neurocore/energy_accounting/unified_reporter.py" = { DOC102 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC301 = 1 }
+"src/sc_neurocore/ensembles/orchestrator.py" = { D102 = 1, D200 = 2, D205 = 1, D401 = 2 }
+"src/sc_neurocore/event_driven/__init__.py" = { D205 = 1, D209 = 1 }
+"src/sc_neurocore/event_driven/simulator.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/evo_substrate/fitness.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 2 }
+"src/sc_neurocore/evo_substrate/genome.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC201 = 4, DOC203 = 4 }
+"src/sc_neurocore/evo_substrate/selection.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/experimental/alternative_path.py" = { D100 = 1, D102 = 6, D202 = 6 }
+"src/sc_neurocore/experimental/builtins.py" = { D100 = 1, D202 = 2 }
+"src/sc_neurocore/experiments/agent_synergy_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/bitstream_drive.py" = { D100 = 1, D103 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/experiments/deep_research_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_adaptive_audio.py" = { D100 = 1, D103 = 1, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/experiments/demo_param_sweep.py" = { D100 = 1, D103 = 1, D205 = 2 }
+"src/sc_neurocore/experiments/demo_pattern_classification.py" = { D100 = 1, D103 = 1, D205 = 2, D401 = 1 }
+"src/sc_neurocore/experiments/demo_pattern_classification_3class.py" = { D100 = 1, D103 = 1, D205 = 2 }
+"src/sc_neurocore/experiments/demo_pattern_pca.py" = { D100 = 1, D103 = 1, D401 = 1, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/experiments/demo_poisson_spikes.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_sc_dense_layer.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_sc_pipeline.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_sleep_optimization.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_swarm_control.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demo_tcbo_consciousness.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/demonstration_convergence.py" = { D103 = 1 }
+"src/sc_neurocore/experiments/exascale_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/l7_symbolic_coupling.py" = { D100 = 1, D103 = 2 }
+"src/sc_neurocore/experiments/learning_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/mega_advancements_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/quantum_neuromorphic_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/spatial_generative_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/system_level_demo.py" = { D100 = 1, D103 = 1 }
+"src/sc_neurocore/experiments/tcbo_demo_engine.py" = { D100 = 1, D101 = 2, D102 = 12, D103 = 2 }
+"src/sc_neurocore/explain/spike_explain.py" = { DOC105 = 6, DOC203 = 2 }
+"src/sc_neurocore/explainability/explainability.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 13, DOC203 = 7, DOC601 = 3, DOC602 = 4, DOC603 = 7, DOC605 = 5 }
+"src/sc_neurocore/export/compiler_export.py" = { DOC301 = 1 }
+"src/sc_neurocore/export/onnx_export.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/export/pipeline.py" = { D102 = 2 }
+"src/sc_neurocore/export/tvm_lowering.py" = { D101 = 3, D102 = 4, D401 = 1 }
+"src/sc_neurocore/fault_injection/resilience_mode.py" = { D105 = 3 }
+"src/sc_neurocore/fault_injection/resilience_policy.py" = { D105 = 3 }
+"src/sc_neurocore/federated/federated_sc.py" = { DOC105 = 10, DOC109 = 1, DOC110 = 1, DOC203 = 5 }
+"src/sc_neurocore/federation/attestation.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/federation/evidence.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/federation/manifest.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/few_shot/haam.py" = { DOC105 = 5, DOC203 = 5, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/fitting/cohort_run.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/fitting/fit.py" = { DOC101 = 2, DOC103 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/fitting/pareto.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/fitting/problem.py" = { D105 = 1, DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 2, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/formal/counterexample_replay.py" = { D100 = 1 }
+"src/sc_neurocore/formal/network_properties.py" = { D100 = 1, D105 = 8 }
+"src/sc_neurocore/formal/property_compiler.py" = { D100 = 1 }
+"src/sc_neurocore/formal/report_schema.py" = { D100 = 1 }
+"src/sc_neurocore/fusion/multimodal.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/generative/audio_synthesis.py" = { D100 = 1, D200 = 2, D205 = 1 }
+"src/sc_neurocore/generative/text_gen.py" = { D100 = 1, D200 = 1, D205 = 2 }
+"src/sc_neurocore/generative/three_d_gen.py" = { DOC001 = 3 }
+"src/sc_neurocore/graphs/gnn.py" = { D100 = 1, D200 = 1, D205 = 1, D400 = 1 }
+"src/sc_neurocore/hardware/constraints.py" = { D406 = 2, D407 = 2 }
+"src/sc_neurocore/hardware/deployment.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/hardware/device.py" = { D406 = 1, D407 = 1 }
+"src/sc_neurocore/hardware/experiment.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 3, DOC601 = 1, DOC602 = 1, DOC603 = 2 }
+"src/sc_neurocore/hardware/mapping.py" = { DOC105 = 3, DOC203 = 3 }
+"src/sc_neurocore/hardware/resource_estimator.py" = { D400 = 1, D406 = 3, D407 = 3 }
+"src/sc_neurocore/hdl/aer_priority_queue_reference.py" = { D102 = 4, D202 = 6 }
+"src/sc_neurocore/hdl/binding.py" = { DOC105 = 3, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/hdl/native_tools.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl/resources.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/hdl_gen/_bus_wrappers.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl_gen/_live_parameter_bank.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl_gen/_pcie_live_parameter_bank.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl_gen/aer_emitter.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/hdl_gen/bus_interface.py" = { DOC105 = 3, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl_gen/ip_xact.py" = { DOC105 = 1 }
+"src/sc_neurocore/hdl_gen/kuramoto_emitter.py" = { D100 = 1, DOC301 = 1 }
+"src/sc_neurocore/hdl_gen/lfsr16_emitter.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hdl_gen/online_learning_emitter.py" = { DOC301 = 1 }
+"src/sc_neurocore/hdl_gen/quasirandom_emitter.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/hdl_gen/side_channel_encoding_emitter.py" = { D202 = 2 }
+"src/sc_neurocore/hdl_gen/sobol16_emitter.py" = { DOC105 = 1 }
+"src/sc_neurocore/hdl_gen/spice_generator.py" = { D100 = 1, D200 = 2 }
+"src/sc_neurocore/hdl_gen/tmr_wrapper.py" = { DOC105 = 1 }
+"src/sc_neurocore/hdl_gen/verilog_generator.py" = { DOC105 = 9, DOC301 = 1, DOC501 = 4, DOC503 = 4 }
+"src/sc_neurocore/homeostasis/regulator.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/hypervisor/accounting.py" = { D102 = 3 }
+"src/sc_neurocore/hypervisor/audit.py" = { D101 = 2, D102 = 4, D105 = 1 }
+"src/sc_neurocore/hypervisor/hypervisor.py" = { DOC203 = 2 }
+"src/sc_neurocore/hypervisor/isolation_regions.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/hypervisor/preemption.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/hypervisor/qos_monitor.py" = { DOC101 = 2, DOC103 = 2, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/hypervisor/tenant.py" = { D101 = 1, D102 = 1 }
+"src/sc_neurocore/identity/decoder.py" = { DOC203 = 3, DOC301 = 1 }
+"src/sc_neurocore/integrations/lava_bridge.py" = { D101 = 1, D102 = 1 }
+"src/sc_neurocore/interfaces/bci.py" = { D205 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/interfaces/bci_closed_loop.py" = { D102 = 2, D105 = 1 }
+"src/sc_neurocore/interfaces/bci_hil_manifest.py" = { D202 = 5 }
+"src/sc_neurocore/interfaces/ccw_bridge.py" = { D401 = 1, D406 = 7, D407 = 7 }
+"src/sc_neurocore/interfaces/dvs_input.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/interfaces/real_world.py" = { D100 = 1, D205 = 3, D401 = 1 }
+"src/sc_neurocore/interfaces/zenith_bci_loop.py" = { DOC605 = 2 }
+"src/sc_neurocore/ir/scnir_compatibility.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/ir/scnir_convert.py" = { D105 = 1, D202 = 6 }
+"src/sc_neurocore/ir/scnir_handoff_audit.py" = { DOC105 = 2 }
+"src/sc_neurocore/ir/scnir_schema.py" = { D202 = 7 }
+"src/sc_neurocore/layers/attention.py" = { D100 = 1, D105 = 1, DOC105 = 3, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/circuit_primitives.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/layers/fusion.py" = { DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/hardware_aware.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/jax_dense_layer.py" = { D102 = 1, D105 = 1, D406 = 2, D407 = 2, D411 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/memristive.py" = { D100 = 1, D105 = 1, D200 = 1 }
+"src/sc_neurocore/layers/predictive_coding.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/rall_dendrite.py" = { DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/recurrent.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/sc_conv_layer.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/sc_dense_layer.py" = { DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/layers/vectorized_layer.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/learning/advanced.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC501 = 5, DOC503 = 5 }
+"src/sc_neurocore/learning/federated.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/learning/lifelong.py" = { D100 = 1, D105 = 1, D200 = 1, D205 = 1, DOC105 = 1 }
+"src/sc_neurocore/math/topology.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/memristor/memristor_mapper.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/meta_plasticity/meta_plasticity.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 11, DOC203 = 5, DOC601 = 2, DOC602 = 1, DOC603 = 3, DOC605 = 19 }
+"src/sc_neurocore/model_zoo/model_zoo.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC301 = 2 }
+"src/sc_neurocore/model_zoo/pretrained.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/models/zoo.py" = { DOC105 = 2, DOC301 = 2 }
+"src/sc_neurocore/nas/equiv.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/nas/search.py" = { DOC105 = 1 }
+"src/sc_neurocore/nas/search_space.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/network/_torch_bridge.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 3 }
+"src/sc_neurocore/network/cortical_column.py" = { DOC101 = 1, DOC103 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/network/export.py" = { DOC105 = 1 }
+"src/sc_neurocore/network/monitor.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/network/population.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC404 = 1 }
+"src/sc_neurocore/network/population_seeds.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/network/projection.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/network/quiescence.py" = { DOC203 = 1 }
+"src/sc_neurocore/network/rust_dispatch.py" = { DOC105 = 2, DOC203 = 7 }
+"src/sc_neurocore/network/sc_compte_wm.py" = { D105 = 3 }
+"src/sc_neurocore/network/sc_compte_wm_behavior.py" = { D105 = 1 }
+"src/sc_neurocore/network/sc_compte_wm_drive.py" = { D105 = 1 }
+"src/sc_neurocore/network/sc_compte_wm_network.py" = { D105 = 1 }
+"src/sc_neurocore/network/spike_recording.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }
+"src/sc_neurocore/network/spike_recording_descriptor.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/network/topology.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/neuro_symbolic/agent.py" = { D105 = 1, D202 = 6 }
+"src/sc_neurocore/neurons/__main__.py" = { D400 = 1 }
+"src/sc_neurocore/neurons/_units.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/behavior_taxonomy.py" = { D202 = 4, DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/dendritic.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/neurons/descriptor_generator.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC203 = 1 }
+"src/sc_neurocore/neurons/descriptor_tiers.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/equation_builder.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/equation_evaluation.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/equation_program.py" = { DOC105 = 1 }
+"src/sc_neurocore/neurons/equation_random.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/equation_safety.py" = { DOC301 = 1 }
+"src/sc_neurocore/neurons/equation_units_runtime.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/neurons/evidence_references.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/expression_derivative.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/facet_receipts.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/neurons/fixed_point_lif.py" = { DOC105 = 2, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/neurons/homeostatic_lif.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/lane_runs.py" = { DOC105 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/neurons/model_catalogue.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/model_descriptor.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 4, DOC603 = 4, DOC605 = 1 }
+"src/sc_neurocore/neurons/model_identity.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC601 = 5, DOC603 = 5 }
+"src/sc_neurocore/neurons/model_profile.py" = { DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC601 = 9, DOC603 = 9 }
+"src/sc_neurocore/neurons/model_receipts.py" = { DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/neurons/model_taxonomy.py" = { D202 = 4 }
+"src/sc_neurocore/neurons/models/adaptive_threshold_moe.py" = { D105 = 1, D401 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/adex.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4 }
+"src/sc_neurocore/neurons/models/aihara_map_neuron.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/alpha_motor_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/amari_field.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/astrocyte_adapter.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/atype_k_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/av_ron_cardiac.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/balanced_resonate_and_fire.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/benda_herz.py" = { D105 = 1 }
+"src/sc_neurocore/neurons/models/bertram_phantom.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/bk_neuron.py" = { D100 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/booth_rinzel.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/brainscales_adex.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/brunel_wang.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/butera_respiratory.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/cerebellar_basket_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/cfc.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/chandelier_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/chay.py" = { D100 = 1, D102 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/chay_keizer.py" = { D100 = 1, D102 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/chay_keizer_minimal.py" = { D100 = 1, D102 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/chialvo_map.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/clif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/coba_lif.py" = { D100 = 1, D105 = 1, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/cochlear_hair_cell.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/compte_wm.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/dcn_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/de_schutter_purkinje.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/dendrify.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/dendritic_nmda.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/destexhe_thalamic.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/direction_selective_rgc.py" = { D105 = 1, D401 = 1 }
+"src/sc_neurocore/neurons/models/dpi_neuron.py" = { D100 = 1, D105 = 1, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/durstewitz_dopamine.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/e_prop_alif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/energy_lif.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/ermentrout_kopell_pop.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/escape_rate.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/models/expif.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/fractional_lif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/galves_locherbach.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/gamma_motor_neuron.py" = { D100 = 1, D102 = 2, D105 = 1, D401 = 1 }
+"src/sc_neurocore/neurons/models/gamma_renewal.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/gated_lif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/gif_population.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/glm_neuron.py" = { DOC105 = 1 }
+"src/sc_neurocore/neurons/models/golgi_cell.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/golomb_fs.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC109 = 6, DOC110 = 6, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/granule_cell.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/gutkin_ermentrout.py" = { D100 = 1, D202 = 3, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/hay_l5.py" = { DOC105 = 7, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/hill_tononi.py" = { D100 = 1, D102 = 7, D105 = 1 }
+"src/sc_neurocore/neurons/models/huber_braun.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/hybrid_linear_attention.py" = { D105 = 1, D401 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/ibarz_tanaka_map.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/ih_neuron.py" = { D100 = 1, D102 = 2, D105 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/ilif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/inhomogeneous_poisson.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/iqif.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/jansen_rit.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/klif.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/larter_breakspear.py" = { D100 = 1, D105 = 1, D202 = 2, D406 = 1, D407 = 1 }
+"src/sc_neurocore/neurons/models/leaky_compete_fire.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/lnm.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/ltc.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/lugaro_cell.py" = { D100 = 1, D102 = 3, D105 = 1 }
+"src/sc_neurocore/neurons/models/mainen_sejnowski.py" = { D100 = 1, D102 = 2, D105 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/marder_stg.py" = { D100 = 1, D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/martinotti_neuron.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/mcculloch_pitts.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/medvedev_map.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/morris_lecar.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/motor_unit.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/multicompartment_mcn.py" = { D105 = 1, DOC101 = 3, DOC103 = 3, DOC105 = 7, DOC109 = 10, DOC110 = 10, DOC203 = 4, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/nagumo_sato_map_neuron.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/neurogrid.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/neurons/models/nlif.py" = { D105 = 1, D202 = 2 }
+"src/sc_neurocore/neurons/models/nmda_neuron.py" = { D100 = 1, D105 = 1, D202 = 2 }
+"src/sc_neurocore/neurons/models/non_resetting_lif.py" = { D100 = 1 }
+"src/sc_neurocore/neurons/models/perfect_integrator.py" = { D105 = 1 }
+"src/sc_neurocore/neurons/models/persistent_na_neuron.py" = { D100 = 1, D102 = 2, D105 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/pinsky_rinzel.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/plant_r15.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/poisson.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/pospischil.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/prescott.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/psn.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/pv_fast_spiking_neuron.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/quadratic_if.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/models/quantum_inspired_lif.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/rall_cable.py" = { D100 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/renshaw_cell.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/sc_chaotic_map_neuron.py" = { D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_clipped_logistic_bursting_map.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/sc_decoupled_adaptation_ion_mass.py" = { D100 = 1, D105 = 1, D202 = 2 }
+"src/sc_neurocore/neurons/models/sc_exponential_tc_lif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_leaky_tc_lif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_resetting_psn.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_resetting_wilson_hr.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/models/sc_sigma_delta_accumulator.py" = { D100 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_six_state_thalamocortical.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/sc_three_state_phantom.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/sc_unit_capacitance_respiratory.py" = { D100 = 1 }
+"src/sc_neurocore/neurons/models/sc_wb_nmda_magnesium_block.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/sfa.py" = { D100 = 1, D105 = 1, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/models/sherman_rinzel_keizer.py" = { D100 = 1, D102 = 1, D202 = 1 }
+"src/sc_neurocore/neurons/models/siegert.py" = { D100 = 1, D102 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/sigma_delta.py" = { D100 = 1 }
+"src/sc_neurocore/neurons/models/sigmoid_rate.py" = { D102 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/sk_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/spike_response.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/spinnaker_lif.py" = { D100 = 1, D202 = 6 }
+"src/sc_neurocore/neurons/models/srm0.py" = { D100 = 1, D202 = 4, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/sst_neuron.py" = { D100 = 1, D105 = 1, DOC101 = 1, DOC103 = 1, DOC105 = 6, DOC109 = 7, DOC110 = 7, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/stellate_cell.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/stochastic_if.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/models/superspike_neuron.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/tc_lif.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/theta.py" = { D100 = 1, D102 = 1, D105 = 1, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/models/threshold_linear_rate.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/tsodyks_markram.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/ttype_ca_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/unipolar_brush_cell.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/upper_motor_neuron.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/vip_neuron.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC109 = 6, DOC110 = 6, DOC203 = 4, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/neurons/models/wang_buzsaki.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/wendling.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/models/wilson_cowan.py" = { D100 = 1, D105 = 1 }
+"src/sc_neurocore/neurons/models/wong_wang.py" = { DOC101 = 3, DOC103 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/models/yamada.py" = { D100 = 1, D102 = 2, D105 = 1 }
+"src/sc_neurocore/neurons/profile_registry.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 2, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/neurons/readiness.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 4, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/receipt_execution.py" = { DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/neurons/reference_trace_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 7, DOC603 = 7 }
+"src/sc_neurocore/neurons/reference_trace_io.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/neurons/reference_trace_mutations.py" = { DOC105 = 2, DOC605 = 2 }
+"src/sc_neurocore/neurons/reference_trace_provenance.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 2 }
+"src/sc_neurocore/neurons/reference_trace_runner.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/neurons/sc_izhikevich.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/schema_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/neurons/seed_domain.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/neurons/stochastic_lif.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/neurons/universal_dsl.py" = { DOC102 = 1, DOC103 = 1, DOC105 = 5, DOC110 = 1, DOC203 = 2, DOC301 = 1, DOC503 = 1 }
+"src/sc_neurocore/nir_bridge/__init__.py" = { DOC105 = 4, DOC203 = 4, DOC503 = 2 }
+"src/sc_neurocore/nir_bridge/execution_metadata.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/nir_bridge/export.py" = { DOC105 = 1, DOC107 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/nir_bridge/fpga_aer_interconnect.py" = { DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/fpga_compilation_result.py" = { DOC604 = 1, DOC605 = 2 }
+"src/sc_neurocore/nir_bridge/fpga_compiler.py" = { DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/fpga_direct_interconnect.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/fpga_folded_interconnect.py" = { DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/fpga_neuron_rtl.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2 }
+"src/sc_neurocore/nir_bridge/fpga_weight_rom.py" = { DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/graph_identity.py" = { DOC105 = 3, DOC203 = 3 }
+"src/sc_neurocore/nir_bridge/hardware_targets.py" = { D202 = 7 }
+"src/sc_neurocore/nir_bridge/interchange_notes.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/nir_bridge/neuromorphic_adapters.py" = { D202 = 5 }
+"src/sc_neurocore/nir_bridge/neuron_graph_builder.py" = { DOC105 = 1 }
+"src/sc_neurocore/nir_bridge/neuron_graph_contracts.py" = { DOC601 = 4, DOC603 = 4 }
+"src/sc_neurocore/nir_bridge/parser.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 3, DOC503 = 2 }
+"src/sc_neurocore/nir_bridge/quantise_params.py" = { DOC605 = 1 }
+"src/sc_neurocore/nir_bridge/silicon_mapping.py" = { D105 = 1, D202 = 2 }
+"src/sc_neurocore/nir_bridge/snntorch_bridge.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/nir_bridge/stdp.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/online_learning/eprop.py" = { D105 = 1, DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/online_learning/online_trainer.py" = { D102 = 3, D105 = 2, D205 = 1, DOC105 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/optics/photonic_layer.py" = { D100 = 1, D200 = 1, D205 = 2, D400 = 1, D401 = 2 }
+"src/sc_neurocore/optimizer/resource_optimizer.py" = { DOC105 = 1 }
+"src/sc_neurocore/optimizer/sc_optimizer.py" = { D101 = 7, D102 = 1, D401 = 2 }
+"src/sc_neurocore/physics/heat.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/pipeline/ingestion.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC301 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/pipeline/training.py" = { D200 = 1, D205 = 1, D401 = 1 }
+"src/sc_neurocore/privacy/dp_snn.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/profiler/platform_profiler.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/profiling/energy.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/profiling/spike_profiler.py" = { D101 = 1, D102 = 2, D205 = 1, DOC105 = 2 }
+"src/sc_neurocore/qat/_integer_grid.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/qat/lsq.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2, DOC301 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/qat/observers.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC301 = 2, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/qat/pact.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/qat/quantize.py" = { DOC105 = 2, DOC203 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/qat/torch_qat.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 4, DOC203 = 5, DOC301 = 5 }
+"src/sc_neurocore/quantum/hardware_bridge.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/quantum/hybrid.py" = { D100 = 1, D105 = 1, D200 = 1, D205 = 1, D400 = 1 }
+"src/sc_neurocore/quantum/hybrid_pipeline.py" = { D100 = 1, D101 = 1, D102 = 1 }
+"src/sc_neurocore/quantum/noise_models.py" = { D100 = 1, D101 = 1, D102 = 2 }
+"src/sc_neurocore/quantum/param_shift.py" = { D100 = 1, D101 = 1, D102 = 2 }
+"src/sc_neurocore/quantum/qec.py" = { D102 = 3, D400 = 1, D403 = 1 }
+"src/sc_neurocore/quantum/sc_quantum_compiler.py" = { D102 = 1, DOC105 = 3, DOC201 = 1, DOC203 = 3 }
+"src/sc_neurocore/quantum_cognition/__init__.py" = { D301 = 1 }
+"src/sc_neurocore/quantum_cognition/__main__.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6 }
+"src/sc_neurocore/quantum_cognition/bridge_adapter.py" = { D105 = 1, DOC105 = 5, DOC203 = 3, DOC501 = 3, DOC503 = 3 }
+"src/sc_neurocore/quantum_cognition/content_indexer.py" = { D105 = 1, DOC105 = 3, DOC501 = 1, DOC503 = 1, DOC605 = 1 }
+"src/sc_neurocore/quantum_cognition/dashboard.py" = { DOC105 = 1 }
+"src/sc_neurocore/quantum_cognition/fisher_posner.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/quantum_cognition/fs_watcher.py" = { D105 = 1, D401 = 1, DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/quantum_cognition/gotm_brain.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/quantum_cognition/kane_mapper.py" = { DOC105 = 1, DOC501 = 2, DOC503 = 2, DOC605 = 1 }
+"src/sc_neurocore/quantum_cognition/radical_pair.py" = { DOC105 = 3, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/quantum_cognition/spin_pool.py" = { DOC101 = 1, DOC103 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/quantum_cognition/studio_hook.py" = { DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/recorders/spike_recorder.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/reservoir/auto_reservoir.py" = { D102 = 3, DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/residual/blocks.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1 }
+"src/sc_neurocore/resilience/fault_suite.py" = { DOC105 = 2, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/robotics/cpg.py" = { D100 = 1, D102 = 1, D105 = 1, D205 = 1 }
+"src/sc_neurocore/runtime_lanes.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/safety_cert/_dot_sweep_graph.py" = { DOC301 = 1 }
+"src/sc_neurocore/safety_cert/_ecp5_route_evidence.py" = { DOC105 = 2, DOC203 = 3, DOC503 = 1 }
+"src/sc_neurocore/safety_cert/_fixed_point_sweep_baseline.py" = { DOC105 = 1 }
+"src/sc_neurocore/safety_cert/_formal_replay.py" = { DOC105 = 1 }
+"src/sc_neurocore/safety_cert/_graph_rtl_check.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/safety_cert/_power_trace.py" = { DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/safety_cert/_vivado_route_evidence.py" = { DOC105 = 3, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/safety_cert/_vivado_runner.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/safety_cert/dense_cosim.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 4, DOC201 = 3, DOC203 = 12, DOC601 = 1, DOC603 = 1, DOC605 = 2 }
+"src/sc_neurocore/safety_cert/evidence.py" = { DOC301 = 1 }
+"src/sc_neurocore/safety_cert/evidence_packet.py" = { DOC105 = 3, DOC203 = 2, DOC503 = 1, DOC605 = 2 }
+"src/sc_neurocore/safety_cert/evidence_toolchain.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC201 = 1, DOC203 = 7, DOC605 = 1 }
+"src/sc_neurocore/safety_cert/graph_cosim.py" = { DOC104 = 1, DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/safety_cert/power_capture.py" = { DOC105 = 1 }
+"src/sc_neurocore/safety_cert/power_frontier.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/safety_cert/safety_monitor.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/safety_cert/stochastic_error.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1 }
+"src/sc_neurocore/safety_cert/stochastic_sweep.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/safety_cert/stochastic_trace.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/scpn/dcls_tent_kernel.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC110 = 1, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/scpn/layers/l12_quantum_info.py" = { D101 = 1, D102 = 2, D400 = 1 }
+"src/sc_neurocore/scpn/layers/l15_meta.py" = { D101 = 1, D102 = 2, D400 = 1 }
+"src/sc_neurocore/scpn/layers/l16_director.py" = { D101 = 1, D102 = 2, D400 = 1 }
+"src/sc_neurocore/scpn/layers/l1_quantum.py" = { D200 = 1, D406 = 1, D407 = 1 }
+"src/sc_neurocore/scpn/layers/l2_neurochemical.py" = { D100 = 1, D406 = 1, D407 = 1 }
+"src/sc_neurocore/scpn/layers/l3_genomic.py" = { D100 = 1, D406 = 1, D407 = 1 }
+"src/sc_neurocore/scpn/layers/l4_cellular.py" = { D100 = 1, D406 = 1, D407 = 1 }
+"src/sc_neurocore/scpn/layers/l5_organismal.py" = { DOC001 = 1 }
+"src/sc_neurocore/scpn/layers/l6_ecological.py" = { D100 = 1, D406 = 1, D407 = 1 }
+"src/sc_neurocore/scpn/layers/l7_symbolic.py" = { DOC001 = 1 }
+"src/sc_neurocore/security/ethics.py" = { D100 = 1, D101 = 1, D200 = 1, D205 = 1, D401 = 1 }
+"src/sc_neurocore/security/immune.py" = { D100 = 1, D200 = 1, D205 = 2 }
+"src/sc_neurocore/security/side_channel_benchmark.py" = { D105 = 4, D202 = 2 }
+"src/sc_neurocore/security/side_channel_metrics.py" = { D202 = 2 }
+"src/sc_neurocore/security/thermal_sc_encoding.py" = { D202 = 2 }
+"src/sc_neurocore/security/watermark.py" = { D100 = 1, D200 = 1, D205 = 2, D401 = 2 }
+"src/sc_neurocore/security/zkp.py" = { DOC105 = 2 }
+"src/sc_neurocore/sensors/adc_to_spike_kernel.py" = { DOC105 = 2, DOC203 = 1, DOC605 = 2 }
+"src/sc_neurocore/sensors/dvs.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 3, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/serve/server.py" = { DOC105 = 2, DOC203 = 2, DOC301 = 1 }
+"src/sc_neurocore/sleep/circadian_optimizer.py" = { D100 = 1, DOC102 = 1, DOC103 = 1 }
+"src/sc_neurocore/sleep/protocol_library.py" = { D100 = 1, DOC605 = 2 }
+"src/sc_neurocore/sleep/report_generator.py" = { D100 = 1, DOC605 = 1 }
+"src/sc_neurocore/sleep/sleep_optimizer.py" = { D100 = 1, DOC102 = 1, DOC103 = 1, DOC605 = 1 }
+"src/sc_neurocore/sleep/sleep_stage_detector.py" = { D100 = 1, D205 = 1, D209 = 1 }
+"src/sc_neurocore/snn_optimizer/passes.py" = { DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/spatial/representations.py" = { D100 = 1, D102 = 2, D105 = 1, D200 = 1, D205 = 2, D401 = 1 }
+"src/sc_neurocore/spatial/transformer_3d.py" = { D100 = 1, D105 = 1, D205 = 2 }
+"src/sc_neurocore/spike_codec/__init__.py" = { DOC203 = 1 }
+"src/sc_neurocore/spike_codec/_predictive_kernels.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/spike_codec/_waveform_gpu.py" = { DOC203 = 1 }
+"src/sc_neurocore/spike_codec/_world_model.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_codec/aer_codec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_codec/catalogue.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/spike_codec/catalogue_types.py" = { DOC105 = 1, DOC601 = 4, DOC603 = 4 }
+"src/sc_neurocore/spike_codec/codec.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/spike_codec/delta_codec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_codec/isi_packet.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/spike_codec/predictive_codec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_codec/registry.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/spike_codec/spike_events.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 1, DOC201 = 4, DOC203 = 4, DOC501 = 2, DOC503 = 2, DOC602 = 2, DOC603 = 2, DOC605 = 1 }
+"src/sc_neurocore/spike_codec/streaming_codec.py" = { DOC105 = 6, DOC203 = 3, DOC404 = 1, DOC501 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_codec/waveform_codec.py" = { DOC101 = 1, DOC103 = 1, DOC104 = 1, DOC105 = 3, DOC201 = 1, DOC203 = 2, DOC501 = 1, DOC503 = 2, DOC601 = 1, DOC603 = 1, DOC605 = 1 }
+"src/sc_neurocore/spike_codec/waveform_compression.py" = { DOC105 = 4, DOC203 = 5 }
+"src/sc_neurocore/spike_codec/waveform_stream.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC201 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/spike_dsp/filters.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/spike_dsp/spectral.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/spike_dsp/wavelets.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/spike_gnn/spike_gnn.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_norm/normalizers.py" = { D102 = 6, D105 = 5, DOC601 = 5, DOC603 = 5 }
+"src/sc_neurocore/spike_ode/ode_layer.py" = { DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/spike_train_statistics/basic.py" = { DOC105 = 5, DOC203 = 3 }
+"src/sc_neurocore/spike_train_statistics/spectral.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/spike_train_statistics/variability.py" = { DOC105 = 3 }
+"src/sc_neurocore/spintronic/spintronic_mapper.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 16, DOC203 = 5, DOC601 = 6, DOC602 = 3, DOC603 = 9, DOC605 = 6 }
+"src/sc_neurocore/stochastic_doctor/diagnostics.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 5, DOC201 = 2, DOC203 = 4 }
+"src/sc_neurocore/studio/_event_training_runtime.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/_ice40_route_replay.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/_training_control.py" = { DOC105 = 2, DOC201 = 2, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/_training_conversion.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 2, DOC605 = 1 }
+"src/sc_neurocore/studio/_training_datasets.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/_training_evidence.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/_training_job.py" = { DOC105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/_training_live_attach.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/_training_weight_capture.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/analysis.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC109 = 3, DOC110 = 3, DOC203 = 4, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/analysis_contract.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/analysis_manifest.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/api/__init__.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/api/analysis_guards.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4 }
+"src/sc_neurocore/studio/api/analysis_jobs.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/api/audit_archive_jobs.py" = { DOC105 = 2 }
+"src/sc_neurocore/studio/api/candidate_jobs.py" = { DOC105 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/api/candidates.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/api/compiler.py" = { DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/api/compiler_result.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/api/design.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/api/evidence_jobs.py" = { DOC105 = 3 }
+"src/sc_neurocore/studio/api/fit_jobs.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/api/fits.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/api/frontend.py" = { DOC105 = 3, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"src/sc_neurocore/studio/api/host_job_tasks.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/api/host_jobs_schema.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/api/model_scan_jobs.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/api/runtime.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC109 = 2, DOC110 = 2, DOC203 = 3 }
+"src/sc_neurocore/studio/api/security.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/api/training_weight_jobs.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/app.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/behavior_probe.py" = { D202 = 11, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/benchmark_contribution.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/bit_true_execution.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/candidate_catalogue.py" = { DOC503 = 1 }
+"src/sc_neurocore/studio/candidate_diff.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/candidate_document.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/candidate_expressions.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/candidate_job_contract.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/candidate_job_tasks.py" = { DOC105 = 2 }
+"src/sc_neurocore/studio/candidate_package.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/candidate_run.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/candidate_unit_expressions.py" = { DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/candidate_unit_functions.py" = { DOC105 = 2 }
+"src/sc_neurocore/studio/candidate_unit_values.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/candidate_units.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/catalogue_query.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/catalogue_readiness.py" = { DOC105 = 1, DOC203 = 2, DOC301 = 1 }
+"src/sc_neurocore/studio/codegen.py" = { DOC105 = 3 }
+"src/sc_neurocore/studio/compile_traceability.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/compile_work_bound.py" = { DOC105 = 3 }
+"src/sc_neurocore/studio/constructor_buffer_budget.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/dcls.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/desktop/archive.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/desktop/bundle.py" = { DOC105 = 2, DOC605 = 1 }
+"src/sc_neurocore/studio/desktop/configuration.py" = { DOC105 = 2, DOC203 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/desktop/installation.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC301 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/desktop/installation_registration.py" = { DOC605 = 1 }
+"src/sc_neurocore/studio/desktop/paths.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/desktop/runtime.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/desktop/webview.py" = { DOC105 = 2, DOC301 = 2 }
+"src/sc_neurocore/studio/desktop/window.py" = { DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/equation_hardware_path.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/equation_ir.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 2, DOC602 = 1, DOC603 = 3 }
+"src/sc_neurocore/studio/equation_ir_schema.py" = { DOC601 = 6, DOC603 = 6, DOC605 = 2 }
+"src/sc_neurocore/studio/event_training_budget.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/event_training_contract.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/event_training_data.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 2 }
+"src/sc_neurocore/studio/evidence_chain.py" = { DOC105 = 1, DOC605 = 2 }
+"src/sc_neurocore/studio/evidence_classification.py" = { D202 = 2, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/evidence_receipt.py" = { DOC105 = 5, DOC203 = 3, DOC605 = 2 }
+"src/sc_neurocore/studio/evidence_scope.py" = { DOC105 = 2, DOC203 = 3 }
+"src/sc_neurocore/studio/evidence_seal.py" = { DOC105 = 3, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/studio/experiment_spec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC201 = 3, DOC203 = 3, DOC301 = 1 }
+"src/sc_neurocore/studio/firing_pattern.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/frequency_response.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/frontend_resources.py" = { DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/graph_job.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/hardware_path.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 9, DOC203 = 7, DOC602 = 1, DOC603 = 1, DOC605 = 2 }
+"src/sc_neurocore/studio/model_capabilities.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/model_catalogue.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 6 }
+"src/sc_neurocore/studio/model_compile_parameters.py" = { DOC503 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/model_cosim.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/model_guarantee.py" = { DOC105 = 4, DOC203 = 3 }
+"src/sc_neurocore/studio/model_numeric_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/model_run_contract.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 3, DOC203 = 6, DOC503 = 1, DOC605 = 2 }
+"src/sc_neurocore/studio/model_scan.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/model_simulate.py" = { DOC104 = 1, DOC105 = 1 }
+"src/sc_neurocore/studio/network.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/network_execution.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/network_graph.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC201 = 2, DOC203 = 4, DOC503 = 1 }
+"src/sc_neurocore/studio/network_graph_spec.py" = { DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/studio/network_hardware.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/network_hardware_cosim.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/network_nir.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC201 = 1, DOC203 = 3 }
+"src/sc_neurocore/studio/network_notebook.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"src/sc_neurocore/studio/nir_compile.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/nir_dependency.py" = { DOC201 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/notebook_document.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 3 }
+"src/sc_neurocore/studio/nullclines.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/action_evidence.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/platform/analysis_limits.py" = { DOC105 = 9, DOC109 = 8, DOC110 = 9, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/platform/api_process_lock.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/audit_quarantine_archive.py" = { D202 = 11, DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC601 = 6, DOC603 = 6 }
+"src/sc_neurocore/studio/platform/auth_throttle.py" = { DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/platform/backup_plan.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/platform/bootstrap.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/capabilities.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/compile_process.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/platform/deployment_profiles.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/equation_ir_process.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 3, DOC602 = 1, DOC603 = 4 }
+"src/sc_neurocore/studio/platform/evidence_bundle.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/evidence_limits.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/identity.py" = { DOC105 = 10, DOC109 = 9, DOC110 = 9, DOC503 = 3, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/studio/platform/identity_passwords.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/jobs_activity.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/jobs_admission.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC501 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/jobs_context.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/jobs_failures.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_connections.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_creation.py" = { DOC101 = 1, DOC103 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_recovery.py" = { DOC203 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_schema.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_supervisor.py" = { DOC203 = 1 }
+"src/sc_neurocore/studio/platform/jobs_ledger_writes.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 3 }
+"src/sc_neurocore/studio/platform/jobs_manager.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/jobs_reaper.py" = { DOC104 = 1, DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/platform/jobs_snapshot.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/jobs_worker_limits.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/jobs_worker_refusals.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/model_cosim_process.py" = { D202 = 1 }
+"src/sc_neurocore/studio/platform/nir_compile_process.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/operator.py" = { D202 = 7 }
+"src/sc_neurocore/studio/platform/policy_audit.py" = { D202 = 12, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC301 = 1, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/policy_audit_integrity.py" = { D202 = 10 }
+"src/sc_neurocore/studio/platform/policy_gateway.py" = { D202 = 12, DOC301 = 2 }
+"src/sc_neurocore/studio/platform/policy_models.py" = { D202 = 9, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/preflight.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/platform/process_worker.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/recording_uploads.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/sessions.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/storage_admission_client.py" = { DOC105 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_admission_digest.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_admission_response.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_artifact_chunks.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_artifact_client.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_artifact_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_artifact_read.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_artifact_seal.py" = { DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_cancel.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_cancel_client.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_cancel_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_configuration.py" = { DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_event_admission.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_event_worker_configuration.py" = { DOC203 = 1 }
+"src/sc_neurocore/studio/platform/storage_finish.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_finish_client.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_finish_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_generation_exchanges.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC301 = 2 }
+"src/sc_neurocore/studio/platform/storage_generation_supervisor.py" = { DOC301 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_isolated_jobs.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_isolated_runtime.py" = { DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/platform/storage_isolated_submit.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC301 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_launcher_client.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_launcher_client_settings.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/platform/storage_launcher_endpoint.py" = { DOC301 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_launcher_service.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_listener.py" = { DOC301 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_live_spool.py" = { DOC101 = 3, DOC103 = 3, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_mode.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/platform/storage_named_admission.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_named_admit.py" = { DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/platform/storage_named_tasks.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_preflight.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_purge.py" = { DOC105 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_purge_client.py" = { DOC101 = 1, DOC103 = 1 }
+"src/sc_neurocore/studio/platform/storage_purge_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_query.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_query_client.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC201 = 3, DOC203 = 3, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_query_pages.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_query_protocol.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/storage_record.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_record_client.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_recording_client.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_requester.py" = { DOC101 = 1, DOC103 = 1, DOC402 = 1, DOC404 = 1 }
+"src/sc_neurocore/studio/platform/storage_seed_ingress.py" = { DOC101 = 3, DOC103 = 3, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_service.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_spool_staging.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_supervision.py" = { DOC105 = 2 }
+"src/sc_neurocore/studio/platform/storage_supervision_client.py" = { DOC105 = 2 }
+"src/sc_neurocore/studio/platform/storage_supervision_protocol.py" = { DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/studio/platform/storage_transport.py" = { DOC503 = 2 }
+"src/sc_neurocore/studio/platform/storage_view_content.py" = { DOC105 = 3 }
+"src/sc_neurocore/studio/platform/storage_worker_bootstrap.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/storage_worker_grant.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC301 = 2, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/storage_worker_launcher.py" = { DOC301 = 1 }
+"src/sc_neurocore/studio/platform/storage_worker_spawn.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1 }
+"src/sc_neurocore/studio/platform/storage_worker_tree.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/synthesis_process.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3 }
+"src/sc_neurocore/studio/platform/training_checkpoint.py" = { D202 = 9, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/platform/training_config_storage.py" = { DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/platform/training_evidence.py" = { D202 = 13, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/platform/training_process.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC503 = 1 }
+"src/sc_neurocore/studio/platform/training_weight_loader.py" = { D202 = 2, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/studio/platform/training_weights.py" = { DOC105 = 9, DOC109 = 9, DOC110 = 9, DOC503 = 6, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/studio/precision_compare.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/presets.py" = { DOC203 = 2 }
+"src/sc_neurocore/studio/project.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 3, DOC503 = 2 }
+"src/sc_neurocore/studio/project_dataset_export.py" = { DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/studio/project_manifest.py" = { D202 = 4, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/project_paths.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/project_pipeline.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"src/sc_neurocore/studio/replay_notebook.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"src/sc_neurocore/studio/replay_pack.py" = { DOC105 = 9, DOC203 = 7, DOC503 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/resource_feedback.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC201 = 1, DOC203 = 3 }
+"src/sc_neurocore/studio/runtime_state_packet.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 2 }
+"src/sc_neurocore/studio/simulation.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/simulation_manifest.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/spike_log_evidence.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/state_layout.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/studio/synthesis.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/synthesis_capacity.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/synthesis_cell_costs.py" = { DOC203 = 1 }
+"src/sc_neurocore/studio/synthesis_profiles.py" = { DOC203 = 1 }
+"src/sc_neurocore/studio/synthesis_provenance.py" = { D202 = 9, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/studio/trace_import.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
+"src/sc_neurocore/studio/trace_projection.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/training.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 7, DOC201 = 1, DOC203 = 1, DOC403 = 1, DOC404 = 1 }
+"src/sc_neurocore/studio/training_contract.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC602 = 1, DOC603 = 2 }
+"src/sc_neurocore/studio/training_preregistration.py" = { DOC203 = 2, DOC503 = 1 }
+"src/sc_neurocore/studio/training_refusals.py" = { DOC105 = 1 }
+"src/sc_neurocore/studio/training_resume.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC602 = 1, DOC603 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/workspace_lifecycle.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 2, DOC201 = 3, DOC203 = 4, DOC503 = 1 }
+"src/sc_neurocore/studio/workspace_lock.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
+"src/sc_neurocore/studio/workspace_review.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
+"src/sc_neurocore/studio/workspace_schema.py" = { DOC105 = 4, DOC203 = 2, DOC503 = 1 }
+"src/sc_neurocore/studio/workspace_store.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 4, DOC201 = 1, DOC203 = 1, DOC602 = 1, DOC603 = 1, DOC605 = 1 }
+"src/sc_neurocore/swarm/__init__.py" = { D205 = 1, D400 = 1 }
+"src/sc_neurocore/swarm/agent.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/swarm/collective_fields.py" = { D100 = 1, DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/swarm/fitness.py" = { D100 = 1 }
+"src/sc_neurocore/swarm/neuroevolution_swarm.py" = { DOC105 = 1 }
+"src/sc_neurocore/swarm/swarm_env.py" = { D100 = 1, DOC105 = 1 }
+"src/sc_neurocore/symbolic/spike_logic.py" = { DOC105 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/bcm.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/clopath_stdp.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/dopamine_stdp.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/dot_product.py" = { D100 = 1, D102 = 1, D105 = 1, D205 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/gap_junction.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/r_stdp.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/sc_synapse.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/short_term_plasticity.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/stochastic_stdp.py" = { DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/tripartite.py" = { D102 = 1, D105 = 1, D401 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/synapses/triplet_stdp.py" = { D102 = 1, D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/temporal_hierarchy/multi_clock.py" = { D102 = 3, D205 = 1, DOC101 = 3, DOC103 = 3, DOC105 = 2, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/topology/analyzer.py" = { D102 = 1, DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/training/_sc_streams.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 2, DOC203 = 2 }
+"src/sc_neurocore/training/_stochastic_product_hdl.py" = { DOC105 = 1, DOC605 = 1 }
+"src/sc_neurocore/training/delay_linear.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/training/encoding.py" = { DOC105 = 2 }
+"src/sc_neurocore/training/equilibrium_propagation.py" = { D401 = 1, DOC105 = 3, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/training/loops.py" = { DOC105 = 3, DOC203 = 2 }
+"src/sc_neurocore/training/losses.py" = { DOC105 = 1 }
+"src/sc_neurocore/training/sc_correlation_regularizers.py" = { DOC105 = 3 }
+"src/sc_neurocore/training/sc_estimators.py" = { DOC101 = 5, DOC103 = 5, DOC105 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2, DOC605 = 2 }
+"src/sc_neurocore/training/sc_weight_export.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/training/snn_modules.py" = { DOC101 = 11, DOC103 = 11, DOC105 = 13, DOC203 = 13 }
+"src/sc_neurocore/training/stochastic_backprop.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC601 = 2, DOC603 = 2, DOC605 = 3 }
+"src/sc_neurocore/training/stochastic_backprop_export.py" = { DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/training/surrogate.py" = { DOC105 = 16 }
+"src/sc_neurocore/training/utils.py" = { DOC102 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC203 = 2 }
+"src/sc_neurocore/transfer/checkpoint.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/transfer/fine_tune.py" = { DOC105 = 3, DOC109 = 3, DOC110 = 3, DOC203 = 3, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/transformers/spikformer.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC203 = 5, DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/utils/adapter_discovery.py" = { DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/utils/adaptive.py" = { D100 = 1, D200 = 1, D401 = 1 }
+"src/sc_neurocore/utils/bitstreams.py" = { DOC105 = 8, DOC203 = 5, DOC501 = 2, DOC503 = 2, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/utils/connectomes.py" = { D100 = 1, D200 = 2, D406 = 1, D407 = 1 }
+"src/sc_neurocore/utils/decorrelators.py" = { D100 = 1, D102 = 3, D105 = 2, D200 = 1, D205 = 2 }
+"src/sc_neurocore/utils/deprecation.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/utils/fault_injection.py" = { D100 = 1, D200 = 3, D401 = 1 }
+"src/sc_neurocore/utils/fsm_activations.py" = { D100 = 1, D102 = 4, D105 = 1, D205 = 1 }
+"src/sc_neurocore/utils/lds_decorrelation.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/utils/logging.py" = { D102 = 1, DOC105 = 1, DOC110 = 1 }
+"src/sc_neurocore/utils/model_bridge.py" = { D100 = 1, D200 = 3, D401 = 1 }
+"src/sc_neurocore/utils/profiling.py" = { DOC105 = 1, DOC203 = 1 }
+"src/sc_neurocore/utils/registry.py" = { D401 = 1 }
+"src/sc_neurocore/utils/rng.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC109 = 5, DOC110 = 5, DOC203 = 4, DOC301 = 1 }
+"src/sc_neurocore/uvm_gen/_rtl.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/verification/formal_proofs.py" = { DOC101 = 1, DOC103 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/verification/safety.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"src/sc_neurocore/verification/snn_standard.py" = { D105 = 3 }
+"src/sc_neurocore/verification/temporal_properties.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 5, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/viz/neuro_art.py" = { D100 = 1, D200 = 1, D205 = 1, D401 = 1 }
+"src/sc_neurocore/viz/plots.py" = { D401 = 2, DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
+"src/sc_neurocore/viz/web_viz.py" = { D100 = 1, D102 = 1, D200 = 1 }
+"src/sc_neurocore/world_model/_lgssm_em.py" = { DOC105 = 1 }
+"src/sc_neurocore/world_model/_lgssm_filter.py" = { DOC105 = 1 }
+"src/sc_neurocore/world_model/_lgssm_types.py" = { DOC601 = 3, DOC603 = 3 }
+"src/sc_neurocore/world_model/_predictive_world_model.py" = { DOC105 = 4, DOC203 = 4, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/world_model/planner.py" = { DOC105 = 2, DOC203 = 2 }
+"src/scpn_neurocore/bridge.py" = { D105 = 1 }
+"src/scpn_neurocore/receiver.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"tools/accel_stub_triage.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1 }
+"tools/acquire_posner_external_data.py" = { D103 = 1 }
+"tools/adc_to_spike_reference.py" = { D101 = 2, D102 = 10 }
+"tools/audit_model_docs.py" = { DOC105 = 5 }
+"tools/benchmark_coverage_census.py" = { DOC105 = 8, DOC203 = 8 }
+"tools/benchmark_evidence_gate.py" = { DOC105 = 2, DOC203 = 3 }
+"tools/benchmark_quantum_cognition.py" = { D103 = 5 }
+"tools/benchmark_variant_source_hashes.py" = { DOC105 = 4, DOC201 = 3, DOC203 = 4 }
+"tools/brunel_parity_check.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/build_studio_remote.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1 }
+"tools/capability_manifest.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 3 }
+"tools/check_devcontainer_versions.py" = { DOC105 = 3, DOC203 = 2 }
+"tools/check_github_app_token_compat.py" = { D100 = 1, D103 = 1 }
+"tools/check_ir_circt.py" = { DOC105 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/check_manylinux_tag.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/check_mojo_isa_baseline.py" = { D103 = 1 }
+"tools/check_rust_msrv.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/check_secrets.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"tools/ci_install_common.py" = { DOC501 = 1, DOC503 = 1 }
+"tools/ci_workflow_inventory.py" = { DOC105 = 7, DOC203 = 5, DOC605 = 1 }
+"tools/commit_subject_check.py" = { DOC105 = 2, DOC203 = 5, DOC501 = 1, DOC503 = 1 }
+"tools/compare_experimental_suites.py" = { D103 = 2 }
+"tools/compose_studio_bundle.py" = { DOC105 = 1 }
+"tools/cosim_axonal_delay_verilog.py" = { D101 = 1, D103 = 6 }
+"tools/cosim_dcls_q88_vs_pytorch.py" = { D100 = 1, D103 = 6 }
+"tools/cosim_dense_int8_verilog.py" = { D101 = 1, D103 = 8, D205 = 1, D209 = 1 }
+"tools/cosim_q88_vs_pytorch.py" = { D103 = 1, D205 = 1 }
+"tools/cosim_shd_event_axi.py" = { DOC105 = 5, DOC203 = 2, DOC501 = 2, DOC503 = 2, DOC605 = 1 }
+"tools/cosim_shd_event_core.py" = { DOC105 = 4, DOC203 = 2, DOC605 = 1 }
+"tools/cosim_shd_int_core.py" = { DOC105 = 1 }
+"tools/cosim_shd_top_verilog.py" = { D101 = 1, D103 = 7 }
+"tools/cosim_vmin_lif_verilog.py" = { D101 = 1, D103 = 2, D205 = 1, D209 = 2 }
+"tools/coverage_exception_gate.py" = { DOC105 = 2, DOC203 = 4 }
+"tools/coverage_exclusion_ratchet.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 9, DOC201 = 2, DOC203 = 16 }
+"tools/coverage_scope.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/crate_format_check.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/crates_io_release_status.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/doc_debt_ceiling.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 2 }
+"tools/docstring_policy_git.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/docstring_policy_guard.py" = { DOC105 = 2 }
+"tools/docstring_policy_scope.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/documentation_debt.py" = { DOC105 = 1, DOC203 = 3, DOC605 = 2 }
+"tools/emit_catalogue_formal.py" = { DOC105 = 1 }
+"tools/emit_studio_manifest.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
+"tools/engine_abi_contracts.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
+"tools/engine_abi_inventory.py" = { DOC105 = 1, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
+"tools/engine_bindings_location.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/engine_semver_check.py" = { DOC105 = 2, DOC203 = 3 }
+"tools/extract_shd_weights.py" = { D205 = 1, D400 = 1, D401 = 1 }
+"tools/extract_shd_weights_support.py" = { D100 = 1 }
+"tools/facet_receipt.py" = { DOC105 = 4, DOC201 = 1, DOC203 = 2, DOC503 = 1 }
+"tools/facet_receipt_evidence.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 1, DOC605 = 1 }
+"tools/formal_assertion_enables.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/formal_evidence_validation.py" = { DOC105 = 1, DOC203 = 4, DOC601 = 1, DOC603 = 1 }
+"tools/formal_execution_accounting.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/formal_external_evidence.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/formal_job_inputs.py" = { DOC105 = 1, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/formal_log_normalization.py" = { DOC105 = 2 }
+"tools/formal_nonvacuity.py" = { DOC203 = 3 }
+"tools/formal_nonvacuity_evidence.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/formal_public_identity.py" = { DOC105 = 1 }
+"tools/formal_qualified_run.py" = { DOC105 = 1 }
+"tools/formal_receipt_identity.py" = { DOC105 = 3, DOC203 = 2 }
+"tools/formal_resource_accounting.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/formal_resource_evidence.py" = { DOC105 = 3, DOC203 = 3 }
+"tools/formal_resource_policy.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/formal_solver_repair.py" = { DOC105 = 1 }
+"tools/fpga_calibration_model.py" = { DOC105 = 1 }
+"tools/fpga_deploy.py" = { D103 = 3 }
+"tools/function_synthesis.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/function_synthesis_aiger.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 4, DOC203 = 1, DOC503 = 4, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_bdd.py" = { DOC105 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_cache.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC301 = 2, DOC404 = 1, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_checkpoints.py" = { DOC105 = 2, DOC503 = 2 }
+"tools/function_synthesis_dsp_contracts.py" = { DOC105 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_dsp_ports.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 2, DOC503 = 1 }
+"tools/function_synthesis_dsp_proof.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_exports.py" = { DOC105 = 3, DOC503 = 2 }
+"tools/function_synthesis_gia.py" = { DOC101 = 2, DOC103 = 2, DOC503 = 2 }
+"tools/function_synthesis_gia_partition.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1 }
+"tools/function_synthesis_gia_protocol.py" = { DOC105 = 1, DOC503 = 1 }
+"tools/function_synthesis_json.py" = { DOC105 = 3, DOC203 = 1, DOC503 = 2 }
+"tools/function_synthesis_mapping_stages.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1 }
+"tools/function_synthesis_netlist.py" = { DOC105 = 3, DOC203 = 1, DOC503 = 1, DOC601 = 3, DOC603 = 3 }
+"tools/function_synthesis_partition.py" = { DOC105 = 4, DOC203 = 1, DOC503 = 2 }
+"tools/function_synthesis_polynomial.py" = { DOC105 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_proof.py" = { DOC105 = 2, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_records.py" = { DOC105 = 1, DOC203 = 2, DOC601 = 2, DOC603 = 2 }
+"tools/function_synthesis_report.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
+"tools/function_synthesis_retention.py" = { DOC105 = 2, DOC404 = 1, DOC503 = 2 }
+"tools/function_synthesis_source_proof.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 2 }
+"tools/function_synthesis_structural_proof.py" = { DOC101 = 1, DOC103 = 1, DOC301 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_toolchain.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 1, DOC301 = 1, DOC503 = 2, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_word_graph.py" = { DOC105 = 3, DOC203 = 4, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/function_synthesis_word_groups.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_word_proof.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
+"tools/function_synthesis_yosys.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
+"tools/gen_vivado_project.py" = { D100 = 1, D101 = 2, D102 = 1, D103 = 5 }
+"tools/gen_vmin_lif_lut.py" = { D205 = 2, D401 = 1 }
+"tools/generate_backend_speed_table.py" = { DOC105 = 3, DOC203 = 1 }
+"tools/generate_evidence_seal_vectors.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/generate_model_descriptors.py" = { D103 = 1, D202 = 4 }
+"tools/generate_studio_openapi.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"tools/generate_tim_shd_vertex_configs.py" = { D103 = 1 }
+"tools/go_coverage_budget.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 3, DOC503 = 3 }
+"tools/go_coverage_consumer_inputs.py" = { DOC301 = 1 }
+"tools/go_coverage_environment.py" = { DOC105 = 5, DOC203 = 6 }
+"tools/go_coverage_images.py" = { DOC105 = 1, DOC301 = 1 }
+"tools/go_coverage_profiles.py" = { DOC105 = 4, DOC203 = 4, DOC605 = 1 }
+"tools/go_coverage_records.py" = { DOC105 = 2, DOC503 = 1 }
+"tools/go_coverage_trace.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/go_doc_findings.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1 }
+"tools/go_doc_history.py" = { DOC105 = 1 }
+"tools/go_doc_measurement.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1 }
+"tools/go_doc_ratchet.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1 }
+"tools/go_mat_coverage_build.py" = { DOC105 = 1, DOC301 = 1, DOC503 = 1 }
+"tools/gpu_waveform_encoder_evidence.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/hardware_path_support.py" = { DOC105 = 3, DOC203 = 1 }
+"tools/ice40_up5k_calibration.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 6, DOC203 = 7 }
+"tools/install_baseline_rust_toolchain.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/install_profile_audit.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/installed_codec_wire.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/json_sidecar.py" = { DOC203 = 1 }
+"tools/julia_lane_inventory.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 1, DOC203 = 7 }
+"tools/license_matrix.py" = { D202 = 7 }
+"tools/lut_accuracy_report.py" = { DOC105 = 1 }
+"tools/mlperf_sc_report.py" = { D103 = 1 }
+"tools/mlperf_sc_run.py" = { D103 = 1 }
+"tools/mnist_reproducibility_manifest.py" = { D103 = 1 }
+"tools/model_behaviour_report.py" = { DOC105 = 6, DOC203 = 4 }
+"tools/model_behaviour_variants.py" = { DOC105 = 4, DOC203 = 5 }
+"tools/model_identity_ledger.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"tools/mojo_lane_inventory.py" = { DOC105 = 4, DOC203 = 9 }
+"tools/online_o1_adaptation_benchmark.py" = { D103 = 1 }
+"tools/optimise_sc_design.py" = { D103 = 2 }
+"tools/populate_behavior_tags.py" = { D103 = 1, D202 = 3 }
+"tools/posner_extended.py" = { D406 = 1, D407 = 1 }
+"tools/preflight.py" = { DOC105 = 7, DOC203 = 6 }
+"tools/pytest_shard_plan.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/pytest_shards.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 4, DOC503 = 4 }
+"tools/python_api_check.py" = { DOC105 = 3, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
+"tools/quantum/extract_orca_nmr.py" = { D103 = 1 }
+"tools/quantum/extract_orca_params.py" = { D103 = 1, D406 = 2, D407 = 2 }
+"tools/readiness_artifact_refresh.py" = { DOC203 = 1 }
+"tools/readiness_evidence_index.py" = { DOC101 = 1, DOC103 = 1 }
+"tools/record_readiness_receipt.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/reference_trace_evidence.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/run_doctests.py" = { DOC105 = 3, DOC203 = 2 }
+"tools/run_experimental_path.py" = { D103 = 1 }
+"tools/run_experimental_suite.py" = { D103 = 2 }
+"tools/run_kuramoto_rtl_error_report.py" = { D103 = 1 }
+"tools/runtime_state_conformance.py" = { DOC105 = 2, DOC203 = 2, DOC501 = 2, DOC503 = 2 }
+"tools/rust_doc_history.py" = { DOC105 = 1, DOC503 = 1 }
+"tools/rust_doc_measurement.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/rust_doc_ratchet.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 1, DOC203 = 1 }
+"tools/rust_doc_symbols.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 2 }
+"tools/rust_model_field_docs.py" = { DOC105 = 2, DOC203 = 2 }
+"tools/rust_toolchain_pin.py" = { DOC105 = 2, DOC203 = 3 }
+"tools/sc_nc_import_gate.py" = { DOC105 = 1, DOC501 = 2, DOC503 = 2 }
+"tools/scan_wheel_isa.py" = { DOC105 = 1 }
+"tools/security_scan/advisory_exceptions.py" = { DOC105 = 2, DOC203 = 3, DOC503 = 2 }
+"tools/security_scan/ci_security_packet.py" = { D103 = 5, DOC105 = 1 }
+"tools/security_scan/conda_dependency_audit.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"tools/security_scan/conda_dependency_reports.py" = { DOC105 = 1, DOC203 = 3, DOC503 = 2 }
+"tools/security_scan/locked_dependency_audit.py" = { DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
+"tools/security_scan/locked_dependency_inventory.py" = { DOC105 = 2, DOC203 = 4, DOC503 = 4 }
+"tools/security_scan/locked_dependency_reports.py" = { DOC105 = 3, DOC203 = 3, DOC503 = 1 }
+"tools/security_scan/locked_native_process.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"tools/security_scan/locked_native_reports.py" = { DOC203 = 1 }
+"tools/security_scan/npm_advisory_exceptions.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 2, DOC203 = 7, DOC503 = 2 }
+"tools/security_scan/python_advisory_exceptions.py" = { DOC105 = 4, DOC203 = 4 }
+"tools/security_scan/python_code_scanner_plan.py" = { D103 = 3 }
+"tools/security_scan/python_dependency_audit.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
+"tools/security_scan/python_dependency_profiles.py" = { DOC203 = 2 }
+"tools/security_scan/release_security_artifact_index.py" = { D103 = 2, DOC105 = 2, DOC203 = 1 }
+"tools/security_scan/release_security_sweep.py" = { DOC203 = 1 }
+"tools/security_scan/run_benchmark_regression_scanners.py" = { D103 = 3 }
+"tools/security_scan/run_lightweight_security_scanners.py" = { DOC105 = 2 }
+"tools/security_scan/run_osv_scanners.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/security_scan/run_python_compliance_scanners.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/security_scan/run_rust_security_scanners.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/security_scan/run_syft_cyclonedx_scanners.py" = { DOC105 = 2, DOC203 = 1 }
+"tools/security_scan/run_typing_scanners.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
+"tools/security_scan/rust_supply_chain_scanner_plan.py" = { D103 = 3 }
+"tools/shd_q88_reference.py" = { D205 = 1, D406 = 1, D407 = 1 }
+"tools/side_channel_benchmark.py" = { D103 = 1 }
+"tools/side_channel_hdl_emit.py" = { D103 = 1 }
+"tools/snn_memory_discipline_audit.py" = { D100 = 1, D202 = 12, DOC105 = 1, DOC109 = 1, DOC110 = 1 }
+"tools/source_change_reviews.py" = { DOC203 = 2 }
+"tools/source_code_equivalence.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 5, DOC203 = 6 }
+"tools/stochastic_backprop_benchmark.py" = { D103 = 1 }
+"tools/studio_desktop_assembly_process.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"tools/studio_desktop_install_wheels.py" = { DOC105 = 1, DOC203 = 1 }
+"tools/studio_desktop_probe_runtime.py" = { DOC203 = 1 }
+"tools/studio_desktop_runtime_inventory.py" = { DOC105 = 3, DOC203 = 1, DOC605 = 1 }
+"tools/studio_desktop_wheel_catalog.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 2, DOC603 = 2, DOC605 = 2 }
+"tools/studio_desktop_wheel_destination.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC203 = 3, DOC605 = 1 }
+"tools/studio_event_runtime_environment.py" = { DOC105 = 1 }
+"tools/studio_evidence_verify.py" = { DOC105 = 4, DOC203 = 5, DOC501 = 2, DOC503 = 2 }
+"tools/studio_installed_acceptance.py" = { DOC101 = 5, DOC103 = 5, DOC201 = 3, DOC203 = 4 }
+"tools/toolchain_manifest.py" = { DOC105 = 3, DOC203 = 4, DOC605 = 1 }
+"tools/train_pretrained_mnist.py" = { DOC105 = 3, DOC203 = 2 }
+"tools/ultrascale_dense_folding.py" = { D101 = 1, D102 = 1, D202 = 1 }
+"tools/validate_experimental_reports.py" = { D101 = 1, D102 = 1, D103 = 2 }
+"tools/validate_mnist_sc_checkpoint.py" = { D101 = 1, D103 = 1 }
+"tools/verify_ibm_heron.py" = { D103 = 7 }
+"tools/version_surface_audit.py" = { DOC105 = 4 }
+"tools/vivado_report.py" = { D103 = 1 }
+"tools/yosys_synth.py" = { DOC105 = 2, DOC203 = 1 }

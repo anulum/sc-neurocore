@@ -186,6 +186,12 @@ repos:
         additional_dependencies: ["import-linter==2.18"]
         pass_filenames: false
         files: '^(src/sc_neurocore/.*\.py|pyproject\.toml)$'
+      - id: docstring-ratchet
+        name: docstring findings do not rise
+        entry: python -m tools.docstring_ratchet
+        language: system
+        require_serial: true
+        files: '^(src|tools|scripts)/.*\.py$'
       - id: complexity-ratchet
         name: Python function complexity does not rise
         entry: python tools/complexity_ratchet.py

@@ -520,6 +520,26 @@ remove the entry together with the import, and put a shared part into a lower la
 
 The split import gate below measures the same sources against another order, that of the planned extractions.
 
+### Python docstring ratchet
+
+Everything public in `src`, `tools` and `scripts` has a docstring in the numpy convention, and the docstring agrees with
+the signature. Ruff's `D` rules check the first, pydoclint checks the second: arguments with their types and defaults,
+returns, yields, raised exceptions and attributes. A type in a docstring is written as in the signature, `list[str]`
+and not `list of str`. An exception that a called function raises may be documented too; one that the function raises
+itself must be.
+
+`tools/docstring_ceiling.toml` records the findings each file had when the ratchet was introduced. The figures only
+fall, and a new file has none:
+
+```bash
+python -m tools.docstring_ratchet src/sc_neurocore/refusals.py
+python -m tools.docstring_ratchet
+python -m tools.docstring_ratchet --update
+```
+
+The commit hook measures the changed files, and the lint job measures all of them. After a repair, `--update` records
+the lower figure. A renamed file keeps its figures, and an edited figure is compared with the one before the push.
+
 ### Python complexity ratchet
 
 A Python function in `src/sc_neurocore`, `tools` or `scripts` may have a cyclomatic complexity of at most 10, as Ruff
