@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Linux wheels of the engine
+
+# The engine is built in the manylinux_2_28 container, so its wheels run on every Linux distribution
+# with glibc 2.28 or newer: RHEL 8, Debian 10, Ubuntu 20.04 and all later ones. A build on the runner
+# itself would need the glibc of the runner. The release of cibuildwheel in requirements/cibuildwheel.txt
+# fixes the container image by digest.
+[tool.cibuildwheel]
+# The two supported interpreters; the free-threaded builds are not supported.
+build = ["cp314-*", "cp315-*"]
+skip = ["*-musllinux_*", "cp3??t-*"]
+build-frontend = { name = "build", args = ["--no-isolation"] }
+before-all = "bash {project}/tools/install_container_rust.sh {project}"
+# maturin comes from the same hash-locked file as on the other systems, not from an isolated build.
+before-build = "python -m pip install --require-hashes -r {project}/requirements/maturin.txt"
+before-test = "python -m pip install --require-hashes -r {project}/requirements/wheels-test.txt"
+test-command = "python {project}/tools/engine_wheel_smoke.py"
+
+[tool.cibuildwheel.environment]
+PATH = "$HOME/.cargo/bin:$PATH"
+MATURIN_PEP517_ARGS = "--locked"
+CARGO_HTTP_MULTIPLEXING = "false"
+CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+
+[tool.cibuildwheel.linux]
+archs = ["native"]
+manylinux-x86_64-image = "manylinux_2_28"
+manylinux-aarch64-image = "manylinux_2_28"

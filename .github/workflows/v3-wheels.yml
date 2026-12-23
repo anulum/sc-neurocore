@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025-vs2026, macos-26]
+        os: [windows-2025-vs2026, macos-26]
         python-version: ["3.14", "3.15"]
     steps:
       - name: Harden the runner (audit egress)
@@ -91,13 +91,18 @@ jobs:
           name: wheel-${{ matrix.os }}-py${{ matrix.python-version }}
           path: dist/*.whl
 
-  build-linux-arm:
-    name: Build wheel (linux-arm64, ${{ matrix.python-version }})
-    runs-on: ubuntu-24.04
+  # The Linux wheels are built in the manylinux_2_28 container (tools/cibuildwheel.toml), each on a
+  # runner of its own architecture, and loaded there, where the C library is the oldest supported one.
+  build-linux-wheels:
+    name: Build and load wheels (${{ matrix.target.artifact }})
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.14", "3.15"]
+        target:
+          - {runner: ubuntu-24.04, artifact: ubuntu-24.04}
+          - {runner: ubuntu-24.04-arm, artifact: linux-arm64}
     steps:
       - name: Harden the runner (audit egress)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -107,30 +112,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # stable
-        with:
-          toolchain: "1.100.1"
-          targets: aarch64-unknown-linux-gnu
-
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.14.11"
 
-      - name: Install maturin + cross-compile deps
+      - name: Build the wheels in the container and load them there
         run: |
-          pip install --require-hashes -r requirements/maturin.txt
-          sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu g++-aarch64-linux-gnu
+          python -m pip install --require-hashes -r requirements/cibuildwheel.txt
+          python -m cibuildwheel --config-file tools/cibuildwheel.toml --output-dir dist bridge
 
-      - name: Build ARM64 wheel
-        env:
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+      - name: Compare each wheel's platform tag with the symbols it needs
         run: |
-          cd bridge
-          # Target the exact matrix interpreter rather than --find-interpreter:
-          # the latter also discovers the runner's free-threaded pythonX.Yt, a
-          # build this wheel set does not target.
-          maturin build --locked --release --target aarch64-unknown-linux-gnu \
-            --interpreter python${{ matrix.python-version }} --out ../dist/
+          python -m pip install --require-hashes -r requirements/packaging-check.txt
+          python tools/check_manylinux_tag.py dist/*.whl
 
       - name: Reject interpreter caches in wheels
         shell: bash
@@ -153,15 +147,23 @@ jobs:
               assert not caches, (wheel.name, caches)
           PY
 
-      - name: Upload wheel artifact
+      - name: Upload the wheel for CPython 3.14
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: wheel-linux-arm64-py${{ matrix.python-version }}
-          path: dist/*.whl
+          name: wheel-${{ matrix.target.artifact }}-py3.14
+          path: dist/*-cp314-*.whl
+          if-no-files-found: error
+
+      - name: Upload the wheel for CPython 3.15
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wheel-${{ matrix.target.artifact }}-py3.15
+          path: dist/*-cp315-*.whl
+          if-no-files-found: error
 
   test-wheels:
     name: Test wheel (${{ matrix.os }}, ${{ matrix.python-version }})
-    needs: build-wheels
+    needs: [build-wheels, build-linux-wheels]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

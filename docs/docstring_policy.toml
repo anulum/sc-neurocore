@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5817
+expected_file_count = 5819
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -171,6 +171,10 @@ rationale = "Tests of the check of file names in the documentation, against real
 [[file]]
 path = "tests/test_tools/test_docstring_ratchet.py"
 rationale = "Tests of the docstring ratchet on real repositories."
+
+[[file]]
+path = "tests/test_tools/test_engine_wheel_platforms.py"
+rationale = "Tests of the container build of the Linux engine wheels."
 
 [[file]]
 path = "tests/test_tools/test_generate_llms_txt.py"
@@ -511,6 +515,10 @@ rationale = "Check that every repository file a documentation page names is held
 [[file]]
 path = "tools/docstring_ratchet.py"
 rationale = "Ratchet that holds the docstring findings of each Python file."
+
+[[file]]
+path = "tools/engine_wheel_smoke.py"
+rationale = "Short check of an installed engine wheel."
 
 [[file]]
 path = "tools/generate_llms_txt.py"

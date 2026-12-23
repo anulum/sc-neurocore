@@ -521,6 +521,19 @@ python -m tools.release_vex --sbom sbom.json --version 4.4.0 --timestamp 2026-12
   --evidence vex-osv --output vex.cdx.json
 ```
 
+### Linux wheels of the engine
+
+The wheel workflow builds the Linux wheels in the `manylinux_2_28` container, so they load on every distribution with
+glibc 2.28 or newer. `tools/cibuildwheel.toml` holds the settings and `requirements/cibuildwheel.txt` the builder, whose
+release fixes the container image by digest. `tools/install_container_rust.sh` installs Rust from a rustup with a
+reviewed digest, and `tools/engine_wheel_smoke.py` loads each wheel in the container and lets a neuron fire. The release
+workflow still builds on the runner; it takes over the container after the first hosted run of this one.
+
+```bash
+python -m pip install --require-hashes -r requirements/cibuildwheel.txt
+python -m cibuildwheel --config-file tools/cibuildwheel.toml --output-dir dist bridge
+```
+
 ### Prose of the pages
 
 Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in

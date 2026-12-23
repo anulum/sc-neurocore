@@ -18,14 +18,14 @@ This text was part of the repository README until the README became a short land
 |----------|---------|
 | **audit-cadence.yml** | Scheduled repository, release-evidence, and policy audits |
 | **ci.yml** | Lint (ruff format + ruff check + bandit) + Test (Python 3.14 with the coverage gate, Python 3.15 without coverage) + Build |
-| **recorder-coverage.yml** | Native Linux/Windows recorder branch coverage, required artifacts, and portable gap enforcement |
+| **recorder-coverage.yml** | Native Linux/Windows recorder branch coverage, required artefacts, and portable gap enforcement |
 | **compiler-e2e.yml** | Compiler end-to-end lowering, simulation, and evidence gates |
 | **v3-engine.yml** | Rust engine `cargo test` + `cargo clippy` |
-| **v3-wheels.yml** | Cross-platform wheels (Linux, macOS, Windows × Python 3.14 and 3.15) |
+| **v3-wheels.yml** | Engine wheels for Linux x86-64 and ARM64 (glibc 2.28 container), macOS and Windows, each for Python 3.14 and 3.15 |
 | **docker.yml** | Build & push Docker image to GHCR on release tags |
 | **docs.yml** | MkDocs → GitHub Pages; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
 | **publish.yml** | Publish `sc-neurocore`, engine wheels, and `engine/` crate releases; retries skip already-published PyPI/crates.io versions |
-| **pypi-downloads.yml** | Daily PyPI download history on the serialized `metrics` branch |
+| **pypi-downloads.yml** | Daily PyPI download history on the serialised `metrics` branch |
 | **release.yml** | On a version tag or a tagged-release backfill, call `release-build.yml`, then attach the built and attested release assets to the GitHub Release |
 | **release-build.yml** | Reusable: build the sdist, SBOMs and security packet, check the installed Studio, and sign each release attachment's build provenance with this workflow's identity (SLSA Build Level 3) |
 | **benchmark.yml** | Performance benchmarks, started by hand with a run reason and change reference |

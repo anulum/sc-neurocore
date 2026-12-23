@@ -162,8 +162,10 @@ uses it for supported hot paths. If it is absent, Python/NumPy fallbacks remain
 available.
 
 Release automation builds pre-built `sc_neurocore_engine` wheels with `maturin`
-for CPython 3.14 and 3.15 on Linux x86_64/aarch64, macOS, and Windows. Prefer a
-matching release wheel:
+for CPython 3.14 and 3.15 on Linux x86_64/aarch64, macOS on Apple silicon, and
+Windows x86_64. The Linux wheels up to release 4.3.0 need glibc 2.39 or newer,
+which Ubuntu 24.04 and Debian 13 have; RHEL 9, Debian 12 and Ubuntu 22.04 do not.
+Prefer a matching release wheel:
 
 ```bash
 python -m pip install sc_neurocore_engine
@@ -319,7 +321,7 @@ The GitHub Release and PyPI builds verify their base wheel on Linux with
 CPython 3.14. Each build runs every catalogue variant in a base-only environment
 and in an installation with its matching Rust engine wheel. The build
 stores the wheel-bound reports and the installed CLI backend inspection
-in the `installed-release-codecs` workflow artifact. It also saves one
+in the `installed-release-codecs` workflow artefact. It also saves one
 `codecs-aer-<sender>-<receiver>.json` report for each local UDP transfer
 test. The Python to Python test runs without the engine installed. The
 other three combinations use the matching wheel pair.
@@ -335,7 +337,7 @@ environment reads those bytes. The build compares the four
 Before publishing the Rust wheel, the PyPI workflow also runs the full
 installed native catalogue against each engine wheel from the release
 matrix on its matching platform and Python version. These reports are
-stored as `installed-engine-codecs-<platform>-py<version>` artifacts.
+stored as `installed-engine-codecs-<platform>-py<version>` artefacts.
 
 ### Check installed codec wheels locally
 
@@ -495,7 +497,7 @@ tail of the second codec frame. The crop selects four occurrences and
 keeps three occupied cells. Both installations also run the damaged-batch
 test, including a silent selection that ends before the damaged batch.
 
-The installed codec artifact contains `codecs-dvs-python.json` and
+The installed codec artefact contains `codecs-dvs-python.json` and
 `codecs-dvs-rust.json` from the writers, plus `codecs-dvs-python-rust.json`
 and `codecs-dvs-rust-python.json` from the readers. The job compares all
 four reports, including the source digest, clock, crop, event counts,
@@ -523,7 +525,7 @@ same 3 ms step. Each has 130 rows, including a final three-row frame.
 The writer removes its temporary source JSON before the other installation
 reconstructs it from `context.json` and `spikes.sc-codec` alone.
 
-In the installed codec artifact, `codecs-scpn-python.json` and
+In the installed codec artefact, `codecs-scpn-python.json` and
 `codecs-scpn-rust.json` record the SHA-256 digests of the original
 datastream and both transfer files for each case. The receiving wheels
 produce `codecs-scpn-python-rust.json` and `codecs-scpn-rust-python.json`

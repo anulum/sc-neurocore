@@ -38,7 +38,6 @@ wheel_jobs = [
     "publish.yml:build-engine-linux-arm",
     "publish.yml:smoke-engine-wheels",
     "v3-wheels.yml:build-wheels",
-    "v3-wheels.yml:build-linux-arm",
     "v3-wheels.yml:test-wheels",
 ]
 # The next CPython while it is a pre-release: setup-python picks its newest one.
