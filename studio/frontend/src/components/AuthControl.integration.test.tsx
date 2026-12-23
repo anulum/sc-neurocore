@@ -162,6 +162,22 @@ async function elsewhere(action: () => unknown): Promise<void> {
   await act(async () => { await action(); });
 }
 
+/**
+ * Change the work on the page. The run that follows by itself comes to its end first, so it is none of
+ * the requests a case looks at.
+ *
+ * @param duration - The new duration of the experiment.
+ */
+async function change(duration: number): Promise<void> {
+  requests.length = 0;
+  await elsewhere(async () => {
+    get().setDuration(duration);
+    await expect.poll(() => requests, { timeout: 10_000 }).toContain("POST /api/simulate");
+    await dom.happyDOM.waitUntilComplete();
+  });
+  requests.length = 0;
+}
+
 /** The names of the projects the service holds, asked for by the same person signed in again. */
 async function heldProjects(): Promise<string[]> {
   await elsewhere(() => get().loginBrowserUser("alice", password));
@@ -190,7 +206,7 @@ async function freshStore() {
 }
 
 it("signs in with what the form holds, and keeps the work of a session that ended by itself", async () => {
-  await elsewhere(() => { get().setDuration(55); });
+  await change(55);
   await logoutStudioBrowserUser();
   await elsewhere(() => get().loadAuthSession());
   expect(host.querySelector(".auth-error")?.textContent).toBeTruthy();
@@ -205,7 +221,7 @@ it("signs in with what the form holds, and keeps the work of a session that ende
 }, 60_000);
 
 it("asks what is to become of the work, and signs nobody out who stays", async () => {
-  await elsewhere(() => { get().setDuration(123); });
+  await change(123);
   const left = token();
   for (const stay of [() => { button("Stay signed in").click(); }, () => { dialog()?.close(); }]) {
     askToLeave();
@@ -247,7 +263,7 @@ it("closes the work without saving it, ends the session and leaves nothing of it
 it("saves the work to the project it was opened from, and signs out once the service has it", async () => {
   await saveProject("opened", { duration: 5 }, null);
   await elsewhere(() => get().loadProjectFromServer("opened"));
-  await elsewhere(() => { get().setDuration(321); });
+  await change(321);
   askToLeave();
   expect(field().value).toBe("opened");
   // A stray blank does not make it another project, whose name would be taken.
@@ -265,7 +281,7 @@ it("tells why a save was refused, keeps the person signed in, and saves under an
   await saveProject("shared", { duration: 5 }, null);
   await elsewhere(() => get().loadProjectFromServer("shared"));
   await saveProject("shared", { duration: 6 }, 1);
-  await elsewhere(() => { get().setDuration(77); });
+  await change(77);
   askToLeave();
   requests.length = 0;
   await press("Save and sign out");

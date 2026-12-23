@@ -107,7 +107,11 @@ afterEach(async () => {
   holds.length = 0;
   for (const release of releases.splice(0)) release();
   root?.unmount();
+  // The service keeps only a few uploads of one person. Those the page still had when the case ended are given back.
+  const left = new Set(requests.map((line) => /uploads\/([0-9a-f]{48})/.exec(line)?.[1]).filter((id) => id !== undefined));
   await dom.happyDOM.abort();
+  setStudioAuthToken(own);
+  for (const upload of left) await fetch(`${UPLOADS}/${upload}`, { method: "DELETE", headers: authHeaders() });
   host.remove();
 }, 60_000);
 
