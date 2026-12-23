@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5906
+expected_file_count = 5907
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -415,6 +415,10 @@ rationale = "The tests of the staged spool are fully documented."
 [[file]]
 path = "tests/test_studio_workspace_adoption.py"
 rationale = "Opening a project never writes a pre-revision file over a stored revision."
+
+[[file]]
+path = "tests/test_studio_workspace_lost_owner.py"
+rationale = "No account becomes the owner of stored work by saving a project of the same name."
 
 [[file]]
 path = "tests/test_studio_workspace_portability.py"

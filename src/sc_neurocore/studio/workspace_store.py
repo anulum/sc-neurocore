@@ -527,6 +527,18 @@ class WorkspaceStore:
             raise WorkspaceRecoveryNeeded(self._stored_numbers(name))
         return None
 
+    def _holds_work_without_an_owner(self, name: str) -> bool:
+        """Tell whether a workspace lost its head, which recorded the owner, but not its work.
+
+        An empty directory of revisions, as a save leaves it that died early, holds none.
+        """
+        directory = self.workspace_dir(name)
+        if self._head_path(name).is_file() or not directory.is_dir():
+            return False
+        return bool(self._stored_numbers(name)) or any(
+            entry.name != REVISIONS_DIR for entry in directory.iterdir()
+        )
+
     def _stored_numbers(self, name: str) -> list[int]:
         """Return the numbers of the stored revisions, lowest first."""
         directory = self.workspace_dir(name) / REVISIONS_DIR
@@ -580,7 +592,8 @@ class WorkspaceStore:
         Raises
         ------
         WorkspaceAccessDenied
-            A non-admin attempted to write to a workspace owned by another actor.
+            A non-admin attempted to write to a workspace owned by another actor, or to one
+            that lost the record of its owner.
         WorkspaceConflict
             The workspace has moved on since ``expected_revision``.
         WorkspaceRecoveryNeeded
@@ -607,12 +620,12 @@ class WorkspaceStore:
         is_admin: bool = True,
     ) -> WorkspaceRevision:
         """Append one revision with this workspace already held."""
-        try:
-            current = self._head_revision_held(name)
-        except WorkspaceRecoveryNeeded:
-            if not _owner_allowed(UNOWNED_OWNER, actor=actor, is_admin=is_admin):
-                raise WorkspaceAccessDenied("Project access denied") from None
-            raise
+        self._adopt_legacy_held(name)
+        if self._holds_work_without_an_owner(name) and not _owner_allowed(
+            UNOWNED_OWNER, actor=actor, is_admin=is_admin
+        ):
+            raise WorkspaceAccessDenied("Project access denied")
+        current = self._head_revision_held(name)
         if current is not None:
             persisted_owner = self._head_owner_held(name)
             if not _owner_allowed(persisted_owner, actor=actor, is_admin=is_admin):

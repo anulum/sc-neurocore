@@ -160,8 +160,12 @@ revision file and writing the head leaves a revision the head does not point
 at; the next save numbers itself above the highest revision on disk rather than
 above the head, so that stored state is never written over. It stays readable
 through `GET /api/project/load/{name}?revision=N` and appears in the history.
-When it was the first save of a new project that died, the list shows the project
-without a current revision, and the next save under the name continues above it.
+When it was the first save of a new project that died, the owner was not recorded
+yet. A local caller sees the project in the list without a current revision, and
+the next save under the name continues above it. An account does not see it, and
+every further save under the name is refused with HTTP 403, also for the account
+that made the first one; see
+[When the head of a project is lost](#when-the-head-of-a-project-is-lost).
 
 Keep the project root on a local filesystem on the machine running Studio.
 Processes on that host use SQLite file locks to coordinate saves. On network
@@ -352,8 +356,13 @@ in the place of a revision either.
 
 The list shows the project without a current revision, with the number of the
 revisions it holds. Because the owner was recorded in the head, only a local
-caller or an administrator sees it. Opening the project without a revision number
-is refused with HTTP 409, and so is every save beside a pre-revision file:
+caller or an administrator sees it. To every other account the project does not
+exist, and a save, a copy or an import under its name is refused with HTTP 403,
+because it would make that account the owner of the stored work. This holds for
+the former owner as well: nothing that is stored tells who it was.
+
+A local caller or an administrator who opens the project without a revision number,
+or saves it beside a pre-revision file, is refused with HTTP 409:
 
 ```json
 {
@@ -369,6 +378,19 @@ To recover the work, open the history with
 `GET /api/project/{name}/revisions`, then copy the revision you want with
 `POST /api/project/{name}/fork` and its `revision`, or restore `head.json` from
 the backup. The stored revisions and the pre-revision file stay as they were.
+
+`head.json` from the backup also gives the project back to its owner. Without a
+backup an administrator returns the work to an account in three steps:
+
+1. The administrator exports the revision with
+   `GET /api/project/{name}/export?revision=N`.
+2. The administrator deletes the project, which frees the name. The project goes to
+   the trash with its comments and its attached recordings.
+3. The account imports the exported document with `POST /api/project/import` and
+   owns the new project.
+
+An administrator who saves, copies or imports something under the old name becomes
+the owner of the project, and the account stays shut out.
 
 ## Files that are not workspaces
 
