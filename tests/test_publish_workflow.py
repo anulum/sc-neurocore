@@ -393,7 +393,7 @@ def test_python_dist_is_accepted_installed_before_it_can_be_published() -> None:
     names = [step.get("name", step.get("run", step.get("uses", ""))) for step in steps]
 
     assert names.index("Accept the installed Studio the wheel provides") > names.index(
-        "python -m build --no-isolation"
+        "Build the package with the release recipe"
     )
     assert "--require-hashes" in build
     assert "--no-deps dist/sc_neurocore-*.whl" in build
@@ -652,7 +652,7 @@ def test_release_attaches_exactly_the_files_whose_checksums_it_publishes() -> No
     verify_index, _ = _step(release, "Verify staged release bundle")
     create_index, create = _step(release, "Create GitHub Release")
     assert verify_index < create_index
-    assert create["with"]["files"] == "${{ steps.bundle.outputs.files }}"
+    assert create["with"]["files"].split("\n")[0] == "${{ steps.bundle.outputs.files }}"
 
 
 @pytest.mark.parametrize("name", RELEASE_ATTACHMENTS)
@@ -720,7 +720,7 @@ def test_release_sboms_describe_what_users_install() -> None:
         if "softprops/action-gh-release@" in str(s.get("uses", ""))
     ]
     # The release job takes its files from the verified staged bundle manifest.
-    assert published[0]["with"]["files"] == "${{ steps.bundle.outputs.files }}"
+    assert published[0]["with"]["files"].split("\n")[0] == "${{ steps.bundle.outputs.files }}"
     attachments = _step(job, "Release notes for this tag")[1]["run"]
     assert re.search(r"^\s+sbom\.json$", attachments, re.MULTILINE)
     assert re.search(r"^\s+sbom-engine-rust\.json$", attachments, re.MULTILINE)
@@ -821,7 +821,14 @@ def test_release_files_and_image_get_signed_build_provenance() -> None:
     _, create = _step(release, "Create GitHub Release")
     assert attest_verify["run"] == release_verify["run"]
     assert attest["uses"] == _ATTEST
-    assert attest["with"] == {"subject-path": create["with"]["files"]}
+    signed = attest["with"]["subject-path"].split("\n")
+    assert attest["with"].keys() == {"subject-path"}
+    # The signature bundle is the one attached file that cannot be signed by itself.
+    assert create["with"]["files"].split("\n") == [
+        *signed[:-1],
+        "release-evidence/sc_neurocore-provenance.sigstore.json",
+        "",
+    ]
 
     docker = _named_workflow("docker.yml")["jobs"]["build-push"]
     assert docker["permissions"]["id-token"] == "write"
@@ -842,6 +849,37 @@ def test_release_files_and_image_get_signed_build_provenance() -> None:
     security = (_repo_root() / "SECURITY.md").read_text("utf-8")
     assert "gh attestation verify oci://ghcr.io/anulum/sc-neurocore:<version>" in security
     assert "gh attestation verify sc_neurocore-<version>.tar.gz" in security
+
+
+def test_nothing_is_signed_before_a_second_machine_has_built_the_same_bytes() -> None:
+    """The rebuild uses the recipe on its own checkout, and only then receives the first build."""
+    build = _named_workflow("release-build.yml")["jobs"]
+    first, second = build["build-and-verify"], build["reproduce"]
+    assert build["attest"]["needs"] == ["build-and-verify", "reproduce"]
+    again, rebuild = _step(second, "Build the package again")
+    received, _ = _step(second, "Download staged release bundle")
+    compared, compare = _step(second, "Compare the two builds")
+    assert again < received < compared
+    assert "python tools/build_release_payload.py --output rebuilt" in rebuild["run"]
+    assert rebuild["env"] == _step(first, "Build sdist")[1]["env"]
+    assert "compare_release_payloads.py release-bundle rebuilt" in compare["run"]
+    assert "if" not in compare and not compare.get("continue-on-error")
+
+    def setup(job: dict[str, Any], action: str) -> Any:
+        return next(s["with"] for s in job["steps"] if str(s.get("uses", "")).startswith(action))
+
+    for action in ("actions/checkout@", "actions/setup-python@", "actions/setup-node@"):
+        assert setup(first, action) == setup(second, action), action
+
+
+def test_the_release_accepts_only_files_its_own_build_signed() -> None:
+    """The release job checks every attachment against the attached bundle before it publishes."""
+    release = _named_workflow("release.yml")["jobs"]["release"]
+    verified, verify = _step(release, "Verify the signature of every attachment")
+    assert verified < _step(release, "Create GitHub Release")[0]
+    assert "--bundle release-evidence/sc_neurocore-provenance.sigstore.json" in verify["run"]
+    assert "/.github/workflows/release-build.yml" in verify["run"]
+    assert verify["env"]["ATTACHMENTS"] == "${{ steps.bundle.outputs.files }}"
 
 
 def test_release_fuzz_subset_can_import_the_package() -> None:

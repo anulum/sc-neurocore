@@ -484,6 +484,19 @@ fails when a name does not exist, and it counts the examples that Python cannot 
 The second one runs the examples of the pages in its list `PAGES`, each in an empty folder, and compares the output with
 the `text` block under the example. Add a page to the list when all of its examples run.
 
+### Release builds that repeat byte for byte
+
+`tools/build_release_payload.py` is the one recipe for the released wheel and source archive. It builds from an export
+of the commit, under umask 0022 and the commit time, and refuses build tools other than those in
+`requirements/build.txt`. `tools/compare_release_payloads.py` compares two such builds and writes a record with the
+SHA-256 of every file. CI does both on every push; the release workflow repeats the build on a second machine and stops
+when a byte differs. `diffoscope`, locked in `requirements/diffoscope.txt`, then shows where.
+
+```bash
+python -m pip install --require-hashes -r requirements/build.txt
+python tools/build_release_payload.py --output dist
+```
+
 ### Prose of the pages
 
 Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in

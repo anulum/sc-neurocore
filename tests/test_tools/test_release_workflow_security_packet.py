@@ -145,7 +145,7 @@ def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
 
 
 def test_release_workflow_attaches_cve_status_to_github_release() -> None:
-    """Both security summaries are staged, verified, and attached to the GitHub Release."""
+    """Both security summaries, the comparison of two builds and the signatures reach the release."""
     workflow = _load_release_workflow()
     builder_steps = _builder_steps()
     release_steps = [
@@ -156,7 +156,12 @@ def test_release_workflow_attaches_cve_status_to_github_release() -> None:
     ]
 
     assert len(release_steps) == 1
-    assert release_steps[0]["with"]["files"] == "${{ steps.bundle.outputs.files }}"
+    assert release_steps[0]["with"]["files"].split("\n") == [
+        "${{ steps.bundle.outputs.files }}",
+        "release-evidence/sc_neurocore-reproducibility.json",
+        "release-evidence/sc_neurocore-provenance.sigstore.json",
+        "",
+    ]
     notes = [
         step
         for step in builder_steps
@@ -200,7 +205,7 @@ def test_release_provenance_is_signed_by_the_reusable_build_workflow() -> None:
     assert build["permissions"] == {}
     assert build["jobs"]["build-and-verify"]["permissions"] == {"contents": "read"}
     attest = build["jobs"]["attest"]
-    assert attest["needs"] == ["build-and-verify"]
+    assert attest["needs"] == ["build-and-verify", "reproduce"]
     assert attest["if"] == release_job["if"]
     assert attest["permissions"] == exact
     attest_steps = [
@@ -211,4 +216,8 @@ def test_release_provenance_is_signed_by_the_reusable_build_workflow() -> None:
     assert len(attest_steps) == 1
     assert attest_steps[0]["uses"].startswith("actions/attest-build-provenance@")
     assert len(attest_steps[0]["uses"].split("@")[1].split()[0]) == 40
-    assert attest_steps[0]["with"]["subject-path"] == "${{ steps.bundle.outputs.files }}"
+    assert attest_steps[0]["with"]["subject-path"].split("\n") == [
+        "${{ steps.bundle.outputs.files }}",
+        "release-evidence/sc_neurocore-reproducibility.json",
+        "",
+    ]

@@ -133,7 +133,7 @@ jobs:
           SC_NEUROCORE_STUDIO_UI: required
         run: |
           pip install --require-hashes -r requirements/build.txt -r requirements/release.txt
-          python -m build --no-isolation
+          python tools/build_release_payload.py --output dist
 
       - name: Accept the installed Studio the wheel provides
         env:
@@ -313,8 +313,87 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  attest:
+  # A second machine builds the same commit with the same recipe before it sees the first build.
+  # Nothing is signed unless both have the same bytes.
+  reproduce:
     needs: [build-and-verify]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # A manual validation stays on the selected branch. Only an explicit
+          # publish backfill checks out the historical release tag.
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && inputs.tag || github.ref }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: studio/frontend/package-lock.json
+
+      - name: Install verified npm
+        uses: ./.github/actions/setup-npm
+      - name: Build the Studio UI the wheel carries
+        working-directory: studio/frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the package again
+        env:
+          SC_NEUROCORE_STUDIO_UI: required
+        run: |
+          python -m pip install --require-hashes -r requirements/build.txt
+          python tools/build_release_payload.py --output rebuilt
+
+      - name: Download staged release bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-bundle
+          path: release-bundle
+
+      - name: Compare the two builds
+        id: compare
+        run: |
+          mkdir -p release-evidence
+          python tools/compare_release_payloads.py release-bundle rebuilt \
+            --commit "$(git rev-parse HEAD)" \
+            --record release-evidence/sc_neurocore-reproducibility.json
+
+      - name: Show how the two builds differ
+        if: ${{ failure() && steps.compare.outcome == 'failure' }}
+        run: |
+          python -m pip install --require-hashes -r requirements/diffoscope.txt
+          mkdir -p "$RUNNER_TEMP/built"
+          cp release-bundle/*.whl release-bundle/*.tar.gz "$RUNNER_TEMP/built/"
+          status=0
+          timeout 600 diffoscope --text release-evidence/diffoscope.txt "$RUNNER_TEMP/built" rebuilt \
+            || status=$?
+          echo "diffoscope ended with $status"
+
+      - name: Keep the record of the comparison
+        if: ${{ !cancelled() && steps.compare.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-reproducibility
+          path: release-evidence
+          if-no-files-found: error
+          retention-days: 30
+
+  attest:
+    needs: [build-and-verify, reproduce]
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
     runs-on: ubuntu-24.04
     permissions:
@@ -357,7 +436,30 @@ jobs:
             echo "RELEASE_ATTACHMENTS"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Download the record of the comparison
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-reproducibility
+          path: release-evidence
+
       - name: Attest the release attachments
+        id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.bundle.outputs.files }}
+          subject-path: |
+            ${{ steps.bundle.outputs.files }}
+            release-evidence/sc_neurocore-reproducibility.json
+
+      # The signature is also attached to the release, so it can be checked without asking GitHub.
+      - name: Stage the signature bundle
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" release-evidence/sc_neurocore-provenance.sigstore.json
+
+      - name: Upload the signed evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-evidence
+          path: release-evidence
+          if-no-files-found: error
+          retention-days: 30

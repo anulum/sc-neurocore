@@ -97,6 +97,31 @@ correct Python ↔ Rust conversions.
     --signer-workflow anulum/sc-neurocore/.github/workflows/release-build.yml
   ```
 
+### Reproducible builds
+
+From the first release after 4.3.0, a second machine builds the wheel and the
+source archive of `sc-neurocore` again from the release commit. The release
+stops if a byte differs. Each GitHub Release carries the record of this
+comparison, `sc_neurocore-reproducibility.json`, and the signature of every
+attachment, `sc_neurocore-provenance.sigstore.json`. The signature can be
+checked from that file alone:
+
+```bash
+gh attestation verify sc_neurocore-<version>.tar.gz -R anulum/sc-neurocore \
+  --bundle sc_neurocore-provenance.sigstore.json
+```
+
+To build the same files, check out the release tag and use Python 3.14.11 on
+Ubuntu 24.04, because the compressed bytes depend on the zlib of the system:
+
+```bash
+(cd studio/frontend && npm ci && npm run build)
+python -m pip install --require-hashes -r requirements/build.txt
+SC_NEUROCORE_STUDIO_UI=required python tools/build_release_payload.py --output dist
+```
+
+The native wheels of `sc-neurocore-engine` are not rebuilt for comparison yet.
+
 ### Lifecycle documents
 
 From the first release after 4.3.0, each GitHub Release carries one lifecycle

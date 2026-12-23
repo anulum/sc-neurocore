@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5804
+    "test_files": 5806
   },
   "documentation": {
     "public_pages": [
@@ -8679,6 +8679,7 @@
       "tests/test_tools/test_build_accel_backends_commands_and_build.py",
       "tests/test_tools/test_build_accel_backends_discover_and_paths.py",
       "tests/test_tools/test_build_accel_backends_main_cli.py",
+      "tests/test_tools/test_build_release_payload.py",
       "tests/test_tools/test_capability_manifest.py",
       "tests/test_tools/test_cargo_machete_lane.py",
       "tests/test_tools/test_check_changelog_fragments.py",
@@ -8698,6 +8699,7 @@
       "tests/test_tools/test_ci_workflow_inventory.py",
       "tests/test_tools/test_clusterfuzzlite.py",
       "tests/test_tools/test_commit_subject_check.py",
+      "tests/test_tools/test_compare_release_payloads.py",
       "tests/test_tools/test_compiler_benchmark_samples.py",
       "tests/test_tools/test_compiler_e2e_workflow_contract.py",
       "tests/test_tools/test_complexity_ratchet.py",

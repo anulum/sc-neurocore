@@ -64,7 +64,7 @@ def test_publish_jobs_are_gated_on_read_only_security_sweep() -> None:
 
 
 def test_publish_workflow_enforces_least_privilege_and_locked_builds() -> None:
-    """Build/verify jobs stay contents:read, Python builds use --no-isolation, cargo uses --locked."""
+    """Build/verify jobs stay contents:read, Python builds follow the recipe, cargo uses --locked."""
     jobs = _load_workflow("publish.yml")["jobs"]
     for job_name in (
         "security-sweep",
@@ -81,7 +81,7 @@ def test_publish_workflow_enforces_least_privilege_and_locked_builds() -> None:
     assert jobs["publish-engine-pypi"]["permissions"] == {"id-token": "write"}
 
     build_python_run = _run_text(jobs["build-python-dist"])
-    assert "python -m build --no-isolation" in build_python_run
+    assert "python tools/build_release_payload.py --output dist" in build_python_run
     assert "cargo publish --manifest-path engine/Cargo.toml --locked" in _run_text(
         jobs["publish-crate"]
     )
@@ -102,12 +102,13 @@ def test_release_workflow_splits_read_only_build_from_privileged_publish() -> No
     build_workflow = _load_workflow("release-build.yml")
     assert build_workflow["permissions"] == {}
     build_jobs = build_workflow["jobs"]
-    assert set(build_jobs) == {"build-and-verify", "attest"}
+    assert set(build_jobs) == {"build-and-verify", "reproduce", "attest"}
+    assert build_jobs["reproduce"]["permissions"] == {"contents": "read"}
     builder = build_jobs["build-and-verify"]
     assert builder["permissions"] == {"contents": "read"}
     builder_run = _run_text(builder)
     assert "-r requirements/build.txt -r requirements/release.txt" in builder_run
-    assert "python -m build --no-isolation" in builder_run
+    assert "python tools/build_release_payload.py --output dist" in builder_run
 
     publisher = jobs["release"]
     needs = publisher["needs"]
@@ -129,6 +130,7 @@ def test_release_workflow_splits_read_only_build_from_privileged_publish() -> No
             "go install",
             "cargo install",
             "python -m build",
+            "build_release_payload.py",
             "playwright",
             "apt-get",
         ):
@@ -201,6 +203,8 @@ def test_python_distributions_require_current_studio_readiness() -> None:
         check = _step(job, "Verify Studio model readiness")
         assert check["run"] == "python tools/studio_readiness_seal.py --check"
         assert "if" not in check and not check.get("continue-on-error")
-        build = next(i for i, step in enumerate(steps) if "python -m build" in step.get("run", ""))
+        build = next(
+            i for i, step in enumerate(steps) if "build_release_payload.py" in step.get("run", "")
+        )
         assert steps.index(check) < build
         assert "requirements/runtime.txt" in _run_text({"steps": steps[: steps.index(check)]})

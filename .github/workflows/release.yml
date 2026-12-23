@@ -83,11 +83,35 @@ jobs:
             echo "RELEASE_ATTACHMENTS"
           } >> "$GITHUB_OUTPUT"
 
-      # release-build.yml has already attested each attachment; this job only publishes them.
+      - name: Download the signed evidence
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-evidence
+          path: release-evidence
+
+      # Only files that release-build.yml signed in this run reach the release.
+      - name: Verify the signature of every attachment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ATTACHMENTS: ${{ steps.bundle.outputs.files }}
+        run: |
+          printf '%s\n' "$ATTACHMENTS" release-evidence/sc_neurocore-reproducibility.json \
+            | sed '/^$/d' | while IFS= read -r file; do
+              gh attestation verify "$file" \
+                --repo "$GITHUB_REPOSITORY" \
+                --bundle release-evidence/sc_neurocore-provenance.sigstore.json \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release-build.yml" \
+                --source-digest "$GITHUB_SHA" \
+                --deny-self-hosted-runners
+            done
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           tag_name: ${{ needs.build-and-verify.outputs.release_tag }}
           body_path: release-bundle/release_notes.md
           generate_release_notes: false
-          files: ${{ steps.bundle.outputs.files }}
+          files: |
+            ${{ steps.bundle.outputs.files }}
+            release-evidence/sc_neurocore-reproducibility.json
+            release-evidence/sc_neurocore-provenance.sigstore.json

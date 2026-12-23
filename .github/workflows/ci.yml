@@ -4377,7 +4377,14 @@ jobs:
 
       - run: pip install --require-hashes -r requirements/build.txt -r requirements/maturin.txt
 
-      - run: python -m build
+      # The release recipe must give the same bytes from another directory and under another umask.
+      - name: Build the package twice and compare
+        run: |
+          python tools/build_release_payload.py --output dist
+          git clone --quiet . "$RUNNER_TEMP/again"
+          (umask 0077 && python "$RUNNER_TEMP/again/tools/build_release_payload.py" --output "$RUNNER_TEMP/rebuilt")
+          python tools/compare_release_payloads.py dist "$RUNNER_TEMP/rebuilt" \
+            --commit "$(git rev-parse HEAD)" --record "$RUNNER_TEMP/reproducibility.json"
 
       - name: Build engine wheel
         run: |

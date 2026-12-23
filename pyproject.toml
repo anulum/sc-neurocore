@@ -103,6 +103,7 @@ dev = [
     "pint>=0.23",
     "sympy>=1.12",
     "mojo==1.0.0; platform_system != 'Windows'",
+    "build==1.6.1",
     "tomli-w>=1.0",
     "vulture==2.16",
 ]

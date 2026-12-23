@@ -120,7 +120,8 @@ jobs:
       - run: pip install --require-hashes -r requirements/build.txt -r requirements/runtime.txt
       - name: Verify Studio model readiness
         run: python tools/studio_readiness_seal.py --check
-      - run: python -m build --no-isolation
+      - name: Build the package with the release recipe
+        run: python tools/build_release_payload.py --output dist
         env:
           SC_NEUROCORE_STUDIO_UI: required
       - name: Download the matching native wheel for Studio acceptance

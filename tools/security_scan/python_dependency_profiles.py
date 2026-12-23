@@ -32,6 +32,7 @@ REQUIRED_PROFILES = tuple(
         "ci-quantum",
         "ci-studio-mnist",
         "ci-torch-cpu",
+        "diffoscope",
         "docs",
         "fuzz",
         "gpu-cupy",
