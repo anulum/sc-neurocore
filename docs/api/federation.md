@@ -54,6 +54,10 @@ python tools/emit_studio_manifest.py
 python tools/emit_studio_manifest.py --check
 ```
 
+`--check` compares the whole file with what the command would write, the version
+stamp included, and ends with 1 when they differ. `--artifact PATH` writes or
+checks another file.
+
 The digest covers the declared verbs, evidence schemas and UI module, including
 its selected remote entry and any entry-digest pin. It does not depend on Git
 state. `build_manifest(ui_module=...)` accepts a producer-selected platform

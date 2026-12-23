@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5857
+expected_file_count = 5858
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -163,6 +163,10 @@ rationale = "Whatever rounds follow each other, the budget holds and every round
 [[file]]
 path = "tests/test_federation/test_manifest_source_version.py"
 rationale = "The federation manifest stamps the version constant of its own source tree and refuses an empty one."
+
+[[file]]
+path = "tests/test_federation/test_studio_manifest_check.py"
+rationale = "Run the manifest command as a maintainer runs it, on right, stale and broken manifests."
 
 [[file]]
 path = "tests/test_generated_output_snapshots.py"

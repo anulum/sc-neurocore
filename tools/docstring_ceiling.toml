@@ -1299,7 +1299,6 @@
 "tools/docstring_policy_scope.py" = { DOC105 = 1, DOC203 = 1 }
 "tools/documentation_debt.py" = { DOC105 = 1, DOC203 = 3, DOC605 = 2 }
 "tools/emit_catalogue_formal.py" = { DOC105 = 1 }
-"tools/emit_studio_manifest.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2 }
 "tools/engine_abi_contracts.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2 }
 "tools/engine_abi_inventory.py" = { DOC105 = 1, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
 "tools/engine_bindings_location.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }

@@ -14,8 +14,8 @@ manifest carrying ``contract_era`` + ``evidence_types`` + ``verbs`` + ``content_
 wrapped with the repository's real ``architecture-map.v2`` block for hub federation.
 
 Requires the optional ``federation`` extra (``scpn-studio-platform``). ``--check`` fails
-if the committed artifact has drifted from the producer, so a verb or evidence-schema
-change cannot silently leave a stale federation manifest behind.
+if the committed artifact is not, character for character, what the producer writes, so a
+new verb, evidence schema or release version cannot leave a stale federation manifest behind.
 """
 
 from __future__ import annotations
@@ -59,20 +59,12 @@ def build_architecture_map_extension() -> dict[str, Any]:
     return _load_capability_manifest_module().build_architecture_map(repo)
 
 
-def _normalise_env_dependent_fields(payload: dict[str, Any]) -> dict[str, Any]:
-    """Remove environment-stamped fields that do not affect the Studio contract digest."""
-    schema_a = payload.get("schema_a")
-    if isinstance(schema_a, dict):
-        schema_a.pop("studio_version", None)
-    return payload
-
-
 def render(*, manifest: CapabilityManifest | None = None) -> str:
     """Return the deterministic Studio federation envelope JSON.
 
     Parameters
     ----------
-    manifest
+    manifest : CapabilityManifest | None, default=None
         Exact producer manifest to serialise, including a selected local UI
         contract. Omission uses the published default. No host overlay is applied.
 
@@ -91,12 +83,12 @@ def render(*, manifest: CapabilityManifest | None = None) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Emit the artifact, or check the committed copy against the producer.
+    """Write the artifact, or check a committed copy against the producer.
 
     Parameters
     ----------
-    argv
-        Command-line arguments; defaults to ``sys.argv``.
+    argv : list[str] | None, default=None
+        Command-line arguments; ``sys.argv`` when omitted.
 
     Returns
     -------
@@ -105,30 +97,34 @@ def main(argv: list[str] | None = None) -> int:
     """
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument(
+        "--artifact",
+        type=Path,
+        default=_ARTIFACT,
+        help="Manifest file to write or check; the committed one by default.",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
         help="Fail if the committed artifact differs from the producer (no write).",
     )
     args = parser.parse_args(argv)
 
+    artifact: Path = args.artifact
     rendered = render()
     if args.check:
-        if not _ARTIFACT.exists():
-            print(f"{_ARTIFACT} is missing; run `python tools/emit_studio_manifest.py`.")
+        if not artifact.exists():
+            print(f"{artifact} is missing; run `python tools/emit_studio_manifest.py`.")
             return 1
-        # ``schema_a.studio_version`` is an environment-dependent stamp (the installed
-        # distribution version vs "0+unknown" from a source tree), excluded so the
-        # check is env-stable; content_digest covers the verbs+evidence contract.
-        committed = json.loads(_ARTIFACT.read_text(encoding="utf-8"))
-        produced = json.loads(rendered)
-        if _normalise_env_dependent_fields(committed) != _normalise_env_dependent_fields(produced):
-            print(f"{_ARTIFACT} is stale; run `python tools/emit_studio_manifest.py`.")
+        # The version stamp is a constant of this source tree, so every host renders the
+        # same text and nothing in it needs an exemption.
+        if artifact.read_bytes() != rendered.encode("utf-8"):
+            print(f"{artifact} is stale; run `python tools/emit_studio_manifest.py`.")
             return 1
         return 0
 
-    _ARTIFACT.parent.mkdir(parents=True, exist_ok=True)
-    _ARTIFACT.write_text(rendered, encoding="utf-8")
-    print(f"wrote {_ARTIFACT}")
+    artifact.parent.mkdir(parents=True, exist_ok=True)
+    artifact.write_text(rendered, encoding="utf-8")
+    print(f"wrote {artifact}")
     return 0
 
 
