@@ -11,7 +11,8 @@ repos:
     rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
     hooks:
       - id: trailing-whitespace
-        exclude: '\.rpt$'
+        # A snapshot holds the exact text of a generated file.
+        exclude: '\.rpt$|^tests/__snapshots__/'
       - id: end-of-file-fixer
         # Keep the upstream crate's provenance metadata byte-for-byte.
         exclude: '\.rpt$|^bridge/vendor/rayon-core/\.cargo_vcs_info\.json$'

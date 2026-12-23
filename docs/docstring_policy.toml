@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5824
+expected_file_count = 5825
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -91,6 +91,10 @@ rationale = "Run the demonstration of the experimental modules as a user does."
 [[file]]
 path = "tests/test_federated/test_federated_sc_round_sequences.py"
 rationale = "Whatever rounds follow each other, the budget holds and every round that ran is accounted for."
+
+[[file]]
+path = "tests/test_generated_output_snapshots.py"
+rationale = "The tests that hold the full text of generated files and reports are fully documented."
 
 [[file]]
 path = "tests/test_native_library_load_order.py"

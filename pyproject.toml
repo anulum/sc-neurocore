@@ -96,6 +96,7 @@ dev = [
     "ruff==0.17.5",
     "bandit",
     "pydoclint==0.12.0",
+    "syrupy==7.0.4",
     "nbclient==0.11.0",
     "ipykernel==7.4.0",
     "pyyaml",

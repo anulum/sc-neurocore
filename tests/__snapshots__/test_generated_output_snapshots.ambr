@@ -1,0 +1,323 @@
+# serializer version: 1
+# name: test_a_generated_text_is_the_approved_one[compliance-matrix]
+  '''
+  # SC-NeuroCore Safety Compliance Matrix
+  
+  > Self-assessed engineering checklist only; this report is not a formal DO-254, IEC 61508, or ISO 26262 certification or tool-qualification artefact.
+  
+  | ID | Standard | Requirement | Verification | Status | Artefact |
+  |-----|----------|-------------|-------------|--------|----------|
+  | DO254-1 | DO-254 | Design assurance level assignment | Compilation summary report | ❌ gap | sc_lif_compilation_summary.md |
+  | DO254-2 | DO-254 | Requirement traceability | Provenance chain | ❌ gap | sc_lif_provenance.json |
+  | DO254-3 | DO-254 | SEU mitigation | TMR wrapper with majority voter | ✅ covered | sc_lif_tmr.v |
+  | DO254-4 | DO-254 | Formal verification | SVA assertions + SymbiYosys proof | ✅ covered | sc_lif_sva.sv |
+  | DO254-5 | DO-254 | Configuration control | Model checksum (SHA-256) | ❌ gap | sc_lif_checksum.v |
+  | IEC61508-1 | IEC 61508 | SIL determination | Compilation summary + resource estimation | ❌ gap | sc_lif_compilation_summary.md |
+  | IEC61508-2 | IEC 61508 | Diagnostic coverage | TMR + checksum | ⚠️ partial | sc_lif_tmr.v, sc_lif_checksum.v |
+  | ISO26262-1 | ISO 26262 | ASIL decomposition | Multi-target comparison report | ❌ gap | sc_lif_comparison.md |
+  | ISO26262-2 | ISO 26262 | Fault injection | Weight noise injection + TMR | ✅ covered | sc_lif_tmr.v |
+  '''
+# ---
+# name: test_a_generated_text_is_the_approved_one[plugin-index]
+  '''
+  # SC-NeuroCore Model Zoo
+  
+  | Model | Version | Description |
+  |-------|---------|-------------|
+  | AdEx | 1.0.0 | Adaptive exponential I&F with sub-threshold resonance. |
+  | Hodgkin-Huxley | 1.0.0 | Full HH model with Na/K/leak conductances. |
+  | Izhikevich | 1.0.0 | Izhikevich 2-variable model (regular spiking default). |
+  | LIF | 1.0.0 | Leaky Integrate-and-Fire with exponential decay. |
+  
+  '''
+# ---
+# name: test_a_generated_text_is_the_approved_one[plugin-page-adex]
+  '''
+  # AdEx
+  
+  **Version**: 1.0.0  
+  **Author**: Miroslav Šotek  
+  **Description**: Adaptive exponential I&F with sub-threshold resonance.
+  
+  ## References
+  
+  - Brette & Gerstner, J. Neurophysiology 94(5), 2005.
+  
+  ## Parameters
+  
+  | Name | Description |
+  |------|-------------|
+  | `C` | Capacitance (nF) |
+  | `gL` | Leak conductance (µS) |
+  | `EL` | Leak reversal (mV) |
+  | `VT` | Threshold (mV) |
+  | `DeltaT` | Slope factor (mV) |
+  | `tau_w` | Adaptation τ (ms) |
+  | `a` | Sub-threshold adaptation (µS) |
+  | `b` | Spike-triggered adaptation (nA) |
+  | `V_reset` | Reset voltage (mV) |
+  | `V_peak` | Spike cutoff (mV) |
+  
+  ## Default Values
+  
+  | Parameter | Value |
+  |-----------|-------|
+  | `C` | 0.281 |
+  | `gL` | 0.03 |
+  | `EL` | -70.6 |
+  | `VT` | -50.4 |
+  | `DeltaT` | 2.0 |
+  | `tau_w` | 144.0 |
+  | `a` | 0.004 |
+  | `b` | 0.0805 |
+  | `V_reset` | -70.6 |
+  | `V_peak` | 20.0 |
+  
+  ## State Variables
+  
+  - `V`
+  - `w`
+  
+  '''
+# ---
+# name: test_a_generated_text_is_the_approved_one[plugin-page-lif]
+  '''
+  # LIF
+  
+  **Version**: 1.0.0  
+  **Author**: Miroslav Šotek  
+  **Description**: Leaky Integrate-and-Fire with exponential decay.
+  
+  ## References
+  
+  - Lapicque, J. Physiol. Pathol. Gén. 9, 1907.
+  
+  ## Parameters
+  
+  | Name | Description |
+  |------|-------------|
+  | `tau_m` | Membrane time constant (s) |
+  | `V_rest` | Resting potential (V) |
+  | `V_thresh` | Spike threshold (V) |
+  | `V_reset` | Reset potential (V) |
+  | `R_m` | Membrane resistance (Ω) |
+  
+  ## Default Values
+  
+  | Parameter | Value |
+  |-----------|-------|
+  | `tau_m` | 0.02 |
+  | `V_rest` | -0.07 |
+  | `V_thresh` | -0.055 |
+  | `V_reset` | -0.075 |
+  | `R_m` | 10000000.0 |
+  
+  ## State Variables
+  
+  - `V`
+  
+  '''
+# ---
+# name: test_a_generated_text_is_the_approved_one[precision-report]
+  '''
+  Fixed-point format: Q8.8 (16-bit signed)
+    Integer range: [-128.0000, 127.9961]
+    Resolution: 0.003906
+    dt=0.1 → Q-value=26 (actual=0.101562, error=1.6%) ✓
+    tau=20.0 → Q-value=5120 (error=0.0%)
+    gain=300.0 → Q-value=76800 (error=0.0%)
+    leak=0.001 → Q-value=0 (error=100.0%)
+    ⚠ Overflow: gain=300.0 exceeds Q8.8 max=127.9961
+  '''
+# ---
+# name: test_a_generated_text_is_the_approved_one[register-map]
+  dict({
+    'CTRL': 0,
+    'I_T': 4,
+    'P_GAIN': 16,
+    'P_TAU': 12,
+    'SPIKE_COUNT': 8,
+  })
+# ---
+# name: test_the_compile_command_writes_the_approved_files[fitzhugh_nagumo.hls.cpp]
+  '''
+  // Auto-generated HLS C++ for fitzhugh_nagumo
+  // SC-NeuroCore — VITIS HLS export
+  // Q8.8 fixed-point (16-bit)
+  
+  #ifndef FITZHUGH_NAGUMO_HLS_H
+  #define FITZHUGH_NAGUMO_HLS_H
+  
+  #include "ap_fixed.h"
+  #include "hls_math.h"
+  
+  typedef ap_fixed<16,8> fp_t;
+  
+  struct fitzhugh_nagumo_state {
+      fp_t v;
+      fp_t w;
+      bool spike;
+  };
+  
+  void fitzhugh_nagumo(
+      fp_t I_t,
+      fp_t dt,
+      fp_t &v,
+      fp_t &w,
+      bool &spike_out
+  ) {
+      #pragma HLS PIPELINE II=1
+      #pragma HLS INTERFACE ap_ctrl_none port=return
+  
+      fp_t d_v = (((v - (((v * v) * v) / fp_t(3.0))) - w) + I_t);
+      fp_t v_next = v + dt * d_v;
+      fp_t d_w = (fp_t(0.08) * ((v + fp_t(0.7)) - (fp_t(0.8) * w)));
+      fp_t w_next = w + dt * d_w;
+  
+      // Threshold detection on the membrane state variable
+      const fp_t V_THRESH = fp_t(1.0);
+      spike_out = (v_next > V_THRESH);
+  
+      v = spike_out ? fp_t(v_next - V_THRESH) : v_next;
+      w = w_next;
+  }
+  
+  #endif // FITZHUGH_NAGUMO_HLS_H
+  '''
+# ---
+# name: test_the_compile_command_writes_the_approved_files[fitzhugh_nagumo.v]
+  '''
+  // SPDX-License-Identifier: AGPL-3.0-or-later
+  // Commercial license available
+  // © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+  // © Code 2020–2026 Miroslav Šotek. All rights reserved.
+  // ORCID: 0009-0009-3560-0851
+  // Contact: www.anulum.li | protoscience@anulum.li
+  // SC-NeuroCore — Generated fixed-point RTL
+  // Auto-generated by SC-NeuroCore equation compiler
+  // Source: EquationNeuron(dv/dt = v - v*v*v/3 - w + I, dw/dt = 0.08 * (v + 0.7 - 0.8*w))
+  // Fixed-point: Q8.8 (16-bit signed), function_lowering=lut-v1
+  `timescale 1ns / 1ps
+  
+  module fitzhugh_nagumo #(
+      parameter signed [15:0] P_V_RESET_VAL = 16'sd65280
+  )(
+      input wire clk,
+      input wire rst_n,
+      input wire signed [15:0] I_t,
+      output reg spike_out,
+      output reg signed [15:0] v_out,
+      output reg signed [15:0] w_out
+  );
+  
+  reg signed [15:0] v_reg;
+  reg signed [15:0] w_reg;
+  
+  wire signed [31:0] _mul0 = v_reg * v_reg;
+  wire signed [15:0] _t0 = (_mul0 >>> 8);
+  wire signed [31:0] _mul1 = _t0 * v_reg;
+  wire signed [15:0] _t1 = (_mul1 >>> 8);
+  wire signed [31:0] _mul2 = _t1 * 16'sd85;
+  wire signed [15:0] _t2 = (_mul2 >>> 8);
+  wire signed [31:0] _dt_mul_v = ((((v_reg - _t2) - w_reg) + I_t)) * 16'sd256;
+  wire signed [15:0] _dt_trunc_v = (_dt_mul_v >>> 8);
+  wire signed [31:0] _mul3 = 16'sd205 * w_reg;
+  wire signed [15:0] _t3 = (_mul3 >>> 8);
+  wire signed [31:0] _mul4 = 16'sd20 * ((v_reg + 16'sd179) - _t3);
+  wire signed [15:0] _t4 = (_mul4 >>> 8);
+  wire signed [31:0] _dt_mul_w = (_t4) * 16'sd256;
+  wire signed [15:0] _dt_trunc_w = (_dt_mul_w >>> 8);
+  wire signed [31:0] _reset_raw_v = P_V_RESET_VAL;
+  wire signed [15:0] _reset_v = (_reset_raw_v > 32'sd32767) ? 16'sd32767 : (_reset_raw_v < 32'shffff8000) ? 16'sh8000 : $signed(_reset_raw_v[15:0]);
+  
+  wire signed [15:0] dv = _dt_trunc_v;
+  wire signed [15:0] dw = _dt_trunc_w;
+  
+  wire signed [16:0] v_raw = v_reg + dv;
+  wire signed [15:0] v_next = (v_raw > 17'sd32767) ? 16'sd32767 : (v_raw < 17'sh18000) ? 16'sh8000 : $signed(v_raw[15:0]);
+  wire signed [16:0] w_raw = w_reg + dw;
+  wire signed [15:0] w_next = (w_raw > 17'sd32767) ? 16'sd32767 : (w_raw < 17'sh18000) ? 16'sh8000 : $signed(w_raw[15:0]);
+  
+  always @(posedge clk or negedge rst_n) begin
+      if (!rst_n) begin
+          v_reg <= 16'sd0;
+          v_out <= 16'sd0;
+          w_reg <= 16'sd0;
+          w_out <= 16'sd0;
+          spike_out <= 1'b0;
+      end else begin
+          if ((((v_next) + 32'sd0) > ((16'sd256) + 32'sd0))) begin
+              spike_out <= 1'b1;
+              v_reg <= _reset_v;
+              v_out <= _reset_v;
+              w_reg <= w_next;
+              w_out <= w_next;
+          end else begin
+              spike_out <= 1'b0;
+              v_reg <= v_next;
+              v_out <= v_next;
+              w_reg <= w_next;
+              w_out <= w_next;
+          end
+      end
+  end
+  
+  endmodule
+  '''
+# ---
+# name: test_the_compile_command_writes_the_approved_files[tb_fitzhugh_nagumo.v]
+  '''
+  // Auto-generated testbench for fitzhugh_nagumo
+  // SC-NeuroCore equation compiler
+  `timescale 1ns / 1ps
+  
+  module tb_fitzhugh_nagumo;
+  
+  reg clk;
+  reg rst_n;
+  wire spike_out;
+  wire signed [15:0] v_out;
+  wire signed [15:0] w_out;
+  
+  fitzhugh_nagumo uut (
+      .clk(clk),
+      .rst_n(rst_n),
+      .I_t(16'sd256),
+      .spike_out(spike_out),
+      .v_out(v_out),
+      .w_out(w_out)
+  );
+  
+  // Clock: 10ns period (100 MHz)
+  initial clk = 0;
+  always #5 clk = ~clk;
+  
+  integer spike_count;
+  
+  initial begin
+      if ($test$plusargs("vcd")) begin
+          $dumpfile("tb_fitzhugh_nagumo.vcd");
+          $dumpvars(0, tb_fitzhugh_nagumo);
+      end
+      spike_count = 0;
+  
+      // Reset
+      rst_n = 0;
+      #20;
+      rst_n = 1;
+      // Run 200 logical step(s) × 1 cycle(s)/step
+      repeat (200) begin
+          @(posedge clk);
+          #1;  // let combinational outputs settle
+          if (spike_out) spike_count = spike_count + 1;
+      end
+  
+      $display("Simulation complete: %0d spikes in 200 cycles", spike_count);
+      $display("Final v = %0d (Q8.8)", v_out);
+      $display("Final w = %0d (Q8.8)", w_out);
+      $finish;
+  end
+  
+  endmodule
+  '''
+# ---

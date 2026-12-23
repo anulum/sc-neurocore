@@ -1009,6 +1009,7 @@ pytest==9.2.0 \
     #   sc-neurocore (pyproject.toml)
     #   pytest-cov
     #   pytest-xdist
+    #   syrupy
 pytest-cov==7.1.0 \
     --hash=sha256:30674f2b5f6351aa09702a9c8c364f6a01c27aae0c1366ae8016160d1efc56b2 \
     --hash=sha256:a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678
@@ -1436,6 +1437,10 @@ stevedore==5.10.0 \
 sympy==1.14.0 \
     --hash=sha256:d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517 \
     --hash=sha256:e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5
+    # via sc-neurocore (pyproject.toml)
+syrupy==7.0.4 \
+    --hash=sha256:c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af \
+    --hash=sha256:c800567e58860075a8b1da7743f5eb2f711edb3cf55895207cb897c3948b792a
     # via sc-neurocore (pyproject.toml)
 tomli-w==1.2.0 \
     --hash=sha256:188306098d013b691fcadc011abd66727d3c414c571bb01b1a174ba8c983cf90 \

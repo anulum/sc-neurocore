@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5812
+    "test_files": 5813
   },
   "documentation": {
     "public_pages": [
@@ -5481,6 +5481,7 @@
       "tests/test_gap_junction_gap_junction.py",
       "tests/test_gap_junction_gap_junction_population.py",
       "tests/test_generate_docs.py",
+      "tests/test_generated_output_snapshots.py",
       "tests/test_generative_audio_text.py",
       "tests/test_generative_three_d_contracts.py",
       "tests/test_glif_backends.py",
