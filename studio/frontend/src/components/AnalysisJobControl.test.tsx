@@ -4,224 +4,214 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — AnalysisJobControl presentational tests
-import type { ComponentProps } from "react";
+// SC-NeuroCore — the button and the status line of an analysis job, with jobs of the service
+
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { once } from "node:events";
+import { createServer } from "node:net";
+import { act, useEffect } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 
-import type { FICurveResponse } from "../api/client";
-import {
-  analysisJobPhaseLabel,
-  initialAnalysisJobState,
-  type AnalysisJobPhase,
-  type AnalysisJobViewState,
-} from "../analysisJob";
-import type { AnalysisJobRequestBuildResult } from "../analysisJobRequest";
-import AnalysisJobControl, {
-  decideAnalysisJobControlStart,
-  isAnalysisJobControlSubmitEnabled,
-} from "./AnalysisJobControl";
+import { analysisJobPhaseLabel, initialAnalysisJobState, type AnalysisJobPhase } from "../analysisJob";
+import { analysisJobErrorMessage, analysisRequestMessage } from "../analysisRequestMessages";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import { applyStudioPanelAnalysisPatch } from "../studioPanelAnalysisPatch";
+import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
+import { useStudioAnalysisJobIntegration, type UseStudioAnalysisJobIntegrationResult } from "../useStudioAnalysisJobIntegration";
+import AnalysisJobControl, { decideAnalysisJobControlStart, isAnalysisJobControlSubmitEnabled } from "./AnalysisJobControl";
 
-const validRequest: AnalysisJobRequestBuildResult = {
-  ok: true,
-  value: {
-    analysis: "fi_curve",
-    payload: { model_name: "lif", i_min: 0, i_max: 24, i_steps: 25 },
-  },
-};
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+/** The running service, and an address where nobody listens. */
+let origin = "", gone = "";
+/** How many jobs the page has asked for. */
+let submitted = 0;
+/** What the answer to a simulation waits for before it reaches the page; the answer stays as it is. */
+let held: Promise<void> | null = null;
+let letGo: () => void = () => undefined;
+let host: HTMLElement;
+let root: Root;
+/** What the control was last drawn with. */
+let panel: UseStudioAnalysisJobIntegrationResult;
 
-const invalidRequest: AnalysisJobRequestBuildResult = {
-  ok: false,
-  error: "analysis_request_dt_invalid",
-};
-
-const completedResult: FICurveResponse = {
-  analysis_metadata: {
-    analysis_type: "fi_curve",
-    evidence_classification: "analysis",
-    input_sha256: "a".repeat(64),
-    output_keys: ["currents", "rates"],
-    result_sha256: "b".repeat(64),
-    schema_version: "studio.analysis-result.v1",
-    source: "model",
-    status: "completed",
-  },
-  currents: [0, 1],
-  rates: [0, 5],
-};
-
-/**
- * A view state in one phase, with whatever else a case needs set.
- *
- * @param phase - The phase to be in.
- * @param extra - Fields to set on top of it.
- * @returns The state.
- */
-function state(phase: AnalysisJobPhase, extra: Partial<AnalysisJobViewState> = {}): AnalysisJobViewState {
-  return {
-    ...initialAnalysisJobState(),
-    phase,
-    ...extra,
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const listener = createServer().listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  const address = listener.address();
+  if (address === null || typeof address === "string") throw new Error("The listener has no port.");
+  gone = `http://127.0.0.1:${String(address.port)}`;
+  listener.close();
+  server = await startCandidateTestServer();
+  origin = server.origin;
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: ({ request }) => {
+      if (request.method === "POST" && request.url.endsWith("/api/analysis/jobs")) submitted += 1;
+      return Promise.resolve();
+    },
+    afterAsyncResponse: async ({ request }) => {
+      if (request.url.endsWith("/api/simulate")) await held;
+    },
   };
-}
+}, 120_000);
 
 /**
- * Render the control to static markup with the given props.
+ * The control, joined to the store and the service as the workbench joins it.
  *
- * @param props - Props to set on top of the defaults.
- * @returns The markup.
+ * @returns The control.
  */
-function renderControl(props: Partial<ComponentProps<typeof AnalysisJobControl>> = {}) {
-  return renderToStaticMarkup(
-    <AnalysisJobControl
-      busy={props.busy ?? false}
-      canSubmit={props.canSubmit ?? true}
-      request={props.request ?? validRequest}
-      selectedAnalysisLabel={props.selectedAnalysisLabel ?? "f-I curve"}
-      startJob={props.startJob ?? vi.fn()}
-      state={props.state ?? initialAnalysisJobState()}
-    />,
-  );
+function Panel() {
+  const state = useStudioStore();
+  const integration = useStudioAnalysisJobIntegration({
+    simulation: studioSimulationConfigInput(state), analysis: "fi_curve", sweepParam: state.sweepParam, sweepParamY: state.sweepParamY,
+  }, {
+    disabled: state.isSimulating,
+    applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, get, useStudioStore.setState); },
+  });
+  useEffect(() => { panel = integration; });
+  const { busy, canSubmit, request, selectedAnalysisLabel, startJob, state: job } = integration;
+  return <AnalysisJobControl busy={busy} canSubmit={canSubmit} request={request} startJob={startJob} state={job}
+    selectedAnalysisLabel={selectedAnalysisLabel ?? "analysis"} />;
 }
 
-describe("AnalysisJobControl pure start helper", () => {
-  it("starts only for valid request when canSubmit and not busy", () => {
-    const startJob = vi.fn();
-    expect(
-      decideAnalysisJobControlStart({
-        busy: false,
-        canSubmit: true,
-        request: validRequest,
-        startJob,
-      }),
-    ).toBe("started");
-    expect(startJob).toHaveBeenCalledWith(validRequest.value);
+beforeEach(() => {
+  submitted = 0;
+  dom.happyDOM.setURL(origin);
+  useStudioStore.setState({
+    sourceMode: "ode", equations: ["dv/dt = -v / tau + gain * I"], threshold: "v > 1", reset: "v = 0",
+    odeParams: { tau: 5, gain: 3 }, odeInit: { v: 0 }, dt: 0.1, duration: 10, current: 1, sweepParam: "tau", sweepParamY: "gain",
   });
-
-  it("blocks invalid and busy inputs without calling startJob", () => {
-    const startJob = vi.fn();
-    expect(
-      decideAnalysisJobControlStart({
-        busy: false,
-        canSubmit: true,
-        request: invalidRequest,
-        startJob,
-      }),
-    ).toBe("blocked_invalid");
-    expect(
-      decideAnalysisJobControlStart({
-        busy: true,
-        canSubmit: true,
-        request: validRequest,
-        startJob,
-      }),
-    ).toBe("blocked_busy");
-    expect(
-      decideAnalysisJobControlStart({
-        busy: false,
-        canSubmit: false,
-        request: validRequest,
-        startJob,
-      }),
-    ).toBe("blocked_busy");
-    expect(startJob).not.toHaveBeenCalled();
-  });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => { root.render(<Panel />); });
 });
 
-describe("AnalysisJobControl render", () => {
-  it("renders idle SSR surface with enabled submit for valid request", () => {
-    const html = renderControl();
-    expect(html).toContain("data-testid=\"analysis-job-control\"");
-    expect(html).toContain("Selected: f-I curve");
-    expect(html).toContain(`Phase: ${analysisJobPhaseLabel("idle")}`);
-    expect(html).toContain("data-phase=\"idle\"");
-    expect(html).toContain("Run async analysis");
-    expect(html).not.toContain("disabled=\"\"");
-    expect(isAnalysisJobControlSubmitEnabled({
-      busy: false,
-      canSubmit: true,
-      request: validRequest,
-    })).toBe(true);
-  });
+afterEach(async () => {
+  held = null;
+  letGo();
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  host.remove();
+  useStudioStore.setState(initial, true);
+}, 60_000);
 
-  it("disables submit and says in words why an invalid request is refused", () => {
-    const html = renderControl({ request: invalidRequest });
-    expect(html).toContain("data-testid=\"analysis-job-control-request-error\"");
-    // The identifier stays the machine-readable contract; the reader gets the sentence.
-    expect(html).toContain("data-error-code=\"analysis_request_dt_invalid\"");
-    expect(html).toContain(">The time step must be a positive, finite number.<");
-    expect(html).toContain("disabled");
-    expect(isAnalysisJobControlSubmitEnabled({
-      busy: false,
-      canSubmit: true,
-      request: invalidRequest,
-    })).toBe(false);
-  });
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+  await server?.stop();
+}, 60_000);
 
-  it("renders every busy and terminal phase label", () => {
-    const phases: AnalysisJobPhase[] = [
-      "submitting",
-      "pending",
-      "running",
-      "completed",
-      "failed",
-      "cancelled",
-      "timed_out",
-      "interrupted",
-      "unknown",
-      "malformed",
-    ];
-    for (const phase of phases) {
-      const html = renderControl({
-        busy: phase === "submitting" || phase === "pending" || phase === "running",
-        canSubmit: !(phase === "submitting" || phase === "pending" || phase === "running"),
-        state: state(
-          phase,
-          phase === "completed"
-            ? { result: completedResult }
-            : phase === "failed" || phase === "malformed"
-              ? { error: "budget_exceeded" }
-              : {},
-        ),
-      });
-      expect(html).toContain(`data-phase="${phase}"`);
-      expect(html).toContain(`Phase: ${analysisJobPhaseLabel(phase)}`);
-    }
-  });
+/**
+ * A part of the control.
+ *
+ * @param id - Which one.
+ * @returns The part, or nothing where the control does not show it.
+ */
+const part = (id: string) => host.querySelector(`[data-testid="analysis-job-${id}"]`);
 
-  it("shows path-safe public error and completed metadata without raw payload dump", () => {
-    const failed = renderControl({
-      state: state("failed", { error: "budget_exceeded" }),
-    });
-    expect(failed).toContain("data-testid=\"analysis-job-control-error\"");
-    expect(failed).toContain("budget_exceeded");
-    expect(failed).not.toContain("/home/");
-    expect(failed).not.toContain("currents");
+/** The button of the control. */
+function button(): HTMLButtonElement {
+  const found = part("control-submit");
+  if (!(found instanceof HTMLButtonElement)) throw new Error("The control has no button.");
+  return found;
+}
 
-    const completed = renderControl({
-      state: state("completed", { result: completedResult }),
-    });
-    expect(completed).toContain("data-testid=\"analysis-job-control-completed-summary\"");
-    expect(completed).toContain("fi_curve");
-    expect(completed).toContain("analysis");
-    expect(completed).toContain("studio.analysis-result.v1");
-    expect(completed).toContain("completed");
-    expect(completed).not.toContain("currents");
-    expect(completed).not.toContain(JSON.stringify(completedResult.currents));
-  });
+/** What the button is: its text, whether it can be pressed, and whether it says that it is busy. */
+const offers = () => [button().textContent, !button().disabled, button().getAttribute("aria-busy")];
 
-  it("disables submit while busy", () => {
-    expect(isAnalysisJobControlSubmitEnabled({
-      busy: true,
-      canSubmit: true,
-      request: validRequest,
-    })).toBe(false);
-    const html = renderControl({
-      busy: true,
-      canSubmit: false,
-      state: state("running"),
-    });
-    expect(html).toContain("disabled");
-    expect(html).toContain("aria-busy=\"true\"");
-  });
+/** The phase, as a program and as the reader is told. */
+const phase = () => [part("control-phase")?.getAttribute("data-phase"), part("control-phase")?.textContent];
+
+/** Press the button. */
+const press = () => { act(() => { button().click(); }); };
+
+/**
+ * Wait until the job is in a phase; what arrives is drawn between two looks.
+ *
+ * @param name - The phase.
+ */
+async function reaches(name: AnalysisJobPhase): Promise<void> {
+  await expect.poll(async () => {
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+    return phase()[0];
+  }, { timeout: 150_000, interval: 5 }).toBe(name);
+}
+
+it("starts the job that the panel asks for, and tells how it goes until its end", async () => {
+  expect([part("control-selection")?.textContent, phase(), offers()]).toEqual(["Selected: f-I curve", ["idle", "Phase: idle"], ["Run async analysis", true, "false"]]);
+  expect([part("control-request-error"), part("control-error"), part("control-completed-summary")]).toEqual([null, null, null]);
+  press();
+  expect([phase(), offers()]).toEqual([["submitting", "Phase: submitting"], ["submitting", false, "true"]]);
+  await reaches("running");
+  expect(offers()).toEqual(["running", false, "true"]);
+  await reaches("completed");
+  expect([submitted, offers()]).toEqual([1, ["Run async analysis", true, "false"]]);
+  const meta = get().fiResult?.analysis_metadata;
+  expect(["type", "class", "schema", "status"].map((name) => part(`meta-${name}`)?.textContent))
+    .toEqual(["fi_curve", meta?.evidence_classification, meta?.schema_version, "completed"]);
+  // The strip names the result; the numbers are in the plot.
+  expect(host.textContent).not.toContain("currents");
+}, 200_000);
+
+it("starts nothing that the service would refuse, and says why", () => {
+  act(() => { useStudioStore.setState({ dt: Number.NaN }); });
+  const { busy, canSubmit, request, startJob } = panel;
+  if (request.ok) throw new Error("A step that is no number was taken.");
+  const said = part("control-request-error");
+  expect([said?.getAttribute("data-error-code"), said?.textContent, said?.getAttribute("role")])
+    .toEqual([request.error, analysisRequestMessage(request.error), "alert"]);
+  expect(said?.textContent).toBe("The time step must be a positive, finite number.");
+  expect([offers()[1], isAnalysisJobControlSubmitEnabled({ busy, canSubmit: true, request })]).toEqual([false, false]);
+  press();
+  expect(decideAnalysisJobControlStart({ busy, canSubmit, request, startJob })).toBe("blocked_invalid");
+  expect([submitted, phase()[0]]).toEqual([0, "idle"]);
+});
+
+it("starts nothing while the page or a job is busy", async () => {
+  held = new Promise((resolve) => { letGo = resolve; });
+  act(() => { void get().runSimulation(); });
+  expect([get().isSimulating, offers()]).toEqual([true, ["Run async analysis", false, "false"]]);
+  expect(decideAnalysisJobControlStart(panel)).toBe("blocked_busy");
+  letGo();
+  await expect.poll(async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); return get().isSimulating; }, { timeout: 30_000 }).toBe(false);
+  expect([submitted, offers()[1]]).toEqual([0, true]);
+
+  // Asked twice before it is drawn again, the control hands the second start to nobody.
+  const { request, startJob } = panel;
+  act(() => { expect(decideAnalysisJobControlStart({ busy: false, canSubmit: true, request, startJob })).toBe("started"); });
+  expect([panel.busy, decideAnalysisJobControlStart({ busy: true, canSubmit: true, request, startJob })]).toEqual([true, "blocked_busy"]);
+  expect(isAnalysisJobControlSubmitEnabled({ busy: true, canSubmit: true, request })).toBe(false);
+  await reaches("completed");
+  expect(submitted).toBe(1);
+}, 200_000);
+
+it("says why a job has failed, and offers the next one", async () => {
+  dom.happyDOM.setURL(gone);
+  press();
+  await reaches("failed");
+  const said = part("control-error"), { error } = panel.state;
+  if (error === null) throw new Error("The failure has no reason.");
+  expect([said?.getAttribute("data-error-code"), said?.textContent, said?.getAttribute("role")]).toEqual([error, analysisJobErrorMessage(error), "alert"]);
+  expect([offers(), part("control-completed-summary")]).toEqual([["Run async analysis", true, "false"], null]);
+}, 60_000);
+
+it.each<AnalysisJobPhase>([
+  "submitting", "pending", "running", "completed", "failed", "cancelled", "timed_out", "interrupted", "unknown", "malformed",
+])("has words for the phase %s", (name) => {
+  const html = renderToStaticMarkup(<AnalysisJobControl busy={false} canSubmit request={{ ok: false, error: "analysis_request_dt_invalid" }}
+    selectedAnalysisLabel="f-I curve" startJob={() => undefined} state={{ ...initialAnalysisJobState(), phase: name }} />);
+  expect(html).toContain(`data-phase="${name}">Phase: ${analysisJobPhaseLabel(name)}<`);
+  // Without a result there is nothing to sum up, whatever the phase.
+  expect(html).not.toContain("analysis-job-control-completed-summary");
 });
