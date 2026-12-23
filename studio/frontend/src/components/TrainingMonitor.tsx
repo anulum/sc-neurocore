@@ -22,6 +22,7 @@ import { useStudioStore } from "../stores/studio";
 import { buildTrainingEvidenceModel, type TrainingEvidenceModel } from "../trainingEvidence";
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
+import { epochsToContinue } from "../trainingResume";
 
 /** Text size in the metric charts: the Studio's floor, which their 7–8 px labels were under. */
 const CHART_FONT_PX = 11;
@@ -510,6 +511,7 @@ export default function TrainingMonitor() {
   const canStop = trainingJobId !== null
     && (trainingStatus === "running" || trainingStatus === "stopping");
   const canLiveAttach = trainingStatus === "running";
+  const epochsNeeded = epochsToContinue({ trainingStatus, trainingObservedConfig, trainingConfig });
   const evidence = buildTrainingEvidenceModel(
     trainingJobId,
     trainingStatus,
@@ -611,9 +613,13 @@ export default function TrainingMonitor() {
         </button>
         <button type="button" className="btn-simulate btn btn--ghost"
           onClick={() => { void attachTrainingWeights("exact_resume"); }}
-          disabled={trainingJobId === null || trainingStatus !== "completed" || !trainingInputReady}
+          disabled={trainingJobId === null || trainingStatus !== "completed" || !trainingInputReady || epochsNeeded !== null}
+          aria-describedby={epochsNeeded === null ? undefined : "training-resume-needs"}
           title="Continue the saved optimiser, random state and epoch position; keep the original input unchanged"
         >Resume from checkpoint</button>
+        {epochsNeeded !== null && (
+          <span id="training-resume-needs" style={{ color: "var(--text-secondary)", fontSize: "var(--fs-meta)" }}>{epochsNeeded}</span>
+        )}
         <button
           onClick={() => { void liveAttachTrainingWeights(); }}
           disabled={!canLiveAttach || trainingWeightMaterialization === null}

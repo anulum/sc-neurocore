@@ -67,6 +67,7 @@ import { studioTrainingKey } from "../studioExperimentKey";
 import { listLoad } from "./studioListLoad";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 import { failureText } from "../failureText";
+import { epochsToContinue } from "../trainingResume";
 
 /** How often, and how many times, a finished run's status is read for its verdict. */
 const TRAINING_VERDICT_READ_ATTEMPTS = 40;
@@ -406,6 +407,11 @@ export function createStudioTrainingActions(
       return;
     }
     if (["starting", "running", "stopping", "unknown", "disconnected"].includes(s.trainingStatus)) return;
+    const epochsNeeded = mode === "exact_resume" ? epochsToContinue(s) : null;
+    if (epochsNeeded !== null) {
+      set(trainingPreconditionErrorState(epochsNeeded));
+      return;
+    }
     const trainingExperimentKey = identifyTraining(s.trainingConfig, "Training weight attach failed");
     if (trainingExperimentKey === null) return;
     const version = ++trainingSelectionVersion;
