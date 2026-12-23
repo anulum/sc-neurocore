@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5890
+expected_file_count = 5892
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -107,6 +107,10 @@ rationale = "Noise on single spikes, a sum of the privacy it costs, and a simple
 [[file]]
 path = "src/sc_neurocore/quantum/param_shift.py"
 rationale = "Gradients of a circuit's expectation value from two shifted evaluations."
+
+[[file]]
+path = "src/sc_neurocore/quantum/sc_quantum_compiler.py"
+rationale = "Compile products of stochastic-computing probabilities to small quantum circuits."
 
 [[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
@@ -215,6 +219,10 @@ rationale = "Run the examples of the listed pages and compare their output with 
 [[file]]
 path = "tests/test_docs_privacy_examples.py"
 rationale = "Run every Python example of the privacy pages, in the order a reader meets them."
+
+[[file]]
+path = "tests/test_docs_tutorials_in_order.py"
+rationale = "Run the examples of a tutorial in order, as a reader does who types them in one session."
 
 [[file]]
 path = "tests/test_docs_user_manual.py"

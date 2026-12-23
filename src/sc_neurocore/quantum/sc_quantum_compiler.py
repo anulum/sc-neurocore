@@ -6,26 +6,14 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — SC→Quantum circuit compiler
 
-"""Compile stochastic computing operations to quantum circuits.
+"""Compile products of stochastic-computing probabilities to small quantum circuits.
 
-Conjecture C1+C4: SC bitstream computation is isomorphic to quantum
-measurement. The mapping is exact (not analogical):
+A bitstream whose bits are 1 with probability p corresponds to the qubit √(1-p)|0⟩ + √p|1⟩, which
+is measured as 1 with probability p. The AND of two independent streams, which multiplies their
+probabilities, corresponds to a rotation of the second qubit controlled by the first: the second
+qubit is then measured as 1 with the probability p_a · p_b.
 
-- SC probability p ↔ quantum state |ψ⟩ = √(1-p)|0⟩ + √p|1⟩
-- SC AND gate (multiply) ↔ Toffoli (controlled-controlled-NOT)
-- SC NOT gate (complement) ↔ Pauli-X
-- Born rule P(|1⟩) = |β|² = p (exact)
-
-This module provides:
-1. sc_prob_to_statevector(): encode SC probability as qubit
-2. sc_and_circuit(): quantum circuit for SC multiplication
-3. sc_not_circuit(): quantum circuit for SC complement
-4. simulate_circuit(): statevector simulation
-5. compile_sc_layer(): compile an SC dense layer to quantum gates
-
-    from sc_neurocore.quantum.sc_quantum_compiler import (
-        sc_prob_to_statevector, compile_sc_layer, simulate_circuit,
-    )
+The circuits are simulated here as state vectors or density matrices; nothing is sent to a device.
 """
 
 from __future__ import annotations
@@ -37,16 +25,35 @@ import numpy as np
 
 
 def sc_prob_to_statevector(p: float) -> np.ndarray[Any, Any]:
-    """Encode SC probability as a single-qubit state vector.
+    """Encode a probability as the state of one qubit.
 
-    |ψ⟩ = √(1-p)|0⟩ + √p|1⟩  →  P(measure |1⟩) = p exactly.
+    Parameters
+    ----------
+    p : float
+        Probability of a 1; values outside [0, 1] are clipped.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The two amplitudes √(1-p) and √p.
     """
     p = float(np.clip(p, 0.0, 1.0))
     return np.array([np.sqrt(1.0 - p), np.sqrt(p)], dtype=complex)
 
 
 def statevector_to_prob(sv: np.ndarray[Any, Any]) -> float:
-    """Extract SC probability from a single-qubit state vector via Born rule."""
+    """Probability of measuring 1 in the state of one qubit.
+
+    Parameters
+    ----------
+    sv : np.ndarray[Any, Any]
+        The two amplitudes.
+
+    Returns
+    -------
+    float
+        Squared magnitude of the second amplitude.
+    """
     return float(np.abs(sv[1]) ** 2)
 
 
@@ -57,29 +64,73 @@ _H = np.array([[1, 1], [1, -1]], dtype=complex) / np.sqrt(2)  # Hadamard
 
 
 def ry_gate(theta: float) -> np.ndarray[Any, Any]:
-    """Ry rotation gate: encodes probability via rotation angle."""
+    """Matrix of a rotation about the y axis.
+
+    Parameters
+    ----------
+    theta : float
+        Angle in radians.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        The 2 × 2 matrix.
+    """
     c = np.cos(theta / 2)
     s = np.sin(theta / 2)
     return np.array([[c, -s], [s, c]], dtype=complex)
 
 
 def prob_to_ry_angle(p: float) -> float:
-    """Compute Ry angle that encodes probability p: sin²(θ/2) = p."""
+    """Angle whose rotation turns |0⟩ into a qubit that is 1 with a given probability.
+
+    Parameters
+    ----------
+    p : float
+        Probability of a 1; values outside [0, 1] are clipped.
+
+    Returns
+    -------
+    float
+        The angle θ with sin²(θ/2) = p.
+    """
     return float(2.0 * np.arcsin(np.sqrt(np.clip(p, 0.0, 1.0))))
 
 
 @dataclass
 class QuantumGate:
-    """A quantum gate applied to specific qubits."""
+    """A gate and the qubits it acts on.
+
+    Attributes
+    ----------
+    name : str
+        Name shown in the summary.
+    matrix : np.ndarray[Any, Any]
+        Unitary matrix, 2 × 2 or 4 × 4.
+    qubits : list[int]
+        One or two qubits; the first is the more significant bit of the matrix index.
+    """
 
     name: str
     matrix: np.ndarray[Any, Any]
-    qubits: list[int]  # target qubit indices
+    qubits: list[int]
 
 
 @dataclass
 class SCQuantumCircuit:
-    """Quantum circuit compiled from SC operations."""
+    """Gates applied one after another to qubits that start as 0.
+
+    Attributes
+    ----------
+    n_qubits : int
+        Number of qubits.
+    gates : list[QuantumGate]
+        The gates in the order of their application.
+    input_qubits : list[int]
+        Qubits that hold the operands.
+    output_qubit : int
+        Qubit whose probability of a 1 is the result.
+    """
 
     n_qubits: int
     gates: list[QuantumGate]
@@ -87,7 +138,13 @@ class SCQuantumCircuit:
     output_qubit: int
 
     def simulate(self) -> np.ndarray[Any, Any]:
-        """Simulate the circuit and return the full statevector."""
+        """Apply every gate to the state vector.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            The 2^n amplitudes; bit k of the index is qubit k.
+        """
         dim = 2**self.n_qubits
         state = np.zeros(dim, dtype=complex)
         state[0] = 1.0  # |000...0⟩
@@ -98,7 +155,13 @@ class SCQuantumCircuit:
         return state
 
     def output_probability(self) -> float:
-        """Simulate and return P(output_qubit = |1⟩)."""
+        """Probability of measuring 1 on the output qubit.
+
+        Returns
+        -------
+        float
+            Sum of the squared magnitudes of the amplitudes in which that qubit is 1.
+        """
         state = self.simulate()
         prob = 0.0
         for i in range(len(state)):
@@ -107,17 +170,18 @@ class SCQuantumCircuit:
         return float(prob)
 
     def simulate_noisy(self, noise_model: Any) -> np.ndarray[Any, Any]:
-        """Simulate with noise: evolve density matrix through Kraus channels.
+        """Apply every gate, then one depolarising channel to each qubit.
 
         Parameters
         ----------
-        noise_model : HeronR2NoiseModel or compatible
-            Must provide apply_single_qubit_noise(rho) and apply_readout_noise(measurement).
+        noise_model : Any
+            A ``HeronR2NoiseModel`` or an object with its ``depolarizing_channel`` and
+            ``params.single_qubit_error``.
 
         Returns
         -------
-        np.ndarray
-            Final density matrix of shape (2^n, 2^n).
+        np.ndarray[Any, Any]
+            Density matrix with 2^n rows and columns.
         """
         dim = 2**self.n_qubits
         state = np.zeros(dim, dtype=complex)
@@ -133,13 +197,19 @@ class SCQuantumCircuit:
         return rho
 
     def output_probability_noisy(self, noise_model: Any, n_shots: int = 1000) -> float:
-        """Simulate with noise and return P(output=1) via measurement sampling.
+        """Share of ones on the output qubit in sampled measurements with noise.
 
         Parameters
         ----------
-        noise_model : HeronR2NoiseModel or compatible
-        n_shots : int
-            Number of measurement shots.
+        noise_model : Any
+            As for ``simulate_noisy``, with ``apply_readout_noise`` for the measured bit.
+        n_shots : int, default=1000
+            Number of measurements.
+
+        Returns
+        -------
+        float
+            Ones divided by measurements.
         """
         rho = self.simulate_noisy(noise_model)
         # Extract output qubit probability from density matrix diagonal
@@ -157,6 +227,13 @@ class SCQuantumCircuit:
         return ones / n_shots
 
     def summary(self) -> str:
+        """List the gates and the output qubit.
+
+        Returns
+        -------
+        str
+            One line per gate between a heading and the output.
+        """
         lines = [f"SCQuantumCircuit: {self.n_qubits} qubits, {len(self.gates)} gates"]
         for g in self.gates:
             lines.append(f"  {g.name} on qubit(s) {g.qubits}")
@@ -234,83 +311,70 @@ def _apply_single_qubit_channel(
 
 
 def compile_sc_multiply(p_a: float, p_b: float) -> SCQuantumCircuit:
-    """Compile SC AND gate (multiplication) to a quantum circuit.
+    """Compile the product of two probabilities, the AND of two independent bitstreams.
 
-    SC: P(a AND b) = P(a) * P(b) for independent streams.
-    Quantum: encode probabilities as Ry rotations, use CNOT for correlation.
+    The first qubit is 1 with probability ``p_a``. It controls the rotation that makes the second
+    qubit 1 with probability ``p_b``, so the second one, the output, is 1 with their product.
+
+    Parameters
+    ----------
+    p_a : float
+        First probability; values outside [0, 1] are clipped.
+    p_b : float
+        Second probability, clipped in the same way.
+
+    Returns
+    -------
+    SCQuantumCircuit
+        Two qubits and two gates.
     """
-    theta_a = prob_to_ry_angle(p_a)
-    theta_b = prob_to_ry_angle(p_b)
-
-    # 2 qubits: q0 encodes p_a, q1 encodes p_b
-    # Product probability appears on q1 conditioned on q0
-    gates = [
-        QuantumGate("Ry(p_a)", ry_gate(theta_a), [0]),
-        QuantumGate("Ry(p_b)", ry_gate(theta_b), [1]),
-    ]
-
-    # The output is the joint probability P(q0=1 AND q1=1)
-    circuit = SCQuantumCircuit(
+    controlled = np.eye(4, dtype=complex)
+    controlled[2:, 2:] = ry_gate(prob_to_ry_angle(p_b))
+    return SCQuantumCircuit(
         n_qubits=2,
-        gates=gates,
+        gates=[
+            QuantumGate("Ry(p_a)", ry_gate(prob_to_ry_angle(p_a)), [0]),
+            QuantumGate("controlled Ry(p_b)", controlled, [0, 1]),
+        ],
         input_qubits=[0, 1],
-        output_qubit=1,  # marginal on q1
+        output_qubit=1,
     )
-    return circuit
 
 
 def compile_sc_layer(
     weights: np.ndarray[Any, Any], input_probs: np.ndarray[Any, Any]
 ) -> list[dict[str, Any]]:
-    """Compile an SC dense layer to quantum gate descriptions.
+    """Compile each product of a dense layer and simulate it.
+
+    Every weight and its input become one multiplication circuit. The mean over the inputs is taken
+    outside the circuits.
 
     Parameters
     ----------
-    weights : np.ndarray
-        Shape (n_neurons, n_inputs), values in [0, 1].
-    input_probs : np.ndarray
-        Shape (n_inputs,), SC input probabilities.
+    weights : np.ndarray[Any, Any]
+        One row per neuron and one column per input; values outside [0, 1] are clipped.
+    input_probs : np.ndarray[Any, Any]
+        One probability per input, clipped in the same way.
 
     Returns
     -------
-    list of dicts, one per neuron, each containing:
-        'neuron_idx': int
-        'ry_angles': list of (input_angle, weight_angle) pairs
-        'expected_output': float — SC computation result
-        'quantum_output': float — quantum simulation result
+    list[dict[str, Any]]
+        For each neuron ``neuron_idx``, ``ry_angles`` (the angles of input and weight),
+        ``expected_output`` (the mean of the products) and ``quantum_output`` (the mean of the
+        simulated output probabilities).
     """
-    n_neurons, n_inputs = weights.shape
     results = []
-
-    for j in range(n_neurons):
-        ry_angles = []
-        sc_output = 0.0
-        quantum_outputs = []
-
-        for i in range(n_inputs):
-            w = float(np.clip(weights[j, i], 0, 1))
-            x = float(np.clip(input_probs[i], 0, 1))
-
-            theta_x = prob_to_ry_angle(x)
-            theta_w = prob_to_ry_angle(w)
-            ry_angles.append((theta_x, theta_w))
-
-            # SC: AND gate → product
-            sc_output += w * x
-
-            # Quantum: independent product P(q0=1)*P(q1=1)
-            quantum_outputs.append(w * x)
-
-        sc_output = float(np.clip(sc_output / max(n_inputs, 1), 0, 1))
-        q_output = float(np.clip(sum(quantum_outputs) / max(n_inputs, 1), 0, 1))
-
+    probabilities = np.clip(input_probs, 0.0, 1.0)
+    for index, row in enumerate(np.clip(weights, 0.0, 1.0)):
+        pairs = [(float(x), float(w)) for x, w in zip(probabilities, row, strict=True)]
+        count = max(len(pairs), 1)
+        simulated = sum(compile_sc_multiply(x, w).output_probability() for x, w in pairs)
         results.append(
             {
-                "neuron_idx": j,
-                "ry_angles": ry_angles,
-                "expected_output": sc_output,
-                "quantum_output": q_output,
+                "neuron_idx": index,
+                "ry_angles": [(prob_to_ry_angle(x), prob_to_ry_angle(w)) for x, w in pairs],
+                "expected_output": sum(x * w for x, w in pairs) / count,
+                "quantum_output": simulated / count,
             }
         )
-
     return results

@@ -852,7 +852,6 @@
 "src/sc_neurocore/quantum/hybrid_pipeline.py" = { D100 = 1, D101 = 1, D102 = 1 }
 "src/sc_neurocore/quantum/noise_models.py" = { D100 = 1, D101 = 1, D102 = 2 }
 "src/sc_neurocore/quantum/qec.py" = { D102 = 3, D400 = 1, D403 = 1 }
-"src/sc_neurocore/quantum/sc_quantum_compiler.py" = { D102 = 1, DOC105 = 3, DOC201 = 1, DOC203 = 3 }
 "src/sc_neurocore/quantum_cognition/__init__.py" = { D301 = 1 }
 "src/sc_neurocore/quantum_cognition/__main__.py" = { DOC105 = 6, DOC109 = 6, DOC110 = 6 }
 "src/sc_neurocore/quantum_cognition/bridge_adapter.py" = { D105 = 1, DOC105 = 5, DOC203 = 3, DOC501 = 3, DOC503 = 3 }

@@ -44766,59 +44766,132 @@ computation", Phys. Rev. A 86, 032324 (2012).
 ## Module `quantum.sc_quantum_compiler`
 
 ### Class `QuantumGate`
-A quantum gate applied to specific qubits.
+A gate and the qubits it acts on.
+
+Attributes
+----------
+name : str
+    Name shown in the summary.
+matrix : np.ndarray&#91;Any, Any&#93;
+    Unitary matrix, 2 × 2 or 4 × 4.
+qubits : list&#91;int&#93;
+    One or two qubits; the first is the more significant bit of the matrix index.
 
 
 ### Class `SCQuantumCircuit`
-Quantum circuit compiled from SC operations.
+Gates applied one after another to qubits that start as 0.
+
+Attributes
+----------
+n_qubits : int
+    Number of qubits.
+gates : list&#91;QuantumGate&#93;
+    The gates in the order of their application.
+input_qubits : list&#91;int&#93;
+    Qubits that hold the operands.
+output_qubit : int
+    Qubit whose probability of a 1 is the result.
 
 - **simulate**()
-  - Simulate the circuit and return the full statevector.
+  - Apply every gate to the state vector.
 - **output_probability**()
-  - Simulate and return P(output_qubit = |1⟩).
+  - Probability of measuring 1 on the output qubit.
 - **simulate_noisy**(noise_model)
-  - Simulate with noise: evolve density matrix through Kraus channels.
+  - Apply every gate, then one depolarising channel to each qubit.
 - **output_probability_noisy**(noise_model, n_shots)
-  - Simulate with noise and return P(output=1) via measurement sampling.
+  - Share of ones on the output qubit in sampled measurements with noise.
 - **summary**()
+  - List the gates and the output qubit.
 
 ### Function `sc_prob_to_statevector(p)`
-Encode SC probability as a single-qubit state vector.
-
-|ψ⟩ = √(1-p)|0⟩ + √p|1⟩  →  P(measure |1⟩) = p exactly.
-
-### Function `statevector_to_prob(sv)`
-Extract SC probability from a single-qubit state vector via Born rule.
-
-### Function `ry_gate(theta)`
-Ry rotation gate: encodes probability via rotation angle.
-
-### Function `prob_to_ry_angle(p)`
-Compute Ry angle that encodes probability p: sin²(θ/2) = p.
-
-### Function `compile_sc_multiply(p_a, p_b)`
-Compile SC AND gate (multiplication) to a quantum circuit.
-
-SC: P(a AND b) = P(a) * P(b) for independent streams.
-Quantum: encode probabilities as Ry rotations, use CNOT for correlation.
-
-### Function `compile_sc_layer(weights, input_probs)`
-Compile an SC dense layer to quantum gate descriptions.
+Encode a probability as the state of one qubit.
 
 Parameters
 ----------
-weights : np.ndarray
-    Shape (n_neurons, n_inputs), values in &#91;0, 1&#93;.
-input_probs : np.ndarray
-    Shape (n_inputs,), SC input probabilities.
+p : float
+    Probability of a 1; values outside &#91;0, 1&#93; are clipped.
 
 Returns
 -------
-list of dicts, one per neuron, each containing:
-    'neuron_idx': int
-    'ry_angles': list of (input_angle, weight_angle) pairs
-    'expected_output': float — SC computation result
-    'quantum_output': float — quantum simulation result
+np.ndarray&#91;Any, Any&#93;
+    The two amplitudes √(1-p) and √p.
+
+### Function `statevector_to_prob(sv)`
+Probability of measuring 1 in the state of one qubit.
+
+Parameters
+----------
+sv : np.ndarray&#91;Any, Any&#93;
+    The two amplitudes.
+
+Returns
+-------
+float
+    Squared magnitude of the second amplitude.
+
+### Function `ry_gate(theta)`
+Matrix of a rotation about the y axis.
+
+Parameters
+----------
+theta : float
+    Angle in radians.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    The 2 × 2 matrix.
+
+### Function `prob_to_ry_angle(p)`
+Angle whose rotation turns |0⟩ into a qubit that is 1 with a given probability.
+
+Parameters
+----------
+p : float
+    Probability of a 1; values outside &#91;0, 1&#93; are clipped.
+
+Returns
+-------
+float
+    The angle θ with sin²(θ/2) = p.
+
+### Function `compile_sc_multiply(p_a, p_b)`
+Compile the product of two probabilities, the AND of two independent bitstreams.
+
+The first qubit is 1 with probability ``p_a``. It controls the rotation that makes the second
+qubit 1 with probability ``p_b``, so the second one, the output, is 1 with their product.
+
+Parameters
+----------
+p_a : float
+    First probability; values outside &#91;0, 1&#93; are clipped.
+p_b : float
+    Second probability, clipped in the same way.
+
+Returns
+-------
+SCQuantumCircuit
+    Two qubits and two gates.
+
+### Function `compile_sc_layer(weights, input_probs)`
+Compile each product of a dense layer and simulate it.
+
+Every weight and its input become one multiplication circuit. The mean over the inputs is taken
+outside the circuits.
+
+Parameters
+----------
+weights : np.ndarray&#91;Any, Any&#93;
+    One row per neuron and one column per input; values outside &#91;0, 1&#93; are clipped.
+input_probs : np.ndarray&#91;Any, Any&#93;
+    One probability per input, clipped in the same way.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    For each neuron ``neuron_idx``, ``ry_angles`` (the angles of input and weight),
+    ``expected_output`` (the mean of the products) and ``quantum_output`` (the mean of the
+    simulated output probabilities).
 
 ---
 

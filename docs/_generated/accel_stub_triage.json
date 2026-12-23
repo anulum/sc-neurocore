@@ -7856,7 +7856,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 24,
+        "operators": 23,
         "basis": "a"
       },
       "stubs": [
@@ -7864,7 +7864,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/sc_quantum_compiler.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "87/132",
+          "verbatim_line_share": "58/132",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7873,7 +7873,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/quantum/sc_quantum_compiler.jl",
           "rule": "header",
-          "verbatim_line_share": "45/122",
+          "verbatim_line_share": "24/122",
           "loaders": [],
           "named_by": [],
           "declared": null

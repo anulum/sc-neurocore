@@ -2,60 +2,61 @@
 
 # Tutorial 25: SC→Quantum Bridge
 
-SC-NeuroCore includes a compiler that transpiles stochastic computing
-operations to quantum circuits. The mapping is exact:
+A stochastic bitstream whose bits are 1 with probability $p$ corresponds to the qubit
+$|\psi\rangle = \sqrt{1-p}\,|0\rangle + \sqrt{p}\,|1\rangle$, which is measured as 1 with
+probability $p$. SC-NeuroCore compiles the product of two such probabilities to a circuit of two
+qubits and simulates it on the host. Nothing here runs on quantum hardware.
 
-- SC probability $p$ ↔ quantum state $|\psi\rangle = \sqrt{1-p}|0\rangle + \sqrt{p}|1\rangle$
-- SC AND gate ↔ joint measurement $P(q_0=1 \wedge q_1=1)$
-- Born rule $P(|1\rangle) = |\beta|^2 = p$ (exact recovery)
+A bitstream of finite length only estimates a probability. The simulated state holds it exactly,
+so the simulation returns the product without sampling noise; a real device would have to sample
+its measurements as well.
 
-## Why SC Maps to Quantum
-
-Both SC and quantum computing encode information as probabilities.
-An SC bitstream with $\Pr(\text{bit}=1) = p$ and a qubit with
-$P(|1\rangle) = p$ carry the same information. The difference is that
-quantum circuits use unitary rotations instead of random bit generation —
-they're deterministic in the amplitude domain.
-
-This means any SC circuit has a quantum equivalent, and the quantum version
-computes the exact probability (no stochastic noise from finite bitstream length).
-
-## 1. Encode a Probability
+## 1. Encode a probability
 
 ```python
-from sc_neurocore.quantum import (
-    sc_prob_to_statevector, statevector_to_prob, prob_to_ry_angle, ry_gate,
-)
+from sc_neurocore.quantum import prob_to_ry_angle, sc_prob_to_statevector, statevector_to_prob
 
-# SC probability → quantum statevector
-sv = sc_prob_to_statevector(0.7)
-print(f"|ψ⟩ = {sv}")  # [√0.3, √0.7]
-print(f"P(|1⟩) = {statevector_to_prob(sv)}")  # 0.7 exactly
-
-# The rotation angle
-angle = prob_to_ry_angle(0.7)
-print(f"Ry angle: {angle:.4f} rad")  # 2*arcsin(√0.7)
+state = sc_prob_to_statevector(0.7)
+print(f"amplitudes: {state.real.round(4)}")
+print(f"P(1) = {statevector_to_prob(state):.4f}")
+print(f"angle: {prob_to_ry_angle(0.7):.4f} rad")
 ```
 
-## 2. Compile SC Multiplication
+```text
+amplitudes: [0.5477 0.8367]
+P(1) = 0.7000
+angle: 1.9823 rad
+```
 
-SC multiplication is an AND gate. In quantum, this becomes a controlled
-operation that entangles two qubits:
+The angle is $2\arcsin\sqrt{p}$: a rotation by it about the y axis turns $|0\rangle$ into the
+encoded state.
+
+## 2. Compile a multiplication
+
+The AND of two independent bitstreams multiplies their probabilities. The circuit rotates the
+first qubit by the angle of $p_a$ and lets it control the rotation of the second qubit by the
+angle of $p_b$. The second qubit is then 1 with probability $p_a p_b$:
 
 ```python
 from sc_neurocore.quantum import compile_sc_multiply
 
 circuit = compile_sc_multiply(0.6, 0.7)
 print(circuit.summary())
-
-state = circuit.simulate()
-p_11 = abs(state[3])**2  # P(q0=1 AND q1=1)
-print(f"P(a AND b) = {p_11:.4f}")  # ≈ 0.42 (= 0.6 × 0.7)
+print(f"P(output = 1) = {circuit.output_probability():.4f}")
 ```
 
-## 3. Compile an SC Layer
+```text
+SCQuantumCircuit: 2 qubits, 2 gates
+  Ry(p_a) on qubit(s) [0]
+  controlled Ry(p_b) on qubit(s) [0, 1]
+  output: qubit 1
+P(output = 1) = 0.4200
+```
 
-Map a full weight matrix to quantum gates:
+## 3. Compile a layer
+
+`compile_sc_layer` builds and simulates one such circuit for every weight and its input. The mean
+over the inputs is taken outside the circuits:
 
 ```python
 import numpy as np
@@ -63,122 +64,116 @@ from sc_neurocore.quantum import compile_sc_layer
 
 weights = np.array([[0.5, 0.3, 0.7], [0.8, 0.2, 0.4]])
 inputs = np.array([0.6, 0.4, 0.8])
-results = compile_sc_layer(weights, inputs)
-
-for r in results:
-    print(f"Neuron {r['neuron_idx']}: SC={r['expected_output']:.4f}, "
-          f"Quantum={r['quantum_output']:.4f}")
+for neuron in compile_sc_layer(weights, inputs):
+    print(
+        f"neuron {neuron['neuron_idx']}: product {neuron['expected_output']:.4f}, "
+        f"circuit {neuron['quantum_output']:.4f}"
+    )
 ```
 
-The quantum outputs match the SC outputs exactly (no bitstream noise).
+```text
+neuron 0: product 0.3267, circuit 0.3267
+neuron 1: product 0.2933, circuit 0.2933
+```
 
-## 4. Noisy Simulation (IBM Heron r2)
+## 4. Add noise
 
-Real quantum hardware has noise. The Heron r2 noise model simulates
-depolarizing errors, amplitude/phase damping, and readout asymmetry:
+`simulate_noisy` applies one depolarising channel to each qubit after the last gate, and
+`output_probability_noisy` samples measurements with a readout error that differs for 0 and 1:
 
 ```python
-import numpy as np
-from sc_neurocore.quantum.noise_models import HeronR2NoiseModel
+from sc_neurocore.quantum.noise_models import HeronR2NoiseModel, HeronR2NoiseParams
 
-noise = HeronR2NoiseModel()
+noise = HeronR2NoiseModel(HeronR2NoiseParams(single_qubit_error=0.03))
+density = circuit.simulate_noisy(noise)
+print(f"trace: {np.trace(density).real:.4f}")
+print(f"P(output = 1) before the readout: {density[2, 2].real + density[3, 3].real:.4f}")
 
-# Simulate noisy SC multiplication
-circuit = compile_sc_multiply(0.6, 0.7)
-rho = circuit.simulate_noisy(noise)
-print(f"Trace(ρ) = {np.trace(rho).real:.6f}")  # ≈ 1.0
-
-# Sample from noisy circuit
-prob = circuit.output_probability_noisy(noise, n_shots=1000)
-print(f"P(output=1) with noise: {prob:.3f}")  # ≈ 0.42 ± noise
+np.random.seed(1)
+print(f"sampled: {circuit.output_probability_noisy(noise, n_shots=20000):.2f}")
 ```
 
-### Noise channels
+```text
+trace: 1.0000
+P(output = 1) before the readout: 0.4232
+sampled: 0.42
+```
 
-| Channel | Physical origin | Effect |
-|---------|----------------|--------|
-| Depolarizing | Gate errors | Random Pauli errors |
-| Amplitude damping | T1 relaxation | $|1\rangle \to |0\rangle$ decay |
-| Phase damping | T2 dephasing | Loss of quantum coherence |
-| Readout error | Measurement noise | Bit-flip on readout (asymmetric) |
+The model also has methods for amplitude and phase damping; the circuit simulation does not use
+them.
 
-## 5. Hybrid Quantum-Classical Pipeline (VQE)
+## 5. Differentiate a circuit
 
-Combine variational quantum circuits with classical optimization:
+The parameter-shift rule gives the exact derivative with respect to a rotation angle from two
+more evaluations of the circuit. It holds for angles, not for the probabilities they encode:
+
+```python
+from sc_neurocore.quantum import QuantumGate, SCQuantumCircuit, ry_gate
+from sc_neurocore.quantum.param_shift import ParameterShiftOptimizer, parameter_shift_gradient
+
+def probability(angles):
+    """Probability of a 1 after one rotation: sin²(angle / 2)."""
+    gate = QuantumGate("Ry", ry_gate(angles[0]), [0])
+    return SCQuantumCircuit(1, [gate], [0], 0).output_probability()
+
+angles = np.array([1.0])
+print(f"parameter shift: {parameter_shift_gradient(probability, angles)[0]:.6f}")
+print(f"sin(angle) / 2:  {np.sin(1.0) / 2:.6f}")
+
+optimizer = ParameterShiftOptimizer(probability, n_params=1, lr=0.5)
+for _ in range(5):
+    angles = optimizer.step(angles)
+print(f"probability: {probability(np.array([1.0])):.4f}, after 5 steps {probability(angles):.4f}")
+```
+
+```text
+parameter shift: 0.420735
+sin(angle) / 2:  0.420735
+probability: 0.2298, after 5 steps 0.0179
+```
+
+## 6. Minimise an energy
+
+`HybridQuantumClassicalPipeline` lowers the expectation value of $Z \otimes Z$ of a circuit of
+rotations and CNOT gates by gradient descent, starting near zero angles. `train` returns the
+history and the parameters:
 
 ```python
 from sc_neurocore.quantum.hybrid_pipeline import HybridQuantumClassicalPipeline
 
-pipeline = HybridQuantumClassicalPipeline(n_qubits=4, n_layers=2)
-
-# Train the variational circuit
-result = pipeline.train(n_steps=100, lr=0.01)
-print(f"Training complete")
-
-# Evaluate with learned parameters
-energy = pipeline.evaluate(result)
-print(f"Final energy: {energy:.4f}")
+np.random.seed(0)
+pipeline = HybridQuantumClassicalPipeline(n_qubits=2, n_layers=1)
+history, parameters = pipeline.train(n_steps=100, lr=0.1)
+print(f"start {history[0]:.3f}, end {pipeline.evaluate(parameters):.3f}")
 ```
 
-## 6. Parameter-Shift Gradients
-
-Compute exact quantum gradients without backpropagation — shift each
-parameter by $\pm\pi/2$ and measure the expectation value difference:
-
-```python
-from sc_neurocore.quantum.param_shift import (
-    parameter_shift_gradient,
-    ParameterShiftOptimizer,
-)
-import numpy as np
-
-# Define a cost function that builds and evaluates a circuit
-def cost_fn(params):
-    from sc_neurocore.quantum.sc_quantum_compiler import compile_sc_multiply
-    circuit = compile_sc_multiply(params[0], params[1])
-    return circuit.output_probability()
-
-# Exact gradient via parameter shift
-params = np.array([0.5, 0.7])
-grad = parameter_shift_gradient(cost_fn, params)
-print(f"Gradient: {grad}")
-
-# Gradient-based optimization
-optimizer = ParameterShiftOptimizer(cost_fn, n_params=2, lr=0.1)
-params = np.array([0.5, 0.7])
-for s in range(50):
-    params = optimizer.step(params)
-    if s % 10 == 0:
-        print(f"  Step {s}: cost = {cost_fn(params):.4f}")
+```text
+start 0.999, end -1.000
 ```
 
-## 7. Quantum Error Correction
+## 7. Correct flipped bits
 
-Protect quantum circuits from noise using error correction codes:
+`QecShield` keeps three copies of each stream and decodes by majority, so one flipped copy does no
+harm:
 
 ```python
-from sc_neurocore.quantum.qec import QecShield, SurfaceCodeShield
+from sc_neurocore.quantum.qec import QecShield
 
-# Repetition code (distance-3)
 shield = QecShield(code_type="repetition", distance=3)
-
-# Surface code (distance-3)
-surface = SurfaceCodeShield(distance=3)
+streams = np.array([[1, 0, 1, 1]], dtype=np.uint8)
+copies = shield.encode(streams)  # one stream, three copies, four bits
+copies[0, 1] ^= 1
+print("decoded:", shield.decode(copies))
 ```
 
-## The SC↔Quantum Correspondence Table
+```text
+decoded: [[1 0 1 1]]
+```
 
-| SC Operation | Quantum Equivalent | Gate |
-|---|---|---|
-| Encode $p$ | $R_y(2\arcsin\sqrt{p})$ | Single-qubit rotation |
-| AND (multiply) | Toffoli (CCNOT) | 3-qubit gate |
-| MUX (scaled add) | Controlled rotation | 2-qubit gate |
-| NOT | Pauli-X | Single-qubit gate |
-| XNOR (equality) | CNOT + X | 2-qubit gate |
-| Popcount | Multi-qubit parity | Ancilla chain |
-| Measure → $p$ | Born rule: $|\langle 1|\psi\rangle|^2$ | Measurement |
+`SurfaceCodeShield` keeps `distance`² copies and checks them with the stabilisers of a rotated
+surface code. Both classes work on classical bits.
 
-## Further Reading
+## Further reading
 
-- [Tutorial 15: Quantum-SC Hybrid Networks](15_quantum_sc_hybrid.md) — Qiskit/PennyLane integration
-- [API: Quantum](../api/quantum.md) — auto-generated API docs
+- [Tutorial 15: Quantum-SC Hybrid Networks](15_quantum_sc_hybrid.md)
+- [API: Quantum](../api/quantum.md)

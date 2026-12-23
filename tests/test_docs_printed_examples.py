@@ -22,6 +22,7 @@ PAGES = (
     "guides/USER_MANUAL.md",
     "api/energy_accounting.md",
     "api/qat.md",
+    "api/quantum.md",
     "api/snn_optimizer.md",
     "api/models/dendrify.md",
     "api/models/destexhe_thalamic.md",

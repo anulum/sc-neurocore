@@ -48,24 +48,28 @@ VQE-style quantum-classical optimisation pipeline.
 
 ::: sc_neurocore.quantum.qec
 
-## SC→Quantum Compiler (Conjecture C1+C4)
+## SC→Quantum Compiler
 
-Compiles SC operations to quantum circuits. SC probability p encodes as
-Ry(2·arcsin(√p)) rotation; AND gate maps to joint measurement; Born rule
-recovers P(|1⟩) = p exactly. Includes noisy simulation via HeronR2NoiseModel.
-The maintained compiler surface is exported from `sc_neurocore.quantum` for
-direct selection:
+Compiles the product of two stochastic-computing probabilities to a circuit of two qubits: a
+rotation Ry(2·arcsin(√p_a)) of the first qubit controls the rotation Ry(2·arcsin(√p_b)) of the
+second, whose probability of a 1 is then p_a · p_b. The circuits are simulated on the host, without
+noise as a state vector and with a `HeronR2NoiseModel` as a density matrix.
 
 ```python
+import numpy as np
 from sc_neurocore.quantum import compile_sc_layer, compile_sc_multiply
 
-circuit = compile_sc_multiply(0.6, 0.7)
-compiled_layer = compile_sc_layer(weights, inputs)
+print(f"{compile_sc_multiply(0.6, 0.7).output_probability():.2f}")
+(neuron,) = compile_sc_layer(np.array([[0.5, 0.3]]), np.array([0.6, 0.4]))
+print(f"{neuron['quantum_output']:.2f}")
 ```
 
-Existing submodule imports from `sc_neurocore.quantum.sc_quantum_compiler`
-remain compatible. This wiring does not change quantum simulation algorithms,
-polyglot safety mirrors, or benchmark-dispatched paths.
+```text
+0.42
+0.21
+```
+
+[Tutorial 25](../tutorials/25_sc_quantum_bridge.md) goes through the module step by step.
 
 ::: sc_neurocore.quantum.sc_quantum_compiler.sc_prob_to_statevector
 
