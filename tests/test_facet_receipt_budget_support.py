@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import ast
 import math
-import os
 from pathlib import Path
 
 import pytest
@@ -30,10 +29,10 @@ from tests.facet_receipt_budget_support import (
     BUDGET_CEILING_SECONDS,
     BUDGET_FACTOR,
     command_budget,
-    host_pressure,
     poll_interval,
     usable_processors,
 )
+from tools.host_limits import Host, this_host
 
 _TESTS = Path(__file__).resolve().parent
 # The six files whose budgets come from the rule. Their number may grow, never fall.
@@ -47,16 +46,6 @@ _BOUND_FILES = (
 )
 
 
-def _host(monkeypatch: pytest.MonkeyPatch, processors: int, load: float) -> None:
-    """Present a host with the given usable processors and one-minute load.
-
-    The five-minute and fifteen-minute values are zero, so a rule that read one of
-    them would see an idle host.
-    """
-    monkeypatch.setattr(os, "sched_getaffinity", lambda _pid: set(range(processors)), raising=False)
-    monkeypatch.setattr(os, "getloadavg", lambda: (load, 0.0, 0.0), raising=False)
-
-
 def test_the_factor_is_the_margin_the_tests_were_qualified_with() -> None:
     """The factor is the one the earlier rule gave on the 24-processor reference host."""
     assert BUDGET_FACTOR == 25
@@ -64,23 +53,15 @@ def test_the_factor_is_the_margin_the_tests_were_qualified_with() -> None:
 
 
 @pytest.mark.parametrize("processors", [1, 2, 4, 24, 96])
-def test_an_idle_host_gets_the_same_budget_whatever_its_processor_count(
-    monkeypatch: pytest.MonkeyPatch, processors: int
-) -> None:
+def test_an_idle_host_gets_the_same_budget_whatever_its_processor_count(processors: int) -> None:
     """A small host is not given a smaller margin than a large one.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Presents the host.
     processors : int
         The number of processors the process may use.
     """
-    _host(monkeypatch, processors, 0.0)
-    assert usable_processors() == processors
-    assert host_pressure() == 1.0
-    assert command_budget(0.72) == 0.72 * 25
-    assert poll_interval(0.72) == 0.72 / 25
+    assert command_budget(0.72, host=Host(processors, 0.0)) == 0.72 * 25
 
 
 @pytest.mark.parametrize(
@@ -88,14 +69,12 @@ def test_an_idle_host_gets_the_same_budget_whatever_its_processor_count(
     [(4, 8.0, 2.0), (4, 4.0, 1.0), (4, 2.0, 1.0), (24, 36.0, 1.5), (1, 3.0, 3.0)],
 )
 def test_load_above_the_processors_widens_the_budget_and_never_narrows_it(
-    monkeypatch: pytest.MonkeyPatch, processors: int, load: float, pressure: float
+    processors: int, load: float, pressure: float
 ) -> None:
     """Pressure is the load per usable processor, and at least one.
 
     Parameters
     ----------
-    monkeypatch : pytest.MonkeyPatch
-        Presents the host.
     processors : int
         The number of processors the process may use.
     load : float
@@ -103,40 +82,22 @@ def test_load_above_the_processors_widens_the_budget_and_never_narrows_it(
     pressure : float
         The expected pressure.
     """
-    _host(monkeypatch, processors, load)
-    assert host_pressure() == pressure
-    assert command_budget(0.5) == 0.5 * 25 * pressure
-    assert poll_interval(0.5) == 0.5 / 25
+    assert command_budget(0.5, host=Host(processors, load)) == 0.5 * 25 * pressure
 
 
-def test_the_budget_stops_at_its_ceiling(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_budget_stops_at_its_ceiling() -> None:
     """A slow baseline cannot ask for more than the ceiling, the default or a given one."""
-    _host(monkeypatch, 4, 0.0)
-    assert command_budget(1000.0) == BUDGET_CEILING_SECONDS
-    assert command_budget(1000.0, ceiling=1800.0) == 1800.0
-    assert command_budget(2.0, ceiling=1800.0) == 50.0
+    idle = Host(4, 0.0)
+    assert command_budget(1000.0, host=idle) == BUDGET_CEILING_SECONDS
+    assert command_budget(1000.0, ceiling=1800.0, host=idle) == 1800.0
+    assert command_budget(2.0, ceiling=1800.0, host=idle) == 50.0
 
 
-def test_a_platform_without_an_affinity_call_counts_its_processors(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without ``sched_getaffinity`` the processor count is used, and one when it is unknown."""
-    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
-    monkeypatch.setattr(os, "cpu_count", lambda: 6)
-    assert usable_processors() == 6
-    monkeypatch.setattr(os, "cpu_count", lambda: None)
-    assert usable_processors() == 1
-
-
-def test_a_platform_without_a_load_average_has_pressure_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Without ``getloadavg`` nothing is known about the load, and the budget is not widened."""
-    monkeypatch.delattr(os, "sched_getaffinity", raising=False)
-    monkeypatch.delattr(os, "getloadavg", raising=False)
-    monkeypatch.setattr(os, "cpu_count", lambda: 4)
-    assert host_pressure() == 1.0
-    assert command_budget(0.4) == 0.4 * 25
+def test_without_a_named_host_the_budget_is_the_one_of_this_host() -> None:
+    """The default reads the machine that runs the test, which never narrows the margin."""
+    assert command_budget(0.4) >= 0.4 * 25
+    assert poll_interval(0.5) == 0.5 / 25
+    assert usable_processors() == this_host().processors
 
 
 @pytest.mark.parametrize("baseline", [0.0, -0.5, math.inf, math.nan])
@@ -219,11 +180,8 @@ def test_the_recorder_tests_take_their_budget_from_the_rule(name: str) -> None:
     assert [attr for _line, attr in _host_readings(tree)] == allowed.get(name, []), name
 
 
-def test_the_rule_itself_reads_the_host_in_one_place_each() -> None:
-    """The support module is where the processors and the load are read."""
-    tree = ast.parse(Path(support.__file__).read_text(encoding="utf-8"))
-    assert [attr for _line, attr in _host_readings(tree)] == [
-        "sched_getaffinity",
-        "cpu_count",
-        "getloadavg",
-    ]
+def test_the_support_module_leaves_the_reading_of_the_host_to_the_tools() -> None:
+    """One module reads the processors and the load, for the tools and for these tests."""
+    source = Path(support.__file__).read_text(encoding="utf-8")
+    assert _host_readings(ast.parse(source)) == []
+    assert "from tools.host_limits import" in source
