@@ -348,8 +348,36 @@ it("reports a refused project list without exposing dataset actions", async () =
   const panel = await mountPanel(false);
   await expectPanel(panel, "The project is unavailable.");
   expect(panel.querySelector("[role='alert']")?.textContent).toBe("The project is unavailable.");
-  expect(panel.textContent).toContain("No signed datasets attached.");
+  expect(panel.textContent).not.toContain("No signed datasets attached.");
   expect(panel.querySelector("button")).toBeNull();
+});
+
+it("keeps the datasets it has and the reason of a refused download while the list is asked for again", async () => {
+  let list: (response: ServerResponse) => void = (response) => { json(response, [data]); };
+  respond = (request, response) => {
+    if (request.path === collection) list(response);
+    else json(response, { detail: "Recording changed." }, 409);
+  };
+  /** Have the panel ask for the list again, as it does after an attachment. */
+  const refresh = (count: number) => act(async () => {
+    root?.render(<ProjectDatasets name={project} refresh={count} exportAvailable={false} />);
+  });
+  const alerts = () => [...panel.querySelectorAll("[role='alert']")].map((alert) => alert.textContent);
+  const panel = await mountPanel(false);
+  await expectPanel(panel, "Download Spike Log");
+  await act(async () => { action(panel, "Download Spike Log").click(); });
+  await expectPanel(panel, "Recording changed.");
+
+  list = (response) => { json(response, { detail: "The project is unavailable." }, 404); };
+  await refresh(1);
+  await expectPanel(panel, "The project is unavailable.");
+  expect(alerts()).toEqual(["The project is unavailable.", "Recording changed."]);
+  expect(panel.querySelectorAll("li")).toHaveLength(1);
+
+  list = (response) => { json(response, [data, { ...data, dataset_id: "f".repeat(64) }]); };
+  await refresh(2);
+  await expect.poll(async () => { await act(async () => { await Promise.resolve(); }); return panel.querySelectorAll("li").length; }).toBe(2);
+  expect(alerts()).toEqual(["Recording changed."]);
 });
 
 it("shows the service's export refusal and re-enables project actions", async () => {

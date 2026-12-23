@@ -44,7 +44,9 @@ function applyWhileActive(signal: AbortSignal, apply: () => void): void {
  * @returns The project dataset section.
  */
 export default function ProjectDatasets({ name, refresh, exportAvailable }: { name: string; refresh: number; exportAvailable: boolean }) {
-  const [datasets, setDatasets] = useState<ProjectDataset[]>([]);
+  // `null` until the service has answered once: only its answer says that there are none.
+  const [datasets, setDatasets] = useState<ProjectDataset[] | null>(null);
+  const [listError, setListError] = useState("");
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState<{ datasetId: string; format: DatasetExportFormat } | null>(null);
   const [exportStatus, setExportStatus] = useState("");
@@ -79,9 +81,9 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
   useEffect(() => {
     const request = new AbortController();
     listProjectDatasets(name, request.signal).then(rows => {
-      applyWhileActive(request.signal, () => { setDatasets(rows); });
+      applyWhileActive(request.signal, () => { setDatasets(rows); setListError(""); });
     }, (failure: unknown) => {
-      applyWhileActive(request.signal, () => { setError(failureText(failure)); });
+      applyWhileActive(request.signal, () => { setListError(failureText(failure)); });
     });
     return () => { request.abort(); };
   }, [name, refresh]);
@@ -89,9 +91,11 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
   return (
     <section aria-labelledby="project-datasets-heading">
       <h3 id="project-datasets-heading">Project datasets</h3>
+      {listError && <p role="alert">{listError}</p>}
       {error && <p role="alert">{error}</p>}
       {exportStatus && <p role="status">{exportStatus}</p>}
-      {datasets.length === 0 ? <p>No signed datasets attached.</p> : (
+      {!listError && !datasets?.length && <p>{datasets === null ? "Loading signed datasets…" : "No signed datasets attached."}</p>}
+      {datasets !== null && datasets.length > 0 && (
         <ul>
           {datasets.map(dataset => (
             <li key={dataset.dataset_id}>
