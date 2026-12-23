@@ -147,6 +147,19 @@ jobs:
           "$RUNNER_TEMP/towncrier/bin/python" -m pip install --require-hashes -r requirements/towncrier.txt
           "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
 
+      - name: Python complexity ratchet
+        # A push is compared with the commit main had before it, a pull request with its base, so
+        # a ceiling cannot rise in any commit between them.
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ -z "${BASE//0/}" ] || ! git cat-file -e "$BASE^{commit}"; then
+            git fetch --no-tags origin "$DEFAULT_BRANCH"
+            BASE=$(git merge-base HEAD FETCH_HEAD)
+          fi
+          python tools/complexity_ratchet.py --base "$BASE"
+
       - name: llms.txt drift
         run: python tools/generate_llms_txt.py --check
 

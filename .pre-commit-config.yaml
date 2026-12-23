@@ -179,6 +179,12 @@ repos:
         language: system
         pass_filenames: false
         files: '^(changelog\.d/.*|CHANGELOG\.md|pyproject\.toml|tools/check_changelog_fragments\.py)$'
+      - id: complexity-ratchet
+        name: Python function complexity does not rise
+        entry: python tools/complexity_ratchet.py
+        language: system
+        pass_filenames: false
+        files: '^((src/sc_neurocore|tools|scripts)/.*\.py|tools/complexity_ceiling\.toml)$'
       - id: llms-txt
         name: docs/llms.txt lists the pages of the site
         entry: python tools/generate_llms_txt.py --check

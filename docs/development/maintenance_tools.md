@@ -498,6 +498,22 @@ check too. Changelogs, archived pages, reports and the records of runs describe 
 
 When a file is renamed, split or removed, repair the pages that name it in the same commit.
 
+### Python complexity ratchet
+
+A Python function in `src/sc_neurocore`, `tools` or `scripts` may have a cyclomatic complexity of at most 10, as Ruff
+measures it (rule C901). A function that was above it when the ratchet was introduced has its own ceiling in
+`tools/complexity_ceiling.toml`. Git names the files, so a tracked file is measured even when an ignore rule in one clone
+matches it. A ceiling falls and never rises:
+
+```bash
+python tools/complexity_ratchet.py
+python tools/complexity_ratchet.py --update
+```
+
+After a function has become simpler, `--update` records the lower figure. A function that moves to another file or
+class keeps its ceiling. CI compares the ledger with the one of the commit before the push, so an edited ceiling is
+refused as well.
+
 ### Page index for language models
 
 `docs/llms.txt` follows the [llms.txt proposal](https://llmstxt.org/): one line for every page of the site's navigation,
