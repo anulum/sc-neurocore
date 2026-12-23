@@ -149,7 +149,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
-  it("goes into the cart once with all that came, also when it is asked for twice, and a repeat adds nothing", async () => {
+  it("goes into the cart once with all that came, also when it is asked for twice, and a repeat is refused in words", async () => {
     await Promise.all([cart()[action](), cart()[action]()]);
     await expect.poll(() => cart().cart.items.length).toBe(1);
     const [entry] = cart().cart.items, came = get()[slot];
@@ -158,10 +158,35 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
     expect(said()).toBeNull();
 
     await cart()[action]();
-    await drawn();
+    await expect.poll(said).toBe(`${finished}. The evidence cart holds its result already, so it was not added again.`);
     expect(get()[slot]).not.toBe(came);
     expect(cart().cart.items).toEqual([entry]);
+
+    // What was said is of that run, and goes with the next one, also when it fails.
+    dom.happyDOM.setURL(gone);
+    await cart()[action]();
+    await drawn();
+    expect(get().error).toMatch(/ECONNREFUSED/);
     expect(said()).toBeNull();
+  }, 120_000);
+
+  it("goes into the cart also when its result was on the page before", async () => {
+    await (kind === "simulation" ? get().runSimulation() : get().runFICurve());
+    expect(get()[slot]).not.toBeNull();
+    expect(cart().cart.items).toEqual([]);
+    await cart()[action]();
+    await expect.poll(() => cart().cart.items.length).toBe(1);
+    expect(said()).toBeNull();
+  }, 120_000);
+
+  it("is in the cart already when another one stood between", async () => {
+    const { duration } = get();
+    for (const [wanted, held] of [[duration, 1], [duration * 2, 2], [duration, 2]] as const) {
+      useStudioStore.setState({ duration: wanted });
+      await cart()[action]();
+      await expect.poll(() => cart().cart.items.length).toBe(held);
+    }
+    await expect.poll(said).toMatch(/holds its result already/);
   }, 120_000);
 
   it("stays when the equations are chosen as soon as it is there, which takes it off the page", async () => {

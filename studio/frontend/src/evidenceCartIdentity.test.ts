@@ -7,7 +7,7 @@
 // SC-NeuroCore — analysisResultIdentity pure tests
 import { describe, expect, it } from "vitest";
 
-import { analysisResultIdentity } from "./evidenceCartIdentity";
+import { analysisResultIdentity, holdsAnalysis } from "./evidenceCartIdentity";
 
 const DIGEST_A = "A".repeat(64);
 const DIGEST_B = "b".repeat(64);
@@ -100,5 +100,28 @@ describe("analysisResultIdentity", () => {
       rates: [0, 5],
     };
     expect(analysisResultIdentity(left)).not.toBe(analysisResultIdentity(changed));
+  });
+});
+
+describe("holdsAnalysis", () => {
+  /** An analysis with these digests, and the payload of its entry. */
+  const analysis = (input: string | undefined, result: string) => ({ analysis_metadata: { input_sha256: input, result_sha256: result } });
+  const entry = (result: unknown) => ({ analysis_kind: "fi_curve", result });
+
+  it("takes both digests for the analysis", () => {
+    const held = entry(analysis(DIGEST_A, DIGEST_B));
+    expect(holdsAnalysis(held, analysis("a".repeat(64), DIGEST_B))).toBe(true);
+    expect(holdsAnalysis(held, analysis(DIGEST_B, DIGEST_B))).toBe(false);
+    expect(holdsAnalysis(held, analysis(DIGEST_A, DIGEST_A))).toBe(false);
+  });
+
+  it("goes by the result alone where neither names its input, and not where only one does", () => {
+    expect(holdsAnalysis(entry(analysis(undefined, DIGEST_B)), analysis(undefined, DIGEST_B))).toBe(true);
+    expect(holdsAnalysis(entry(analysis(DIGEST_A, DIGEST_B)), analysis(undefined, DIGEST_B))).toBe(false);
+  });
+
+  it("holds nothing that cannot be identified, and holds it nowhere but in an entry", () => {
+    expect(holdsAnalysis(entry({}), {})).toBe(false);
+    for (const payload of [null, "b", [analysis(DIGEST_A, DIGEST_B)], {}]) expect(holdsAnalysis(payload, analysis(DIGEST_A, DIGEST_B))).toBe(false);
   });
 });

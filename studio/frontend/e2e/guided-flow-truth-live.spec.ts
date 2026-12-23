@@ -150,6 +150,49 @@ test("editing a parameter withdraws the analysis while the new run completes", a
   await expect(runNext).toContainText("Run f-I analysis");
 });
 
+test("an analysis that the evidence cart holds already is refused in words, also after another one", async ({ page }) => {
+  await openStudio(page);
+  await selectModel(page, FIRST_MODEL);
+  const runNext = page.getByRole("button", { name: "Run next guided step" }), cart = page.getByTestId("evidence-cart-strip");
+  const duration = page.getByTestId("slider-T (ms)"), first = await duration.inputValue();
+  for (const [wanted, held] of [[first, 1], ["300", 2], [first, 2]] as const) {
+    await duration.fill(wanted);
+    await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "completed");
+    await expect(runNext).toContainText("Run f-I analysis");
+    await runNext.click();
+    await expect(guidedStep(page, "analyse")).toHaveAttribute("data-status", "completed");
+    await expect(cart).toContainText(`${String(held)} artefact${held === 1 ? "" : "s"} (analysis:${String(held)})`);
+  }
+  await expect(cart).toContainText("The analysis finished. The evidence cart holds its result already, so it was not added again.");
+});
+
+test("a run whose trace was on the page before still goes into the evidence cart", async ({ page }) => {
+  let refuse = false, refused = 0;
+  await interceptModelSimulations(page, async (route) => {
+    if (!refuse) { await route.continue(); return; }
+    await route.abort("connectionrefused");
+    refused += 1;
+  });
+  await openStudio(page);
+  await selectModel(page, FIRST_MODEL);
+  await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "completed");
+
+  // The service is lost for a moment, in which the reader moves a setting there and back. The trace stays.
+  refuse = true;
+  const duration = page.getByTestId("slider-T (ms)"), first = await duration.inputValue();
+  await duration.fill("300");
+  await expect.poll(() => refused).toBe(1);
+  await duration.fill(first);
+  await expect.poll(() => refused).toBe(2);
+  const runNext = page.getByRole("button", { name: "Run next guided step" });
+  await expect(runNext).toContainText("Retry: Run simulation");
+  await expect(runNext).toBeEnabled();
+  refuse = false;
+  await runNext.click();
+  await expect(guidedStep(page, "simulate")).toHaveAttribute("data-status", "completed");
+  await expect(page.getByTestId("evidence-cart-strip")).toContainText("1 artefact (simulation:1)");
+});
+
 test("a failed simulation is shown as failed, offered as a retry, and cleared by a retry that succeeds", async ({ page }) => {
   // Refuse every simulation until the reader retries, so no automatic re-run
   // can succeed behind the failure the case is about.

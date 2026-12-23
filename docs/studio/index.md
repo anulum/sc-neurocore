@@ -142,8 +142,11 @@ compares ordered item identities, metadata and contents with that snapshot,
 not merely the number of items. A same-count replacement requires a new export.
 Cart run actions capture their source before submission, so a subsequent UI
 selection cannot relabel completed evidence. Busy duplicate starts are ignored;
-React StrictMode replay does not duplicate entries. Repeated identical result
-digests remain deduplicated under the cart's content-identity policy.
+React StrictMode replay does not duplicate entries. A finished run is compared
+with the entries of the cart, not with the result that stood on the page before
+it: a run the cart holds already is refused in words, every other one is taken.
+A simulation is the same when its result digest is; an analysis when the digests
+of its input and of its result are.
 Simulation cart identity requires the server's 64-character lowercase hexadecimal
 `run_metadata.result_sha256`. Missing or malformed metadata is not enqueued and
 does not prevent a subsequent valid run. This syntax check does not independently

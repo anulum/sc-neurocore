@@ -12,9 +12,9 @@
  * The rule this layer exists for is **identity by digest, not by shape**. Two
  * runs of the same model with the same parameters produce results of identical
  * shape and different values; comparing anything but the server's own
- * `result_sha256` would treat the second as unchanged and drop it. So a run
- * whose digest matches what was there before it started is skipped, and a run
- * whose digest cannot be read is skipped too -- failing closed, because
+ * `result_sha256` would treat the second as a copy and drop it. So a run that
+ * an entry of the cart holds already is skipped, whatever stood on the page
+ * before it, and a run whose digest cannot be read is skipped too -- failing closed, because
  * queueing an artefact that cannot be identified puts an unverifiable entry
  * into a ledger whose whole purpose is verifiability.
  *
@@ -37,7 +37,7 @@ import {
   type EvidenceCartItemKind,
 } from "./evidenceCart";
 import { canonicalSealText } from "./evidenceSeal";
-export { analysisResultIdentity } from "./evidenceCartIdentity";
+import { analysisResultIdentity, holdsAnalysis } from "./evidenceCartIdentity";
 
 /** What the store reports after a simulation run. */
 export interface SimulationQueueInput {
@@ -46,8 +46,6 @@ export interface SimulationQueueInput {
   sourceMode: "model" | "ode";
   selectedModelName: string;
   result: SimulateResponse | null;
-  /** Snapshot of result identity before the run started (detect stale leave-behind). */
-  resultIdentityBefore: string | null;
 }
 
 /** What the store reports after an analysis run. */
@@ -59,17 +57,15 @@ export interface AnalysisQueueInput {
   analysisKind: "fi_curve" | "bifurcation" | "sensitivity" | "heatmap" | "other";
   /** Exact successful analysis payload (not a bag of all store fields). */
   analysisResult: unknown;
-  resultIdentityBefore: string | null;
-  resultIdentityAfter: string | null;
 }
 
 /** Every reason a finished run is not queued, as a stable code a test can name. */
 export const QUEUE_SKIP_REASONS = [
   "simulation_run_failed",
-  "simulation_result_unchanged",
+  "simulation_in_cart",
   "simulation_result_identity_invalid",
   "analysis_run_failed",
-  "analysis_result_unchanged",
+  "analysis_in_cart",
   "analysis_result_identity_invalid",
   "entry_refused",
 ] as const;
@@ -93,13 +89,15 @@ const UNIDENTIFIABLE_RESULT =
   "but its result carries no readable digest, so it was not added to the evidence cart: "
   + "an entry the cart cannot identify could not be verified.";
 
+/** What follows "The run finished." or "The analysis finished." when the cart needs no second copy. */
+const HELD_RESULT = "The evidence cart holds its result already, so it was not added again.";
+
 /**
  * Say in words why a finished run was not queued, or nothing.
  *
  * What this returns is shown beside the cart and announced to a screen
  * reader, so no reason reaches it as a code. A failed run says nothing here,
- * because the run reports its own failure; an unchanged result says nothing,
- * because a repeat is not news.
+ * because the run reports its own failure.
  *
  * @param skip - The reason, with the cart's own words for a refused entry.
  * @returns The sentence, or `null` when there is nothing to say.
@@ -107,10 +105,12 @@ const UNIDENTIFIABLE_RESULT =
 export function queueSkipMessage(skip: QueueSkip): string | null {
   switch (skip.reason) {
     case "simulation_run_failed":
-    case "simulation_result_unchanged":
     case "analysis_run_failed":
-    case "analysis_result_unchanged":
       return null;
+    case "simulation_in_cart":
+      return `The run finished. ${HELD_RESULT}`;
+    case "analysis_in_cart":
+      return `The analysis finished. ${HELD_RESULT}`;
     case "simulation_result_identity_invalid":
       return `The run finished, ${UNIDENTIFIABLE_RESULT}`;
     case "analysis_result_identity_invalid":
@@ -154,9 +154,11 @@ export function simulationResultIdentity(result: unknown): string | null {
 /**
  * Decide whether a finished simulation belongs in the cart.
  *
+ * The digest of a simulation covers the experiment it is of, so it is enough to
+ * tell one run from another.
+ *
  * @param cart - The cart as it stands.
- * @param input - What the store reports about the run, including the result
- *   identity from before it started.
+ * @param input - What the store reports about the run.
  * @returns The new cart, or the reason nothing was queued.
  */
 export function decideSimulationEnqueue(
@@ -166,12 +168,12 @@ export function decideSimulationEnqueue(
   if (!input.runSucceeded || input.result === null) {
     return { action: "skip", reason: "simulation_run_failed", cart };
   }
-  const afterId = simulationResultIdentity(input.result);
-  if (afterId === null) {
+  const digest = simulationResultIdentity(input.result);
+  if (digest === null) {
     return { action: "skip", reason: "simulation_result_identity_invalid", cart };
   }
-  if (afterId === input.resultIdentityBefore) {
-    return { action: "skip", reason: "simulation_result_unchanged", cart };
+  if (cart.items.some(({ kind, payload }) => kind === "simulation" && simulationResultIdentity(payload) === digest)) {
+    return { action: "skip", reason: "simulation_in_cart", cart };
   }
   const sourceName =
     input.sourceMode === "ode"
@@ -199,8 +201,7 @@ export function decideSimulationEnqueue(
  * result, identifiable by its own digest.
  *
  * @param cart - The cart as it stands.
- * @param input - What the store reports about the run, with the result
- *   identity from before and after it.
+ * @param input - What the store reports about the run.
  * @returns The new cart, or the reason nothing was queued. An analysis whose
  *   identity cannot be read is skipped rather than queued unidentified.
  */
@@ -211,11 +212,11 @@ export function decideAnalysisEnqueue(
   if (!input.runSucceeded || input.analysisResult === null || input.analysisResult === undefined) {
     return { action: "skip", reason: "analysis_run_failed", cart };
   }
-  if (input.resultIdentityAfter === null) {
+  if (analysisResultIdentity(input.analysisResult) === null) {
     return { action: "skip", reason: "analysis_result_identity_invalid", cart };
   }
-  if (input.resultIdentityAfter === input.resultIdentityBefore) {
-    return { action: "skip", reason: "analysis_result_unchanged", cart };
+  if (cart.items.some(({ kind, payload }) => kind === "analysis" && holdsAnalysis(payload, input.analysisResult))) {
+    return { action: "skip", reason: "analysis_in_cart", cart };
   }
   const sourceName =
     input.sourceMode === "ode"

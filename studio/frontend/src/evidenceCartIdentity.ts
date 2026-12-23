@@ -34,6 +34,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Read one digest from an analysis result's metadata.
+ *
+ * @param result - The result, whatever shape it is.
+ * @param field - Which digest.
+ * @returns The digest in lowercase, or `null` when there is none or it is not a digest.
+ */
+function metadataDigest(result: unknown, field: "input_sha256" | "result_sha256"): string | null {
+  if (!isRecord(result)) {
+    return null;
+  }
+  const metadata = result.analysis_metadata;
+  if (!isRecord(metadata)) {
+    return null;
+  }
+  const digest = metadata[field];
+  if (typeof digest !== "string") {
+    return null;
+  }
+  const normalised = digest.trim().toLowerCase();
+  return HEX_64.test(normalised) ? normalised : null;
+}
+
+/**
  * Read an analysis result's digest.
  *
  * @param result - The result, whatever shape it is.
@@ -42,20 +65,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *   the cart treats that as a reason to skip rather than to queue.
  */
 export function analysisResultIdentity(result: unknown): string | null {
-  if (!isRecord(result)) {
-    return null;
-  }
-  const metadata = result.analysis_metadata;
-  if (!isRecord(metadata)) {
-    return null;
-  }
-  const digest = metadata.result_sha256;
-  if (typeof digest !== "string") {
-    return null;
-  }
-  const normalized = digest.trim().toLowerCase();
-  if (!HEX_64.test(normalized)) {
-    return null;
-  }
-  return normalized;
+  return metadataDigest(result, "result_sha256");
+}
+
+/**
+ * Whether an analysis entry of the cart is of this very analysis.
+ *
+ * The digest of an analysis covers what came out of it and not what went in:
+ * two models that never fire have the same f-I curve. So what went in counts
+ * as well.
+ *
+ * @param payload - The payload of the entry.
+ * @param result - The result in question.
+ * @returns Whether both digests agree. A result that cannot be identified is held by no entry.
+ */
+export function holdsAnalysis(payload: unknown, result: unknown): boolean {
+  const digest = analysisResultIdentity(result);
+  return digest !== null && isRecord(payload) && analysisResultIdentity(payload.result) === digest
+    && metadataDigest(payload.result, "input_sha256") === metadataDigest(result, "input_sha256");
 }

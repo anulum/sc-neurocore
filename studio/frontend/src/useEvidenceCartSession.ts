@@ -21,13 +21,11 @@ import {
   type EvidenceCartExportBundle,
 } from "./evidenceCart";
 import {
-  analysisResultIdentity,
   decideAnalysisEnqueue,
   decideSimulationEnqueue,
   evidenceCartExportSatisfiesGuided,
   exportEvidenceCartWithVerification,
   queueSkipMessage,
-  simulationResultIdentity,
   type QueueDecision,
 } from "./evidenceCartController";
 import { failureText } from "./failureText";
@@ -53,9 +51,8 @@ export interface EvidenceCartSession {
  * Hold the evidence cart for as long as the reader's session lasts.
  *
  * The actions here run a job **and then decide** whether its result belongs in
- * the cart, which is why they are one call rather than two: the identity of
- * the result before the run is what tells a genuinely new result from a repeat,
- * and only the caller that started the run holds it.
+ * the cart, which is why they are one call rather than two: only the caller
+ * that started the run knows the source it was of, and that it succeeded.
  *
  * @returns The cart, the last export, whether the guided flow's export step is
  *   satisfied, and the three actions a panel offers.
@@ -71,7 +68,7 @@ export function useEvidenceCartSession(): EvidenceCartSession {
 
   const applyDecision = useCallback((decision: QueueDecision) => {
     if (decision.action === "skip") {
-      // Shown beside the cart and announced, so in words; a failed or unchanged run says nothing.
+      // Shown beside the cart and announced, so in words; a failed run says nothing, for the run itself does.
       const message = queueSkipMessage(decision);
       if (message !== null) setError(message);
       return;
@@ -99,14 +96,13 @@ export function useEvidenceCartSession(): EvidenceCartSession {
       return;
     }
     const { selectedModelName, sourceMode } = beforeState;
-    const beforeId = simulationResultIdentity(beforeState.result);
+    setError(null);
     await beforeState.runSimulation();
     const afterState = useStudioStore.getState();
     // A run succeeded when it left a new result; whether that result can be
-    // identified, and whether it differs, is the decision's to say.
+    // identified, and whether the cart holds it, is the decision's to say.
     applyDecision(decideSimulationEnqueue(cartRef.current, {
         result: afterState.result,
-        resultIdentityBefore: beforeId,
         runSucceeded: afterState.result !== null && afterState.result !== beforeState.result,
         selectedModelName,
         sourceMode,
@@ -114,26 +110,21 @@ export function useEvidenceCartSession(): EvidenceCartSession {
   }, [applyDecision]);
 
   const runAnalysisIntoCart = useCallback(async () => {
-    // Snapshot the result's identity before the async analysis job; re-read the store
-    // only after runFICurve resolves (the store runs it through runStudioAnalysisJob).
+    // Re-read the store only after runFICurve resolves (it runs through runStudioAnalysisJob).
     const beforeState = useStudioStore.getState();
     if (beforeState.isSimulating) {
       setError(STUDIO_BUSY_REFUSAL);
       return;
     }
     const { selectedModelName, sourceMode } = beforeState;
-    const beforeId = analysisResultIdentity(beforeState.fiResult);
     setError(null);
     await beforeState.runFICurve();
     const afterState = useStudioStore.getState();
     const after = afterState.fiResult;
-    const afterId = analysisResultIdentity(after);
     const runSucceeded = after !== null && after !== beforeState.fiResult;
     applyDecision(decideAnalysisEnqueue(cartRef.current, {
         analysisKind: "fi_curve",
         analysisResult: after,
-        resultIdentityAfter: afterId,
-        resultIdentityBefore: beforeId,
         runSucceeded,
         selectedModelName,
         sourceMode,

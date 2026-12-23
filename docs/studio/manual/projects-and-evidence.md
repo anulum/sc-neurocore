@@ -96,6 +96,9 @@ to show one analysis as well, then export it. Check that the downloaded
 JSON contains both entries and that its bundle digest starts with the
 prefix shown in the cart.
 
+A guided run goes into the cart whether or not its result was on the page
+before. When the cart holds the same run already, it says so and keeps one copy.
+
 Open the saved file to check it exists and is readable. A queued item or a
 browser download acknowledgement does not independently prove disk persistence.
 If a bundle artefact download fails its declared size/SHA-256 check, no verified

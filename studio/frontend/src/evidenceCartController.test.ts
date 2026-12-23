@@ -90,7 +90,7 @@ describe("decideSimulationEnqueue", () => {
         experiment_sha256: "c".repeat(64), cache: { key: "controlled", cacheable: true } },
     });
     const queued = decideSimulationEnqueue(emptyEvidenceCart(), { runSucceeded: true,
-      sourceMode: "model", selectedModelName: "LIFNeuron", result, resultIdentityBefore: null });
+      sourceMode: "model", selectedModelName: "LIFNeuron", result });
     expect(queued.action).toBe("enqueue");
     if (queued.action !== "enqueue") throw new Error("Simulation was not queued");
     const exported = await exportEvidenceCartWithVerification(queued.cart);
@@ -100,62 +100,49 @@ describe("decideSimulationEnqueue", () => {
     expect(wire).toMatchObject({ entries: [{ payload: { ...result, source_mode: "model" } }] });
     expect(exported.bundle.entries[0]?.payload).toEqual({ ...result, source_mode: "model" });
   });
-  it("includes states and ODE identity; skips failed or unchanged results", () => {
-    const priorMeta = {
-      dt: 0.1,
-      evidence_classification: "simulation" as const,
-      input_sha256: "a".repeat(64),
-      n_steps: 3,
-      result_sha256: "0".repeat(64),
-      sample_count: 3,
-      schema_version: "studio.simulation-run.v1" as const,
-      source: "model" as const,
-      spike_count: 0,
-      status: "completed" as const,
-      state_variables: ["v"],
-    };
-    const successMeta = {
-      ...priorMeta,
-      result_sha256: "b".repeat(64),
-      spike_count: 1,
-    };
-    const before = simulationResultIdentity(
-      simulateResult({ spike_count: 0, run_metadata: priorMeta }),
-    );
+  it("includes states and the identity of the equations, and skips a failed run", () => {
     const success = decideSimulationEnqueue(emptyEvidenceCart(), {
       runSucceeded: true,
       sourceMode: "ode",
       selectedModelName: "stale-model",
-      result: simulateResult({ model_name: undefined, run_metadata: successMeta }),
-      resultIdentityBefore: before,
+      result: simulateResult({ model_name: undefined }),
     });
-    expect(success.action).toBe("enqueue");
-    if (success.action !== "enqueue") {
-      return;
-    }
+    if (success.action !== "enqueue") throw new Error("Simulation was not queued");
     const item = success.cart.items[0];
     expect(item?.sourceName).toBe("ode");
-    expect((item?.payload as { states: unknown }).states).toEqual({ v: [-65, -60, -55] });
-    expect((item?.payload as { source_mode: string }).source_mode).toBe("ode");
+    expect(item?.payload).toMatchObject({ states: { v: [-65, -60, -55] }, source_mode: "ode" });
 
-    const failed = decideSimulationEnqueue(emptyEvidenceCart(), {
+    const cart = emptyEvidenceCart();
+    const failed = decideSimulationEnqueue(cart, {
       runSucceeded: false,
       sourceMode: "model",
       selectedModelName: "LIFNeuron",
       result: simulateResult(),
-      resultIdentityBefore: null,
     });
-    expect(failed.action).toBe("skip");
+    expect(failed).toEqual({ action: "skip", reason: "simulation_run_failed", cart });
+  });
 
-    const same = decideSimulationEnqueue(emptyEvidenceCart(), {
-      runSucceeded: true,
-      sourceMode: "model",
-      selectedModelName: "LIFNeuron",
-      result: simulateResult(),
-      resultIdentityBefore: simulationResultIdentity(simulateResult()),
+  it("refuses a second copy of an entry, also when another one stands between, and takes every other result", () => {
+    const run = (digest: string) => {
+      const result = simulateResult();
+      return { ...result, run_metadata: { ...result.run_metadata, result_sha256: digest.repeat(64) } };
+    };
+    let cart = emptyEvidenceCart();
+    for (const digest of ["b", "c"]) {
+      const queued = decideSimulationEnqueue(cart, { runSucceeded: true, sourceMode: "model", selectedModelName: "LIFNeuron", result: run(digest) });
+      expect(queued.action).toBe("enqueue");
+      ({ cart } = queued);
+    }
+    for (const digest of ["b", "c"]) {
+      expect(decideSimulationEnqueue(cart, { runSucceeded: true, sourceMode: "model", selectedModelName: "LIFNeuron", result: run(digest) }))
+        .toEqual({ action: "skip", reason: "simulation_in_cart", cart });
+    }
+    // An entry of another kind that carries the very same run is not the run's entry.
+    const other = enqueueEvidenceCartArtefact(emptyEvidenceCart(), {
+      kind: "other", label: "A copy", classification: "simulation", payload: run("b"),
     });
-    expect(same.action).toBe("skip");
-    expect(same.action === "skip" && same.reason).toBe("simulation_result_unchanged");
+    expect(decideSimulationEnqueue(other.cart, { runSucceeded: true, sourceMode: "model", selectedModelName: "LIFNeuron", result: run("b") }).action)
+      .toBe("enqueue");
   });
 
   it("enqueues same-shape results when result_sha256 differs (no shape-only collision)", () => {
@@ -214,7 +201,6 @@ describe("decideSimulationEnqueue", () => {
       sourceMode: "model",
       selectedModelName: "LIFNeuron",
       result: first,
-      resultIdentityBefore: null,
     });
     expect(afterFirst.action).toBe("enqueue");
     if (afterFirst.action !== "enqueue") {
@@ -225,7 +211,6 @@ describe("decideSimulationEnqueue", () => {
       sourceMode: "model",
       selectedModelName: "LIFNeuron",
       result: second,
-      resultIdentityBefore: simulationResultIdentity(first),
     });
     expect(afterSecond.action).toBe("enqueue");
     if (afterSecond.action !== "enqueue") {
@@ -237,114 +222,72 @@ describe("decideSimulationEnqueue", () => {
   });
 });
 
-const ANALYSIS_DIGEST_A = "a".repeat(64);
-const ANALYSIS_DIGEST_B = "b".repeat(64);
-const ANALYSIS_KINDS = [
-  "fi_curve",
-  "bifurcation",
-  "sensitivity",
-  "heatmap",
-  "other",
-] as const;
+/**
+ * An analysis result as far as the cart reads it.
+ *
+ * @param output - The digit its result digest consists of.
+ * @param input - The digit its input digest consists of.
+ * @returns The result.
+ */
+function analysed(output: string, input = "1") {
+  return {
+    currents: [0, 1], rates: [0, 5],
+    analysis_metadata: { input_sha256: input.repeat(64), result_sha256: output.repeat(64) },
+  };
+}
 
 describe("decideAnalysisEnqueue", () => {
-  it("queues only the exact analysis result and does not bag unrelated fields", () => {
-    const decision = decideAnalysisEnqueue(emptyEvidenceCart(), {
-      runSucceeded: true,
-      sourceMode: "model",
-      selectedModelName: "AdExNeuron",
-      analysisKind: "fi_curve",
-      analysisResult: { currents: [0, 1], rates: [0, 5] },
-      resultIdentityBefore: null,
-      resultIdentityAfter: ANALYSIS_DIGEST_A,
-    });
-    expect(decision.action).toBe("enqueue");
-    if (decision.action !== "enqueue") {
-      return;
-    }
-    const payload = decision.cart.items[0]?.payload as {
-      analysis_kind: string;
-      result: { currents: number[] };
-    };
-    expect(payload.analysis_kind).toBe("fi_curve");
-    expect(payload.result.currents).toEqual([0, 1]);
-    expect(payload).not.toHaveProperty("bif");
+  const finished = { runSucceeded: true, sourceMode: "model", selectedModelName: "AdExNeuron", analysisKind: "fi_curve" } as const;
+
+  it("queues only the exact analysis result under the name of its source", () => {
+    const { cart, ...decision } = decideAnalysisEnqueue(emptyEvidenceCart(), { ...finished, analysisResult: analysed("a") });
+    expect(decision).toEqual({ action: "enqueue", kind: "analysis" });
+    expect(cart.items.map(({ payload, sourceName }) => ({ payload, sourceName }))).toEqual([{
+      sourceName: "AdExNeuron",
+      payload: { analysis_kind: "fi_curve", result: analysed("a"), source_mode: "model", source_name: "AdExNeuron" },
+    }]);
+    const equations = decideAnalysisEnqueue(cart, { ...finished, sourceMode: "ode", selectedModelName: "", analysisKind: "heatmap", analysisResult: analysed("b") });
+    expect(equations.cart.items[1]).toMatchObject({ sourceName: "ode", payload: { analysis_kind: "heatmap", source_mode: "ode" } });
+    const unnamed = decideAnalysisEnqueue(cart, { ...finished, selectedModelName: "  ", analysisResult: analysed("c") });
+    expect(unnamed.cart.items[1]?.sourceName).toBe("unknown-model");
   });
 
-  it("skips failed analysis runs", () => {
-    const decision = decideAnalysisEnqueue(emptyEvidenceCart(), {
-      runSucceeded: false,
-      sourceMode: "model",
-      selectedModelName: "AdExNeuron",
-      analysisKind: "fi_curve",
-      analysisResult: { stale: true },
-      resultIdentityBefore: null,
-      resultIdentityAfter: null,
-    });
-    expect(decision.action).toBe("skip");
-    if (decision.action === "skip") {
-      expect(decision.reason).toBe("analysis_run_failed");
-    }
-  });
-
-  it("skips unchanged digests for every analysis kind", () => {
-    for (const analysisKind of ANALYSIS_KINDS) {
-      const cart = emptyEvidenceCart();
-      const decision = decideAnalysisEnqueue(cart, {
-        runSucceeded: true,
-        sourceMode: "model",
-        selectedModelName: "AdExNeuron",
-        analysisKind,
-        analysisResult: { kind: analysisKind, value: 1 },
-        resultIdentityBefore: ANALYSIS_DIGEST_A,
-        resultIdentityAfter: ANALYSIS_DIGEST_A,
-      });
-      expect(decision.action).toBe("skip");
-      if (decision.action === "skip") {
-        expect(decision.reason).toBe("analysis_result_unchanged");
-        expect(decision.cart).toBe(cart);
-        expect(decision.cart.items).toHaveLength(0);
-      }
-    }
-  });
-
-  it("enqueues when digest changes even if payload shape matches", () => {
-    const decision = decideAnalysisEnqueue(emptyEvidenceCart(), {
-      runSucceeded: true,
-      sourceMode: "ode",
-      selectedModelName: "",
-      analysisKind: "heatmap",
-      analysisResult: { rates: [[1]], shape: "same" },
-      resultIdentityBefore: ANALYSIS_DIGEST_A,
-      resultIdentityAfter: ANALYSIS_DIGEST_B,
-    });
-    expect(decision.action).toBe("enqueue");
-    if (decision.action !== "enqueue") {
-      return;
-    }
-    expect(decision.cart.items).toHaveLength(1);
-    expect(
-      (decision.cart.items[0]?.payload as { analysis_kind: string }).analysis_kind,
-    ).toBe("heatmap");
-  });
-
-  it("fails closed when a claimed success lacks a valid after identity", () => {
+  it.each([
+    { runSucceeded: false, analysisResult: analysed("a") }, { runSucceeded: true, analysisResult: null }, { runSucceeded: true, analysisResult: undefined },
+  ])("skips an analysis that brought nothing: $runSucceeded, $analysisResult", (run) => {
     const cart = emptyEvidenceCart();
-    const decision = decideAnalysisEnqueue(cart, {
-      runSucceeded: true,
-      sourceMode: "model",
-      selectedModelName: "AdExNeuron",
-      analysisKind: "fi_curve",
-      analysisResult: { currents: [0], rates: [1] },
-      resultIdentityBefore: ANALYSIS_DIGEST_A,
-      resultIdentityAfter: null,
-    });
-    expect(decision.action).toBe("skip");
-    if (decision.action === "skip") {
-      expect(decision.reason).toBe("analysis_result_identity_invalid");
-      expect(decision.cart).toBe(cart);
-      expect(decision.cart.items).toHaveLength(0);
+    expect(decideAnalysisEnqueue(cart, { ...finished, ...run })).toEqual({ action: "skip", reason: "analysis_run_failed", cart });
+  });
+
+  it("refuses a second copy of an entry, also when another one stands between", () => {
+    let cart = emptyEvidenceCart();
+    for (const digest of ["a", "b"]) {
+      const queued = decideAnalysisEnqueue(cart, { ...finished, analysisResult: analysed(digest) });
+      expect(queued.action).toBe("enqueue");
+      ({ cart } = queued);
     }
+    for (const digest of ["a", "b"]) {
+      expect(decideAnalysisEnqueue(cart, { ...finished, analysisResult: analysed(digest) })).toEqual({ action: "skip", reason: "analysis_in_cart", cart });
+    }
+  });
+
+  it("takes the same outcome of another input: two models that never fire have the same curve", () => {
+    const { cart } = decideAnalysisEnqueue(emptyEvidenceCart(), { ...finished, analysisResult: analysed("a", "1") });
+    expect(decideAnalysisEnqueue(cart, { ...finished, selectedModelName: "LIFNeuron", analysisResult: analysed("a", "2") }).action).toBe("enqueue");
+  });
+
+  it("asks the analyses of the cart alone", () => {
+    const { cart } = decideSimulationEnqueue(emptyEvidenceCart(), { runSucceeded: true, sourceMode: "model", selectedModelName: "LIFNeuron", result: simulateResult() });
+    const other = enqueueEvidenceCartArtefact(cart, {
+      kind: "other", label: "A copy", classification: "analysis", payload: { result: analysed("b") },
+    });
+    expect(decideAnalysisEnqueue(other.cart, { ...finished, analysisResult: analysed("b") }).action).toBe("enqueue");
+  });
+
+  it("refuses a result that cannot be identified", () => {
+    const cart = emptyEvidenceCart();
+    expect(decideAnalysisEnqueue(cart, { ...finished, analysisResult: { currents: [0], rates: [1] } }))
+      .toEqual({ action: "skip", reason: "analysis_result_identity_invalid", cart });
   });
 });
 
@@ -373,7 +316,11 @@ describe("export freshness and payload round-trip", () => {
     if (!exported.ok) throw new Error(exported.error);
     expect(exported.bundle.entries[0]?.payload).toEqual({ values: [1, 2] });
     expect(evidenceCartExportSatisfiesGuided(queued.cart, exported.bundle, 1)).toBe(false);
+    // Nor does an export cover an entry that has become unfit for one since.
+    payload.values[1] = NaN;
+    expect(evidenceCartExportSatisfiesGuided(queued.cart, exported.bundle, 1)).toBe(false);
   });
+
   it("invalidates guided export satisfaction after new cart items", async () => {
     let cart = emptyEvidenceCart();
     const first = enqueueEvidenceCartArtefact(
@@ -447,9 +394,12 @@ describe("why a finished run did not reach the cart", () => {
       sourceMode: "model",
       selectedModelName: "LIFNeuron",
       result: { ...unreadable, run_metadata: { ...unreadable.run_metadata, result_sha256: "not-a-digest" } },
-      resultIdentityBefore: "a".repeat(64),
     });
     expect(decision.action === "skip" && decision.reason).toBe("simulation_result_identity_invalid");
+  });
+
+  it.each([null, undefined, 12, [], {}])("reads no digest from %j, which is no result", (value) => {
+    expect(simulationResultIdentity(value)).toBeNull();
   });
 
   it.each([
@@ -465,17 +415,14 @@ describe("why a finished run did not reach the cart", () => {
       sourceMode: "model",
       selectedModelName: "LIFNeuron",
       result: simulateResult({ stats: { rate_hz: Number.NaN, isi_mean_ms: null, isi_cv: null, isi_histogram: null } }),
-      resultIdentityBefore: null,
     });
     expect(decision).toMatchObject({
       action: "skip", reason: "entry_refused", detail: "Evidence cart payload must be JSON-serialisable",
     });
   });
 
-  it("gives every reason a sentence, or silence for a failed or unchanged run, and never a code", () => {
-    const silent = new Set<QueueSkipReason>([
-      "simulation_run_failed", "simulation_result_unchanged", "analysis_run_failed", "analysis_result_unchanged",
-    ]);
+  it("gives every reason a sentence, or silence for a failed run, and never a code", () => {
+    const silent = new Set<QueueSkipReason>(["simulation_run_failed", "analysis_run_failed"]);
     expect(QUEUE_SKIP_REASONS).toHaveLength(7);
     for (const reason of QUEUE_SKIP_REASONS) {
       const message = queueSkipMessage({ reason, detail: "Evidence cart label must not be empty" });
@@ -494,6 +441,12 @@ describe("why a finished run did not reach the cart", () => {
       "The run finished, but its result carries no readable digest, so it was not added to the "
       + "evidence cart: an entry the cart cannot identify could not be verified.",
     );
+    expect(queueSkipMessage({ reason: "analysis_in_cart" })).toBe(
+      "The analysis finished. The evidence cart holds its result already, so it was not added again.",
+    );
+    expect(queueSkipMessage({ reason: "simulation_in_cart" })).toBe(
+      "The run finished. The evidence cart holds its result already, so it was not added again.",
+    );
     expect(queueSkipMessage({ reason: "entry_refused", detail: "Evidence cart label must not be empty" })).toBe(
       "The result was not added to the evidence cart. Evidence cart label must not be empty.",
     );
@@ -510,9 +463,7 @@ describe("why a finished run did not reach the cart", () => {
       sourceMode: "model",
       selectedModelName: "AdExNeuron",
       analysisKind: "fi_curve",
-      analysisResult: { currents: [0, 1], rates: [Number.NaN, 2] },
-      resultIdentityBefore: null,
-      resultIdentityAfter: "c".repeat(64),
+      analysisResult: { ...analysed("c"), rates: [Number.NaN, 2] },
     });
     expect(decision).toMatchObject({
       action: "skip", reason: "entry_refused", detail: "Evidence cart payload must be JSON-serialisable",
