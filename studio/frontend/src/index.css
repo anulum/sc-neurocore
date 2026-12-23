@@ -383,6 +383,11 @@ body {
   font-size: 12px;
 }
 
+/* The readiness checks bring no margin of their own; beside the workbench their panel has one. */
+.admin-section > .studio-readiness {
+  margin: 0 12px 12px;
+}
+
 .admin-warning {
   margin: 0 12px 12px;
   padding: 8px;

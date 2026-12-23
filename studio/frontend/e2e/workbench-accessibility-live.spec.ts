@@ -751,6 +751,20 @@ for (const width of [1280, 1024, 640]) {
   });
 }
 
+test("the readiness checks in the administration keep the distance of the texts around them from the frame", async ({ page }) => {
+  await openWorkbench(page);
+  await page.getByRole("tab", { name: "Admin", exact: true }).click();
+  await expect(page.locator(".admin-metrics > div").filter({ hasText: "Route inventory" })).toBeVisible();
+  /** How far a block of the administration's first section stands from the section's sides. */
+  const distances = (selector: string) => page.locator(".admin-section").first().locator(selector).first().evaluate((block) => {
+    const frame = block.closest(".admin-section")?.getBoundingClientRect(), { left, right } = block.getBoundingClientRect();
+    return frame === undefined ? null : [Math.round(left - frame.left), Math.round(frame.right - right)];
+  });
+  const list = await distances(".admin-audit-row");
+  expect(list?.every((side) => side >= 12)).toBe(true);
+  expect(await distances(".studio-readiness")).toEqual(list);
+});
+
 test("the administration shows the whole names of recorded actions, evidence and job states", async ({ page }) => {
   // Only a service with accounts records what was asked of it.
   const password = randomBytes(32).toString("base64url"), server = await startCandidateTestServer(password, ["studio.admin"]);
