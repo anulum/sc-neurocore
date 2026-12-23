@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5860
+expected_file_count = 5863
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -127,6 +127,10 @@ rationale = "Keep the lazy public bridge imports documented for installed client
 [[file]]
 path = "src/scpn_neurocore/receiver.py"
 rationale = "Describe paired decoding, cell limits and consistency checks."
+
+[[file]]
+path = "tests/native_receipt_support.py"
+rationale = "Read what an audit recorded about a command that it ran."
 
 [[file]]
 path = "tests/shipped_modules_support.py"
@@ -335,6 +339,10 @@ rationale = "Tests of the container build of the Linux engine wheels."
 [[file]]
 path = "tests/test_tools/test_generate_llms_txt.py"
 rationale = "Exercise the llms.txt generator on small sites and on the site of the repository."
+
+[[file]]
+path = "tests/test_tools/test_host_limits.py"
+rationale = "Hold the rule by which the tools bound a command, on given hosts and on this one."
 
 [[file]]
 path = "tests/test_tools/test_import_contracts.py"
@@ -687,6 +695,10 @@ rationale = "Short check of an installed engine wheel."
 [[file]]
 path = "tools/generate_llms_txt.py"
 rationale = "Write docs/llms.txt from the navigation of the site and refuse a stale copy."
+
+[[file]]
+path = "tools/host_limits.py"
+rationale = "Give a command a time limit that fits the host it runs on."
 
 [[file]]
 path = "tools/installed_codec_acceptance.py"

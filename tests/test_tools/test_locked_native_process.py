@@ -11,11 +11,14 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import sys
 
 import pytest
 
+from tests.native_receipt_support import native_receipt
+from tools.host_limits import CEILING_SECONDS
 from tools.security_scan.locked_native_process import execute_command
 
 
@@ -35,7 +38,7 @@ def test_real_command_output_and_nonzero_status_are_retained(tmp_path: Path) -> 
     rc, payload = execute_command(command, tmp_path, tmp_path / "packet")
     assert rc == 7 and payload == {}
     assert (tmp_path / "packet/stderr.log").read_text() == "diagnostic\n"
-    assert json.loads((tmp_path / "packet/receipt.json").read_text()) == {
+    assert native_receipt(tmp_path / "packet") == {
         "returncode": 7,
         "timed_out": False,
         "process_reaped": True,
@@ -98,7 +101,7 @@ def test_real_binary_streams_and_exit_status_are_preserved(tmp_path: Path, code:
     assert rc == code and payload is None
     assert (packet / "stdout.json").read_bytes() == stdout
     assert (packet / "stderr.log").read_bytes() == stderr
-    assert json.loads((packet / "receipt.json").read_bytes()) == {
+    assert native_receipt(packet) == {
         "returncode": code,
         "timed_out": False,
         "process_reaped": True,
@@ -120,7 +123,7 @@ def test_real_failed_spawn_keeps_the_command_and_actual_os_exception(tmp_path: P
     assert json.loads((packet / "command.json").read_bytes()) == command
     assert (packet / "stdout.json").read_bytes() == b""
     assert (packet / "stderr.log").read_bytes() == b""
-    assert json.loads((packet / "receipt.json").read_bytes()) == {
+    assert native_receipt(packet) == {
         "returncode": None,
         "timed_out": False,
         "process_reaped": False,
@@ -137,7 +140,7 @@ def test_real_timed_out_command_is_stopped_and_reaped(tmp_path: Path) -> None:
     tmp_path : Path
         Fresh directory for process timeout and reaping receipts.
     """
-    with pytest.raises(ValueError, match="timed out"):
+    with pytest.raises(ValueError, match=r"timed out after 0\.2 s"):
         execute_command(
             [sys.executable, "-c", "import time; time.sleep(60)"],
             tmp_path,
@@ -146,10 +149,25 @@ def test_real_timed_out_command_is_stopped_and_reaped(tmp_path: Path) -> None:
         )
     receipt = json.loads((tmp_path / "packet/receipt.json").read_text())
     assert receipt["timed_out"] is True and receipt["process_reaped"] is True
-    assert receipt["returncode"] != 0
-    with pytest.raises(ValueError, match="positive timeout"):
+    assert receipt["returncode"] != 0 and receipt["limit_seconds"] == 0.2
+
+
+@pytest.mark.parametrize("wrong", [0, -1, math.nan, math.inf, True, CEILING_SECONDS + 1])
+def test_a_limit_that_bounds_nothing_is_refused_before_the_command_starts(
+    tmp_path: Path, wrong: float
+) -> None:
+    """Refuse a limit of no time, without an end, or above the four hours of the policy.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The folder in which no packet may appear.
+    wrong : float
+        The refused limit.
+    """
+    with pytest.raises(ValueError, match="positive timeout of at most 14400 s"):
         execute_command(
-            [sys.executable, "-c", "print('{}')"], tmp_path, tmp_path / "invalid", timeout=0
+            [sys.executable, "-c", "print('{}')"], tmp_path, tmp_path / "invalid", timeout=wrong
         )
     assert not (tmp_path / "invalid").exists()
 
@@ -166,5 +184,10 @@ def test_real_signal_resistant_command_is_forcibly_reaped(tmp_path: Path) -> Non
     with pytest.raises(ValueError, match="timed out"):
         execute_command([sys.executable, "-c", script], tmp_path, tmp_path / "packet", timeout=1)
     receipt = json.loads((tmp_path / "packet/receipt.json").read_text())
-    assert receipt == {"returncode": -9, "timed_out": True, "process_reaped": True}
+    assert receipt == {
+        "returncode": -9,
+        "timed_out": True,
+        "limit_seconds": 1,
+        "process_reaped": True,
+    }
     assert (tmp_path / "packet/stdout.json").read_text() == "ready\n"

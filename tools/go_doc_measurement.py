@@ -22,6 +22,7 @@ from typing import cast
 
 from tools.docstring_policy_git import git_bytes
 from tools.docstring_policy_scope import PolicyError
+from tools.host_limits import time_limit
 
 GO_COVERAGE_TOOL = "tools/godoc_coverage/main.go"
 GO_COVERAGE_SCHEMA_VERSION = "sc-neurocore.go-doc-coverage.v3"
@@ -125,7 +126,7 @@ def _run(
             text=True,
             env={**os.environ, "GOTOOLCHAIN": toolchain} if toolchain else None,
             check=False,
-            timeout=120 if input_text is None else 1800,
+            timeout=time_limit(120 if input_text is None else 1800),
         )
     except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
         raise GoMeasurementError("The native Go measurement command could not complete.") from exc

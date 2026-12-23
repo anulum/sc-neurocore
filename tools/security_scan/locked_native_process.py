@@ -6,7 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native dependency scanner process custody
 
-"""Retain scanner output and stop the entire process group on timeout."""
+"""Retain scanner output and stop the entire process group on timeout.
+
+The receipt of a command names the limit it ran under, because the limit follows
+the load of the host.
+"""
 
 from __future__ import annotations
 
@@ -17,6 +21,11 @@ from pathlib import Path
 import signal
 import subprocess
 
+from tools.host_limits import CEILING_SECONDS, time_limit
+
+#: Seconds that are ample for one audit command on a host with a free processor.
+REFERENCE_SECONDS = 360
+
 
 def execute_command(
     command: list[str],
@@ -24,7 +33,7 @@ def execute_command(
     directory: Path,
     *,
     json_output: bool = True,
-    timeout: float = 360,
+    timeout: float | None = None,
 ) -> tuple[int, object]:
     """Run one native command with retained output and a bounded lifetime.
 
@@ -38,8 +47,10 @@ def execute_command(
         New directory for command, output and process receipts.
     json_output : bool, optional
         Decode stdout as JSON; installation commands return None instead.
-    timeout : float, optional
-        Positive execution budget, in seconds.
+    timeout : float | None, default=None
+        Positive execution budget, in seconds, at most ``CEILING_SECONDS``. By
+        default the budget follows the load of the host, from
+        ``REFERENCE_SECONDS`` upwards.
 
     Returns
     -------
@@ -53,8 +64,12 @@ def execute_command(
         output bytes remain in the packet when decoding fails. A failed spawn
         records the OS exception and empty native streams before propagating it.
     """
-    if isinstance(timeout, bool) or not math.isfinite(timeout) or not 0 < timeout <= 360:
-        raise ValueError("Native audit command requires a positive timeout.")
+    if timeout is None:
+        timeout = time_limit(REFERENCE_SECONDS)
+    if isinstance(timeout, bool) or not (math.isfinite(timeout) and 0 < timeout <= CEILING_SECONDS):
+        raise ValueError(
+            f"Native audit command requires a positive timeout of at most {CEILING_SECONDS} s."
+        )
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "command.json").write_text(json.dumps(command) + "\n", encoding="utf-8")
     try:
@@ -73,6 +88,7 @@ def execute_command(
                 {
                     "returncode": None,
                     "timed_out": False,
+                    "limit_seconds": timeout,
                     "process_reaped": False,
                     "exception_type": type(error).__name__,
                     "exception": str(error),
@@ -100,6 +116,7 @@ def execute_command(
             {
                 "returncode": process.returncode,
                 "timed_out": timed_out,
+                "limit_seconds": timeout,
                 "process_reaped": process.poll() is not None,
             }
         )
@@ -107,5 +124,7 @@ def execute_command(
         encoding="utf-8",
     )
     if timed_out:
-        raise ValueError("Dependency audit timed out; its process group was stopped.")
+        raise ValueError(
+            f"Dependency audit timed out after {timeout:g} s; its process group was stopped."
+        )
     return process.returncode, json.loads(stdout.decode("utf-8")) if json_output else None

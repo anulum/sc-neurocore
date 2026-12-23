@@ -19,6 +19,8 @@ import subprocess
 from collections.abc import Sequence
 from typing import cast
 
+from tools.host_limits import time_limit
+
 TOOL = "tools/rustdoc_symbols"
 SCHEMA = "sc-neurocore.rustdoc-symbols.v1"
 _INPUTS = ("Cargo.toml", "Cargo.lock", "src/main.rs", "src/items.rs")
@@ -172,7 +174,7 @@ def _run(root: Path, argv: list[str], *, input_text: str | None = None) -> str:
             capture_output=True,
             text=True,
             check=False,
-            timeout=180,
+            timeout=time_limit(180),
         )
     except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
         raise RustSymbolError("The native Rust syntax command could not complete.") from exc

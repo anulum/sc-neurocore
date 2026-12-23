@@ -28,6 +28,7 @@ from tools.go_doc_measurement import (
     capture_source,
     validate_summary,
 )
+from tools.host_limits import time_limit
 
 
 @dataclass(frozen=True, order=True)
@@ -168,7 +169,7 @@ def measure_findings(
             capture_output=True,
             text=True,
             check=False,
-            timeout=120,
+            timeout=time_limit(120),
         )
         if version.returncode != 0 or not version.stdout.strip().startswith("go version go"):
             raise GoMeasurementError("The native Go version could not be qualified.")
@@ -183,7 +184,7 @@ def measure_findings(
                 capture_output=True,
                 text=True,
                 check=False,
-                timeout=1800,
+                timeout=time_limit(1800),
             )
             if result.returncode != 0:
                 raise GoMeasurementError("The native Go individual findings command failed.")

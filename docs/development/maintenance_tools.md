@@ -347,8 +347,8 @@ toolchain, and the measurement record states the pin or its absence.
 The `rust-documentation` CI job pins Rust 1.100.1, runs the native parser's
 format/build/Clippy checks, strict adapter checks and real native contracts.
 It then builds the crates the engine needs, with the profile and the compiler of
-the measurement but without its limit of 1800 seconds, and runs the original
-engine ratchet. The build job depends on this check; the Rust pre-commit hook
+the measurement but without its time limit, and runs the original engine
+ratchet. The limit starts at 1800 seconds and grows with the load of the host. The build job depends on this check; the Rust pre-commit hook
 uses the same ratchet.
 
 ```bash
@@ -645,6 +645,28 @@ python tools/complexity_ratchet.py --update
 After a function has become simpler, `--update` records the lower figure. A function that moves to another file or
 class keeps its ceiling. CI compares the ledger with the one of the commit before the push, so an edited ceiling is
 refused as well.
+
+### Time limits
+
+A time limit stops a command that hangs. A fixed number of seconds also stops a
+command that only waits for its turn on a busy machine, and then a check fails
+although nothing is wrong. `tools/host_limits.py` holds the rule the tools share:
+
+```python
+from tools.host_limits import time_limit
+
+limit = time_limit(360)
+```
+
+The reference, 360 seconds here, is ample on a machine with a free processor. The
+limit is the reference times the number of runnable tasks per usable processor,
+from the one-minute load average, and never below the reference. On Linux tasks
+that wait for a disk count as well. No limit exceeds four hours; that ceiling is a
+policy and does not depend on the machine.
+
+The dependency audits and the measurements of the Rust and Go documentation use
+it. The receipt of every audit command names the limit it ran under in
+`limit_seconds`.
 
 ### Page index for language models
 

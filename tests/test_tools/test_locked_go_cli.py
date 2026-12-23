@@ -19,6 +19,8 @@ import sys
 
 import pytest
 
+from tests.native_receipt_support import native_receipt
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -83,6 +85,9 @@ def test_public_cli_refuses_incomplete_go_identities(tmp_path: Path, condition: 
     assert report["passed"] is False and report["errors"] == []
     assert report["audits"] == [{"path": "go.mod", "passed": False, "error_type": "ValueError"}]
     assert not (target / "lock-1").exists()
-    parser = json.loads((target / "lock-1-identities/receipt.json").read_text())
-    assert parser == {"returncode": 0, "timed_out": False, "process_reaped": True}
+    assert native_receipt(target / "lock-1-identities") == {
+        "returncode": 0,
+        "timed_out": False,
+        "process_reaped": True,
+    }
     assert (checkout / "go.mod").read_text() == source

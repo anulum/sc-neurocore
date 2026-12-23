@@ -290,8 +290,8 @@ jobs:
       # needs the previous pin beside the one installed above.
       - name: Install the Rust toolchain the documentation baseline pins
         run: python -m tools.install_baseline_rust_toolchain
-      # The ratchet checks the engine and gives every Cargo call 30 minutes. The first check without a
-      # cache builds Z3, which took 25 of them, so the crates the engine needs are built here with the
+      # The ratchet checks the engine and gives every Cargo call 30 minutes, more on a loaded host. The first
+      # check without a cache builds Z3, which took 25 of them, so the crates the engine needs are built here with the
       # ratchet's profile and compiler and without that limit.
       - name: Build the crates the engine's documentation check needs
         run: |

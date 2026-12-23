@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from tests.native_receipt_support import native_receipt
 from tools.security_scan.locked_dependency_audit import run_locked_audit
 from tools.security_scan.locked_dependency_inventory import pixi_package_count
 
@@ -74,6 +75,9 @@ def test_pixi_native_cli_and_complete_lock_gate(native_pixi_audit: NativeCondaPa
     assert decision["blocked"] == decision["unused"] == []
     assert all(row["evidence"]["holds"] is True for row in decision["accepted"])
     for name in ("install", "environment", "syft", "grype"):
-        receipt = json.loads((packet / name / "receipt.json").read_text())
-        assert receipt == {"returncode": 0, "timed_out": False, "process_reaped": True}
+        assert native_receipt(packet / name) == {
+            "returncode": 0,
+            "timed_out": False,
+            "process_reaped": True,
+        }
         assert json.loads((packet / name / "command.json").read_text())

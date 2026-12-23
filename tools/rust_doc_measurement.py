@@ -23,6 +23,7 @@ from uuid import uuid4
 
 from tools.docstring_policy_git import git_bytes
 from tools.docstring_policy_scope import PolicyError
+from tools.host_limits import time_limit
 from tools.rust_doc_symbols import (
     NativeParser,
     RustSourceSymbols,
@@ -144,7 +145,7 @@ def _run(root: Path, argv: list[str], environment: Mapping[str, str]) -> str:
             capture_output=True,
             text=True,
             check=False,
-            timeout=1800,
+            timeout=time_limit(1800),
         )
     except (OSError, subprocess.SubprocessError, UnicodeError) as exc:
         raise RustMeasurementError(
