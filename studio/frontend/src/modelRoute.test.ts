@@ -83,6 +83,16 @@ describe("modelRouteRefusal", () => {
     expect(modelRouteRefusal(compiled("e".repeat(64)), report(), "ice40")).toBe(PARITY_REFUSAL);
   });
 
+  it.each([
+    ["is missing", undefined], ["is empty", ""], ["is cut short", RTL_SHA.slice(1)], ["is no digest", "x".repeat(64)],
+  ])("refuses two records that agree only because the digest %s in both", (_, digest) => {
+    const compile = compiled();
+    const cosim = report();
+    Object.assign(compile.output, { rtl_sha256: digest });
+    Object.assign(cosim.rtl, { source_sha256: digest });
+    expect(modelRouteRefusal(compile, cosim, "ice40")).toBe(PARITY_REFUSAL);
+  });
+
   it("refuses a report whose trace digests disagree despite its success flag", () => {
     const rtl = { kind: "iverilog_vvp" as const, source_sha256: RTL_SHA, trace_sha256: "f".repeat(64) };
     expect(modelRouteRefusal(compiled(), report({ rtl }), "ice40")).toBe(PARITY_REFUSAL);

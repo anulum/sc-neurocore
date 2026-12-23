@@ -9,14 +9,14 @@
 import type { ModelCosimReport } from "./api/client";
 
 /**
- * Compare the two recorded SHA-256 values for one stimulus schedule.
+ * Compare two recorded SHA-256 values; two that are both missing or malformed do not match.
  *
- * @param reference - Digest from the generated kernel.
- * @param rtl - Digest from the simulated design.
+ * @param first - Digest from one record.
+ * @param second - Digest from the other.
  * @returns Whether both are the same lowercase SHA-256.
  */
-function matchingTraces(reference: unknown, rtl: unknown): boolean {
-  return typeof reference === "string" && /^[0-9a-f]{64}$/.test(reference) && reference === rtl;
+export function sameSha256(first: unknown, second: unknown): boolean {
+  return typeof first === "string" && /^[0-9a-f]{64}$/.test(first) && first === second;
 }
 
 /** Fields checked at runtime, including on incomplete reports loaded from JSON. */
@@ -48,11 +48,11 @@ export function hasCosimParity<T extends ParityEvidence>(report: T | null): repo
     && report.status === "completed"
     && report.bit_exact === true
     && report.first_mismatch == null
-    && matchingTraces(report.reference?.trace_sha256, report.rtl?.trace_sha256)
+    && sameSha256(report.reference?.trace_sha256, report.rtl?.trace_sha256)
     && (stress === undefined || (
       stress?.bit_exact === true
       && stress.first_mismatch == null
-      && matchingTraces(stress.reference_trace_sha256, stress.rtl_trace_sha256)
+      && sameSha256(stress.reference_trace_sha256, stress.rtl_trace_sha256)
     ));
 }
 
