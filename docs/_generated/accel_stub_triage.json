@@ -4153,7 +4153,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 7,
+        "operators": 5,
         "basis": "a"
       },
       "stubs": [
@@ -4161,7 +4161,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/multimodal.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "31/42",
+          "verbatim_line_share": "17/42",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4170,7 +4170,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/fusion/multimodal.jl",
           "rule": "header",
-          "verbatim_line_share": "13/60",
+          "verbatim_line_share": "5/60",
           "loaders": [],
           "named_by": [],
           "declared": null

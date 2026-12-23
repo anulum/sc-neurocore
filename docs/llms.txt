@@ -63,7 +63,7 @@
 - [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
 - [Auto-Fit](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): Record from a real neuron (or generate synthetic data).
 - [Test Against Imperfect Hardware](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Weights on a chip are never exactly the ones you trained.
-- [Multimodal Fusion](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): Fuse spike trains from multiple sensors — DVS cameras, microphones, IMUs, tactile arrays — into a unified temporal representation for SNN processing.
+- [Join Several Sensors](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): A camera, a microphone and a motion sensor on one robot record with different time steps and different numbers of channels.
 - [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): Route addressed spike events between software processes over UDP.
 - [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/tutorials/51_nas/): Neural Architecture Search (NAS) finds the optimal SNN architecture for your FPGA automatically.
 - [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Prove that your generated Verilog produces identical outputs to the Python simulation for ALL inputs — not just test vectors.

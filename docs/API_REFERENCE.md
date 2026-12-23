@@ -27429,24 +27429,41 @@ Validate a formal network verification report without external dependencies.
 ## Module `fusion.multimodal`
 
 ### Class `ModalityConfig`
-Configuration for one sensor modality.
+One sensor.
+
+Attributes
+----------
+name : str
+    Key of the sensor in the dictionary of spike trains.
+n_channels : int
+    Number of channels.
+dt_us : float
+    Length of a time step of the recording in microseconds.
+max_rate_hz : float, default=1000.0
+    Highest rate of the sensor, for information; the fusion does not read it.
 
 
 ### Class `MultiModalFusion`
-Fuse spike trains from multiple sensor modalities.
+Join the spike trains of several sensors on one time axis.
 
 Parameters
 ----------
-modalities : list of ModalityConfig
-    Sensor modality definitions.
-output_dt_us : float
-    Output time bin width in microseconds (common timebase).
-mode : str
-    Fusion mode: 'concatenate', 'sum', or 'attention'.
+modalities : list&#91;ModalityConfig&#93;
+    The sensors, in the order of their channels in the output.
+output_dt_us : float, default=1000.0
+    Length of an output step in microseconds.
+mode : str, default='concatenate'
+    ``concatenate``, ``sum`` or ``attention``. In the last one every sensor starts with the same
+    weight; set ``attention_weights`` to weigh them. Nothing here learns the weights.
+
+Raises
+------
+ValueError
+    If the mode is unknown, or a time step is not positive and finite.
 
 - **__init__**(modalities, output_dt_us, mode)
 - **fuse**(spike_trains, duration_us)
-  - Fuse spike trains from all modalities into a unified output.
+  - Join the spike trains of the sensors.
 
 ---
 

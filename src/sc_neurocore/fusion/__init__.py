@@ -8,6 +8,6 @@
 
 """Multimodal spike train fusion for cross-sensor SNN processing."""
 
-from .multimodal import MultiModalFusion
+from .multimodal import ModalityConfig, MultiModalFusion
 
-__all__ = ["MultiModalFusion"]
+__all__ = ["ModalityConfig", "MultiModalFusion"]

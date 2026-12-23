@@ -7,10 +7,12 @@ Fuse spike trains from multiple sensor modalities (vision/DVS, audio/cochlea, IM
 | Mode | Description | Output Channels |
 |------|------------|-----------------|
 | `concatenate` | Stack channels from all modalities | sum(n_channels) |
-| `sum` | Element-wise OR (any-modality spike), pad smaller modalities | max(n_channels) |
-| `attention` | Learned cross-modal weighting per modality | sum(n_channels) |
+| `sum` | Channel n of all modalities added and limited to 1 | max(n_channels) |
+| `attention` | Like `concatenate`, each modality times its weight in `attention_weights` | sum(n_channels) |
 
-All modes include automatic timebase resampling (bin mapping from modality dt to output dt) and rate normalization (scale so max rate maps to 1.0).
+Every mode puts a spike into the output step in which its own time step ends, so recordings with different steps and lengths stay aligned. A recording shorter than the duration is followed by silence, a longer one is cut. The values of each modality are divided by their maximum.
+
+The weights of the mode `attention` are equal at the start. Set `attention_weights` to change them; the class does not learn them.
 
 ## Components
 
@@ -21,7 +23,7 @@ All modes include automatic timebase resampling (bin mapping from modality dt to
 | `name` | str | Modality identifier (e.g., "dvs", "audio") |
 | `n_channels` | int | Channel count |
 | `dt_us` | float | Time bin width in microseconds |
-| `max_rate_hz` | float | Maximum expected firing rate (default 1000) |
+| `max_rate_hz` | float | Highest rate of the sensor (default 1000), for information; the fusion does not read it |
 
 - **`MultiModalFusion`** — Main fusion engine.
 
@@ -34,7 +36,7 @@ All modes include automatic timebase resampling (bin mapping from modality dt to
 ## Usage
 
 ```python
-from sc_neurocore.fusion.multimodal import ModalityConfig, MultiModalFusion
+from sc_neurocore.fusion import ModalityConfig, MultiModalFusion
 import numpy as np
 
 # Define sensor modalities
@@ -44,10 +46,10 @@ audio = ModalityConfig("audio", n_channels=64, dt_us=500.0)
 # Create fuser
 fuser = MultiModalFusion([dvs, audio], output_dt_us=100.0, mode="concatenate")
 
-# Fuse spike trains
+# Fuse 10 ms: 100 steps of the camera, 20 steps of the microphone
 spikes = {
     "dvs": np.random.randint(0, 2, (100, 128)),
-    "audio": np.random.randint(0, 2, (100, 64)),
+    "audio": np.random.randint(0, 2, (20, 64)),
 }
 fused = fuser.fuse(spikes, duration_us=10000.0)
 print(f"Output shape: {fused.shape}")  # (100, 192)

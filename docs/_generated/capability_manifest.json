@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5857
+    "test_files": 5858
   },
   "documentation": {
     "public_pages": [
@@ -5472,6 +5472,7 @@
       "tests/test_fusion_multimodal_multi_modal_fusion_concatenate.py",
       "tests/test_fusion_multimodal_multi_modal_fusion_edge_cases.py",
       "tests/test_fusion_multimodal_multi_modal_fusion_sum.py",
+      "tests/test_fusion_multimodal_spike_times.py",
       "tests/test_fuzz_bitstream_ir.py",
       "tests/test_fuzz_chip_spec_json_inputs.py",
       "tests/test_fuzz_equation_mlir_lowering_inputs.py",

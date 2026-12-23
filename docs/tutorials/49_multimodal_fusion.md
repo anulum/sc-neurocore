@@ -1,147 +1,147 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 49: Multimodal Spike Fusion
+# Tutorial 49: Join the Spikes of Several Sensors
 
-Fuse spike trains from multiple sensors — DVS cameras, microphones,
-IMUs, tactile arrays — into a unified temporal representation for
-SNN processing. Each modality may have different sampling rates,
-channel counts, and event densities.
+A camera, a microphone and a motion sensor on one robot record with different time steps and
+different numbers of channels. A network needs one matrix with one time axis. `MultiModalFusion`
+builds it. This tutorial joins three recordings of one event and feeds the result to a layer.
 
-## Why Multimodal Fusion
+The examples build on one another; run them in order.
 
-Real-world neuromorphic systems combine multiple sensors:
+## 1. Three recordings of one event
 
-| Application | Modalities | Why Fusion |
-|-------------|-----------|------------|
-| Autonomous drone | DVS + IMU + sonar | Obstacle avoidance needs vision + motion + distance |
-| Prosthetic hand | Tactile + EMG + joint angles | Grasp control needs touch + intent + position |
-| Smart home | Audio + DVS + PIR | Activity recognition from sound + vision + motion |
-| Robotics | DVS + LiDAR + force | Manipulation needs vision + depth + contact |
-
-## Define Modalities
-
-Each modality has a channel count and native sampling rate:
+Something falls to the floor 60 ms after the start. Each sensor records 100 ms with its own time
+step, and a row of its matrix is one step:
 
 ```python
-from sc_neurocore.fusion import MultiModalFusion
-from sc_neurocore.fusion.multimodal import ModalityConfig
 import numpy as np
 
-# DVS camera: 128 channels (pixels), 1ms resolution
-dvs = ModalityConfig("dvs", n_channels=128, dt_us=1000)
+EVENT_MS, LENGTH_MS = 60, 100
 
-# Audio (cochlear): 32 frequency bands, 0.5ms resolution
-audio = ModalityConfig("audio", n_channels=32, dt_us=500)
+def recording(channels, step_ms, active):
+    """Spikes of the first `active` channels at the time of the event."""
+    spikes = np.zeros((int(LENGTH_MS / step_ms), channels))
+    spikes[int(EVENT_MS / step_ms), :active] = 1
+    return spikes
 
-# IMU: 6 channels (3 accel + 3 gyro), 10ms resolution
-imu = ModalityConfig("imu", n_channels=6, dt_us=10000)
-```
-
-## Fuse
-
-The fuser resamples all modalities to a common timestep and combines
-them:
-
-```python
-rng = np.random.default_rng(42)
-
-fuser = MultiModalFusion(
-    [dvs, audio, imu],
-    output_dt_us=1000,       # unified 1ms output timestep
-    mode="concatenate",      # stack all channels
-)
-
-# Generate spike data (different lengths due to different dt)
-data = {
-    "dvs": rng.integers(0, 2, (100, 128)).astype(np.float32),    # 100ms at 1ms
-    "audio": rng.integers(0, 2, (200, 32)).astype(np.float32),   # 100ms at 0.5ms
-    "imu": rng.integers(0, 2, (10, 6)).astype(np.float32),       # 100ms at 10ms
+trains = {
+    "camera": recording(channels=128, step_ms=1, active=40),
+    "microphone": recording(channels=32, step_ms=0.5, active=12),
+    "motion": recording(channels=6, step_ms=10, active=3),
 }
-
-fused = fuser.fuse(data, duration_us=100000)
-print(f"DVS:   {data['dvs'].shape}")     # (100, 128)
-print(f"Audio: {data['audio'].shape}")    # (200, 32)
-print(f"IMU:   {data['imu'].shape}")      # (10, 6)
-print(f"Fused: {fused.shape}")            # (100, 166) = 128 + 32 + 6
+for name, spikes in trains.items():
+    print(f"{name:10} {spikes.shape}, spikes in row {np.flatnonzero(spikes.any(axis=1))}")
 ```
-
-### Resampling
-
-Modalities faster than `output_dt_us` are binned (OR within each bin).
-Modalities slower are upsampled (repeat last value). This preserves
-event timing for fast sensors and avoids aliasing for slow ones.
-
-## Fusion Modes
-
-| Mode | Operation | Use Case |
-|------|-----------|----------|
-| `concatenate` | Stack channels: [dvs \| audio \| imu] | Separate processing per modality |
-| `sum` | Element-wise OR across modalities | Shared representation (same channel count required) |
-| `attention` | Weighted combination per modality | Learned importance weighting |
-
-### Attention-Based Fusion
-
-```python
-fuser = MultiModalFusion(
-    [dvs, audio],
-    output_dt_us=1000,
-    mode="attention",
-    attention_dim=32,  # attention bottleneck dimension
-)
-
-# Attention weights are learned — modality importance adapts per timestep
-fused = fuser.fuse(data, duration_us=100000)
-weights = fuser.attention_weights()
-print(f"DVS attention: {weights['dvs'].mean():.3f}")
-print(f"Audio attention: {weights['audio'].mean():.3f}")
-```
-
-## Feed Into SNN
-
-```python
-from sc_neurocore.training import SpikingNet
-
-# Fused input dimensionality = sum of all channels
-n_input = sum(m.n_channels for m in [dvs, audio, imu])  # 166
-
-model = SpikingNet(
-    n_input=n_input,
-    n_hidden=256,
-    n_output=10,  # activity classes
-)
-
-# Train on fused multimodal spike data
-# Each timestep of fused data feeds all modality channels simultaneously
-```
-
-## Temporal Alignment
-
-When sensors have different latencies (DVS: ~1ms, audio: ~10ms,
-IMU: ~5ms), the fuser can apply per-modality delay compensation:
-
-```python
-dvs = ModalityConfig("dvs", n_channels=128, dt_us=1000, latency_us=1000)
-audio = ModalityConfig("audio", n_channels=32, dt_us=500, latency_us=10000)
-
-# The fuser shifts audio data back by 9ms to align with DVS
-```
-
-## FPGA Deployment
-
-On FPGA, each modality has its own AER input port. The fusion module
-merges events from all ports into a single timestep buffer:
 
 ```text
-DVS AER  ──┐
-Audio AER ─┤→ Fusion crossbar → Unified spike buffer → SNN
-IMU AER  ──┘
+camera     (100, 128), spikes in row [60]
+microphone (200, 32), spikes in row [120]
+motion     (10, 6), spikes in row [6]
 ```
 
-## References
+## 2. Join them
 
-- Amir et al. (2017). "A Low Power, Fully Event-Based Gesture
-  Recognition System." CVPR 2017.
-- Shrestha & Orchard (2018). "SLAYER: Spike Layer Error Reassignment
-  in Time." NeurIPS 2018.
-- Li et al. (2022). "Neuromorphic Multimodal Sensor Fusion." Nature
-  Electronics 5:830-840.
+`ModalityConfig` names each sensor, its channels and its time step in microseconds. The output has a
+step of its own, here 10 ms:
+
+```python
+from sc_neurocore.fusion import ModalityConfig, MultiModalFusion
+
+sensors = [
+    ModalityConfig("camera", n_channels=128, dt_us=1000),
+    ModalityConfig("microphone", n_channels=32, dt_us=500),
+    ModalityConfig("motion", n_channels=6, dt_us=10_000),
+]
+fuser = MultiModalFusion(sensors, output_dt_us=10_000)
+fused = fuser.fuse(trains, duration_us=100_000)
+print(fused.shape, "spikes in row", np.flatnonzero(fused.any(axis=1)))
+```
+
+```text
+(10, 166) spikes in row [6]
+```
+
+The channels stand side by side, camera first, and the event is in one row for all sensors. These
+rules hold for the time axis:
+
+- A spike goes into the output step in which its own step ends.
+- Several steps of a fast sensor in one output step give their largest value, so two spikes in one
+  output step count as one.
+- One step of a slow sensor gives one spike, not one in every output step that it covers.
+- A recording shorter than the duration is followed by silence. A longer one is cut.
+- A sensor that is missing in the dictionary stays silent.
+
+The values of each sensor are divided by their maximum. Spike counts therefore end between 0 and 1.
+
+## 3. Choose the output step
+
+A long output step hides the order of events, a short one makes more rows. With 1 ms the slow motion
+sensor answers later than the others, because its step of 10 ms ends 10 ms after the event began:
+
+```python
+fine = MultiModalFusion(sensors, output_dt_us=1000).fuse(trains, duration_us=100_000)
+for name, columns in {"camera": slice(0, 128), "motion": slice(160, 166)}.items():
+    print(name, np.flatnonzero(fine[:, columns].any(axis=1)))
+```
+
+```text
+camera [60]
+motion [69]
+```
+
+Sensors also have a delay of their own that the fusion does not know. Remove the rows of the delay
+from the start of a recording before you join it.
+
+## 4. The other modes
+
+`sum` adds the first channel of all sensors, the second, and so on, and limits the sum to 1. It makes
+sense only when channels of the same number mean the same thing. The output is as wide as the widest
+sensor:
+
+```python
+summed = MultiModalFusion(sensors, output_dt_us=10_000, mode="sum").fuse(trains, 100_000)
+print(summed.shape, "largest value", summed.max())
+```
+
+```text
+(10, 128) largest value 1.0
+```
+
+`attention` keeps the channels side by side and multiplies each sensor by a weight. The weights are
+equal at the start, and nothing learns them for you. Set them, for example to trust the camera less
+in the dark:
+
+```python
+weighted = MultiModalFusion(sensors, output_dt_us=10_000, mode="attention")
+weighted.attention_weights = np.array([0.2, 0.5, 0.3])
+row = weighted.fuse(trains, duration_us=100_000)[6]
+print("camera", row[0], "microphone", row[128], "motion", row[160])
+```
+
+```text
+camera 0.2 microphone 0.5 motion 0.3
+```
+
+## 5. Feed a layer
+
+`VectorizedSCLayer` takes probabilities between 0 and 1, which is what the fusion returns. Each row
+is the input of one time step:
+
+```python
+from sc_neurocore import VectorizedSCLayer
+
+layer = VectorizedSCLayer(n_inputs=fuser.n_output, n_neurons=4, length=256, seed=1)
+activity = np.array([layer.forward(row) for row in fused])
+print("silent rows:", activity[:6].max(), " row of the event:", activity[6].min() > 5)
+```
+
+```text
+silent rows: 0.0  row of the event: True
+```
+
+## Further reading
+
+- [Fusion](../api/fusion.md) lists the parameters.
+- [Tutorial 45: DVS Pipeline](45_dvs_pipeline.md) turns the events of a camera into frames.
+- G. Gallego et al.: Event-based vision: a survey. IEEE Transactions on Pattern Analysis and Machine
+  Intelligence 44(1), 154-180, 2022.

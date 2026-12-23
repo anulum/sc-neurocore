@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5920
+expected_file_count = 5921
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -303,6 +303,10 @@ rationale = "The federation manifest stamps the version constant of its own sour
 [[file]]
 path = "tests/test_federation/test_studio_manifest_check.py"
 rationale = "Run the manifest command as a maintainer runs it, on right, stale and broken manifests."
+
+[[file]]
+path = "tests/test_fusion_multimodal_spike_times.py"
+rationale = "The fusion puts every spike at the time that its own recording gives it."
 
 [[file]]
 path = "tests/test_gamma_oscillation_julia_loading.py"

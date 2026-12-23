@@ -553,7 +553,6 @@
 "src/sc_neurocore/formal/network_properties.py" = { D100 = 1, D105 = 8 }
 "src/sc_neurocore/formal/property_compiler.py" = { D100 = 1 }
 "src/sc_neurocore/formal/report_schema.py" = { D100 = 1 }
-"src/sc_neurocore/fusion/multimodal.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/generative/audio_synthesis.py" = { D100 = 1, D200 = 2, D205 = 1 }
 "src/sc_neurocore/generative/text_gen.py" = { D100 = 1, D200 = 1, D205 = 2 }
 "src/sc_neurocore/generative/three_d_gen.py" = { DOC001 = 3 }

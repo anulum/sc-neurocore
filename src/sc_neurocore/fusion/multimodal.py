@@ -6,16 +6,15 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Multimodal spike train fusion
 
-"""Fuse spike trains from multiple sensor modalities.
+"""Bring the spike trains of several sensors onto one time axis and join them.
 
-Real neuromorphic systems combine vision (DVS), audio (cochlea),
-IMU, and other sensors. This module aligns, normalizes, and merges
-spike trains from sensors with different time resolutions and rates.
+A camera, a microphone and a motion sensor record with different time steps. The fusion puts every
+spike into the output step in which its own step ends, so spikes of one moment stand in one row.
 
-Fusion modes:
-  - concatenate: stack channels from all modalities
-  - sum: element-wise OR (any-modality spike)
-  - attention: learned cross-modal weighting
+Modes:
+  - concatenate: the channels of all sensors side by side
+  - sum: channel n of the output is channel n of all sensors, added and limited to 1
+  - attention: like concatenate, each sensor multiplied by its weight in ``attention_weights``
 """
 
 from __future__ import annotations
@@ -28,7 +27,19 @@ import numpy as np
 
 @dataclass
 class ModalityConfig:
-    """Configuration for one sensor modality."""
+    """One sensor.
+
+    Attributes
+    ----------
+    name : str
+        Key of the sensor in the dictionary of spike trains.
+    n_channels : int
+        Number of channels.
+    dt_us : float
+        Length of a time step of the recording in microseconds.
+    max_rate_hz : float, default=1000.0
+        Highest rate of the sensor, for information; the fusion does not read it.
+    """
 
     name: str
     n_channels: int
@@ -37,16 +48,22 @@ class ModalityConfig:
 
 
 class MultiModalFusion:
-    """Fuse spike trains from multiple sensor modalities.
+    """Join the spike trains of several sensors on one time axis.
 
     Parameters
     ----------
-    modalities : list of ModalityConfig
-        Sensor modality definitions.
-    output_dt_us : float
-        Output time bin width in microseconds (common timebase).
-    mode : str
-        Fusion mode: 'concatenate', 'sum', or 'attention'.
+    modalities : list[ModalityConfig]
+        The sensors, in the order of their channels in the output.
+    output_dt_us : float, default=1000.0
+        Length of an output step in microseconds.
+    mode : str, default='concatenate'
+        ``concatenate``, ``sum`` or ``attention``. In the last one every sensor starts with the same
+        weight; set ``attention_weights`` to weigh them. Nothing here learns the weights.
+
+    Raises
+    ------
+    ValueError
+        If the mode is unknown, or a time step is not positive and finite.
     """
 
     def __init__(
@@ -55,6 +72,9 @@ class MultiModalFusion:
         output_dt_us: float = 1000.0,
         mode: str = "concatenate",
     ):
+        for step in (output_dt_us, *(modality.dt_us for modality in modalities)):
+            if not (np.isfinite(step) and step > 0):
+                raise ValueError(f"a time step must be positive and finite, not {step}")
         self.modalities = modalities
         self.output_dt_us = output_dt_us
         self.mode = mode
@@ -74,49 +94,56 @@ class MultiModalFusion:
     def fuse(
         self, spike_trains: dict[str, np.ndarray[Any, Any]], duration_us: float
     ) -> np.ndarray[Any, Any]:
-        """Fuse spike trains from all modalities into a unified output.
+        """Join the spike trains of the sensors.
+
+        Several steps of a fast sensor that end in one output step give their largest value. A step
+        of a slow sensor gives its value once, in the output step in which it ends. A recording that
+        is shorter than the duration is followed by silence, a longer one is cut. The values of each
+        sensor are then divided by their maximum.
 
         Parameters
         ----------
-        spike_trains : dict mapping modality name to spike matrix
-            Each matrix has shape (n_bins_modality, n_channels_modality).
+        spike_trains : dict[str, np.ndarray[Any, Any]]
+            For each sensor a matrix of shape ``(steps, channels)`` with spikes or counts. A sensor
+            that is missing stays silent, and so does a negative value.
         duration_us : float
-            Total duration in microseconds.
+            Length of the output in microseconds, rounded up to whole steps.
 
         Returns
         -------
-        ndarray of shape (n_output_bins, n_output_channels)
+        np.ndarray[Any, Any]
+            Matrix of shape ``(output steps, output channels)``.
+
+        Raises
+        ------
+        ValueError
+            If a matrix does not have the channels of its sensor, or the mode was changed to an
+            unknown one.
         """
         n_output_bins = max(1, int(np.ceil(duration_us / self.output_dt_us)))
 
         resampled = []
         for mod in self.modalities:
+            out = np.zeros((n_output_bins, mod.n_channels), dtype=np.float64)
+            resampled.append(out)
             if mod.name not in spike_trains:
-                resampled.append(np.zeros((n_output_bins, mod.n_channels), dtype=np.float64))
                 continue
 
             spikes = spike_trains[mod.name]
-            n_bins_in = spikes.shape[0]
+            if spikes.ndim != 2 or spikes.shape[1] != mod.n_channels:
+                raise ValueError(
+                    f"'{mod.name}' needs a matrix with {mod.n_channels} channels, "
+                    f"not the shape {spikes.shape}"
+                )
+            # The tolerance keeps a step that ends exactly at a boundary in the step before it.
+            ends = np.arange(1, spikes.shape[0] + 1) * (mod.dt_us / self.output_dt_us)
+            target = np.ceil(ends - 1e-6).astype(np.int64) - 1
+            inside = (target >= 0) & (target < n_output_bins)
+            np.maximum.at(out, target[inside], spikes[inside])
 
-            # Resample to output timebase
-            if n_bins_in == n_output_bins:
-                resampled.append(spikes.astype(np.float64))
-            else:
-                # Linear resampling via bin mapping
-                out = np.zeros((n_output_bins, mod.n_channels), dtype=np.float64)
-                ratio = n_bins_in / max(n_output_bins, 1)
-                for t_out in range(n_output_bins):
-                    t_in_start = int(t_out * ratio)
-                    t_in_end = min(int((t_out + 1) * ratio), n_bins_in)
-                    if t_in_start < t_in_end:
-                        out[t_out] = spikes[t_in_start:t_in_end].max(axis=0)
-                resampled.append(out)
-
-            # Rate normalization: scale so max rate maps to 1.0
-            r = resampled[-1]
-            max_val = r.max()
+            max_val = out.max(initial=0.0)
             if max_val > 0:
-                resampled[-1] = r / max_val
+                out /= max_val
 
         if self.mode == "concatenate":
             return np.concatenate(resampled, axis=1)
