@@ -18,7 +18,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import HostedStudioPanel from "./HostedStudioPanel";
 import SnnStudioPanel from "./SnnStudioPanel";
-import { requestHostFederation } from "./hostBridge";
+import { HostCatalogueRefusal, requestHostFederation } from "./hostBridge";
 
 /*
  * The page is a top-level window at the host origin, so the parent the panel writes to is itself, and
@@ -185,9 +185,10 @@ it("cancels on unmount and discards late answers", async () => {
 
 it("an already cancelled bridge caller sends nothing", async () => {
   const controller = new AbortController(); controller.abort();
-  await expect(requestHostFederation(controller.signal)).rejects.toThrow("Host catalogue request cancelled.");
+  const again = requestHostFederation(controller.signal).catch((error: unknown) => error);
   await delivered();
   expect(requests).toEqual([]);
+  expect(await again).toEqual(new HostCatalogueRefusal("Host catalogue request cancelled."));
 });
 
 it("reports a send failure with a fixed message and cleans up", async () => {
