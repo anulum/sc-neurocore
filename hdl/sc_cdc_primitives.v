@@ -6,6 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Clock domain crossing primitives for multi-rate systems (Tier 3.4)
 
+// ASYNC_REG tells Vivado that the first register of a pair may hesitate. It then places both
+// next to each other, which leaves the first one the longest time to settle.
+
 // --- 2-FF synchronizer for single-bit CDC ---
 module sc_sync_2ff (
     input  wire clk_dst,
@@ -13,7 +16,7 @@ module sc_sync_2ff (
     input  wire data_in,
     output wire data_out
 );
-    reg [1:0] sync_ff;
+    (* ASYNC_REG = "TRUE" *) reg [1:0] sync_ff;
 
     always @(posedge clk_dst or posedge rst_dst) begin
         if (rst_dst)
@@ -98,7 +101,7 @@ module sc_async_fifo #(
     );
 
     // Synchronize write pointer to read domain
-    reg [DEPTH_LOG2:0] wr_ptr_gray_rd [0:1];
+    (* ASYNC_REG = "TRUE" *) reg [DEPTH_LOG2:0] wr_ptr_gray_rd [0:1];
     always @(posedge rd_clk or posedge rd_rst) begin
         if (rd_rst) begin
             wr_ptr_gray_rd[0] <= 0;
@@ -110,7 +113,7 @@ module sc_async_fifo #(
     end
 
     // Synchronize read pointer to write domain
-    reg [DEPTH_LOG2:0] rd_ptr_gray_wr [0:1];
+    (* ASYNC_REG = "TRUE" *) reg [DEPTH_LOG2:0] rd_ptr_gray_wr [0:1];
     always @(posedge wr_clk or posedge wr_rst) begin
         if (wr_rst) begin
             rd_ptr_gray_wr[0] <= 0;

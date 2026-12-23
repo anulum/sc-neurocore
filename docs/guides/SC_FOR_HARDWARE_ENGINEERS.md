@@ -96,6 +96,10 @@ Three rules make a crossing safe:
   a changing word safe.
 - Both sides of a FIFO are reset together, and each reset is released in its own clock.
 
+The registers of each synchroniser carry the attribute `ASYNC_REG`. Vivado then places the
+two of a pair next to each other, which leaves the first one the longest time to settle.
+Other tools ignore the attribute; keep the pairs together there by a placement constraint.
+
 The constraints of the design have to bound the crossing paths, for example with
 `set_max_delay -datapath_only` at the shorter of the two clock periods, as the generated
 chiplet package does.

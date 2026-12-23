@@ -47,6 +47,7 @@ class Crossing:
     sources: frozenset[str]
     direct: bool
     followed: bool
+    marked: bool
 
 
 class Netlist:
@@ -70,6 +71,12 @@ class Netlist:
             for name, net in module["netnames"].items()
             if not net["hide_name"]
             for place, bit in enumerate(net["bits"])
+        }
+        self.marked = {
+            bit
+            for net in module["netnames"].values()
+            if net["attributes"].get("ASYNC_REG") == "TRUE"
+            for bit in net["bits"]
         }
         self.registers: dict[int, tuple[int, int]] = {}
         self.memories: dict[int, frozenset[int]] = {}
@@ -138,14 +145,15 @@ class Netlist:
                 memory_readers.add(self.names[output].split("[")[0])
             if sources := foreign - self.memories.keys():
                 after = self.readers[output]
+                chained = len(after) == 1 and after[0].startswith("register ")
+                second = int(after[0].split()[1]) if chained else -1
                 crossings.append(
                     Crossing(
                         reader=self.names[output],
                         sources=frozenset(self.names[bit] for bit in sources),
                         direct=data in self.registers,
-                        followed=len(after) == 1
-                        and after[0].startswith("register ")
-                        and self.registers[int(after[0].split()[1])][0] == clock,
+                        followed=chained and self.registers[second][0] == clock,
+                        marked={output, second} <= self.marked,
                     )
                 )
         return crossings, memory_readers
@@ -161,7 +169,7 @@ def test_the_pointers_of_the_queue_leave_their_clocks_from_registers(
     crossings, memory_readers = design.crossings()
     assert len(crossings) == 2 * (exponent + 1)
     assert [found for found in crossings if not (found.direct and found.followed)] == []
-    assert all(len(found.sources) == 1 for found in crossings)
+    assert all(len(found.sources) == 1 and found.marked for found in crossings)
     assert memory_readers == set()
 
 
@@ -191,6 +199,7 @@ def test_the_rule_sees_what_it_is_there_for(
     crossings, _ = Netlist(tmp_path, [source], "trial").crossings()
     assert len(crossings) == 2
     assert {(found.direct, found.followed) for found in crossings} == {(direct, followed)}
+    assert not any(found.marked for found in crossings)
 
 
 @needs_yosys
@@ -214,6 +223,14 @@ def test_a_generated_bridge_crosses_only_through_its_queue(
         "cdc_fifo.rd_ptr_gray_wr",
     }
     assert memory_readers == {"delay_pipe"}
+
+
+@needs_yosys
+def test_both_registers_of_the_single_bit_pair_are_marked(tmp_path: Path) -> None:
+    """The tool has to know the pair, or it may place its registers far apart."""
+    design = Netlist(tmp_path, [PRIMITIVES], "sc_sync_2ff")
+    assert design.registers.keys() == design.marked
+    assert len(design.marked) == 2
 
 
 COUNTER_BENCH = """\
