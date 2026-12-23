@@ -407,6 +407,11 @@ nav:
               - Neuro-Symbolic: api/neuro_symbolic.md
               - Stochastic Doctor: api/stochastic_doctor.md
               - Model Zoo (V2): api/model_zoo_v2.md
+          - Model Cards:
+              - Overview: model_cards/index.md
+              - Convolutional Networks for MNIST: model_cards/mnist_conv.md
+              - Delay Networks for Spoken Digits: model_cards/shd_delays.md
+              - Initial Weights of the Model Zoo: model_cards/model_zoo_initial_weights.md
           - Module Reference: MODULE_INTEGRATION.md
           - Safety:
               - FMEA: safety/FMEA_SNN_COMPILER.md

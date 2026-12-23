@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5823
+expected_file_count = 5824
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -63,6 +63,10 @@ rationale = "Keep the lazy public bridge imports documented for installed client
 [[file]]
 path = "src/scpn_neurocore/receiver.py"
 rationale = "Describe paired decoding, cell limits and consistency checks."
+
+[[file]]
+path = "tests/test_docs/test_model_cards.py"
+rationale = "The tests that bind the model cards to the tracked weight files and training records are fully documented."
 
 [[file]]
 path = "tests/test_docs_module_reference.py"

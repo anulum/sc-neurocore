@@ -282,6 +282,10 @@
 - [Neuro-Symbolic](https://anulum.github.io/sc-neurocore/api/neuro_symbolic/): Predictive coding primitives with hyperdimensional symbol binding.
 - [Stochastic Doctor](https://anulum.github.io/sc-neurocore/api/stochastic_doctor/): Bitstream-level stochastic correlation analysis and diagnostics engine.
 - [Model Zoo (V2)](https://anulum.github.io/sc-neurocore/api/model_zoo_v2/): Plugin-based neuron model zoo with auto-Verilog generation and auto-documentation.
+- [Overview](https://anulum.github.io/sc-neurocore/model_cards/): A model card says what a weight file is, how it was made, what was measured and what it must not be used for.
+- [Convolutional Networks for MNIST](https://anulum.github.io/sc-neurocore/model_cards/mnist_conv/): Two trained states of one small convolutional spiking network that recognises handwritten digits.
+- [Delay Networks for Spoken Digits](https://anulum.github.io/sc-neurocore/model_cards/shd_delays/): Six states of a small spiking network with learned delays that recognises spoken digits.
+- [Initial Weights of the Model Zoo](https://anulum.github.io/sc-neurocore/model_cards/model_zoo_initial_weights/): Three files of random initial weights.
 - [Module Reference](https://anulum.github.io/sc-neurocore/MODULE_INTEGRATION/): This page lists the larger modules of the library, where their source and tests are, and the classes to start with.
 - [FMEA](https://anulum.github.io/sc-neurocore/safety/FMEA_SNN_COMPILER/): Failure Mode and Effects Analysis for the SC-NeuroCore IR compiler targeting safety-adjacent neuromorphic deployments.
 - [Traceability](https://anulum.github.io/sc-neurocore/safety/TRACEABILITY_MATRIX/): Maps SC-NeuroCore requirements to tests and formal verification properties.

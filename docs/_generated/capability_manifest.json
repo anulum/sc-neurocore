@@ -984,12 +984,12 @@
     "model_documentation_pages": 200,
     "optional_extras": 33,
     "public_api_exports": 45,
-    "public_documentation_pages": 692,
+    "public_documentation_pages": 696,
     "python_model_classes": 183,
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5811
+    "test_files": 5812
   },
   "documentation": {
     "public_pages": [
@@ -1506,6 +1506,10 @@
       "docs/hardware/ultrascale_plus.md",
       "docs/hardware/vivado_ci_gates.md",
       "docs/index.md",
+      "docs/model_cards/index.md",
+      "docs/model_cards/mnist_conv.md",
+      "docs/model_cards/model_zoo_initial_weights.md",
+      "docs/model_cards/shd_delays.md",
       "docs/pricing.md",
       "docs/product_overview.md",
       "docs/reference/spike_codec_wire_formats.md",
@@ -4902,6 +4906,7 @@
       "tests/test_dna_hybridization_engine_binding_runtime.py",
       "tests/test_dna_kinetic_simulator_refusals.py",
       "tests/test_dna_kinetics_engine_refusals.py",
+      "tests/test_docs/test_model_cards.py",
       "tests/test_docs/test_public_licensing_page.py",
       "tests/test_docs/test_security_scanner_ci_docs.py",
       "tests/test_docs_analysis_function_count.py",

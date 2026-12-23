@@ -110,6 +110,7 @@ for projection in network.projections:
 They serve as a fixed starting point, for example for a test that needs the same dense weights on every machine. The
 repository does hold a network trained on MNIST, the convolutional `weights/conv_spiking_net_mnist.pt` with 98.91 % on
 the test set. It is not in the installed package; `examples/12_load_pretrained_model.py` in a source checkout loads it.
+The [model cards](../model_cards/index.md) describe every weight file of the repository.
 
 ## 5. Which Backend
 

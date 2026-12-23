@@ -25,6 +25,7 @@ PAGES = (
     "api/models/dendrify.md",
     "api/models/destexhe_thalamic.md",
     "api/models/tsodyks_markram.md",
+    "model_cards/model_zoo_initial_weights.md",
     "tutorials/35_model_zoo.md",
     "tutorials/66_snn_optimizer.md",
     "tutorials/77_qat.md",
