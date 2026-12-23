@@ -170,3 +170,18 @@ test("a frame from another address, not told who refers to it, still knows the p
   expect(await child?.evaluate(() => ({ own: location.origin, referrer: document.referrer, around: [...location.ancestorOrigins] })))
     .toEqual({ own: origin, referrer: "", around: [around] });
 });
+
+test("a panel in a page that is not secure tells that the catalogue is unavailable", async ({ playwright }) => {
+  // An address kept for documentation, brought to this fixture: a browser takes 127.0.0.1 for secure.
+  const browser = await playwright.chromium.launch({ args: ["--host-resolver-rules=MAP 192.0.2.1 127.0.0.1"] });
+  try {
+    const page = await browser.newPage();
+    const query = new URLSearchParams({ catalogue: JSON.stringify(catalogue), reply: "metadata" });
+    await page.goto(`${origin.replace("127.0.0.1", "192.0.2.1")}/opaque.html?${query.toString()}`);
+    const child = page.frameLocator("iframe");
+    await expect(child.getByRole("alert")).toHaveText("Host catalogue is unavailable.");
+    expect(await child.locator("body").evaluate(() => [isSecureContext, "randomUUID" in crypto])).toEqual([false, false]);
+    await expect(child.locator("body")).not.toContainText("randomUUID");
+    await expect(page.locator("#bridge-requests li")).toHaveCount(0);
+  } finally { await browser.close(); }
+});
