@@ -2672,6 +2672,8 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2682,6 +2684,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2692,6 +2696,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2702,6 +2708,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2829,6 +2837,8 @@
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2839,6 +2849,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -3957,7 +3969,9 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/predictive_codec.py"
       ],
       "currency": "outdated",
       "name": "predictive_codec_backends.json"

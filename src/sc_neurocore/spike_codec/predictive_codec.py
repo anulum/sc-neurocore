@@ -16,12 +16,12 @@ complete timing bins and expose those bins on decode.
 
 from __future__ import annotations
 
-from typing import Any
-
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite
 from operator import index
 from struct import Struct
+from typing import Any
 
 import numpy as np
 
@@ -69,11 +69,17 @@ except (ImportError, AttributeError):  # pragma: no cover
     _HAS_RUST = False
 
 
+py_predict_xor_context: Callable[..., Any] | None
+py_recover_xor_context: Callable[..., Any] | None
 try:
-    from sc_neurocore_engine import py_predict_xor_context, py_recover_xor_context
+    from sc_neurocore_engine import py_predict_xor_context as _predict_context
+    from sc_neurocore_engine import py_recover_xor_context as _recover_context
 except ImportError:
     py_predict_xor_context = None
     py_recover_xor_context = None
+else:
+    py_predict_xor_context = _predict_context
+    py_recover_xor_context = _recover_context
 
 
 def _binary_raster(spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -142,37 +148,52 @@ class PredictiveSpikeCodec:
 
     Parameters
     ----------
-    alpha : float
+    alpha : float, default=0.005
         EMA smoothing factor or world-model learning rate.
-    threshold : float
+    threshold : float, default=0.5
         Spike prediction threshold in EMA and world-model modes.
-    predictor : str
+    predictor : str, default="ema"
         'ema', 'lfsr', 'context', or 'world_model'.
-    alpha_q8 : int
+    alpha_q8 : int, default=1
         Q8.8 smoothing factor for lfsr mode. 1 = 1/256 ≈ 0.004.
-    seed : int
+    seed : int, default=0xACE1
         Unsigned 16-bit seed for LFSR or world-model mode. LFSR requires a nonzero seed.
-    context_bits : int
-        Number of past time steps (default 8). Context accepts 0–63 and
+    context_bits : int, default=8
+        Number of past time steps. Context accepts 0–63 and
         the world model accepts 1–255.
-    base_mode : str
+    base_mode : str, default="lossless"
         'lossless' or 'lossy' for the underlying ISI codec.
-    timing_precision : int
+    timing_precision : int, default=1
         Number of original rows in each complete bin in lossy mode.
         Prediction runs on the quantised grid. The final partial bin is dropped.
-    backend : {"auto", "python", "rust"}
-        Select a complete available codec path. Auto uses native components
+    backend : str, default="auto"
+        "auto", "python" or "rust": a complete available codec path. Auto uses native components
         when available. Rust requires the matching predictor and ISI components.
         The world-model implementation uses NumPy for probability evaluation
         and can use Rust for its least-mean-squares state update.
+
+    Attributes
+    ----------
+    HEADER_MAGIC : bytes, default=b"PSCX"
+        First four bytes of a packet of the EMA predictor.
+    HEADER_MAGIC_LFSR : bytes, default=b"PSCL"
+        First four bytes of a packet of the LFSR predictor.
+    HEADER_MAGIC_CTX : bytes, default=b"PSCC"
+        First four bytes of a packet of the context predictor.
+    HEADER_MAGIC_WM : bytes, default=b"PSCW"
+        First four bytes of a world-model packet that names no threshold.
+    HEADER_MAGIC_WM_THRESHOLD : bytes, default=b"PSCT"
+        First four bytes of a world-model packet that names its threshold.
+    HEADER_MAGIC_QUANTISED : bytes, default=b"PSCQ"
+        First four bytes in front of a packet on a quantised grid.
     """
 
-    HEADER_MAGIC = b"PSCX"  # Predictive Spike Codec XOR (EMA)
-    HEADER_MAGIC_LFSR = b"PSCL"  # Predictive Spike Codec LFSR
-    HEADER_MAGIC_CTX = b"PSCC"  # Predictive Spike Codec Context
-    HEADER_MAGIC_WM = b"PSCW"  # Predictive Spike Codec World Model
-    HEADER_MAGIC_WM_THRESHOLD = b"PSCT"
-    HEADER_MAGIC_QUANTISED = b"PSCQ"
+    HEADER_MAGIC: bytes = b"PSCX"
+    HEADER_MAGIC_LFSR: bytes = b"PSCL"
+    HEADER_MAGIC_CTX: bytes = b"PSCC"
+    HEADER_MAGIC_WM: bytes = b"PSCW"
+    HEADER_MAGIC_WM_THRESHOLD: bytes = b"PSCT"
+    HEADER_MAGIC_QUANTISED: bytes = b"PSCQ"
 
     def __init__(
         self,
@@ -187,7 +208,6 @@ class PredictiveSpikeCodec:
         *,
         backend: str = "auto",
     ) -> None:
-        """Initialise predictor settings and the underlying raster codec."""
         self.alpha = alpha
         self.threshold = threshold
         self.predictor = predictor
@@ -240,11 +260,13 @@ class PredictiveSpikeCodec:
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, N), binary (int8 or bool)
+        spikes : np.ndarray[Any, Any]
+            Binary raster of shape ``(T, N)``, int8 or bool.
 
         Returns
         -------
-        (compressed_bytes, PredictiveCompressionResult)
+        tuple[bytes, PredictiveCompressionResult]
+            The packet and its metrics.
         """
         spikes = _binary_raster(spikes)
         rows, channels = spikes.shape
@@ -375,14 +397,16 @@ class PredictiveSpikeCodec:
         ----------
         data : bytes
             Compressed data from compress().
-        T, N : int
-            Original dimensions. For a quantised packet, T can also be the
+        T : int
+            Original number of rows. For a quantised packet it can also be the
             number of complete bins.
+        N : int
+            Original number of channels.
 
         Returns
         -------
-        ndarray of shape (T, N), int8
-            Quantised events are at bin indices. In the original-sized
+        np.ndarray[Any, Any]
+            The int8 raster of shape ``(T, N)``. Quantised events are at bin indices. In the original-sized
             layout the rows after the last bin contain zeros.
         """
         T, N = _dimension(T), _dimension(N)

@@ -22,18 +22,19 @@ This is the learnable version of PredictiveWorldModel (LGSSM).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-
 from typing import Any
+
 import numpy as np
 
-
+py_update_spike_world_model: Callable[..., Any] | None
 try:
-    from sc_neurocore_engine import (
-        py_update_spike_world_model as py_update_spike_world_model,
-    )
+    from sc_neurocore_engine import py_update_spike_world_model as _update_world_model
 except ImportError:
     py_update_spike_world_model = None
+else:
+    py_update_spike_world_model = _update_world_model
 
 
 @dataclass
@@ -48,17 +49,17 @@ class SpikePredictor:
         W += lr * outer(error, history)
     where error = actual - predicted_prob.
 
-    Parameters
+    Attributes
     ----------
     n_channels : int
         Number of spike channels.
-    history_len : int
+    history_len : int, default=8
         Number of past timesteps to use as context (K).
-    lr : float
+    lr : float, default=0.01
         LMS learning rate.
-    threshold : float
+    threshold : float, default=0.5
         Probability threshold for binary prediction.
-    seed : int
+    seed : int, default=42
         RNG seed for weight initialisation.
     """
 
@@ -105,7 +106,8 @@ class SpikePredictor:
 
         Parameters
         ----------
-        actual : ndarray of shape (n_channels,), binary
+        actual : np.ndarray[Any, Any]
+            Binary samples of shape ``(n_channels,)``.
         """
         features = self._features()
         self._learn(actual, features, self.predict_probs())

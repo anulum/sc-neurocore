@@ -49168,17 +49168,17 @@ Training: LMS update after each timestep.
     W += lr * outer(error, history)
 where error = actual - predicted_prob.
 
-Parameters
+Attributes
 ----------
 n_channels : int
     Number of spike channels.
-history_len : int
+history_len : int, default=8
     Number of past timesteps to use as context (K).
-lr : float
+lr : float, default=0.01
     LMS learning rate.
-threshold : float
+threshold : float, default=0.5
     Probability threshold for binary prediction.
-seed : int
+seed : int, default=42
     RNG seed for weight initialisation.
 
 - **__post_init__**()
@@ -49564,32 +49564,46 @@ Compression pipeline:
 
 Parameters
 ----------
-alpha : float
+alpha : float, default=0.005
     EMA smoothing factor or world-model learning rate.
-threshold : float
+threshold : float, default=0.5
     Spike prediction threshold in EMA and world-model modes.
-predictor : str
+predictor : str, default="ema"
     'ema', 'lfsr', 'context', or 'world_model'.
-alpha_q8 : int
+alpha_q8 : int, default=1
     Q8.8 smoothing factor for lfsr mode. 1 = 1/256 ≈ 0.004.
-seed : int
+seed : int, default=0xACE1
     Unsigned 16-bit seed for LFSR or world-model mode. LFSR requires a nonzero seed.
-context_bits : int
-    Number of past time steps (default 8). Context accepts 0–63 and
+context_bits : int, default=8
+    Number of past time steps. Context accepts 0–63 and
     the world model accepts 1–255.
-base_mode : str
+base_mode : str, default="lossless"
     'lossless' or 'lossy' for the underlying ISI codec.
-timing_precision : int
+timing_precision : int, default=1
     Number of original rows in each complete bin in lossy mode.
     Prediction runs on the quantised grid. The final partial bin is dropped.
-backend : {"auto", "python", "rust"}
-    Select a complete available codec path. Auto uses native components
+backend : str, default="auto"
+    "auto", "python" or "rust": a complete available codec path. Auto uses native components
     when available. Rust requires the matching predictor and ISI components.
     The world-model implementation uses NumPy for probability evaluation
     and can use Rust for its least-mean-squares state update.
 
+Attributes
+----------
+HEADER_MAGIC : bytes, default=b"PSCX"
+    First four bytes of a packet of the EMA predictor.
+HEADER_MAGIC_LFSR : bytes, default=b"PSCL"
+    First four bytes of a packet of the LFSR predictor.
+HEADER_MAGIC_CTX : bytes, default=b"PSCC"
+    First four bytes of a packet of the context predictor.
+HEADER_MAGIC_WM : bytes, default=b"PSCW"
+    First four bytes of a world-model packet that names no threshold.
+HEADER_MAGIC_WM_THRESHOLD : bytes, default=b"PSCT"
+    First four bytes of a world-model packet that names its threshold.
+HEADER_MAGIC_QUANTISED : bytes, default=b"PSCQ"
+    First four bytes in front of a packet on a quantised grid.
+
 - **__init__**(alpha, threshold, predictor, alpha_q8, seed, context_bits, base_mode, timing_precision, \*, backend)
-  - Initialise predictor settings and the underlying raster codec.
 - **predictor_backend**()
   - Return the backend for the configured encoder's prediction stage.
 - **backend**()
