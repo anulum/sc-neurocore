@@ -61,7 +61,7 @@
 - [Compress a Trained Network](https://anulum.github.io/sc-neurocore/tutorials/44_model_compression/): A trained network usually works with fewer weights and with fewer bits for each weight.
 - [DVS Pipeline](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): Dynamic Vision Sensors (DVS) output asynchronous events instead of frames — each pixel independently reports brightness changes with microsecond resolution.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
-- [Auto-Fit](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): Record from a real neuron (or generate synthetic data).
+- [Fit a Model to a Recording](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): fit takes a recorded voltage and the current that was injected, tries several neuron models and returns the ones whose voltage comes closest, with their parameters.
 - [Test Against Imperfect Hardware](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Weights on a chip are never exactly the ones you trained.
 - [Join Several Sensors](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): A camera, a microphone and a motion sensor on one robot record with different time steps and different numbers of channels.
 - [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): Route addressed spike events between software processes over UDP.

@@ -146,7 +146,7 @@ nav:
       - Compress a Trained Network: tutorials/44_model_compression.md
       - DVS Pipeline: tutorials/45_dvs_pipeline.md
       - NeuroBench: tutorials/46_neurobench.md
-      - Auto-Fit: tutorials/47_autofit.md
+      - Fit a Model to a Recording: tutorials/47_autofit.md
       - Test Against Imperfect Hardware: tutorials/48_digital_twin.md
       - Join Several Sensors: tutorials/49_multimodal_fusion.md
       - AER Communication: tutorials/50_aer_communication.md

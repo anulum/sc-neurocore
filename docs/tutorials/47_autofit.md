@@ -1,151 +1,159 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 47: Auto-Fit — Neuron Model Fitting
+# Tutorial 47: Fit a Neuron Model to a Recording
 
-Record from a real neuron (or generate synthetic data). Auto-Fit sweeps
-13 models from SC-NeuroCore's library, optimises parameters for each,
-and ranks by fit quality. The best model is ready for simulation and
-FPGA deployment — no manual tuning needed.
+`fit` takes a recorded voltage and the current that was injected, tries several neuron models and
+returns the ones whose voltage comes closest, with their parameters. This tutorial fits recordings
+whose true parameters are known, because they come from a model. That shows what a fit can find, and
+what it cannot.
 
-## Why Auto-Fit
+The examples build on one another; run them in order.
 
-Choosing the right neuron model is the first decision in any SNN
-project. LIF is simple but misses adaptation. HH is accurate but
-expensive on FPGA. Auto-Fit makes this decision data-driven:
+## 1. A recording below the threshold
 
-| Manual Approach | Auto-Fit |
-|----------------|----------|
-| Pick a model by intuition | Sweep 13 models systematically |
-| Tune parameters by hand | Optimise via scipy.minimize |
-| Hope it matches data | Quantify fit with RMSE + spike timing |
-
-## 1. Prepare a Recording
-
-Generate a target voltage trace (or load real electrophysiology data):
+A cell receives a weak current step. It charges and discharges, but does not spike:
 
 ```python
 import numpy as np
-from sc_neurocore.neurons.models.hodgkin_huxley import HodgkinHuxleyNeuron
+from sc_neurocore.neurons.models import Izhikevich2007Neuron
 
-# Simulate a "ground truth" HH recording
-hh = HodgkinHuxleyNeuron()
-current = np.zeros(500, dtype=np.float32)
-current[50:450] = 10.0  # 400ms step current
+def record(neuron, current):
+    """Voltage of a neuron after every time step."""
+    voltage = []
+    for value in current:
+        neuron.step(float(value))
+        voltage.append(neuron.v)
+    return np.array(voltage)
 
-voltage = np.zeros(500, dtype=np.float32)
-for t in range(500):
-    hh.step(float(current[t]))
-    voltage[t] = hh.v
-
-print(f"Recording: {len(voltage)} timesteps, "
-      f"range [{voltage.min():.1f}, {voltage.max():.1f}] mV")
+DT = 0.5  # ms
+weak = np.zeros(120)
+weak[10:80] = 60.0  # pA
+cell = Izhikevich2007Neuron(C=80.0, k=0.8, dt=DT)
+quiet = record(cell, weak)
+print(f"{quiet.min():.1f} to {quiet.max():.1f} mV")
 ```
 
-For real data: load from `.abf`, `.nwb`, or CSV. The only requirement
-is a voltage trace and corresponding current injection.
+```text
+-60.0 to -54.6 mV
+```
 
-## 2. Fit Models
+A recording from an experiment takes the place of `quiet`: two arrays of the same length, voltage in
+mV and current in the unit that the model uses.
+
+## 2. Fit it
+
+`candidates` names the models to try. Without it, `fit` tries 13 models, which takes a while for a
+long recording. `dt` is the time step of the recording:
 
 ```python
 from sc_neurocore.autofit import fit
 
-results = fit(
-    voltage=voltage,
-    current=current,
-    dt=0.1,       # timestep in ms
-    top_k=5,      # return best 5 models
-)
-
-print("Top 5 models:")
-for i, r in enumerate(results):
-    print(f"  {i+1}. {r.model_name:25s} RMSE={r.rmse:>7.2f} mV, "
-          f"spike_timing={r.spike_timing_error:>6.2f} ms, "
-          f"score={r.combined_score:.4f}")
+results = fit(quiet, weak, dt=DT, candidates=["Izhikevich2007Neuron", "ExpIFNeuron"])
+for result in results:
+    print(f"{result.model_name:22} rms error {result.rmse:.1f} mV")
 ```
 
-The combined score balances voltage RMSE and spike timing accuracy.
-Lower is better.
+```text
+Izhikevich2007Neuron   rms error 0.0 mV
+ExpIFNeuron            rms error 1.9 mV
+```
 
-## 3. Extract Features
+The best model comes first. Its parameters stand in `params`; the true ones were 80 for the
+capacitance `C` and 0.8 for `k`:
 
-Before fitting, inspect the recording's electrophysiological features:
+```python
+best = results[0]
+print({name: round(best.params[name], 2) for name in ("C", "k", "vr", "vt")})
+```
+
+```text
+{'C': 80.0, 'k': 0.8, 'vr': -60.0, 'vt': -40.0}
+```
+
+The fit found them. The other parameters it cannot know: `vpeak`, `c` and `d` act only when the cell
+spikes, and this recording has no spike. Their values in `params` are arbitrary, although the error
+is zero:
+
+```python
+changed = {**best.params, "vpeak": 30.0, "c": -50.0, "d": 100.0}
+print(np.allclose(record(Izhikevich2007Neuron(**changed), weak), quiet, atol=0.01))
+```
+
+```text
+True
+```
+
+So a small error says that the model can reproduce the recording. It does not say that every
+parameter is right.
+
+## 3. A recording with spikes
+
+`extract_features` describes a spike train by a few numbers. A spike is a rise above `threshold`,
+0 mV by default. Times are in the unit of `dt`, so the rate is in spikes per millisecond here:
 
 ```python
 from sc_neurocore.autofit.features import extract_features
 
-feats = extract_features(voltage, dt=0.1)
-print(f"Spikes: {feats['spike_count']}")
-print(f"Rate: {feats['firing_rate']:.1f} Hz")
-print(f"ISI CV: {feats['isi_cv']:.3f}")
-print(f"Adaptation ratio: {feats['adaptation_ratio']:.3f}")
-print(f"Rheobase estimate: {feats['rheobase']:.1f} nA")
+strong = np.zeros(120)
+strong[10:110] = 300.0
+spiking = record(Izhikevich2007Neuron(C=80.0, k=0.8, dt=DT), strong)
+features = extract_features(spiking, dt=DT)
+print(f"{features['spike_count']} spikes, one every {features['mean_isi']:.1f} ms, "
+      f"rate {1000 * features['firing_rate']:.0f} Hz")
 ```
 
-Features guide model selection: high adaptation ratio → AdEx or ALIF,
-high ISI CV → bursting model, regular firing → LIF.
+```text
+4 spikes, one every 13.3 ms, rate 67 Hz
+```
 
-## 4. Use the Best Model
+A fit to spikes is much harder. A spike that comes a few milliseconds too early costs as much as a
+missing one, so the error has many local minima, and the search starts from the default parameters
+of the model. Here it ends in one of these minima, although the model is the one that made the
+recording:
 
 ```python
-best = results[0]
-print(f"Best model: {best.model_name}")
-print(f"Optimal parameters: {best.params}")
-
-# Create an instance with fitted parameters
-model = best.create_model()
-
-# Simulate with the fitted model
-fitted_voltage = np.zeros(500, dtype=np.float32)
-for t in range(500):
-    model.step(float(current[t]))
-    fitted_voltage[t] = model.v
-
-# Verify fit quality
-rmse = np.sqrt(np.mean((voltage - fitted_voltage) ** 2))
-print(f"Verified RMSE: {rmse:.2f} mV")
+found = fit(spiking, strong, dt=DT, candidates=["Izhikevich2007Neuron"])[0]
+print(found.rmse > 1.0)
 ```
 
-## Fittable Models
+```text
+True
+```
 
-| Model | Parameters | Best For |
-|-------|-----------|----------|
-| StochasticLIFNeuron | 4 | Regular spiking, fast FPGA |
-| Izhikevich2007Neuron | 6 | Diverse patterns |
-| AdExNeuron | 7 | Adaptation, bursting |
-| HodgkinHuxleyNeuron | 12 | Biophysical accuracy |
-| FitzHughNagumoNeuron | 5 | Oscillations |
-| MorrisLecarNeuron | 8 | Type I/II excitability |
-| HindmarshRoseNeuron | 7 | Chaotic bursting |
-| LapicqueNeuron | 3 | Simplest model |
-| QuadraticIFNeuron | 4 | Near-threshold dynamics |
-| ExpIFNeuron | 5 | Sharp spike initiation |
-| AlphaNeuron | 4 | Synaptic conductance |
-| ThetaNeuron | 3 | Phase oscillator |
-| ResonateAndFireNeuron | 5 | Subthreshold resonance |
+Compare `found.simulated_voltage` with the recording before you use such a result, and
+`found.model_features` with `found.target_features`.
 
-## Integration with Studio
+## 4. What the score means
 
-In the Visual Studio:
+The results are sorted by `combined_score`. One half is the rms error divided by the standard
+deviation of the recording. The other half compares spike count, mean interval and resting voltage.
+Zero is a perfect match.
 
-1. Import a voltage trace (CSV) via the Import button
-2. The trace appears as an overlay on the Trace view
-3. Browse models and visually compare against the imported data
-4. Auto-Fit ranks models automatically
+- **Search range.** Each parameter may move between a quarter and four times its default. A cell
+  outside this range is not found.
+- **Spikes of integrate-and-fire models.** Many of these models reset at their threshold and never
+  reach 0 mV. For them set `threshold` to a voltage just below the reset, or no spike is counted.
+- **Models left out.** A model that cannot follow the current, or whose name is unknown, is missing
+  in the results. No error is raised.
 
-## FPGA Deployment
+## 5. Use the fitted model
 
-The fitted model deploys directly to FPGA:
+The parameters go straight into the class of the model:
 
 ```python
-# Fit → compile → synthesise
-best_model = results[0].create_model()
-# Export to Verilog via equation compiler or Studio pipeline
+model = best.model_class(**best.params)
+print(type(model).__name__, np.allclose(record(model, weak), best.simulated_voltage))
 ```
 
-## References
+```text
+Izhikevich2007Neuron True
+```
 
-- Pospischil et al. (2008). "Minimal Hodgkin-Huxley type models for
-  different classes of cortical and thalamic neurons." Biological
-  Cybernetics 99(4):427-441.
-- Rossant et al. (2011). "Fitting Neuron Models to Spike Trains."
-  Front. Neurosci. 5:9.
+To put the neuron on an FPGA, continue with [Tutorial 13](13_fixed_point_design.md) for the number
+format and [Tutorial 14](14_network_export_deployment.md) for the export.
+
+## Further reading
+
+- C. Rossant et al.: Fitting neuron models to spike trains. Frontiers in Neuroscience 5, 9, 2011.
+- C. Pospischil et al.: Minimal Hodgkin-Huxley type models for different classes of cortical and
+  thalamic neurons. Biological Cybernetics 99(4), 427-441, 2008.
