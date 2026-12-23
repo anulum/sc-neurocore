@@ -69,7 +69,7 @@
 - [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Prove that your generated Verilog produces identical outputs to the Python simulation for ALL inputs — not just test vectors.
 - [Find Out Why a Network Does Not Learn](https://anulum.github.io/sc-neurocore/tutorials/53_spike_profiler/): When a spiking network does not learn, the loss alone rarely says why.
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/tutorials/54_spikformer/): Transformers dominate sequence modelling, but their quadratic attention mechanism is expensive on hardware.
-- [O(1) Memory Training](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): Train SNNs on arbitrarily long sequences without running out of memory.
+- [Learn While the Sequence Runs](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): The usual way to train a spiking network stores the state of every time step and walks back through them at the end.
 - [Architecture Doctor](https://anulum.github.io/sc-neurocore/tutorials/56_architecture_doctor/): Diagnose your SNN architecture automatically.
 - [Vary Spike Rasters](https://anulum.github.io/sc-neurocore/tutorials/57_spike_augmentation/): A network trained on few recordings learns their accidents: the exact time of a spike, one missing event, one noisy channel.
 - [Continual Learning](https://anulum.github.io/sc-neurocore/tutorials/58_continual_learning/): Build SNNs that keep learning after deployment without forgetting previous tasks.

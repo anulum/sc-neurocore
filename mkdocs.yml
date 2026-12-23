@@ -154,7 +154,7 @@ nav:
       - Formal Equivalence: tutorials/52_formal_equiv.md
       - Find Out Why a Network Does Not Learn: tutorials/53_spike_profiler.md
       - Spiking Transformers: tutorials/54_spikformer.md
-      - O(1) Memory Training: tutorials/55_online_learning.md
+      - Learn While the Sequence Runs: tutorials/55_online_learning.md
       - Architecture Doctor: tutorials/56_architecture_doctor.md
       - Vary Spike Rasters: tutorials/57_spike_augmentation.md
       - Continual Learning: tutorials/58_continual_learning.md

@@ -1,175 +1,152 @@
-# Tutorial 55: O(1) Memory Online Learning
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Train SNNs on arbitrarily long sequences without running out of memory.
-Standard BPTT unrolls all timesteps, storing every intermediate
-activation. E-prop and online learning maintain only local eligibility
-traces — constant memory regardless of sequence length.
+# Tutorial 55: Learn While the Sequence Runs
 
-## The Problem
+The usual way to train a spiking network stores the state of every time step and walks back through
+them at the end. The memory grows with the length of the sequence. An online rule keeps one trace for
+each synapse instead and changes the weights in every step, so a sequence may go on for ever.
 
-BPTT stores activations for all T timesteps before computing gradients:
+This tutorial trains `OnlineTrainer` and `EpropTrainer` to tell three kinds of spike streams apart.
+The examples build on one another; run them in order.
 
-- T=25 (typical SNN training): manageable, ~100 MB for a small network
-- T=1,000 (1 second at 1 ms): starts filling GPU memory
-- T=100,000 (real-time BCI, 100 seconds): impossible with BPTT
+## 1. Three kinds of streams
 
-Real-world spiking applications (BCI, robotics, always-on sensors)
-require continuous learning on potentially infinite streams. BPTT
-cannot do this. Online learning can.
-
-## E-prop: Eligibility Propagation
-
-E-prop (Bellec et al. 2020) maintains a per-synapse eligibility trace
-that summarises the effect of past inputs on current weights. The trace
-decays exponentially, so only recent history matters — O(1) memory.
+Each kind drives 20 inputs with its own rates. The target says in every step which kind it is:
 
 ```python
-from sc_neurocore.online_learning import EpropTrainer
-
-trainer = EpropTrainer(
-    n_inputs=64,
-    n_neurons=128,
-    n_outputs=10,
-    tau_mem=20.0,     # membrane time constant (ms)
-    tau_trace=20.0,   # eligibility trace decay (ms)
-    lr=0.001,
-)
-
-# Train on a 1000-step sequence — O(1) memory per step
 import numpy as np
-inputs = np.random.rand(1000, 64).astype(np.float32)
-targets = np.zeros((1000, 10), dtype=np.float32)
-targets[:, 3] = 1.0  # target class 3
 
-loss = trainer.train_sequence(inputs, targets)
-print(f"Sequence loss: {loss:.4f}")
+RATES = 0.6 * np.random.default_rng(99).random((3, 20))
 
-# Memory usage is constant regardless of sequence length
-print(f"Memory per step: {trainer.memory_per_step} parameters")
-# This doesn't change if you train on 100 steps or 100,000 steps
+def stream(seed, steps=60):
+    """Return one stream, its target for every step and its kind."""
+    rng = np.random.default_rng(seed)
+    kind = rng.integers(3)
+    spikes = (rng.random((steps, 20)) < RATES[kind]).astype(float)
+    return spikes, np.tile(np.eye(3)[kind], (steps, 1)), kind
+
+spikes, target, kind = stream(0)
+print(spikes.shape, target.shape, f"kind {kind}")
 ```
 
-### How E-prop Works
+```text
+(60, 20) (60, 3) kind 2
+```
 
-At each timestep t, three quantities are updated locally:
+## 2. A stack of layers
 
-1. **Eligibility trace** e(t): tracks how each synapse contributed to
-   the neuron's membrane potential. Decays with time constant tau_trace.
-
-   ```text
-   e(t) = alpha * e(t-1) + spike_pre(t) * pseudo_derivative(t)
-   ```
-
-2. **Learning signal** L(t): error signal broadcast from the output
-   layer (analogous to backpropagated error, but local in time).
-
-3. **Weight update**: `dW = lr * L(t) * e(t)` — applied immediately,
-   no accumulation across time.
-
-The key insight: the eligibility trace summarises the credit assignment
-problem locally. No need to store the full unrolled computation graph.
-
-## OnlineTrainer: Feedforward Stacks
-
-For feedforward architectures without recurrence:
+`OnlineTrainer` takes the sizes of the layers. The spikes of the output layer are the answer, and the
+kind whose neuron fires most often wins:
 
 ```python
 from sc_neurocore.online_learning import OnlineTrainer
 
-trainer = OnlineTrainer(
-    layer_sizes=[784, 256, 128, 10],  # MNIST architecture
-    tau_mem=20.0,
-    threshold=1.0,
-    lr=0.001,
-)
+def accuracy(trainer):
+    """Share of 60 new streams whose kind is recognised."""
+    right = 0
+    for seed in range(1000, 1060):
+        spikes, _, kind = stream(seed)
+        trainer.reset()
+        fired = sum(trainer.step(step)["output"] for step in spikes)
+        right += fired.argmax() == kind
+    return right / 60
 
-# Train online, one timestep at a time
-trainer.reset()
-total_loss = 0.0
-for t in range(1000):
-    x_t = np.random.rand(784).astype(np.float32)
-    target_t = np.zeros(10, dtype=np.float32)
-    target_t[t % 10] = 1.0
+trainer = OnlineTrainer([20, 40, 3], lr=0.01)
+for layer in trainer.layers:
+    layer.W *= 4
+print(f"before: {accuracy(trainer):.0%}")
 
-    result = trainer.step(x_t, target=target_t)
-    total_loss += result["loss"]
-
-    if (t + 1) % 100 == 0:
-        print(f"t={t+1}, avg loss={total_loss / (t+1):.4f}")
+for seed in range(150):
+    spikes, target, _ = stream(seed)
+    trainer.train_sequence(spikes, target)
+print(f"after:  {accuracy(trainer):.0%}")
 ```
 
-## Comparison: BPTT vs E-prop vs Online
+```text
+before: 25%
+after:  100%
+```
 
-| Property | BPTT | E-prop | OnlineTrainer |
-|----------|------|--------|---------------|
-| Memory | O(T × N) | O(N) per step | O(N) per step |
-| Gradient quality | Exact | Approximate (3-factor) | Approximate (local) |
-| Max sequence | ~1000 steps (GPU) | Unlimited | Unlimited |
-| Recurrence | Yes | Yes | Feedforward only |
-| Hardware target | GPU only | CPU, FPGA, neuromorphic | CPU, FPGA |
-| Biological plausibility | No | Yes (3-factor rule) | Partial |
+A third of the answers is right by chance. The factor 4 matters: with the weights as they are drawn
+hardly any neuron reaches its threshold, and a network without spikes has little to learn from.
+`trainer.step(x, target)` learns from a single step; `train_sequence` clears the state, runs all steps
+and returns the mean loss.
 
-## When to Use Which
+## 3. A recurrent layer
 
-**Use BPTT** (standard `train_epoch()`) when:
-
-- Sequence length ≤ 100 timesteps
-- GPU memory is available
-- Maximum accuracy matters more than deployment constraints
-
-**Use E-prop** when:
-
-- Sequence length > 1000 timesteps or unbounded
-- Deploying on neuromorphic hardware (Loihi, BrainScaleS)
-- Biological plausibility is a requirement
-- Training on streaming data (BCI, robotics)
-
-**Use OnlineTrainer** when:
-
-- Feedforward architecture (no recurrence)
-- Continuous online adaptation needed
-- Edge deployment with limited memory
-
-## Accuracy Gap: Honest Assessment
-
-E-prop is an approximation. On benchmarks requiring long-range credit
-assignment (sequential MNIST, where digit class depends on all 784
-pixels presented sequentially), BPTT achieves ~97% while E-prop
-typically reaches ~93-95%.
-
-For tasks with temporal locality (most real-world signals — speech,
-motor control, sensor processing), the gap narrows to <1%.
-
-The trade-off is memory vs accuracy: E-prop runs on 1 MB of memory
-where BPTT would need 100+ MB. For deployment on neuromorphic chips
-or FPGAs, E-prop is the only viable option.
-
-## Hardware Deployment
-
-E-prop's local learning rule maps directly to on-chip learning on
-neuromorphic hardware:
+`EpropTrainer` has one layer whose neurons also feed each other, and a readout. It follows e-prop:
+the trace of a synapse holds how much it could have changed the voltage of its neuron, and the error
+of the output, sent back through the readout, turns the trace into a change of the weight:
 
 ```python
-# Export trained weights for FPGA deployment
-weights = trainer.export_weights()
+from sc_neurocore.online_learning import EpropTrainer
 
-# The learning rule itself can run on-chip:
-# each synapse maintains its own trace register
-# weight updates happen locally, no global backprop bus
+recurrent = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=0.0001)
+recurrent.W_in *= 4
+print(f"before: {accuracy(recurrent):.0%}")
+for repeat in range(3):
+    for seed in range(150):
+        spikes, target, _ = stream(seed)
+        recurrent.train_sequence(spikes, target)
+    print(f"after {150 * (repeat + 1)} streams: {accuracy(recurrent):.0%}")
 ```
 
-In the Studio:
+```text
+before: 25%
+after 150 streams: 52%
+after 300 streams: 92%
+after 450 streams: 100%
+```
 
-1. Train with E-prop in the Training Monitor
-2. Export weights via the Code Generator
-3. Compile the network to SystemVerilog
-4. Deploy with on-chip learning enabled
+The rate `lr` decides much. The target is the same during a whole stream, so a fast learner just
+learns the present answer within a few steps and forgets the last stream:
 
-## References
+```python
+hasty = EpropTrainer(n_inputs=20, n_neurons=40, n_outputs=3, lr=0.01)
+losses = [hasty.train_sequence(*stream(seed)[:2]) for seed in range(150)]
+print(f"loss {losses[0]:.2f} -> {losses[-1]:.2f}, accuracy {accuracy(hasty):.0%}")
+```
 
-- Bellec et al. (2020). "A solution to the learning dilemma for recurrent
-  networks of spiking neurons." Nature Communications 11:3625.
-- Zenke & Neftci (2021). "Brain-Inspired Learning on Neuromorphic
-  Substrates." Proceedings of the IEEE 109(5):935-950.
-- Kaiser et al. (2020). "Synaptic Plasticity Dynamics for Deep Continuous
-  Local Learning (DECOLLE)." Frontiers in Neuroscience 14:424.
+```text
+loss 0.47 -> 0.01, accuracy 25%
+```
+
+A small loss during online training is no proof of learning. Test on new streams without a target,
+as `accuracy` does.
+
+## 4. The memory
+
+`memory_per_step` counts the numbers that are kept from one step to the next. The length of the
+stream does not appear in it. Going back through time needs the spikes and voltages of all neurons for
+every step:
+
+```python
+kept = recurrent.memory_per_step
+for steps in (100, 10_000, 1_000_000):
+    print(f"{steps:9,} steps: online {kept:,}, through time {steps * (20 + 2 * 40):,}")
+```
+
+```text
+      100 steps: online 4,880, through time 10,000
+   10,000 steps: online 4,880, through time 1,000,000
+1,000,000 steps: online 4,880, through time 100,000,000
+```
+
+There are traces for each synapse, not for each neuron, so for a sequence of fewer than 49 steps this
+network needs more memory online than through time. The online rule pays off when sequences are long
+or have no end.
+
+## 5. What an online rule gives up
+
+The update is an approximation of the gradient. It ignores how a spike changes later spikes of other
+neurons, so it can miss causes that lie far back. When the sequences are short and the memory is
+there, train through time ([Tutorial 03](03_surrogate_gradient_training.md)) and compare.
+
+The trained weights are the arrays `W` of each entry of `trainer.layers`, and `W_in`, `W_rec` and
+`W_out` of `EpropTrainer`.
+
+## Further reading
+
+- [Online Learning](../api/online_learning.md) lists the parameters.
+- G. Bellec et al.: A solution to the learning dilemma for recurrent networks of spiking neurons.
+  Nature Communications 11, 3625, 2020.

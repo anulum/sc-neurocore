@@ -59,6 +59,7 @@ PAGES = (
     "52_formal_equiv.md",
     "53_spike_profiler.md",
     "54_spikformer.md",
+    "55_online_learning.md",
     "56_architecture_doctor.md",
     "57_spike_augmentation.md",
     "60_temporal_verification.md",
