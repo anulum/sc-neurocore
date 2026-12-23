@@ -213,7 +213,7 @@ def test_a_bare_message_signature_bundle_counts_as_a_signature(served: tuple[Ori
     assert [entry.get("predicateType") for entry in referrers] == [None]
 
 
-def test_a_missing_kind_is_named_and_other_artifacts_do_not_count(
+def test_a_missing_kind_is_named_and_other_artefacts_do_not_count(
     served: tuple[Origin, str],
 ) -> None:
     """An unrelated artefact, another predicate or an empty bundle manifest is not evidence."""

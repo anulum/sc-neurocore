@@ -1221,7 +1221,7 @@ through `POST /api/studio/jobs/{job_id}/cancel`; administrator policy and
 actor-owned laboratory custody are retained by both embedded and isolated
 storage. Finishing a job before cancellation is an idempotent terminal result.
 
-The host and client verify result/artifact sizes and SHA-256, with an 8 MiB
+The host and client verify result/artefact sizes and SHA-256, with an 8 MiB
 artefact ceiling. Downloads use the host's closed `download` action, selecting
 only an admitted job and declared digest. The trusted parent chooses the
 declared artefact's basename and dispatches the file; the child never supplies
@@ -1718,7 +1718,7 @@ policies, a valid identity store with at least one active unexpired
 job-root readiness, and bounded EDA process and job-artefact resource limits.
 The required route-policy inventory includes service
 account list/detail/update routes and browser-user list/detail/create/update
-and password-rotation routes, job list/detail/artifact routes, and the
+and password-rotation routes, job list/detail/artefact routes, and the
 evidence bundle export route. The `resource_limits` check reports the configured
 EDA CPU and memory ceilings and the per-job artefact byte limit; it returns a
 `warn` status, rather than failing, when the host cannot enforce the ceilings
