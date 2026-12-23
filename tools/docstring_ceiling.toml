@@ -1142,7 +1142,6 @@
 "src/sc_neurocore/studio/platform/storage_recording_client.py" = { DOC301 = 1 }
 "src/sc_neurocore/studio/platform/storage_requester.py" = { DOC101 = 1, DOC103 = 1, DOC402 = 1, DOC404 = 1 }
 "src/sc_neurocore/studio/platform/storage_seed_ingress.py" = { DOC101 = 3, DOC103 = 3, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/storage_service.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC301 = 1 }
 "src/sc_neurocore/studio/platform/storage_spool_staging.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC503 = 2 }
 "src/sc_neurocore/studio/platform/storage_supervision.py" = { DOC105 = 2 }
 "src/sc_neurocore/studio/platform/storage_supervision_client.py" = { DOC105 = 2 }

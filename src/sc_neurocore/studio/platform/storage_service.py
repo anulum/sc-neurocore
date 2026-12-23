@@ -15,7 +15,8 @@ never repairs them. While idle it reconciles on a fixed interval: jobs whose
 delegated API generation is provably gone are resolved by the ledger's own
 rules, and capacity is released only where the stored identity proves the
 work stopped. A refused or malformed connection is closed and the service
-continues; SIGTERM or SIGINT stops it after the current request.
+continues, also when the audit log refuses the event of a request; SIGTERM or
+SIGINT stops it after the current request.
 """
 
 from __future__ import annotations
@@ -37,6 +38,7 @@ from sc_neurocore.studio.platform.jobs_purge_recovery import recover_purges
 from sc_neurocore.studio.platform.jobs_shared_admission import SharedJobAdmission
 from sc_neurocore.studio.platform.policy_audit import JsonlAuditSink
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
+from sc_neurocore.studio.platform.policy_models import AuditSinkError
 from sc_neurocore.studio.platform.storage_configuration import (
     StorageBoundaryConfiguration,
     _nesting_depth,
@@ -69,12 +71,20 @@ def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
 def load_service_configuration(path: Path) -> StorageServiceConfiguration:
     """Read and strictly validate the service configuration file.
 
+    Parameters
+    ----------
+    path : Path
+        The JSON file. One that cannot be read raises ``OSError``.
+
+    Returns
+    -------
+    StorageServiceConfiguration
+        The boundary, the admission limits, the audit log and the cadence.
+
     Raises
     ------
     ValueError
         JSON, duplicate fields, types, values or the boundary are invalid.
-    OSError
-        The file cannot be read.
     """
     text = path.read_text(encoding="utf-8")
     # Only the boundary object adds a level to the service settings.
@@ -85,10 +95,17 @@ def load_service_configuration(path: Path) -> StorageServiceConfiguration:
 
 
 class StorageService:
-    """The authority's ledger, admission, gateway and listener for one run."""
+    """The authority's ledger, admission, gateway and listener for one run.
+
+    Creating it opens the ledger and its collaborators; nothing is bound yet.
+
+    Parameters
+    ----------
+    configuration : StorageServiceConfiguration
+        The validated settings of the service.
+    """
 
     def __init__(self, configuration: StorageServiceConfiguration) -> None:
-        """Open the ledger and collaborators; nothing is bound yet."""
         boundary = configuration.boundary
         self._configuration = configuration
         self.ledger = StudioJobLedger(
@@ -129,7 +146,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : Sequence[str] or None
+    argv : Sequence[str] | None, default=None
         ``--configuration PATH``; ``None`` reads ``sys.argv``.
 
     Returns
@@ -163,7 +180,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         while not stopping:
             try:
                 service.serve_once()
-            except (PermissionError, ValueError, EOFError, OSError):
+            except (AuditSinkError, PermissionError, ValueError, EOFError, OSError):
+                # that request got no answer; the next one is served
                 continue
     service.ledger.close()
     return 0

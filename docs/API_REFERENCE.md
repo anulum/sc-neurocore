@@ -63288,8 +63288,14 @@ The boundary plus the service-owned admission limits, audit and cadence.
 ### Class `StorageService`
 The authority's ledger, admission, gateway and listener for one run.
 
+Creating it opens the ledger and its collaborators; nothing is bound yet.
+
+Parameters
+----------
+configuration : StorageServiceConfiguration
+    The validated settings of the service.
+
 - **__init__**(configuration)
-  - Open the ledger and collaborators; nothing is bound yet.
 - **reconcile**()
   - Finish committed purges, resolve abandoned jobs, release proven capacity.
 - **serve_once**()
@@ -63298,19 +63304,27 @@ The authority's ledger, admission, gateway and listener for one run.
 ### Function `load_service_configuration(path)`
 Read and strictly validate the service configuration file.
 
+Parameters
+----------
+path : Path
+    The JSON file. One that cannot be read raises ``OSError``.
+
+Returns
+-------
+StorageServiceConfiguration
+    The boundary, the admission limits, the audit log and the cadence.
+
 Raises
 ------
 ValueError
     JSON, duplicate fields, types, values or the boundary are invalid.
-OSError
-    The file cannot be read.
 
 ### Function `main(argv)`
 Run the storage authority until SIGTERM or SIGINT.
 
 Parameters
 ----------
-argv : Sequence&#91;str&#93; or None
+argv : Sequence&#91;str&#93; | None, default=None
     ``--configuration PATH``; ``None`` reads ``sys.argv``.
 
 Returns

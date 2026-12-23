@@ -227,13 +227,21 @@ request = StorageRecordRequest(
 )
 try:
     record = read_storage_record_at_endpoint(config, request=request)
-except (PermissionError, ValueError) as refused:
+except (EOFError, KeyError, PermissionError, ValueError) as refused:
     print(json.dumps({"refused": type(refused).__name__, "reason": str(refused)}), flush=True)
 else:
     print(json.dumps({"job_id": record.job_id, "status": str(record.status),
                       "owner": record.owner, "workspace": record.workspace}), flush=True)
 """
 
+
+#: The storage service as its operator starts it.
+_SERVICE = """
+import sys
+from sc_neurocore.studio.platform.storage_service import main
+
+raise SystemExit(main(["--configuration", sys.argv[1]]))
+"""
 
 #: Before the client: stop it once, right before it opens or connects to a path with this ending.
 #: The audit hook only observes the interpreter's own events; root changes the files meanwhile.
@@ -345,6 +353,37 @@ def _client_refusal(namespace: Namespace) -> dict[str, object]:
     """Run only the API side against the prepared namespace and return its refusal."""
     config = namespace.config.model_dump_json()
     return _last_json(_start_as(namespace.api, namespace.shared_gid, _CLIENT, config, JOB))
+
+
+def test_the_service_outlives_an_event_that_its_audit_log_refuses(namespace: Namespace) -> None:
+    """Such a request ends without an answer; the service goes on, and stops when it is told to."""
+    log = namespace.base / "audit" / "storage.jsonl"
+    log.parent.mkdir(mode=0o700)
+    log.write_text('{"event_hash":"torn', encoding="utf-8")
+    for owned in (log.parent, log):
+        os.chown(owned, namespace.storage.uid, namespace.storage.gid)
+    settings = {
+        "boundary": namespace.config.model_dump(mode="json"),
+        "max_concurrent": 2,
+        "max_queued": 0,
+        "audit_log_path": str(log),
+        "reconcile_seconds": 60.0,
+    }
+    configuration = namespace.base / "service.json"
+    configuration.write_text(json.dumps(settings), encoding="utf-8")
+    service = _start_as(namespace.storage, namespace.shared_gid, _SERVICE, str(configuration))
+    try:
+        assert _first_line(service) == "ready"
+        unanswered = [_client_refusal(namespace)["refused"] for _ in range(2)]
+        log.unlink()
+        answered = _client_refusal(namespace)
+    finally:
+        service.terminate()
+        _, errors = service.communicate(timeout=CHILD_TIMEOUT_SECONDS)
+    assert unanswered == ["EOFError", "EOFError"]
+    assert answered == {"refused": "KeyError", "reason": repr(JOB)}, "no such job is an answer"
+    assert errors.count("Studio audit log refuses events: AuditLastRowUnreadable") == 2
+    assert service.returncode == 0
 
 
 def test_the_client_refuses_an_endpoint_parent_the_api_identity_owns(namespace: Namespace) -> None:
