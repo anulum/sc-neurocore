@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestCoevolution from former test_ecology.py
+# SC-NeuroCore — Predators and prey of the co-evolution arena
 
-"""Focused suite: TestCoevolution from former test_ecology.py."""
+"""The arena counts its organisms, pairs them and keeps their roles apart."""
 
 from __future__ import annotations
 
 from sc_neurocore.evo_substrate.ecology import (
     CoevolutionArena,
+    CoevoRole,
 )
 from sc_neurocore.evo_substrate.genome import (
     Genome,
@@ -50,3 +51,12 @@ class TestCoevolution:
         arena.add_prey(Organism(genome=g2))
         results = arena.evaluate_interactions()
         assert len(results) == 2
+
+    def test_the_roles_are_distinct(self) -> None:
+        """A predator is not equal to a prey, and a role can key a mapping."""
+        arena = CoevolutionArena()
+        arena.add_predator(Organism(genome=Genome()))
+        arena.add_prey(Organism(genome=Genome()))
+        assert arena.predators[0].role is CoevoRole.PREDATOR
+        assert arena.predators[0].role != arena.prey[0].role
+        assert len(set(CoevoRole)) == 3

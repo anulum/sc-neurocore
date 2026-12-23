@@ -130,7 +130,6 @@ class ExtinctionDetector:
 # ── Co-Evolution (Predator-Prey) ────────────────────────────
 
 
-@dataclass
 class CoevoRole(Enum):
     """Identify an organism's role in a co-evolutionary interaction."""
 
