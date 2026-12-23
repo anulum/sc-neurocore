@@ -130,6 +130,8 @@ revision file and writing the head leaves a revision the head does not point
 at; the next save numbers itself above the highest revision on disk rather than
 above the head, so that stored state is never written over. It stays readable
 through `GET /api/project/load/{name}?revision=N` and appears in the history.
+When it was the first save of a new project that died, the list shows the project
+without a current revision, and the next save under the name continues above it.
 
 Keep the project root on a local filesystem on the machine running Studio.
 Processes on that host use SQLite file locks to coordinate saves. On network
@@ -306,6 +308,39 @@ it, so nothing an existing installation saved goes missing.
 
 The first save after an adoption states revision 1, like any other save. Saving
 without stating it is refused, as it is for any existing workspace.
+
+A file is adopted only when no revision of its name is stored. An adoption that
+stopped before it wrote the head is finished when the stored revision 1 is the one
+made of that file. Anything else that is stored stays as it is.
+
+## When the head of a project is lost
+
+A project can lose its `head.json`, for example when a backup is restored in part.
+Studio then does not know which revision was current and does not choose one. If a
+pre-revision file of the same name lies beside the project, that file is not put
+in the place of a revision either.
+
+The list shows the project without a current revision, with the number of the
+revisions it holds. Because the owner was recorded in the head, only a local
+caller or an administrator sees it. Opening the project without a revision number
+is refused with HTTP 409, and so is every save beside a pre-revision file:
+
+```json
+{
+  "detail": {
+    "error": "workspace_recovery_needed",
+    "reason": "the workspace holds stored revisions (2) but no record of which one is current; open a revision by its number and save it under another name. Nothing was changed.",
+    "revisions": [1, 2]
+  }
+}
+```
+
+To recover the work, open the history with
+`GET /api/project/{name}/revisions`, then copy the revision you want with
+`POST /api/project/{name}/fork` and its `revision`, or restore `head.json` from
+the backup. The stored revisions and the pre-revision file stay as they were.
+
+## Files that are not workspaces
 
 A file in the project root that is not a readable workspace — a stray
 `notes.txt`, a truncated JSON file — is adopted by nobody, left exactly where it

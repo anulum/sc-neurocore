@@ -29,7 +29,7 @@ from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
-from sc_neurocore.studio.workspace_store import WorkspaceConflict
+from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceRecoveryNeeded
 
 logger = logging.getLogger("sc_neurocore.studio.app")
 
@@ -46,6 +46,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
     actually current. It is translated here rather than per route because it is
     a ``ValueError``: a route that forgot it would report "invalid input" for a
     save that was perfectly valid and simply arrived second.
+
+    A :class:`WorkspaceRecoveryNeeded` becomes HTTP 409 with the numbers of the stored
+    revisions, so that a project whose head is lost can be opened by one of them.
 
     A :class:`WorkspaceLockTimeout` becomes HTTP 503: another writer held the
     workspace for the whole bounded wait, nothing was written, and the same
@@ -70,7 +73,7 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise
     except BenchmarkDatabankCapacityError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
-    except WorkspaceConflict as exc:
+    except (WorkspaceConflict, WorkspaceRecoveryNeeded) as exc:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
     except WorkspaceLockTimeout as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None

@@ -39,7 +39,7 @@ from sc_neurocore.studio.workspace_datasets import (
     list_project_datasets,
     select_project_dataset_export,
 )
-from sc_neurocore.studio.workspace_store import WorkspaceConflict
+from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceRecoveryNeeded
 
 _DATASETS = "/api/project/{name}/datasets"
 
@@ -72,6 +72,8 @@ def _dataset_error(error: Exception) -> HTTPException:
         return HTTPException(404, "Project, recording or dataset not found.")
     if isinstance(error, WorkspaceConflict):
         return HTTPException(409, f"The project is now at revision {error.actual}.")
+    if isinstance(error, WorkspaceRecoveryNeeded):
+        return HTTPException(409, error.to_public_detail())
     if isinstance(error, (DatasetStorageConflict, StudioJobArtifactUnavailable)):
         return HTTPException(409, "The selected recording or dataset conflicts with this request.")
     if isinstance(error, DatasetExportLimitExceeded):

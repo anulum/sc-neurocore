@@ -42,7 +42,7 @@ from __future__ import annotations
 
 import hashlib
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
@@ -117,6 +117,42 @@ class WorkspaceConflict(ValueError):
             "error": "workspace_conflict",
             "expected_revision": self.expected,
             "reason": str(self),
+        }
+
+
+class WorkspaceRecoveryNeeded(ValueError):
+    """Raised when revisions are stored but nothing records which of them is current.
+
+    That is how a workspace looks when its head is lost, for example after a backup was
+    restored in part. No revision is chosen for the caller and nothing is written.
+
+    Parameters
+    ----------
+    revisions : Sequence[int]
+        Numbers of the stored revisions, lowest first. Each can be opened by its number.
+
+    Attributes
+    ----------
+    revisions : tuple[int, ...]
+        The same numbers.
+    """
+
+    revisions: tuple[int, ...]
+
+    def __init__(self, revisions: Sequence[int]) -> None:
+        super().__init__(
+            f"the workspace holds stored revisions ({len(revisions)}) but no record of which "
+            "one is current; open a revision by its number and save it under another name. "
+            "Nothing was changed."
+        )
+        self.revisions = tuple(revisions)
+
+    def to_public_detail(self) -> dict[str, object]:
+        """Return the path-free public error detail."""
+        return {
+            "error": "workspace_recovery_needed",
+            "reason": str(self),
+            "revisions": list(self.revisions),
         }
 
 
@@ -300,7 +336,9 @@ class WorkspaceStore:
         the directory, one that deleted would not be.
 
         A file that is not a readable workspace is skipped, not adopted and
-        not raised over: it stays on disk and the name behaves as unused.
+        not raised over: it stays on disk and the name behaves as unused. Neither
+        is a file beside revisions of its own name that no head names: it is not
+        known to be their first one, so nothing there is written over.
 
         Returns
         -------
@@ -311,8 +349,8 @@ class WorkspaceStore:
         with self.lock(name):
             return self._adopt_legacy_held(name)
 
-    def awaits_adoption(self, name: str) -> bool:
-        """Return whether a pre-revision file is still all there is of a workspace.
+    def document_to_adopt(self, name: str) -> dict[str, Any] | None:
+        """Return the pre-revision file that opening a workspace adopts.
 
         Parameters
         ----------
@@ -321,38 +359,93 @@ class WorkspaceStore:
 
         Returns
         -------
-        bool
-            True when the flat file exists, no head replaced it and no deletion retired it.
+        dict[str, Any] | None
+            The document, or None when there is none to adopt: no such file can be read, a
+            head replaced it, a deletion retired it, or other revisions are stored.
+        """
+        document = self._flat_document(name)
+        if document is None or self._adoption(name, document) is None:
+            return None
+        return document
+
+    def _flat_document(self, name: str) -> dict[str, Any] | None:
+        """Read the pre-revision file of a workspace without a head.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+
+        Returns
+        -------
+        dict[str, Any] | None
+            The document, or None when a head replaced the file, a deletion retired it, or
+            there is no file that can be read as a workspace.
         """
         if (self._root / LOCK_DIR / f"{name}{LEGACY_RETIRE_SUFFIX}").exists():
-            return False
-        return not self._head_path(name).is_file() and self._legacy_path(name).is_file()
-
-    def _adopt_legacy_held(self, name: str) -> bool:
-        """Adopt a legacy file with this workspace already held."""
-        if not self.awaits_adoption(name):
-            return False
+            return None
+        if self._head_path(name).is_file() or not self._legacy_path(name).is_file():
+            return None
         try:
-            document = read_document(self._legacy_path(name))
+            return read_document(self._legacy_path(name))
         except WorkspaceSchemaError:
             # A file in the project root that is not a readable workspace is
             # left exactly where it is and adopted by nobody.
-            return False
+            return None
+
+    def _adoption(self, name: str, document: Mapping[str, Any]) -> dict[str, Any] | None:
+        """Return the revision 1 that adopting a pre-revision file leaves behind.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+        document : Mapping[str, Any]
+            The contents of the flat file.
+
+        Returns
+        -------
+        dict[str, Any] | None
+            The revision made of the file, or the stored one when an earlier adoption of the
+            same file ended before it wrote the head. None when anything else is stored: a
+            revision that is not known to come from this file is never written over.
+        """
         recorded = recorded_time(document)
-        saved_at = float(self._clock()) if recorded is None else recorded
         revision = {
             "schema_version": WORKSPACE_SCHEMA_VERSION,
             "schema_number": SCHEMA_VERSION,
             "name": name,
             "revision": 1,
             "parent": None,
-            "saved_at": saved_at,
+            "saved_at": float(self._clock()) if recorded is None else recorded,
             "version": document.get("version") or PROJECT_PAYLOAD_VERSION,
             "adopted_from": "studio.project-save.v0",
-            "state": dict(document.get("state") or {}),
+            "state": dict(document["state"]),
         }
-        (self.workspace_dir(name) / REVISIONS_DIR).mkdir(parents=True, exist_ok=True)
-        write_atomic(self._revision_path(name, 1), dump_canonical(revision) + "\n")
+        numbers = self._stored_numbers(name)
+        if not numbers:
+            return revision
+        if numbers != [1]:
+            return None
+        try:
+            stored = read_document(self._revision_path(name, 1))
+            if recorded is None:
+                revision["saved_at"] = recorded_time(stored)
+            # The texts are compared because Python takes 1, 1.0 and True for equal.
+            same = dump_canonical(stored) == dump_canonical(revision)
+        except ValueError:
+            return None
+        return stored if same else None
+
+    def _adopt_legacy_held(self, name: str) -> bool:
+        """Adopt a legacy file with this workspace already held."""
+        document = self._flat_document(name)
+        revision = None if document is None else self._adoption(name, document)
+        if revision is None:
+            return False
+        if not self._stored_numbers(name):
+            (self.workspace_dir(name) / REVISIONS_DIR).mkdir(parents=True, exist_ok=True)
+            write_atomic(self._revision_path(name, 1), dump_canonical(revision) + "\n")
         write_atomic(
             self._head_path(name),
             dump_canonical(
@@ -361,7 +454,7 @@ class WorkspaceStore:
                     "schema_number": SCHEMA_VERSION,
                     "name": name,
                     "owner": "local",
-                    "state": {"revision": 1, "saved_at": saved_at},
+                    "state": {"revision": 1, "saved_at": revision["saved_at"]},
                 }
             )
             + "\n",
@@ -418,12 +511,23 @@ class WorkspaceStore:
             return self._head_revision_held(name)
 
     def _head_revision_held(self, name: str) -> int | None:
-        """Read a positive revision number with this workspace already held."""
+        """Read a positive revision number with this workspace already held.
+
+        A workspace without a head is new, also when a first save died before it wrote one.
+        With a pre-revision file beside revisions that did not come from it, it is not.
+        """
         self._adopt_legacy_held(name)
         path = self._head_path(name)
-        if not path.is_file():
-            return None
-        return head_revision(read_document(path))
+        if path.is_file():
+            return head_revision(read_document(path))
+        if self._flat_document(name) is not None:
+            raise WorkspaceRecoveryNeeded(self._stored_numbers(name))
+        return None
+
+    def _stored_numbers(self, name: str) -> list[int]:
+        """Return the numbers of the stored revisions, lowest first."""
+        directory = self.workspace_dir(name) / REVISIONS_DIR
+        return revision_numbers(directory) if directory.is_dir() else []
 
     def _highest_revision(self, name: str) -> int:
         """Return the largest revision number on disk, or zero.
@@ -434,10 +538,7 @@ class WorkspaceStore:
         overwrite a stored state. Numbering from whichever is higher never
         reuses a number, so no stored revision is ever written over.
         """
-        directory = self.workspace_dir(name) / REVISIONS_DIR
-        if not directory.is_dir():
-            return 0
-        return max(revision_numbers(directory), default=0)
+        return max(self._stored_numbers(name), default=0)
 
     def save(
         self,
@@ -455,15 +556,15 @@ class WorkspaceStore:
         ----------
         name : str
             Workspace name, already validated by the caller.
-        state : mapping
+        state : Mapping[str, Any]
             Complete Studio state to persist.
-        expected_revision : int, optional
+        expected_revision : int | None, default=None
             The revision the caller edited. ``None`` means "this workspace is
             new"; saving with ``None`` over an existing workspace is a
             conflict, because the caller did not know it was there.
         owner : str, default="local"
             Owner recorded when creating a new workspace.
-        actor : str or None, optional
+        actor : str | None, default=None
             Authenticated actor checked against an existing workspace's owner.
         is_admin : bool, default=True
             Whether the caller holds administrative privilege.
@@ -479,6 +580,8 @@ class WorkspaceStore:
             A non-admin attempted to write to a workspace owned by another actor.
         WorkspaceConflict
             The workspace has moved on since ``expected_revision``.
+        WorkspaceRecoveryNeeded
+            Revisions are stored beside a pre-revision file, and no head names one.
         """
         with self.lock(name):
             return self._save_held(
@@ -501,7 +604,12 @@ class WorkspaceStore:
         is_admin: bool = True,
     ) -> WorkspaceRevision:
         """Append one revision with this workspace already held."""
-        current = self._head_revision_held(name)
+        try:
+            current = self._head_revision_held(name)
+        except WorkspaceRecoveryNeeded:
+            if not _owner_allowed(UNOWNED_OWNER, actor=actor, is_admin=is_admin):
+                raise WorkspaceAccessDenied("Project access denied") from None
+            raise
         if current is not None:
             persisted_owner = self._head_owner_held(name)
             if not _owner_allowed(persisted_owner, actor=actor, is_admin=is_admin):
@@ -560,17 +668,24 @@ class WorkspaceStore:
             accessible to ``actor``.
         WorkspaceSchemaError
             The stored revision cannot be read as a workspace.
+        WorkspaceRecoveryNeeded
+            No revision was named, and revisions are stored without a head.
         """
         if not self._may_exist_unlocked(name):
             raise KeyError(name)
         with self.lock(name):
             self._adopt_legacy_held(name)
-            target = revision if revision is not None else self._head_revision_held(name)
-            if target is None:
-                raise KeyError(name)
             if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
                 raise KeyError(name)
-            return self._read_revision(name, target)
+            if revision is not None:
+                return self._read_revision(name, revision)
+            current = self._head_revision_held(name)
+            if current is not None:
+                return self._read_revision(name, current)
+            stored = self._stored_numbers(name)
+            if stored:
+                raise WorkspaceRecoveryNeeded(stored)
+            raise KeyError(name)
 
     def _read_revision(self, name: str, target: int) -> dict[str, Any]:
         """Return one stored revision document."""
@@ -593,10 +708,6 @@ class WorkspaceStore:
             return ()
         with self.lock(name):
             self._adopt_legacy_held(name)
-            if not self._head_path(name).is_file():
-                if not is_admin and actor is not None:
-                    raise KeyError(name)
-                return ()
             if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
                 raise KeyError(name)
             return self._revisions_held(name)

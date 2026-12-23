@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5902
+expected_file_count = 5903
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -407,6 +407,10 @@ rationale = "The tests of the storage directories are fully documented."
 [[file]]
 path = "tests/test_studio_storage_spool_staging.py"
 rationale = "The tests of the staged spool are fully documented."
+
+[[file]]
+path = "tests/test_studio_workspace_adoption.py"
+rationale = "Opening a project never writes a pre-revision file over a stored revision."
 
 [[file]]
 path = "tests/test_studio_workspace_records.py"

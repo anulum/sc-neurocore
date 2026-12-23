@@ -47,6 +47,11 @@ from sc_neurocore.studio.workspace_store import (
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 
 
+def _revision_count(workspace: int) -> int:
+    """Count the revisions that can be read in an open workspace directory."""
+    return sum(1 for _ in readable_revisions(Path(REVISIONS_DIR), workspace=workspace))
+
+
 def _stored_entry(
     name: str, workspace: int, *, actor: str | None, is_admin: bool
 ) -> dict[str, object] | None:
@@ -67,13 +72,14 @@ def _stored_entry(
     -------
     dict[str, object] | None
         The summary, or None when the directory holds no workspace or the caller may not
-        see it. A head that cannot be read names no owner, so only a local caller or an
-        administrator sees that entry.
+        see it. A head that is lost or cannot be read names no owner, so only a local caller
+        or an administrator sees that entry.
     """
     try:
-        if not stat.S_ISREG(os.stat(HEAD_FILE, dir_fd=workspace).st_mode):
-            return None
+        has_head = stat.S_ISREG(os.stat(HEAD_FILE, dir_fd=workspace).st_mode)
     except OSError:
+        has_head = False
+    if not has_head and not _revision_count(workspace):
         return None
     revision: int | None = None
     saved_at: float | None = None
@@ -97,9 +103,7 @@ def _stored_entry(
     return {
         "name": name,
         "revision": revision,
-        "revision_count": sum(
-            1 for _ in readable_revisions(Path(REVISIONS_DIR), workspace=workspace)
-        ),
+        "revision_count": _revision_count(workspace),
         "saved_at": saved_at,
     }
 
@@ -130,11 +134,8 @@ def _entry(
     except ValueError:
         # No operation of the store can address such a name, so no workspace has it.
         return None
-    if store.awaits_adoption(name):
-        try:
-            document = read_document(store.root / f"{name}{LEGACY_SUFFIX}")
-        except WorkspaceSchemaError:
-            return None
+    document = store.document_to_adopt(name)
+    if document is not None:
         if not _owner_allowed(UNOWNED_OWNER, actor=actor, is_admin=is_admin):
             return None
         return {

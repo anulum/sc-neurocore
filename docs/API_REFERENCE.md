@@ -68404,6 +68404,26 @@ actual : int
 - **to_public_detail**()
   - Return the path-free public error detail.
 
+### Class `WorkspaceRecoveryNeeded`
+Raised when revisions are stored but nothing records which of them is current.
+
+That is how a workspace looks when its head is lost, for example after a backup was
+restored in part. No revision is chosen for the caller and nothing is written.
+
+Parameters
+----------
+revisions : Sequence&#91;int&#93;
+    Numbers of the stored revisions, lowest first. Each can be opened by its number.
+
+Attributes
+----------
+revisions : tuple&#91;int, ...&#93;
+    The same numbers.
+
+- **__init__**(revisions)
+- **to_public_detail**()
+  - Return the path-free public error detail.
+
 ### Class `WorkspaceRevision`
 One immutable saved revision of a workspace.
 
@@ -68450,8 +68470,8 @@ lock_timeout : float, optional
   - Return this store's clock, so collaborators stamp the same time.
 - **adopt_legacy**(name)
   - Bring a pre-revision workspace file into the revision layout.
-- **awaits_adoption**(name)
-  - Return whether a pre-revision file is still all there is of a workspace.
+- **document_to_adopt**(name)
+  - Return the pre-revision file that opening a workspace adopts.
 - **owner_allowed**(name, \*, actor, is_admin)
   - Return whether ``actor`` is authorised to access workspace ``name``.
 - **exists**(name)

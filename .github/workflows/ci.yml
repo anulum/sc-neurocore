@@ -2085,6 +2085,7 @@ jobs:
             tests/test_studio_workspace_route_refusals.py \
             tests/test_studio_workspace_revisions.py \
             tests/test_studio_workspace_records.py \
+            tests/test_studio_workspace_adoption.py \
             tests/test_studio_workspace_catalogue_recovery.py \
             tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
             tests/test_studio_workspace_security.py \
