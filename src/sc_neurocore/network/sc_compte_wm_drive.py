@@ -43,7 +43,8 @@ def _splitmix64(values: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         z = values + _GOLDEN
         z = (z ^ (z >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
         z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
-    return z ^ (z >> np.uint64(31))
+    mixed: np.ndarray[Any, Any] = z ^ (z >> np.uint64(31))
+    return mixed
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +74,7 @@ class CounterPoissonDrive:
     stream: int
 
     def __post_init__(self) -> None:
+        """Check the size, the counters, the rate and the bound on the mean."""
         if (
             isinstance(self.population_size, bool)
             or not isinstance(self.population_size, int)

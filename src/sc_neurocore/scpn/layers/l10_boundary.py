@@ -177,7 +177,8 @@ class L10_BoundaryLayer:
             "recovery_operator",
             pad_value=1.0,
         )
-        return np.clip(syndrome * (1.0 - recovery), 0.0, 1.0)
+        remaining: np.ndarray[Any, Any] = np.clip(syndrome * (1.0 - recovery), 0.0, 1.0)
+        return remaining
 
     @staticmethod
     def _bounded_l9_vector(

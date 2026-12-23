@@ -6,12 +6,21 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Safe harness for opt-in alternative execution paths
 
+"""Run a second implementation beside the proven one, and compare the two.
+
+A route holds a baseline and a candidate. Without a configuration, or with
+one that is not enabled, only the baseline runs. In shadow mode both run and
+the baseline's value is returned; in candidate mode the candidate's value is
+returned, or the baseline's when the candidate raises and the configuration
+allows that fallback. A registry keeps routes by name.
+"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
 from time import perf_counter_ns
-from typing import Any, Callable, Generic, Literal, Mapping, TypeVar, cast
+from typing import Any, Callable, Generic, Literal, Mapping, TypeVar
 
 import numpy as np
 
@@ -71,7 +80,6 @@ class AlternativePathResult(Generic[T]):
 
     def to_report(self) -> dict[str, Any]:
         """Return a JSON-serialisable summary for logging or benchmarking."""
-
         comparison = None
         if self.comparison is not None:
             comparison = {
@@ -117,7 +125,6 @@ class AlternativePathBatchSummary:
 
     def to_report(self) -> dict[str, Any]:
         """Return a JSON-serialisable summary of the batch run."""
-
         return {
             "route_name": self.route_name,
             "mode": self.mode.value,
@@ -220,7 +227,6 @@ def compare_outputs(
     context: str = "output",
 ) -> ComparisonStats:
     """Compare outputs from baseline and candidate implementations."""
-
     numeric_stats = _numeric_comparison(baseline, candidate, config, context)
     if numeric_stats is not None:
         return numeric_stats
@@ -288,7 +294,6 @@ class AlternativePathRoute(Generic[T]):
 
     def describe(self) -> dict[str, str]:
         """Return route metadata for discovery and documentation."""
-
         return {
             "name": self.name,
             "summary": self.summary,
@@ -299,7 +304,6 @@ class AlternativePathRoute(Generic[T]):
         self, config: AlternativePathConfig | None = None, *args: Any, **kwargs: Any
     ) -> AlternativePathResult[T]:
         """Execute the route according to the provided policy."""
-
         config = config or AlternativePathConfig()
 
         baseline_value: T | None = None
@@ -310,12 +314,12 @@ class AlternativePathRoute(Generic[T]):
         candidate_error: str | None = None
 
         if not config.enabled or config.mode is AlternativePathMode.BASELINE:
-            baseline_value, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
+            baseline, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
             return AlternativePathResult(
                 route_name=self.name,
                 returned_path="baseline",
-                value=cast(T, baseline_value),
-                baseline_value=baseline_value,
+                value=baseline,
+                baseline_value=baseline,
                 candidate_value=None,
                 baseline_runtime_ns=baseline_runtime_ns if config.benchmark else None,
                 candidate_runtime_ns=None,
@@ -324,19 +328,19 @@ class AlternativePathRoute(Generic[T]):
             )
 
         if config.mode is AlternativePathMode.SHADOW:
-            baseline_value, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
+            baseline, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
             try:
                 candidate_value, candidate_runtime_ns = _call_timed(self.candidate, *args, **kwargs)
             except Exception as exc:
                 candidate_error = _safe_stringify_error(exc)
             else:
                 if config.compare_outputs:
-                    comparison = self.comparator(baseline_value, candidate_value, config)
+                    comparison = self.comparator(baseline, candidate_value, config)
             return AlternativePathResult(
                 route_name=self.name,
                 returned_path="shadow-baseline",
-                value=cast(T, baseline_value),
-                baseline_value=baseline_value,
+                value=baseline,
+                baseline_value=baseline,
                 candidate_value=candidate_value,
                 baseline_runtime_ns=baseline_runtime_ns if config.benchmark else None,
                 candidate_runtime_ns=candidate_runtime_ns if config.benchmark else None,
@@ -350,12 +354,12 @@ class AlternativePathRoute(Generic[T]):
             candidate_error = _safe_stringify_error(exc)
             if not config.fail_open:
                 raise
-            baseline_value, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
+            baseline, baseline_runtime_ns = _call_timed(self.baseline, *args, **kwargs)
             return AlternativePathResult(
                 route_name=self.name,
                 returned_path="fallback-baseline",
-                value=cast(T, baseline_value),
-                baseline_value=baseline_value,
+                value=baseline,
+                baseline_value=baseline,
                 candidate_value=None,
                 baseline_runtime_ns=baseline_runtime_ns if config.benchmark else None,
                 candidate_runtime_ns=None,
@@ -392,7 +396,6 @@ class AlternativePathRoute(Generic[T]):
         config: AlternativePathConfig | None = None,
     ) -> AlternativePathBatchSummary:
         """Run the route across named cases and aggregate compare/benchmark results."""
-
         config = config or AlternativePathConfig()
         results = [self.run(config, *case.args, **case.kwargs) for case in cases]
         baseline_times = [
@@ -454,20 +457,51 @@ class AlternativePathRegistry:
         self._routes: dict[str, AlternativePathRoute[Any]] = {}
 
     def register(self, route: AlternativePathRoute[Any]) -> None:
+        """Add a route under its own name.
+
+        Parameters
+        ----------
+        route : AlternativePathRoute[Any]
+            The route to add.
+
+        Raises
+        ------
+        ValueError
+            If a route of that name is registered already.
+        """
         if route.name in self._routes:
             raise ValueError(f"Alternative path '{route.name}' is already registered")
         self._routes[route.name] = route
 
     def get(self, name: str) -> AlternativePathRoute[Any]:
+        """Return the route of a name.
+
+        Parameters
+        ----------
+        name : str
+            Name the route was registered under.
+
+        Returns
+        -------
+        AlternativePathRoute[Any]
+            The registered route itself, not a copy.
+
+        Raises
+        ------
+        KeyError
+            If no route has that name.
+        """
         try:
             return self._routes[name]
         except KeyError as exc:
             raise KeyError(f"Unknown alternative path: {name}") from exc
 
     def names(self) -> tuple[str, ...]:
+        """Return the registered names in alphabetical order."""
         return tuple(sorted(self._routes))
 
     def describe(self) -> list[dict[str, str]]:
+        """Return the description of every route, in the order of the names."""
         return [self._routes[name].describe() for name in self.names()]
 
     def run(
@@ -477,6 +511,24 @@ class AlternativePathRegistry:
         *args: Any,
         **kwargs: Any,
     ) -> AlternativePathResult[Any]:
+        """Run one route by its name.
+
+        Parameters
+        ----------
+        name : str
+            Name the route was registered under.
+        config : AlternativePathConfig | None, default=None
+            Policy of this run. None runs the baseline alone.
+        *args : Any
+            Positional arguments for the route's functions.
+        **kwargs : Any
+            Keyword arguments for the route's functions.
+
+        Returns
+        -------
+        AlternativePathResult[Any]
+            The returned value with the path it came from, run times and comparison.
+        """
         return self.get(name).run(config, *args, **kwargs)
 
     def evaluate(
@@ -485,6 +537,22 @@ class AlternativePathRegistry:
         cases: list[AlternativePathCase],
         config: AlternativePathConfig | None = None,
     ) -> AlternativePathBatchSummary:
+        """Run one route by its name over several cases.
+
+        Parameters
+        ----------
+        name : str
+            Name the route was registered under.
+        cases : list[AlternativePathCase]
+            Inputs to run, each with a name for the report.
+        config : AlternativePathConfig | None, default=None
+            Policy of every run. None runs the baseline alone.
+
+        Returns
+        -------
+        AlternativePathBatchSummary
+            Counts, median run times and one report for each case.
+        """
         return self.get(name).evaluate_cases(cases, config)
 
 

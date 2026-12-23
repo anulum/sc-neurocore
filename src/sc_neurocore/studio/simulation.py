@@ -156,7 +156,8 @@ def _sine_current_trace(
             field="current",
             reason="sine drive samples exceed the finite float64 range",
         )
-    return samples
+    drive: np.ndarray[Any, Any] = samples
+    return drive
 
 
 def _make_current_trace(

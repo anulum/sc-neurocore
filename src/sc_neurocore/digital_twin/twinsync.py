@@ -174,7 +174,8 @@ class VectorClock:
         """
         self.clock = np.maximum(self.clock, remote_clock)
         self.clock[self.node_id] += 1
-        return self.clock.copy()
+        merged: np.ndarray[Any, Any] = self.clock.copy()
+        return merged
 
     def happened_before(self, other: np.ndarray[Any, Any]) -> bool:
         """Tell whether this clock happened before another vector.

@@ -84,7 +84,10 @@ def _fast_sigmoid_surrogate(
 
     Neftci et al. 2019, Eq. 5.
     """
-    return SURROGATE_BETA / (1.0 + SURROGATE_BETA * np.abs(v - threshold)) ** 2
+    derivative: np.ndarray[Any, Any] = (
+        SURROGATE_BETA / (1.0 + SURROGATE_BETA * np.abs(v - threshold)) ** 2
+    )
+    return derivative
 
 
 def _direct_readout_projection(network: Any) -> Any:

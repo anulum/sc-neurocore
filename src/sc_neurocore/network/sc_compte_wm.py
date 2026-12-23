@@ -64,6 +64,7 @@ class SCCompteCellSpec:
     refractory_ms: float = 2.0
 
     def __post_init__(self) -> None:
+        """Refuse sizes and times that are not positive, and a reset not below the threshold."""
         _positive_finite("capacitance_nf", self.capacitance_nf)
         _positive_finite("leak_conductance_ns", self.leak_conductance_ns)
         _positive_finite("refractory_ms", self.refractory_ms)
@@ -88,6 +89,7 @@ class SCCompteProtocolSpec:
     statistics_window_ms: float = 500.0
 
     def __post_init__(self) -> None:
+        """Refuse values that are not positive and finite, and a half width above 180 degrees."""
         for name in (
             "cue_duration_ms",
             "cue_peak_pa",
@@ -144,6 +146,7 @@ class SCCompteWMNetworkSpec:
     protocol: SCCompteProtocolSpec = SCCompteProtocolSpec()
 
     def __post_init__(self) -> None:
+        """Hold the identity and size of the network fixed and check its parameters."""
         if self.identity != "SC-COMPTE-WM-NETWORK":
             raise ValueError("identity is fixed to SC-COMPTE-WM-NETWORK")
         if self.n_excitatory != 2048 or self.n_inhibitory != 512:
@@ -236,7 +239,8 @@ class SCCompteWMNetworkSpec:
             raise ValueError("structured footprint parameters produce non-positive distal weights")
         weights = j_minus + (j_plus - j_minus) * gaussian
         # Remove binary reduction drift while retaining the requested peak shape.
-        return weights / float(np.mean(weights))
+        normalised: np.ndarray[Any, Any] = weights / float(np.mean(weights))
+        return normalised
 
     def cue_current_pa(
         self,

@@ -169,7 +169,8 @@ def clip_gradients(gradients: np.ndarray[Any, Any], max_norm: float) -> np.ndarr
     """
     l2 = float(np.linalg.norm(gradients))
     if l2 > max_norm and l2 > 0:
-        return gradients * (max_norm / l2)
+        clipped: np.ndarray[Any, Any] = gradients * (max_norm / l2)
+        return clipped
     return gradients.copy()
 
 
@@ -435,7 +436,8 @@ class SCGradientEncoder:
         """Decode SC bitstreams back to gradient values."""
         probs = np.array([bitstream_probability(bs) for bs in bitstreams])
         span = g_max - g_min
-        return probs * span + g_min
+        gradients: np.ndarray[Any, Any] = probs * span + g_min
+        return gradients
 
 
 # ── Federated Client ─────────────────────────────────────────────────

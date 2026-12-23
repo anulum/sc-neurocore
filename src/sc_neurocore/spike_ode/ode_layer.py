@@ -52,7 +52,8 @@ class ODELIFDynamics:
 
     def dvdt(self, v: np.ndarray[Any, Any], I: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Compute membrane voltage derivative."""
-        return -(v - self.v_rest) / self.tau_mem + I / self.C_mem
+        derivative: np.ndarray[Any, Any] = -(v - self.v_rest) / self.tau_mem + I / self.C_mem
+        return derivative
 
 
 class SpikingODELayer:

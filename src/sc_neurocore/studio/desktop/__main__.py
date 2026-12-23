@@ -49,7 +49,8 @@ def main() -> int:
     application.setOrganizationDomain("anulum.li")
     window = StudioWindow(backend)
     window.show()
-    return application.exec()
+    status: int = application.exec()
+    return status
 
 
 if __name__ == "__main__":

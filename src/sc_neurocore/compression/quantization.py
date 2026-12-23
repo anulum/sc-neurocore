@@ -90,4 +90,5 @@ def quantize_delays(
     q = np.clip(q, 0, None)
     if max_delay is not None:
         q = np.clip(q, 0, max_delay)
-    return q
+    grid: np.ndarray[Any, Any] = q
+    return grid

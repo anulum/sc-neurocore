@@ -60,7 +60,8 @@ def rank_value_encode(
     if len(indices) == 0:
         return np.array([], dtype=np.int64)
     order = np.argsort(-weighted[indices])
-    return indices[order].astype(np.int64)
+    ordered: np.ndarray[Any, Any] = indices[order].astype(np.int64)
+    return ordered
 
 
 # ---------------------------------------------------------------------------

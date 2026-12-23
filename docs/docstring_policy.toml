@@ -14,15 +14,31 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5830
+expected_file_count = 5840
 
 [[file]]
 path = "scripts/validate_configs.py"
 rationale = "Validate the repository configuration files with the standard library's TOML reader."
 
 [[file]]
+path = "src/sc_neurocore/compiler/block_floating_quantization.py"
+rationale = "Block floating-point quantisation of weights with one shared exponent for every block."
+
+[[file]]
 path = "src/sc_neurocore/control/adaptive_loop.py"
 rationale = "Closed-loop controller from the runtime's drift detection to a new optimisation."
+
+[[file]]
+path = "src/sc_neurocore/control/controllers.py"
+rationale = "PID, Kalman and linear-quadratic controllers on population-coded spikes."
+
+[[file]]
+path = "src/sc_neurocore/digital_twin/mismatch.py"
+rationale = "FPGA imperfections that are applied to a network while it is trained."
+
+[[file]]
+path = "src/sc_neurocore/experimental/alternative_path.py"
+rationale = "Run a second implementation beside the proven one and compare the two."
 
 [[file]]
 path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
@@ -33,12 +49,36 @@ path = "src/sc_neurocore/model_zoo/configs.py"
 rationale = "State which model configurations have trained weights and which start from random ones."
 
 [[file]]
+path = "src/sc_neurocore/network/sc_compte_wm.py"
+rationale = "Frozen specification and observables of the working-memory network."
+
+[[file]]
+path = "src/sc_neurocore/network/sc_compte_wm_drive.py"
+rationale = "Poisson input of the working-memory network, addressed by seed, stream, step and cell."
+
+[[file]]
+path = "src/sc_neurocore/network/sc_compte_wm_network.py"
+rationale = "Deterministic Python execution of the working-memory network."
+
+[[file]]
+path = "src/sc_neurocore/online_learning/online_trainer.py"
+rationale = "Layers and a trainer that learn at every step without stored activations."
+
+[[file]]
 path = "src/sc_neurocore/privacy/dp_snn.py"
 rationale = "Noise on single spikes, a sum of the privacy it costs, and a simple membership test."
 
 [[file]]
+path = "src/sc_neurocore/quantum/param_shift.py"
+rationale = "Gradients of a circuit's expectation value from two shifted evaluations."
+
+[[file]]
 path = "src/sc_neurocore/quantum_cognition/gotm_brain.py"
 rationale = "Run the GOTM self-learning brain with optional local language-model guidance used only when the caller's environment provides it."
+
+[[file]]
+path = "src/sc_neurocore/reservoir/auto_reservoir.py"
+rationale = "Liquid state machine that is tuned to its critical weight by a mean-field rule."
 
 [[file]]
 path = "src/sc_neurocore/security/commitment.py"

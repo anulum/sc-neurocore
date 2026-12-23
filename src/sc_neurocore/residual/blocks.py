@@ -63,7 +63,7 @@ class MembraneShortcutBlock:
 
         # Membrane shortcut: add input directly to membrane (not spikes)
         self._v = alpha * self._v + (1 - alpha) * (h2 + x)
-        spikes = (self._v >= self.threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (self._v >= self.threshold).astype(np.float64)
         self._v -= spikes * self.threshold
         return spikes
 
@@ -95,7 +95,7 @@ class SEWBlock:
         """Forward: spike(W@x) + x (element-wise, clamped to [0,1])."""
         h = self.W @ x
         self._v += h
-        spikes = (self._v >= self.threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (self._v >= self.threshold).astype(np.float64)
         self._v -= spikes * self.threshold
         output: np.ndarray[Any, Any] = np.clip(spikes + x, 0, 1)
         return output

@@ -9798,6 +9798,7 @@ Concrete shared-exponent layout for flattened block-floating parameters.
 Dense operator compiled with shared-exponent block-floating weights.
 
 - **__post_init__**()
+  - Check the formats, the codes and their ranges, and rebuild the weights once.
 - **output_size**()
   - Number of dense output channels.
 - **input_size**()
@@ -19104,6 +19105,7 @@ dt : float
 - **step_spike**(error, rng)
   - Compute PID output as spike population.
 - **reset**()
+  - Forget the accumulated error and the last one; the gains stay.
 
 ### Class `SpikingKalmanFilter`
 Spike-domain Kalman filter for state estimation.
@@ -19134,6 +19136,7 @@ R : ndarray
 - **step**(z)
   - Predict + update in one call.
 - **reset**()
+  - Return to a zero state estimate with the identity as its covariance.
 
 ### Class `SpikingLQR`
 Spike-domain Linear Quadratic Regulator.
@@ -19152,6 +19155,7 @@ R : ndarray (m, m) — control cost
 - **control**(x)
   - Compute optimal control: u = -K @ x.
 - **gain_matrix**()
+  - A copy of the feedback gain K, of shape (m, n).
 
 ---
 
@@ -22980,6 +22984,7 @@ seed : int
     Random seed for reproducibility.
 
 - **__post_init__**()
+  - Start the random stream of the imperfections from the seed.
 - **quantize**(values)
   - Apply Q-format quantization noise.
 - **perturb_weights**(weights)
@@ -25133,11 +25138,17 @@ Registry for named alternative execution paths.
 
 - **__init__**()
 - **register**(route)
+  - Add a route under its own name.
 - **get**(name)
+  - Return the route of a name.
 - **names**()
+  - Return the registered names in alphabetical order.
 - **describe**()
+  - Return the description of every route, in the order of the names.
 - **run**(name, config, \*args, \*\*kwargs)
+  - Run one route by its name.
 - **evaluate**(name, cases, config)
+  - Run one route by its name over several cases.
 
 ### Function `compare_outputs(baseline, candidate, config, context)`
 Compare outputs from baseline and candidate implementations.
@@ -32254,11 +32265,13 @@ list of str
 Intrinsic LIF parameters for one population in source units.
 
 - **__post_init__**()
+  - Refuse sizes and times that are not positive, and a reset not below the threshold.
 
 ### Class `SCCompteProtocolSpec`
 Reproducible SC protocol choices for cue, delay, and response epochs.
 
 - **__post_init__**()
+  - Refuse values that are not positive and finite, and a half width above 180 degrees.
 
 ### Class `SCCompteWMNetworkSpec`
 Exact public specification of the SC 2,560-cell working-memory ring.
@@ -32269,6 +32282,7 @@ conductance increases.  ``structured_ei=True`` selects the separately
 reported tuned E-to-I footprint; the default E-to-I projection is uniform.
 
 - **__post_init__**()
+  - Hold the identity and size of the network fixed and check its parameters.
 - **n_cells**()
   - Return the fixed total population size (2,560).
 - **preferred_angles_deg**(population)
@@ -32374,6 +32388,7 @@ The inverse CDF is built once through a residual tail below ``1e-15``.
 Counts are returned as signed 64-bit integers for portable FFI transport.
 
 - **__post_init__**()
+  - Check the size, the counters, the rate and the bound on the mean.
 - **mean_events**()
   - Return the expected event count per cell and timestep.
 - **sample**(step_index)
@@ -32395,6 +32410,7 @@ Complete mutable state of the 2,560-cell network.
 One bounded excitatory-population current epoch in source pA units.
 
 - **__post_init__**()
+  - Check the epoch, and that only a localised cue has a centre.
 
 ### Class `SCCompteWMStepReceipt`
 Events and provenance emitted by one atomic network step.
@@ -43030,7 +43046,9 @@ lr : float
     Learning rate for local weight updates.
 
 - **__post_init__**()
+  - Draw the weights from a fixed seed and clear the state.
 - **reset**()
+  - Clear the membranes, the spikes and the traces; the weights stay.
 - **step**(x)
   - Forward one timestep. Returns spike vector.
 - **apply_learning_signal**(signal)
@@ -43048,12 +43066,15 @@ threshold : float
 lr : float
 
 - **__post_init__**()
+  - Build one layer between every two neighbouring sizes.
 - **reset**()
+  - Clear the state of every layer; the weights stay.
 - **step**(x, target)
   - Forward one timestep through all layers with optional learning.
 - **train_sequence**(inputs, targets)
   - Train on one sequence, return mean loss.
 - **n_layers**()
+  - Number of trainable layers, one less than the listed sizes.
 - **memory_per_step**()
   - Total parameters stored per timestep (O(1) in T).
 
@@ -44434,14 +44455,41 @@ IBM Heron r2 calibration parameters (2024).
 ## Module `quantum.param_shift`
 
 ### Class `ParameterShiftOptimizer`
+Plain gradient descent on a circuit function.
+
+Parameters
+----------
+circuit_fn : Callable&#91;&#91;np.ndarray&#91;Any, Any&#93;&#93;, float&#93;
+    Expectation value to minimise, for a parameter vector.
+n_params : int
+    Number of circuit parameters. Kept for the caller; the steps do not read it.
+lr : float, default=0.01
+    Learning rate, the factor on the gradient in every step.
+
 - **__init__**(circuit_fn, n_params, lr)
 - **compute_gradient**(params)
+  - Return the parameter-shift gradient with a shift of half pi.
 - **step**(params)
+  - Return the parameters after one descent step.
 
 ### Function `parameter_shift_gradient(circuit_fn, params, shift)`
-Gradient via parameter-shift rule.
+Return the gradient of a circuit function by the parameter-shift rule.
 
 f'(θ_i) = &#91;f(θ_i + s) - f(θ_i - s)&#93; / (2 sin(s))
+
+Parameters
+----------
+circuit_fn : Callable&#91;&#91;np.ndarray&#91;Any, Any&#93;&#93;, float&#93;
+    Expectation value of the circuit for a parameter vector.
+params : np.ndarray&#91;Any, Any&#93;
+    One-dimensional parameter vector. It is not changed.
+shift : float, default=float(np.pi / 2)
+    The shift s in radians. Its sine must not be zero.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    One derivative for each parameter.
 
 ---
 
@@ -45209,6 +45257,7 @@ their own domain subclass and use a fixed message for every other fault.
 Reservoir quality metrics.
 
 - **summary**()
+  - Return the four numbers in one line of text.
 
 ### Class `AutoCriticalReservoir`
 Spiking Liquid State Machine with automatic criticality tuning.
@@ -45230,7 +45279,9 @@ seed : int
 
 - **__init__**(n_inputs, n_neurons, n_outputs, threshold, leak, connectivity, seed)
 - **spectral_radius**()
+  - Largest absolute eigenvalue of the recurrent weights, computed at every access.
 - **reset**()
+  - Clear the membranes and the spikes; all weights stay.
 - **step**(x)
   - Process one timestep, return reservoir state (spikes).
 - **run**(inputs)

@@ -375,8 +375,8 @@ def amplitude_cutoff(amplitudes: np.ndarray[Any, Any], bins: int = 100) -> float
     peak_idx = np.argmax(hist)
     if peak_idx == 0:
         return 0.5
-    left_count = hist[:peak_idx].sum()
-    right_count = hist[peak_idx:].sum()
+    left_count = int(hist[:peak_idx].sum())
+    right_count = int(hist[peak_idx:].sum())
     # Every amplitude lands in exactly one bin, so total == len(amplitudes) >= 10
     # after the early-return guard above — it is always positive.
     total = left_count + right_count

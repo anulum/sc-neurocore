@@ -43,6 +43,7 @@ class CompiledBlockFloatingDense:
     _block_exponent_layout: BlockExponentLayout = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Check the formats, the codes and their ranges, and rebuild the weights once."""
         if not isinstance(self.mode, BlockFloatingMode):
             raise TypeError("mode must be a BlockFloatingMode")
         if not isinstance(self.input_fmt, QFormat):
@@ -86,7 +87,8 @@ class CompiledBlockFloatingDense:
         block_indices = np.arange(mantissas.size, dtype=np.int64) // self.mode.block_size
         unbiased = exponents[block_indices] - self.mode.exponent_bias
         scales = np.power(2.0, unbiased.astype(np.float64)).reshape(mantissas.shape)
-        return mantissas.astype(np.float64) * scales
+        values: np.ndarray[Any, Any] = mantissas.astype(np.float64) * scales
+        return values
 
     @property
     def reconstructed_weights(self) -> np.ndarray[Any, Any]:

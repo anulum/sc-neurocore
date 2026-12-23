@@ -6,8 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Online LIF layer and generic online trainer
 
-"""Online learning building blocks: OnlineLIFLayer with eligibility-based updates,
-and OnlineTrainer that composes layers into a trainable feedforward network.
+"""Layers and a feedforward trainer that learn while the sequence runs.
+
+OnlineLIFLayer updates its weights from eligibility traces; OnlineTrainer
+stacks such layers into a trainable network.
 
 All computation is O(1) in sequence length — no stored activations, no BPTT.
 """
@@ -48,11 +50,13 @@ class OnlineLIFLayer:
     _trace: np.ndarray[Any, Any] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Draw the weights from a fixed seed and clear the state."""
         rng = np.random.RandomState(42)
         self.W = rng.randn(self.n_neurons, self.n_inputs) * np.sqrt(2.0 / self.n_inputs)
         self.reset()
 
     def reset(self) -> None:
+        """Clear the membranes, the spikes and the traces; the weights stay."""
         self._v = np.zeros(self.n_neurons)
         self._spikes = np.zeros(self.n_neurons)
         self._trace = np.zeros((self.n_neurons, self.n_inputs))
@@ -68,7 +72,8 @@ class OnlineLIFLayer:
         # Update eligibility trace
         pseudo = 1.0 / (1.0 + np.abs(self._v - self.threshold) * 5) ** 2
         self._trace = 0.95 * self._trace + np.outer(pseudo, x)
-        return self._spikes
+        spikes: np.ndarray[Any, Any] = self._spikes
+        return spikes
 
     def apply_learning_signal(self, signal: np.ndarray[Any, Any]) -> None:
         """Apply a top-down learning signal to update weights.
@@ -103,6 +108,7 @@ class OnlineTrainer:
     layers: list[OnlineLIFLayer] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
+        """Build one layer between every two neighbouring sizes."""
         self.layers = []
         for i in range(len(self.layer_sizes) - 1):
             self.layers.append(
@@ -116,6 +122,7 @@ class OnlineTrainer:
             )
 
     def reset(self) -> None:
+        """Clear the state of every layer; the weights stay."""
         for layer in self.layers:
             layer.reset()
 
@@ -162,6 +169,7 @@ class OnlineTrainer:
 
     @property
     def n_layers(self) -> int:
+        """Number of trainable layers, one less than the listed sizes."""
         return len(self.layers)
 
     @property

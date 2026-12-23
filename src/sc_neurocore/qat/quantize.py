@@ -125,7 +125,7 @@ class QuantizedSNNLayer:
         alpha = np.exp(-dt / self.tau_mem)
         current = W_q @ x
         self._v = alpha * self._v + (1 - alpha) * current
-        spikes = (self._v >= self.threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (self._v >= self.threshold).astype(np.float64)
         self._v -= spikes * self.threshold
         return spikes
 

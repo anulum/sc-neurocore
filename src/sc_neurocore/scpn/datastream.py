@@ -70,7 +70,8 @@ class SCPNDatastream:
     @property
     def rotation_angles_rad(self) -> np.ndarray[Any, Any]:
         """``Ry`` angles for quantum-control bridges: firing rate times pi."""
-        return self.firing_rates * np.pi
+        phases: np.ndarray[Any, Any] = self.firing_rates * np.pi
+        return phases
 
     @property
     def quantum_amplitudes(self) -> np.ndarray[Any, Any]:

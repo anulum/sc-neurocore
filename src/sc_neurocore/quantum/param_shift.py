@@ -6,6 +6,13 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Gradient via parameter-shift rule
 
+"""Gradients of a circuit's expectation value from two shifted evaluations.
+
+The rule is exact for a parameter that enters the circuit through one gate
+exp(-i θ P / 2) with a Pauli operator P. A gradient of n parameters takes 2 n
+circuit evaluations.
+"""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -19,9 +26,23 @@ def parameter_shift_gradient(
     params: np.ndarray[Any, Any],
     shift: float = float(np.pi / 2),
 ) -> np.ndarray[Any, Any]:
-    """Gradient via parameter-shift rule.
+    """Return the gradient of a circuit function by the parameter-shift rule.
 
     f'(θ_i) = [f(θ_i + s) - f(θ_i - s)] / (2 sin(s))
+
+    Parameters
+    ----------
+    circuit_fn : Callable[[np.ndarray[Any, Any]], float]
+        Expectation value of the circuit for a parameter vector.
+    params : np.ndarray[Any, Any]
+        One-dimensional parameter vector. It is not changed.
+    shift : float, default=float(np.pi / 2)
+        The shift s in radians. Its sine must not be zero.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        One derivative for each parameter.
     """
     grad = np.zeros_like(params, dtype=float)
     denom = 2.0 * np.sin(shift)
@@ -35,6 +56,18 @@ def parameter_shift_gradient(
 
 
 class ParameterShiftOptimizer:
+    """Plain gradient descent on a circuit function.
+
+    Parameters
+    ----------
+    circuit_fn : Callable[[np.ndarray[Any, Any]], float]
+        Expectation value to minimise, for a parameter vector.
+    n_params : int
+        Number of circuit parameters. Kept for the caller; the steps do not read it.
+    lr : float, default=0.01
+        Learning rate, the factor on the gradient in every step.
+    """
+
     def __init__(
         self,
         circuit_fn: Callable[[np.ndarray[Any, Any]], float],
@@ -46,8 +79,33 @@ class ParameterShiftOptimizer:
         self.lr = lr
 
     def compute_gradient(self, params: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Return the parameter-shift gradient with a shift of half pi.
+
+        Parameters
+        ----------
+        params : np.ndarray[Any, Any]
+            Parameter vector to differentiate at.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            One derivative for each parameter.
+        """
         return parameter_shift_gradient(self.circuit_fn, params)
 
     def step(self, params: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Return the parameters after one descent step.
+
+        Parameters
+        ----------
+        params : np.ndarray[Any, Any]
+            Parameter vector before the step. It is not changed.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            A new vector, moved against the gradient by the learning rate.
+        """
         grad = self.compute_gradient(params)
-        return params - self.lr * grad
+        updated: np.ndarray[Any, Any] = params - self.lr * grad
+        return updated

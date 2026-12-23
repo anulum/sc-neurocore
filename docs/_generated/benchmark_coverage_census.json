@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 146,
+    "current": 26,
+    "outdated": 149,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2484,7 +2484,10 @@
       "name": "bench_bertram_phantom.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/bioware/bioware_experiment.py"
+      ],
+      "currency": "outdated",
       "name": "bench_bioware.json"
     },
     {
@@ -2498,6 +2501,7 @@
     {
       "changed": [
         "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/cordic_verilog.py",
@@ -2550,11 +2554,17 @@
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/node_map.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_graph.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/node_map.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_interop.json"
     },
     {
@@ -2574,13 +2584,18 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py"
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
+        "src/sc_neurocore/network/sc_compte_wm.py",
+        "src/sc_neurocore/network/sc_compte_wm_drive.py",
+        "src/sc_neurocore/network/sc_compte_wm_network.py"
       ],
       "currency": "outdated",
       "name": "bench_sc_compte_wm_behavior_ensemble.json"
     },
     {
       "changed": [
+        "src/sc_neurocore/network/sc_compte_wm.py",
+        "src/sc_neurocore/network/sc_compte_wm_drive.py",
         "src/sc_neurocore/network/sc_compte_wm_network.py"
       ],
       "currency": "outdated",
@@ -2588,7 +2603,10 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py"
+        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
+        "src/sc_neurocore/network/sc_compte_wm.py",
+        "src/sc_neurocore/network/sc_compte_wm_drive.py",
+        "src/sc_neurocore/network/sc_compte_wm_network.py"
       ],
       "currency": "outdated",
       "name": "bench_sc_compte_wm_network_all_runtimes.json"
@@ -2638,7 +2656,8 @@
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2646,7 +2665,8 @@
     {
       "changed": [
         "bridge/pyproject.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_windows.json"
@@ -2654,7 +2674,8 @@
     {
       "changed": [
         "bridge/pyproject.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows.json"
@@ -2662,7 +2683,8 @@
     {
       "changed": [
         "bridge/pyproject.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows_windows.json"
@@ -2786,7 +2808,8 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
@@ -2794,7 +2817,8 @@
     {
       "changed": [
         "bridge/pyproject.toml",
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_windows.json"
@@ -2805,14 +2829,16 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "isi_codec_backends.json"
     },
     {
       "changed": [
-        "bridge/pyproject.toml"
+        "bridge/pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "isi_codec_windows.json"
@@ -2936,6 +2962,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3053,6 +3080,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3137,6 +3165,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3220,6 +3249,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3300,6 +3330,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3374,6 +3405,7 @@
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
         "src/sc_neurocore/compiler/auto_tune.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3457,6 +3489,7 @@
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3505,6 +3538,7 @@
         "Cargo.lock",
         "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/cordic_verilog.py",
@@ -3548,6 +3582,7 @@
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3596,6 +3631,7 @@
         "Cargo.lock",
         "engine/Cargo.toml",
         "src/sc_neurocore/compiler/_sby_runner.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/cordic_verilog.py",
@@ -3639,6 +3675,7 @@
         "src/sc_neurocore/compiler/_verilog_folded_datapath.py",
         "src/sc_neurocore/compiler/_verilog_neuron_core.py",
         "src/sc_neurocore/compiler/_verilog_registered_module.py",
+        "src/sc_neurocore/compiler/block_floating_quantization.py",
         "src/sc_neurocore/compiler/c_expr_emitter.py",
         "src/sc_neurocore/compiler/c_fixed_emitter.py",
         "src/sc_neurocore/compiler/compiler_impl.py",
@@ -3903,14 +3940,16 @@
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "waveform_container_backends.json"
     },
     {
       "changed": [
-        "pyproject.toml"
+        "pyproject.toml",
+        "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
       "name": "waveform_container_windows.json"

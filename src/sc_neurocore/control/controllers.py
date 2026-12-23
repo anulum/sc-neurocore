@@ -97,6 +97,7 @@ class SpikingPID:
         return np.concatenate([p_spikes, i_spikes, d_spikes])
 
     def reset(self) -> None:
+        """Forget the accumulated error and the last one; the gains stay."""
         self._integral = 0.0
         self._prev_error = 0.0
 
@@ -145,7 +146,8 @@ class SpikingKalmanFilter:
         """Predict step: x = A @ x, P = A @ P @ A^T + Q."""
         self.x = self.A @ self.x
         self.P = self.A @ self.P @ self.A.T + self.Q
-        return self.x.copy()
+        estimate: np.ndarray[Any, Any] = self.x.copy()
+        return estimate
 
     def update(self, z: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Update step with measurement z."""
@@ -154,7 +156,8 @@ class SpikingKalmanFilter:
         innovation = z - self.H @ self.x
         self.x = self.x + K @ innovation
         self.P = (np.eye(self.n_states) - K @ self.H) @ self.P
-        return self.x.copy()
+        estimate: np.ndarray[Any, Any] = self.x.copy()
+        return estimate
 
     def step(self, z: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Predict + update in one call."""
@@ -162,6 +165,7 @@ class SpikingKalmanFilter:
         return self.update(z)
 
     def reset(self) -> None:
+        """Return to a zero state estimate with the identity as its covariance."""
         self.x = np.zeros(self.n_states)
         self.P = np.eye(self.n_states)
 
@@ -220,4 +224,5 @@ class SpikingLQR:
 
     @property
     def gain_matrix(self) -> np.ndarray[Any, Any]:
+        """A copy of the feedback gain K, of shape (m, n)."""
         return self.K.copy()

@@ -56,13 +56,14 @@ class FPGAMismatchModel:
     seed: int = 42
 
     def __post_init__(self) -> None:
+        """Start the random stream of the imperfections from the seed."""
         self._rng = np.random.RandomState(self.seed)
 
     def quantize(self, values: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Apply Q-format quantization noise."""
         fraction = self.quantization_bits // 2
         scale = 1 << fraction
-        quantized = np.round(values * scale) / scale
+        quantized: np.ndarray[Any, Any] = np.round(values * scale) / scale
         return quantized
 
     def perturb_weights(self, weights: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:

@@ -312,4 +312,7 @@ class L11_MorphicLayer:
         susceptible = 1.0 - self.info_density
         infection = self.params.beta_infection * transmission * susceptible * memetic_activation
         recovery = self.params.gamma_recovery * self.info_density
-        return np.clip(self.info_density + (infection - recovery) * dt, 0.0, 1.0)
+        density: np.ndarray[Any, Any] = np.clip(
+            self.info_density + (infection - recovery) * dt, 0.0, 1.0
+        )
+        return density

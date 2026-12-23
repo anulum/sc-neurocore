@@ -101,7 +101,8 @@ class PharmModel:
         if not np.all(np.isfinite(spike_counts)) or np.any(spike_counts < 0):
             raise ValueError("spike_counts must contain finite non-negative values")
         g = self.effective_gain(t_current_s)
-        return np.round(spike_counts * g).astype(int)
+        scaled: np.ndarray[Any, Any] = np.round(spike_counts * g).astype(int)
+        return scaled
 
     def modulate_spike_events(
         self,

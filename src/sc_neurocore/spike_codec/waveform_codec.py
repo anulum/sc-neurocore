@@ -1134,12 +1134,18 @@ def _background_step(dmax: float, quantize_bits: int) -> np.float32:
 
 def _zigzag(values: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """Map signed integers onto non-negative ones (0, -1, 1, -2 to 0, 1, 2, 3)."""
-    return np.where(values >= 0, 2 * values, -2 * values - 1).astype(np.int64)
+    mapped: np.ndarray[Any, Any] = np.where(values >= 0, 2 * values, -2 * values - 1).astype(
+        np.int64
+    )
+    return mapped
 
 
 def _unzigzag(values: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """Invert ``_zigzag``."""
-    return np.where(values % 2 == 0, values // 2, -(values + 1) // 2).astype(np.int64)
+    signed: np.ndarray[Any, Any] = np.where(
+        values % 2 == 0, values // 2, -(values + 1) // 2
+    ).astype(np.int64)
+    return signed
 
 
 def _encode_lossless_channel(x: np.ndarray[Any, Any]) -> bytes:
@@ -1256,13 +1262,14 @@ def _rice_encode(u: np.ndarray[Any, Any]) -> bytes:
     bit_index = np.arange(int(width.sum())) - np.repeat(starts, width)
     remainder_bits = ((u[owner] >> (width[owner] - 1 - bit_index)) & 1).astype(np.uint8)
     escapes = u[~is_plain].astype(">u4")
-    return (
+    section: bytes = (
         struct.pack("!III", len(unary), len(remainder_bits), len(escapes))
         + ks.tobytes()
         + np.packbits(unary).tobytes()
         + np.packbits(remainder_bits).tobytes()
         + escapes.tobytes()
     )
+    return section
 
 
 def _rice_decode(data: bytes, n: int) -> np.ndarray[Any, Any]:
@@ -1300,6 +1307,6 @@ def _rice_decode(data: bytes, n: int) -> np.ndarray[Any, Any]:
     bit_index = np.arange(n_rem) - np.repeat(np.cumsum(width) - width, width)
     weights = rem_bits.astype(np.int64) << (width[owner] - 1 - bit_index)
     remainder = np.bincount(owner, weights=weights, minlength=n).astype(np.int64)
-    values = (q << k) | remainder
+    values: np.ndarray[Any, Any] = (q << k) | remainder
     values[~is_plain] = escapes
     return values

@@ -101,7 +101,8 @@ class StochasticTransformerBlock:
         else:
             ff_out = _ffn(res1)
 
-        return 0.5 * res1 + 0.5 * ff_out
+        mixed: np.ndarray[Any, Any] = 0.5 * res1 + 0.5 * ff_out
+        return mixed
 
     def _multi_head_attention(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         x_2d = np.asarray(x, dtype=np.float64)

@@ -36,6 +36,7 @@ class ReservoirMetrics:
     spectral_radius: float
 
     def summary(self) -> str:
+        """Return the four numbers in one line of text."""
         return (
             f"Reservoir: firing={self.firing_fraction:.3f}, "
             f"criticality_err={self.criticality_error:.4f}, "
@@ -104,10 +105,12 @@ class AutoCriticalReservoir:
 
     @property
     def spectral_radius(self) -> float:
+        """Largest absolute eigenvalue of the recurrent weights, computed at every access."""
         eigvals = np.abs(np.linalg.eigvals(self.W_res))
         return float(eigvals.max()) if len(eigvals) > 0 else 0.0
 
     def reset(self) -> None:
+        """Clear the membranes and the spikes; all weights stay."""
         self._v = np.zeros(self.n_neurons)
         self._spikes = np.zeros(self.n_neurons)
 
@@ -117,7 +120,8 @@ class AutoCriticalReservoir:
         self._v = (1 - self.leak) * self._v + self.leak * current
         self._spikes = (self._v >= self.threshold).astype(np.float64)
         self._v -= self._spikes * self.threshold
-        return self._spikes.copy()
+        state: np.ndarray[Any, Any] = self._spikes.copy()
+        return state
 
     def run(self, inputs: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Run input sequence through reservoir, return state matrix.
@@ -156,7 +160,8 @@ class AutoCriticalReservoir:
 
     def predict(self, states: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Predict from reservoir states."""
-        return states @ self.W_out.T
+        prediction: np.ndarray[Any, Any] = states @ self.W_out.T
+        return prediction
 
     def train_and_predict(
         self,

@@ -154,7 +154,7 @@ class SCLIFNode:
         dv = (self.v_leak - self.v + self.r * x) * (self.dt / self.tau)
         self.v += dv
         detection = self.v if prior_reset is None else self.v - prior_reset * self.v_threshold
-        spikes = (detection > self.v_threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (detection > self.v_threshold).astype(np.float64)
         if self.reset_mode in ("subtract", "snntorch-subtract"):
             self.v = np.where(spikes > 0, self.v - self.v_threshold, self.v)
         else:
@@ -235,7 +235,7 @@ class SCIFNode:
         )
         self.v += self.r * x * self.dt
         detection = self.v if prior_reset is None else self.v - prior_reset * self.v_threshold
-        spikes = (detection > self.v_threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (detection > self.v_threshold).astype(np.float64)
         if self.reset_mode in ("subtract", "snntorch-subtract"):
             self.v = np.where(spikes > 0, self.v - self.v_threshold, self.v)
         else:
@@ -596,7 +596,7 @@ class SCCubaLIFNode:
         dv = (self.v_leak - self.v + self.r * self.i_syn) * (self.dt / self.tau_mem)
         self.v += dv
         detection = self.v if prior_reset is None else self.v - prior_reset * self.v_threshold
-        spikes = (detection > self.v_threshold).astype(np.float64)
+        spikes: np.ndarray[Any, Any] = (detection > self.v_threshold).astype(np.float64)
         if self.reset_mode in ("subtract", "snntorch-subtract"):
             self.v = np.where(spikes > 0, self.v - self.v_threshold, self.v)
         else:
@@ -774,7 +774,8 @@ class SCAvgPool2dNode:
         )
         summed = sum_node.forward(x)
         area = self.kernel_size[0] * self.kernel_size[1]
-        return summed / area
+        average: np.ndarray[Any, Any] = summed / area
+        return average
 
 
 def _conv_integer(value: Any, field_name: str, minimum: int = 1) -> int:

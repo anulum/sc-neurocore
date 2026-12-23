@@ -42,7 +42,8 @@ def poisson_encode(
     rng = np.random.default_rng(seed)
     rates = np.asarray(rates, dtype=np.float64)
     scaled = np.clip(rates * (dt_ms / 1.0), 0.0, 1.0)
-    return rng.random((T, rates.shape[0])) < scaled
+    spikes: np.ndarray[Any, Any] = rng.random((T, rates.shape[0])) < scaled
+    return spikes
 
 
 def latency_encode(

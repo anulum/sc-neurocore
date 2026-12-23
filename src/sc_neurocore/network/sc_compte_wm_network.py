@@ -109,6 +109,7 @@ class SCCompteWMStimulus:
     center_deg: float | None = 0.0
 
     def __post_init__(self) -> None:
+        """Check the epoch, and that only a localised cue has a centre."""
         for name in ("start_ms", "duration_ms", "current_pa"):
             value = float(getattr(self, name))
             if not math.isfinite(value) or (name != "start_ms" and value <= 0.0) or value < 0.0:
@@ -281,7 +282,7 @@ class SCCompteWMNetwork:
 
     def _circular_sum(self, source: FloatArray, kernel_fft: FloatArray) -> FloatArray:
         values = np.fft.irfft(np.fft.rfft(source) * kernel_fft, n=self.spec.n_excitatory)
-        return cast(FloatArray, values)
+        return values
 
     def _recurrent_aggregates(
         self, nmda: FloatArray, gabaa: FloatArray

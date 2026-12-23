@@ -299,7 +299,6 @@
 "src/sc_neurocore/compiler/_sby_runner.py" = { DOC105 = 2, DOC605 = 1 }
 "src/sc_neurocore/compiler/_verilog_registered_module.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/block_floating.py" = { D105 = 1 }
-"src/sc_neurocore/compiler/block_floating_quantization.py" = { D105 = 1 }
 "src/sc_neurocore/compiler/c_expr_emitter.py" = { DOC105 = 2, DOC203 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/c_fixed_emitter.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/compiler/certification_gen.py" = { DOC105 = 1, DOC605 = 1 }
@@ -443,7 +442,7 @@
 "src/sc_neurocore/compression/quantization.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/continual/engine.py" = { DOC105 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/contrastive/ssl.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/control/controllers.py" = { D102 = 3, DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1 }
+"src/sc_neurocore/control/controllers.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/control/sc_runtime.py" = { D101 = 3, D102 = 8 }
 "src/sc_neurocore/conversion/ann_to_snn.py" = { DOC105 = 2, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/conversion/calibration.py" = { DOC105 = 1, DOC203 = 1 }
@@ -493,7 +492,7 @@
 "src/sc_neurocore/debug/sc_doctor.py" = { DOC105 = 1 }
 "src/sc_neurocore/debug/sc_scope.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 5, DOC203 = 5, DOC601 = 1, DOC602 = 2, DOC603 = 3, DOC605 = 6 }
 "src/sc_neurocore/debug/tracer.py" = { DOC101 = 1, DOC103 = 1, DOC605 = 1 }
-"src/sc_neurocore/digital_twin/mismatch.py" = { D105 = 1, DOC601 = 1, DOC603 = 1 }
+"src/sc_neurocore/digital_twin/mismatch.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/digital_twin/twinsync.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 15, DOC203 = 16, DOC601 = 3, DOC602 = 2, DOC603 = 5, DOC605 = 6 }
 "src/sc_neurocore/distillation/distill.py" = { DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/doctor/__init__.py" = { D205 = 1, D209 = 1 }
@@ -522,7 +521,6 @@
 "src/sc_neurocore/evo_substrate/fitness.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 2 }
 "src/sc_neurocore/evo_substrate/genome.py" = { DOC105 = 4, DOC109 = 4, DOC110 = 4, DOC201 = 4, DOC203 = 4 }
 "src/sc_neurocore/evo_substrate/selection.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
-"src/sc_neurocore/experimental/alternative_path.py" = { D100 = 1, D102 = 6, D202 = 6 }
 "src/sc_neurocore/experimental/builtins.py" = { D100 = 1, D202 = 2 }
 "src/sc_neurocore/experiments/agent_synergy_demo.py" = { D100 = 1, D103 = 1 }
 "src/sc_neurocore/experiments/bitstream_drive.py" = { D100 = 1, D103 = 1, DOC101 = 1, DOC103 = 1, DOC203 = 1 }
@@ -649,10 +647,7 @@
 "src/sc_neurocore/network/projection.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/network/quiescence.py" = { DOC203 = 1 }
 "src/sc_neurocore/network/rust_dispatch.py" = { DOC105 = 2, DOC203 = 7 }
-"src/sc_neurocore/network/sc_compte_wm.py" = { D105 = 3 }
 "src/sc_neurocore/network/sc_compte_wm_behavior.py" = { D105 = 1 }
-"src/sc_neurocore/network/sc_compte_wm_drive.py" = { D105 = 1 }
-"src/sc_neurocore/network/sc_compte_wm_network.py" = { D105 = 1 }
 "src/sc_neurocore/network/spike_recording.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }
 "src/sc_neurocore/network/spike_recording_descriptor.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/network/topology.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
@@ -847,7 +842,7 @@
 "src/sc_neurocore/nir_bridge/snntorch_bridge.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/nir_bridge/stdp.py" = { DOC101 = 2, DOC103 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/online_learning/eprop.py" = { D105 = 1, DOC105 = 3, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/online_learning/online_trainer.py" = { D102 = 3, D105 = 2, D205 = 1, DOC105 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
+"src/sc_neurocore/online_learning/online_trainer.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/optics/photonic_layer.py" = { D100 = 1, D200 = 1, D205 = 2, D400 = 1, D401 = 2 }
 "src/sc_neurocore/optimizer/resource_optimizer.py" = { DOC105 = 1 }
 "src/sc_neurocore/optimizer/sc_optimizer.py" = { D101 = 7, D102 = 1, D401 = 2 }
@@ -868,7 +863,6 @@
 "src/sc_neurocore/quantum/hybrid.py" = { D100 = 1, D105 = 1, D200 = 1, D205 = 1, D400 = 1 }
 "src/sc_neurocore/quantum/hybrid_pipeline.py" = { D100 = 1, D101 = 1, D102 = 1 }
 "src/sc_neurocore/quantum/noise_models.py" = { D100 = 1, D101 = 1, D102 = 2 }
-"src/sc_neurocore/quantum/param_shift.py" = { D100 = 1, D101 = 1, D102 = 2 }
 "src/sc_neurocore/quantum/qec.py" = { D102 = 3, D400 = 1, D403 = 1 }
 "src/sc_neurocore/quantum/sc_quantum_compiler.py" = { D102 = 1, DOC105 = 3, DOC201 = 1, DOC203 = 3 }
 "src/sc_neurocore/quantum_cognition/__init__.py" = { D301 = 1 }
@@ -884,7 +878,7 @@
 "src/sc_neurocore/quantum_cognition/spin_pool.py" = { DOC101 = 1, DOC103 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/quantum_cognition/studio_hook.py" = { DOC105 = 1, DOC203 = 2 }
 "src/sc_neurocore/recorders/spike_recorder.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/reservoir/auto_reservoir.py" = { D102 = 3, DOC105 = 3, DOC203 = 1 }
+"src/sc_neurocore/reservoir/auto_reservoir.py" = { DOC105 = 3, DOC203 = 1 }
 "src/sc_neurocore/residual/blocks.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1 }
 "src/sc_neurocore/resilience/fault_suite.py" = { DOC105 = 2, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/robotics/cpg.py" = { D100 = 1, D102 = 1, D105 = 1, D205 = 1 }
