@@ -103,6 +103,8 @@ first.
 After a sign-out the browser loads the Studio afresh. Nothing of the work is
 left on the page or in the tab, and a share link is taken out of the address.
 When the service does not confirm the sign-out, the fresh page gives the reason.
+A file or a script that was not ready yet when you asked to sign out is not
+saved any more, so wait for an export before you leave.
 Sessions saved in this browser stay there until you delete them. A session that
 ends by itself, for instance because it has expired, leaves the work on the
 page; sign in again to save it.

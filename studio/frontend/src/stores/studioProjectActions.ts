@@ -28,6 +28,7 @@ import {
   studioProjectSavedState,
   studioProjectStateFromLoadResponse,
 } from "../studioProjectState";
+import { askedNow } from "../personAtPage";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
 import { listLoad } from "./studioListLoad";
@@ -56,36 +57,25 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  * The server project actions: saving, branching a refused edit, loading, listing, deleting and
  * restoring projects. A save states the revision it was based on, and a save the server refuses as
  * stale keeps the edit so that it can be branched. What a person asked for stands at the service even
- * when they sign out before the answer, but the answer changes nothing on the page any more. Loading a
- * project restores its state and shows the restored experiment through runRestoredExperiment; a delete
- * or a restore refreshes both the list and the trash.
+ * when they sign out before the answer, but the answer changes nothing on the page any more, and a list or
+ * a project does not arrive. Loading a project restores its state and shows the restored experiment through
+ * runRestoredExperiment; a delete or a restore refreshes both the list and the trash.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
  * @param runRestoredExperiment - Shows a restored experiment: loads the restored model's details
  *   without replacing the restored inputs, then runs the simulation.
- * @param versions - Per-store counters shared by server projects and local sessions, and the one of
- *   the sign-outs: a list or a project asked for before one does not arrive after it.
+ * @param versions - Per-store counters shared by server projects and local sessions.
  * @returns The actions.
  */
 export function createStudioProjectActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
-  versions = { load: 0, opened: 0, person: 0 },
+  versions = { load: 0, opened: 0 },
 ): StudioProjectActions {
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
-  const person = (): number => versions.person;
-  /**
-   * Note who asks now.
-   *
-   * @returns Tells whether that person is still signed in.
-   */
-  const sameAsker = (): (() => boolean) => {
-    const asker = person();
-    return () => asker === person();
-  };
   const refreshBoth = async (): Promise<void> => {
     await Promise.all([get().listServerProjects(), get().listDeletedServerProjects()]);
   };
@@ -93,7 +83,7 @@ export function createStudioProjectActions(
   saveProjectToServer: async (name) => {
     const { projectRevision, projectSaveNotice, refusedEdit } = get();
     const workspace = versions.opened;
-    const awaited = sameAsker();
+    const awaited = askedNow();
     const expected = studioProjectExpectedRevision(projectRevision, name);
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
@@ -134,7 +124,7 @@ export function createStudioProjectActions(
   keepRefusedEdit: async (branchName) => {
     const { refusedEdit: pending, projectSaveNotice, keepingRefusedEdit } = get();
     if (!pending || keepingRefusedEdit) return;
-    const awaited = sameAsker();
+    const awaited = askedNow();
     set({ keepingRefusedEdit: true, projectBranchMessage: null });
     try {
       const branch = await apiBranchRefusedEdit(pending.name, pending.state, pending.baseRevision, branchName);
@@ -159,7 +149,7 @@ export function createStudioProjectActions(
 
   loadProjectFromServer: async (name, revision = null) => {
     const version = ++versions.load;
-    const stillThere = sameAsker();
+    const stillThere = askedNow();
     const awaited = (): boolean => version === versions.load && stillThere();
     try {
       const data = await apiLoadProject(name, revision);
@@ -182,10 +172,10 @@ export function createStudioProjectActions(
 
   // The list also follows a save or a branch, which stands whatever becomes of the list.
   listServerProjects: listLoad(set, "serverProjectsError",
-    async () => studioProjectListLoadedState(await apiListProjects()), person),
+    async () => studioProjectListLoadedState(await apiListProjects()), askedNow),
 
   deleteServerProject: async (name) => {
-    const awaited = sameAsker();
+    const awaited = askedNow();
     try {
       await apiDeleteProject(name);
       if (awaited()) await refreshBoth();
@@ -195,10 +185,10 @@ export function createStudioProjectActions(
   },
 
   listDeletedServerProjects: listLoad(set, "deletedProjectsError",
-    async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted), person),
+    async () => studioProjectDeletedListedState((await apiListDeletedProjects()).deleted), askedNow),
 
   restoreDeletedServerProject: async (token) => {
-    const awaited = sameAsker();
+    const awaited = askedNow();
     try {
       await apiRestoreProject(token);
       if (awaited()) await refreshBoth();

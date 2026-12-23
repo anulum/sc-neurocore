@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "react";
 import { downloadProjectDataset, exportProjectDataset, listProjectDatasets, type DatasetExportFormat, type ProjectDataset } from "../api/projectDatasetsApi";
 import { failureText } from "../failureText";
+import { forWhoAsked } from "../personAtPage";
 
 const EXPORT_FORMATS: readonly DatasetExportFormat[] = ["npz", "npy", "csv"];
 
@@ -64,17 +65,15 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
     setError("");
     setExportStatus("");
     setExporting({ datasetId: dataset.dataset_id, format });
-    try {
-      await exportProjectDataset(dataset, format, request.signal);
+    await forWhoAsked(() => exportProjectDataset(dataset, format, request.signal), () => {
       applyWhileActive(request.signal, () => {
         setExportStatus(`Verified ${format.toUpperCase()} export downloaded.`);
       });
-    } catch (failure) {
+    }, (failure) => {
       applyWhileActive(request.signal, () => { setError(failureText(failure)); });
-    } finally {
-      exportRequest.current = null;
-      applyWhileActive(request.signal, () => { setExporting(null); });
-    }
+    });
+    exportRequest.current = null;
+    applyWhileActive(request.signal, () => { setExporting(null); });
   }
 
   useEffect(() => {
@@ -106,7 +105,7 @@ export default function ProjectDatasets({ name, refresh, exportAvailable }: { na
                 </dl>
               </details>
               <button type="button" onClick={() => {
-                void downloadProjectDataset(dataset).catch((failure: unknown) => { setError(failureText(failure)); });
+                void forWhoAsked(() => downloadProjectDataset(dataset), () => undefined, (failure) => { setError(failureText(failure)); });
               }}>Download Spike Log</button>
               {exportAvailable && dataset.source_kind !== "nwb" && EXPORT_FORMATS.map(format => {
                 const active = exporting?.datasetId === dataset.dataset_id && exporting.format === format;

@@ -55,6 +55,7 @@ import {
 import { studioGraphValidatedState, studioGraphValidationLocatedState } from "../studioGraphValidation";
 import { studioDuplicatePlan, studioDuplicateSummary } from "../studioGraphDuplicate";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { askedNow, forWhoAsked } from "../personAtPage";
 import {
   networkNirExportNotice,
   networkNirExportPlan,
@@ -155,13 +156,11 @@ export type StudioGraphActions = Pick<StudioStoreActions,
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
- * @param versions - The per-store counters, of which `person` counts the sign-outs.
  * @returns The graph-editing actions.
  */
 export function createStudioGraphActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
-  versions: { person: number },
 ): StudioGraphActions {
   // The adds of populations still waiting for the server, run one after another.
   let populationAdds: Promise<void> = Promise.resolve();
@@ -179,8 +178,8 @@ export function createStudioGraphActions(
    * @returns Whether it is still open, with the same person at the page.
    */
   const workspaceAsked = (): (() => boolean) => {
-    const context = get().graphContextToken, { person } = versions;
-    return () => get().graphContextToken === context && versions.person === person;
+    const context = get().graphContextToken, theirs = askedNow();
+    return () => get().graphContextToken === context && theirs();
   };
 
   /**
@@ -206,18 +205,15 @@ export function createStudioGraphActions(
   const saveNetworkFile = async <Made>(
     ask: (graph: NetworkGraph) => Promise<Made>, save: (made: Made) => string, failure: string,
   ): Promise<void> => {
-    const s = get(), here = networkAsked(), { person } = versions;
+    const s = get(), here = networkAsked();
     const ofTheOneLeft = (text: string) => ({ graphNotice: `About the network you left: ${text}` });
-    try {
-      const made = await ask(studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed));
-      if (versions.person !== person) return;
+    await forWhoAsked(() => ask(studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed)), (made) => {
       const said = save(made);
       set(here() ? { graphNotice: said } : ofTheOneLeft(said));
-    } catch (e) {
-      if (versions.person !== person) return;
+    }, (e) => {
       const refused = studioGraphFailureState(e, failure);
       set(here() ? refused : ofTheOneLeft(refused.error));
-    }
+    });
   };
 
   return {

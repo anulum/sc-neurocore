@@ -23,26 +23,26 @@ type ListError =
  * @param set - Writes a patch into the store.
  * @param error - The state that holds this list's failure.
  * @param read - Asks the service for the list and gives the state it becomes.
- * @param person - For a list only a signed-in person may read: a number that changes when they sign out.
- *   A list asked for before that is dropped, and so is its failure.
+ * @param asked - For a list only a signed-in person may read: notes who asks, and tells whether the page is
+ *   still theirs. A list asked for by somebody who has signed out since is dropped, and so is its failure.
  * @returns The action that loads the list. It never rejects.
  */
 export function listLoad(
   set: (patch: Partial<StudioState>) => void,
   error: ListError,
   read: () => Promise<Partial<StudioState>>,
-  person: () => number = () => 0,
+  asked: () => () => boolean = () => () => true,
 ): () => Promise<void> {
   let latest = 0;
   return async () => {
     const request = ++latest;
-    const asker = person();
+    const theirs = asked();
     let patch: Partial<StudioState>;
     try {
       patch = { ...(await read()), [error]: null };
     } catch (failure: unknown) {
       patch = { [error]: failureText(failure) };
     }
-    if (request === latest && asker === person()) set(patch);
+    if (request === latest && theirs()) set(patch);
   };
 }

@@ -41,6 +41,7 @@ import { useCandidateJobs } from "../useCandidateJobs";
 import CandidateJobHistory from "./CandidateJobHistory";
 import CandidateCatalogueStart from "./CandidateCatalogueStart";
 import { failureText } from "../failureText";
+import { forWhoAsked } from "../personAtPage";
 
 const button: CSSProperties = {
   background: "transparent",
@@ -89,21 +90,18 @@ export default function CandidatePanel() {
   const packet = result !== null && "packet_sha256" in result ? result : null;
 
   /**
-   * Download retained bytes under the selected job's original identity.
+   * Download retained bytes under the selected job's original identity, for the person who asks.
    *
    * @param job - Exact retained record whose artifact the caller selected.
    * @param path - Relative artifact path declared by the selected job.
    */
   async function downloadJobArtifact(job: CandidateJob, path: string): Promise<void> {
-    try {
-      const artifact = await candidateJobArtifact(job.job_id, path);
+    await forWhoAsked(() => candidateJobArtifact(job.job_id, path), (artifact) => {
       const filename = path === "result.json" && job.admission.candidate_operation === "review"
         ? candidateFileName({ name: job.admission.candidate_name }, "review")
         : `${job.job_id}.${path}`;
       downloadBrowserArtefact(artifact, filename);
-    } catch (error) {
-      setOutcome({ ...NOTHING, message: failureText(error) });
-    }
+    }, (error) => { setOutcome({ ...NOTHING, message: failureText(error) }); });
   }
 
   /**

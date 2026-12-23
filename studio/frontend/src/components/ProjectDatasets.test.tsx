@@ -15,6 +15,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setStudioAuthToken } from "../api/http";
+import { signOutBegins, signOutEnds } from "../personAtPage";
 import {
   attachProjectDataset,
   downloadProjectDataset,
@@ -297,6 +298,50 @@ it("shows signed proof, exports the selected dataset, and hides DVS actions for 
   expect(panel.querySelector("[role='alert']")?.textContent).toBe("Recording changed.");
   expect(downloads).toEqual(["recording.csv-export.zip"]);
 });
+
+// Only a signed bundle of an approved catalogue gives a real dataset, and there is none to run against here; what
+// these cases show is that both downloads ask who is at the page, as the live cases of the other files do.
+it.each([
+  ["the recording", "Download Spike Log", recordingRoute, recording, recordingDigest, "recording.slog"],
+  ["an export", "Export NPZ with evidence", statusRoute + "/artifact", archive, archiveDigest, "recording.dvs-export.zip"],
+] as const)("hands %s, or why there is none, to nobody once a sign-out has begun", async (_, label, route, bytes, digest, filename) => {
+  const held: ServerResponse[] = [];
+  respond = (request, response) => {
+    if (request.path === collection) json(response, [data]);
+    else if (request.path === route) held.push(response);
+    else json(response, { job_id: jobId, status: "completed", error: null, result: receipt });
+  };
+  /** Ask for the file, and wait until the service has the request. */
+  async function ask(panel: HTMLElement): Promise<ServerResponse> {
+    await act(async () => { action(panel, label).click(); });
+    await expect.poll(() => held.length).toBe(1);
+    const [response] = held.splice(0);
+    if (response === undefined) throw new Error("The service has no request for the file.");
+    return response;
+  }
+  const panel = await mountPanel();
+  await expectPanel(panel, label);
+  for (const answer of [
+    (response: ServerResponse) => { binary(response, bytes, digest); },
+    (response: ServerResponse) => { json(response, { detail: "Recording changed." }, 409); },
+  ]) {
+    const response = await ask(panel);
+    signOutBegins();
+    try {
+      answer(response);
+      await expectPanel(panel, label);
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+    } finally {
+      signOutEnds();
+    }
+    expect(downloads).toEqual([]);
+    expect(panel.textContent).not.toContain("export downloaded");
+    expect(panel.querySelector("[role='alert']")).toBeNull();
+  }
+
+  binary(await ask(panel), bytes, digest);
+  await expect.poll(async () => { await act(async () => { await Promise.resolve(); }); return downloads; }).toEqual([filename]);
+}, 20_000);
 
 it("reports a refused project list without exposing dataset actions", async () => {
   respond = (_, response) => { json(response, { detail: "The project is unavailable." }, 404); };

@@ -23,6 +23,7 @@ import PropheseeRecordingDetails from "./PropheseeRecordingDetails";
 import RecordingReceipt from "./RecordingReceipt";
 import SpikeLogReceipt from "./SpikeLogReceipt";
 import { failureText } from "../failureText";
+import { forWhoAsked } from "../personAtPage";
 
 /** State needed to cancel either staging or an admitted run. */
 interface RecordingRun {
@@ -395,7 +396,7 @@ export default function RecordingsPanel() {
                       : <RecordingReceipt result={job.result} />)}
       {job?.result && !("spike_log" in job.result) && job.result.artifact_sha256 && (
         <button type="button" onClick={() => {
-          void downloadRecording(job).catch((error: unknown) => { setError(failureText(error)); });
+          void forWhoAsked(() => downloadRecording(job), () => undefined, (error) => { setError(failureText(error)); });
         }}>Download verified recording</button>
       )}
       {projectRevision !== null && (

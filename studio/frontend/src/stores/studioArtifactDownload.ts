@@ -7,8 +7,10 @@
 // SC-NeuroCore — Evidence download diagnostic ownership
 
 import { fetchStudioJobArtifact } from "../api/client";
+import { downloadBrowserArtefact } from "../browserArtefactDownload";
 import { evidenceBundleArtifactDownloadPlan, evidenceBundleDownloadSelection,
   type EvidenceBundleSurface } from "../evidenceBundles";
+import { askedNow } from "../personAtPage";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -17,6 +19,7 @@ import type { StudioState } from "./studioTypes";
  * Each invocation owns its captured artifact download, even if a replacement
  * bundle arrives. Only the latest invocation for the unchanged bundle may
  * publish an error. Byte verification remains mandatory before browser save.
+ * Once the person who asked has asked to sign out, nothing is saved or said.
  *
  * @param get - Read the live bundle slots after asynchronous work.
  * @param set - Apply only this download's owned diagnostic patch.
@@ -27,7 +30,7 @@ export function createStoreArtifactDownloader(
 ): StudioState["downloadEvidenceBundleArtifactForSurface"] {
   const latest = new Map<EvidenceBundleSurface, symbol>();
   return async (surface, relativePath) => {
-    const token = Symbol();
+    const token = Symbol(), theirs = askedNow();
     latest.set(surface, token);
     const bundle = evidenceBundleDownloadSelection(surface, get()).bundle;
     const plan = evidenceBundleArtifactDownloadPlan(surface, relativePath, get());
@@ -35,9 +38,9 @@ export function createStoreArtifactDownloader(
     set(plan.startState);
     try {
       const payload = await fetchStudioJobArtifact(plan.jobId, plan.relativePath);
-      await plan.writePayload(payload);
+      await plan.writePayload(payload, (checked, path) => { if (theirs()) downloadBrowserArtefact(checked, path); });
     } catch (error: unknown) {
-      if (latest.get(surface) === token
+      if (theirs() && latest.get(surface) === token
         && evidenceBundleDownloadSelection(surface, get()).bundle === bundle) {
         set(plan.failureState(error));
       }

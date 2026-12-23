@@ -14,6 +14,7 @@
 import { useCallback, useRef, useState } from "react";
 
 import { downloadBrowserArtefact } from "./browserArtefactDownload";
+import { forWhoAsked } from "./personAtPage";
 import {
   emptyEvidenceCart,
   type EvidenceCart,
@@ -29,6 +30,7 @@ import {
   simulationResultIdentity,
   type QueueDecision,
 } from "./evidenceCartController";
+import { failureText } from "./failureText";
 import { useStudioStore } from "./stores/studio";
 import { STUDIO_BUSY_REFUSAL } from "./studioAnalysisState";
 
@@ -38,7 +40,10 @@ export interface EvidenceCartSession {
   error: string | null;
   exportBundle: EvidenceCartExportBundle | null;
   exportSatisfiesGuided: boolean;
-  /** Verify and hand the cart to the browser; display failures and reject for the caller. */
+  /**
+   * Verify and hand the cart to the browser; display failures and reject for the caller. Once the person who
+   * asks has asked to sign out, nothing is saved or displayed.
+   */
   exportSessionCart: () => Promise<void>;
   runAnalysisIntoCart: () => Promise<void>;
   runSimulationIntoCart: () => Promise<void>;
@@ -76,19 +81,16 @@ export function useEvidenceCartSession(): EvidenceCartSession {
     setError(null);
   }, []);
 
-  const exportSessionCart = useCallback(async () => {
-    try {
-      const result = await exportEvidenceCartWithVerification(cart);
-      if (!result.ok) throw new Error(result.error);
-      downloadBrowserArtefact(result.blob, result.filename);
-      setExportBundle(result.bundle);
-      setExportItemCount(cart.items.length);
-      setError(null);
-    } catch (error: unknown) {
-      setError(error instanceof Error ? error.message : "Evidence cart export failed.");
-      throw error;
-    }
-  }, [cart]);
+  const exportSessionCart = useCallback(() => forWhoAsked(() => exportEvidenceCartWithVerification(cart), (result) => {
+    if (!result.ok) throw new Error(result.error);
+    downloadBrowserArtefact(result.blob, result.filename);
+    setExportBundle(result.bundle);
+    setExportItemCount(cart.items.length);
+    setError(null);
+  }, (error) => {
+    setError(failureText(error));
+    throw error;
+  }), [cart]);
 
   const runSimulationIntoCart = useCallback(async () => {
     const beforeState = useStudioStore.getState();

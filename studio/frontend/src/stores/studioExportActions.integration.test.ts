@@ -29,8 +29,24 @@ let server: CandidateTestServer | undefined;
 
 /** Every request the page starts, as method and path, with the body of each POST; recorded as it leaves. */
 const requests: { line: string; body: string | null }[] = [];
-/** A reply the test holds back until it says so; the reply itself is not changed. */
-let hold: { path: string; arrived: () => void; gate: Promise<void>; release: () => void } | null = null;
+/** The replies the test holds back until it says so, by path; a reply itself is not changed. */
+const holds = new Map<string, { arrived: () => void; gate: Promise<void> }>();
+/** Lets every held reply go; called again after each case, so that a failed one leaves none behind. */
+const releases: (() => void)[] = [];
+
+/**
+ * Hold back the next reply to a path.
+ *
+ * @param path - The path.
+ * @returns How to wait until the service has replied, and how to let the reply through.
+ */
+function holdReply(path: string): { reached: Promise<void>; release: () => void } {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  releases.push(release);
+  const reached = new Promise<void>((resolve) => { holds.set(path, { arrived: resolve, gate }); });
+  return { reached, release };
+}
 
 /** One file the page saved, with its bytes read while its URL was live. */
 interface Saved { name: string; type: string; bytes: Promise<string> | null }
@@ -52,8 +68,11 @@ beforeAll(async () => {
       requests.push({ line, body: request.method === "POST" ? await request.clone().text() : null });
     },
     afterAsyncResponse: async ({ request }) => {
-      const held = hold;
-      if (held !== null && new URL(request.url).pathname === held.path) { held.arrived(); await held.gate; }
+      const { pathname } = new URL(request.url), held = holds.get(pathname);
+      if (held === undefined) return;
+      holds.delete(pathname);
+      held.arrived();
+      await held.gate;
     },
   };
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
@@ -64,8 +83,8 @@ beforeAll(async () => {
 
 beforeEach(() => { requests.length = 0; saved.length = 0; });
 afterEach(async () => {
-  hold?.release();
-  hold = null;
+  for (const release of releases.splice(0)) release();
+  holds.clear();
   // An edit near the end of the case may have scheduled its own run; let it start before waiting for the Studio.
   await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
   // A simulation queued during the case would otherwise run in the next one.
@@ -127,19 +146,15 @@ const SERVER_EXPORTS = [
 describe("exports that go to the server", () => {
   it.each(SERVER_EXPORTS)("%s waits until the chosen model's details have arrived", async (_, start, route) => {
     await chooseModel("AdExNeuron");
-    let arrived!: () => void;
-    const reached = new Promise<void>((resolve) => { arrived = resolve; });
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    hold = { path: "/api/models/Izhikevich2007Neuron", arrived, gate, release };
+    const details = holdReply("/api/models/Izhikevich2007Neuron");
     const choosing = get().selectModel("Izhikevich2007Neuron");
-    await reached;
+    await details.reached;
     expect(get().selectedModelName).toBe("Izhikevich2007Neuron");
     await start(get());
     expect(get().error).toBe("Selected model is still loading");
     expect(requests.filter((request) => request.line === `POST ${route}`)).toStrictEqual([]);
     expect(saved).toStrictEqual([]);
-    release();
+    details.release();
     await choosing;
   }, 120_000);
 
@@ -166,6 +181,89 @@ describe("exports that go to the server", () => {
   }, 120_000);
 });
 
+describe("what the server makes for a person who is signed in", () => {
+  const password = crypto.randomUUID();
+  let accounts: CandidateTestServer | undefined, before = "";
+  /** What takes the page from that person, from the moment they ask to sign out. */
+  const LEAVING: Record<string, () => Promise<void>> = {
+    "that person has asked to sign out": async () => {
+      const goodbye = holdReply("/api/studio/auth/logout");
+      void get().logoutBrowserUser();
+      await goodbye.reached;
+    },
+    "that person has signed out": () => get().logoutBrowserUser(),
+    "another person has signed in": async () => { await get().logoutBrowserUser(); await get().loginBrowserUser("bob", password); },
+  };
+  /** What the page says and shows of the exports. */
+  const shown = () => {
+    const { error, codeExperimentKey, codeScript, codeOneliner, codeReplayScript, codeExperimentSha256 } = get();
+    return { error, codeExperimentKey, codeScript, codeOneliner, codeReplayScript, codeExperimentSha256 };
+  };
+
+  beforeAll(async () => {
+    before = window.location.href;
+    accounts = await startCandidateTestServer(password);
+  }, 90_000);
+  beforeEach(async () => {
+    dom.happyDOM.setURL(accounts?.origin ?? "");
+    await get().loginBrowserUser("alice", password);
+    useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v"], duration: 20 });
+  }, 60_000);
+  afterEach(async () => {
+    for (const release of releases.splice(0)) release();
+    await dom.happyDOM.waitUntilComplete();
+    await get().logoutBrowserUser();
+    dom.happyDOM.setURL(before);
+  }, 60_000);
+  afterAll(async () => { await accounts?.stop(); });
+
+  const cases = SERVER_EXPORTS.flatMap(([name, start, route]) => Object.entries(LEAVING).map(([when, leave]) => ({ name, when, start, route, leave })));
+
+  it.each(cases)("does not reach the next one: $name, once $when", async ({ start, route, leave }) => {
+    const answer = holdReply(route);
+    const making = start(get());
+    await answer.reached;
+    await leave();
+    const left = shown();
+    expect(left).toMatchObject({ error: null, codeScript: "" });
+    answer.release();
+    await making;
+
+    expect(saved).toStrictEqual([]);
+    expect(shown()).toStrictEqual(left);
+  }, 120_000);
+
+  it.each(cases)("does not tell the next one why $name was refused, once $when", async ({ start, route, leave }) => {
+    // The service refuses a step of time that runs backwards, and whoever asks and stays is told.
+    useStudioStore.setState({ dt: -1 });
+    await start(get());
+    expect(get().error).toMatch(/dt/);
+    useStudioStore.setState({ error: null });
+    const answer = holdReply(route);
+    const making = start(get());
+    await answer.reached;
+    await leave();
+    answer.release();
+    await making;
+    expect(shown()).toMatchObject({ error: null, codeScript: "" });
+  }, 120_000);
+
+  it("shows no script in a session that did not ask for it, even at the same inputs", async () => {
+    get().saveSession("the same inputs");
+    try {
+      const answer = holdReply("/api/codegen");
+      const writing = get().runCodegen();
+      await answer.reached;
+      get().loadSession("the same inputs");
+      const opened = shown();
+      answer.release();
+      await writing;
+      expect(shown()).toStrictEqual(opened);
+      expect(opened.codeScript).toBe("");
+    } finally { get().deleteSession("the same inputs"); }
+  }, 120_000);
+});
+
 describe("the Python script", () => {
   it("sends the chosen experiment and shows the script, one-liner, replay script and digest the service wrote for it", async () => {
     await chooseModel("AdExNeuron");
@@ -186,15 +284,11 @@ describe("the Python script", () => {
 
   it("drops the script of an equation that can no longer be identified when it arrives", async () => {
     useStudioStore.setState({ sourceMode: "ode" });
-    let arrived!: () => void;
-    const reached = new Promise<void>((resolve) => { arrived = resolve; });
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
-    hold = { path: "/api/codegen", arrived, gate, release };
+    const script = holdReply("/api/codegen");
     const writing = get().runCodegen();
-    await reached;
+    await script.reached;
     get().setEquations([`dv/dt = -v ${String.fromCharCode(0xd800)}`]);
-    release();
+    script.release();
     await expect(writing).resolves.toBeUndefined();
     expect(get().codeExperimentKey).toBeNull();
     expect(requests.filter((request) => request.line === "POST /api/codegen")).toHaveLength(1);

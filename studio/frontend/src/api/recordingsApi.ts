@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio recording transport
 
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { askedNow } from "../personAtPage";
 import { authHeaders, json } from "./http";
 
 /** Format of an uploaded source or saved recording. */
@@ -435,11 +436,12 @@ export async function cancelRecording(jobId: string): Promise<RecordingJob> {
 }
 
 /**
- * Save a complete artifact matching the verified job receipt.
+ * Save a complete artifact matching the verified job receipt, for the person who asks.
  *
  * @param job - Completed job and its verified size and digest.
  */
 export async function downloadRecording(job: RecordingJob): Promise<void> {
+  const theirs = askedNow();
   const result = job.result;
   if (result === null || "spike_log" in result || result.artifact_sha256 === undefined) {
     throw new Error("The recording job has no downloadable artefact.");
@@ -455,6 +457,7 @@ export async function downloadRecording(job: RecordingJob): Promise<void> {
   if (body.size !== result.artifact_bytes) {
     throw new Error("The download is incomplete.");
   }
+  if (!theirs()) return;
   downloadBrowserArtefact(body, "aedat2" in result ? "recording.aedat2-import.zip" :
     "aedat31" in result ? "recording.aedat31-import.zip" :
     "tabular_dvs" in result ? "recording.dvs-table-import.zip" :

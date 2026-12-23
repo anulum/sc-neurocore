@@ -58,8 +58,8 @@ export function createStudioStoreActions(
   const training = createStudioTrainingActions(set, get);
   // A pending open, or a model, template, preset or source chosen meanwhile,
   // supersedes earlier opens. Only a successful open retires the workspace
-  // that submitted a save. `person` counts the sign-outs.
-  const versions = { load: 0, opened: 0, person: 0 };
+  // that submitted a save.
+  const versions = { load: 0, opened: 0 };
   const workspace = createStudioWorkspaceActions(set, get, versions);
   const { runRestoredExperiment } = workspace;
 
@@ -75,7 +75,7 @@ export function createStudioStoreActions(
       set(capabilityFailureState(error));
     }
   },
-  ...createStudioAuthActions(set, get, training, versions),
+  ...createStudioAuthActions(set, get, training),
   ...createStudioAdminActions(set, get),
 
   ...createStudioRunActions(set, get),
@@ -86,11 +86,11 @@ export function createStudioStoreActions(
     set(studioStageOutcomeState(stage, failure, get()));
   },
 
-  ...createStudioExportActions(set, get),
+  ...createStudioExportActions(set, get, versions),
 
   ...createStudioProjectActions(set, get, runRestoredExperiment, versions),
 
-  ...createStudioGraphActions(set, get, versions),
+  ...createStudioGraphActions(set, get),
 
   ...training.actions,
 

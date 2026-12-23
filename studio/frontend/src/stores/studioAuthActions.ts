@@ -24,6 +24,7 @@ import {
   syncStoredStudioAuthToken,
 } from "../studioAuthSession";
 import { studioAdminSessionState } from "../adminStoreState";
+import { signOutBegins, signOutEnds } from "../personAtPage";
 import { studioProjectSignedOutState } from "../studioProjectState";
 import { trainingSignedOutState } from "../trainingStoreState";
 import type { StudioTrainingActionBinding } from "./studioTrainingActions";
@@ -45,21 +46,13 @@ export type StudioAuthActions = Pick<StudioStoreActions,
  * @param get - Reads the store as it stands.
  * @param training - The training binding, whose release hook stops following the training job
  *   when the user signs out.
- * @param versions - The per-store counters, of which `person` counts the sign-outs: the project
- *   actions drop what was asked for before one.
  * @returns The actions.
  */
 export function createStudioAuthActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   training: Pick<StudioTrainingActionBinding, "releaseTrainingSession">,
-  versions: { person: number },
 ): StudioAuthActions {
-  /** Let go of what the signed-in person has asked for until now: no answer to it changes the page any more. */
-  const letGo = (): void => {
-    training.releaseTrainingSession();
-    versions.person += 1;
-  };
   return {
   loadAuthSession: async () => {
     const currentToken = syncStoredStudioAuthToken(setStudioAuthToken);
@@ -93,15 +86,18 @@ export function createStudioAuthActions(
     }
   },
   logoutBrowserUser: async () => {
-    letGo();
+    // From here on no answer changes the page any more, neither to what was asked before nor to what is asked meanwhile.
+    training.releaseTrainingSession();
+    signOutBegins();
     set({ ...studioAuthLoadingState(), graphJobRecovery: null, graphSimResult: null });
     try {
       await logoutStudioBrowserUser();
     } catch (error: unknown) {
       set(studioAuthLogoutFailureState(error));
     } finally {
-      // Until now the page still had the token, so it could ask for more while the sign-out was on its way.
-      letGo();
+      // Until now the page still had the token, so it could follow another training job while the sign-out was on its way.
+      training.releaseTrainingSession();
+      signOutEnds();
       clearStoredStudioAuthToken();
       syncStoredStudioAuthToken(setStudioAuthToken);
       set({ ...studioAdminSessionState, ...studioAuthLogoutCompleteState(), ...trainingSignedOutState(), ...studioProjectSignedOutState() });

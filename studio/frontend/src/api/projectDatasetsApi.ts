@@ -7,6 +7,7 @@
 // SC-NeuroCore — Project dataset transport
 
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { askedNow } from "../personAtPage";
 import { authHeaders, json } from "./http";
 
 /** Path-free proof attached to an actor's saved project. */
@@ -70,11 +71,12 @@ export async function listProjectDatasets(name: string, signal: AbortSignal): Pr
 }
 
 /**
- * Save the native recording after matching the accepted receipt.
+ * Save the native recording after matching the accepted receipt, for the person who asks.
  *
  * @param dataset - Actor-owned dataset receipt.
  */
 export async function downloadProjectDataset(dataset: ProjectDataset): Promise<void> {
+  const theirs = askedNow();
   const response = await fetch(collection(dataset.project) + "/" + dataset.dataset_id + "/recording", {
     headers: authHeaders(),
   });
@@ -86,7 +88,7 @@ export async function downloadProjectDataset(dataset: ProjectDataset): Promise<v
   if (String(body.size) !== dataset.artifact.target.byte_length) {
     throw new Error("The recording download is incomplete.");
   }
-  downloadBrowserArtefact(body, "recording.slog");
+  if (theirs()) downloadBrowserArtefact(body, "recording.slog");
 }
 
 /** Supported external file representations of an approved DVS dataset. */
@@ -109,7 +111,8 @@ interface DatasetExportJob {
 }
 
 /**
- * Export the exact saved dataset through the supervised conversion job and save its evidence ZIP.
+ * Export the exact saved dataset through the supervised conversion job and save its evidence ZIP for the
+ * person who asks.
  *
  * @param dataset - Actor-owned signed dataset and exact saved revision.
  * @param format - Desired representation of the native DVS recording.
@@ -118,6 +121,7 @@ interface DatasetExportJob {
 export async function exportProjectDataset(
   dataset: ProjectDataset, format: DatasetExportFormat, signal: AbortSignal,
 ): Promise<void> {
+  const theirs = askedNow();
   const route = collection(dataset.project) + "/" + dataset.dataset_id + "/export";
   let job = await json<DatasetExportJob>(await fetch(route, {
     method: "POST",
@@ -145,5 +149,5 @@ export async function exportProjectDataset(
   if (body.size !== job.result.artifact_bytes) {
     throw new Error("The export download is incomplete.");
   }
-  downloadBrowserArtefact(body, format === "npz" ? "recording.dvs-export.zip" : `recording.${format}-export.zip`);
+  if (theirs()) downloadBrowserArtefact(body, format === "npz" ? "recording.dvs-export.zip" : `recording.${format}-export.zip`);
 }
