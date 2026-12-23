@@ -228,7 +228,8 @@ async function review(latest: string): Promise<void> {
  *
  * The service's own job manager and archive writer make them, a job for each; over its route, which starts a process
  * for every archive, a thousand would take many minutes. The process that makes them ends before the case does: it is
- * stopped after four minutes, and it stops by itself when the test run is gone. Without all archives the files are removed.
+ * stopped after four minutes, and it stops by itself when the test run is gone. It is told which process that is, since
+ * the run may end while it still loads the service. Without all archives the files are removed.
  *
  * @param files - The directory of the service.
  * @param count - How many archives.
@@ -240,19 +241,23 @@ async function fill(files: string, count: number): Promise<void> {
     "from sc_neurocore.studio.app import create_app",
     "from sc_neurocore.studio.platform import JsonlAuditSink, write_studio_audit_quarantine_archive",
     "from sc_neurocore.studio.platform.settings import StudioRuntimeSettings",
-    "tests, files, log = os.getppid(), Path(sys.argv[1]), Path(sys.argv[1], 'audit.jsonl')",
+    "def go_on():",
+    "    if os.getppid() != int(sys.argv[4]): raise SystemExit('The test run is gone.')",
+    "go_on()",
+    "files, log = Path(sys.argv[1]), Path(sys.argv[1], 'audit.jsonl')",
     "log.write_text(sys.argv[3])",
     "manager = create_app(StudioRuntimeSettings(job_root_path=str(files / 'jobs'), audit_log_path=str(log))).state.studio_job_manager",
     "rows = JsonlAuditSink(log).export_quarantine(limit=3).to_public_dict()",
     "def write(context): return write_studio_audit_quarantine_archive(context, quarantine_export=rows).to_public_dict()",
     "for _ in range(int(sys.argv[2])):",
-    "    if os.getppid() != tests: raise SystemExit('The test run is gone.')",
+    "    go_on()",
     "    job = manager.submit(kind='evidence', owner='studio-audit-quarantine', request_id=None, task=write)",
     "    if manager.wait(job.job_id, 30.0).status != 'completed': raise RuntimeError('An archive was not written.')",
     "manager.close()",
   ].join("\n");
   const repo = resolve(import.meta.dirname, "../../../..");
-  await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", code, files, String(count), `${legacy.join("\n")}\n`], {
+  const words = [files, String(count), `${legacy.join("\n")}\n`, String(process.pid)];
+  await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", code, ...words], {
     cwd: repo, timeout: 240_000, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`, PYTHONDONTWRITEBYTECODE: "1" },
   }).catch(async (error: unknown) => {
     await rm(files, { recursive: true });
