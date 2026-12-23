@@ -174,6 +174,20 @@ def test_the_pointers_of_the_queue_leave_their_clocks_from_registers(
 
 
 @needs_yosys
+@pytest.mark.parametrize("pointer", ["rd_ptr_gray_wr", "wr_ptr_gray_rd"])
+def test_a_flag_from_the_first_register_is_found(tmp_path: Path, pointer: str) -> None:
+    """The bench and the proof cannot see this fault: their first register never hesitates."""
+    lines = PRIMITIVES.read_text(encoding="utf-8").splitlines()
+    (flag,) = (n for n, line in enumerate(lines) if "assign" in line and f"{pointer}[1]" in line)
+    lines[flag] = lines[flag].replace(f"{pointer}[1]", f"{pointer}[0]")
+    source = tmp_path / "hasty.v"
+    source.write_text("\n".join(lines), encoding="utf-8")
+    crossings, _ = Netlist(tmp_path, [source], "sc_async_fifo").crossings()
+    hasty = {found.reader.split("[")[0] for found in crossings if not found.followed}
+    assert hasty == {pointer}
+
+
+@needs_yosys
 @pytest.mark.parametrize(
     ("second_clock", "direct", "followed"),
     [

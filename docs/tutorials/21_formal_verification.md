@@ -10,8 +10,8 @@
 
 Formal verification proves that hardware properties hold for **all
 possible inputs**, not just a finite test set. SC-NeuroCore currently ships
-93 SymbiYosys proof jobs and 603 formal statements (410 assert, 133 assume,
-60 cover) across the HDL formal tree and inline top-wrapper properties.
+94 SymbiYosys proof jobs and 614 formal statements (417 assert, 134 assume,
+63 cover) across the HDL formal tree and inline top-wrapper properties.
 
 **Prerequisites**: [SymbiYosys](https://symbiyosys.readthedocs.io/),
 [Yosys](https://yosyshq.net/yosys/), an SMT solver (Z3 or Boolector)
@@ -33,13 +33,13 @@ one configuration do not count as two jobs. The current inventory is:
 
 | Inventory | Count |
 |-----------|------:|
-| SymbiYosys `.sby` proof jobs | 93 |
-| `assert(...)` statements | 410 |
-| `assume(...)` statements | 133 |
-| `cover(...)` statements | 60 |
-| Total formal statements | 603 |
+| SymbiYosys `.sby` proof jobs | 94 |
+| `assert(...)` statements | 417 |
+| `assume(...)` statements | 134 |
+| `cover(...)` statements | 63 |
+| Total formal statements | 614 |
 
-**Total: 93 SymbiYosys proof jobs and 603 formal statements (410 assert, 133 assume, 60 cover).**
+**Total: 94 SymbiYosys proof jobs and 614 formal statements (417 assert, 134 assume, 63 cover).**
 
 The larger proof-job set covers the original stochastic-computing RTL blocks
 plus timing, masking, controller, queue, and sensor wrappers added after the

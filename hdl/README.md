@@ -68,6 +68,24 @@ cycle by cycle; `tests/test_ir_dense_rtl.py` repeats the installed Python-to-RTL
 boundary against the bit-true Python neurons. These are simulations, not board
 measurements or routed timing results.
 
+## Asynchronous FIFO
+
+`sc_async_fifo` in `sc_cdc_primitives.v` hands words from one clock to another. The job
+`formal/async_fifo.sby` proves for 2, 4 and 8 words, any two clocks and runs of every length:
+
+- the FIFO accepts a word only when there is room, and offers one only when it holds one;
+- a word stays unchanged until it is read, and comes out at its turn;
+- the pointers follow each other in order through every register between the clocks.
+
+```bash
+cd hdl/formal && sby -f async_fifo.sby
+```
+
+The proof treats every sampled bit as settled. Whether a crossing is built so that it can
+settle is a question of structure: `tests/test_clock_crossing_primitives.py` reads it from
+the netlist. `tests/test_async_fifo_rtl.py` simulates 2 to 32 words and runs both the bench
+and the proof on faulty versions, which they must refuse.
+
 ## SHD inference core
 
 `sc_shd_int_core.v` runs the SHD speech network with integer axonal delays

@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — The asynchronous FIFO keeps every word, at every supported depth
 
-"""Run the FIFO between two clocks, and show that the same bench finds its known faults."""
+"""Run the FIFO between two clocks and prove it for any two, with faulty versions as controls."""
 
 from __future__ import annotations
 
@@ -16,9 +16,14 @@ import subprocess
 
 import pytest
 
-PRIMITIVES = Path(__file__).resolve().parents[1] / "hdl/sc_cdc_primitives.v"
+HDL = Path(__file__).resolve().parents[1] / "hdl"
+PRIMITIVES = HDL / "sc_cdc_primitives.v"
 
 needs_icarus = pytest.mark.skipif(not shutil.which("iverilog"), reason="Icarus is not installed")
+needs_solver = pytest.mark.skipif(
+    not (shutil.which("sby") and shutil.which("yices-smt2")),
+    reason="SymbiYosys or Yices is not installed",
+)
 
 BENCH = """\
 `timescale 1ps/1ps
@@ -193,3 +198,54 @@ def test_a_depth_below_two_words_is_refused_by_name(
     assert (refusal in done.stdout + done.stderr) == (exponent < 1)
     if exponent < 1:
         assert done.returncode != 0
+
+
+def _prove(folder: Path, task: str, right: str = "", wrong: str = "") -> tuple[int, str]:
+    """Run one task of the proof job, on the FIFO or on a changed copy."""
+    formal = folder / "formal"
+    formal.mkdir()
+    for name in ("async_fifo.sby", "async_fifo_formal.sv"):
+        shutil.copy(HDL / "formal" / name, formal)
+    text = PRIMITIVES.read_text(encoding="utf-8")
+    if right:
+        assert text.count(right) == 1
+        text = text.replace(right, wrong)
+    (folder / PRIMITIVES.name).write_text(text, encoding="utf-8")
+    done = subprocess.run(
+        ["sby", "-f", "async_fifo.sby", task],
+        cwd=formal,
+        capture_output=True,
+        text=True,
+        timeout=240,
+    )
+    return done.returncode, done.stdout + done.stderr
+
+
+@needs_solver
+@pytest.mark.parametrize("task", ["two", "four"])
+def test_no_order_of_clock_edges_loses_a_word(tmp_path: Path, task: str) -> None:
+    """The solver moves both clocks as it likes, for runs of every length."""
+    returned, log = _prove(tmp_path, task)
+    assert returned == 0, log
+    assert "successful proof by k-induction" in log
+
+
+@needs_solver
+@pytest.mark.parametrize(
+    ("right", "wrong", "broken"),
+    [
+        ("FULL_MASK = 3 <<", "FULL_MASK = 2 <<", "room_unless_full"),
+        ("gray   <= binary_next ^ (binary_next >> 1)", "gray   <= binary ^ (binary >> 1)",
+         "codes_follow_counts"),
+        ("if (wr_en && !wr_full)\n", "if (wr_en)\n", "word_is_kept"),
+        ("(rd_ptr_gray == wr_ptr_gray_rd[1])", "(1'b0)", "word_unless_empty"),
+    ],
+    ids=["mask", "late code", "writes when full", "never empty"],
+)  # fmt: skip
+def test_the_proof_fails_for_a_wrong_fifo(
+    tmp_path: Path, right: str, wrong: str, broken: str
+) -> None:
+    """The solver names the property that no longer holds."""
+    returned, log = _prove(tmp_path, "four", right, wrong)
+    assert returned != 0
+    assert f"Assert failed in async_fifo_formal: {broken}" in log

@@ -89,7 +89,9 @@ modules of the table have a single clock.
 
 `sc_async_fifo` holds `2 ** DEPTH_LOG2` words of `DATA_WIDTH` bits. `DEPTH_LOG2` is at least
 1, which gives two words. Below that, elaboration fails and names the parameter. The tests
-run the FIFO at the values 1 to 5; no upper limit was looked for. *Added 2026-12-23:* up to
+run the FIFO at the values 1 to 5; no upper limit was looked for. The proof job
+`hdl/formal/async_fifo.sby` shows for the values 1 to 3 that no order of clock edges loses,
+repeats or changes a word. *Added 2026-12-23:* up to
 release 4.3.0 the smallest usable value was 2. With 1, Icarus refused the source, while
 Yosys went on with an undefined bit in the full flag.
 
