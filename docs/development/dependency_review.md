@@ -64,7 +64,7 @@ declared dependency or an import is a separate, reviewed change, listed under fo
 | `nirtorch` | `interop-snntorch`, `interop-sinabs` | Used: `nir_bridge/snntorch_bridge.py` loads it through the bare `import_module` alias, a form deptry does not follow. |
 | `jaxlib` | `jax`, `dev-full` | The runtime backend `jax` needs. |
 | `sinabs` | `interop-sinabs` | The interop target that the NIR interoperability lane and its tests exercise. |
-| `opentelemetry-api` | `studio`, `full` | An upper bound on FastAPI's telemetry dependency. |
+| `opentelemetry-api` | `studio`, `full` | Bounds on FastAPI's telemetry dependency: one release refuses its calls, and later minor releases are untested. |
 | `httpx2` | `studio`, `full` | Starlette's TestClient transport, which the `studio` extra provides on purpose. |
 | `torch-hd` | `hdc-reference` | The reference implementation of the HDC parity tests. |
 | `dwave-neal` | `annealing` | The reference sampler of the annealing parity tests. |

@@ -130,10 +130,9 @@ full = [
     "anyio>=4.14.2,<5",
     "pydantic>=2.12,<3",
     "starlette>=1.6,<2",
-    # FastAPI 0.165.1 passes its OpenTelemetry logger arguments positionally; opentelemetry-api
-    # 1.46.0 made them keyword-only, so every Studio request fails. Keep the bound until FastAPI
-    # calls get_logger with keywords.
-    "opentelemetry-api>=1.44,<1.46",
+    # opentelemetry-api 1.46.0 alone refuses the positional logger arguments of FastAPI before
+    # 0.168, so every Studio request fails with it; 1.46.1 takes them again.
+    "opentelemetry-api>=1.44,!=1.46.0,<1.47",
     "uvicorn[standard]>=0.20",
     "httpx>=0.27",
     "httpx2>=2.5,<3",
@@ -179,7 +178,7 @@ studio = [
     "anyio>=4.14.2,<5",
     "pydantic>=2.12,<3",
     "starlette>=1.6,<2",
-    "opentelemetry-api>=1.44,<1.46",
+    "opentelemetry-api>=1.44,!=1.46.0,<1.47",
     "uvicorn[standard]>=0.20",
     "httpx>=0.27",
     "httpx2>=2.5,<3",
