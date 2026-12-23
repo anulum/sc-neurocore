@@ -229,12 +229,12 @@ export default function AdminPanelView({
           <div><span>EDA limits</span><strong>{model.operator.edaLimitSupport}</strong></div>
           <div><span>Job timeout</span><strong>{model.operator.jobTimeout}</strong></div>
           <div><span>Artefact cap</span><strong>{model.operator.jobArtifactLimit}</strong></div>
-          <div><span>Login limit</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginLimit}</span></div>
-          <div><span>Login window</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginWindow}</span></div>
-          <div><span>Login cooldown</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginCooldown}</span></div>
-          <div><span>Login buckets</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginActiveBuckets}</span></div>
-          <div><span>Login locked</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginLockedBuckets}</span></div>
-          <div><span>Max retry</span><span style={{ fontWeight: 700 }}>{model.operator.browserLoginMaxRetryAfter}</span></div>
+          <div><span>Login limit</span><strong>{model.operator.browserLoginLimit}</strong></div>
+          <div><span>Login window</span><strong>{model.operator.browserLoginWindow}</strong></div>
+          <div><span>Login cooldown</span><strong>{model.operator.browserLoginCooldown}</strong></div>
+          <div><span>Login buckets</span><strong>{model.operator.browserLoginActiveBuckets}</strong></div>
+          <div><span>Login locked</span><strong>{model.operator.browserLoginLockedBuckets}</strong></div>
+          <div><span>Max retry</span><strong>{model.operator.browserLoginMaxRetryAfter}</strong></div>
         </div>
         <StudioReadinessPanel
           model={model.readiness}
@@ -453,14 +453,14 @@ export default function AdminPanelView({
           <div><span>Health</span><strong>{model.audit.healthLabel}</strong></div>
           <div><span>Events</span><strong>{logged(model.audit.total)}</strong></div>
           <div><span>Denied</span><strong>{logged(model.audit.denied)}</strong></div>
-          <div><span>Browser auth</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuth)}</span></div>
-          <div><span>Auth allowed</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuthAllowed)}</span></div>
-          <div><span>Auth denied</span><span style={{ fontWeight: 700 }}>{logged(model.audit.browserAuthDenied)}</span></div>
-          <div><span>Latest auth</span><span style={{ fontWeight: 700 }}>{logged(model.audit.latestBrowserAuthAction ?? "none")}</span></div>
-          <div><span>Identity lifecycle</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycle)}</span></div>
-          <div><span>Identity allowed</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycleAllowed)}</span></div>
-          <div><span>Identity denied</span><span style={{ fontWeight: 700 }}>{logged(model.audit.identityLifecycleDenied)}</span></div>
-          <div><span>Latest identity</span><span style={{ fontWeight: 700 }}>{logged(model.audit.latestIdentityLifecycleAction ?? "none")}</span></div>
+          <div><span>Browser auth</span><strong>{logged(model.audit.browserAuth)}</strong></div>
+          <div><span>Auth allowed</span><strong>{logged(model.audit.browserAuthAllowed)}</strong></div>
+          <div><span>Auth denied</span><strong>{logged(model.audit.browserAuthDenied)}</strong></div>
+          <div><span>Latest auth</span><strong>{logged(model.audit.latestBrowserAuthAction ?? "none")}</strong></div>
+          <div><span>Identity lifecycle</span><strong>{logged(model.audit.identityLifecycle)}</strong></div>
+          <div><span>Identity allowed</span><strong>{logged(model.audit.identityLifecycleAllowed)}</strong></div>
+          <div><span>Identity denied</span><strong>{logged(model.audit.identityLifecycleDenied)}</strong></div>
+          <div><span>Latest identity</span><strong>{logged(model.audit.latestIdentityLifecycleAction ?? "none")}</strong></div>
         </div>
         {model.audit.error && <div className="admin-warning">{model.audit.error}</div>}
         {model.audit.lastError && <div className="admin-warning">{model.audit.lastError}</div>}

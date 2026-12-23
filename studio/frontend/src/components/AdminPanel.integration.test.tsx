@@ -418,6 +418,9 @@ it("shows the operator the limits and policies the service runs with, and what i
     "Login limit": `${login.max_failures}`, "Login window": `${login.failure_window_seconds}s`, "Login cooldown": `${login.cooldown_seconds}s`,
     "Login buckets": "1", "Login locked": "0", "Max retry": "0s",
   });
+  // Every figure of the panel is marked up alike: some once looked like their labels.
+  const marks = [...host.querySelectorAll(".admin-metrics > div")].map(({ lastElementChild }) => lastElementChild?.tagName);
+  expect([marks.length > 30, new Set(marks)]).toEqual([true, new Set(["STRONG"])]);
   expect(section("Operator").querySelector(".admin-audit-row")?.textContent).toBe(`schema${status.schema_version}Operator status contract version`);
   // This service lacks a deployment profile and one capability; neither blocks, both are named with what to do.
   const heading = [...section("Operator").querySelectorAll(".studio-readiness-heading span, .studio-readiness-headline")].map((part) => part.textContent);
