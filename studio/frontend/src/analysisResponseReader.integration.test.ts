@@ -173,6 +173,28 @@ describe("malformed copies of live answers are refused, each naming the broken c
     expect(refusal(() => readSimulateResponse(copy({ isi_mean_ms: Number.POSITIVE_INFINITY })))).toBe(code);
     expect(refusal(() => readSimulateResponse(copy({ isi_histogram: { ...histogram, edges: [...histogram.edges, 0] } }))))
       .toBe(code);
+    // The histogram bins every interval of the run, one fewer than it has spikes, each a whole number of times.
+    const counts = (change: (count: number, bin: number) => number) => copy({ isi_histogram: { ...histogram, counts: histogram.counts.map(change) } });
+    expect(refusal(() => readSimulateResponse(counts((count) => count * 2)))).toBe(code);
+    // The same number of intervals in all, but one is split between two bins, or taken from a bin that has none.
+    expect(refusal(() => readSimulateResponse(counts((count, bin) => bin < 2 ? count + (bin === 0 ? 0.5 : -0.5) : count)))).toBe(code);
+    const second = histogram.counts[1] ?? 0;
+    expect(refusal(() => readSimulateResponse(counts((count, bin) => bin === 1 ? -1 : count + (bin === 0 ? second + 1 : 0))))).toBe(code);
+    expect(refusal(() => readSimulateResponse({ ...live, spike_count: live.spike_count + 1 }))).toBe(code);
+    // A run with intervals has all three fields, and a run without them has none.
+    const none = { isi_mean_ms: null, isi_cv: null, isi_histogram: null };
+    expect(refusal(() => readSimulateResponse(copy(none)))).toBe(code);
+    expect(refusal(() => readSimulateResponse({ ...copy(none), spike_count: 1 }))).toBe("accepted");
+    expect(refusal(() => readSimulateResponse({ ...copy(none), spike_count: 2 }))).toBe(code);
+    expect(refusal(() => readSimulateResponse({ ...counts(() => 0), spike_count: 1 }))).toBe(code);
+    // A field that is not there is refused in words, not met with an error of the page's own.
+    const { edges, counts: binned } = histogram;
+    expect(refusal(() => readSimulateResponse({ ...live, stats: { ...live.stats, isi_histogram: { edges } } }))).toBe(code);
+    expect(refusal(() => readSimulateResponse({ ...live, stats: { ...live.stats, isi_histogram: { edges: edges.slice(0, 1) } } }))).toBe(code);
+    expect(refusal(() => readSimulateResponse({ ...live, stats: { ...live.stats, isi_histogram: { counts: binned } } }))).toBe(code);
+    const bare: Parameters<typeof readSimulateResponse>[0] = { ...live };
+    delete bare.stats;
+    expect(refusal(() => readSimulateResponse(bare))).toBe(code);
     // Two spikes make at least one interval, so a histogram that bins none does not fit the mean beside it.
     expect(refusal(() => readSimulateResponse(copy({ isi_histogram: { ...histogram, counts: histogram.counts.map(() => 0) } }))))
       .toBe(code);

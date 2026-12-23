@@ -219,7 +219,7 @@ function isCharacterizeResponse(value: unknown): value is CharacterizeResponse {
     && validCharacterisationContract(record.contract)
     && validSensitivity(record.sensitivity)
     && finiteNumber(record.spike_count)
-    && isSpikeStats(record.stats);
+    && isSpikeStats(record.stats, record.spike_count);
 }
 
 /**
@@ -348,19 +348,20 @@ function isTopSensitivities(value: unknown): boolean {
 }
 
 /**
- * Whether a value is a spike-statistics block.
+ * Whether a value is the spike-statistics block of a run.
  *
  * @param value - The value.
+ * @param spikes - How many spikes the run has.
  * @returns Whether it is one.
  */
-function isSpikeStats(value: unknown): value is SpikeStats {
+function isSpikeStats(value: unknown, spikes: number): value is SpikeStats {
   const stats = recordValue(value);
   return finiteNumber(stats.rate_hz)
     && nullableFiniteNumber(stats.isi_mean_ms)
     && nullableFiniteNumber(stats.isi_cv)
     && (stats.isi_histogram === null || isISIHistogram(stats.isi_histogram))
     // The shape is checked above; the contract between its parts is the simulation answer's own.
-    && intervalStatisticsFit(stats as unknown as DecodedSpikeStats);
+    && intervalStatisticsFit(stats as unknown as DecodedSpikeStats, spikes);
 }
 
 /**

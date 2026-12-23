@@ -33,7 +33,7 @@ function characterizeResponse(
       description: "Regular spiking",
       pattern: "regular",
     },
-    spike_count: overrides.spike_count ?? 5,
+    spike_count: overrides.spike_count ?? 1,
     state_ranges: overrides.state_ranges ?? {
       v: { max: -50, mean: -60, min: -70 },
     },
@@ -172,6 +172,7 @@ describe("characterisation store state helpers", () => {
 
   it("maps websocket progress, complete, error, and heartbeat messages", () => {
     const result = characterizeResponse({
+      spike_count: 4,
       stats: {
         isi_cv: 0.2,
         isi_histogram: { counts: [1, 2], edges: [0, 5, 10] },
@@ -220,5 +221,8 @@ describe("characterisation store state helpers", () => {
       result: { ...characterizeResponse(), stats: { rate_hz: 25, isi_mean_ms: 40, isi_cv: 0.1, isi_histogram: null } },
       type: "complete",
     })).toEqual(characterizeFailureState("Malformed characterisation result"));
+    // Nor do statistics without intervals belong to a run with two spikes.
+    expect(characterizeProgressMessageState({ result: characterizeResponse({ spike_count: 2 }), type: "complete" }))
+      .toEqual(characterizeFailureState("Malformed characterisation result"));
   });
 });
