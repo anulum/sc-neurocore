@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the merging of neurons with the same weights
@@ -118,6 +118,17 @@ class TestRedundancyElimination:
         np.testing.assert_array_equal(g.layers[1].weights, [[2.0 * float(most)], [1.0]])
         assert before[:, 0].any()
         np.testing.assert_array_equal(run(g)[-1], before)
+
+    @pytest.mark.parametrize("name", ["int8", "float16", "float32", "float64", "longdouble"])
+    def test_merged_weights_are_stored_in_double_precision_or_wider(self, name: str) -> None:
+        """Both layers of a merge keep every digit of their weights, whatever type these had."""
+        stored = np.dtype("longdouble" if name == "longdouble" else "float64")
+        part = 3 if name == "int8" else np.ones((), dtype=name) / 3
+        g = two_layers(np.full((2, 2), part, dtype=name), np.full((1, 2), part, dtype=name))
+        assert redundancy_elimination(g).neurons_removed == 1
+        assert [layer.weights.dtype for layer in g.layers] == [stored, stored]
+        np.testing.assert_array_equal(g.layers[0].weights, np.full((1, 2), part, dtype=stored))
+        np.testing.assert_array_equal(g.layers[1].weights, [[2 * np.asarray(part, dtype=stored)]])
 
     def test_neurons_look_alike_only_by_their_true_products(self) -> None:
         """In eight bits their product and the larger square both wrap to 32, as for equal ones."""

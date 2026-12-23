@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Tests of the fusion of linear layers
@@ -75,6 +75,18 @@ class TestLayerFusion:
         np.testing.assert_array_equal(g.layers[0].weights, [[2.0 * float(most), 2.0]])
         assert before.any()
         np.testing.assert_array_equal(run(g)[-1], before)
+
+    @pytest.mark.parametrize("name", ["int8", "float16", "float32", "float64", "longdouble"])
+    def test_the_product_is_stored_in_double_precision_or_wider(self, name: str) -> None:
+        """A product of 1/3 and 1/3 has all digits of a double, and those of a wider type stay."""
+        stored = np.dtype("longdouble" if name == "longdouble" else "float64")
+        third = np.array([[1]], dtype=name) if name == "int8" else np.ones((1, 1), dtype=name) / 3
+        g = SNNGraph(
+            layers=[LayerNode("sum", 1, 1, third, "linear"), LayerNode("out", 1, 1, third)]
+        )
+        assert layer_fusion(g).layers_fused == 1
+        assert g.layers[0].weights.dtype == stored
+        np.testing.assert_array_equal(g.layers[0].weights, third.astype(stored) ** 2)
 
     def test_a_linear_last_layer_stays(self) -> None:
         """There is no layer after the last one to multiply it into."""
