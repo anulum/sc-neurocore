@@ -134,7 +134,7 @@ jobs:
         run: python3 tools/check_rust_msrv.py
 
       - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.22.2 --locked
+        run: cargo install cargo-audit --version 0.23.0 --locked
 
       - name: Cargo audit
         run: |
@@ -142,7 +142,7 @@ jobs:
           cargo audit
 
       - name: Install cargo-deny
-        run: cargo install cargo-deny --version 0.20.2 --locked
+        run: cargo install cargo-deny --version 0.22.3 --locked
 
       - name: Cargo deny
         run: cargo deny --manifest-path engine/Cargo.toml --config engine/deny.toml --locked check licenses advisories

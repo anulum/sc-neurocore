@@ -129,7 +129,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="Rust security maintainer",
         noise="low",
-        pinned_version="cargo-audit==0.22.2",
+        pinned_version="cargo-audit==0.23.0",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(
@@ -150,7 +150,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="Rust security maintainer",
         noise="low",
-        pinned_version="cargo-deny==0.20.2",
+        pinned_version="cargo-deny==0.22.3",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(

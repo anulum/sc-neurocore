@@ -101,8 +101,8 @@ def test_security_scanner_workflow_runs_rust_scanner_lane() -> None:
 
     run_text = "\n".join(step["run"] for step in steps if isinstance(step, dict) and "run" in step)
 
-    assert "cargo install cargo-audit --version 0.22.2 --locked" in run_text
-    assert "cargo install cargo-deny --version 0.20.2 --locked" in run_text
+    assert "cargo install cargo-audit --version 0.23.0 --locked" in run_text
+    assert "cargo install cargo-deny --version 0.22.3 --locked" in run_text
     assert "tools/security_scan/run_rust_security_scanners.py" in run_text
     assert "security/ci-security-packet/security/rust_scanner_summary.json" in run_text
 
