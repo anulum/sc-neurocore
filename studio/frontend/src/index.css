@@ -348,9 +348,11 @@ body {
   opacity: 0.45;
 }
 
+/* As many cells beside each other as leave the longest word ("header_principal")
+   whole; the cells of four columns cut or broke it in a narrow window. */
 .admin-metrics {
   display: grid;
-  grid-template-columns: repeat(4, minmax(72px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
   gap: 8px;
   padding: 12px;
 }
@@ -363,29 +365,23 @@ body {
   background: var(--bg-primary);
 }
 
+/* What the administration says wraps rather than hiding its end: "Login cooldown"
+   was cut to "Login c…", and no other place holds the whole text. */
 .admin-metrics span,
 .admin-audit-row small {
   display: block;
-  overflow: hidden;
   color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   font-size: var(--fs-body);
 }
 
 .admin-metrics strong,
 .admin-audit-row strong {
   display: block;
-  overflow: hidden;
   color: var(--text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   font-size: 12px;
 }
-
-/* A metric value wraps rather than hiding its end ("148 total / 114 protected"
-   was cut to "148 total / 114…" in a quarter-width cell). */
-.admin-metrics strong { white-space: normal; overflow-wrap: anywhere; }
 
 .admin-warning {
   margin: 0 12px 12px;
@@ -402,9 +398,9 @@ body {
 
 .admin-audit-row {
   display: grid;
-  /* 90 px holds the longest status word ("unavailable") at the 12 px floor;
-     72 px cut it to "unavaila…". Fixed, so the rows stay aligned. */
-  grid-template-columns: 90px minmax(0, 1fr);
+  /* 126 px holds the longest word of this column ("simulation_result") at the
+     12 px floor; 90 px cut it to "simulation…". Fixed, so the rows stay aligned. */
+  grid-template-columns: 126px minmax(0, 1fr);
   gap: 6px 10px;
   padding: 7px 0;
   border-bottom: 1px solid var(--border);
@@ -415,16 +411,14 @@ body {
 .admin-audit-row span {
   grid-row: span 2;
   align-self: center;
-  overflow: hidden;
   color: var(--accent);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   font-family: var(--font-mono);
   font-size: var(--fs-body);
 }
 
 .admin-job-row {
-  grid-template-columns: 72px minmax(0, 1fr) 72px;
+  grid-template-columns: 126px minmax(0, 1fr) 72px;
 }
 
 .admin-job-row span {
@@ -938,12 +932,9 @@ body {
   font-size: var(--fs-body);
 }
 
-.operator-workbench-card-top span:first-child,
 .operator-workbench-value,
 .operator-workbench-detail {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .operator-workbench-value {
@@ -1030,10 +1021,11 @@ body {
   gap: 5px;
 }
 
+/* What to do about a check has a line of its own: beside the check it was cut. */
 .studio-readiness-row {
   display: grid;
-  grid-template-columns: 58px minmax(68px, 0.7fr) minmax(76px, 1fr) minmax(94px, 1.2fr);
-  gap: 6px;
+  grid-template-columns: 58px minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 6px;
   align-items: center;
   min-width: 0;
   padding: 6px;
@@ -1047,9 +1039,7 @@ body {
 .studio-readiness-row small,
 .studio-readiness-row em {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .studio-readiness-row strong {
@@ -1061,6 +1051,7 @@ body {
 }
 
 .studio-readiness-row em {
+  grid-column: 2 / -1;
   color: var(--text-muted);
   font-style: normal;
 }

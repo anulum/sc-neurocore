@@ -11,9 +11,11 @@
  * or uses a keyboard, checked in a real browser against a real backend.
  */
 
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import type { CharacterizeResponse } from "../src/api/types";
+import { startCandidateTestServer } from "../src/candidateTestServer";
 import { enterReplaySeed } from "./replaySeed";
 import { parseStudioJson } from "../src/studioJson";
 
@@ -29,6 +31,43 @@ async function openWorkbench(page: Page): Promise<void> {
   );
   await page.goto("./");
   await simulated;
+}
+
+/**
+ * Name the texts of the cards, the readiness checks and the administration that are not shown whole.
+ *
+ * Labels ended in an ellipsis with no other way to read them, words broke in the middle, and the status of a card ran out
+ * of it.
+ *
+ * @param page - The page with the administration open.
+ * @returns How many texts there are, and those that are cut, broken inside a word or outside their box.
+ */
+async function textsNotWhole(page: Page): Promise<{ count: number; notWhole: object[] }> {
+  const boxes = page.locator(".operator-workbench-card, .studio-readiness-row, .admin-metrics > div, .admin-audit-row");
+  const texts = await boxes.evaluateAll((found) => found.flatMap((box) => {
+    const room = box.getBoundingClientRect();
+    return [...box.querySelectorAll<HTMLElement>("span, strong, small, em, div")]
+      .filter((element) => element.children.length === 0 && element.textContent.trim() !== "")
+      .map((element) => {
+        const drawn = document.createRange();
+        drawn.selectNodeContents(element);
+        const text = drawn.getBoundingClientRect();
+        /** Whether a word is drawn in more than one place; a digest or a dotted name may break. */
+        const broken = [...element.childNodes].some((node) => [...(node.textContent ?? "").matchAll(/(?<!\S)[A-Za-z_]+(?!\S)/g)].some((word) => {
+          const part = document.createRange();
+          part.setStart(node, word.index);
+          part.setEnd(node, word.index + word[0].length);
+          return part.getClientRects().length > 1;
+        }));
+        return {
+          text: element.textContent,
+          broken,
+          whole: element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight,
+          inside: text.left >= room.left && text.right <= room.right && text.top >= room.top && text.bottom <= room.bottom,
+        };
+      });
+  }));
+  return { count: texts.length, notWhole: texts.filter(({ broken, whole, inside }) => broken || !whole || !inside) };
 }
 
 /**
@@ -699,6 +738,58 @@ for (const width of [1280, 640]) {
     expect(rows.filter(({ whole, apart, inside }) => !whole || !apart || !inside)).toEqual([]);
   });
 }
+
+for (const width of [1280, 1024, 640]) {
+  test(`the cards, the readiness checks and the administration show their whole texts in a window of ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openWorkbench(page);
+    await page.getByRole("tab", { name: "Admin", exact: true }).click();
+    await expect(page.locator(".admin-metrics > div").filter({ hasText: "Route inventory" })).toBeVisible();
+    const { count, notWhole } = await textsNotWhole(page);
+    expect(count).toBeGreaterThan(100);
+    expect(notWhole).toEqual([]);
+  });
+}
+
+test("the administration shows the whole names of recorded actions, evidence and job states", async ({ page }) => {
+  // Only a service with accounts records what was asked of it.
+  const password = randomBytes(32).toString("base64url"), server = await startCandidateTestServer(password, ["studio.admin"]);
+  try {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+    await page.goto(`${server.origin}/studios/sc-neurocore/`);
+    await page.getByLabel("Studio username", { exact: true }).fill("alice");
+    await page.getByLabel("Studio password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Login browser session" }).click();
+    await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
+    await page.getByLabel("Save project", { exact: true }).click();
+    const saving = page.getByRole("dialog", { name: "Save project" }), project = "Responses of the second layer to a slow ramp";
+    await saving.getByLabel("Project name").fill(project);
+    await saving.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.locator(".operator-workbench-value").getByText(project, { exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Admin", exact: true }).click();
+    await page.getByLabel("New browser username").fill("ada");
+    await page.getByLabel("New browser principal").fill("ada");
+    await page.getByLabel("New browser secret").fill(randomBytes(32).toString("base64url"));
+    await page.getByRole("button", { name: "Create browser user" }).click();
+    await expect(page.getByLabel("ada browser roles")).toBeVisible();
+    await page.getByRole("button", { name: "Export audit events" }).click();
+    await expect(page.locator(".admin-metrics > div").filter({ hasText: "Latest identity" }))
+      .toContainText("studio.identity.browser_users.list");
+    await page.getByRole("button", { name: "Create evidence bundle" }).click();
+    await expect(page.locator(".admin-manifest-row span")).toHaveText(["audit_export", "evidence_chain"], { timeout: 60_000 });
+    expect((await textsNotWhole(page)).notWhole).toEqual([]);
+
+    // The longest words that these rows can hold, written into them: no test can make a worker outlive its job at will.
+    const longest = { ".admin-job-row": "interrupted", ".admin-manifest-row": "simulation_result", ".admin-audit-row": "worker left running" };
+    for (const [row, words] of Object.entries(longest)) {
+      await page.locator(`${row} span`).first().evaluate((span, text) => { span.textContent = text; }, words);
+    }
+    expect((await textsNotWhole(page)).notWhole).toEqual([]);
+  } finally {
+    await server.stop();
+  }
+});
 
 test("native model steps agree across keyboard, simulation, export and project reopen", {
   tag: "@installed-journey:native-model-step",
