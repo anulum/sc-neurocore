@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5807
+    "test_files": 5809
   },
   "documentation": {
     "public_pages": [
@@ -8858,8 +8858,10 @@
       "tests/test_tools/test_readme_workflow_table.py",
       "tests/test_tools/test_release_lifecycle.py",
       "tests/test_tools/test_release_metadata_versions.py",
+      "tests/test_tools/test_release_sbom.py",
       "tests/test_tools/test_release_security_artifact_index.py",
       "tests/test_tools/test_release_security_sweep.py",
+      "tests/test_tools/test_release_vex.py",
       "tests/test_tools/test_release_workflow_security_packet.py",
       "tests/test_tools/test_requirement_sets_agree.py",
       "tests/test_tools/test_run_benchmark_regression_scanners.py",

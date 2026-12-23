@@ -30,6 +30,25 @@ responsibly:
 We will acknowledge receipt within 48 hours and aim to provide a fix within
 7 days for critical issues.
 
+## Security advisories
+
+A confirmed vulnerability in our own code is published as a GitHub repository
+security advisory when its fix is released. Each advisory carries:
+
+- **Severity in CVSS v4.0:** the full vector and the base score (CVSS-B), and
+  the threat-adjusted score (CVSS-BT) when exploitation is known.
+- **An SSVC decision** on CISA's tree, with the four decision points it rests
+  on (exploitation, automatable, technical impact, mission and well-being) and
+  its outcome: Track, Track\*, Attend or Act.
+- **The affected and fixed versions** as package URL version ranges for
+  `pkg:pypi/sc-neurocore`, `pkg:pypi/sc-neurocore-engine` or
+  `pkg:cargo/sc_neurocore_engine`, the names the release SBOMs use.
+
+The fixing release also carries the advisory as a CSAF 2.0 document, from
+`security/advisories/<version>/`. CSAF 2.0 has no fields for CVSS v4.0 and
+SSVC, so the document states both in its notes. No advisory has been published
+so far.
+
 ## Scope
 
 The [threat model](docs/development/threat_model.md) names the assets, the attackers, each trust
@@ -134,6 +153,20 @@ SC_NEUROCORE_STUDIO_UI=required python tools/build_release_payload.py --output d
 ```
 
 The native wheels of `sc-neurocore-engine` are not rebuilt for comparison yet.
+
+### SBOM and VEX documents
+
+Each GitHub Release carries three CycloneDX SBOMs: the Python environment the
+release wheels were accepted in (`sbom.json`), the Rust dependencies of the
+engine (`sbom-engine-rust.json`) and the packages in the Studio user interface
+(`sbom-studio-frontend.json`). Every package has its package URL.
+
+From the first release after 4.3.0, `vex.cdx.json` states for every known
+vulnerability of a listed component whether the release is affected. The
+release build looks each component up in OSV. A known vulnerability ships only
+with a reviewed analysis in `security/vex_analyses.json`; without one, the
+build stops. An empty list means that OSV knew no vulnerability of any listed
+component when the release was built.
 
 ### Lifecycle documents
 

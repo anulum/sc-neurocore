@@ -207,8 +207,41 @@ jobs:
       - name: Generate SBOM
         run: |
           cyclonedx-py environment "$RUNNER_TEMP/installed/bin/python" -o sbom.json --output-format json
+          python -m tools.release_sbom --version "${RELEASE_TAG#v}" sbom.json
           syft scan file:Cargo.lock -o cyclonedx-json=sbom-engine-rust.json
           syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json
+
+      # Every component of the three SBOMs is looked up in OSV. A known vulnerability without a
+      # reviewed analysis in security/vex_analyses.json stops the release here.
+      - name: Write the VEX document of the release
+        run: |
+          python -m tools.release_vex \
+            --sbom sbom.json \
+            --sbom sbom-engine-rust.json \
+            --sbom sbom-studio-frontend.json \
+            --version "${RELEASE_TAG#v}" \
+            --timestamp "$(git show -s --format=%cI HEAD)" \
+            --evidence "$RUNNER_TEMP/vex-osv" \
+            --output vex.cdx.json
+          python - sbom.json vex.cdx.json <<'PY'
+          import sys
+          from pathlib import Path
+          from cyclonedx.schema import SchemaVersion
+          from cyclonedx.validation.json import JsonStrictValidator
+          validator = JsonStrictValidator(SchemaVersion.V1_6)
+          for name in sys.argv[1:]:
+              error = validator.validate_str(Path(name).read_text("utf-8"))
+              if error is not None:
+                  sys.exit(f"{name} is not valid CycloneDX 1.6: {error}")
+          PY
+
+      - name: Preserve the OSV answers behind the VEX document
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-vex-evidence
+          path: ${{ runner.temp }}/vex-osv
+          retention-days: 30
 
       # SECURITY.md says for people which release is supported; these documents say it for machines,
       # one per published package (ECMA-428 CLE). The schema counts only if it is the reviewed file.
@@ -261,11 +294,15 @@ jobs:
           shopt -s nullglob
           dist=(dist/sc_neurocore-*)
           test "${#dist[@]}" -gt 0 || { echo "no package distributions to attach" >&2; exit 1; }
+          # CSAF documents of the vulnerabilities in our own code that this version fixes.
+          csaf=(security/advisories/"$VERSION"/*.csaf.json)
           attachments=(
             "${dist[@]}"
             sbom.json
             sbom-engine-rust.json
             sbom-studio-frontend.json
+            vex.cdx.json
+            "${csaf[@]}"
             security/ci-security-packet/release_security_artifact_index.json
             security/ci-security-packet/security/release_security_sweep_summary.json
             "lifecycle/pypi-sc-neurocore-${VERSION}-cle.json"

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5813
+expected_file_count = 5817
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -195,6 +195,14 @@ rationale = "The compile check and the choice of test modules, on small real che
 [[file]]
 path = "tests/test_tools/test_release_lifecycle.py"
 rationale = "Tests of the lifecycle documents against the policy and the schema."
+
+[[file]]
+path = "tests/test_tools/test_release_sbom.py"
+rationale = "Tests of the package URLs of the released packages."
+
+[[file]]
+path = "tests/test_tools/test_release_vex.py"
+rationale = "Tests of the VEX document with answers served over a loopback socket."
 
 [[file]]
 path = "tests/test_tools/test_run_notebooks.py"
@@ -540,6 +548,14 @@ rationale = "Check the repository on a CPython that NumPy does not support yet."
 [[file]]
 path = "tools/release_lifecycle.py"
 rationale = "Writer of the lifecycle documents of a release."
+
+[[file]]
+path = "tools/release_sbom.py"
+rationale = "Completion of the release SBOM of the Python environment."
+
+[[file]]
+path = "tools/release_vex.py"
+rationale = "Writer of the VEX document of a release."
 
 [[file]]
 path = "tools/run_notebooks.py"

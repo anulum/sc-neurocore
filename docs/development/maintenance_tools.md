@@ -508,6 +508,19 @@ python tools/check_image_referrers.py --registry https://ghcr.io --repository an
   --digest sha256:<digest> --require provenance --require sbom --require signature --output referrers.json
 ```
 
+### Known vulnerabilities of a release
+
+`tools/release_vex.py` looks up every component of the release SBOMs in OSV and writes `vex.cdx.json`. It refuses a
+known vulnerability without a reviewed entry in `security/vex_analyses.json`, and an entry that matches none. An entry
+names the OSV identifier, the package URL without a version, the CycloneDX state, a justification for `not_affected`
+and the reason. `tools/release_sbom.py` gives the two packages of this repository their package URLs in the SBOM of the
+Python environment.
+
+```bash
+python -m tools.release_vex --sbom sbom.json --version 4.4.0 --timestamp 2026-12-22T12:00:00+01:00 \
+  --evidence vex-osv --output vex.cdx.json
+```
+
 ### Prose of the pages
 
 Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in

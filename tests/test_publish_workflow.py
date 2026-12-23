@@ -548,6 +548,7 @@ RELEASE_ATTACHMENTS = (
     "sbom.json",
     "sbom-engine-rust.json",
     "sbom-studio-frontend.json",
+    "vex.cdx.json",
     "security/ci-security-packet/release_security_artifact_index.json",
     "security/ci-security-packet/security/release_security_sweep_summary.json",
     "lifecycle/pypi-sc-neurocore-4.0.0-cle.json",
@@ -741,6 +742,31 @@ def test_release_carries_the_lifecycle_document_of_every_package() -> None:
         f"lifecycle/{package.removeprefix('pkg:').replace('/', '-')}-4.0.0-cle.json"
         for package in PACKAGES
     }
+
+
+def test_the_vex_document_covers_every_attached_sbom() -> None:
+    """The VEX step reads the finished SBOMs, and both formats are checked before staging."""
+    job = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
+    sboms = [name for name in RELEASE_ATTACHMENTS if name.startswith("sbom")]
+    created, sbom = _step(job, "Generate SBOM")
+    assert 'python -m tools.release_sbom --version "${RELEASE_TAG#v}" sbom.json' in sbom["run"]
+    position, vex = _step(job, "Write the VEX document of the release")
+    assert created < position < _step(job, "Release notes for this tag")[0]
+    assert re.findall(r"--sbom (\S+)", vex["run"]) == sboms
+    assert "JsonStrictValidator(SchemaVersion.V1_6)" in vex["run"]
+
+
+def test_a_release_carries_the_csaf_documents_of_what_it_fixes(tmp_path: Path) -> None:
+    """The documents of this version are attached with a digest; those of another are not."""
+    for version in ("4.0.0", "3.9.0"):
+        directory = tmp_path / "security/advisories" / version
+        directory.mkdir(parents=True)
+        (directory / f"fixed-in-{version}.csaf.json").write_text("{}", "utf-8")
+    done = _run_release_notes_step(tmp_path, "# Notes")
+    assert done.returncode == 0, done.stderr
+    sums = (tmp_path / "release-bundle/SHA256SUMS").read_text("utf-8")
+    assert "  fixed-in-4.0.0.csaf.json\n" in sums
+    assert "3.9.0" not in sums
 
 
 def test_unpublished_dispatch_runs_the_full_crate_verify_build() -> None:
