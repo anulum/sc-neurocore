@@ -4,6 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Supervised control loop with a bounded safety verifier
 
 //! Pure-Rust supervisory execution and verification pipeline.
 
@@ -556,6 +557,7 @@ impl PySpikingControllerPool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::time::Instant;
 
     fn panicking_verifier(_snapshot: &PetriNetSnapshot, _depth: usize) -> bool {
         panic!("a verifier that ends without a verdict");
@@ -583,13 +585,44 @@ mod tests {
 
     #[test]
     fn a_forced_shutdown_is_reported_as_such_and_trips_no_safety_flag() {
+        // A run of one step starts and ends both threads: what this host needs for that sets
+        // how long the forced run may take to end. It has a thread of its own, because a run
+        // binds its thread to a processor.
+        let begun = Instant::now();
+        let single = thread::spawn(|| {
+            run_supervisor_steps_with_flags(
+                4,
+                7,
+                1,
+                0,
+                0,
+                0,
+                1,
+                &RunFlags::new(),
+                accepting_verifier,
+            )
+        });
+        assert_eq!(single.join().expect("the single step returns"), Ok(1));
+        let patience =
+            (begun.elapsed() * 1000).clamp(Duration::from_secs(30), Duration::from_secs(600));
+
         let flags = RunFlags::new();
         let stopper = flags.clone();
         let run = thread::spawn(move || {
             run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 0, &flags, accepting_verifier)
         });
         thread::sleep(Duration::from_millis(50));
-        stopper.stop.store(true, Ordering::Release);
+        // A run clears both flags when it begins, so a stop set before that is lost. The stop is
+        // set again until the run has ended, whenever its thread got to start.
+        let waiting = Instant::now();
+        while !run.is_finished() {
+            assert!(
+                waiting.elapsed() < patience,
+                "a forced shutdown did not end the run"
+            );
+            stopper.stop.store(true, Ordering::Release);
+            thread::sleep(Duration::from_millis(1));
+        }
         let outcome = run.join().expect("the run thread returns");
         assert_eq!(outcome, Err(SupervisorExecutionError::ForcedShutdown));
         assert!(!stopper.failed.load(Ordering::Acquire));
