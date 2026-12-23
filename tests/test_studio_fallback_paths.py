@@ -74,15 +74,17 @@ def _child(source: str, path: list[Path], *, without_site: bool) -> dict[str, An
 
     With ``without_site`` the interpreter skips site processing, so nothing
     outside ``path`` and the standard library can be imported. The child
-    prints one JSON object.
+    prints one JSON object. It runs in the repository, because coverage names a
+    file by its path from the working directory, and leaves that directory out
+    of its import path.
     """
-    options = ["-S"] if without_site else []
+    options = ["-P", "-S"] if without_site else ["-P"]
     completed = subprocess.run(
         [sys.executable, *options, "-c", _MEASURED + source],
         capture_output=True,
         text=True,
         env={**os.environ, "PYTHONPATH": os.pathsep.join(str(entry) for entry in path)},
-        cwd=path[0],
+        cwd=REPOSITORY,
         timeout=600,
         check=False,
     )

@@ -36,7 +36,10 @@ def test_package_without_built_interface_refuses_before_readiness(tmp_path: Path
     """
     env = _environment(tmp_path)
     source = Path(inspect.getfile(DesktopBackend)).resolve().parents[2]
-    prefix = tmp_path / "package-only"
+    # Coverage names a file by its path from the working directory. The copy lies under
+    # "src" there, so the lines of the two files whose bytes are compared below count for
+    # the repository's files.
+    prefix = tmp_path / "src"
     package = prefix / "sc_neurocore"
     shutil.copytree(
         source,
