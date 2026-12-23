@@ -501,7 +501,8 @@ python tools/build_release_payload.py --output dist
 
 `tools/check_image_referrers.py` asks the registry for everything that refers to an image digest and fails when the
 signature, the build provenance or the bill of materials is missing or names another image. The Docker workflow runs it
-after the push. Anyone can run it, because the image is public.
+after the push. Anyone can run it, because the image is public. The registry, its token service and every redirect must be
+`https` (`http` only on the loopback interface), and a redirect target receives neither the token nor the credentials.
 
 ```bash
 python tools/check_image_referrers.py --registry https://ghcr.io --repository anulum/sc-neurocore \

@@ -24,6 +24,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -66,6 +67,8 @@ class Origin:
     challenge: str = ""
     token_answer: bytes = b""
     credentials_seen: list[str] = field(default_factory=list)
+    redirects: dict[str, str] = field(default_factory=dict)
+    authorisations_seen: list[str] = field(default_factory=list)
 
     def add_referrer(
         self, bundle: Mapping[str, object] | None, *, subject: str = IMAGE, artifact: str = BUNDLE
@@ -134,6 +137,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         origin = self.origin
+        origin.authorisations_seen.append(self.headers.get("Authorization", ""))
         if self.path.startswith("/token"):
             origin.credentials_seen.append(self.headers.get("Authorization", ""))
             self._answer(200, origin.token_answer)
@@ -146,9 +150,13 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("WWW-Authenticate", origin.challenge)
             self.end_headers()
             return
-        prefix = f"/v2/{REPOSITORY}/"
-        status, body = origin.routes.get(self.path.removeprefix(prefix), (404, b""))
-        self._answer(status, body)
+        path = self.path.removeprefix(f"/v2/{REPOSITORY}/")
+        if path in origin.redirects:
+            self.send_response(307)
+            self.send_header("Location", origin.redirects[path])
+            self.end_headers()
+            return
+        self._answer(*origin.routes.get(path, (404, b"")))
 
     def _answer(self, status: int, body: bytes) -> None:
         self.send_response(status)
@@ -157,8 +165,8 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-@pytest.fixture
-def served() -> Iterator[tuple[Origin, str]]:
+@contextmanager
+def _served() -> Iterator[tuple[Origin, str]]:
     """Serve a fresh origin on the loopback interface; yield it and its base URL."""
     origin = Origin()
     handler = type("Handler", (_Handler,), {"origin": origin})
@@ -170,6 +178,13 @@ def served() -> Iterator[tuple[Origin, str]]:
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture
+def served() -> Iterator[tuple[Origin, str]]:
+    """Serve the registry of a test."""
+    with _served() as registry:
+        yield registry
 
 
 def _complete(origin: Origin, *, through: str) -> None:
@@ -389,6 +404,59 @@ def test_a_challenge_that_cannot_be_answered_is_refused(
     origin.challenge = _challenge(base) if challenge == "{base}" else challenge
     origin.token_answer = answer
     with pytest.raises(ReferrerError, match=reason):
+        check(Registry(base, REPOSITORY), IMAGE, [])
+
+
+@pytest.mark.parametrize(
+    "realm",
+    [
+        "http://registry.example/token",
+        "file:///etc/hostname",
+        "ftp://registry.example/token",
+        "https:///token",
+        "/token",
+        "https://[registry",
+    ],
+)
+def test_a_token_address_without_protection_never_sees_the_credentials(
+    served: tuple[Origin, str], realm: str
+) -> None:
+    """The registry names the token address, so a plain or a local one is refused unopened."""
+    origin, base = served
+    origin.token, origin.challenge = "granted", f'Bearer realm="{realm}"'
+    with pytest.raises(ReferrerError, match="is not an (https )?address"):
+        check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
+    assert origin.authorisations_seen == [""]
+
+
+def test_a_registry_without_protection_is_refused() -> None:
+    """A plain ``http`` registry is refused before anything is sent."""
+    with pytest.raises(ReferrerError, match="is not an https address"):
+        check(Registry("http://registry.example", REPOSITORY), IMAGE, [])
+
+
+def test_a_redirect_target_gets_no_token(served: tuple[Origin, str]) -> None:
+    """A blob store that the registry redirects to answers without having seen the token."""
+    origin, base = served
+    _complete(origin, through="api")
+    origin.token, origin.challenge = "granted", _challenge(base)
+    origin.token_answer = _json({"token": "granted"})
+    with _served() as (store, address):
+        for path in [path for path in origin.routes if path.startswith("blobs/")]:
+            store.routes[path] = origin.routes.pop(path)
+            origin.redirects[path] = f"{address}/v2/{REPOSITORY}/{path}"
+        check(Registry(base, REPOSITORY), IMAGE, ["provenance", "sbom", "signature"])
+        assert store.authorisations_seen == ["", "", ""]
+    assert origin.authorisations_seen.count("Bearer granted") == 7
+
+
+def test_a_redirect_to_an_address_without_protection_is_refused(
+    served: tuple[Origin, str],
+) -> None:
+    """The same rule holds for the address that a redirect names."""
+    origin, base = served
+    origin.redirects[f"referrers/{IMAGE}"] = "http://registry.example/index"
+    with pytest.raises(ReferrerError, match="'http://registry.example/index' is not an https"):
         check(Registry(base, REPOSITORY), IMAGE, [])
 
 

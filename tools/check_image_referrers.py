@@ -26,7 +26,9 @@ provenance, ``sbom``: an SPDX document, ``signature``: a cosign image signature)
 the listing as JSON for the release evidence. It never verifies a signature itself;
 ``cosign verify`` and ``gh attestation verify`` do that against the signer's identity.
 Registry tokens are fetched the standard way (``WWW-Authenticate: Bearer``), with basic
-credentials from the environment variables named on the command line.
+credentials from the environment variables named on the command line. Every address, also
+the one that a challenge or a redirect names, must be ``https``, or ``http`` on the loopback
+interface, and a redirect target never receives the token or the credentials.
 """
 
 from __future__ import annotations
@@ -42,7 +44,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Mapping, Sequence
+from http.client import HTTPMessage
 from pathlib import Path
+from typing import IO
 
 BUNDLE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 INDEX = "application/vnd.oci.image.index.v1+json"
@@ -55,10 +59,52 @@ MAX_DOCUMENT_BYTES = 4 << 20
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _REPOSITORY = re.compile(r"[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)+")
 _CHALLENGE = re.compile(r'(\w+)="([^"]*)"')
+_LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
 class ReferrerError(Exception):
     """Raised when the referrers cannot be read or do not hold the required evidence."""
+
+
+def _require_protected(url: str) -> None:
+    """Refuse an address that is neither ``https`` nor ``http`` on the loopback interface."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+    except ValueError as error:
+        raise ReferrerError(f"{url!r} is not an address: {error}") from error
+    if not host or not (parts.scheme == "https" or (parts.scheme == "http" and host in _LOOPBACK)):
+        raise ReferrerError(f"{url!r} is not an https address")
+
+
+class _ProtectedRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to an address that the tool would open itself."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        """Return the request for the new address, without the authorisation of the old one."""
+        _require_protected(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_ProtectedRedirect)
+
+
+def _request(url: str, accept: str | None, authorisation: str | None) -> urllib.request.Request:
+    """Prepare one ``GET`` whose authorisation stays with the address it is meant for."""
+    _require_protected(url)
+    request = urllib.request.Request(url, headers={} if accept is None else {"Accept": accept})
+    if authorisation is not None:
+        # an ordinary header goes along with a redirect, to whatever host that names
+        request.add_unredirected_header("Authorization", authorisation)
+    return request
 
 
 class Registry:
@@ -84,12 +130,9 @@ class Registry:
 
     def _send(self, url: str, accept: str) -> tuple[int, bytes, str]:
         """Return the status, body and bearer challenge of one ``GET``, keeping error statuses."""
-        headers = {"Accept": accept}
-        if self.token is not None:
-            headers["Authorization"] = f"Bearer {self.token}"
-        request = urllib.request.Request(url, headers=headers)
+        request = _request(url, accept, None if self.token is None else f"Bearer {self.token}")
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with _OPENER.open(request, timeout=30) as response:
                 return response.status, response.read(MAX_DOCUMENT_BYTES + 1), ""
         except urllib.error.HTTPError as error:
             with error:
@@ -105,14 +148,13 @@ class Registry:
             raise ReferrerError(f"unsupported registry challenge: {challenge!r}")
         query = {key: fields[key] for key in ("service", "scope") if key in fields}
         url = fields["realm"] + ("?" + urllib.parse.urlencode(query) if query else "")
-        headers = {}
+        basic = None
         if self.credentials is not None:
             pair = ":".join(self.credentials).encode("utf-8")
-            headers["Authorization"] = "Basic " + base64.b64encode(pair).decode("ascii")
+            basic = "Basic " + base64.b64encode(pair).decode("ascii")
+        request = _request(url, None, basic)
         try:
-            with urllib.request.urlopen(
-                urllib.request.Request(url, headers=headers), timeout=30
-            ) as response:
+            with _OPENER.open(request, timeout=30) as response:
                 answer = json.loads(response.read(MAX_DOCUMENT_BYTES))
         except (urllib.error.URLError, ValueError) as error:
             raise ReferrerError(f"cannot get a registry token from {url}: {error}") from error
@@ -145,8 +187,8 @@ class Registry:
         Raises
         ------
         ReferrerError
-            When the registry cannot be reached, the token cannot be fetched, or a body
-            exceeds ``MAX_DOCUMENT_BYTES``.
+            When the registry cannot be reached, the token cannot be fetched, an address is
+            not protected, or a body exceeds ``MAX_DOCUMENT_BYTES``.
         """
         url = f"{self.base}/v2/{self.repository}/{path}"
         status, body, challenge = self._send(url, accept)
