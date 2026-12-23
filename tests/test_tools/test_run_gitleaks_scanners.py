@@ -1,44 +1,57 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Gitleaks Scanner Runner Tests
+# SC-NeuroCore — tests of the Gitleaks scanner lane
 
-"""Tests of the Gitleaks scanner lane and of the repository's Gitleaks allowlist."""
+"""The Gitleaks lane judges the history of a checkout, and the allowlist stays narrow.
+
+The scans run the real Gitleaks on small checkouts. Where it is not installed
+they are skipped. The hosted security job installs it and sets
+``SC_NEUROCORE_REQUIRE_GITLEAKS=1``, so there an absent Gitleaks fails them.
+"""
 
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
+import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tomllib
 from typing import Any
 
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
+import pytest
 
+from tools.security_scan.run_gitleaks_scanners import (
+    commits_scanned,
+    count_leaks,
+    main,
+    run_gitleaks_scanner,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TOOL_PATH = REPO_ROOT / "tools" / "security_scan" / "run_gitleaks_scanners.py"
 CONFIG_PATH = REPO_ROOT / ".gitleaks.toml"
 RULE = "generic-api-key"
 
+needs_gitleaks = pytest.mark.skipif(
+    shutil.which("gitleaks") is None and os.environ.get("SC_NEUROCORE_REQUIRE_GITLEAKS") != "1",
+    reason="needs the Gitleaks that the hosted security job installs",
+)
 
-def _load_tool() -> Any:
-    spec = importlib.util.spec_from_file_location("run_gitleaks_scanners", TOOL_PATH)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+
+def _hex64(label: str) -> str:
+    return hashlib.sha256(label.encode()).hexdigest()
+
+
+def _base62(label: str, length: int = 32) -> str:
+    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    return "".join(alphabet[byte % 62] for byte in hashlib.sha256(label.encode()).digest())[:length]
 
 
 def _allowlists() -> list[dict[str, Any]]:
@@ -58,120 +71,114 @@ def _allowlisted(rule: str, path: str, secret: str) -> bool:
     return False
 
 
-def _hex64(label: str) -> str:
-    return hashlib.sha256(label.encode()).hexdigest()
+def _checkout(root: Path, text: str) -> Path:
+    """Make a Git checkout whose only commit holds one file with ``text``."""
+    root.mkdir()
+    (root / "settings.py").write_text(text, encoding="utf-8")
+    git = ["git", "-c", "init.defaultBranch=main", "-c", "core.hooksPath=/dev/null"]
+    git += ["-c", "commit.gpgsign=false"]
+    git += ["-c", "user.name=Lane Test", "-c", "user.email=lane-test@example.org"]
+    for arguments in (["init", "-q"], ["add", "settings.py"], ["commit", "-q", "-m", "settings"]):
+        subprocess.run([*git, *arguments], cwd=root, check=True, capture_output=True)
+    return root
 
 
-def _base62(label: str, length: int = 32) -> str:
-    alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-    return "".join(alphabet[byte % 62] for byte in hashlib.sha256(label.encode()).digest())[:length]
+@needs_gitleaks
+def test_a_clean_history_is_judged_with_the_configuration_of_the_checkout(tmp_path: Path) -> None:
+    """The summary names the commits it covers and the digest of the allowlist."""
+    checkout = _checkout(tmp_path / "tree", "threshold = 1.0\n")
+    shutil.copy(CONFIG_PATH, checkout / ".gitleaks.toml")
 
+    summary = run_gitleaks_scanner(repo_root=checkout, output_dir=tmp_path / "packet")
 
-def test_gitleaks_scanner_writes_low_noise_release_artifacts(tmp_path: Path) -> None:
-    """The lane runs the repository's configuration, records its digest and writes both artefacts."""
-    tool = _load_tool()
-    calls: list[list[str]] = []
-
-    def fake_run(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        output_path = Path(command[command.index("--report-path") + 1])
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text("[]\n", encoding="utf-8")
-        return subprocess.CompletedProcess(command, 0, stdout="clean\n", stderr="")
-
-    summary = tool.run_gitleaks_scanner(
-        repo_root=REPO_ROOT,
-        output_dir=tmp_path,
-        run_command=fake_run,
-    )
-
-    assert calls == [
-        [
-            "gitleaks",
-            "detect",
-            "--source",
-            str(REPO_ROOT),
-            "--report-format",
-            "json",
-            "--report-path",
-            str(tmp_path / "security" / "gitleaks.json"),
-            "--no-banner",
-            "--redact",
-            "--config",
-            str(CONFIG_PATH),
-        ]
-    ]
-    assert summary["schema_version"] == tool.GITLEAKS_SCANNER_SCHEMA_VERSION
-    assert summary["passed"] is True
-    assert summary["finding_count"] == 0
-    assert summary["allowed_to_fail"] is True
-    assert summary["config"] == str(CONFIG_PATH)
+    assert summary["passed"] is True, summary
+    assert (summary["finding_count"], summary["scanned_commits"]) == (0, 1)
+    assert (summary["leak_detected"], summary["problem"]) == (False, None)
     assert summary["config_sha256"] == hashlib.sha256(CONFIG_PATH.read_bytes()).hexdigest()
-    written = json.loads((tmp_path / "security" / "gitleaks_summary.json").read_text())
-    assert written == summary
+    written = (tmp_path / "packet" / "security" / "gitleaks_summary.json").read_text("utf-8")
+    assert json.loads(written) == summary
 
 
-def test_gitleaks_scanner_runs_the_default_rules_without_a_configuration(tmp_path: Path) -> None:
-    """A tree without ``.gitleaks.toml`` runs Gitleaks without ``--config`` and records no digest."""
-    tool = _load_tool()
-    calls: list[list[str]] = []
+@needs_gitleaks
+def test_a_planted_key_is_counted_and_does_not_reach_the_packet(tmp_path: Path) -> None:
+    """A finding is recorded for triage without its value, and the lane has its judgement."""
+    key = _base62("planted in a checkout of its own")
+    checkout = _checkout(tmp_path / "tree", f'api_key = "{key}"\n')
 
-    def fake_run(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-        calls.append(command)
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+    summary = run_gitleaks_scanner(repo_root=checkout, output_dir=tmp_path / "packet")
 
-    summary = tool.run_gitleaks_scanner(
-        repo_root=tmp_path / "tree",
-        output_dir=tmp_path / "out",
-        run_command=fake_run,
-    )
-
-    assert "--config" not in calls[0]
-    assert summary["config"] is None
-    assert summary["config_sha256"] is None
-    assert summary["passed"] is True
+    assert summary["passed"] is True, summary
+    assert (summary["finding_count"], summary["leak_detected"]) == (1, True)
+    assert (summary["config"], summary["config_sha256"]) == (None, None)
+    packet = [path for path in (tmp_path / "packet").rglob("*") if path.is_file()]
+    assert not [path for path in packet if key in path.read_text("utf-8")]
 
 
-def test_gitleaks_scanner_records_findings_without_blocking_packet(tmp_path: Path) -> None:
-    """Findings are counted and reported, and the lane stays non-blocking."""
-    tool = _load_tool()
+@needs_gitleaks
+def test_a_folder_without_history_is_no_clean_scan(tmp_path: Path) -> None:
+    """Gitleaks finds no leaks in no commits; the command fails and gives no count."""
+    folder = tmp_path / "tree"
+    folder.mkdir()
+    environment = os.environ | {"GIT_CEILING_DIRECTORIES": str(tmp_path)}
+    command = [sys.executable, str(REPO_ROOT / "tools/security_scan/run_gitleaks_scanners.py")]
+    command += ["--repo-root", str(folder), "--output-dir", str(tmp_path / "packet")]
 
-    def fake_run(command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
-        output_path = Path(command[command.index("--report-path") + 1])
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        output_path.write_text(json.dumps([{"RuleID": RULE}]) + "\n")
-        return subprocess.CompletedProcess(command, 1, stdout="", stderr="1 leak found\n")
+    ended = subprocess.run(command, capture_output=True, text=True, env=environment, check=False)
 
-    summary = tool.run_gitleaks_scanner(
-        repo_root=REPO_ROOT,
-        output_dir=tmp_path,
-        run_command=fake_run,
-    )
-
-    assert summary["passed"] is True
-    assert summary["finding_count"] == 1
-    assert summary["leak_detected"] is True
-    assert summary["returncode"] == 1
+    summary = json.loads(ended.stdout)
+    assert (ended.returncode, summary["returncode"]) == (1, 0), summary
+    assert (summary["finding_count"], summary["leak_detected"]) == (None, None)
+    assert summary["problem"] == "Gitleaks scanned no commit."
 
 
-def test_gitleaks_scanner_cli_returns_nonzero_for_execution_failure(tmp_path: Path) -> None:
-    """The command line returns 1 when the lane could not produce a valid report."""
-    tool = _load_tool()
+@needs_gitleaks
+def test_the_command_passes_on_a_clean_history(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command prints the summary and ends with zero."""
+    checkout = _checkout(tmp_path / "tree", "threshold = 1.0\n")
 
-    def fake_runner(**_kwargs: Any) -> dict[str, Any]:
-        return {
-            "schema_version": tool.GITLEAKS_SCANNER_SCHEMA_VERSION,
-            "passed": False,
-            "finding_count": 0,
-            "validation_errors": ["missing Gitleaks report artifact"],
-        }
+    assert main(["--repo-root", str(checkout), "--output-dir", str(tmp_path / "packet")]) == 0
+    assert json.loads(capsys.readouterr().out)["scanned_commits"] == 1
 
+
+def test_an_absent_gitleaks_does_not_pass_on_the_report_of_an_earlier_run(tmp_path: Path) -> None:
+    """The former report goes before the run, and the command fails without a count."""
+    security = tmp_path / "packet" / "security"
+    security.mkdir(parents=True)
+    (security / "gitleaks.json").write_text("[]", encoding="utf-8")
+    (tmp_path / "bin").mkdir()
+    command = [sys.executable, str(REPO_ROOT / "tools/security_scan/run_gitleaks_scanners.py")]
+    command += ["--repo-root", str(tmp_path), "--output-dir", str(tmp_path / "packet")]
+    environment = os.environ | {"PATH": str(tmp_path / "bin")}
+
+    ended = subprocess.run(command, capture_output=True, text=True, env=environment, check=False)
+
+    summary = json.loads(ended.stdout)
+    assert (ended.returncode, summary["returncode"]) == (1, None), summary
+    assert summary["finding_count"] is None and "gitleaks" in summary["problem"]
+    assert not (security / "gitleaks.json").exists()
+
+
+def test_the_findings_of_a_report_are_counted(tmp_path: Path) -> None:
+    """The count is the length of the list; another document is refused."""
+    report = tmp_path / "gitleaks.json"
+    report.write_text("[{}, {}]", encoding="utf-8")
+    assert count_leaks(report) == 2
+
+    report.write_text('{"leaks": []}', encoding="utf-8")
+    with pytest.raises(ValueError, match="not a list of findings"):
+        count_leaks(report)
+
+
+def test_the_log_names_the_commits_that_were_scanned() -> None:
+    """The last count stands; a log without one is no scan."""
     assert (
-        tool.main(
-            ["--repo-root", str(REPO_ROOT), "--output-dir", str(tmp_path)], runner=fake_runner
-        )
-        == 1
+        commits_scanned(["6:33AM INF 6414 commits scanned.", "6:33AM INF no leaks found"]) == 6414
     )
+    for log in ([], ["6:33AM INF 0 commits scanned."], ["6:33AM INF no leaks found"]):
+        with pytest.raises(ValueError, match="scanned no commit"):
+            commits_scanned(log)
 
 
 def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists() -> None:

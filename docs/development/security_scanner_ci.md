@@ -36,6 +36,8 @@ sequence.
   workflow runs `tools/security_scan/run_gitleaks_scanners.py`; the lane records
   findings in release evidence while preserving the manifest's non-blocking
   policy for false-positive triage.
+  It fails when Gitleaks scanned no commit or left no readable report, because
+  Gitleaks itself calls an empty history clean; `problem` says why.
 - A Trivy filesystem summary at `security/trivy_fs_summary.json` when CI or the
   tag workflow runs `tools/security_scan/run_trivy_fs_scanners.py`; the lane is
   blocking for fixed high and critical vulnerabilities.
@@ -115,6 +117,9 @@ sequence.
 - The tag release sweep writes `security/semgrep.json` and
   `security/semgrep_summary.json` from pinned `requirements/semgrep.txt` and
   the repository-owned `.semgrep.yml` policy.
+  The lane passes only on a report of the same run that names no error of the
+  scan, covers files and holds no finding. An absent, stopped or failed Semgrep
+  and an unreadable report leave `finding_count` empty, and `problem` says why.
 - The tag release sweep writes `security/supply_chain_audit.json` after checking
   the generated SBOM and release requirement hashes with
   `tools/supply_chain_audit.py`.
@@ -168,6 +173,7 @@ It is therefore a mixed execution/planning envelope:
   closed if the SBOM is missing or not a CycloneDX JSON document,
 - Semgrep is executed in the main packet lane and by the tag release sweep from
   `.semgrep.yml`, failing closed on findings because the lane uses `--error`,
+  and on every scan that ended without a judgement,
 - Gitleaks is executed in the main packet lane and by the tag release sweep,
   writing `security/gitleaks.json` and `security/gitleaks_summary.json` while
   remaining non-blocking according to the manifest triage policy. It runs with

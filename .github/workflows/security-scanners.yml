@@ -43,6 +43,8 @@ on:
       - "tests/test_tools/test_run_cargo_fuzz_scanners.py"
       - "tests/test_tools/test_run_benchmark_regression_scanners.py"
       - "tests/test_tools/test_run_gitleaks_scanners.py"
+      - "tests/test_tools/test_run_semgrep_scanners.py"
+      - "tests/test_tools/test_scanner_lane.py"
       - "tests/test_tools/test_run_trivy_fs_scanners.py"
       - "tests/test_tools/test_security_scanner_workflow.py"
       - "tests/test_tools/test_security_workflow_hardening.py"
@@ -73,6 +75,8 @@ on:
       - "tests/test_tools/test_run_cargo_fuzz_scanners.py"
       - "tests/test_tools/test_run_benchmark_regression_scanners.py"
       - "tests/test_tools/test_run_gitleaks_scanners.py"
+      - "tests/test_tools/test_run_semgrep_scanners.py"
+      - "tests/test_tools/test_scanner_lane.py"
       - "tests/test_tools/test_run_trivy_fs_scanners.py"
       - "tests/test_tools/test_security_scanner_workflow.py"
       - "tests/test_tools/test_security_workflow_hardening.py"
@@ -186,6 +190,19 @@ jobs:
             --root security/ci-security-packet \
             --output security/ci-security-packet/release_security_artifact_index.json \
             --fail-on-missing-required
+
+      # The shards of the test suite have neither scanner, so the cases that run them are due here.
+      - name: Semgrep and Gitleaks lanes against findings and clean checkouts
+        env:
+          SC_NEUROCORE_REQUIRE_GITLEAKS: "1"
+          SC_NEUROCORE_REQUIRE_SEMGREP: "1"
+        run: |
+          python -m venv "$RUNNER_TEMP/lane-tests"
+          "$RUNNER_TEMP/lane-tests/bin/python" -m pip install --require-hashes -r requirements/wheels-test.txt
+          "$RUNNER_TEMP/lane-tests/bin/python" -m pytest -q -o addopts= \
+            tests/test_tools/test_run_gitleaks_scanners.py \
+            tests/test_tools/test_run_semgrep_scanners.py \
+            tests/test_tools/test_scanner_lane.py
 
       - name: Upload CI security packet artifact
         if: ${{ always() }}
