@@ -498,6 +498,28 @@ check too. Changelogs, archived pages, reports and the records of runs describe 
 
 When a file is renamed, split or removed, repair the pages that name it in the same commit.
 
+### Import contracts
+
+`[tool.importlinter]` in `pyproject.toml` holds two contracts, which import-linter checks at commit and in the lint job:
+
+- **Imports run downwards.** Six layers hold every package and module of `src/sc_neurocore`: the commands and facades,
+  the Studio, the workflows and research areas, the way from a network to hardware, the neuron models with their
+  numerics, and the foundations. A part may import its own layer and the layers below it. A new part has to be put into
+  a layer.
+- **The numerical core needs no web framework.** The models, the compiler and what lies below them never import FastAPI,
+  Starlette, Uvicorn, Pydantic or HTTPX.
+
+```bash
+python -m pip install --require-hashes -r requirements/import-linter.txt
+PYTHONPATH=src lint-imports --no-cache
+```
+
+32 imports ran upwards when the contracts were introduced, for example nine from `safety_cert` to `studio` and nine to
+the codec modules of `cli`. `ignored_imports` names each of them. The check fails on an entry whose import is gone, so
+remove the entry together with the import, and put a shared part into a lower layer instead of adding an entry.
+
+The split import gate below measures the same sources against another order, that of the planned extractions.
+
 ### Python complexity ratchet
 
 A Python function in `src/sc_neurocore`, `tools` or `scripts` may have a cyclomatic complexity of at most 10, as Ruff

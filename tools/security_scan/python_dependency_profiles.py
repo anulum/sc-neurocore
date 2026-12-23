@@ -37,6 +37,7 @@ REQUIRED_PROFILES = tuple(
         "gpu-cupy",
         "hdl",
         "hub",
+        "import-linter",
         "lint",
         "maturin",
         "pre-commit",

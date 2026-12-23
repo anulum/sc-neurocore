@@ -147,6 +147,14 @@ jobs:
           "$RUNNER_TEMP/towncrier/bin/python" -m pip install --require-hashes -r requirements/towncrier.txt
           "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
 
+      - name: Import contracts
+        # [tool.importlinter] in pyproject.toml. The tool reads the sources and imports none of
+        # them, so its environment holds nothing but its own locked packages.
+        run: |
+          python -m venv "$RUNNER_TEMP/import-linter"
+          "$RUNNER_TEMP/import-linter/bin/python" -m pip install --require-hashes -r requirements/import-linter.txt
+          PYTHONPATH=src "$RUNNER_TEMP/import-linter/bin/lint-imports" --no-cache
+
       - name: Python complexity ratchet
         # A push is compared with the commit main had before it, a pull request with its base, so
         # a ceiling cannot rise in any commit between them.

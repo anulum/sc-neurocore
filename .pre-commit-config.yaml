@@ -179,6 +179,13 @@ repos:
         language: system
         pass_filenames: false
         files: '^(changelog\.d/.*|CHANGELOG\.md|pyproject\.toml|tools/check_changelog_fragments\.py)$'
+      - id: import-contracts
+        name: imports between the parts of the package run downwards
+        entry: env PYTHONPATH=src lint-imports --no-cache
+        language: python
+        additional_dependencies: ["import-linter==2.18"]
+        pass_filenames: false
+        files: '^(src/sc_neurocore/.*\.py|pyproject\.toml)$'
       - id: complexity-ratchet
         name: Python function complexity does not rise
         entry: python tools/complexity_ratchet.py

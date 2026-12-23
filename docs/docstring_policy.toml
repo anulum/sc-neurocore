@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5800
+expected_file_count = 5801
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -159,6 +159,10 @@ rationale = "Tests of the check of file names in the documentation, against real
 [[file]]
 path = "tests/test_tools/test_generate_llms_txt.py"
 rationale = "Exercise the llms.txt generator on small sites and on the site of the repository."
+
+[[file]]
+path = "tests/test_tools/test_import_contracts.py"
+rationale = "Tests of the import contracts against the package, the commit hook and CI."
 
 [[file]]
 path = "tests/test_tools/test_minimum_dependencies.py"

@@ -398,6 +398,126 @@ directory = "hygiene"
 name = "Repository hygiene"
 showcontent = true
 
+[tool.importlinter]
+root_package = "sc_neurocore"
+include_external_packages = true
+
+# A part of the package may import the parts of its own layer and of the layers below. Every part
+# has a place, so a new one has to be put into a layer. The ignored imports ran upwards when the
+# contract was introduced. import-linter fails on an entry that no longer matches an import, so the
+# list can only lose entries.
+[[tool.importlinter.contracts]]
+id = "layers"
+name = "Imports between the parts of the package run downwards"
+type = "layers"
+containers = ["sc_neurocore"]
+exhaustive = true
+layers = [
+    # The commands and the facades people call.
+    "cli : doctor : hub",
+    # The Studio.
+    "studio",
+    # Workflows, bridges and research areas.
+    """\
+    adapters : analog_bridge : analysis : arcane_zenith : asic_flow : audio : augmentation : autofit : \
+    bci_studio : benchmarks : bio : bioware : bridges : chip_compiler : chiplet : comm : compiler_service : \
+    compression : continual : control : conversion : dashboard : datasets : debug : digital_twin : distillation \
+    : drivers : encoding : energy_accounting : ensembles : event_driven : evo_substrate : experimental : \
+    experiments : explain : explainability : export : fault_injection : federated : federation : few_shot : \
+    fitting : formal : fusion : generative : graphs : hardware : hdc : homeostasis : hypervisor : identity : \
+    industrial_applications : integrations : interfaces : math : memristor : meta_plasticity : model_zoo : \
+    models : nas : network : neuro_symbolic : nir_bridge : online_learning : optics : optimizer : physics : \
+    pipeline : privacy : profiler : profiling : qat : quantum : reservoir : residual : resilience : robotics : \
+    safety_cert : scpn : sensors : serve : sleep : snn_optimizer : spatial : spike_codec : spike_dsp : spike_gnn \
+    : spike_norm : spike_ode : spintronic : stochastic_doctor : swarm : symbolic : temporal_hierarchy : topology \
+    : training : transfer : transformers : uvm_gen : verification : viz : world_model""",
+    # From a network to hardware.
+    "compiler : hdl : hdl_gen : ir : security",
+    # Neuron models and the numerics below them.
+    """\
+    accel : chaos : contrastive : core : edge : energy : layers : learning : neurons : plasticity : \
+    quantum_cognition : recorders : solvers : sources : spike_train_statistics : synapses : utils""",
+    # Foundations that import no other part.
+    """\
+    _host_identity : _native : _source_checkout : _version : constants : exceptions : license : refusals : \
+    runtime_lanes""",
+]
+ignored_imports = [
+    "sc_neurocore.accel.mojo.sc_compte_wm_network -> sc_neurocore.network.sc_compte_wm",
+    "sc_neurocore.accel.mojo.sc_compte_wm_network -> sc_neurocore.network.sc_compte_wm_drive",
+    "sc_neurocore.accel.mojo.sc_compte_wm_network -> sc_neurocore.network.sc_compte_wm_network",
+    "sc_neurocore.compiler._ir_equivalence_models -> sc_neurocore.safety_cert.dense_cosim",
+    "sc_neurocore.compiler._ir_equivalence_models -> sc_neurocore.scpn.dcls_tent_kernel",
+    "sc_neurocore.compiler.intelligence.nir_import -> sc_neurocore.nir_bridge.neuron_templates",
+    "sc_neurocore.conversion.checkpoint_network -> sc_neurocore.studio.training_contract",
+    "sc_neurocore.ir.scnir_compatibility -> sc_neurocore.nir_bridge.node_map",
+    "sc_neurocore.ir.scnir_convert -> sc_neurocore.nir_bridge",
+    "sc_neurocore.network.spike_recording -> sc_neurocore.cli.codec.file",
+    "sc_neurocore.network.spike_recording -> sc_neurocore.cli.codec.recording",
+    "sc_neurocore.network.spike_recording_descriptor -> sc_neurocore.cli.codec.file",
+    "sc_neurocore.network.spike_recording_descriptor -> sc_neurocore.cli.codec.routes",
+    "sc_neurocore.neurons.dsl_cli -> sc_neurocore.compiler.equation_compiler",
+    "sc_neurocore.neurons.dsl_cli -> sc_neurocore.compiler.platforms",
+    "sc_neurocore.neurons.equation_random -> sc_neurocore.compiler.random_units",
+    "sc_neurocore.neurons.universal_dsl -> sc_neurocore.compiler.equation_compiler",
+    "sc_neurocore.optimizer.resource_optimizer -> sc_neurocore.studio.resource_feedback",
+    "sc_neurocore.safety_cert._ecp5_route_evidence -> sc_neurocore.studio.resource_feedback",
+    "sc_neurocore.safety_cert._ecp5_route_evidence -> sc_neurocore.studio.synthesis",
+    "sc_neurocore.safety_cert._ecp5_route_evidence -> sc_neurocore.studio.synthesis_profiles",
+    "sc_neurocore.safety_cert._route_replay -> sc_neurocore.studio._ice40_route_replay",
+    "sc_neurocore.safety_cert._vivado_route_evidence -> sc_neurocore.studio.resource_feedback",
+    "sc_neurocore.safety_cert.evidence_toolchain -> sc_neurocore.studio._ice40_route_replay",
+    "sc_neurocore.safety_cert.evidence_toolchain -> sc_neurocore.studio.bit_true_execution",
+    "sc_neurocore.safety_cert.evidence_toolchain -> sc_neurocore.studio.resource_feedback",
+    "sc_neurocore.safety_cert.evidence_toolchain -> sc_neurocore.studio.synthesis",
+    "sc_neurocore.studio.recording_job -> sc_neurocore.cli.codec.file",
+    "sc_neurocore.studio.recording_job -> sc_neurocore.cli.codec.recording",
+    "sc_neurocore.studio.recording_job -> sc_neurocore.cli.codec.routes",
+    "sc_neurocore.studio.recording_job -> sc_neurocore.cli.codec.samples",
+    "sc_neurocore.studio.recording_request -> sc_neurocore.cli.codec.recording",
+]
+
+# The numerical core runs without the packages of the Studio extra. The licence client is left out:
+# it asks the licence server over httpx.
+[[tool.importlinter.contracts]]
+id = "no-web-framework"
+name = "The models and the compiler never import the web framework"
+type = "forbidden"
+source_modules = [
+    "sc_neurocore._host_identity",
+    "sc_neurocore._native",
+    "sc_neurocore._source_checkout",
+    "sc_neurocore._version",
+    "sc_neurocore.accel",
+    "sc_neurocore.chaos",
+    "sc_neurocore.compiler",
+    "sc_neurocore.constants",
+    "sc_neurocore.contrastive",
+    "sc_neurocore.core",
+    "sc_neurocore.edge",
+    "sc_neurocore.energy",
+    "sc_neurocore.exceptions",
+    "sc_neurocore.hdl",
+    "sc_neurocore.hdl_gen",
+    "sc_neurocore.ir",
+    "sc_neurocore.layers",
+    "sc_neurocore.learning",
+    "sc_neurocore.neurons",
+    "sc_neurocore.plasticity",
+    "sc_neurocore.quantum_cognition",
+    "sc_neurocore.recorders",
+    "sc_neurocore.refusals",
+    "sc_neurocore.runtime_lanes",
+    "sc_neurocore.security",
+    "sc_neurocore.solvers",
+    "sc_neurocore.sources",
+    "sc_neurocore.spike_train_statistics",
+    "sc_neurocore.synapses",
+    "sc_neurocore.utils",
+]
+forbidden_modules = ["fastapi", "httpx", "pydantic", "starlette", "uvicorn"]
+allow_indirect_imports = true
+
 [tool.pymarkdown]
 # Rules of the Markdown hook. A page may open with a YAML header, as the paper and the white paper do.
 extensions.front-matter.enabled = true
