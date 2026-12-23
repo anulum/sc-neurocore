@@ -417,7 +417,7 @@ describe("admin shell model", () => {
       identityLifecycle: 0,
       identityLifecycleAllowed: 0,
       identityLifecycleDenied: 0,
-      lastError: "AuditPathIsDirectory",
+      lastError: "The audit log cannot be written: a folder stands where its file should be.",
       latestAction: "studio.audit.export",
       latestBrowserAuthAction: null,
       latestIdentityLifecycleAction: null,

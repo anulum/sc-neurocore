@@ -48,6 +48,19 @@ it("knows what every code of the service means that the page can be answered wit
   expect(sentences.filter((sentence) => !/^[A-Z].*[a-z]\.$/.test(sentence))).toEqual([]);
 });
 
+it("knows what every fault means that the service finds in an archive or its manifest", async () => {
+  const source = await readFile(join(STUDIO, "platform/audit_quarantine_archive.py"), "utf8");
+  const found = [...source.matchAll(/(?:errors\.append|raise ValueError)\("((?:archive|export|manifest)_[a-z_]+)"\)|"((?:archive|export|manifest)_not_json)"/g)]
+    .map((match) => match[1] ?? match[2] ?? "");
+  const faults = [...new Set(found)].sort();
+  expect(faults.length).toBeGreaterThan(20);
+  // These two end a request with a failure and never stand in the list of an archive's faults.
+  expect(faults.filter((fault) => refusalText(fault) === fault)).toEqual(["archive_restore_validation_failed", "archive_retention_retain_latest_invalid"]);
+  const sentences = faults.map(refusalText).filter((sentence) => sentence.includes(" "));
+  expect(sentences.filter((sentence) => !/^[A-Z].*[a-z]\.$/.test(sentence))).toEqual([]);
+  expect(new Set(sentences).size).toBe(sentences.length);
+});
+
 it("leaves a sentence of the service and a word it does not know as they are", () => {
   for (const said of ["Invalid input", "unsupported protocol", "some_later_code", "constructor", ""]) expect(refusalText(said)).toBe(said);
 });

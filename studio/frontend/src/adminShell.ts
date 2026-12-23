@@ -44,6 +44,8 @@ import type {
   StudioJobStatus,
   StudioOperatorStatus,
 } from "./api/client";
+import { refusalText } from "./api/refusalText";
+import { auditFaultText } from "./auditFaultText";
 import { summarizeAuditExport } from "./auditShell";
 import { buildStudioReadinessModel, jobReviewAction, type StudioReadinessModel } from "./studioReadiness";
 
@@ -327,7 +329,7 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
       identityLifecycle: auditSummary.identityLifecycle,
       identityLifecycleAllowed: auditSummary.identityLifecycleAllowed,
       identityLifecycleDenied: auditSummary.identityLifecycleDenied,
-      lastError: auditStatus?.last_error ?? null,
+      lastError: typeof auditStatus?.last_error === "string" ? auditFaultText(auditStatus.last_error) : null,
       latestAction: auditSummary.latestAction,
       latestBrowserAuthAction: auditSummary.latestBrowserAuthAction,
       latestIdentityLifecycleAction: auditSummary.latestIdentityLifecycleAction,
@@ -418,7 +420,7 @@ function buildAuditArchiveModel(
     skippedRecordCount: retention?.skipped_record_count ?? purge?.skipped_record_count ?? 0,
     unlistedCount: entries.length - listed.length,
     validationArchiveId: validation?.archive_id ?? "none",
-    validationErrors: validation === null ? "none" : validation.errors.join(", ") || "none",
+    validationErrors: validation === null ? "none" : validation.errors.map(refusalText).join(" ") || "none",
     validationStatus: validation === null ? "not checked" : validation.valid ? "valid" : "invalid",
     validationWarnings: validation === null ? "none" : validation.warnings.join(", ") || "none",
   };

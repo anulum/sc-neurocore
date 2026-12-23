@@ -885,7 +885,8 @@ runtime features:
 - Audit status performs path-free storage preflight checks and reports stable
   operator error codes such as `AuditPathIsDirectory`,
   `AuditParentIsNotDirectory` and `AuditLastRowUnreadable` instead of exposing
-  local filesystem paths.
+  local filesystem paths. The administration shows a sentence for each of them,
+  and names an error of the operating system by its class.
 - `RoutePolicyRegistry` records the expected policy for each platform API route
   and lets startup or test code detect unclassified Studio endpoints before
   they become accidental public surfaces. The default registry classifies the

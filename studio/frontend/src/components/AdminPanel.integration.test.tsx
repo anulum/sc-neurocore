@@ -542,14 +542,15 @@ describe("the audit log", () => {
       await shows(() => figures("Audit").Health !== "unknown");
       await settled();
       expect(figures("Audit")).toMatchObject({ Sink: "jsonl", Health: "unhealthy", Events: "unknown" });
-      expect(warnings()).toEqual(["AuditPathIsDirectory"]);
+      expect(warnings()).toEqual(["The audit log cannot be written: a folder stands where its file should be."]);
       // The service does nothing it cannot record, so it refuses the export itself.
       button("Export audit events").click();
       await shows(() => warnings().length > 1);
       await settled();
       expect(figures("Audit")).toMatchObject({ Health: "unhealthy", Events: "unknown" });
       expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual([
-        "The service could not write to its audit log, so it does not confirm this request.", "AuditPathIsDirectory",
+        "The service could not write to its audit log, so it does not confirm this request.",
+        "The audit log cannot be written: a folder stands where its file should be.",
       ]);
     });
   }, 60_000);
@@ -722,8 +723,7 @@ it("calls the audit log unhealthy once it holds a row without a hash, and shows 
   await shows(() => figures("Audit").Health !== "unknown");
   await settled();
   expect(figures("Audit").Health).toBe("unhealthy");
-  expect(get().auditStatus?.last_error).toMatch(/\S/);
-  expect(warnings()).toEqual([get().auditStatus?.last_error]);
+  expect(warnings()).toEqual(["The audit log holds records without a digest, so nobody can tell whether they were changed."]);
   button("Export audit events").click();
   await shows(() => figures("Audit").Events !== "unknown");
   await settled();

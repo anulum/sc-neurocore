@@ -43,6 +43,8 @@ describe("server error sentences", () => {
   it("says every reason of a refusal that lists several, and the status when none can be read", () => {
     expect(errorMessage({ errors: ["dt must be positive", "", 7, "duration must be positive"] }, 422))
       .toBe("dt must be positive; duration must be positive");
+    expect(errorMessage({ errors: ["archive_summary_mismatch", "manifest_archive_id_mismatch"] }, 422))
+      .toBe("The summary of the archive does not fit its records. The manifest belongs to another archive.");
     expect(errorMessage({ reason: "archive refused", errors: ["row 3"] }, 422)).toBe("archive refused");
     expect(errorMessage({ errors: [null, ""] }, 422)).toBe("422");
     expect(errorMessage({ errors: "not a list" }, 422)).toBe("422");

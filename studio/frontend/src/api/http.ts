@@ -141,7 +141,7 @@ export function errorMessage(detail: unknown, status: number): string {
     }
     if (Array.isArray(record.errors)) {
       const reasons = record.errors.filter((reason) => typeof reason === "string" && reason.length > 0);
-      if (reasons.length > 0) return reasons.join("; ");
+      if (reasons.length > 0) return reasons.map(refusalText).join("; ").replaceAll(".; ", ". ");
     }
   }
   return `${status}`;

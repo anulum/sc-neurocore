@@ -551,10 +551,10 @@ describe("an archive to check or restore", () => {
     type("Audit archive manifest JSON", written.manifest);
     await press(VALIDATE);
     expect(figures()).toMatchObject({ Validation: "invalid", "Validation archive": "another" });
-    expect(warnings()).toEqual(["manifest_archive_id_mismatch"]);
+    expect(warnings()).toEqual(["The manifest belongs to another archive."]);
     await press(RESTORE);
-    expect(warnings()).toEqual([get().auditError, "manifest_archive_id_mismatch"]);
-    expect(get().auditError).toMatch(/\S/);
+    // The refusal of the restore stands above what the check has found.
+    expect(warnings()).toEqual(["The manifest belongs to another archive.", "The manifest belongs to another archive."]);
     expect(figures()["Restore job"]).toBe("none");
   }, 90_000);
 
