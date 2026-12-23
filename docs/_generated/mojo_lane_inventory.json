@@ -997,7 +997,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/control/controllers.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "6/42",
+      "verbatim_line_share": "5/42",
       "transcription_candidates": []
     },
     {
@@ -4163,7 +4163,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/explain/spike_explain.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "70/96",
+      "verbatim_line_share": "60/96",
       "transcription_candidates": []
     },
     {

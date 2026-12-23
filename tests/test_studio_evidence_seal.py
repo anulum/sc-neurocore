@@ -77,6 +77,23 @@ class TestCanonicalForm:
         """Exponent notation would differ between the runtimes above 1e21."""
         assert canonical_seal_text(1e21) == "1" + "0" * 21
 
+    @pytest.mark.parametrize(
+        ("double", "browser_text"),
+        [
+            (7.505264196629404e19, "75052641966294040000"),
+            (-7.496063487897403e20, "-749606348789740300000"),
+            (2.0**60, "1152921504606847000"),
+        ],
+    )
+    def test_a_browsers_digits_of_a_whole_double_seal_like_that_double(
+        self, double: float, browser_text: str
+    ) -> None:
+        """The texts are those of ``JSON.stringify``; Python reads each as another integer."""
+        returned = json.loads(browser_text)
+
+        assert returned != int(double)
+        assert canonical_seal_text(returned) == canonical_seal_text(double)
+
     def test_object_keys_are_ordered_by_code_point(self) -> None:
         """Order supplementary Unicode keys by code point across both runtimes."""
         text = canonical_seal_text({"z": 1, "a": 2, "\U0001f600": 3, "￿": 4})
@@ -208,6 +225,12 @@ class TestRefusals:
     def test_a_large_integer_a_double_holds_exactly_is_kept(self) -> None:
         """Magnitude alone does not decide it; factors of two do."""
         assert canonical_seal_text(10**20) == "1" + "0" * 20
+
+    @pytest.mark.parametrize("neighbour", [75052641966294039999, 75052641966294040001])
+    def test_only_the_browsers_own_digits_stand_for_a_double(self, neighbour: int) -> None:
+        """An integer next to the browser's digits is a number that no double holds."""
+        with pytest.raises(EvidenceSealError, match="not carried exactly"):
+            canonical_seal_text(neighbour)
 
     def test_an_unpaired_surrogate_is_refused(self) -> None:
         """Refuse text that cannot travel as valid UTF-8 without replacement."""

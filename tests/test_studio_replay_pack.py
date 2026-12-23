@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
@@ -72,6 +73,20 @@ STOCHASTIC_EQUATIONS = {
     "dt": 0.1,
     "duration": 100.0,
     "current": 1.2,
+}
+
+
+# A growing state: from 2**53 on every double is whole, so its trace and its
+# drive leave a browser with other integer digits than Python would write.
+DIVERGING_EQUATIONS = {
+    "equations": ["dv/dt = v + I"],
+    "threshold": "v > ceiling",
+    "reset": "v = 0",
+    "params": {"ceiling": 1e40},
+    "init": {"v": 0.0},
+    "dt": 0.1,
+    "duration": 5.0,
+    "current": 7.505264196629404e18,
 }
 
 
@@ -395,11 +410,13 @@ def _through_a_browser(value: Any) -> Any:
 
     A pack that the browser saved and a person handed to the replay runner has
     been through JavaScript's single number type. The identity must survive it.
+    Below ``1e21`` a whole number is written as its shortest digits and zeros.
     """
     if isinstance(value, bool):
         return value
     if isinstance(value, float):
-        return int(value) if value.is_integer() else value
+        whole = value.is_integer() and abs(value) < 1e21
+        return int(Decimal(repr(value))) if whole else value
     if isinstance(value, dict):
         return {key: _through_a_browser(item) for key, item in value.items()}
     if isinstance(value, list):
@@ -421,6 +438,24 @@ class TestSurvivesTheBrowser:
         assert isinstance(saved["experiment"]["steps"]["duration_requested_ms"], int)
 
         assert replay_pack(saved)["verdict"] == "match"
+
+    def test_a_diverging_run_saved_by_a_browser_still_replays(self) -> None:
+        """A browser's digits of doubles beyond 2**53 are read as those doubles."""
+        pack = build_replay_pack(DIVERGING_EQUATIONS)
+        saved = json.loads(json.dumps(_through_a_browser(pack)))
+
+        # The digits really changed, so the test is not vacuous.
+        drive = saved["request"]["current"]
+        assert isinstance(drive, int)
+        assert drive == 7505264196629404000 != int(DIVERGING_EQUATIONS["current"])
+        assert replay_pack(saved)["verdict"] == "match"
+
+    def test_a_seed_is_never_rounded_to_a_double(self) -> None:
+        """Two seeds that share their nearest double stay two experiments."""
+        public = resolve_experiment({**STOCHASTIC_EQUATIONS, "seed": 1152921504606847000}).public
+        other = resolve_experiment({**STOCHASTIC_EQUATIONS, "seed": 2**60}).public
+
+        assert experiment_identity_sha256(public) != experiment_identity_sha256(other)
 
     def test_the_identity_digest_describes_the_json_value_not_the_python_type(self) -> None:
         """The identity digest is the same for the browser-narrowed JSON value."""

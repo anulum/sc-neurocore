@@ -43,6 +43,7 @@ it, which is the browser round trip itself.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 import hashlib
 import math
 
@@ -115,6 +116,35 @@ def canonical_seal_text(value: object) -> str:
     parts: list[str] = []
     _encode(value, parts)
     return "".join(parts)
+
+
+def whole_double(value: int) -> int | None:
+    """Return the whole double that an integer read from JSON stands for.
+
+    A browser writes a whole double below ``1e21`` as its shortest digits
+    followed by zeros: ``75052641966294040576.0`` leaves it as
+    ``75052641966294040000``. Python reads that text as an integer of its own,
+    although both name the same double. An integer therefore stands for its
+    nearest double when it equals that double or carries exactly those digits.
+
+    Parameters
+    ----------
+    value : int
+        Integer as a JSON parser returned it.
+
+    Returns
+    -------
+    int | None
+        Exact value of the double, or None when the digits belong to no double,
+        as in ``2**53 + 1``.
+    """
+    try:
+        double = float(value)
+    except OverflowError:
+        return None
+    if value in (int(double), int(Decimal(repr(double)))):
+        return int(double)
+    return None
 
 
 def _encode(value: object, parts: list[str], *, exact_seed: bool = False) -> None:
@@ -211,7 +241,7 @@ def _canonical_integer(value: int, *, exact_seed: bool = False) -> str:
     Returns
     -------
     str
-        Original decimal integer digits.
+        Decimal digits of the seed, or of the whole double the integer stands for.
 
     Raises
     ------
@@ -220,16 +250,13 @@ def _canonical_integer(value: int, *, exact_seed: bool = False) -> str:
     """
     if exact_seed:
         return str(value)
-    try:
-        exact = int(float(value)) == value
-    except OverflowError:
-        exact = False
-    if not exact:
+    whole = whole_double(value)
+    if whole is None:
         raise EvidenceSealError(
             f"Integer {value} is not carried exactly by a JSON number; "
             "seal it as a string if it must be preserved."
         )
-    return str(value)
+    return str(whole)
 
 
 def _canonical_float(value: float) -> str:
@@ -278,4 +305,5 @@ __all__ = [
     "EvidenceSealError",
     "canonical_seal_text",
     "seal_sha256",
+    "whole_double",
 ]

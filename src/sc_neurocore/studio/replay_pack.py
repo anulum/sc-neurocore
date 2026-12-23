@@ -54,6 +54,7 @@ import numpy as np
 
 from sc_neurocore._version import VERSION
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.evidence_seal import whole_double
 from sc_neurocore.studio.experiment_spec import (
     ExperimentRejected,
     ExperimentSpec,
@@ -183,14 +184,21 @@ def _canonical_json(value: Any) -> Any:
     the raw Python types would call that a corrupt document. Integral floats are
     therefore canonicalised to integers before hashing, and mapping keys are
     ordered, so the digest describes the JSON value rather than the Python
-    objects that happened to carry it.
+    objects that happened to carry it. An integer that carries a browser's
+    digits of a whole double is read as that double; a seed keeps its digits.
     """
     if isinstance(value, bool):
         return value
     if isinstance(value, float):
         return int(value) if value.is_integer() else value
+    if isinstance(value, int):
+        whole = whole_double(value)
+        return value if whole is None else whole
     if isinstance(value, Mapping):
-        return {str(key): _canonical_json(item) for key, item in sorted(value.items())}
+        return {
+            str(key): item if key == "seed" and isinstance(item, int) else _canonical_json(item)
+            for key, item in sorted(value.items())
+        }
     if isinstance(value, (list, tuple)):
         return [_canonical_json(item) for item in value]
     return value

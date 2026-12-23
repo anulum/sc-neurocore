@@ -52,6 +52,10 @@ no verifier could have existed while that was true.
 them, and the server and the browser implement it identically. Anything that
 would not survive the trip intact, such as a non-finite number or a non-seed
 integer no double holds exactly, is refused rather than silently altered.
+A browser writes a whole number from 2^53 up to 1e21 as its shortest digits and
+zeros, so `75052641966294040576.0` comes back as `75052641966294040000`. The
+server reads an integer with exactly those digits as that double. A trace that
+grows without bound has only such values, and its seal still verifies.
 Integer `seed` fields retain their original decimal JSON digits through the
 browser codec, including every simulation seed through 9223372036854775807.
 This extends the supported seed inputs; the normal form and existing seals

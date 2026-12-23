@@ -75,7 +75,7 @@
 - [Continual Learning](https://anulum.github.io/sc-neurocore/tutorials/58_continual_learning/): Build SNNs that keep learning after deployment without forgetting previous tasks.
 - [Chip Compiler](https://anulum.github.io/sc-neurocore/tutorials/59_chip_compiler/): Compile your SNN to any neuromorphic chip — Loihi 2, SpiNNaker2, Akida, BrainScaleS-2, Xylo, or custom ASICs.
 - [Temporal Verification](https://anulum.github.io/sc-neurocore/tutorials/60_temporal_verification/): Check temporal safety and liveness properties on a recorded spike raster, and get a counterexample when one fails.
-- [Explainability](https://anulum.github.io/sc-neurocore/tutorials/61_explainability/): Spiking neural networks make decisions through temporal spike patterns.
+- [Explainability](https://anulum.github.io/sc-neurocore/tutorials/61_explainability/): Which input spikes does an output of a spiking network rest on?
 - [Differential Privacy](https://anulum.github.io/sc-neurocore/tutorials/62_privacy/): Flip single spikes at random so that the result does not show for certain what any one of them was.
 - [Fault Resilience](https://anulum.github.io/sc-neurocore/tutorials/63_fault_resilience/): Test how your SNN degrades under hardware faults before deployment.
 - [Encoding Optimiser](https://anulum.github.io/sc-neurocore/tutorials/64_encoding_optimizer/): 7 spike encoding schemes convert continuous signals into spike trains.
@@ -93,7 +93,7 @@
 - [Knowledge Distillation](https://anulum.github.io/sc-neurocore/tutorials/76_distillation/): Transfer knowledge from a large, slow teacher SNN to a small, fast student SNN.
 - [Quantisation-Aware Training](https://anulum.github.io/sc-neurocore/tutorials/77_qat/): Standard SNN training uses float32/64 weights.
 - [Residual Blocks](https://anulum.github.io/sc-neurocore/tutorials/78_residual/): Build deep spiking networks (100+ layers) with two residual architectures that solve the vanishing spike problem: MS-ResNet (membrane shortcut) and SEW-ResNet (spike-element-wise addition).
-- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/tutorials/79_control/): Spike-domain control theory: PID controllers, Kalman filters, and LQR regulators implemented with population-coded spike representations.
+- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/tutorials/79_control/): A PID controller that can give its output as spikes, a Kalman filter and a linear-quadratic regulator.
 - [Contrastive SSL](https://anulum.github.io/sc-neurocore/tutorials/80_contrastive/): Train SNN representations without labelled data.
 - [Transfer Learning](https://anulum.github.io/sc-neurocore/tutorials/81_transfer/): Pretrain, save, load, freeze, and fine-tune an SNN checkpoint.
 - [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/tutorials/82_spike_ode/): Continuous-depth SNN layers with adaptive ODE solvers.
@@ -214,7 +214,7 @@
 - [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): Continuous-depth SNN layer combining adaptive ODE solvers with event-driven spike detection.
 - [Graph Topology](https://anulum.github.io/sc-neurocore/api/graph_topology/): This page covers the post-hoc graph metrics for an SNN connectivity matrix: clustering coefficient, average path length, small-world sigma, degree statistics, hub identification, degree assortativity.
 - [Meta-Learning](https://anulum.github.io/sc-neurocore/api/few_shot/): Learn from 1-5 examples using spike-timing plasticity instead of gradient descent.
-- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): Spike-domain control theory primitives.
+- [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): PID control, state estimation and linear-quadratic regulation.
 - [Homeostasis](https://anulum.github.io/sc-neurocore/api/homeostasis/): Homeostatic regulation: self-stabilising SNN without manual tuning.
 - [Multi-Timescale](https://anulum.github.io/sc-neurocore/api/temporal_hierarchy/): Per-synapse learnable time constants and multi-clock layer scheduling.
 - [Temporal Properties](https://anulum.github.io/sc-neurocore/api/temporal_properties/): Verify safety and liveness properties of SNN spike trains.
