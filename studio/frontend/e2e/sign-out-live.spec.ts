@@ -174,6 +174,8 @@ async function importTrace(page: Page, samples: readonly number[]): Promise<void
 }
 
 test("an imported trace goes with its person, also one whose answer comes while they leave", async ({ page }) => {
+  // The run that the page starts by itself is refused when it leaves before the sign-in, as it does on a warm service.
+  await page.getByRole("group", { name: "Simulate" }).getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 60_000 });
   expect(await importedPoints(page)).toBe(0);
   await importTrace(page, Array.from({ length: 1000 }, (_, i) => 40 * Math.sin(i / 50) - 20));
