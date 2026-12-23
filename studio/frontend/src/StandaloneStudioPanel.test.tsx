@@ -4,219 +4,299 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — standalone public entry and backend-unavailable workspace
+// SC-NeuroCore — standalone public entry, its lost service and its refused saves
 // @vitest-environment happy-dom
 
+import { createServer } from "node:net";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+
+import type { Window } from "happy-dom";
 import { act, StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { assert, expect, it, vi } from "vitest";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { loadProject, saveProject } from "./api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import SnnStudioPanel from "./SnnStudioPanel";
+// The entry loads the workspace on demand; loaded here, it is there at the first render.
 import "./StandaloneStudioPanel";
 import { useStudioStore } from "./stores/studio";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "./studioAutoSimulation";
+import { parseStudioJson } from "./studioJson";
 
-it("top-level entry retains the real workspace and API failures do not turn it into a hosted view", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("parent", window);
-  const initial = useStudioStore.getState();
-  const requests: string[] = [];
-  let restored = false;
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input) => {
-    requests.push(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-    if (restored && requests.at(-1) === "/api/models") return Response.json([]);
-    if (restored && requests.at(-1) === "/api/presets") return Response.json([
-      { id: "restored-preset", title: "Restored experiment", description: "Transport recovery", suggested_view: "trace" },
-    ]);
-    return new Response(JSON.stringify({ detail: "Backend unavailable for this transport-failure test." }),
-      { status: 503, headers: { "Content-Type": "application/json" } });
-  }));
-  const post = vi.spyOn(window, "postMessage");
-  const host = document.createElement("div"); document.body.append(host);
-  const root = createRoot(host);
-  try {
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+/** The live service, and an address where nothing listens. */
+let origin = "", gone = "";
+/** What the page has sent to keep a refused edit, each noted as it leaves. */
+const branches: unknown[] = [];
+/** Holds the service's next answer to such a request, once set, until released. */
+let held: Promise<void> | null = null;
+/** Lets the held answer through; also after a case that failed before it did, so that no later case waits for it. */
+let release: () => void = () => undefined;
+/** What the page has asked of a page that holds it. */
+const bridged: unknown[] = [];
+const receive = (event: MessageEvent) => {
+  const data: unknown = event.data;
+  if (typeof data === "object" && data !== null && "type" in data && data.type === "scpn:bridge:request") bridged.push(data);
+};
+let host: HTMLElement;
+let root: Root;
+
+beforeAll(async () => {
+  const listener = createServer();
+  await new Promise<void>((resolve) => { listener.listen(0, "127.0.0.1", resolve); });
+  const address = listener.address();
+  await new Promise((resolve) => { listener.close(resolve); });
+  if (address === null || typeof address === "string") throw new Error("No port was given out.");
+  gone = `http://127.0.0.1:${String(address.port)}`;
+  server = await startCandidateTestServer();
+  origin = server.origin;
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => {
+      if (request.url.endsWith("/branch-refused-edit")) branches.push(parseStudioJson(await request.clone().text()));
+      return undefined;
+    },
+    // Only the delivery of a real answer waits; nothing in it is read or changed.
+    afterAsyncResponse: async ({ request }) => {
+      if (held === null || !request.url.endsWith("/branch-refused-edit")) return;
+      const until = held;
+      held = null;
+      await until;
+    },
+  };
+}, 90_000);
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  window.addEventListener("message", receive);
+  branches.length = 0;
+  bridged.length = 0;
+  dom.happyDOM.setURL(origin);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => {
+  held = null;
+  release();
+  dom.happyDOM.setURL(origin);
+  await settled();
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  host.remove();
+  window.removeEventListener("message", receive);
+  localStorage.clear();
+  useStudioStore.setState(initial, true);
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+/** Wait until no run is under way or about to start. */
+async function settled(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+    await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 50 }).toBe(false);
+  });
+}
+
+/** Show the public entry, including React's double effect cycle, and wait for what it asks the service. */
+async function open(): Promise<void> {
+  await act(async () => {
+    root.render(<StrictMode><SnnStudioPanel /></StrictMode>);
+    await dom.happyDOM.waitUntilComplete();
+  });
+  await settled();
+}
+
+/** Show the entry and wait for the run of its first model; opening a model takes the error of the page away. */
+async function openAndRun(): Promise<void> {
+  await open();
+  await act(() => expect.poll(() => get().result !== null, { timeout: 60_000, interval: 50 }).toBe(true));
+  await settled();
+}
+
+/**
+ * Find one element of the page.
+ *
+ * @param kind - What it is.
+ * @param selector - Its selector.
+ * @param scope - Where to look.
+ * @returns The element.
+ */
+function find<Found extends Element>(kind: new () => Found, selector: string, scope: Element = host): Found {
+  const found = scope.querySelector(selector);
+  if (!(found instanceof kind)) throw new Error(`The page has no ${selector}.`);
+  return found;
+}
+
+/**
+ * Press a button and wait for what it asks the service.
+ *
+ * @param button - The button.
+ */
+async function press(button: HTMLButtonElement): Promise<void> {
+  await act(async () => { button.click(); await dom.happyDOM.waitUntilComplete(); });
+}
+
+/** The alerts of the page as the reader sees them. */
+const alerts = () => Array.from(host.querySelectorAll('[role="alert"]'));
+/** The libraries of the page that say they could not be loaded. */
+const missing = () => alerts().map(({ textContent }) => / *(.+) could not be loaded/.exec(textContent)?.[1]).filter((name) => name !== undefined);
+
+/**
+ * Keep an edit the service has refused, because another editor saved the project first.
+ *
+ * @param name - The project.
+ * @param duration - The duration the refused edit holds.
+ */
+async function refuseEdit(name: string, duration: number): Promise<void> {
+  await act(async () => {
+    useStudioStore.setState({ projectRevision: null });
+    await get().saveProjectToServer(name);
+    await saveProject(name, { duration: 5 }, 1);
+    useStudioStore.setState({ duration });
+    await get().saveProjectToServer(name);
+  });
+  expect(get().refusedEdit).toMatchObject({ name, baseRevision: 1 });
+}
+
+describe("the public entry on a page of its own", () => {
+  it("is the workspace, says what a lost service leaves it without, and gets it with the retries", async () => {
     expect(window.parent).toBe(window);
-    await act(async () => {
-      root.render(<StrictMode><SnnStudioPanel /></StrictMode>);
-    });
+    dom.happyDOM.setURL(gone);
+    await open();
     expect(host.querySelector('[aria-label="Save project"]')).not.toBeNull();
     expect(host.querySelector('[aria-label="Save session"]')).not.toBeNull();
-    expect(requests.some((url) => url.startsWith("/api/"))).toBe(true);
-    expect(host.textContent).not.toContain("Hosted view · no backend connected");
-    expect(host.textContent).toContain("Model library could not be loaded");
-    expect(host.textContent).toContain("Experiment library could not be loaded");
-    const apiRetry = host.querySelector<HTMLButtonElement>('[data-testid="api-unreachable"] button');
-    expect(apiRetry).not.toBeNull();
-    await act(async () => { apiRetry?.click(); });
-    expect(host.textContent).toContain("Model library could not be loaded");
-    expect(host.textContent).toContain("Experiment library could not be loaded");
-    restored = true;
-    const modelRetry = host.querySelector<HTMLButtonElement>('[aria-label="Retry model library"]');
-    const presetRetry = host.querySelector<HTMLButtonElement>('[aria-label="Retry experiment library"]');
-    expect(modelRetry).not.toBeNull();
-    expect(presetRetry).not.toBeNull();
-    await act(async () => { modelRetry?.click(); presetRetry?.click(); });
-    expect(host.textContent).not.toContain("Model library could not be loaded");
-    expect(host.textContent).not.toContain("Experiment library could not be loaded");
-    expect(host.querySelector('[aria-label="Load experiment Restored experiment"]')).not.toBeNull();
-    expect(requests.filter((url) => url === "/api/models").length).toBeGreaterThan(2);
-    expect(requests.filter((url) => url === "/api/presets").length).toBeGreaterThan(2);
-    await act(async () => { useStudioStore.setState({ activeTab: "freq", freqResult: null }); });
-    const exportGroup = host.querySelector('[aria-label="Import and export"]');
-    expect(exportGroup?.querySelector('[title="Download the frequency response as JSON"]')).not.toBeNull();
-    expect(exportGroup?.querySelector('[title="Download the frequency response as JSON or CSV"]')).toHaveProperty("disabled", true);
-    expect(post.mock.calls.some((call) => {
-      const data: unknown = call[0];
-      return typeof data === "object" && data !== null
-        && "type" in data && data.type === "scpn:bridge:request";
-    })).toBe(false);
-  } finally {
-    await act(async () => { root.unmount(); });
-    useStudioStore.setState(initial, true);
-    document.body.replaceChildren();
-    vi.restoreAllMocks(); vi.unstubAllGlobals();
-  }
+    expect(host.querySelector('[aria-label="Hosted SC-NeuroCore Studio"]')).toBeNull();
+    expect(missing()).toEqual(expect.arrayContaining(["Model library", "Experiment library"]));
+
+    const banner = '[data-testid="api-unreachable"]';
+    await press(find(HTMLButtonElement, `${banner} button`));
+    expect(missing()).toEqual(expect.arrayContaining(["Model library", "Experiment library"]));
+    expect(host.querySelector(banner)).not.toBeNull();
+    dom.happyDOM.setURL(origin);
+    await press(find(HTMLButtonElement, `${banner} button`));
+    expect(host.querySelector(banner)).toBeNull();
+    expect(missing()).toEqual([]);
+    expect(get().operatorStatus).not.toBeNull();
+    expect(get().models.length).toBeGreaterThan(0);
+    expect(host.querySelector('[aria-label="Load experiment Threshold Behavior"]')).not.toBeNull();
+
+    // Each library can be asked for again by itself.
+    dom.happyDOM.setURL(gone);
+    await act(async () => { await Promise.all([get().loadModels(), get().loadPresets()]); });
+    expect(missing()).toEqual(["Model library", "Experiment library"]);
+    dom.happyDOM.setURL(origin);
+    await press(find(HTMLButtonElement, '[aria-label="Retry model library"]'));
+    expect(missing()).toEqual(["Experiment library"]);
+    await press(find(HTMLButtonElement, '[aria-label="Retry experiment library"]'));
+    expect(missing()).toEqual([]);
+    // It stands alone, so it asks nothing of a page around it.
+    expect(bridged).toEqual([]);
+  }, 90_000);
+
+  it("offers the data of a frequency response, and no picture of it", async () => {
+    await open();
+    act(() => { useStudioStore.setState({ activeTab: "freq", freqResult: null }); });
+    const offers = find(HTMLElement, '[aria-label="Import and export"]');
+    expect(offers.querySelector('[title="Download the frequency response as JSON"]')).not.toBeNull();
+    expect(find(HTMLButtonElement, '[title="Download the frequency response as JSON or CSV"]', offers).disabled).toBe(true);
+  }, 90_000);
 });
 
-it("dismisses a refused project save while leaving an independent error visible", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("parent", window);
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async input => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    const detail = url.endsWith("/api/project/save") ? "Workspace busy" : "Service unavailable";
-    return Response.json({ detail }, { status: 503 });
-  }));
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const before = useStudioStore.getState();
-  const independent = "An export failed.";
-  try {
-    await act(async () => { root.render(<SnnStudioPanel />); });
-    await act(async () => {
-      useStudioStore.setState({ error: independent });
-      await useStudioStore.getState().saveProjectToServer("Shared experiment");
-    });
+describe("a save the service refuses", () => {
+  it("can be dismissed while an error of something else stays", async () => {
+    await openAndRun();
+    await act(() => get().saveProjectToServer("busy"));
+    // Another process writes to the project for longer than the service waits.
+    const other = new DatabaseSync(join(server?.root ?? "", "projects", ".locks", "busy.lock.sqlite3"));
+    other.exec("BEGIN IMMEDIATE");
+    try {
+      act(() => { useStudioStore.setState({ error: "An export failed." }); });
+      await act(() => get().saveProjectToServer("busy"));
+    } finally { other.close(); }
 
-    const notice = useStudioStore.getState().projectSaveNotice;
-    assert.isNotNull(notice);
-    expect(notice.message).toContain("Workspace busy");
-    const alerts = Array.from(host.querySelectorAll('[role="alert"]'));
-    const saveAlert = alerts.find(element => element.textContent.includes(notice.message));
-    assert.isDefined(saveAlert);
-    const otherAlert = alerts.find(element => element.textContent.includes(independent));
-    assert.isDefined(otherAlert);
-    expect(otherAlert).not.toBe(saveAlert);
-    const dismiss = saveAlert.querySelector("button");
-    assert.isNotNull(dismiss);
+    const said = get().projectSaveNotice?.message ?? "";
+    expect(said).toContain("can be retried");
+    const saying = (text: string) => alerts().filter(({ textContent }) => textContent.includes(text));
+    expect([saying(said).length, saying("An export failed.").length]).toEqual([1, 1]);
+    const [notice = host] = saying(said);
+    expect(notice.textContent).not.toContain("An export failed.");
+    const dismiss = find(HTMLButtonElement, "button", notice);
     expect(dismiss.textContent.trim()).toBe("Dismiss");
-    await act(async () => { dismiss.click(); });
+    await press(dismiss);
 
-    expect(host.contains(saveAlert)).toBe(false);
-    expect(host.contains(otherAlert)).toBe(true);
-    expect(useStudioStore.getState().projectSaveNotice).toBeNull();
-    expect(useStudioStore.getState().error).toBe(independent);
-  } finally {
-    await act(async () => { root.unmount(); });
-    useStudioStore.setState(before, true);
-    host.remove();
-    vi.unstubAllGlobals();
-  }
-});
+    expect([saying(said).length, saying("An export failed.").length]).toEqual([0, 1]);
+    expect(get()).toMatchObject({ projectSaveNotice: null, error: "An export failed." });
+  }, 90_000);
 
-it("keeps the refused workspace through the standalone recovery form", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("parent", window);
-  const branches: unknown[] = [];
-  let finishFirstAttempt!: (response: Response) => void;
-  const firstAttempt = new Promise<Response>(resolve => { finishFirstAttempt = resolve; });
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    if (url.endsWith("/api/project/save")) return Response.json({ detail: "Revision changed" }, { status: 409 });
-    if (url.endsWith("/branch-refused-edit")) {
-      if (typeof init?.body !== "string") throw new Error("Expected a JSON branch request");
-      branches.push(JSON.parse(init.body) as unknown);
-      return branches.length === 1 ? firstAttempt : Response.json({ branched: "Recovered copy" });
-    }
-    return Response.json({ detail: "Service unavailable" }, { status: 503 });
-  }));
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const before = useStudioStore.getState();
-  try {
-    await act(async () => { root.render(<SnnStudioPanel />); });
-    await act(async () => {
-      useStudioStore.setState({ projectRevision: { name: "Shared", revision: 1 }, duration: 220 });
-      await useStudioStore.getState().saveProjectToServer("Shared");
-      useStudioStore.setState({ duration: 530 });
-    });
-    const form = host.querySelector<HTMLFormElement>('form[aria-label="Keep refused edit"]');
-    assert.isNotNull(form);
-    const name = form.querySelector("input");
-    assert.isNotNull(name);
-    const keep = form.querySelector('button[type="submit"]');
-    assert.instanceOf(keep, HTMLButtonElement);
-    name.value = "Occupied copy";
+  it("keeps the edit as it was sent, under a name that is free, and asks for it once at a time", async () => {
+    await openAndRun();
+    await act(() => saveProject("occupied", {}));
+    await refuseEdit("shared", 220);
+    act(() => { useStudioStore.setState({ duration: 530 }); });
+    const form = find(HTMLFormElement, 'form[aria-label="Keep refused edit"]');
+    const name = find(HTMLInputElement, "input", form), keep = find(HTMLButtonElement, 'button[type="submit"]', form);
     expect(keep.disabled).toBe(false);
-    await act(async () => { keep.click(); });
+
+    held = new Promise((resolve) => { release = resolve; });
+    name.value = "occupied";
+    act(() => { keep.click(); });
     expect(keep.disabled).toBe(true);
-    await act(async () => { keep.click(); });
+    act(() => { keep.click(); form.requestSubmit(); });
+    await expect.poll(() => held === null, { timeout: 30_000, interval: 5 }).toBe(true);
+    await act(async () => { release(); await dom.happyDOM.waitUntilComplete(); });
     expect(branches).toHaveLength(1);
-    await act(async () => { finishFirstAttempt(Response.json({ detail: "Name taken" }, { status: 409 })); });
+    expect(host.textContent).toContain("That branch name is already in use.");
     expect(keep.disabled).toBe(false);
-    name.value = "Recovered copy";
-    await act(async () => { keep.click(); });
+
+    name.value = "recovered";
+    await press(keep);
     expect(branches).toMatchObject([
-      { branch_name: "Occupied copy", base_revision: 1, state: { duration: 220 } },
-      { branch_name: "Recovered copy", base_revision: 1, state: { duration: 220 } },
+      { branch_name: "occupied", base_revision: 1, state: { duration: 220 } },
+      { branch_name: "recovered", base_revision: 1, state: { duration: 220 } },
     ]);
     expect(host.contains(form)).toBe(false);
-    const status = Array.from(host.querySelectorAll('[role="status"]')).find(
-      node => node.textContent.includes('Kept as "Recovered copy".'),
-    );
-    assert.isDefined(status);
-    const dismiss = status.querySelector("button");
-    assert.isNotNull(dismiss);
-    await act(async () => { dismiss.click(); });
-    expect(host.contains(status)).toBe(false);
-    expect(useStudioStore.getState().duration).toBe(530);
-  } finally {
-    await act(async () => { root.unmount(); });
-    useStudioStore.setState(before, true);
-    host.remove();
-    vi.unstubAllGlobals();
-  }
-});
+    expect(await loadProject("recovered")).toMatchObject({ state: { duration: 220 } });
+    const told = () => Array.from(host.querySelectorAll('[role="status"]')).filter(({ textContent }) => textContent.includes('Kept as "recovered".'));
+    expect(told()).toHaveLength(1);
+    await press(find(HTMLButtonElement, "button", told()[0]));
+    expect(told()).toEqual([]);
+    expect(get().duration).toBe(530);
+  }, 90_000);
 
-it.each(["blank", "absent"])("requests a server-assigned branch name when the optional entry is %s", async mode => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(Response.json({ branched: "server-copy" }))
-    .mockResolvedValueOnce(Response.json({ projects: [] }));
-  vi.stubGlobal("fetch", fetch);
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  const initial = useStudioStore.getState();
-  try {
-    useStudioStore.setState({ refusedEdit: { name: "shared", baseRevision: 3, state: { duration: 42 } } });
-    await act(async () => { root.render(<RefusedProjectEdit />); });
-    const name = host.querySelector("input");
-    const keep = host.querySelector("button");
-    assert.isNotNull(name);
-    assert.isNotNull(keep);
+  it.each(["blank", "absent"])("leaves the name of the branch to the service when the entry is %s", async (entry) => {
+    act(() => { root.render(<RefusedProjectEdit />); });
+    await refuseEdit(entry, 42);
+    const name = find(HTMLInputElement, "input");
     name.value = "   ";
-    name.disabled = mode === "absent";
-    await act(async () => { keep.click(); });
-    const body = fetch.mock.calls[0]?.[1]?.body;
-    if (typeof body !== "string") throw new Error("Expected a JSON branch request");
-    expect(JSON.parse(body)).toEqual({
-      base_revision: 3, state: { duration: 42 },
-    });
-    expect(host.querySelector('[role="status"]')?.textContent).toContain('Kept as "server-copy".');
-  } finally {
-    await act(async () => { root.unmount(); });
-    useStudioStore.setState(initial, true);
-    host.remove();
-    vi.unstubAllGlobals();
-  }
+    name.disabled = entry === "absent";
+    await press(find(HTMLButtonElement, 'button[type="submit"]'));
+
+    expect(branches).toEqual([{ base_revision: 1, state: expect.objectContaining({ duration: 42 }) as unknown }]);
+    expect(find(HTMLElement, '[role="status"]').textContent).toContain(`Kept as "${entry} (from revision 1)".`);
+  }, 90_000);
+
+  it("asks for a name of its own when the edit of another project is refused", async () => {
+    act(() => { root.render(<RefusedProjectEdit />); });
+    await refuseEdit("one", 42);
+    find(HTMLInputElement, "input").value = "for one only";
+    await refuseEdit("two", 43);
+    expect(host.textContent).toContain("Keep the submitted edit of two from revision 1.");
+    expect(find(HTMLInputElement, "input").value).toBe("");
+  }, 90_000);
 });
