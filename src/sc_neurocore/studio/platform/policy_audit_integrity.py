@@ -12,12 +12,33 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from sc_neurocore.studio.platform.policy_models import (
     _AuditIntegrityReport,
     AuditSinkError,
 )
+
+
+_TAIL_BYTES = 8192
+
+
+def _last_row(log: Path) -> bytes:
+    """Return the last row of a log that is not blank, or nothing, however long the log is."""
+    tail = b""
+    with log.open("rb") as rows:
+        position = rows.seek(0, os.SEEK_END)
+        while position:
+            start = max(0, position - _TAIL_BYTES)
+            rows.seek(start)
+            tail = rows.read(position - start) + tail
+            position = start
+            # the row is whole once the end of the row before it is in sight
+            _, found, last = tail.rstrip().rpartition(b"\n")
+            if found:
+                return last
+    return tail.strip()
 
 
 class _UnreadableAuditError(AuditSinkError):
@@ -215,17 +236,14 @@ class _JsonlAuditIntegrityMixin:
 
         A last row that is no JSON object, or no text at all, raises ``ValueError``.
         """
-        if not self._path.exists():
+        last_row = _last_row(self._path) if self._path.exists() else b""
+        if not last_row:
             return None
-        for line in reversed(self._path.read_text(encoding="utf-8").splitlines()):
-            if not line.strip():
-                continue
-            previous_row = json.loads(line)
-            if not isinstance(previous_row, dict):
-                raise ValueError("The last audit row is not a JSON object.")
-            previous_hash = previous_row.get("event_hash")
-            return previous_hash if isinstance(previous_hash, str) else None
-        return None
+        previous_row = json.loads(last_row.decode("utf-8"))
+        if not isinstance(previous_row, dict):
+            raise ValueError("The last audit row is not a JSON object.")
+        previous_hash = previous_row.get("event_hash")
+        return previous_hash if isinstance(previous_hash, str) else None
 
     @staticmethod
     def _event_hash(row: dict[str, str | None]) -> str:

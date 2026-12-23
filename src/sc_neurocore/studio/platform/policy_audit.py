@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 from collections.abc import Iterator
@@ -269,7 +270,7 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         return None
 
     def _append(self, event: AuditEvent) -> None:
-        """Write the event behind the last row, in a new log when the active one is full."""
+        """Write the event on a line of its own, in a new log when the active one is full."""
         previous_event_hash = self._previous_event_hash()
         self._rotate_if_needed()
         row = json.dumps(
@@ -277,8 +278,13 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
             separators=(",", ":"),
             sort_keys=True,
         )
-        with self._path.open("a", encoding="utf-8") as audit_file:
-            audit_file.write(f"{row}\n")
+        with self._path.open("ab+") as audit_file:
+            if audit_file.tell():
+                audit_file.seek(-1, os.SEEK_END)
+                if audit_file.read(1) != b"\n":
+                    # the last write ended before its newline
+                    row = f"\n{row}"
+            audit_file.write(f"{row}\n".encode())
 
     def _build_row(
         self,
