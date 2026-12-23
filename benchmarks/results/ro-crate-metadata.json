@@ -2153,9 +2153,9 @@
       "@id": "bench_bioware.json",
       "@type": "File",
       "name": "bench_bioware.json",
-      "contentSize": "34991",
+      "contentSize": "35329",
       "encodingFormat": "application/json",
-      "sha256": "5ffb28a70180ba2219c720593a9f629567d6b5c213a56aae19f4a24033c6403e"
+      "sha256": "6421485240afc267ad8fe4442d473a2ee14b8d230a9be00404781eb5d38e4df9"
     },
     {
       "@id": "bench_brunel_wang.json",

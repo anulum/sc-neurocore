@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 28,
-    "outdated": 147,
+    "current": 29,
+    "outdated": 146,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2484,10 +2484,7 @@
       "name": "bench_bertram_phantom.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/bioware/bioware_experiment.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_bioware.json"
     },
     {
