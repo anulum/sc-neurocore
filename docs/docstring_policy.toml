@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5855
+expected_file_count = 5857
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -247,6 +247,14 @@ rationale = "New test file with NumPy-style docstrings; it holds which thread of
 [[file]]
 path = "tests/test_studio_policy_audit_concurrency.py"
 rationale = "Requests that are answered at the same time leave one unbroken audit chain."
+
+[[file]]
+path = "tests/test_studio_policy_audit_disk_full.py"
+rationale = "An event that does not fit on the disk costs only itself."
+
+[[file]]
+path = "tests/test_studio_policy_audit_interrupted_rotation.py"
+rationale = "A log that was taken away breaks the chain; a rotation that a process did not finish does not."
 
 [[file]]
 path = "tests/test_studio_policy_audit_last_row.py"

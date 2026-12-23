@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5824
+    "test_files": 5826
   },
   "documentation": {
     "public_pages": [
@@ -8385,9 +8385,11 @@
       "tests/test_studio_policy.py",
       "tests/test_studio_policy_architecture.py",
       "tests/test_studio_policy_audit_concurrency.py",
+      "tests/test_studio_policy_audit_disk_full.py",
       "tests/test_studio_policy_audit_export.py",
       "tests/test_studio_policy_audit_failures.py",
       "tests/test_studio_policy_audit_integrity.py",
+      "tests/test_studio_policy_audit_interrupted_rotation.py",
       "tests/test_studio_policy_audit_last_row.py",
       "tests/test_studio_policy_audit_processes.py",
       "tests/test_studio_policy_audit_recording.py",

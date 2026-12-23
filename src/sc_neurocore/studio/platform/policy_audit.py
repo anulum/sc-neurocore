@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from io import FileIO
 from pathlib import Path
 
 from sc_neurocore.studio.platform.audit_log_lock import (
@@ -36,6 +37,13 @@ from sc_neurocore.studio.platform.policy_models import (
 
 _LOGGER = logging.getLogger("sc_neurocore.studio.audit")
 _LONGEST_LOCK_TIMEOUT_SECONDS = 86_400.0
+
+
+def _write_whole(audit_file: FileIO, row: bytes) -> None:
+    """Write every byte of a row; a disk that is nearly full may take only a part at once."""
+    rest = memoryview(row)
+    while rest:
+        rest = rest[audit_file.write(rest) :]
 
 
 class JsonlAuditSink(_JsonlAuditIntegrityMixin):
@@ -271,20 +279,49 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
 
     def _append(self, event: AuditEvent) -> None:
         """Write the event on a line of its own, in a new log when the active one is full."""
-        previous_event_hash = self._previous_event_hash()
-        self._rotate_if_needed()
+        if self._beginning_path.exists() and not self._path.exists():
+            # a process ended between the two renames of a rotation; the chain says whether it fits
+            self._beginning_path.replace(self._path)
         row = json.dumps(
-            self._build_row(event, previous_event_hash),
+            self._build_row(event, self._previous_event_hash()),
             separators=(",", ":"),
             sort_keys=True,
         )
-        with self._path.open("ab+") as audit_file:
-            if audit_file.tell():
+        if self._is_full():
+            self._begin_new_log(f"{row}\n".encode())
+        else:
+            self._extend_log(f"{row}\n".encode())
+
+    def _extend_log(self, row: bytes) -> None:
+        """Add a row to the active log, or leave the log as it was."""
+        with self._path.open("ab+", buffering=0) as audit_file:
+            end = audit_file.seek(0, os.SEEK_END)
+            if end:
                 audit_file.seek(-1, os.SEEK_END)
                 if audit_file.read(1) != b"\n":
                     # the last write ended before its newline
-                    row = f"\n{row}"
-            audit_file.write(f"{row}\n".encode())
+                    row = b"\n" + row
+            try:
+                _write_whole(audit_file, row)
+            except OSError:
+                # half a row would stop every later event, also after the disk has room again
+                audit_file.truncate(end)
+                raise
+
+    def _begin_new_log(self, row: bytes) -> None:
+        """Set the full log aside and go on in a new one that begins with the row.
+
+        The new log is written first. An event that does not fit on the disk therefore leaves
+        every log in its place, and a log that is gone later can only have been taken away.
+        """
+        try:
+            with self._beginning_path.open("wb", buffering=0) as audit_file:
+                _write_whole(audit_file, row)
+            self._rotate()
+        except OSError:
+            self._beginning_path.unlink(missing_ok=True)
+            raise
+        self._beginning_path.replace(self._path)
 
     def _build_row(
         self,
@@ -297,12 +334,16 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         row["event_hash"] = self._event_hash(row)
         return row
 
-    def _rotate_if_needed(self) -> None:
-        """Rotate a full active log while enforcing the retention bound."""
-        if self._rotation_bytes is None:
-            return
-        if not self._path.exists() or self._path.stat().st_size < self._rotation_bytes:
-            return
+    def _is_full(self) -> bool:
+        """Return whether the active log has reached the size at which it is set aside."""
+        return (
+            self._rotation_bytes is not None
+            and self._path.exists()
+            and self._path.stat().st_size >= self._rotation_bytes
+        )
+
+    def _rotate(self) -> None:
+        """Set the active log aside while enforcing the retention bound."""
         oldest_path = self._rotated_path(self._retained_files)
         oldest_path.unlink(missing_ok=True)
         for index in range(self._retained_files - 1, 0, -1):
@@ -310,6 +351,11 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
             if source.exists():
                 source.replace(self._rotated_path(index + 1))
         self._path.replace(self._rotated_path(1))
+
+    @property
+    def _beginning_path(self) -> Path:
+        """Return where a new log is written before it takes the place of the full one."""
+        return self._path.with_name(f"{self._path.name}.next")
 
     def _rotated_path(self, index: int) -> Path:
         """Return the deterministic retained-log path for one generation."""

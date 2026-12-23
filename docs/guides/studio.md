@@ -1298,9 +1298,10 @@ status and the log of the server then name `AuditLastRowUnreadable`,
 `AuditLogBusy` or `AuditLogLockUnavailable`. Requests that need no row, such as
 the health check, are answered meanwhile.
 To set a log aside that is damaged or that ends in a row that cannot be read,
-stop Studio, move the log together with its rotated files (`<log>.1` and so on)
-to another folder, and start Studio again. It begins a new log with the first
-event; the files that were moved stay as they are for the review.
+stop Studio, move the log together with its rotated files (`<log>.1` and so on,
+and `<log>.next` when a process ended while it began a new log) to another
+folder, and start Studio again. It begins a new log with the first event; the
+files that were moved stay as they are for the review.
 Legacy or unverifiable retained rows are not silently trusted: status and export
 payloads include `retained_event_count`, `quarantined_event_count`, and
 `quarantine_reason` so operators can separate verified evidence from rows that
