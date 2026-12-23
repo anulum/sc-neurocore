@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5803
+expected_file_count = 5805
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -179,6 +179,10 @@ rationale = "Exercise the report check, the verdict and the command line of the 
 [[file]]
 path = "tests/test_tools/test_python_next.py"
 rationale = "The compile check and the choice of test modules, on small real checkouts."
+
+[[file]]
+path = "tests/test_tools/test_run_notebooks.py"
+rationale = "Tests of the notebook runner with real kernels."
 
 [[file]]
 path = "tests/test_tools/test_rust_doc_measurement_leftovers.py"
@@ -504,6 +508,10 @@ rationale = "Fetch and record the package's PyPI download counts for maintainers
 [[file]]
 path = "tools/python_next.py"
 rationale = "Check the repository on a CPython that NumPy does not support yet."
+
+[[file]]
+path = "tools/run_notebooks.py"
+rationale = "Runner that executes every tracked notebook from a fresh kernel."
 
 [[file]]
 path = "tools/sc_nc_import_gate.py"

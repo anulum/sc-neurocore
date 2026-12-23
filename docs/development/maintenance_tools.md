@@ -520,6 +520,20 @@ remove the entry together with the import, and put a shared part into a lower la
 
 The split import gate below measures the same sources against another order, that of the planned extractions.
 
+### Notebook execution
+
+The `notebooks` job executes every tracked notebook from a fresh kernel and fails if a cell raises an error, takes more
+than ten minutes, or loses its kernel. A new notebook needs no entry anywhere. The outputs of the run are not written
+back. The same check runs locally, for all notebooks or for some:
+
+```bash
+python tools/run_notebooks.py
+python tools/run_notebooks.py notebooks/07_identity_substrate.ipynb
+```
+
+A cell with the tag `skip-execution` does not run. Only the `pip install` cell of the Colab quickstart has it, because
+it would replace the checkout by the released package.
+
 ### Python docstring ratchet
 
 Everything public in `src`, `tools` and `scripts` has a docstring in the numpy convention, and the docstring agrees with
