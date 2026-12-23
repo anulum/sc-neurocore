@@ -440,7 +440,6 @@
 "src/sc_neurocore/compression/quantization.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/continual/engine.py" = { DOC105 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/contrastive/ssl.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/control/controllers.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2 }
 "src/sc_neurocore/control/sc_runtime.py" = { D101 = 3, D102 = 8 }
 "src/sc_neurocore/conversion/ann_to_snn.py" = { DOC105 = 2, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/conversion/calibration.py" = { DOC105 = 1, DOC203 = 1 }

@@ -1,42 +1,106 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestSpikingLQR from former test_control.py
+# SC-NeuroCore — Tests of the linear-quadratic regulator
 
-"""Focused suite: TestSpikingLQR from former test_control.py."""
+"""Tests of the linear-quadratic regulator: its gain, its effect and what it refuses."""
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
-from sc_neurocore.control import (
-    SpikingLQR,
+import pytest
+
+from sc_neurocore.control import SpikingLQR
+
+ONE = np.eye(1)
+
+
+def _mass(dt: float) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
+    """Return a rotating mass (angle, speed) that a torque turns, sampled every ``dt`` seconds."""
+    return np.array([[1.0, dt], [0.0, 1.0]]), np.array([[0.0], [dt]])
+
+
+def _cost(
+    A: np.ndarray[Any, Any], B: np.ndarray[Any, Any], K: np.ndarray[Any, Any], steps: int
+) -> float:
+    """Return the summed cost of state and input from (1, 0) under the gain ``K``."""
+    x, cost = np.array([1.0, 0.0]), 0.0
+    for _ in range(steps):
+        u = -K @ x
+        cost += float(x @ x + u @ u)
+        x = A @ x + B @ u
+    return cost
+
+
+def test_the_gain_maps_the_state_to_the_inputs() -> None:
+    """The gain has one row for each input, and the caller gets a copy of it."""
+    A, B = _mass(0.1)
+    lqr = SpikingLQR(A, B)
+    gain = lqr.gain_matrix
+    assert gain.shape == (1, 2)
+    state = np.array([1.0, 0.5])
+    np.testing.assert_array_equal(lqr.control(state), -gain @ state)
+    gain[:] = 0.0
+    assert np.all(lqr.gain_matrix != 0.0)
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "q", "r"),
+    [
+        pytest.param(0.5, 1.0, 1.0, 1.0, id="stable"),
+        pytest.param(1.0, 0.001, 1.0, 1.0, id="weak-input"),
+        pytest.param(1.05, 0.001, 1e-6, 1.0, id="unstable-and-weak-input"),
+        pytest.param(2.0, 1.0, 0.0, 1.0, id="unstable-without-a-state-cost"),
+    ],
 )
+def test_the_gain_of_one_state_is_the_root_of_its_quadratic_equation(
+    a: float, b: float, q: float, r: float
+) -> None:
+    """For one state the Riccati equation is quadratic; its larger root gives the gain."""
+    half = (r - a * a * r - q * b * b) / 2
+    p = (-half + np.sqrt(half * half + b * b * q * r)) / (b * b)
+    lqr = SpikingLQR(a * ONE, b * ONE, q * ONE, r * ONE)
+    assert lqr.gain_matrix.item() == pytest.approx(a * b * p / (r + b * b * p), rel=1e-7)
 
 
-class TestSpikingLQR:
-    """The spiking LQR controller."""
+@pytest.mark.parametrize("dt", [0.1, 0.001])
+def test_no_gain_beside_it_costs_less(dt: float) -> None:
+    """Change each number of the gain by 5 %: the cost of the whole movement rises."""
+    A, B = _mass(dt)
+    gain = SpikingLQR(A, B).gain_matrix
+    steps = round(20 / dt)
+    least = _cost(A, B, gain, steps)
+    for change in ([[1.05, 1.0]], [[0.95, 1.0]], [[1.0, 1.05]], [[1.0, 0.95]]):
+        assert _cost(A, B, gain * np.array(change), steps) > least
 
-    def test_control(self) -> None:
-        """The control has one output per actuator."""
-        A = np.array([[1.0, 0.1], [0.0, 1.0]])
-        B = np.array([[0.0], [0.1]])
-        lqr = SpikingLQR(A, B)
-        assert lqr.control(np.array([1.0, 0.5])).shape == (1,)
 
-    def test_gain(self) -> None:
-        """The gain matrix maps the state to the actuator."""
-        lqr = SpikingLQR(np.eye(2), np.array([[1.0], [0.0]]))
-        assert lqr.gain_matrix.shape == (1, 2)
+@pytest.mark.parametrize("dt", [0.1, 0.001])
+def test_the_state_goes_to_zero_at_any_sampling_rate(dt: float) -> None:
+    """The mass comes to rest within 20 seconds, sampled ten or a thousand times a second."""
+    A, B = _mass(dt)
+    lqr = SpikingLQR(A, B)
+    x = np.array([10.0, 5.0])
+    for _ in range(round(20 / dt)):
+        x = A @ x + B @ lqr.control(x)
+    assert np.linalg.norm(x) < 1e-3
 
-    def test_stabilizes(self) -> None:
-        """The controller keeps the state bounded."""
-        A = np.array([[1.0, 0.1], [0.0, 1.0]])
-        B = np.array([[0.005], [0.1]])
-        lqr = SpikingLQR(A, B)
-        x = np.array([10.0, 5.0])
-        for _ in range(200):
-            x = A @ x + B @ lqr.control(x)
-        assert np.linalg.norm(x) < 10.0
+
+@pytest.mark.parametrize(
+    ("A", "B", "Q"),
+    [
+        pytest.param(np.eye(2), np.array([[1.0], [0.0]]), None, id="a-constant-state"),
+        pytest.param(np.diag([1.1, 0.5]), np.array([[0.0], [1.0]]), None, id="a-growing-state"),
+        pytest.param(ONE, ONE, 0 * ONE, id="a-constant-state-without-a-cost"),
+    ],
+)
+def test_a_system_that_no_gain_settles_is_refused(
+    A: np.ndarray[Any, Any], B: np.ndarray[Any, Any], Q: np.ndarray[Any, Any] | None
+) -> None:
+    """Refuse where the input does not reach a state, or its cost is zero."""
+    with pytest.raises(ValueError, match="cannot make this system stable"):
+        SpikingLQR(A, B, Q)

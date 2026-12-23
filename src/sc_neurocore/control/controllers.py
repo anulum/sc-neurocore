@@ -25,6 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
+from scipy.linalg import solve_discrete_are
 
 
 class SpikingPID:
@@ -35,11 +36,15 @@ class SpikingPID:
 
     Parameters
     ----------
-    Kp, Ki, Kd : float
-        Gains of the proportional, integral and derivative part.
-    n_neurons : int
+    Kp : float, default=1.0
+        Gain of the proportional part.
+    Ki : float, default=0.1
+        Gain of the integral part.
+    Kd : float, default=0.01
+        Gain of the derivative part.
+    n_neurons : int, default=10
         Neurons in each of the three populations.
-    dt : float
+    dt : float, default=0.01
         Timestep. The derivative part is zero unless it is positive.
     """
 
@@ -130,14 +135,14 @@ class SpikingKalmanFilter:
         State dimension.
     n_measurements : int
         Measurement dimension.
-    A : ndarray
-        State transition matrix.
-    H : ndarray
-        Observation matrix.
-    Q : ndarray
-        Process noise covariance.
-    R : ndarray
-        Measurement noise covariance.
+    A : np.ndarray[Any, Any] | None, default=None
+        State transition matrix; the identity when left out.
+    H : np.ndarray[Any, Any] | None, default=None
+        Observation matrix; the first states are measured when left out.
+    Q : np.ndarray[Any, Any] | None, default=None
+        Process noise covariance; 0.01 times the identity when left out.
+    R : np.ndarray[Any, Any] | None, default=None
+        Measurement noise covariance; 0.1 times the identity when left out.
     """
 
     def __init__(
@@ -189,15 +194,27 @@ class SpikingKalmanFilter:
 class SpikingLQR:
     """Discrete-time linear-quadratic regulator.
 
-    Computes the gain K from the system matrices (A, B, Q, R) once, by at most
-    200 rounds of the Riccati recursion. Control law: u = -K @ x.
+    Computes the gain K from the system matrices (A, B, Q, R) once, from the
+    solution of the discrete algebraic Riccati equation. Control law:
+    u = -K @ x. It brings the state of x' = A @ x + B @ u to zero from any
+    start; a system for which no such gain exists is refused.
 
     Parameters
     ----------
-    A : ndarray (n, n) — state transition
-    B : ndarray (n, m) — control input
-    Q : ndarray (n, n) — state cost
-    R : ndarray (m, m) — control cost
+    A : np.ndarray[Any, Any]
+        State transition matrix of shape (n, n).
+    B : np.ndarray[Any, Any]
+        Input matrix of shape (n, m).
+    Q : np.ndarray[Any, Any] | None, default=None
+        Cost of the state, symmetric, of shape (n, n); the identity when left out.
+    R : np.ndarray[Any, Any] | None, default=None
+        Cost of the input, symmetric, of shape (m, m); the identity when left out.
+
+    Raises
+    ------
+    ValueError
+        If the regulator cannot make the system stable: the input does not reach
+        a state that grows or stays by itself, or the cost does not weigh it.
     """
 
     def __init__(
@@ -207,31 +224,22 @@ class SpikingLQR:
         Q: np.ndarray[Any, Any] | None = None,
         R: np.ndarray[Any, Any] | None = None,
     ):
-        n = A.shape[0]
-        m = B.shape[1]
         self.A = A
         self.B = B
-        self.Q = Q if Q is not None else np.eye(n)
-        self.R = R if R is not None else np.eye(m)
-        self.K = self._solve_dare()
-
-    def _solve_dare(self, max_iter: int = 200) -> np.ndarray[Any, Any]:
-        """Solve discrete algebraic Riccati equation iteratively."""
-        P = self.Q.copy()
-        for _ in range(max_iter):
-            K = np.linalg.solve(
-                self.R + self.B.T @ P @ self.B,
-                self.B.T @ P @ self.A,
-            )
-            P_new = self.Q + self.A.T @ P @ (self.A - self.B @ K)
-            if np.allclose(P, P_new, atol=1e-10):
-                break
-            P = P_new
-        result: np.ndarray[Any, Any] = np.linalg.solve(
-            self.R + self.B.T @ P @ self.B,
-            self.B.T @ P @ self.A,
+        self.Q = Q if Q is not None else np.eye(A.shape[0])
+        self.R = R if R is not None else np.eye(B.shape[1])
+        refusal = (
+            "the regulator cannot make this system stable: B has to reach, and Q to weigh, "
+            "every state that grows or stays by itself"
         )
-        return result
+        try:
+            P = solve_discrete_are(A, B, self.Q, self.R)
+            K = np.linalg.solve(self.R + B.T @ P @ B, B.T @ P @ A)
+        except np.linalg.LinAlgError as error:
+            raise ValueError(refusal) from error
+        if not np.abs(np.linalg.eigvals(A - B @ K)).max() < 1:
+            raise ValueError(refusal)
+        self.K: np.ndarray[Any, Any] = K
 
     def control(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Compute optimal control: u = -K @ x."""

@@ -19146,11 +19146,15 @@ three parts as spikes. Both move the same state by one timestep.
 
 Parameters
 ----------
-Kp, Ki, Kd : float
-    Gains of the proportional, integral and derivative part.
-n_neurons : int
+Kp : float, default=1.0
+    Gain of the proportional part.
+Ki : float, default=0.1
+    Gain of the integral part.
+Kd : float, default=0.01
+    Gain of the derivative part.
+n_neurons : int, default=10
     Neurons in each of the three populations.
-dt : float
+dt : float, default=0.01
     Timestep. The derivative part is zero unless it is positive.
 
 - **__init__**(Kp, Ki, Kd, n_neurons, dt)
@@ -19173,14 +19177,14 @@ n_states : int
     State dimension.
 n_measurements : int
     Measurement dimension.
-A : ndarray
-    State transition matrix.
-H : ndarray
-    Observation matrix.
-Q : ndarray
-    Process noise covariance.
-R : ndarray
-    Measurement noise covariance.
+A : np.ndarray&#91;Any, Any&#93; | None, default=None
+    State transition matrix; the identity when left out.
+H : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Observation matrix; the first states are measured when left out.
+Q : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Process noise covariance; 0.01 times the identity when left out.
+R : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Measurement noise covariance; 0.1 times the identity when left out.
 
 - **__init__**(n_states, n_measurements, A, H, Q, R)
 - **predict**()
@@ -19195,15 +19199,27 @@ R : ndarray
 ### Class `SpikingLQR`
 Discrete-time linear-quadratic regulator.
 
-Computes the gain K from the system matrices (A, B, Q, R) once, by at most
-200 rounds of the Riccati recursion. Control law: u = -K @ x.
+Computes the gain K from the system matrices (A, B, Q, R) once, from the
+solution of the discrete algebraic Riccati equation. Control law:
+u = -K @ x. It brings the state of x' = A @ x + B @ u to zero from any
+start; a system for which no such gain exists is refused.
 
 Parameters
 ----------
-A : ndarray (n, n) — state transition
-B : ndarray (n, m) — control input
-Q : ndarray (n, n) — state cost
-R : ndarray (m, m) — control cost
+A : np.ndarray&#91;Any, Any&#93;
+    State transition matrix of shape (n, n).
+B : np.ndarray&#91;Any, Any&#93;
+    Input matrix of shape (n, m).
+Q : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Cost of the state, symmetric, of shape (n, n); the identity when left out.
+R : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Cost of the input, symmetric, of shape (m, m); the identity when left out.
+
+Raises
+------
+ValueError
+    If the regulator cannot make the system stable: the input does not reach
+    a state that grows or stays by itself, or the cost does not weigh it.
 
 - **__init__**(A, B, Q, R)
 - **control**(x)

@@ -19944,7 +19944,7 @@ rationale = "Exercise SC-NeuroCore: control spiking kalman filter."
 
 [[file]]
 path = "tests/test_control_spiking_lqr.py"
-rationale = "Exercise SC-NeuroCore: control spiking lqr."
+rationale = "Verify the gain, the effect and the refusals of the linear-quadratic regulator."
 
 [[file]]
 path = "tests/test_control_spiking_pid.py"

@@ -6,8 +6,8 @@ PID control, state estimation and linear-quadratic regulation.
   parts as spikes of three neuron populations, without their signs.
 - `SpikingKalmanFilter`: linear Kalman filter, a prediction and an update in every step. It computes with ordinary
   numbers.
-- `SpikingLQR`: linear-quadratic regulator, `u = -K @ x`, with the gain from the discrete Riccati recursion. It computes
-  with ordinary numbers.
+- `SpikingLQR`: linear-quadratic regulator, `u = -K @ x`, with the gain from the discrete Riccati equation. It computes
+  with ordinary numbers and refuses a system that it cannot make stable.
 
 ```python
 from sc_neurocore.control import SpikingPID, SpikingKalmanFilter, SpikingLQR
