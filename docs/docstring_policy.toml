@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5885
+expected_file_count = 5886
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -423,6 +423,10 @@ rationale = "Tests of the import contracts against the package, the commit hook 
 [[file]]
 path = "tests/test_tools/test_minimum_dependencies.py"
 rationale = "Hold pyproject.toml, the lock of the oldest versions, its CI job and the guide to each other."
+
+[[file]]
+path = "tests/test_tools/test_pyright_gate.py"
+rationale = "Hold the pyright job to its lock, its configuration and the environment mypy sees."
 
 [[file]]
 path = "tests/test_tools/test_python_dependency_audit.py"

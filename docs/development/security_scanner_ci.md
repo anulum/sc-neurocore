@@ -96,9 +96,10 @@ sequence.
   `security/mypy`, and `security/typing_scanner_summary.json`; the executable
   runner is available for baseline refreshes without enabling the lane in the
   default workflow yet. Install Mypy `2.5.0` from the existing hashlocked lint
-  profile and Pyright `1.1.414` in a dedicated tool directory with
-  `npm install --prefix <tool-directory> --ignore-scripts pyright@1.1.414`.
-  Put that directory's `node_modules/.bin` and the active Python environment's
+  profile and Pyright `1.1.414` from its lock in `tools/pyright` with
+  `npm ci --prefix tools/pyright --ignore-scripts`; the `pyright` job of
+  `ci.yml` checks the package with the same lock on every change.
+  Put `tools/pyright/node_modules/.bin` and the active Python environment's
   `bin` on PATH. The runner records each actual version check and rejects a
   different version, even if that executable reports no typing errors.
   Mypy uses its supported [`--output=json` format](https://mypy.readthedocs.io/en/stable/command_line.html#cmdoption-mypy-O);

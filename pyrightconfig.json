@@ -1,5 +1,11 @@
 {
   "include": ["src", "tests", "benchmarks"],
+  "ignore": [
+    "src/sc_neurocore/accel/jax_backend.py",
+    "src/sc_neurocore/conversion/model_trace.py",
+    "src/sc_neurocore/layers/jax_dense_layer.py",
+    "src/sc_neurocore/nir_bridge/export.py"
+  ],
   "extraPaths": ["src", "bridge"],
   "pythonVersion": "3.14",
   "typeCheckingMode": "basic",

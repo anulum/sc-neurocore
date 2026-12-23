@@ -52,3 +52,15 @@ This text was part of the repository README until the README became a short land
 
 A commit of a pull request starts each workflow once. A workflow that reacts to pull requests
 reacts to a push only on `main` (`ci.yml`: on every branch except those of Dependabot).
+
+## Type checking
+
+Two checkers read the annotations of the package. `mypy --strict` runs in the `lint`
+job. pyright runs in the job of its name, with the packages of the `lint` job and the
+CPU build of PyTorch. Its settings are in `pyrightconfig.json`: the basic mode, with one
+change: a missing import is a warning, because many dependencies are optional.
+
+`ignore` in that file names four files with open findings: the JAX backend and its layer, the
+tracer of the PyTorch conversion, and the export of the NIR bridge. The coverage gate does
+not measure these files yet, and its ratchet refuses new lines in them. A file leaves the
+list when it enters the gate. `tests/test_tools/test_pyright_gate.py` refuses an addition.

@@ -4372,6 +4372,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs:
       - lint
+      - pyright
       - test
       - coverage-union
       - test-nir-interoperability
@@ -4462,6 +4463,7 @@ jobs:
     # The workflow contract includes every job, including independent jobs.
     needs:
       - lint
+      - pyright
       - rust-documentation
       - engine-semver
       - python-api

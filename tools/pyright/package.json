@@ -1,0 +1,8 @@
+{
+  "name": "sc-neurocore-pyright",
+  "private": true,
+  "description": "The type checker of the pyright job in .github/workflows/ci.yml",
+  "devDependencies": {
+    "pyright": "1.1.414"
+  }
+}
