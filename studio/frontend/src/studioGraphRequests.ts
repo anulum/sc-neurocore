@@ -182,6 +182,9 @@ export interface StudioGraphImportedStatePatch {
   activeTab: "canvas";
   graphPopulations: PopulationNode[];
   graphProjections: ProjectionEdge[];
+  selectedPopulationId: null;
+  selectedPopulationIds: string[];
+  selectedProjectionId: null;
   dt?: number;
   duration?: number;
   seed?: number;
@@ -423,6 +426,8 @@ export function studioGraphImportedState(graph: NetworkGraph): StudioGraphImport
     activeTab: "canvas",
     graphPopulations: graph.populations,
     graphProjections: graph.projections,
+    // What was selected has left with the network it belonged to.
+    selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
     ...(graph.dt === undefined ? {} : { dt: graph.dt }),
     ...(graph.duration === undefined ? {} : { duration: graph.duration }),
     ...(graph.seed === undefined ? {} : { seed: graph.seed }),

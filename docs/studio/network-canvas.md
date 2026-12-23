@@ -45,9 +45,10 @@ the picture:
 
 **Undo** steps back through graph edits: `Ctrl+Z` (`Cmd+Z`), or the Undo
 button; `Ctrl+Shift+Z` steps forward again. Adding, deleting and changing a
-population or a projection are edits. **Moving a node is not** — a drag writes a
-position on every frame, and recording those would bury the edits worth undoing
-under layout noise.
+population or a projection are edits. So is **Import NIR**: Undo brings back
+the network the file replaced, with the duration, timestep and seed it had.
+**Moving a node is not** an edit: a drag writes a position on every frame, and
+recording those would bury the edits worth undoing under layout noise.
 
 The server creates each new population and projection, so an edit can still be
 on its way when you go on. It belongs to the network you asked for it in: after

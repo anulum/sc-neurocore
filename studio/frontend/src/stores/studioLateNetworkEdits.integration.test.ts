@@ -32,7 +32,7 @@ const IMPORT = "POST /api/graph/import-nir";
 let server: CandidateTestServer | undefined;
 /** An address nobody listens on: every connection to it is refused. */
 let gone = "";
-/** A network of one population that inhibits, as a file this Studio wrote. */
+/** A network of one population that inhibits, with a run of its own, as a file this Studio wrote. */
 let file = new File([], "");
 /** The requests the page has sent, by method and address, each noted as it leaves. */
 const requests: string[] = [];
@@ -102,8 +102,8 @@ beforeAll(async () => {
   await get().loginBrowserUser("alice", password);
   const [first = ""] = await addPopulations("inhibitory");
   get().updatePopulation(first, { label: "from the file" });
-  const { graphPopulations, graphProjections, duration, dt, seed } = get();
-  const { blob, filename } = networkNirExport(await exportNIR(studioGraphRequest(graphPopulations, graphProjections, duration, dt, seed)));
+  const { graphPopulations, graphProjections } = get();
+  const { blob, filename } = networkNirExport(await exportNIR(studioGraphRequest(graphPopulations, graphProjections, 50, 0.5, 42)));
   file = new File([await blob.arrayBuffer()], filename);
   get().updatePopulation(first, { label: "from the destination" });
   get().saveSession("destination");
@@ -315,19 +315,21 @@ describe("a network edited while the service answers", () => {
     ["was edited", (id: string) => { get().updatePopulation(id, { count: 7 }); }],
     ["had an edit undone", () => { get().undoGraphEdit(); }],
     ["got a longer run", () => { useStudioStore.setState({ duration: get().duration * 2 }); }],
+    ["got a finer timestep", () => { useStudioStore.setState({ dt: get().dt / 2 }); }],
+    ["got a seed", () => { useStudioStore.setState({ seed: 7 }); }],
   ])("is not replaced by a file, and the reader is told, when it %s while the file was read", async (_, change) => {
     const [first = ""] = await addPopulations("excitatory", "excitatory");
     const answer = hold(answers, IMPORT);
     const late = get().importGraphNIR(file);
     await answer.reached;
     change(first);
-    const edited = network(), { duration, graphHistory } = get();
+    const edited = network(), { duration, dt, seed, graphHistory } = get();
     answer.release();
     await late;
 
     expect(network()).toEqual(edited);
     expect(get()).toMatchObject({
-      error: null, duration, graphHistory,
+      error: null, duration, dt, seed, graphHistory,
       graphNotice: "The file was not imported: the network was edited while it was read. Import it again to replace the network.",
     });
     await get().importGraphNIR(file);
@@ -349,7 +351,7 @@ describe("a network edited while the service answers", () => {
     expect(asked(IMPORT)).toBe(0);
   }, 60_000);
 
-  it("is replaced by a file when a population was only moved meanwhile", async () => {
+  it("is replaced by a file when a population was only moved meanwhile, and comes back as it was arranged", async () => {
     const [first = ""] = await addPopulations("excitatory", "excitatory");
     const answer = hold(answers, IMPORT);
     const late = get().importGraphNIR(file);
@@ -359,6 +361,65 @@ describe("a network edited while the service answers", () => {
     await late;
 
     expect(get().graphPopulations.map(({ label }) => label)).toEqual(["from the file"]);
+    get().undoGraphEdit();
+    expect(get().graphPopulations[0]).toMatchObject({ id: first, position: { x: 7, y: 9 } });
+  }, 60_000);
+
+  it("comes back whole, with the settings of its run, when the reader undoes the file that replaced it", async () => {
+    const whole = () => ({ ...network(), dt: get().dt, duration: get().duration, seed: get().seed });
+    const [first = "", second = ""] = await addPopulations("excitatory", "excitatory");
+    await get().addProjection(first, second);
+    const before = get().graphProjections;
+    get().updateProjection(before[0]?.id ?? "", { delay: 0.3 });
+    useStudioStore.setState({ duration: 20 });
+    const replaced = whole();
+    await get().importGraphNIR(file);
+    const read = whole();
+    expect(read).toMatchObject({ populations: [{ label: "from the file" }], projections: [], dt: 0.5, duration: 50, seed: 42 });
+
+    get().undoGraphEdit();
+    expect(whole()).toEqual(replaced);
+    // It is valid at its own timestep and refused at that of the file, of which its delay is no whole number.
+    const refusedAt = async (dt: number) => {
+      useStudioStore.setState({ dt });
+      await get().validateGraphAction();
+      return get().graphErrors.length > 0;
+    };
+    expect([await refusedAt(replaced.dt), await refusedAt(read.dt), await refusedAt(replaced.dt)]).toEqual([false, true, false]);
+    expect(get().error).toBeNull();
+    get().redoGraphEdit();
+    expect(whole()).toEqual(read);
+    // A step further back is the edit before the file, not another file.
+    get().undoGraphEdit();
+    get().undoGraphEdit();
+    expect(whole()).toEqual({ ...replaced, projections: before });
+  }, 60_000);
+
+  it("comes back as well when it was opened and not edited before the file", async () => {
+    get().loadSession("destination");
+    const opened = network();
+    await get().importGraphNIR(file);
+    expect(network()).not.toEqual(opened);
+    get().undoGraphEdit();
+    expect(network()).toEqual(opened);
+  }, 60_000);
+
+  it.each([
+    ["population", (id: string) => { get().selectPopulation(id); }],
+    ["populations", (id: string) => { get().selectPopulations([id]); }],
+    ["projection", () => { get().selectProjection(get().graphProjections[0]?.id ?? ""); }],
+  ])("leaves neither the selected %s nor a redo behind when a file replaces it", async (_, select) => {
+    const [first = "", second = ""] = await addPopulations("excitatory", "excitatory");
+    await get().addProjection(first, second);
+    get().updatePopulation(first, { count: 7 });
+    get().undoGraphEdit();
+    select(first);
+    await get().importGraphNIR(file);
+    const read = network();
+
+    expect(get()).toMatchObject({ selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null });
+    get().redoGraphEdit();
+    expect(network()).toEqual(read);
   }, 60_000);
 
   it("becomes that of the file chosen last, whichever the service has read first", async () => {

@@ -269,6 +269,12 @@ test("a network exported as NIR reads back as the same network", async ({ page }
   await expect(page.locator(".react-flow__node")).toHaveCount(2);
   await expect(page.getByRole("status").filter({ hasText: "Imported" }))
     .toContainText("every tensor matched its recorded network");
+
+  // Undo brings back the network the file replaced, and Redo the file.
+  await page.getByLabel("Undo the last graph edit").click();
+  await expect(page.locator(".react-flow__node")).toHaveCount(3);
+  await page.getByLabel("Redo the last undone graph edit").click();
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
 });
 
 test("every toolbar control has an accessible name the browser can compute", async ({

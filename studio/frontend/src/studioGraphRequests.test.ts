@@ -223,16 +223,17 @@ describe("Studio graph request builders", () => {
       populations: [population],
       projections: [projection],
     };
-    expect(studioGraphImportedState(imported)).toEqual({
+    // Nothing of the network it replaces stays selected.
+    const read = {
       activeTab: "canvas",
       graphPopulations: [population],
       graphProjections: [projection],
-    });
+      selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
+    };
+    expect(studioGraphImportedState(imported)).toEqual(read);
     // The timestep, duration and seed a graph states come with it.
     expect(studioGraphImportedState({ ...imported, dt: 0.5, duration: 40, seed: 9 })).toEqual({
-      activeTab: "canvas",
-      graphPopulations: [population],
-      graphProjections: [projection],
+      ...read,
       dt: 0.5,
       duration: 40,
       seed: 9,

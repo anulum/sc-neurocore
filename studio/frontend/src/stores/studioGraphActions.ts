@@ -16,6 +16,7 @@ import {
   isLayoutOnlyUpdate,
   type StudioGraphHistory,
   type StudioGraphHistoryStep,
+  type StudioGraphRunSettings,
   type StudioGraphSnapshot,
 } from "../studioGraphHistory";
 import {
@@ -76,6 +77,17 @@ function studioGraphSnapshotFrom(state: {
 }
 
 /**
+ * The graph the canvas holds and the settings of its run, for a step that may replace both.
+ *
+ * @param state - The store as it stands.
+ * @returns The snapshot.
+ */
+function studioGraphRunSnapshotFrom(state: StudioState): StudioGraphSnapshot {
+  const { dt, duration, seed } = state;
+  return { ...studioGraphSnapshotFrom(state), settings: { dt, duration, seed } };
+}
+
+/**
  * The history after recording the graph as it stands before an edit.
  *
  * The snapshot is taken *before* the edit, which is what makes undo restore
@@ -96,9 +108,9 @@ function studioGraphEditRecordedFrom(state: {
  * The state patch that reinstates one recorded graph.
  *
  * @param step - The history step to reinstate.
- * @returns The patch: the graph as it was, and the history that produced it.
+ * @returns The patch: the graph as it was, with the settings the step brings back, and the history that produced it.
  */
-function studioGraphRestoredState(step: StudioGraphHistoryStep): {
+function studioGraphRestoredState(step: StudioGraphHistoryStep): Partial<StudioGraphRunSettings> & {
   graphHistory: StudioGraphHistory;
   graphPopulations: PopulationNode[];
   graphProjections: ProjectionEdge[];
@@ -115,6 +127,7 @@ function studioGraphRestoredState(step: StudioGraphHistoryStep): {
     graphHistory: step.history,
     graphPopulations: step.snapshot.populations,
     graphProjections: step.snapshot.projections,
+    ...step.snapshot.settings,
   };
 }
 
@@ -249,14 +262,14 @@ export function createStudioGraphActions(
 
   undoGraphEdit: () => {
     set((s) => {
-      const step = graphUndone(s.graphHistory, studioGraphSnapshotFrom(s));
+      const step = graphUndone(s.graphHistory, studioGraphRunSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
   },
 
   redoGraphEdit: () => {
     set((s) => {
-      const step = graphRedone(s.graphHistory, studioGraphSnapshotFrom(s));
+      const step = graphRedone(s.graphHistory, studioGraphRunSnapshotFrom(s));
       return step === null ? {} : studioGraphRestoredState(step);
     });
   },
@@ -519,7 +532,12 @@ export function createStudioGraphActions(
       const imported = await apiImportNIR(request);
       if (!wanted()) return;
       imports += 1;
-      set({ ...studioGraphImportedState(imported.graph), graphNotice: networkNirImportNotice(imported) });
+      set((prev) => ({
+        ...studioGraphImportedState(imported.graph),
+        graphNotice: networkNirImportNotice(imported),
+        // The file brings its own timestep, duration and seed, and Undo gives back those it replaced.
+        graphHistory: graphEditRecorded(prev.graphHistory, studioGraphRunSnapshotFrom(prev)),
+      }));
     } catch (e) { if (awaited()) set(studioGraphFailureState(e, "Graph NIR import failed")); }
   },
 

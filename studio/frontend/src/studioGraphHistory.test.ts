@@ -95,6 +95,26 @@ describe("the history structure", () => {
     expect(edited.future).toEqual([]);
   });
 
+  it("carries the run's settings over the edit that replaced them, and over no other", () => {
+    const [own, file] = [{ dt: 0.1, duration: 20, seed: null }, { dt: 0.5, duration: 50, seed: 42 }];
+    const first = graphSnapshotOf(POPULATIONS, PROJECTIONS);
+    const second = graphSnapshotOf(POPULATIONS.slice(1), []);
+    const read = graphSnapshotOf(POPULATIONS.slice(2), []);
+    // An ordinary edit, and after it a file that brought its own settings.
+    const history = graphEditRecorded(graphEditRecorded(emptyGraphHistory(), first), { ...second, settings: own });
+
+    const back = graphUndone(history, { ...read, settings: file });
+    expect(back?.snapshot).toEqual({ ...second, settings: own });
+    const further = graphUndone(back?.history ?? emptyGraphHistory(), { ...second, settings: own });
+    expect(further?.snapshot).toEqual(first);
+
+    const forth = graphRedone(further?.history ?? emptyGraphHistory(), { ...first, settings: own });
+    expect(forth?.snapshot).toEqual(second);
+    const again = graphRedone(forth?.history ?? emptyGraphHistory(), { ...second, settings: own });
+    expect(again?.snapshot).toEqual({ ...read, settings: file });
+    expect(again?.history).toEqual(history);
+  });
+
   it("keeps a bounded number of edits", () => {
     let history = emptyGraphHistory();
     for (let index = 0; index < STUDIO_GRAPH_HISTORY_LIMIT + 10; index += 1) {
@@ -150,6 +170,18 @@ describe("undo through the live store", () => {
     const state = useStudioStore.getState();
     expect(state.graphPopulations.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
     expect(state.graphProjections.map((e) => e.id)).toEqual(["e1", "e2"]);
+  });
+
+  it("leaves a timestep set after the edit as it is", () => {
+    seed();
+    useStudioStore.getState().removePopulation("p2");
+    useStudioStore.setState({ dt: 0.05, duration: 30, seed: 7 });
+    const set = { dt: 0.05, duration: 30, seed: 7 };
+
+    useStudioStore.getState().undoGraphEdit();
+    expect(useStudioStore.getState()).toMatchObject(set);
+    useStudioStore.getState().redoGraphEdit();
+    expect(useStudioStore.getState()).toMatchObject(set);
   });
 
   it("redoes the deletion it just undid", () => {

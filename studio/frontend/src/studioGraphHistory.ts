@@ -23,9 +23,15 @@
  * every frame, and recording those would bury the edits a user actually wants
  * back under layout noise; the canvas keeps drag and view changes out of
  * scientific identity, and so does this.
+ *
+ * A change of the timestep, the duration or the seed is no edit of the graph
+ * either. Reading a file replaces them together with the graph, though, and a
+ * network that is valid at its own timestep can be refused at that of the
+ * file, so the step over such an edit takes them along.
  */
 
 import type { PopulationNode, ProjectionEdge } from "./api/client";
+import type { SimulationSeedInput } from "./simulationSeed";
 
 /**
  * How many edits the history keeps.
@@ -35,10 +41,19 @@ import type { PopulationNode, ProjectionEdge } from "./api/client";
  */
 export const STUDIO_GRAPH_HISTORY_LIMIT = 50;
 
+/** What a run of the graph is set to. */
+export interface StudioGraphRunSettings {
+  dt: number;
+  duration: number;
+  seed: SimulationSeedInput | null;
+}
+
 /** The whole editable graph at one moment. */
 export interface StudioGraphSnapshot {
   populations: PopulationNode[];
   projections: ProjectionEdge[];
+  /** The settings of that moment, held only where the edit replaced them with the graph. */
+  settings?: StudioGraphRunSettings;
 }
 
 /** Snapshots before and after the current graph. */
@@ -119,6 +134,20 @@ export function graphEditRecorded(
   };
 }
 
+/**
+ * What the history keeps of the graph a step leaves.
+ *
+ * A step that brings settings back takes the present ones away, so only then
+ * does the way back need them.
+ *
+ * @param current - The graph being stepped away from, with its settings.
+ * @param reinstated - The snapshot the step brings back.
+ * @returns The snapshot to keep.
+ */
+function graphLeft(current: StudioGraphSnapshot, reinstated: StudioGraphSnapshot): StudioGraphSnapshot {
+  return reinstated.settings === undefined ? graphSnapshotOf(current.populations, current.projections) : current;
+}
+
 /** One step of the history, and the graph it reinstates. */
 export interface StudioGraphHistoryStep {
   history: StudioGraphHistory;
@@ -129,7 +158,7 @@ export interface StudioGraphHistoryStep {
  * Step back one edit, or return `null` when there is nothing to undo.
  *
  * @param history - The history as it stands.
- * @param current - The graph being stepped away from, kept for redo.
+ * @param current - The graph being stepped away from, with its settings, kept for redo.
  * @returns The step to apply and the history after it, or `null` when there is nothing to undo.
  */
 export function graphUndone(
@@ -143,7 +172,7 @@ export function graphUndone(
   }
   return {
     history: {
-      future: [current, ...history.future],
+      future: [graphLeft(current, snapshot), ...history.future],
       past: history.past.slice(0, -1),
     },
     snapshot,
@@ -154,7 +183,7 @@ export function graphUndone(
  * Step forward one edit, or return `null` when there is nothing to redo.
  *
  * @param history - The history as it stands.
- * @param current - The graph being stepped away from, kept for undo.
+ * @param current - The graph being stepped away from, with its settings, kept for undo.
  * @returns The step to apply and the history after it, or `null` when there is nothing to redo.
  */
 export function graphRedone(
@@ -167,7 +196,7 @@ export function graphRedone(
     return null;
   }
   return {
-    history: { future, past: [...history.past, current] },
+    history: { future, past: [...history.past, graphLeft(current, snapshot)] },
     snapshot,
   };
 }
