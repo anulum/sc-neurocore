@@ -160,7 +160,7 @@ class Netlist:
 
 
 @needs_yosys
-@pytest.mark.parametrize("exponent", [2, 3, 4, 5])
+@pytest.mark.parametrize("exponent", [1, 2, 3, 4, 5])
 def test_the_pointers_of_the_queue_leave_their_clocks_from_registers(
     tmp_path: Path, exponent: int
 ) -> None:

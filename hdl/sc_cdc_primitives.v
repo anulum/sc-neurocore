@@ -63,7 +63,7 @@ endmodule
 // --- Async FIFO for multi-clock domain data transfer ---
 module sc_async_fifo #(
     parameter DATA_WIDTH = 64,
-    parameter DEPTH_LOG2 = 4  // FIFO depth = 2^DEPTH_LOG2
+    parameter DEPTH_LOG2 = 4  // FIFO depth = 2^DEPTH_LOG2, at least 1
 )(
     // Write side
     input  wire                    wr_clk,
@@ -79,6 +79,13 @@ module sc_async_fifo #(
     input  wire                    rd_en,
     output wire                    rd_empty
 );
+
+    // A module that does not exist stops every tool and names the reason.
+    generate
+        if (DEPTH_LOG2 < 1) begin : invalid_depth
+            sc_async_fifo_requires_DEPTH_LOG2_at_least_one invalid_configuration();
+        end
+    endgenerate
 
     localparam DEPTH = 1 << DEPTH_LOG2;
 
@@ -124,9 +131,10 @@ module sc_async_fifo #(
         end
     end
 
-    // Full/empty flags
-    assign wr_full  = (wr_ptr_gray == {~rd_ptr_gray_wr[1][DEPTH_LOG2:DEPTH_LOG2-1],
-                                         rd_ptr_gray_wr[1][DEPTH_LOG2-2:0]});
+    // Full/empty flags. Two pointers that are one FIFO depth apart differ in the two
+    // highest bits of their Gray codes and in no other.
+    localparam [DEPTH_LOG2:0] FULL_MASK = 3 << (DEPTH_LOG2 - 1);
+    assign wr_full  = (wr_ptr_gray == (rd_ptr_gray_wr[1] ^ FULL_MASK));
     assign rd_empty = (rd_ptr_gray == wr_ptr_gray_rd[1]);
 
     // Memory write

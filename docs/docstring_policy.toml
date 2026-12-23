@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5908
+expected_file_count = 5909
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -223,6 +223,10 @@ rationale = "Hold a Studio audit log from outside, and one event to record on it
 [[file]]
 path = "tests/test_aer_router_backpressure.py"
 rationale = "The AER router hands every fan-out word over exactly once, however its receiver stalls."
+
+[[file]]
+path = "tests/test_async_fifo_rtl.py"
+rationale = "Run the FIFO between two clocks, and show that the same bench finds its known faults."
 
 [[file]]
 path = "tests/test_behavior_tags.py"
