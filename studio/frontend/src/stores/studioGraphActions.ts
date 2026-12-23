@@ -20,6 +20,7 @@ import {
   type StudioGraphSnapshot,
 } from "../studioGraphHistory";
 import {
+  type NetworkGraph,
   type PopulationNode,
   type ProjectionEdge,
   fetchGraphModels as apiFetchGraphModels,
@@ -190,6 +191,33 @@ export function createStudioGraphActions(
   const networkAsked = (): (() => boolean) => {
     const open = workspaceAsked(), file = imports;
     return () => open() && imports === file;
+  };
+
+  /**
+   * Ask the server for a file of the network on the canvas and save it.
+   *
+   * The file and what is said about it are for the person who asked, whatever network they have opened meanwhile.
+   * The page then says that it speaks of another one, and a refusal is no error of the one that is open.
+   *
+   * @param ask - Requests the file.
+   * @param save - Writes the file, and gives what the page says about it.
+   * @param failure - What the page says when the refusal gives no reason.
+   */
+  const saveNetworkFile = async <Made>(
+    ask: (graph: NetworkGraph) => Promise<Made>, save: (made: Made) => string, failure: string,
+  ): Promise<void> => {
+    const s = get(), here = networkAsked(), { person } = versions;
+    const ofTheOneLeft = (text: string) => ({ graphNotice: `About the network you left: ${text}` });
+    try {
+      const made = await ask(studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed));
+      if (versions.person !== person) return;
+      const said = save(made);
+      set(here() ? { graphNotice: said } : ofTheOneLeft(said));
+    } catch (e) {
+      if (versions.person !== person) return;
+      const refused = studioGraphFailureState(e, failure);
+      set(here() ? refused : ofTheOneLeft(refused.error));
+    }
   };
 
   return {
@@ -490,30 +518,18 @@ export function createStudioGraphActions(
     } catch (e) { finish(studioGraphFailureState(e, "Graph simulation failed", { clearBusy: true })); }
   },
 
-  exportGraphNIR: async () => {
-    const s = get();
-    try {
-      const exported = await apiExportNIR(
-        studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed),
-      );
-      networkNirExportPlan(exported).writeArtefact();
-      set({ graphNotice: networkNirExportNotice(exported) });
-    } catch (e) { set(studioGraphFailureState(e, "Graph NIR export failed")); }
-  },
+  exportGraphNIR: () => saveNetworkFile(apiExportNIR, (exported) => {
+    networkNirExportPlan(exported).writeArtefact();
+    return networkNirExportNotice(exported);
+  }, "Graph NIR export failed"),
 
-  exportGraphNotebook: async () => {
-    const s = get();
-    try {
-      const notebook = await fetchNetworkNotebook(
-        studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed),
-      );
-      downloadBrowserArtefact(
-        new Blob([JSON.stringify(notebook, null, 1)], { type: "application/x-ipynb+json" }),
-        "network-tutorial.ipynb",
-      );
-      set({ graphNotice: "Notebook written: it rebuilds this network step by step and checks its spikes against this run." });
-    } catch (e) { set(studioGraphFailureState(e, "Network notebook export failed")); }
-  },
+  exportGraphNotebook: () => saveNetworkFile(fetchNetworkNotebook, (notebook) => {
+    downloadBrowserArtefact(
+      new Blob([JSON.stringify(notebook, null, 1)], { type: "application/x-ipynb+json" }),
+      "network-tutorial.ipynb",
+    );
+    return "Notebook written: it rebuilds this network step by step and checks its spikes against this run.";
+  }, "Network notebook export failed"),
 
   importGraphNIR: async (file) => {
     const s = get(), open = workspaceAsked(), version = ++importVersion;

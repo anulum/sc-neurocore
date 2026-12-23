@@ -7,6 +7,7 @@
 // SC-NeuroCore — Edits of a network that the service answers after the network has changed, against the live service
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import type { Window } from "happy-dom";
@@ -20,7 +21,11 @@ import { useStudioStore } from "./studio";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
-const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const navigation = dom.happyDOM.settings.navigation;
+const original = {
+  headers: settings.requestHeaders, interceptor: settings.interceptor,
+  main: navigation.disableMainFrameNavigation, fallback: navigation.disableFallbackToSetURL,
+};
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 const password = crypto.randomUUID();
@@ -37,6 +42,15 @@ let file = new File([], "");
 /** The requests the page has sent, by method and address, each noted as it leaves. */
 const requests: string[] = [];
 const asked = (line: string) => requests.filter((one) => one === line).length;
+/** The files the page has saved, each read while its address was live. */
+const saved: { name: string; bytes: Promise<Buffer> }[] = [];
+const noteSaved = (event: Event) => {
+  const link = event.target;
+  if (!(link instanceof HTMLAnchorElement) || link.download === "") return;
+  const payload = resolveObjectURL(link.href);
+  if (payload === undefined) throw new Error("The link's address was gone before the click.");
+  saved.push({ name: link.download, bytes: payload.arrayBuffer().then((bytes) => Buffer.from(bytes)) });
+};
 
 /** A request that waits: before it leaves for the lost address, or once the service has answered it. */
 interface Hold { line: string; reached: () => void; gate: Promise<void> }
@@ -89,6 +103,10 @@ beforeAll(async () => {
   await once(listener, "close");
   server = await startCandidateTestServer(password, ["studio.admin"]);
   dom.happyDOM.setURL(server.origin);
+  // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
+  navigation.disableMainFrameNavigation = true;
+  navigation.disableFallbackToSetURL = true;
+  document.addEventListener("click", noteSaved, true);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
     beforeAsyncRequest: async ({ request }) => {
@@ -116,6 +134,7 @@ beforeEach(async () => {
   useStudioStore.setState({ ...initial, savedSessions }, true);
   await get().loginBrowserUser("alice", password);
   requests.length = 0;
+  saved.length = 0;
 }, 30_000);
 
 afterEach(async () => {
@@ -131,6 +150,9 @@ afterAll(async () => {
   useStudioStore.setState(initial, true);
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
+  navigation.disableMainFrameNavigation = original.main;
+  navigation.disableFallbackToSetURL = original.fallback;
+  document.removeEventListener("click", noteSaved, true);
   await server?.stop();
 }, 60_000);
 
@@ -247,6 +269,128 @@ describe("an answer that arrives in another network", () => {
 
     expect(network()).toEqual(imported);
     expect(get()).toMatchObject({ error: null, graphNotice: expect.stringMatching(/^Imported a NIR file/) as string });
+  }, 60_000);
+});
+
+/** The files that are made of a network, the request each waits for, and how the page speaks of it. */
+const FILES: Record<string, { line: string; ask: () => Promise<void>; name: string; said: string }> = {
+  "NIR file": { line: "POST /api/graph/export-nir", ask: () => get().exportGraphNIR(), name: "network.nir", said: "Exported network.nir" },
+  "notebook": { line: "POST /api/graph/notebook", ask: () => get().exportGraphNotebook(), name: "network-tutorial.ipynb", said: "Notebook written" },
+};
+/** What else can put another network before the same person. */
+const NETWORKS: Record<string, () => Promise<void>> = {
+  "another session is opened": named(CHANGES, "another session is opened"),
+  "a project is opened": named(CHANGES, "a project is opened"),
+  "a file is read": () => get().importGraphNIR(file),
+};
+/** What takes the page from the person who asked, from the moment they ask to sign out. */
+const PEOPLE: Record<string, () => Promise<void>> = {
+  "the person has asked to sign out": async () => {
+    const answer = hold(answers, "POST /api/studio/auth/logout");
+    void get().logoutBrowserUser();
+    await answer.reached;
+  },
+  "the person signs out": named(CHANGES, "the person signs out"),
+  "another person has signed in": named(CHANGES, "another person has signed in"),
+};
+const LEFT = "About the network you left: ";
+const across = (changes: string[]) => Object.keys(FILES).flatMap((made) => changes.map((change) => [made, change] as const));
+
+describe("a file made of the network", () => {
+  it.each(across(Object.keys(NETWORKS)))("is saved, and the page says of which network the %s is, once %s", async (made, change) => {
+    await addPopulations("excitatory", "excitatory");
+    const { line, ask, name, said } = named(FILES, made);
+    const answer = hold(answers, line);
+    const late = ask();
+    await answer.reached;
+    await named(NETWORKS, change)();
+    const before = network();
+
+    answer.release();
+    await late;
+
+    expect(saved.map((one) => one.name)).toEqual([name]);
+    expect(get().graphNotice?.slice(0, LEFT.length + said.length)).toBe(`${LEFT}${said}`);
+    expect(get().error).toBeNull();
+    expect(network()).toEqual(before);
+    if (made === "NIR file") {
+      // It holds the network it was asked of, not the one on the canvas now.
+      await get().importGraphNIR(new File([new Uint8Array(await saved[0]?.bytes ?? [])], name));
+      expect(get().graphPopulations.map(({ label }) => label)).toEqual(["Exc 0", "Exc 1"]);
+    }
+  }, 60_000);
+
+  it.each(across(Object.keys(NETWORKS)))("is missed there with the reason, when the %s could not be made and %s", async (made, change) => {
+    await addPopulations("excitatory", "excitatory");
+    const { line, ask } = named(FILES, made);
+    const departure = hold(departures, line);
+    dom.happyDOM.setURL(gone);
+    const late = ask();
+    await departure.reached;
+    dom.happyDOM.setURL(server?.origin ?? "");
+    await named(NETWORKS, change)();
+
+    departure.release();
+    await late;
+
+    // The network that is open now has no error of its own.
+    expect(get().error).toBeNull();
+    expect(get().graphNotice?.startsWith(LEFT)).toBe(true);
+    expect(get().graphNotice?.length).toBeGreaterThan(LEFT.length);
+    expect(saved).toEqual([]);
+  }, 60_000);
+
+  it.each(across(Object.keys(PEOPLE)))("reaches nobody else: no %s is saved, and nothing is said, once %s", async (made, change) => {
+    await addPopulations("excitatory", "excitatory");
+    const { line, ask } = named(FILES, made);
+    const answer = hold(answers, line);
+    const late = ask();
+    await answer.reached;
+    await named(PEOPLE, change)();
+    const { graphNotice } = get();
+    answer.release();
+    await late;
+
+    expect(saved).toEqual([]);
+    expect(get()).toMatchObject({ error: null, graphNotice });
+  }, 60_000);
+
+  it.each(across(Object.keys(PEOPLE)))("reaches nobody else: no refusal of the %s is shown once %s", async (made, change) => {
+    await addPopulations("excitatory", "excitatory");
+    const { line, ask } = named(FILES, made);
+    const departure = hold(departures, line);
+    dom.happyDOM.setURL(gone);
+    const late = ask();
+    await departure.reached;
+    dom.happyDOM.setURL(server?.origin ?? "");
+    await named(PEOPLE, change)();
+    const { graphNotice } = get();
+    departure.release();
+    await late;
+
+    expect(get()).toMatchObject({ error: null, graphNotice });
+  }, 60_000);
+
+  it.each(["another session is opened", "a project is opened"])("is not spoken of any more on the network that follows, once %s", async (change) => {
+    await addPopulations("excitatory");
+    await get().exportGraphNIR();
+    expect(get().graphNotice).toMatch(/^Exported network\.nir/);
+    await named(CHANGES, change)();
+
+    expect(get().graphNotice).toBeNull();
+  }, 60_000);
+
+  it("is spoken of as this network's while its reader goes on editing it", async () => {
+    const [first = ""] = await addPopulations("excitatory");
+    const { line, ask, said } = named(FILES, "NIR file");
+    const answer = hold(answers, line);
+    const late = ask();
+    await answer.reached;
+    get().updatePopulation(first, { count: 7 });
+    answer.release();
+    await late;
+
+    expect(get().graphNotice?.startsWith(said)).toBe(true);
   }, 60_000);
 });
 

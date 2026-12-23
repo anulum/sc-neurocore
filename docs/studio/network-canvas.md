@@ -59,6 +59,11 @@ Of two files you import one after the other, the last one stays. A file never
 replaces edits you made while it was read: it is not imported then, and the
 editor asks you to import it again.
 
+A file you asked for with **Export NIR** or **Notebook** is still saved for you
+when you have opened another network by then, and the line below the canvas
+says that it is about the network you left. After you sign out, nothing is
+saved.
+
 ### Keyboard shortcuts
 
 | Key | Where | What it does |

@@ -35,6 +35,7 @@ export interface StudioGraphWorkspaceRestoreState extends StudioGraphWorkspaceSa
   graphErrors: string[];
   graphIssues: StudioGraphIssueLocation[];
   graphHistory: StudioGraphHistory;
+  graphNotice: null;
   selectedPopulationId: null;
   selectedPopulationIds: string[];
   selectedProjectionId: null;
@@ -70,7 +71,7 @@ export function restoreStudioGraphWorkspace(state: Record<string, unknown>): Stu
     graphWorkspaceId: graphWorkspaceId(state.graphWorkspaceId),
     graphJobRecovery: readGraphJobRecovery(state.graphJobRecovery),
     graphContextToken: { restored: true }, graphSimResult: null, graphErrors: [], graphIssues: [],
-    graphHistory: emptyGraphHistory(),
+    graphHistory: emptyGraphHistory(), graphNotice: null,
     selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
   };
 }
