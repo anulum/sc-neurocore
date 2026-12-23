@@ -15,19 +15,37 @@ const PARITY_COLOR: Record<string, string> = {
   "n/a": "var(--text-muted)",
 };
 
-/** Order backends with the reference (python) first, then the accelerated tiers. */
-const ORDER = ["python", "rust", "julia", "go", "mojo"];
+/** Every lane a model descriptor can declare: the reference (python) first, then the accelerated tiers. */
+const ORDER = ["python", "rust", "rust_safety", "julia", "go", "mojo"];
+
+/** The name older descriptors have for the lane that is called `rust` today, the production engine's binding. */
+const EARLIER_RUST = "rust_engine";
 
 /**
- * Order backends so the ones a reader cares about come first.
+ * Order the implemented backends so the ones a reader cares about come first.
  *
  * @param backends - The backends as the server listed them.
- * @returns The same backends, ordered.
+ * @returns The implemented ones under their names of today, ordered. A lane this page does not know comes last.
  */
 export function orderedBackends(backends: ModelBackendSupport[]): ModelBackendSupport[] {
-  return [...backends]
+  const place = ({ name }: ModelBackendSupport) => ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length;
+  return backends
     .filter((b) => b.status === "implemented")
-    .sort((a, b) => ORDER.indexOf(a.name) - ORDER.indexOf(b.name));
+    .map((b) => b.name === EARLIER_RUST ? { ...b, name: "rust" } : b)
+    .sort((a, b) => place(a) - place(b));
+}
+
+/**
+ * Say how closely one backend matches the reference.
+ *
+ * @param backend - The backend, under its name of today.
+ * @returns The sentence shown to the pointer.
+ */
+function paritySentence({ name, parity }: ModelBackendSupport): string {
+  if (name === "python") return "python: the reference the other backends are compared with";
+  return parity === "n/a"
+    ? `${name}: no parity with the Python reference is claimed`
+    : `${name}: ${parity} parity vs the Python reference`;
 }
 
 /**
@@ -46,7 +64,7 @@ export default function BackendMatrix({ backends }: { backends: ModelBackendSupp
         {impl.map((b) => (
           <span
             key={b.name}
-            title={`${b.name}: ${b.parity} parity vs the Python reference`}
+            title={paritySentence(b)}
             style={{
               fontSize: "var(--fs-meta)", padding: "1px 5px", borderRadius: 3,
               fontFamily: "var(--font-mono)",
