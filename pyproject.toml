@@ -186,7 +186,7 @@ studio = [
     "pint>=0.23",
     "sympy>=1.12",
 ] # fastapi 0.141.1, anyio 4.14.2 and pydantic 2.12 are the lowest versions the hosted job API and the storage protocol start with; anyio, pydantic, starlette: Studio imports them directly, not only through fastapi; nir: the canvas exports and imports NIR files; pint and sympy: candidate units and equation diffs
-desktop = ["PySide6-WebEngine==6.12.0.140"]
+desktop = ["PySide6-WebEngine==6.12.1.140"]
 federation = ["scpn-studio-platform>=0.11.3,<0.12"] # Hub federation vertical (sc_neurocore.federation)
 docs = [
     "mkdocs>=1.6",

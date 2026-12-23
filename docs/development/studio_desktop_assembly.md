@@ -90,7 +90,10 @@ bytecode cache members that PyPA installer 1.1.0 does not install. The shipped
 SHA-256, those two paths, their original RECORD hashes and sizes, and their
 RECORD-verified Python source companions. Every original archive member remains
 integrity-checked. Any other cache member or archive pin is refused. A pin change
-requires requalification; a cache-free upstream wheel needs no exception.
+requires requalification; a cache-free upstream wheel needs no exception. The
+6.12.1 wheel, which the current locks name, carries no cache member. The exception
+therefore serves only the published baseline, whose lock names 6.12.0, and ends
+with it.
 
 ## Inspect, then apply
 
