@@ -51,6 +51,8 @@ from sc_neurocore.hypervisor.hypervisor import (
   every rate equals the whole history's. Set `window_cycles` before
   recording; enlarging it later cannot recover dropped samples.
 - Under the priority policy, the realtime tenants share one half of the cycles
-  equally; the others keep an equal share each, in priority order.
+  equally. The others get equal shares of the rest, in priority order, and no
+  more than the cycles divided by the number of tenants. With fewer cycles than
+  tenants, the last ones get none.
 
 ::: sc_neurocore.hypervisor.hypervisor

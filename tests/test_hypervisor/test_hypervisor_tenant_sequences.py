@@ -199,11 +199,12 @@ class TenantLifecycle(RuleBasedStateMachine):
     @precondition(lambda self: self.holds)
     @rule(cycles=st.integers(32, 90))
     def schedule(self, cycles: int) -> None:
-        """Give cycles only to tenants that hold a region, one after another."""
+        """Give cycles to every tenant that holds a region and to no other, one after another."""
         slots = self.fabric.schedule(cycles)
         assert slots and slots[-1].end_cycle <= cycles
         assert [slot.start_cycle for slot in slots] == [0, *(slot.end_cycle for slot in slots[:-1])]
         assert all(self.holds[slot.tenant_id] == slot.region_id for slot in slots)
+        assert {slot.tenant_id for slot in slots} == set(self.holds)
 
     @invariant()
     def every_side_names_the_same_holder(self) -> None:

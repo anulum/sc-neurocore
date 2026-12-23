@@ -14,6 +14,8 @@ import ast
 from pathlib import Path
 from typing import List, cast
 
+import pytest
+
 from sc_neurocore.hypervisor import hypervisor as compatibility_surface
 from sc_neurocore.hypervisor import scheduler as scheduler_owner
 from sc_neurocore.hypervisor.scheduler import Scheduler, SchedulingPolicy
@@ -106,6 +108,28 @@ class TestScheduler:
         slots = sched.generate_schedule([rt, normal], 1000)
         rt_slot = next(s for s in slots if s.tenant_id == "rt")
         assert rt_slot.duration_cycles == 500
+
+    @pytest.mark.parametrize(
+        ("realtime", "others", "cycles"),
+        [
+            (1, 3, [5000, 1666, 1666, 1666]),
+            (1, 1, [5000, 5000]),
+            (2, 1, [2500, 2500, 3333]),
+            (0, 3, [3333, 3333, 3333]),
+            (1, 0, [5000]),
+        ],
+    )
+    def test_the_priority_policy_leaves_no_tenant_without_cycles(
+        self, realtime: int, others: int, cycles: list[int]
+    ) -> None:
+        """One half goes to the realtime tenants; the others share the rest equally."""
+        priorities = [TenantPriority.NORMAL] * others + [TenantPriority.REALTIME] * realtime
+        tenants = [
+            _active_tenant(f"t{number}", priority=priority, region_id=number)
+            for number, priority in enumerate(priorities)
+        ]
+        slots = Scheduler(SchedulingPolicy.PRIORITY).generate_schedule(tenants, 10_000)
+        assert [slot.duration_cycles for slot in slots] == cycles
 
     def test_slot_continuity(self) -> None:
         """Each slot starts on the cycle where the previous slot ends."""
