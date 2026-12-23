@@ -20,9 +20,7 @@ maturity = "experimental"
 intended_use = []
 hardware_fit = []
 behavior_tags = [
-    "excitable",
-    "rate-coded",
-    "tonic",
+    "quiescent",
 ]
 
 [provenance]

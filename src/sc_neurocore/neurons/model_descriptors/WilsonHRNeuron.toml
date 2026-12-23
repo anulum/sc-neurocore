@@ -28,6 +28,7 @@ hardware_fit = [
 behavior_tags = [
     "excitable",
     "phasic",
+    "tonic",
 ]
 
 [provenance]

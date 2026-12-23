@@ -27,9 +27,7 @@ hardware_fit = [
     "generated Q16.16 subtract-compare-multiply datapath with cycle-exact co-simulation",
 ]
 behavior_tags = [
-    "excitable",
-    "rate-coded",
-    "tonic",
+    "quiescent",
 ]
 
 [provenance]

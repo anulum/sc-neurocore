@@ -21,6 +21,8 @@ intended_use = []
 hardware_fit = []
 behavior_tags = [
     "excitable",
+    "irregular",
+    "rate-coded",
     "tonic",
 ]
 

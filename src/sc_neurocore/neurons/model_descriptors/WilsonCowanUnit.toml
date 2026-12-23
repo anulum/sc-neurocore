@@ -27,8 +27,7 @@ hardware_fit = [
     "generated Q32.32 shifted-sigmoid RK4 datapath with bounded E/I co-simulation",
 ]
 behavior_tags = [
-    "excitable",
-    "tonic",
+    "quiescent",
 ]
 
 [provenance]

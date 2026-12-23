@@ -19,11 +19,7 @@ biophysical_detail = "point"
 maturity = "reference"
 intended_use = []
 hardware_fit = []
-behavior_tags = [
-    "excitable",
-    "rate-coded",
-    "tonic",
-]
+behavior_tags = []
 
 [provenance]
 doi = "10.48550/arXiv.2304.12760"

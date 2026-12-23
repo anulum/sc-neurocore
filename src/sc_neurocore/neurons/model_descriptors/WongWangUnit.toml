@@ -26,8 +26,7 @@ hardware_fit = [
     "generated fixed-point Q32.32 co-simulation reference with external Gaussian samples",
 ]
 behavior_tags = [
-    "excitable",
-    "tonic",
+    "quiescent",
 ]
 
 [provenance]

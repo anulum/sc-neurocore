@@ -33,7 +33,10 @@ import json
 import random
 import warnings
 from collections.abc import Iterable, Mapping, Sequence
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
+from multiprocessing import get_context
 from pathlib import Path
 from typing import Any, TypeAlias
 
@@ -82,7 +85,6 @@ class BehaviorObservation:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return a JSON-compatible observation."""
-
         return {
             "current": self.current,
             "error": self.error,
@@ -111,7 +113,6 @@ class ModelBehaviorProfile:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return a JSON-compatible behaviour profile."""
-
         return {
             "behavior_tags": list(self.behavior_tags),
             "currents": list(self.currents),
@@ -139,9 +140,9 @@ def derive_behavior_tags(
 
     Parameters
     ----------
-    observations:
+    observations : Sequence[BehaviorObservation]
         The per-current observations, in any order.
-    stochastic:
+    stochastic : bool
         Whether the model's spike train failed to reproduce at some drive.
 
     Returns
@@ -150,7 +151,6 @@ def derive_behavior_tags(
         The validated, sorted behaviour tags. Empty when no current could be
         driven (an honest "no measured behaviour").
     """
-
     usable = [obs for obs in observations if obs.error is None]
     if not usable:
         return ()
@@ -177,7 +177,6 @@ def derive_behavior_tags(
 
 def _is_rate_coded(observations: Sequence[BehaviorObservation]) -> bool:
     """Whether the firing rate rises monotonically with the drive current."""
-
     ordered = sorted(observations, key=lambda obs: obs.current)
     rates = [obs.rate_hz for obs in ordered]
     if len(rates) < 2:
@@ -201,8 +200,11 @@ def probe_model_behavior(
 
     Never raises for a model that cannot be driven: each failed drive is
     recorded as an error observation and the profile is still returned.
-    """
 
+    The result digest of a stochastic model covers its tags only. Its
+    observations are drawn anew in every probe, so a digest over them could
+    never be compared with another measurement.
+    """
     sweep = tuple(float(current) for current in currents)
     observations = tuple(
         _observe(name=name, current=current, duration=float(duration), seed=seed)
@@ -219,9 +221,10 @@ def probe_model_behavior(
     }
     result_payload: dict[str, JsonValue] = {
         "behavior_tags": list(tags),
-        "observations": [obs.to_public_dict() for obs in observations],
         "stochastic": stochastic,
     }
+    if not stochastic:
+        result_payload["observations"] = [obs.to_public_dict() for obs in observations]
     return ModelBehaviorProfile(
         name=name,
         duration_ms=float(duration),
@@ -237,7 +240,6 @@ def probe_model_behavior(
 
 def _observe(*, name: str, current: float, duration: float, seed: int) -> BehaviorObservation:
     """Take one reproducibility-checked observation at a single drive."""
-
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         try:
@@ -265,7 +267,6 @@ def _observe(*, name: str, current: float, duration: float, seed: int) -> Behavi
 
 def _seeded_simulation(*, name: str, current: float, duration: float, seed: int) -> dict[str, Any]:
     """Simulate a model from a fixed RNG state."""
-
     random.seed(seed)
     import numpy as np
 
@@ -283,21 +284,41 @@ def probe_all_models(
     duration: float = BEHAVIOR_PROBE_DURATION_MS,
     seed: int = BEHAVIOR_PROBE_SEED,
     names: Iterable[str] | None = None,
+    jobs: int = 1,
 ) -> dict[str, JsonValue]:
-    """Probe every catalogue model and return a recordable evidence manifest.
+    """Probe catalogue models and return a recordable evidence manifest.
 
     The manifest is the source the fast catalogue gate compares descriptors
     against: a per-model tag set plus the sweep configuration and digests, so a
     committed ``behavior_tags`` field can be checked for equality with the
     measurement without re-running any simulation.
-    """
 
+    Parameters
+    ----------
+    currents : Sequence[float], default=BEHAVIOR_SWEEP_CURRENTS
+        The constant drives of the sweep.
+    duration : float, default=BEHAVIOR_PROBE_DURATION_MS
+        How long each simulation lasts, in milliseconds.
+    seed : int, default=BEHAVIOR_PROBE_SEED
+        The seed that both runs of an observation start from.
+    names : Iterable[str] | None, default=None
+        The models to probe; every catalogue model when left out.
+    jobs : int, default=1
+        How many processes share the models. The result does not depend on it.
+
+    Returns
+    -------
+    dict[str, JsonValue]
+        The manifest of the probed models.
+    """
     sweep = tuple(float(current) for current in currents)
     model_names = list(names) if names is not None else [str(m["name"]) for m in list_models()]
-    profiles = [
-        probe_model_behavior(name, currents=sweep, duration=float(duration), seed=seed)
-        for name in model_names
-    ]
+    probe = partial(probe_model_behavior, currents=sweep, duration=float(duration), seed=seed)
+    if jobs == 1:
+        profiles = [probe(name) for name in model_names]
+    else:
+        with ProcessPoolExecutor(jobs, mp_context=get_context("spawn")) as pool:
+            profiles = list(pool.map(probe, model_names))
     models: dict[str, JsonValue] = {
         profile.name: {
             "behavior_tags": list(profile.behavior_tags),
@@ -307,23 +328,54 @@ def probe_all_models(
         }
         for profile in profiles
     }
-    sweep_config: dict[str, JsonValue] = {
-        "currents": list(sweep),
-        "duration_ms": float(duration),
-        "seed": seed,
-    }
+    return _manifest(
+        {"currents": list(sweep), "duration_ms": float(duration), "seed": seed}, models
+    )
+
+
+def _manifest(sweep: dict[str, JsonValue], models: dict[str, JsonValue]) -> dict[str, JsonValue]:
+    """Bind a sweep and the entries measured with it into one manifest."""
     return {
         "schema_version": BEHAVIOR_PROBE_SCHEMA_VERSION,
-        "sweep": sweep_config,
-        "sweep_sha256": _sha256_json(sweep_config),
+        "sweep": sweep,
+        "sweep_sha256": _sha256_json(sweep),
         "models": dict(sorted(models.items())),
         "result_sha256": _sha256_json({"models": models}),
     }
 
 
+def renew_behavior_evidence(
+    recorded: Mapping[str, Any], measured: Mapping[str, Any]
+) -> dict[str, JsonValue]:
+    """Put the entries of newly measured models into a recorded manifest.
+
+    Parameters
+    ----------
+    recorded : Mapping[str, Any]
+        The manifest that holds the whole catalogue.
+    measured : Mapping[str, Any]
+        A manifest of :func:`probe_all_models` for some of its models.
+
+    Returns
+    -------
+    dict[str, JsonValue]
+        The recorded manifest with the measured entries in place of the former ones.
+
+    Raises
+    ------
+    ValueError
+        The two were not measured with the same probe and sweep, so their entries do not compare.
+    """
+    for field in ("schema_version", "sweep_sha256"):
+        if recorded[field] != measured[field]:
+            raise ValueError(
+                f"the recorded behaviour has another {field}; measure every model again"
+            )
+    return _manifest(dict(measured["sweep"]), {**recorded["models"], **measured["models"]})
+
+
 def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
     """Return a SHA-256 digest over canonical JSON."""
-
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode(
         "utf-8"
     )
@@ -333,19 +385,17 @@ def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
 def load_behavior_evidence() -> dict[str, Any]:
     """Load the recorded behaviour evidence manifest.
 
-    Raises
-    ------
-    FileNotFoundError
-        If the manifest has not been generated.
+    Returns
+    -------
+    dict[str, Any]
+        The committed manifest. A missing file raises ``FileNotFoundError``.
     """
-
     evidence: dict[str, Any] = json.loads(BEHAVIOR_EVIDENCE_PATH.read_text(encoding="utf-8"))
     return evidence
 
 
 def behavior_tags_for(name: str, evidence: Mapping[str, Any] | None = None) -> tuple[str, ...]:
     """Return the recorded behaviour tags for a model (empty if unrecorded)."""
-
     manifest = evidence if evidence is not None else load_behavior_evidence()
     models = manifest.get("models", {})
     entry = models.get(name)
@@ -367,4 +417,5 @@ __all__ = [
     "load_behavior_evidence",
     "probe_all_models",
     "probe_model_behavior",
+    "renew_behavior_evidence",
 ]

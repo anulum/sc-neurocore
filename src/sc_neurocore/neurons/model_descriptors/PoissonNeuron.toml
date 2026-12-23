@@ -26,10 +26,10 @@ hardware_fit = [
     "folded population datapath with caller-owned per-source RNG state",
 ]
 behavior_tags = [
+    "adapting",
     "bursting",
     "chaotic",
     "excitable",
-    "irregular",
     "phasic",
     "rate-coded",
 ]

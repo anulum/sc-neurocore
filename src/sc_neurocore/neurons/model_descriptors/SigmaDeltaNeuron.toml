@@ -25,7 +25,9 @@ hardware_fit = [
     "bounded one-encoder fixed-point co-simulation",
 ]
 behavior_tags = [
+    "chaotic",
     "excitable",
+    "irregular",
     "rate-coded",
     "tonic",
 ]

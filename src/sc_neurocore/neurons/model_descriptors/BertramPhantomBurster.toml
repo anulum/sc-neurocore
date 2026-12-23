@@ -23,6 +23,7 @@ behavior_tags = [
     "excitable",
     "phasic",
     "rate-coded",
+    "tonic",
 ]
 
 [provenance]

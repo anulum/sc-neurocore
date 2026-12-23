@@ -117,10 +117,6 @@ COMPARED_BY_TESTS = {
 OTHER_QUESTIONS = {
     "scripts/cosim_gen_and_check.py": "compares the trace of a simulation that was run before it",
     "tools/audit_model_docs.py": "tells which model pages still lack evidence; it is a work queue",
-    "tools/populate_behavior_tags.py": (
-        "probes every model again, for half an hour; tests/test_behavior_tags.py holds the "
-        "committed tags to the recorded probe"
-    ),
 }
 #: Quick comparisons that nothing else starts.
 COMPARED_HERE = ("tools/readiness_evidence_index.py", "tools/rust_model_field_docs.py")

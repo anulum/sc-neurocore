@@ -19,13 +19,7 @@ biophysical_detail = "point"
 maturity = "experimental"
 intended_use = []
 hardware_fit = []
-behavior_tags = [
-    "bursting",
-    "chaotic",
-    "excitable",
-    "phasic",
-    "rate-coded",
-]
+behavior_tags = []
 
 [provenance]
 authors = [

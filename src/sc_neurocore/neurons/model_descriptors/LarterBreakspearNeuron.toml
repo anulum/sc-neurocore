@@ -25,8 +25,7 @@ hardware_fit = [
     "software reference only; nonlinear RK4 has no enrolled RTL rung",
 ]
 behavior_tags = [
-    "excitable",
-    "tonic",
+    "quiescent",
 ]
 
 [provenance]

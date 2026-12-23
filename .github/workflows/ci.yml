@@ -4265,6 +4265,33 @@ jobs:
       - name: Run every documentation example in the package
         run: python tools/run_doctests.py
 
+  # The behaviour tags that Studio shows are measured. This job measures every model again, so a
+  # changed model cannot keep the tags of its former self.
+  behaviour-tags:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+      - name: Install the package
+        run: python tools/ci_install_dev.py
+      - name: Measure the behaviour of every model and compare
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: python tools/populate_behavior_tags.py --check
+
   # The Lean proofs build with the pinned toolchain, warnings refused, and the bundled
   # leanchecker re-checks every declaration; formal/lean/SCNeuroCore/Axioms.lean fails the
   # build if any proof gains an axiom (a sorry adds sorryAx).
@@ -4381,6 +4408,7 @@ jobs:
       - rust-documentation
       - studio-desktop-runtime
       - doctests
+      - behaviour-tags
       - lean-proofs
       - dependency-declarations
       - minimum-dependencies
@@ -4490,6 +4518,7 @@ jobs:
       - studio-desktop-runtime
       - storage-identity-acceptance
       - doctests
+      - behaviour-tags
       - lean-proofs
       - dependency-declarations
       - minimum-dependencies

@@ -58,8 +58,10 @@ Every observation is taken **twice** from an identical seed. A firing-pattern
 tag is asserted only from an observation that reproduced exactly. A model whose
 spike train differs between the two runs — one with an internal, unseeded random
 source — is flagged `stochastic` and carries only the excitability verdict,
-which does not depend on the random draw; its fine pattern tags are withheld because they would flip from run to
-run. The derived tags are therefore reproducible by construction.
+which does not depend on the random draw; its fine pattern tags are withheld
+because they would flip from run to run. The derived tags are therefore
+reproducible by construction. The recorded digest of such a model covers its
+tags and not its observations, which no other run repeats.
 
 ### Models that cannot be driven
 
@@ -67,7 +69,17 @@ The probe is resilient per `(model, current)`. A model that cannot be driven by 
 constant current — one whose `step` needs an extra synaptic input, or one with an
 internal stability guard that rejects the operating point — records the failure
 for that drive and still yields a profile. A model that fails at every drive is
-honestly left with no behaviour tags rather than a fabricated one.
+honestly left with no behaviour tags rather than a fabricated one. This also
+holds for the models that declare no length for their step, among them the
+hardware models `TrueNorthNeuron`, `Loihi2Neuron` and `AkidaNeuron`: Studio
+refuses to simulate them, so there is nothing to measure.
+
+### Models without spikes
+
+Population, field and rate models such as `WilsonCowanUnit` and
+`JansenRitUnit` return an activity and never a spike. The probe counts spikes,
+so these models carry `quiescent`. The tag says nothing about how their activity
+follows the drive.
 
 ## In the Studio
 
@@ -79,23 +91,28 @@ part of each descriptor and is available immediately, with no scan to run.
 
 ## Keeping the facet honest
 
-The facet is guarded by two cheap gates and one reproducibility gate:
+Three tests and one hosted job guard the facet:
 
 - Every descriptor's `behavior_tags` must be drawn from the controlled
   vocabulary (`tests/test_behavior_taxonomy.py`).
 - Every descriptor's committed tags must equal the recorded measurement in
   `behavior_evidence.json` (`tests/test_behavior_tags.py`), compared without
-  re-running a simulation.
+  a simulation.
 - The probe's own reproducibility is proven on a sample of deterministic models
   (`tests/test_behavior_probe_models.py`).
+- The job `behaviour-tags` of `ci.yml` measures the whole catalogue again and
+  compares the tags with the descriptors and with the recorded measurement. It
+  fails when a model was changed and its tags were not measured again. The digests
+  of the record are not compared: they name the runs of one host, and the last
+  digits of a trajectory depend on the mathematics library.
 
-The recorded measurement is regenerated with:
+Measure a model again after every change of its equations, its defaults or its
+time step:
 
 ```text
-python tools/populate_behavior_tags.py            # probe + write tags + manifest
-python tools/populate_behavior_tags.py --check     # re-probe and verify only
+python tools/populate_behavior_tags.py --models ThetaNeuron   # measure and write one model
+python tools/populate_behavior_tags.py                        # the whole catalogue
+python tools/populate_behavior_tags.py --check                # measure and compare only
 ```
 
-This is the slow offline act — it simulates every model twice per drive. The
-committed manifest is what the fast gate checks, so continuous integration never
-re-runs the full sweep.
+The processes that the tool may use share the models; `--jobs` sets another number.

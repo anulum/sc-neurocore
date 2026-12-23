@@ -53298,9 +53298,9 @@ reproducible observations, and are withheld entirely for a stochastic model.
 
 Parameters
 ----------
-observations:
+observations : Sequence&#91;BehaviorObservation&#93;
     The per-current observations, in any order.
-stochastic:
+stochastic : bool
     Whether the model's spike train failed to reproduce at some drive.
 
 Returns
@@ -53315,21 +53315,63 @@ Probe one model across the current sweep and derive its behaviour tags.
 Never raises for a model that cannot be driven: each failed drive is
 recorded as an error observation and the profile is still returned.
 
-### Function `probe_all_models(*, currents, duration, seed, names)`
-Probe every catalogue model and return a recordable evidence manifest.
+The result digest of a stochastic model covers its tags only. Its
+observations are drawn anew in every probe, so a digest over them could
+never be compared with another measurement.
+
+### Function `probe_all_models(*, currents, duration, seed, names, jobs)`
+Probe catalogue models and return a recordable evidence manifest.
 
 The manifest is the source the fast catalogue gate compares descriptors
 against: a per-model tag set plus the sweep configuration and digests, so a
 committed ``behavior_tags`` field can be checked for equality with the
 measurement without re-running any simulation.
 
-### Function `load_behavior_evidence()`
-Load the recorded behaviour evidence manifest.
+Parameters
+----------
+currents : Sequence&#91;float&#93;, default=BEHAVIOR_SWEEP_CURRENTS
+    The constant drives of the sweep.
+duration : float, default=BEHAVIOR_PROBE_DURATION_MS
+    How long each simulation lasts, in milliseconds.
+seed : int, default=BEHAVIOR_PROBE_SEED
+    The seed that both runs of an observation start from.
+names : Iterable&#91;str&#93; | None, default=None
+    The models to probe; every catalogue model when left out.
+jobs : int, default=1
+    How many processes share the models. The result does not depend on it.
+
+Returns
+-------
+dict&#91;str, JsonValue&#93;
+    The manifest of the probed models.
+
+### Function `renew_behavior_evidence(recorded, measured)`
+Put the entries of newly measured models into a recorded manifest.
+
+Parameters
+----------
+recorded : Mapping&#91;str, Any&#93;
+    The manifest that holds the whole catalogue.
+measured : Mapping&#91;str, Any&#93;
+    A manifest of :func:`probe_all_models` for some of its models.
+
+Returns
+-------
+dict&#91;str, JsonValue&#93;
+    The recorded manifest with the measured entries in place of the former ones.
 
 Raises
 ------
-FileNotFoundError
-    If the manifest has not been generated.
+ValueError
+    The two were not measured with the same probe and sweep, so their entries do not compare.
+
+### Function `load_behavior_evidence()`
+Load the recorded behaviour evidence manifest.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The committed manifest. A missing file raises ``FileNotFoundError``.
 
 ### Function `behavior_tags_for(name, evidence)`
 Return the recorded behaviour tags for a model (empty if unrecorded).

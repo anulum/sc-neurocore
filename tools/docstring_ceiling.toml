@@ -972,7 +972,6 @@
 "src/sc_neurocore/studio/api/model_scan_jobs.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/api/training_weight_jobs.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/app.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"src/sc_neurocore/studio/behavior_probe.py" = { D202 = 11, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/benchmark_contribution.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/bit_true_execution.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC109 = 2, DOC110 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/candidate_catalogue.py" = { DOC503 = 1 }
@@ -1374,7 +1373,6 @@
 "tools/mojo_lane_inventory.py" = { DOC105 = 4, DOC203 = 9 }
 "tools/online_o1_adaptation_benchmark.py" = { D103 = 1 }
 "tools/optimise_sc_design.py" = { D103 = 2 }
-"tools/populate_behavior_tags.py" = { D103 = 1, D202 = 3 }
 "tools/posner_extended.py" = { D406 = 1, D407 = 1 }
 "tools/preflight.py" = { DOC105 = 7, DOC203 = 6 }
 "tools/pytest_shard_plan.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }

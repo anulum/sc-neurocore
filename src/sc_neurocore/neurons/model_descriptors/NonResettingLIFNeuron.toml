@@ -28,8 +28,8 @@ hardware_fit = [
 behavior_tags = [
     "adapting",
     "excitable",
+    "irregular",
     "rate-coded",
-    "tonic",
 ]
 
 [provenance]
