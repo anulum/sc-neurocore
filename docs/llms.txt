@@ -86,7 +86,7 @@
 - [Multi-Timescale](https://anulum.github.io/sc-neurocore/tutorials/69_multi_timescale/): Different layers of a biological brain operate at different temporal resolutions: fast sensory processing (~1ms), medium cognitive integration (~10ms), slow decision-making (~100ms).
 - [Spike Codec](https://anulum.github.io/sc-neurocore/tutorials/70_spike_codec/): Compress spike trains for BCI telemetry, neural probes, neuromorphic routing, and independent streaming frames.
 - [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/tutorials/71_symbolic_reasoning/): Turing-complete computation using only spikes.
-- [Energy Accounting](https://anulum.github.io/sc-neurocore/tutorials/72_energy_accounting/): Map every spike in your SNN to a real energy cost on real hardware.
+- [Energy Accounting](https://anulum.github.io/sc-neurocore/tutorials/72_energy_accounting/): EnergyAccountant turns spike counts into an energy estimate: it multiplies the number of synaptic operations, membrane updates and spikes of each layer by a fixed cost per operation.
 - [Spike GNN](https://anulum.github.io/sc-neurocore/tutorials/73_spike_gnn/): Process graph-structured data with spike-based message passing.
 - [Auto-Critical Reservoir Computing](https://anulum.github.io/sc-neurocore/tutorials/74_reservoir/): Liquid State Machines (LSMs) and Echo State Networks use a fixed random recurrent network (reservoir) with only the readout layer trained.
 - [Spike Normalisation](https://anulum.github.io/sc-neurocore/tutorials/75_spike_norm/): Five SNN-specific batch normalisation variants that handle binary activations and temporal dynamics correctly.
@@ -203,7 +203,7 @@
 - [Spike Codec Wire Formats](https://anulum.github.io/sc-neurocore/reference/spike_codec_wire_formats/): This reference describes the current Python formats and the real Rust components used by those interfaces.
 - [Spike GNN](https://anulum.github.io/sc-neurocore/api/spike_gnn/): Graph neural networks where messages are spike trains instead of float vectors.
 - [Symbolic Reasoning](https://anulum.github.io/sc-neurocore/api/symbolic/): Turing-complete symbolic computation using only spiking neurons.
-- [Energy Accounting](https://anulum.github.io/sc-neurocore/api/energy_accounting/): Per-spike, per-synapse, per-layer energy accounting mapped to hardware.
+- [Energy Accounting](https://anulum.github.io/sc-neurocore/api/energy_accounting/): EnergyAccountant estimates the energy of a run from its spike counts.
 - [Auto-Critical](https://anulum.github.io/sc-neurocore/api/reservoir/): Liquid State Machine with mean-field auto-criticality tuning.
 - [Spike Normalisation](https://anulum.github.io/sc-neurocore/api/spike_norm/): 5 SNN-specific batch normalisation variants that handle temporal dynamics and threshold interaction.
 - [Knowledge Distillation](https://anulum.github.io/sc-neurocore/api/distillation/): SNN-to-SNN and ANN-to-SNN knowledge transfer with temporal spike alignment.

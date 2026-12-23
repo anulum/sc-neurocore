@@ -20,6 +20,7 @@ DOCS = Path(__file__).resolve().parents[1] / "docs"
 PAGES = (
     "guides/getting-started.md",
     "guides/USER_MANUAL.md",
+    "api/energy_accounting.md",
     "api/qat.md",
     "api/snn_optimizer.md",
     "api/models/dendrify.md",
@@ -28,6 +29,7 @@ PAGES = (
     "model_cards/model_zoo_initial_weights.md",
     "tutorials/35_model_zoo.md",
     "tutorials/66_snn_optimizer.md",
+    "tutorials/72_energy_accounting.md",
     "tutorials/77_qat.md",
 )
 #: An example and, below it, the output it states.

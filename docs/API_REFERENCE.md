@@ -24360,39 +24360,102 @@ Resource cost for one SC module instance.
 ## Module `energy_accounting.accountant`
 
 ### Class `HardwareCostModel`
-Energy costs for a specific hardware target.
+Cost of each operation on one target, in picojoules.
 
-All values in picojoules (pJ).
+Attributes
+----------
+name : str
+    Name that the report carries.
+synop_pj : float, default=23.6
+    One synaptic operation.
+membrane_update_pj : float, default=1.0
+    One membrane update of one neuron.
+spike_generation_pj : float, default=0.5
+    One output spike.
+memory_read_pj : float, default=5.0
+    One weight read, charged once per synaptic operation.
+memory_write_pj : float, default=8.0
+    One weight write. The accountant does not use it.
+routing_pj : float, default=2.0
+    Routing of one output spike.
+leakage_pw_per_neuron : float, default=10.0
+    Static power of one neuron in picowatts, charged when the length of a step is given.
 
 - **__post_init__**()
-  - Reject negative or non-finite physical operation and leakage costs.
+  - Refuse a cost that is negative or not finite.
 
 ### Class `LayerEnergy`
-Energy breakdown for one layer.
+Energy of one layer.
+
+Attributes
+----------
+name : str
+    Name of the layer.
+synop_energy_pj : float, default=0.0
+    Synaptic operations.
+membrane_energy_pj : float, default=0.0
+    Membrane updates.
+spike_gen_energy_pj : float, default=0.0
+    Generation of the output spikes.
+memory_energy_pj : float, default=0.0
+    Weight reads.
+total_pj : float, default=0.0
+    Sum of the parts, leakage included.
+n_synops : int, default=0
+    Number of synaptic operations.
+n_spikes : int, default=0
+    Number of output spikes.
+n_membrane_updates : int, default=0
+    Number of membrane updates.
+leakage_energy_pj : float, default=0.0
+    Leakage over the run.
 
 
 ### Class `EnergyReport`
-Complete energy accounting report.
+Energy of a network, layer by layer.
+
+Attributes
+----------
+hardware : str
+    Name of the cost model.
+layers : list&#91;LayerEnergy&#93;, default=field(default_factory=list)
+    The layers in the order given.
+total_energy_pj : float, default=0.0
+    Layers and routing in picojoules.
+total_energy_nj : float, default=0.0
+    The same in nanojoules.
+routing_energy_pj : float, default=0.0
+    Routing of all output spikes.
+leakage_energy_pj : float, default=0.0
+    Leakage of all layers.
+synops_estimated : bool, default=False
+    Whether the synaptic operations were estimated from the output spikes.
 
 - **summary**()
-  - Render per-layer totals and the routing contribution in picojoules.
+  - Describe the total, each layer and the routing.
 - **dominant_layer**()
-  - Return the highest-energy layer name, or None for an empty report.
+  - Name of the layer with the highest energy.
 - **energy_per_spike_pj**()
-  - Return total energy per output spike, or zero when no spikes occurred.
+  - Total energy divided by the number of output spikes.
 
 ### Class `EnergyAccountant`
-Per-spike energy accounting system.
+Turns spike counts into an energy estimate.
 
 Parameters
 ----------
-hardware : str or HardwareCostModel
-    Target hardware for cost mapping.
+hardware : str | HardwareCostModel, default="loihi2"
+    Name of a cost model in ``HARDWARE_COSTS``, or a model of your own.
+
+Raises
+------
+ValueError
+    If no cost model has that name.
+TypeError
+    If the argument is neither a name nor a cost model.
 
 - **__init__**(hardware)
-  - Select a named hardware cost model or an explicitly supplied model.
 - **account**(layer_names, layer_sizes, spike_counts, n_timesteps, \*, input_spike_counts, dt_seconds)
-  - Compute a layer energy breakdown from nonnegative activity counts.
+  - Estimate the energy of each layer and of the network.
 
 ---
 

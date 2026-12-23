@@ -1,100 +1,106 @@
 # Tutorial 72: Neural Energy Accounting
 
-Map every spike in your SNN to a real energy cost on real hardware.
-Unlike Tutorial 41 (pre-silicon estimation based on architecture), this
-tutorial accounts for *actual spike activity* — dead neurons cost zero,
-busy neurons dominate the energy budget.
+`EnergyAccountant` turns spike counts into an energy estimate: it multiplies the number of
+synaptic operations, membrane updates and spikes of each layer by a fixed cost per operation.
+Tutorial 41 estimates from the architecture alone; this one needs the counts of a run.
 
-## Why Per-Spike Accounting
+The costs are constants of the package (`HARDWARE_COSTS`), not measurements of a chip or of
+your design. Use the result to compare layers and variants of one network, not as a power
+figure for a data sheet.
 
-Architecture-level energy estimation says "this network uses 5 mW."
-Per-spike accounting says "layer 1 accounts for 73% of energy because
-neuron 42 fires 10× more than average." This enables targeted
-optimisation: silence the expensive neurons, not the whole network.
-
-## Quick Start
+## Quick start
 
 ```python
 from sc_neurocore.energy_accounting import EnergyAccountant
-import numpy as np
 
-acc = EnergyAccountant("loihi2")
-
-report = acc.account(
+accountant = EnergyAccountant("loihi2")
+report = accountant.account(
     layer_names=["hidden", "output"],
     layer_sizes=[(784, 256), (256, 10)],
     spike_counts=[5000, 200],
+    input_spike_counts=[12000, 5000],
     n_timesteps=100,
 )
-
 print(report.summary())
-# Energy Accounting (loihi2):
-#   hidden: 5000 spikes × 2.1 pJ/spike = 10.5 nJ (98.1%)
-#   output:  200 spikes × 1.0 pJ/spike =  0.2 nJ (1.9%)
-#   Total: 10.7 nJ per inference
-#   Dominant layer: hidden (98.1%)
+print("largest:", report.dominant_layer)
 ```
 
-## Per-Spike Energy on Different Chips
+```text
+Energy Report [loihi2]: 86217.32 nJ total
 
-Energy per spike varies dramatically across hardware:
+  hidden: 84820420.0 pJ (98%) — 3072000 synops, 5000 spikes
+  output: 1381300.0 pJ (2%) — 50000 synops, 200 spikes
+  Routing: 15600.0 pJ
+largest: hidden
+```
+
+`input_spike_counts` holds the spikes that enter each layer. Every one of them activates one
+synapse per neuron of the layer, so the hidden layer performs 12000 · 256 synaptic operations.
+Without this argument the accountant estimates the operations as output spikes times inputs and
+sets `report.synops_estimated`; that estimate can be far from the true count.
+
+## What is counted
+
+For each layer, with the costs of the chosen model:
+
+| Part | Count | Cost |
+|------|-------|------|
+| synaptic operations | input spikes · neurons | `synop_pj` |
+| weight reads | input spikes · neurons | `memory_read_pj` |
+| membrane updates | neurons · time steps | `membrane_update_pj` |
+| spike generation | output spikes | `spike_generation_pj` |
+| leakage, only with `dt_seconds` | neurons · time steps · `dt_seconds` | `leakage_pw_per_neuron` |
+
+The report adds `routing_pj` once per output spike of the network. A silent layer therefore
+still costs its membrane updates.
+
+## Compare cost models
 
 ```python
-for chip in ["loihi2", "spinnaker2", "akida", "brainscales2", "fpga_ice40"]:
-    acc = EnergyAccountant(chip)
-    report = acc.account(["layer"], [(128, 64)], [1000], 100)
-    print(f"{chip:15s}: {report.energy_per_spike_pj:>6.1f} pJ/spike, "
-          f"total={report.total_energy_nj:>8.1f} nJ")
+from sc_neurocore.energy_accounting import EnergyAccountant
 
-# loihi2         :    2.1 pJ/spike, total=     2.1 nJ
-# spinnaker2     :   10.0 pJ/spike, total=    10.0 nJ
-# akida          :    3.5 pJ/spike, total=     3.5 nJ
-# brainscales2   :    0.3 pJ/spike, total=     0.3 nJ (analog!)
-# fpga_ice40     :   15.0 pJ/spike, total=    15.0 nJ
+for name in ("loihi2", "akida", "fpga_ice40", "fpga_artix7", "analog_28nm"):
+    report = EnergyAccountant(name).account(
+        ["layer"], [(128, 64)], [1000], 100, input_spike_counts=[2000]
+    )
+    print(f"{name:12s} {report.total_energy_nj:8.1f} nJ")
 ```
 
-BrainScaleS-2 is analog — spikes cost almost nothing. Loihi 2 is
-digital but highly optimised. FPGA is more expensive per spike but
-offers custom neuron models.
+```text
+loihi2         3544.0 nJ
+akida          1670.4 nJ
+fpga_ice40     7714.5 nJ
+fpga_artix7    4884.5 nJ
+analog_28nm     270.5 nJ
+```
 
-## Energy Breakdown by Operation
+## Use your own costs
 
-Each spike triggers several operations, each with a cost:
-
-| Operation | Loihi 2 | SpiNNaker2 | FPGA (45nm) |
-|-----------|---------|-----------|-------------|
-| Membrane update | 0.5 pJ | 2.0 pJ | 3.0 pJ |
-| Spike generation | 0.1 pJ | 0.5 pJ | 1.0 pJ |
-| Synapse lookup | 0.8 pJ | 5.0 pJ | 8.0 pJ |
-| Weight multiply | 0.5 pJ | 2.0 pJ | 2.0 pJ |
-| AER routing | 0.2 pJ | 0.5 pJ | 1.0 pJ |
-| **Total per spike** | **2.1 pJ** | **10.0 pJ** | **15.0 pJ** |
-
-These are literature values, not measurements from our hardware.
-
-## Optimisation Targets
-
-The accounting report tells you where to focus:
+Give the costs of your target when you have measured them:
 
 ```python
-# If hidden layer is 98% of energy:
-# → Prune hidden layer (Tutorial 44)
-# → Increase threshold (reduce spike rate)
-# → Use homeostasis (Tutorial 68) to regulate activity
+from sc_neurocore.energy_accounting import EnergyAccountant, HardwareCostModel
 
-# If dominant neuron is responsible for >10% of total:
-# → That neuron may be over-connected or have low threshold
-# → Check with Architecture Doctor (Tutorial 56)
+board = HardwareCostModel(
+    name="my-board",
+    synop_pj=12.0,
+    membrane_update_pj=0.9,
+    spike_generation_pj=0.4,
+    memory_read_pj=2.5,
+    routing_pj=0.7,
+)
+report = EnergyAccountant(board).account(
+    ["layer"], [(128, 64)], [1000], 100, input_spike_counts=[2000]
+)
+print(f"{report.total_energy_nj:.2f} nJ")
 ```
 
-## Integration with Studio
+```text
+1862.86 nJ
+```
 
-The Training Monitor shows per-layer spike rates. Multiply by the
-chip's energy-per-spike to get real-time energy estimates during
-training.
+## What to do with the result
 
-## References
-
-- Horowitz (2014). "Computing's Energy Problem." ISSCC Keynote.
-- Davies et al. (2021). "Advancing Neuromorphic Computing with Loihi 2."
-  Intel White Paper.
+When one layer dominates, reduce its synaptic operations first, because they and their weight
+reads are the largest part: prune it ([Tutorial 44](44_model_compression.md)) or lower the rate of the
+layer that feeds it.

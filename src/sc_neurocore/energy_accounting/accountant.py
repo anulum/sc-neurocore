@@ -6,13 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-spike energy accounting system
 
-"""Per-spike, per-synapse, per-timestep energy accounting mapped to hardware.
+"""Energy estimates from spike counts and a fixed cost per operation.
 
-"This classification cost 4.2 nJ: 3.1 nJ layer 2 synaptic ops,
-0.8 nJ layer 1 membrane updates, 0.3 nJ memory access."
-
-A 2025 paper identifies a gap: no energy metric is both Accessible
-and High Fidelity. This module fills that gap.
+The costs in ``HARDWARE_COSTS`` are constants of this package, not measurements of a device.
 """
 
 from __future__ import annotations
@@ -24,9 +20,26 @@ from numbers import Integral
 
 @dataclass
 class HardwareCostModel:
-    """Energy costs for a specific hardware target.
+    """Cost of each operation on one target, in picojoules.
 
-    All values in picojoules (pJ).
+    Attributes
+    ----------
+    name : str
+        Name that the report carries.
+    synop_pj : float, default=23.6
+        One synaptic operation.
+    membrane_update_pj : float, default=1.0
+        One membrane update of one neuron.
+    spike_generation_pj : float, default=0.5
+        One output spike.
+    memory_read_pj : float, default=5.0
+        One weight read, charged once per synaptic operation.
+    memory_write_pj : float, default=8.0
+        One weight write. The accountant does not use it.
+    routing_pj : float, default=2.0
+        Routing of one output spike.
+    leakage_pw_per_neuron : float, default=10.0
+        Static power of one neuron in picowatts, charged when the length of a step is given.
     """
 
     name: str
@@ -41,7 +54,13 @@ class HardwareCostModel:
     leakage_pw_per_neuron: float = 10.0  # picoWatts per neuron
 
     def __post_init__(self) -> None:
-        """Reject negative or non-finite physical operation and leakage costs."""
+        """Refuse a cost that is negative or not finite.
+
+        Raises
+        ------
+        ValueError
+            If a cost is negative or not finite.
+        """
         for item in fields(self):
             if item.name == "name":
                 continue
@@ -96,7 +115,31 @@ HARDWARE_COSTS: dict[str, HardwareCostModel] = {
 
 @dataclass
 class LayerEnergy:
-    """Energy breakdown for one layer."""
+    """Energy of one layer.
+
+    Attributes
+    ----------
+    name : str
+        Name of the layer.
+    synop_energy_pj : float, default=0.0
+        Synaptic operations.
+    membrane_energy_pj : float, default=0.0
+        Membrane updates.
+    spike_gen_energy_pj : float, default=0.0
+        Generation of the output spikes.
+    memory_energy_pj : float, default=0.0
+        Weight reads.
+    total_pj : float, default=0.0
+        Sum of the parts, leakage included.
+    n_synops : int, default=0
+        Number of synaptic operations.
+    n_spikes : int, default=0
+        Number of output spikes.
+    n_membrane_updates : int, default=0
+        Number of membrane updates.
+    leakage_energy_pj : float, default=0.0
+        Leakage over the run.
+    """
 
     name: str
     synop_energy_pj: float = 0.0
@@ -112,7 +155,25 @@ class LayerEnergy:
 
 @dataclass
 class EnergyReport:
-    """Complete energy accounting report."""
+    """Energy of a network, layer by layer.
+
+    Attributes
+    ----------
+    hardware : str
+        Name of the cost model.
+    layers : list[LayerEnergy], default=field(default_factory=list)
+        The layers in the order given.
+    total_energy_pj : float, default=0.0
+        Layers and routing in picojoules.
+    total_energy_nj : float, default=0.0
+        The same in nanojoules.
+    routing_energy_pj : float, default=0.0
+        Routing of all output spikes.
+    leakage_energy_pj : float, default=0.0
+        Leakage of all layers.
+    synops_estimated : bool, default=False
+        Whether the synaptic operations were estimated from the output spikes.
+    """
 
     hardware: str
     layers: list[LayerEnergy] = field(default_factory=list)
@@ -123,7 +184,13 @@ class EnergyReport:
     synops_estimated: bool = False
 
     def summary(self) -> str:
-        """Render per-layer totals and the routing contribution in picojoules."""
+        """Describe the total, each layer and the routing.
+
+        Returns
+        -------
+        str
+            One line for the total, one per layer and one for the routing.
+        """
         lines = [
             f"Energy Report [{self.hardware}]: {self.total_energy_nj:.2f} nJ total",
             "",
@@ -139,14 +206,26 @@ class EnergyReport:
 
     @property
     def dominant_layer(self) -> str | None:
-        """Return the highest-energy layer name, or None for an empty report."""
+        """Name of the layer with the highest energy.
+
+        Returns
+        -------
+        str | None
+            The name, or None for a report without layers.
+        """
         if not self.layers:
             return None
         return max(self.layers, key=lambda l: l.total_pj).name
 
     @property
     def energy_per_spike_pj(self) -> float:
-        """Return total energy per output spike, or zero when no spikes occurred."""
+        """Total energy divided by the number of output spikes.
+
+        Returns
+        -------
+        float
+            Picojoules per spike, zero when nothing fired.
+        """
         total_spikes = sum(l.n_spikes for l in self.layers)
         if total_spikes == 0:
             return 0.0
@@ -154,16 +233,22 @@ class EnergyReport:
 
 
 class EnergyAccountant:
-    """Per-spike energy accounting system.
+    """Turns spike counts into an energy estimate.
 
     Parameters
     ----------
-    hardware : str or HardwareCostModel
-        Target hardware for cost mapping.
+    hardware : str | HardwareCostModel, default="loihi2"
+        Name of a cost model in ``HARDWARE_COSTS``, or a model of your own.
+
+    Raises
+    ------
+    ValueError
+        If no cost model has that name.
+    TypeError
+        If the argument is neither a name nor a cost model.
     """
 
     def __init__(self, hardware: str | HardwareCostModel = "loihi2") -> None:
-        """Select a named hardware cost model or an explicitly supplied model."""
         if isinstance(hardware, str):
             model = HARDWARE_COSTS.get(hardware)
             if model is None:
@@ -186,38 +271,35 @@ class EnergyAccountant:
         input_spike_counts: list[int] | None = None,
         dt_seconds: float | None = None,
     ) -> EnergyReport:
-        """Compute a layer energy breakdown from nonnegative activity counts.
+        """Estimate the energy of each layer and of the network.
 
         Parameters
         ----------
-        layer_names : list of str
-            Names corresponding one-to-one with layer sizes and output counts.
-        layer_sizes : list of (n_inputs, n_neurons)
-            Nonnegative integer dimensions for each dense layer.
-        spike_counts : list of int
-            Output spikes per layer, used for spike generation and routing.
+        layer_names : list[str]
+            Name of each layer.
+        layer_sizes : list[tuple[int, int]]
+            Inputs and neurons of each dense layer.
+        spike_counts : list[int]
+            Output spikes of each layer.
         n_timesteps : int
-            Nonnegative number of membrane-update steps.
-        input_spike_counts : list of int, optional
-            Presynaptic spikes entering each layer. Each activates n_neurons
-            synapses. If omitted, retain the historical uniform-rate activity
-            estimate output_spikes*n_inputs and mark synops_estimated True;
-            exact presynaptic counts cannot be inferred from output spikes.
-        dt_seconds : float, optional
-            Nonnegative finite seconds per step. When supplied, include
-            leakage_pw_per_neuron*n_neurons*n_timesteps*dt_seconds picojoules.
-            No implicit time unit or static leakage is added to legacy calls.
+            Number of membrane updates of each neuron.
+        input_spike_counts : list[int] | None, default=None
+            Spikes that enter each layer; each activates one synapse per neuron. Without them the
+            synaptic operations are estimated as output spikes times inputs, and the report says so
+            in ``synops_estimated``.
+        dt_seconds : float | None, default=None
+            Length of a step in seconds. Leakage is charged only when it is given.
 
         Returns
         -------
         EnergyReport
-            Per-layer dynamic/static costs plus output-spike routing. Routing
-            retains its historical per-output-spike model, not a topology model.
+            The parts of each layer, the routing per output spike and the total.
 
         Raises
         ------
         ValueError
-            If parallel lengths differ or counts, sizes, costs or time are invalid.
+            If the lists differ in length, a count or a size is negative or not whole, or the length
+            of a step is negative or not finite.
         """
         if len(layer_names) != len(layer_sizes) or len(layer_names) != len(spike_counts):
             raise ValueError("layer names, sizes and spike counts must have equal lengths")

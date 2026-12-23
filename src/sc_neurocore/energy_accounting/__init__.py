@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Per-spike energy accounting
 
-"""Per-spike, per-synapse, per-layer energy accounting mapped to hardware."""
+"""Energy estimates from spike counts and a fixed cost per operation."""
 
 from .accountant import EnergyAccountant, HardwareCostModel, EnergyReport
 

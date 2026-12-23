@@ -507,7 +507,6 @@
 "src/sc_neurocore/encoding/optimizer.py" = { DOC105 = 3, DOC203 = 2 }
 "src/sc_neurocore/energy/estimator.py" = { DOC105 = 1 }
 "src/sc_neurocore/energy/folded_estimator.py" = { DOC105 = 1 }
-"src/sc_neurocore/energy_accounting/accountant.py" = { DOC105 = 2, DOC301 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/energy_accounting/sustainability_profiler.py" = { D101 = 2, D102 = 13, D105 = 2 }
 "src/sc_neurocore/energy_accounting/unified_reporter.py" = { DOC102 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC301 = 1 }
 "src/sc_neurocore/ensembles/orchestrator.py" = { D102 = 1, D200 = 2, D205 = 1, D401 = 2 }
