@@ -580,11 +580,6 @@
    "code_sha256": "a277c3357f64e5cb177978059d06dd137b55905312d5daab8e9af195de03638f"
   },
   {
-   "path": "src/sc_neurocore/profiling/spike_profiler.py",
-   "function": "summary",
-   "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"
-  },
-  {
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
    "function": "_verify",
    "code_sha256": "10c7fe2fc2d51fb8d20e9b6b57ffa9d70516f525dd883b23b4296373ecf65444"

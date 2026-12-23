@@ -93,14 +93,34 @@ class TestPathologyDetection:
         assert explode[0].severity == Severity.CRITICAL
 
     def test_gradient_vanishing(self) -> None:
-        """Vanishing gradients are reported."""
+        """A gradient that hardly reaches the first layer, or not at all, is reported."""
+        for reaching in (0.001, 0.0):
+            p = SpikeProfiler()
+            for _ in range(10):
+                p.record_step("layer1", np.ones(5), gradients=np.ones(5) * reaching)
+                p.record_step("layer2", np.ones(5), gradients=np.ones(5) * 10.0)
+            found = [x for x in p.report().pathologies if x.category.startswith("gradient")]
+            assert [(x.category, x.layer) for x in found] == [
+                ("gradient_vanishing", "layer2→layer1")
+            ]
+
+    def test_a_gradient_that_grows_towards_the_input_explodes(self) -> None:
+        """The first layer has 10,000 times the gradient of the last one."""
         p = SpikeProfiler()
         for _ in range(10):
-            p.record_step("layer1", np.ones(5, dtype=np.int8), gradients=np.ones(5) * 10.0)
-            p.record_step("layer2", np.ones(5, dtype=np.int8), gradients=np.ones(5) * 0.001)
-        r = p.report()
-        vanish = [x for x in r.pathologies if x.category == "gradient_vanishing"]
-        assert len(vanish) >= 1
+            p.record_step("layer1", np.ones(5), gradients=np.ones(5) * 10.0)
+            p.record_step("layer2", np.ones(5), gradients=np.ones(5) * 0.001)
+        found = [x for x in p.report().pathologies if x.category.startswith("gradient")]
+        assert [(x.category, x.layer) for x in found] == [("gradient_explosion", "layer2→layer1")]
+
+    def test_gradients_of_like_size_are_no_finding(self) -> None:
+        """Ten times more in one layer is usual, and a layer without gradients does not count."""
+        p = SpikeProfiler()
+        for _ in range(10):
+            p.record_step("layer1", np.ones(5), gradients=np.ones(5) * 0.1)
+            p.record_step("layer2", np.ones(5), gradients=np.ones(5))
+            p.record_step("layer3", np.ones(5))
+        assert not [x for x in p.report().pathologies if x.category.startswith("gradient")]
 
     def test_healthy_network_no_pathologies(self) -> None:
         """Healthy network no pathologies."""
@@ -115,3 +135,38 @@ class TestPathologyDetection:
         r = p.report()
         critical = [x for x in r.pathologies if x.severity == Severity.CRITICAL]
         assert len(critical) == 0
+
+    def test_a_batch_is_judged_like_its_samples(self) -> None:
+        """Thirty-two samples that fire in one step of ten have the rate 0.1 and no finding."""
+        p = SpikeProfiler()
+        for step in range(200):
+            p.record_step("h", np.full((32, 6), step % 10 == 0, dtype=np.int8))
+        r = p.report()
+        rates = r.layer_stats["h"].firing_rates
+        assert rates is not None
+        assert rates.tolist() == [0.1] * 6
+        assert r.layer_stats["h"].total_spikes == 32 * 6 * 20
+        assert r.pathologies == []
+        assert "No pathologies detected." in r.summary()
+
+    def test_the_given_thresholds_decide(self) -> None:
+        """Rates of 0.2, 0.5 and 0.8 are dead, healthy and saturated for the limits 0.3 and 0.7."""
+        p = SpikeProfiler(dead_threshold=0.3, saturated_threshold=0.7)
+        for step in range(100):
+            p.record_step("h", np.array([step % 10 < 2, step % 10 < 5, step % 10 < 8]))
+        r = p.report()
+        stats = r.layer_stats["h"]
+        assert (stats.dead_neuron_count, stats.saturated_neuron_count) == (1, 1)
+        assert {x.category: x.message for x in r.pathologies} == {
+            "dead_neurons": "1/3 neurons (33%) fire in less than 30.0% of the steps",
+            "saturated_neurons": "1/3 neurons (33%) fire almost every step",
+        }
+
+    def test_voltages_that_were_not_recorded_are_no_collapse(self) -> None:
+        """Without voltages the report says nothing about them."""
+        p = SpikeProfiler()
+        for step in range(20):
+            p.record_step("h", np.array([step % 2, 1 - step % 2]))
+        r = p.report()
+        assert r.layer_stats["h"].voltage_samples == 0
+        assert r.pathologies == []

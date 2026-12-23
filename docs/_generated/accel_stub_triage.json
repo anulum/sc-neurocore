@@ -7533,10 +7533,9 @@
       "markers": {
         "app": [],
         "numeric": [
-          "numpy calls",
-          "multiplicative operators"
+          "numpy calls"
         ],
-        "operators": 11,
+        "operators": 9,
         "basis": "a"
       },
       "stubs": [
@@ -7544,7 +7543,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spike_profiler.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "128/199",
+          "verbatim_line_share": "106/199",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7553,7 +7552,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/profiling/spike_profiler.jl",
           "rule": "header",
-          "verbatim_line_share": "110/235",
+          "verbatim_line_share": "94/235",
           "loaders": [],
           "named_by": [],
           "declared": null

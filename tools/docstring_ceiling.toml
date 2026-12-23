@@ -828,7 +828,6 @@
 "src/sc_neurocore/pipeline/training.py" = { D200 = 1, D205 = 1, D401 = 1 }
 "src/sc_neurocore/privacy/dp_snn.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/profiling/energy.py" = { DOC105 = 2, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/profiling/spike_profiler.py" = { D101 = 1, D102 = 2, D205 = 1, DOC105 = 2 }
 "src/sc_neurocore/qat/_integer_grid.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/qat/lsq.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 2, DOC301 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/qat/observers.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC301 = 2, DOC601 = 2, DOC603 = 2 }

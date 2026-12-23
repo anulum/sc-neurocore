@@ -6,21 +6,16 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-level training profiler with pathology detection
 
-"""Live profiler for SNN training: detects dead neurons, gradient pathology,
-saturated layers, temporal credit assignment failures, and energy bottlenecks.
+"""Watch the spikes, voltages and gradients of a training and name what looks wrong.
 
-No SNN framework provides automated training diagnostics. SNN debugging
-is manual and expertise-intensive. This profiler instruments the training
-loop and emits actionable fix suggestions.
+The profiler finds neurons that hardly fire or always fire, silent layers, voltages that do not
+move, and gradients that explode or vanish. Its suggestions are rules of thumb, not a diagnosis.
 
 Usage:
     profiler = SpikeProfiler()
-    profiler.record_step(layer="hidden", spikes=spike_tensor, voltages=v_tensor)
-    profiler.record_step(layer="hidden", spikes=spike_tensor2, voltages=v_tensor2)
+    profiler.record_step(layer="hidden", spikes=spikes, voltages=voltages)
     report = profiler.report()
     print(report.summary())
-    for p in report.pathologies:
-        print(p.severity, p.message, p.suggestion)
 """
 
 from __future__ import annotations
@@ -33,6 +28,8 @@ import numpy as np
 
 
 class Severity(Enum):
+    """How much a finding matters."""
+
     INFO = "info"
     WARNING = "warning"
     CRITICAL = "critical"
@@ -40,7 +37,23 @@ class Severity(Enum):
 
 @dataclass
 class Pathology:
-    """One detected training pathology."""
+    """One thing that looks wrong.
+
+    Attributes
+    ----------
+    severity : Severity
+        How much it matters.
+    category : str
+        Name of the kind, such as ``dead_neurons``.
+    layer : str
+        Name of the layer, or of the first and the last layer.
+    message : str
+        What was measured.
+    suggestion : str
+        What often helps.
+    metric_value : float, default=0.0
+        The number that led to the finding.
+    """
 
     severity: Severity
     category: str
@@ -52,7 +65,53 @@ class Pathology:
 
 @dataclass
 class LayerStats:
-    """Accumulated statistics for one layer across recorded steps."""
+    """What was recorded of one layer.
+
+    Attributes
+    ----------
+    name : str
+        Name of the layer.
+    n_neurons : int, default=0
+        Number of neurons.
+    n_steps : int, default=0
+        Number of recorded steps.
+    total_spikes : int, default=0
+        Spikes of all neurons, steps and samples.
+    per_neuron_spikes : np.ndarray[Any, Any] | None, default=None
+        Spikes of each neuron over all steps and samples.
+    firing_rates : np.ndarray[Any, Any] | None, default=None
+        Share of the steps in which each neuron fired, averaged over the samples.
+    voltage_mean : float, default=0.0
+        Mean of all recorded voltages.
+    voltage_std : float, default=0.0
+        Standard deviation of all recorded voltages.
+    voltage_min : float, default=0.0
+        Lowest voltage.
+    voltage_max : float, default=0.0
+        Highest voltage.
+    gradient_norm_mean : float, default=0.0
+        Mean length of the recorded gradients.
+    gradient_norm_max : float, default=0.0
+        Largest length of a recorded gradient.
+    mean_isi : float, default=0.0
+        Not measured, always 0.
+    cv_isi : float, default=0.0
+        Not measured, always 0.
+    dead_neuron_count : int, default=0
+        Neurons whose rate is below the lower threshold.
+    saturated_neuron_count : int, default=0
+        Neurons whose rate is above the upper threshold.
+    dead_neuron_fraction : float, default=0.0
+        Share of these neurons with a low rate.
+    saturated_neuron_fraction : float, default=0.0
+        Share of these neurons with a high rate.
+    estimated_syn_ops : int, default=0
+        Not measured, always 0.
+    voltage_samples : int, default=0
+        Number of recorded voltages; 0 means that the voltage statistics are empty.
+    gradient_samples : int, default=0
+        Number of recorded gradients; 0 means that the gradient statistics are empty.
+    """
 
     name: str
     n_neurons: int = 0
@@ -86,10 +145,27 @@ class LayerStats:
     # Energy estimate (synaptic operations)
     estimated_syn_ops: int = 0
 
+    voltage_samples: int = 0
+    gradient_samples: int = 0
+
 
 @dataclass
 class ProfileReport:
-    """Complete profiling report with per-layer stats and detected pathologies."""
+    """Statistics of all layers and what looks wrong.
+
+    Attributes
+    ----------
+    layer_stats : dict[str, LayerStats], default=field(default_factory=dict)
+        Statistics of each layer, in the order of the first record.
+    pathologies : list[Pathology], default=field(default_factory=list)
+        What looks wrong.
+    total_steps : int, default=0
+        Steps of the layer with the most records.
+    total_spikes : int, default=0
+        Spikes of all layers.
+    total_neurons : int, default=0
+        Neurons of all layers.
+    """
 
     layer_stats: dict[str, LayerStats] = field(default_factory=dict)
     pathologies: list[Pathology] = field(default_factory=list)
@@ -98,6 +174,13 @@ class ProfileReport:
     total_neurons: int = 0
 
     def summary(self) -> str:
+        """Describe every layer in a line, followed by the findings.
+
+        Returns
+        -------
+        str
+            Text of several lines.
+        """
         lines = [
             f"SpikeProfiler Report: {self.total_steps} steps, "
             f"{self.total_neurons} neurons, {self.total_spikes} total spikes",
@@ -118,7 +201,7 @@ class ProfileReport:
             for p in self.pathologies:
                 lines.append(f"  [{p.severity.value}] {p.category} @ {p.layer}: {p.message}")
                 lines.append(f"    Fix: {p.suggestion}")
-        else:  # pragma: no cover
+        else:
             lines.append("")
             lines.append("No pathologies detected.")
 
@@ -126,24 +209,32 @@ class ProfileReport:
 
     @property
     def has_critical(self) -> bool:
+        """Whether one of the findings is critical.
+
+        Returns
+        -------
+        bool
+            True when at least one is.
+        """
         return any(p.severity == Severity.CRITICAL for p in self.pathologies)
 
 
 class SpikeProfiler:
-    """Instruments SNN training to detect pathologies and compute diagnostics.
+    """Collect the activity of the layers and judge it.
 
-    Record spike tensors, voltage tensors, and optionally gradient tensors
-    per layer per training step. Call report() to get a ProfileReport with
-    detected pathologies and fix suggestions.
+    Record the layers in the order from the input to the output: the comparison of gradients takes
+    the first and the last layer that recorded any. A rate of 0.01 shows only after a few hundred
+    steps, so do not trust the finding about dead neurons after a handful.
 
     Parameters
     ----------
-    dead_threshold : float
-        Firing rate below which a neuron is considered dead (default 0.01).
-    saturated_threshold : float
-        Firing rate above which a neuron is considered saturated (default 0.95).
-    gradient_explosion_ratio : float
-        Max/mean gradient norm ratio above which gradient explosion is flagged.
+    dead_threshold : float, default=0.01
+        A neuron with a lower firing rate counts as dead.
+    saturated_threshold : float, default=0.95
+        A neuron with a higher firing rate counts as saturated.
+    gradient_explosion_ratio : float, default=100.0
+        A gradient explodes when its largest length is more than this many times the mean of the
+        layer, or when the first layer has more than this many times the gradient of the last.
     """
 
     def __init__(
@@ -170,13 +261,13 @@ class SpikeProfiler:
         Parameters
         ----------
         layer : str
-            Layer name.
-        spikes : ndarray of shape (n_neurons,) or (batch, n_neurons)
-            Binary spike tensor for this timestep.
-        voltages : ndarray, optional
-            Membrane voltages, same shape as spikes.
-        gradients : ndarray, optional
-            Gradient tensor (surrogate gradient magnitudes).
+            Name of the layer.
+        spikes : np.ndarray[Any, Any]
+            Spikes of this step, of shape ``(neurons,)`` or ``(samples, neurons)``.
+        voltages : np.ndarray[Any, Any] | None, default=None
+            Voltages of the neurons, of any shape.
+        gradients : np.ndarray[Any, Any] | None, default=None
+            Gradient of the layer, of any shape.
         """
         if layer not in self._layers:
             self._layers[layer] = _LayerAccumulator(layer)
@@ -187,11 +278,17 @@ class SpikeProfiler:
         self._layers.clear()
 
     def report(self) -> ProfileReport:
-        """Analyze accumulated data and return a ProfileReport."""
+        """Judge what was recorded so far.
+
+        Returns
+        -------
+        ProfileReport
+            Statistics and findings.
+        """
         report = ProfileReport()
 
         for name, acc in self._layers.items():
-            stats = acc.compute_stats()
+            stats = acc.compute_stats(self.dead_threshold, self.saturated_threshold)
             report.layer_stats[name] = stats
             report.total_steps = max(report.total_steps, stats.n_steps)
             report.total_spikes += stats.total_spikes
@@ -213,7 +310,8 @@ class SpikeProfiler:
                         category="dead_neurons",
                         layer=name,
                         message=f"{stats.dead_neuron_count}/{stats.n_neurons} neurons "
-                        f"({stats.dead_neuron_fraction:.0%}) never fire",
+                        f"({stats.dead_neuron_fraction:.0%}) fire in less than "
+                        f"{self.dead_threshold:.1%} of the steps",
                         suggestion="Lower firing threshold by ~20% or increase input current gain",
                         metric_value=stats.dead_neuron_fraction,
                     )
@@ -225,7 +323,8 @@ class SpikeProfiler:
                         category="dead_neurons",
                         layer=name,
                         message=f"{stats.dead_neuron_count}/{stats.n_neurons} neurons "
-                        f"({stats.dead_neuron_fraction:.0%}) never fire",
+                        f"({stats.dead_neuron_fraction:.0%}) fire in less than "
+                        f"{self.dead_threshold:.1%} of the steps",
                         suggestion="Consider lowering threshold or adding noise",
                         metric_value=stats.dead_neuron_fraction,
                     )
@@ -275,7 +374,7 @@ class SpikeProfiler:
                 )
 
             # Voltage collapse (all voltages near rest)
-            if stats.voltage_std < 1e-6 and stats.n_steps > 10:
+            if stats.voltage_samples > 0 and stats.voltage_std < 1e-6 and stats.n_steps > 10:
                 pathologies.append(
                     Pathology(
                         severity=Severity.WARNING,
@@ -287,31 +386,44 @@ class SpikeProfiler:
                     )
                 )
 
-        # Cross-layer: gradient vanishing
-        if len(layer_stats) >= 2:
-            grad_norms = [
-                (name, s.gradient_norm_mean)
-                for name, s in layer_stats.items()
-                if s.gradient_norm_mean > 0
-            ]
-            if len(grad_norms) >= 2:
-                first_norm = grad_norms[0][1]
-                last_norm = grad_norms[-1][1]
-                if first_norm > 0 and last_norm / max(first_norm, 1e-12) < 0.01:
-                    pathologies.append(
-                        Pathology(
-                            severity=Severity.CRITICAL,
-                            category="gradient_vanishing",
-                            layer=f"{grad_norms[0][0]}→{grad_norms[-1][0]}",
-                            message=f"Gradient decays {first_norm / max(last_norm, 1e-12):.0f}x "
-                            f"from first to last layer",
-                            suggestion="Add skip connections, use adaptive surrogate gradient slope, "
-                            "or reduce network depth",
-                            metric_value=last_norm / max(first_norm, 1e-12),
-                        )
-                    )
+        gradients = [
+            (name, stats.gradient_norm_mean)
+            for name, stats in layer_stats.items()
+            if stats.gradient_samples > 0
+        ]
+        if len(gradients) >= 2:
+            compared = self._compare_gradients(*gradients[0], *gradients[-1])
+            if compared is not None:
+                pathologies.append(compared)
 
         return pathologies
+
+    def _compare_gradients(
+        self, first: str, first_norm: float, last: str, last_norm: float
+    ) -> Pathology | None:
+        """Compare the gradient that reached the first layer with the one of the last layer."""
+        ratio = first_norm / max(last_norm, 1e-12)
+        if last_norm > 0 and ratio < 0.01:
+            return Pathology(
+                severity=Severity.CRITICAL,
+                category="gradient_vanishing",
+                layer=f"{last}→{first}",
+                message=f"The first layer receives {ratio:.1e} of the gradient of the last layer",
+                suggestion="Add skip connections, use adaptive surrogate gradient slope, "
+                "or reduce network depth",
+                metric_value=ratio,
+            )
+        if ratio > self.gradient_explosion_ratio:
+            return Pathology(
+                severity=Severity.CRITICAL,
+                category="gradient_explosion",
+                layer=f"{last}→{first}",
+                message=f"The first layer receives {ratio:.1e} times the gradient of the last "
+                f"layer (threshold: {self.gradient_explosion_ratio}x)",
+                suggestion="Clip gradients, reduce learning rate, or add surrogate gradient damping",
+                metric_value=ratio,
+            )
+        return None
 
 
 class _LayerAccumulator:
@@ -322,6 +434,7 @@ class _LayerAccumulator:
         self._spike_sums: np.ndarray[Any, Any] | None = None
         self._n_neurons = 0
         self._n_steps = 0
+        self._n_samples = 0
         self._total_spikes = 0
 
         self._voltage_sum = 0.0
@@ -338,13 +451,8 @@ class _LayerAccumulator:
         voltages: np.ndarray[Any, Any] | None,
         gradients: np.ndarray[Any, Any] | None,
     ) -> None:
-        # Flatten batch dimension if present
-        if spikes.ndim > 1:
-            spikes_flat = spikes.reshape(-1, spikes.shape[-1])
-            spikes_summed = spikes_flat.sum(axis=0)
-        else:
-            spikes_summed = spikes
-            spikes_flat = spikes[np.newaxis]
+        spikes_flat = spikes.reshape(-1, spikes.shape[-1])
+        spikes_summed = spikes_flat.sum(axis=0)
 
         n_neurons = spikes_summed.shape[0]
 
@@ -355,6 +463,7 @@ class _LayerAccumulator:
         self._spike_sums += spikes_summed.astype(np.float64)
         self._total_spikes += int(spikes_summed.sum())
         self._n_steps += 1
+        self._n_samples += spikes_flat.shape[0]
 
         if voltages is not None:
             v = voltages.astype(np.float64).ravel()
@@ -368,12 +477,13 @@ class _LayerAccumulator:
             g = gradients.astype(np.float64).ravel()
             self._gradient_norms.append(float(np.linalg.norm(g)))
 
-    def compute_stats(self) -> LayerStats:
-        n = max(self._n_steps, 1)
+    def compute_stats(self, dead_threshold: float, saturated_threshold: float) -> LayerStats:
+        """Reduce the records to statistics; the thresholds are those of the profiler."""
+        n = max(self._n_samples, 1)
         firing_rates = self._spike_sums / n if self._spike_sums is not None else np.zeros(1)
 
-        dead = int((firing_rates < 0.01).sum())
-        saturated = int((firing_rates > 0.95).sum())
+        dead = int((firing_rates < dead_threshold).sum())
+        saturated = int((firing_rates > saturated_threshold).sum())
         n_neurons = self._n_neurons
 
         v_mean = self._voltage_sum / max(self._voltage_count, 1)
@@ -400,4 +510,6 @@ class _LayerAccumulator:
             saturated_neuron_count=saturated,
             dead_neuron_fraction=dead / max(n_neurons, 1),
             saturated_neuron_fraction=saturated / max(n_neurons, 1),
+            voltage_samples=self._voltage_count,
+            gradient_samples=len(self._gradient_norms),
         )

@@ -67,7 +67,7 @@
 - [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): Route addressed spike events between software processes over UDP.
 - [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/tutorials/51_nas/): Neural Architecture Search (NAS) finds the optimal SNN architecture for your FPGA automatically.
 - [Formal Equivalence](https://anulum.github.io/sc-neurocore/tutorials/52_formal_equiv/): Prove that your generated Verilog produces identical outputs to the Python simulation for ALL inputs — not just test vectors.
-- [Training Profiler](https://anulum.github.io/sc-neurocore/tutorials/53_spike_profiler/): Diagnose SNN training problems automatically.
+- [Find Out Why a Network Does Not Learn](https://anulum.github.io/sc-neurocore/tutorials/53_spike_profiler/): When a spiking network does not learn, the loss alone rarely says why.
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/tutorials/54_spikformer/): Transformers dominate sequence modelling, but their quadratic attention mechanism is expensive on hardware.
 - [O(1) Memory Training](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): Train SNNs on arbitrarily long sequences without running out of memory.
 - [Architecture Doctor](https://anulum.github.io/sc-neurocore/tutorials/56_architecture_doctor/): Diagnose your SNN architecture automatically.
@@ -187,7 +187,7 @@
 - [Digital Twin](https://anulum.github.io/sc-neurocore/api/digital_twin/): Change trained weights and thresholds the way hardware does, to measure how much a network bears, or to train it with those changes.
 - [Multimodal Fusion](https://anulum.github.io/sc-neurocore/api/fusion/): Fuse spike trains from multiple sensor modalities (vision/DVS, audio/cochlea, IMU) into a unified representation.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/api/benchmarks/): NeuroBench-compatible standardised SNN evaluation framework.
-- [Spike Profiler](https://anulum.github.io/sc-neurocore/api/spike_profiler/): Live training diagnostics: dead neurons, gradient pathology, saturated layers, energy bottlenecks.
+- [Spike Profiler](https://anulum.github.io/sc-neurocore/api/spike_profiler/): Record the spikes of each layer during a training, and its voltages and gradients if you have them.
 - [O(1) Online Learning](https://anulum.github.io/sc-neurocore/api/online_learning/): Train SNNs on arbitrarily long sequences without BPTT memory overhead.
 - [Architecture Doctor](https://anulum.github.io/sc-neurocore/api/doctor/): Checks of an SNN architecture: coding efficiency, hardware fit and spike health, each with a suggestion.
 - [Spike Augmentation](https://anulum.github.io/sc-neurocore/api/augmentation/): Random changes of spike rasters: SpikeAugment moves, drops and adds spikes, and SpikeCurriculum makes the rasters of a training longer and noisier from epoch to epoch.

@@ -44181,36 +44181,114 @@ Callable
 ## Module `profiling.spike_profiler`
 
 ### Class `Severity`
+How much a finding matters.
+
 
 ### Class `Pathology`
-One detected training pathology.
+One thing that looks wrong.
+
+Attributes
+----------
+severity : Severity
+    How much it matters.
+category : str
+    Name of the kind, such as ``dead_neurons``.
+layer : str
+    Name of the layer, or of the first and the last layer.
+message : str
+    What was measured.
+suggestion : str
+    What often helps.
+metric_value : float, default=0.0
+    The number that led to the finding.
 
 
 ### Class `LayerStats`
-Accumulated statistics for one layer across recorded steps.
+What was recorded of one layer.
+
+Attributes
+----------
+name : str
+    Name of the layer.
+n_neurons : int, default=0
+    Number of neurons.
+n_steps : int, default=0
+    Number of recorded steps.
+total_spikes : int, default=0
+    Spikes of all neurons, steps and samples.
+per_neuron_spikes : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Spikes of each neuron over all steps and samples.
+firing_rates : np.ndarray&#91;Any, Any&#93; | None, default=None
+    Share of the steps in which each neuron fired, averaged over the samples.
+voltage_mean : float, default=0.0
+    Mean of all recorded voltages.
+voltage_std : float, default=0.0
+    Standard deviation of all recorded voltages.
+voltage_min : float, default=0.0
+    Lowest voltage.
+voltage_max : float, default=0.0
+    Highest voltage.
+gradient_norm_mean : float, default=0.0
+    Mean length of the recorded gradients.
+gradient_norm_max : float, default=0.0
+    Largest length of a recorded gradient.
+mean_isi : float, default=0.0
+    Not measured, always 0.
+cv_isi : float, default=0.0
+    Not measured, always 0.
+dead_neuron_count : int, default=0
+    Neurons whose rate is below the lower threshold.
+saturated_neuron_count : int, default=0
+    Neurons whose rate is above the upper threshold.
+dead_neuron_fraction : float, default=0.0
+    Share of these neurons with a low rate.
+saturated_neuron_fraction : float, default=0.0
+    Share of these neurons with a high rate.
+estimated_syn_ops : int, default=0
+    Not measured, always 0.
+voltage_samples : int, default=0
+    Number of recorded voltages; 0 means that the voltage statistics are empty.
+gradient_samples : int, default=0
+    Number of recorded gradients; 0 means that the gradient statistics are empty.
 
 
 ### Class `ProfileReport`
-Complete profiling report with per-layer stats and detected pathologies.
+Statistics of all layers and what looks wrong.
+
+Attributes
+----------
+layer_stats : dict&#91;str, LayerStats&#93;, default=field(default_factory=dict)
+    Statistics of each layer, in the order of the first record.
+pathologies : list&#91;Pathology&#93;, default=field(default_factory=list)
+    What looks wrong.
+total_steps : int, default=0
+    Steps of the layer with the most records.
+total_spikes : int, default=0
+    Spikes of all layers.
+total_neurons : int, default=0
+    Neurons of all layers.
 
 - **summary**()
+  - Describe every layer in a line, followed by the findings.
 - **has_critical**()
+  - Whether one of the findings is critical.
 
 ### Class `SpikeProfiler`
-Instruments SNN training to detect pathologies and compute diagnostics.
+Collect the activity of the layers and judge it.
 
-Record spike tensors, voltage tensors, and optionally gradient tensors
-per layer per training step. Call report() to get a ProfileReport with
-detected pathologies and fix suggestions.
+Record the layers in the order from the input to the output: the comparison of gradients takes
+the first and the last layer that recorded any. A rate of 0.01 shows only after a few hundred
+steps, so do not trust the finding about dead neurons after a handful.
 
 Parameters
 ----------
-dead_threshold : float
-    Firing rate below which a neuron is considered dead (default 0.01).
-saturated_threshold : float
-    Firing rate above which a neuron is considered saturated (default 0.95).
-gradient_explosion_ratio : float
-    Max/mean gradient norm ratio above which gradient explosion is flagged.
+dead_threshold : float, default=0.01
+    A neuron with a lower firing rate counts as dead.
+saturated_threshold : float, default=0.95
+    A neuron with a higher firing rate counts as saturated.
+gradient_explosion_ratio : float, default=100.0
+    A gradient explodes when its largest length is more than this many times the mean of the
+    layer, or when the first layer has more than this many times the gradient of the last.
 
 - **__init__**(dead_threshold, saturated_threshold, gradient_explosion_ratio)
 - **record_step**(layer, spikes, voltages, gradients)
@@ -44218,7 +44296,7 @@ gradient_explosion_ratio : float
 - **reset**()
   - Clear all accumulated data.
 - **report**()
-  - Analyze accumulated data and return a ProfileReport.
+  - Judge what was recorded so far.
 
 ---
 
