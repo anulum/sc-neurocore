@@ -165,33 +165,56 @@ Run: `quartus_sh -t build.tcl`
 
 ## CDC Synchronisers (Multi-Clock Domain)
 
-For designs with multiple clock domains (e.g., neuron at 100 MHz, bus at
-50 MHz):
+A signal that goes from one clock to another needs a module of its own, for example
+between a neuron at 100 MHz and a bus at 50 MHz. How it may cross depends on the signal:
+
+| Signal | `crossing` | Guarantee |
+|--------|------------|-----------|
+| One bit that keeps its level for more than one period of the reading clock | none | every level arrives |
+| A counter in Gray code, or another word of which one bit changes at a time | `"gray_coded"` | the reader sees the old or the new word |
+| Any other word, and every pulse such as a spike | `"handshake"` | each accepted word arrives once and in order |
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_cdc_synchroniser
 
-# Single-bit spike signal crossing
-cdc = generate_cdc_synchroniser(
-    "spike",
-    width=1,
-    stages=2,        # 2 for standard, 3 for higher MTBF
+# A level, such as an enable
+enable = generate_cdc_synchroniser("enable", src_clock="clk_bus", dst_clock="clk_neuron")
+
+# A spike of one cycle: spike_in_valid takes the spike, spike_out_valid shows it
+spike = generate_cdc_synchroniser(
+    "spike", src_clock="clk_neuron", dst_clock="clk_bus", crossing="handshake"
+)
+
+# A membrane voltage
+voltage = generate_cdc_synchroniser(
+    "v_reg",
+    width=16,
+    stages=3,  # at least 2; more for a longer mean time between failures
     src_clock="clk_neuron",
     dst_clock="clk_bus",
+    crossing="handshake",
 )
 ```
 
-Generated Verilog uses `(* ASYNC_REG = "TRUE" *)` attributes for correct
-placement in Xilinx FPGAs.
+With a handshake, the source offers a word with `v_reg_in_valid`. The module takes it in a
+cycle in which `v_reg_in_ready` is high too. `v_reg_out_valid` is high for one cycle of the
+reading clock when the word arrives, and `v_reg_out` keeps it until the next one. The next
+word can follow after about one trip there and back: `stages` cycles of each clock and one
+or two more. For a stream of words, use the FIFO described in the
+[hardware guide](SC_FOR_HARDWARE_ENGINEERS.md#crossing-between-clocks).
 
-### Multi-Bit Signals
+A register in the source clock feeds each crossing, and the synchroniser registers carry
+`ASYNC_REG`, so that Vivado places them next to each other. The constraints of the design
+have to bound the paths between the clocks, for example with
+`set_max_delay -datapath_only` at the shorter clock period.
 
-For multi-bit data (e.g., membrane voltage readback), use 3 stages or
-consider a gray-code converter:
-
-```python
-cdc_data = generate_cdc_synchroniser("v_reg", width=16, stages=3)
-```
+*Added 2026-12-23:* from release 3.15.0 to 4.3.0 this section was wrong. It recommended
+three stages for a 16-bit membrane voltage. More stages do not help: the bits of a word can
+arrive in different cycles, and the reader then sees a value that never existed. It also
+sent a spike of one 100 MHz cycle to a 50 MHz clock as a level, where about half of such
+spikes go unseen. The generated module had no register in the source clock. A design
+with such a module for a word or a pulse should be generated again with
+`crossing="handshake"`.
 
 ---
 

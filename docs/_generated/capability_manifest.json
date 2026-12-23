@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5851
+    "test_files": 5853
   },
   "documentation": {
     "public_pages": [
@@ -3428,6 +3428,7 @@
       "tests/cli_deploy_support.py",
       "tests/cli_nir_test_support.py",
       "tests/cli_test_support.py",
+      "tests/clock_crossing_netlist.py",
       "tests/compiler_service_support.py",
       "tests/conftest.py",
       "tests/contrastive_support.py",
@@ -4420,6 +4421,7 @@
       "tests/test_ccw_bridge_generate_ccw_metadata.py",
       "tests/test_ccw_bridge_glyph_vector_to_vibrana.py",
       "tests/test_ccw_bridge_scpn_metrics_to_ccw.py",
+      "tests/test_cdc_synchroniser_rtl.py",
       "tests/test_certification_gen.py",
       "tests/test_changelog_single_source.py",
       "tests/test_chaos_chaotic_rng.py",

@@ -76,7 +76,9 @@ def test_vhdl_wrapper_signed_and_unsigned_entities() -> None:
 def test_cdc_synchroniser_single_and_multi_bit() -> None:
     """The CDC synchroniser emits a register chain of the requested depth and width."""
     single = generate_cdc_synchroniser("ready", width=1, stages=2)
-    multi = generate_cdc_synchroniser("count", width=8, stages=3, dst_clock="clk_core")
+    multi = generate_cdc_synchroniser(
+        "count", width=8, stages=3, dst_clock="clk_core", crossing="gray_coded"
+    )
 
     assert "ready" in single
     assert "module" in single and "endmodule" in single

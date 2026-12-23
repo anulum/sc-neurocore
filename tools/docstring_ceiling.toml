@@ -333,7 +333,6 @@
 "src/sc_neurocore/compiler/intelligence/bitstream_flow.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/bram_array.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/cdc_analyzer.py" = { DOC605 = 1 }
-"src/sc_neurocore/compiler/intelligence/cdc_synchroniser.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_cache.py" = { DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_report.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_summary.py" = { DOC105 = 1 }

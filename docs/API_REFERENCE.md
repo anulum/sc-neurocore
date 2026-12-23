@@ -13210,29 +13210,54 @@ Analyze clock domain crossings in a neuron array.
 
 ## Module `compiler.intelligence.cdc_synchroniser`
 
-### Function `generate_cdc_synchroniser(signal_name, *, width, stages, src_clock, dst_clock)`
-Generate a CDC (Clock Domain Crossing) synchroniser in Verilog.
+### Function `generate_cdc_synchroniser(signal_name, *, width, stages, src_clock, dst_clock, crossing)`
+Write a module that brings a signal or a word into another clock.
 
-Uses a multi-stage register chain to safely transfer signals between
-clock domains.
+A register in the source clock feeds the crossing, so that no gate can send a glitch,
+and at least two registers in the destination clock follow. This is enough for one bit
+that keeps its level for more than one period of the destination clock. A shorter
+pulse can be missed, and the bits of a word can arrive in different cycles. For both,
+``crossing`` names a safe way.
 
 Parameters
 ----------
 signal_name : str
-    Name of the signal being synchronised.
-width : int
-    Bit width (1 for single-bit CDC).
-stages : int
-    Number of synchroniser stages (2 minimum, 3 for MTBF).
-src_clock : str
-    Source clock name.
-dst_clock : str
-    Destination clock name.
+    Name of the signal. The module is called ``cdc_sync_<signal_name>``.
+width : int, default=1
+    Number of bits.
+stages : int, default=2
+    Registers in each synchroniser: at least 2, more for a longer mean time between
+    failures.
+src_clock : str, default="clk_src"
+    Port of the source clock.
+dst_clock : str, default="clk_dst"
+    Port of the destination clock.
+crossing : Literal&#91;"gray_coded", "handshake"&#93; | None, default=None
+    How a word crosses. ``"gray_coded"``: the caller guarantees that at most one bit of
+    the word changes in each source cycle, as in a Gray code; the module cannot check
+    it. ``"handshake"``: the module holds each accepted word until the other clock has
+    taken it. This also suits a pulse of one bit. A word needs one of them.
 
 Returns
 -------
 str
-    Verilog CDC synchroniser module.
+    Verilog source with the ports ``<signal_name>_in`` and ``<signal_name>_out``. With
+    ``"handshake"``, a word is accepted in a source cycle in which both
+    ``<signal_name>_in_valid`` and ``<signal_name>_in_ready`` are high, and
+    ``<signal_name>_out_valid`` is high for one destination cycle when it arrives. The
+    output keeps the word until the next one.
+
+Raises
+------
+ValueError
+    If a word has no stated crossing, ``stages`` is below 2, ``width`` is below 1,
+    ``crossing`` is unknown, or a name is not usable in Verilog or used twice.
+
+Notes
+-----
+The input ``rst`` resets both sides, whatever clock it comes from. The constraints of
+the design have to bound the paths between the clocks, for example with
+``set_max_delay -datapath_only`` at the shorter clock period.
 
 ---
 
