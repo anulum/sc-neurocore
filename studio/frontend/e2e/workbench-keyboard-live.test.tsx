@@ -183,7 +183,9 @@ it("draws a standalone network, then follows the selected cell into phase and in
       const net = get().networkResult;
       if (!net) throw new Error("Network simulation returned no result");
       const network = shown();
-      expect(network.texts.map(({ text }) => text)).toContain(`${String(net.n_spikes)} spikes`);
+      expect(network.texts.map(({ text }) => text)).toContain(
+        `${String(net.n_spikes)} spikes, mean rates E ${String(net.mean_exc_rate)} Hz and I ${String(net.mean_inh_rate)} Hz`,
+      );
       expect(marks(network, 1.5)).toHaveLength(net.n_spikes);
       expect(traceColours(network)).toEqual(["#4fc3f7", "#ff5252"]);
       expect(canvas.getAttribute("aria-label")).toContain("E-I network of");

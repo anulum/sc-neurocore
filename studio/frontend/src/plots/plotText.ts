@@ -7,7 +7,7 @@
 // SC-NeuroCore — the text on a plot
 
 /**
- * The text on a plot: the numbers of its axes.
+ * The text on a plot: the numbers of its axes, its legends and its sentences.
  *
  * A canvas lays nothing out. Each text here is measured before it is written, so
  * that it stays on the canvas and clear of its neighbours, however narrow the
@@ -15,15 +15,46 @@
  */
 
 import { at } from "../arrayAt";
+import type { PlotFrame } from "./plotFrame";
 
 /** The type all of it is set in. */
 export const PLOT_FONT = "11px monospace";
+
+/** From the baseline of one row of text to that of the next, in CSS pixels. */
+export const PLOT_ROW = 14;
+
+/** How far below its upper edge a row has its baseline, in CSS pixels. */
+const BASELINE = 10;
+
+/** Room for the swatch in front of a legend entry, in CSS pixels. */
+const SWATCH = 11;
+
+/** Room for a swatch and the gap after an entry, in CSS pixels. */
+const LEGEND_ENTRY_PAD = 28;
 
 /** The room between two numbers of an axis, in CSS pixels. */
 const NUMBER_GAP = 4;
 
 /** The most characters a number of an axis has before its powers of ten are written apart. */
 const PLAIN_NUMBER = 6;
+
+/** A text and how it is written. */
+export interface PlotText {
+  /** The words. */
+  text: string;
+  /** Their colour. */
+  colour: string;
+  /** Whether they head what follows, which makes them bold. */
+  heading?: boolean;
+}
+
+/** Where one legend entry goes: its column offset and its row. */
+export interface LegendSlot {
+  /** Offset from the left end of the row, in CSS pixels. */
+  x: number;
+  /** The row, counted from 0. */
+  row: number;
+}
 
 /** A gridline of an axis. */
 export interface AxisTick {
@@ -124,4 +155,150 @@ export function drawAxisNumbers(
     ctx.fillText(text, middle, y);
     free = middle + half + NUMBER_GAP;
   }
+}
+
+/**
+ * Take the uppermost rows from a frame.
+ *
+ * @param frame - Where a view may draw.
+ * @param height - The height they take, in CSS pixels.
+ * @returns What is left below them.
+ */
+export function below(frame: PlotFrame, height: number): PlotFrame {
+  return { ...frame, top: frame.top + height };
+}
+
+/**
+ * Give the type a text is set in.
+ *
+ * @param text - The text.
+ * @returns The canvas's name for it.
+ */
+function fontOf({ heading }: PlotText): string {
+  return heading === true ? `bold ${PLOT_FONT}` : PLOT_FONT;
+}
+
+/**
+ * Break texts into rows at their blanks.
+ *
+ * @param ctx - The canvas they are to be written on.
+ * @param texts - The texts; each begins a row.
+ * @param width - The room a row has. A word that is wider still gets a row of its own.
+ * @param room - The height all rows have together. The first text that does not fit whole ends them: half a sentence
+ *   could say something else than the whole.
+ * @returns The rows, each written like its text.
+ */
+export function textRows(
+  ctx: CanvasRenderingContext2D, texts: readonly PlotText[], width: number, room = Infinity,
+): PlotText[] {
+  const rows: PlotText[] = [];
+  for (const text of texts) {
+    ctx.font = fontOf(text);
+    const broken: PlotText[] = [];
+    let row = "";
+    for (const word of text.text.split(" ")) {
+      const longer = row === "" ? word : `${row} ${word}`;
+      if (row !== "" && ctx.measureText(longer).width > width) {
+        broken.push({ ...text, text: row });
+        row = word;
+      } else row = longer;
+    }
+    broken.push({ ...text, text: row });
+    if ((rows.length + broken.length) * PLOT_ROW > room) break;
+    rows.push(...broken);
+  }
+  return rows;
+}
+
+/**
+ * Write rows of text from the top of a frame.
+ *
+ * @param ctx - The canvas to write on.
+ * @param frame - Where a view may draw.
+ * @param rows - The rows; one that is wider than the frame is squeezed into it.
+ * @returns What is left of the frame below them.
+ */
+export function writeRows(ctx: CanvasRenderingContext2D, frame: PlotFrame, rows: readonly PlotText[]): PlotFrame {
+  ctx.textAlign = "left";
+  rows.forEach((row, i) => {
+    ctx.font = fontOf(row);
+    ctx.fillStyle = row.colour;
+    ctx.fillText(row.text, frame.left, frame.top + BASELINE + i * PLOT_ROW, frame.plotWidth);
+  });
+  return below(frame, rows.length * PLOT_ROW);
+}
+
+/**
+ * Lay legend entries out in rows that fit the plot's width.
+ *
+ * Entries were placed every 120 px whatever their length, so a long model
+ * name ran into the next entry. Each entry now takes its own width and the
+ * row wraps before it would leave the plot; an entry wider than the plot
+ * gets a row of its own rather than being cut.
+ *
+ * @param widths - Each entry's text width, in CSS pixels.
+ * @param available - The plot's width, in CSS pixels.
+ * @returns One slot per entry, in order.
+ */
+export function legendSlots(widths: readonly number[], available: number): LegendSlot[] {
+  const slots: LegendSlot[] = [];
+  let x = 0;
+  let row = 0;
+  for (const width of widths) {
+    const span = width + LEGEND_ENTRY_PAD;
+    if (x > 0 && x + span > available) {
+      row += 1;
+      x = 0;
+    }
+    slots.push({ x, row });
+    x += span;
+  }
+  return slots;
+}
+
+/**
+ * Lay the entries of a legend out as wide as their names are.
+ *
+ * @param ctx - The canvas it is to be drawn on.
+ * @param frame - Where a view may draw.
+ * @param entries - The names.
+ * @returns One slot per entry, in order.
+ */
+function slotsOf(ctx: CanvasRenderingContext2D, frame: PlotFrame, entries: readonly PlotText[]): LegendSlot[] {
+  ctx.font = PLOT_FONT;
+  return legendSlots(entries.map(({ text }) => ctx.measureText(text).width), frame.plotWidth);
+}
+
+/**
+ * Say how much room a legend takes, before it is written.
+ *
+ * @param ctx - The canvas it is to be drawn on.
+ * @param frame - Where a view may draw.
+ * @param entries - The names.
+ * @returns The height of its rows, in CSS pixels.
+ */
+export function legendHeight(ctx: CanvasRenderingContext2D, frame: PlotFrame, entries: readonly PlotText[]): number {
+  const last = slotsOf(ctx, frame, entries).at(-1);
+  return last === undefined ? 0 : (last.row + 1) * PLOT_ROW;
+}
+
+/**
+ * Write a legend from the top of a frame: for each entry a swatch and its name, in as many rows as they need.
+ *
+ * @param ctx - The canvas to draw on.
+ * @param frame - Where a view may draw.
+ * @param entries - The names in the colours of what they name; one that is wider than the frame is squeezed into it.
+ * @returns What is left of the frame below the legend.
+ */
+export function writeLegend(ctx: CanvasRenderingContext2D, frame: PlotFrame, entries: readonly PlotText[]): PlotFrame {
+  const slots = slotsOf(ctx, frame, entries);
+  ctx.textAlign = "left";
+  entries.forEach(({ text, colour }, i) => {
+    const slot = at(slots, i);
+    const y = frame.top + BASELINE + slot.row * PLOT_ROW;
+    ctx.fillStyle = colour;
+    ctx.fillRect(frame.left + slot.x, y - 5, 8, 2);
+    ctx.fillText(text, frame.left + SWATCH + slot.x, y, frame.plotWidth - SWATCH);
+  });
+  return below(frame, legendHeight(ctx, frame, entries));
 }

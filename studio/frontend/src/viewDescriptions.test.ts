@@ -322,6 +322,7 @@ describe("describeCharacterization", () => {
     expect(d.table.rows).toContainEqual(["Current 1 model units", "refused · Drive refused"]);
     expect(d.table.rows).toContainEqual(["Rate change for g_na", "not perturbable · Zero value"]);
     expect(d.table.rows).toContainEqual(["v range", "-70 to 30 (mean -55)"]);
+    expect(d.table.rows).toContainEqual(["Mean interval between spikes", "11 ms (CV 0.05)"]);
   });
 
   it("marks the onset in a legacy characterisation as unverified", () => {
@@ -331,6 +332,7 @@ describe("describeCharacterization", () => {
       stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
     } as CharacterizeResponse;
     expect(describeCharacterization(char).sentence).toContain("Unverified in this legacy result");
+    expect(describeCharacterization(char).table.rows.map(([name]) => name)).not.toContain("Mean interval between spikes");
     const failed: CharacterizeResponse = {
       ...char, max_rate: null, threshold: { status: "unknown", lower: null, upper: null, grid_step: 1 },
     };

@@ -61,9 +61,9 @@ const middle = ({ x, y, width, height }: Area): number[] => [x + width / 2, y + 
 
 describe("drawPhasePortraitView", () => {
   const states = { v: [-65, -60, -20], w: [0, 1, 2] };
-  /** Where a state of this orbit lies: 5 % of each range is left free at each edge. */
-  const at = (v: number, w: number): number[] =>
-    [52 + 336 * ((v + 67.25) / 49.5), 268 - 260 * ((w + 0.1) / 2.2)].map((value) => Number(value.toFixed(2)));
+  /** Where a state of this orbit lies in a panel of a height: 5 % of each range is left free at each edge. */
+  const at = (v: number, w: number, height = 260): number[] =>
+    [52 + 336 * ((v + 67.25) / 49.5), 268 - height * ((w + 0.1) / 2.2)].map((value) => Number(value.toFixed(2)));
 
   it("draws the orbit from faint to full, its start as a dot, and names both variables", () => {
     const drawing = portrait(states);
@@ -74,7 +74,7 @@ describe("drawPhasePortraitView", () => {
     ]);
     [1, 2].forEach((i, segment) => { expect(orbit[segment]?.opacity).toBeCloseTo(0.15 + 0.85 * (i / 3), 2); });
     expect(drawing.shapes.map(({ colour, parts }) => [colour, ...middle(extentOf(parts))])).toEqual([[GREEN, ...at(-65, 0)]]);
-    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual(["v", "w"]);
+    expect(drawing.texts.filter(({ text }) => !/^-?[0-9.]+$/.test(text)).map(({ text, upwards }) => [text, upwards])).toEqual([["w", true], ["v", false]]);
   });
 
   it("draws nothing for a system with one variable", () => {
@@ -95,11 +95,13 @@ describe("drawPhasePortraitView", () => {
     });
 
     expect(sized(drawing, 2, 2).map((dot) => [dot.colour, ...middle(dot)])).toEqual([
-      [RED, ...at(-65, 0)], [RED, ...at(-60, 1)], [GREEN, ...at(-64, 0)],
+      [RED, ...at(-65, 0, 246)], [RED, ...at(-60, 1, 246)], [GREEN, ...at(-64, 0, 246)],
     ]);
-    expect(drawing.texts.filter(({ text }) => text.endsWith("=0")).map(({ text, colour }) => [text, colour])).toEqual([
-      ["dv/dt=0", RED], ["dw/dt=0", GREEN],
+    // Their names stand on a row above the panel, which is as much less high.
+    expect(drawing.texts.filter(({ text }) => text.endsWith("=0")).map(({ text, colour, at: [, y] }) => [text, colour, y])).toEqual([
+      ["dv/dt=0", RED, 18], ["dw/dt=0", GREEN, 18],
     ]);
+    expect(drawing.rects.filter(({ outline }) => outline).map(({ y, height }) => [y, height])).toEqual([[22, 246]]);
   });
 });
 
@@ -149,6 +151,70 @@ describe("drawCharacterizeView", () => {
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
   });
 
+  describe("in a panel of any size", () => {
+    /** More figures than a small panel has rows for. */
+    const full: CharacterizeResponse = {
+      ...silent, pattern: { description: "regular firing", pattern: "tonic" }, stats: { rate_hz: 12, isi_mean_ms: 5, isi_cv: 0, isi_histogram: { counts: [2], edges: [4, 6] } },
+      state_ranges: { v: { max: -20, mean: -55, min: -70 }, w: { max: 2, mean: 1, min: 0 } },
+      sensitivity: ["a", "b", "c", "d", "e", "f"].map((param) => ({ param, status: "failed", rate_change: null })),
+    };
+    /** Draw it in a panel, and find the panel of the curve and the rows of figures. */
+    const place = (width: number, height: number) => {
+      const drawing = draw((ctx, frame) => { drawCharacterizeView(ctx, frame, full); }, plotFrame(width, height));
+      const [curve] = drawing.rects.filter(({ outline }) => outline);
+      if (!curve) throw new Error("Expected the panel of the curve");
+      return { curve, rows: drawing.texts.filter(({ at: [x] }) => x === 12) };
+    };
+    const REST = "The rest is in the data table.";
+
+    it("puts the figures beside the curve where there is room for both, with their headings in bold", () => {
+      const { curve, rows } = place(624, 320);
+
+      expect([curve.x, curve.width]).toEqual([52 + 280, 280]);
+      expect(rows.map(({ text }) => text)).toEqual([
+        "Model Characterisation", "Pattern: regular firing", "Sampled onset: Unverified in this legacy", "result", "Max recorded rate: 0 Hz", "Spikes: 0",
+        "ISI: 5 ms (CV=0)", "State Variable Ranges", "v: [-70, -20] mean=-55", "w: [0, 2] mean=1", "Parameter sensitivity",
+        "a: failed", "b: failed", "c: failed", "d: failed", "e: failed",
+      ]);
+      expect(rows[0]?.at[1]).toBe(18);
+      expect(rows.filter(({ bold }) => bold).map(({ text, colour }) => [text, colour])).toEqual([
+        ["Model Characterisation", BLUE], ["State Variable Ranges", BLUE], ["Parameter sensitivity", BLUE],
+      ]);
+    });
+
+    it("puts them above the curve in a narrower panel", () => {
+      const { curve, rows } = place(623, 320);
+
+      expect([curve.x, curve.width]).toEqual([52, 559]);
+      // The figures end where the name of the curve begins: 4 below them, one row of 14 above the panel.
+      expect(curve.y - (rows.at(-1)?.at[1] ?? NaN)).toBe(4 + 4 + 14);
+      expect(curve.y + curve.height).toBe(320 - 32);
+    });
+
+    it("breaks the name of the curve where its panel is too narrow for it", () => {
+      const currents = [0, 1, 2];
+      const drawing = draw((ctx, frame) => {
+        drawCharacterizeView(ctx, frame, { ...full, fi_curve: { currents, rates: [0, null, null], statuses: ["measured", "refused", "failed"], reasons: [null, null, null] } });
+      }, plotFrame(320, 300));
+
+      const [curve] = drawing.rects.filter(({ outline }) => outline);
+      const name = drawing.texts.filter(({ at: [x, y] }) => x === 52 && y < (curve?.y ?? NaN));
+      expect(name.map(({ text }) => text)).toEqual(["f-I curve, rate (Hz) · 1 of 3 currents", "measured, 1 refused, 1 failed"]);
+      expect(name.at(-1)?.at[1]).toBe((curve?.y ?? NaN) - 4);
+    });
+
+    it("says that the rest is in the data table where the figures would take more than half the panel", () => {
+      const { curve, rows } = place(400, 300);
+
+      expect(rows.at(-1)?.text).toBe(REST);
+      // 260 are free, so nine rows of 14 are left for the figures, the last one for this sentence.
+      expect(rows.at(-1)?.at[1]).toBe(18 + 8 * 14);
+      expect(curve.height).toBeGreaterThan(90);
+      expect(place(900, 200).rows.at(-1)?.text).toBe(REST);
+      expect(place(900, 600).rows.some(({ text }) => text === REST)).toBe(false);
+    });
+  });
+
   it("joins the measured rates of neighbouring currents", () => {
     const drawing = characterised({
       ...silent, max_rate: 12,
@@ -160,6 +226,14 @@ describe("drawCharacterizeView", () => {
     const corners = line?.parts.flat().map(([x, y]) => [x, y].map((value) => Number(value.toFixed(2))));
     expect(corners).toEqual(sized(drawing, 4, 4).map(middle));
     expect(corners).toHaveLength(3);
+  });
+
+  it("draws the axes of a characterisation without currents", () => {
+    const drawing = characterised({ ...silent, fi_curve: { currents: [], rates: [] } });
+
+    expect(marks(drawing)).toEqual({ measured: [], refused: [], failed: [], flat: [] });
+    expect(drawing.rects.filter(({ outline }) => outline)).toHaveLength(1);
+    expect(labels(drawing)).toEqual(expect.arrayContaining(["0.0", "1.0", "I (model units)"]));
   });
 
   it("keeps numerical failures and legacy marks away from the measured rate axis", () => {
@@ -199,9 +273,10 @@ describe("drawNetworkView", () => {
   const drawn = (result: NetworkResult) => draw((ctx, frame) => { drawNetworkView(ctx, frame, result); });
 
   it("draws each spike at its time and cell, excitatory and inhibitory in different colours", () => {
-    // The raster is 336 wide and 156 high.
+    // The raster is 336 wide and 139 high, below the rows for its names and its figures.
+    expect(drawn(network).rects.filter(({ width, height }) => width === 336 && height === 139).map(({ y, outline }) => [y, outline])).toEqual([[36, false], [36, true]]);
     expect(sized(drawn(network), 1.5, 1.5).map(({ colour, x, y }) => [colour, Number(x.toFixed(2)), Number(y.toFixed(2))])).toEqual([
-      [BLUE, 55.36, 8], [BLUE, 119.2, 117.2], [RED, 253.6, 132.8],
+      [BLUE, 55.36, 36], [BLUE, 119.2, 133.3], [RED, 253.6, 147.2],
     ]);
   });
 
@@ -209,11 +284,11 @@ describe("drawNetworkView", () => {
     const drawing = drawn(network);
 
     expect(drawing.texts.slice(0, 3).map(({ text, colour }) => [text, colour])).toEqual([
-      ["E (8)", BLUE], ["I (2)", RED], ["3 spikes", "#727d8b"],
+      ["E (8)", BLUE], ["I (2)", RED], ["3 spikes, mean rates E 11 Hz and I 21 Hz", "#727d8b"],
     ]);
-    expect(labels(drawing)).toEqual(expect.arrayContaining(["E: 11Hz  I: 21Hz", "time (ms)"]));
-    // From 0 to a tenth above the highest rate, in a panel 94 high that starts at 174.
-    const y = (rate: number) => Number((268 - (94 * rate) / 24.2).toFixed(2));
+    expect(drawing.texts.filter(({ text }) => /^(rate|time)/.test(text)).map(({ text, upwards }) => [text, upwards])).toEqual([["rate (Hz)", true], ["time (ms)", false]]);
+    // From 0 to a tenth above the highest rate, in a panel 83 high that starts at 185.
+    const y = (rate: number) => Number((268 - (83 * rate) / 24.2).toFixed(2));
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)
       .map(({ colour, parts }) => [colour, parts.flat().map((point) => point.map((value) => Number(value.toFixed(2))))])).toEqual([
       [BLUE, [[52, y(10)], [388, y(12)]]], [RED, [[52, y(20)], [388, y(22)]]],
@@ -223,7 +298,7 @@ describe("drawNetworkView", () => {
   it("skips the rate panel when there is only one rate sample", () => {
     const drawing = drawn({ ...network, rate_time: [0] });
 
-    expect(labels(drawing)).toEqual(["E (8)", "I (2)", "3 spikes"]);
+    expect(labels(drawing)).toEqual(["E (8)", "I (2)", "3 spikes, mean rates E 11 Hz and I 21 Hz"]);
     expect(drawing.lines).toEqual([]);
     expect(drawing.rects.filter(({ outline }) => outline)).toHaveLength(1);
   });
@@ -272,7 +347,7 @@ describe("phase portrait data custody", () => {
     expect(labels(drawing)).toEqual(expect.arrayContaining(["dw/dt=0", "dv/dt=0"]));
     // Every other point lies a few pixels past an edge of the panel, still on the canvas.
     expect(sized(drawing, 2, 2).map((dot) => [dot.colour, ...middle(dot)])).toEqual(status === "empty" ? [] : [
-      [RED, Number((52 + 836 / 22).toFixed(2)), Number((8 + 260 * (1 - 7.25 / 49.5)).toFixed(2))],
+      [RED, Number((52 + 836 / 22).toFixed(2)), Number((268 - (status === "partial" ? 232 : 246) * (7.25 / 49.5)).toFixed(2))],
     ]);
     const warnings = labels(drawing).filter((label) => /invalid|undefined/.test(label));
     expect(warnings).toEqual({

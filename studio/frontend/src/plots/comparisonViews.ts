@@ -26,6 +26,10 @@ import {
 } from "../simulationPlotCanvas";
 import { formatReading, multiModelDriveNote, runName } from "../plotAccessibility";
 import type { PlotFrame } from "./plotFrame";
+import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
+
+/** The height a panel keeps before a sentence about it is left out, in CSS pixels. */
+const LEAST_PANEL = 40;
 
 /**
  * Keep an absent legacy measurement distinct from a measured non-crossing.
@@ -51,8 +55,6 @@ export function stateDivergence(step: number | null | undefined): { label: strin
  * @param precResult - The comparison to draw.
  */
 export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFrame, precResult: PrecisionResponse): void {
-  // 16 between the panels, for the numbers of the upper one; the lower one is 8 less high.
-  const ph = (frame.height - frame.top - frame.bottom - 8) / 2;
   const variable = precResult.error.variable;
   const float_v = precResult.float_result.states[variable] ?? [];
   const fixed_v = precResult.fixed_result.states[variable] ?? [];
@@ -68,52 +70,50 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   const arithmeticLabel = precResult.arithmetic
     ? `bit-true ${qLabel} kernel (${precResult.arithmetic.overflow}, ${precResult.arithmetic.rounding})`
     : qLabel;
+  const { top } = writeLegend(ctx, frame, [{ text: "float64", colour: "#4fc3f7" }, { text: arithmeticLabel, colour: "#ff5252" }]);
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, tMin, tMax, vMin, vMax);
-  drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, time_f, float_v, tMin, tMax, vMin, vMax, "#4fc3f7", 1.2);
+  const paramError = precResult.comparison?.parameter_quantisation.variables[variable];
+  const events = precResult.comparison?.bit_true.events;
+  const said: PlotText[] = [{
+    colour: "#ffb74d",
+    text: `|float64 − bit-true| (max=${precResult.error.max_error.toFixed(4)}, rms=${precResult.error.rms_error.toFixed(4)}, `
+      + `${stateDivergence(precResult.error.first_divergence_step).label})`,
+  }];
+  if (paramError) {
+    said.push({
+      colour: "#b39ddb",
+      text: `|float64 − quantised-parameter float64| (max=${paramError.max_abs_error.toFixed(4)}, rms=${paramError.rms_error.toFixed(4)})`,
+    });
+  }
+  if (events) {
+    said.push({
+      colour: AXIS,
+      text: events.identical
+        ? `spikes identical (${String(events.reference_count)})`
+        : `spikes differ: float64 ${String(events.reference_count)}, bit-true ${String(events.candidate_count)}, first at #${String(events.first_divergence?.index ?? "?")}`,
+    });
+  }
+  // Between the panels stand the numbers of the upper one and what is said about the error; each panel keeps a height.
+  const room = frame.height - frame.bottom - top - 18;
+  const rows = textRows(ctx, said, frame.plotWidth, room - 2 * LEAST_PANEL);
+  const ph = (room - rows.length * PLOT_ROW) / 2;
+
+  drawAxes(ctx, frame.left, top, frame.plotWidth, ph, tMin, tMax, vMin, vMax);
+  drawLine(ctx, frame.left, top, frame.plotWidth, ph, time_f, float_v, tMin, tMax, vMin, vMax, "#4fc3f7", 1.2);
   // Each result is drawn on its own display sample times: the projections
   // of the two runs are chosen independently.
-  drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, time_x, fixed_v, tMin, tMax, vMin, vMax, "#ff5252", 1.2);
-  ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillStyle = "#4fc3f7"; ctx.fillText("float64", frame.left + 6, frame.top + 12);
-  ctx.fillStyle = "#ff5252"; ctx.fillText(arithmeticLabel, frame.left + 60, frame.top + 12);
+  drawLine(ctx, frame.left, top, frame.plotWidth, ph, time_x, fixed_v, tMin, tMax, vMin, vMax, "#ff5252", 1.2);
 
   // Error trace at the float result's display samples (the raw error stays in error.trace).
   const errorSeries = precResult.error.display ?? precResult.error.trace;
-  const errY = frame.top + ph + 16;
-  const errH = ph - 8;
-  const paramError = precResult.comparison?.parameter_quantisation.variables[variable];
+  const errY = writeRows(ctx, { ...frame, top: top + ph + 18 }, rows).top;
   const errMax = Math.max(...errorSeries, paramError?.max_abs_error ?? 0, 0.001);
-  drawAxes(ctx, frame.left, errY, frame.plotWidth, errH, tMin, tMax, 0, errMax * 1.1, { x: "time (ms)" });
+  drawAxes(ctx, frame.left, errY, frame.plotWidth, ph, tMin, tMax, 0, errMax * 1.1, { x: "time (ms)" });
   if (paramError?.display.length === time_f.length) {
-    drawLine(ctx, frame.left, errY, frame.plotWidth, errH, time_f, paramError.display, tMin, tMax, 0, errMax * 1.1, "#b39ddb", 1.0);
+    drawLine(ctx, frame.left, errY, frame.plotWidth, ph, time_f, paramError.display, tMin, tMax, 0, errMax * 1.1, "#b39ddb", 1.0);
   }
   if (errorSeries.length === time_f.length) {
-    drawLine(ctx, frame.left, errY, frame.plotWidth, errH, time_f, errorSeries, tMin, tMax, 0, errMax * 1.1, "#ffb74d", 1.5);
-  }
-  ctx.fillStyle = "#ffb74d"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  const divergence = stateDivergence(precResult.error.first_divergence_step);
-  ctx.fillText(
-    `|float64 − bit-true| (max=${precResult.error.max_error.toFixed(4)}, rms=${precResult.error.rms_error.toFixed(4)}`
-      + `, ${divergence.label})`,
-    frame.left + 6, errY + 12,
-  );
-  if (paramError) {
-    ctx.fillStyle = "#b39ddb";
-    ctx.fillText(
-      `|float64 − quantised-parameter float64| (max=${paramError.max_abs_error.toFixed(4)}, rms=${paramError.rms_error.toFixed(4)})`,
-      frame.left + 6, errY + 24,
-    );
-  }
-  const events = precResult.comparison?.bit_true.events;
-  if (events) {
-    ctx.fillStyle = AXIS;
-    ctx.fillText(
-      events.identical
-        ? `spikes identical (${events.reference_count})`
-        : `spikes differ: float64 ${events.reference_count}, bit-true ${events.candidate_count}, first at #${events.first_divergence?.index ?? "?"}`,
-      frame.left + 6, errY + 36,
-    );
+    drawLine(ctx, frame.left, errY, frame.plotWidth, ph, time_f, errorSeries, tMin, tMax, 0, errMax * 1.1, "#ffb74d", 1.5);
   }
 }
 
@@ -129,11 +129,10 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
  * @param compareResult - The two runs to draw.
  */
 export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame, compareResult: CompareResponse): void {
-  // Between the panels lie the numbers of the upper one: each run has its own time.
+  // Above each panel stands which run it is, and below the upper one its numbers: each run has its own time.
   const gap = 18;
-  const ph = (frame.height - frame.top - frame.bottom - gap) / 2;
+  const ph = (frame.height - frame.top - frame.bottom - gap) / 2 - PLOT_ROW;
   for (const [idx, label, res] of [[0, "A", compareResult.a], [1, "B", compareResult.b]] as const) {
-    const yOff = frame.top + idx * (ph + gap);
     const v0 = Object.keys(res.states)[0];
     const data = v0 === undefined ? [] : res.states[v0] ?? [];
     const tm = res.time;
@@ -143,54 +142,12 @@ export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     const tStart = tm[0] ?? 0;
     const tEnd = tm[tm.length - 1] ?? tStart + 1;
     const colour = at(COLORS as readonly string[], idx);
+    // A custom system has no model name, or an empty one.
+    const name = res.model_name === undefined || res.model_name === "" ? "custom" : res.model_name;
+    const { top: yOff } = writeRows(ctx, { ...frame, top: frame.top + idx * (PLOT_ROW + ph + gap) }, [{ text: `${label}: ${name} (${String(res.stats.rate_hz)} Hz)`, colour }]);
     drawAxes(ctx, frame.left, yOff, frame.plotWidth, ph, tStart, tEnd, yMin, yMax, idx === 1 ? { x: "time (ms)" } : {});
     drawLine(ctx, frame.left, yOff, frame.plotWidth, ph, tm, data, tStart, tEnd, yMin, yMax, colour, 1.2);
-    ctx.fillStyle = colour; ctx.font = "11px monospace"; ctx.textAlign = "left";
-    // `||` and not `??`: a run with an empty model name is a custom system,
-    // and `??` would label it with the empty string it actually carries.
-    // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-    const name = res.model_name || "custom";
-    ctx.fillText(`${label}: ${name} (${res.stats.rate_hz} Hz)`, frame.left + 6, yOff + 12);
   }
-}
-
-/** Height of one legend or note row above the overlay, in CSS pixels. */
-const LEGEND_ROW = 14;
-/** Room for a swatch and the gap after an entry, in CSS pixels. */
-const LEGEND_ENTRY_PAD = 28;
-
-/** Where one legend entry goes: its column offset and its row. */
-export interface LegendSlot {
-  x: number;
-  row: number;
-}
-
-/**
- * Lay legend entries out in rows that fit the plot's width.
- *
- * Entries were placed every 120 px whatever their length, so a long model
- * name ran into the next entry. Each entry now takes its own width and the
- * row wraps before it would leave the plot; an entry wider than the plot
- * gets a row of its own rather than being cut.
- *
- * @param widths - Each entry's text width, in CSS pixels.
- * @param available - The plot's width, in CSS pixels.
- * @returns One slot per entry, in order.
- */
-export function legendSlots(widths: readonly number[], available: number): LegendSlot[] {
-  const slots: LegendSlot[] = [];
-  let x = 0;
-  let row = 0;
-  for (const width of widths) {
-    const span = width + LEGEND_ENTRY_PAD;
-    if (x > 0 && x + span > available) {
-      row += 1;
-      x = 0;
-    }
-    slots.push({ x, row });
-    x += span;
-  }
-  return slots;
 }
 
 /**
@@ -209,15 +166,14 @@ export function legendSlots(widths: readonly number[], available: number): Legen
  */
 export function drawMultiModelView(ctx: CanvasRenderingContext2D, frame: PlotFrame, multiResults: SimulateResponse[]): void {
   if (multiResults.length === 0) return;
-  ctx.font = "11px monospace";
-  const labels = multiResults.map((r, i) => {
+  const colourOf = (i: number): string => at(COLORS as readonly string[], i % COLORS.length);
+  const legend = writeLegend(ctx, frame, multiResults.map((r, i) => {
     const variable = Object.keys(r.states)[0] ?? "no state";
-    return `${runName(r, i)} · ${variable} (${formatReading(r.stats.rate_hz)} Hz)`;
-  });
-  const slots = legendSlots(labels.map((label) => ctx.measureText(label).width), frame.plotWidth - 12);
+    return { text: `${runName(r, i)} · ${variable} (${formatReading(r.stats.rate_hz)} Hz)`, colour: colourOf(i) };
+  }));
   const note = multiModelDriveNote(multiResults);
-  const legendRows = (slots.at(-1)?.row ?? 0) + 1 + (note === null ? 0 : 1);
-  const top = frame.top + legendRows * LEGEND_ROW + 6;
+  const { top } = writeRows(ctx, legend, textRows(ctx, note === null ? [] : [{ text: note, colour: AXIS }], frame.plotWidth,
+    frame.height - frame.bottom - legend.top - LEAST_PANEL));
   const ph = frame.height - top - frame.bottom;
 
   let tMin = Infinity, tMax = -Infinity, vMin = Infinity, vMax = -Infinity;
@@ -237,21 +193,6 @@ export function drawMultiModelView(ctx: CanvasRenderingContext2D, frame: PlotFra
   multiResults.forEach((r, i) => {
     const v0 = Object.keys(r.states)[0];
     const trace = v0 === undefined ? [] : r.states[v0] ?? [];
-    const colour = at(COLORS as readonly string[], i % COLORS.length);
-    drawLine(ctx, frame.left, top, frame.plotWidth, ph, r.time, trace, tMin, tMax, vMin, vMax, colour, 1.5);
+    drawLine(ctx, frame.left, top, frame.plotWidth, ph, r.time, trace, tMin, tMax, vMin, vMax, colourOf(i), 1.5);
   });
-  ctx.font = "11px monospace";
-  ctx.textAlign = "left";
-  labels.forEach((label, i) => {
-    const slot = at(slots, i);
-    const colour = at(COLORS as readonly string[], i % COLORS.length);
-    const y = frame.top + 9 + slot.row * LEGEND_ROW;
-    ctx.fillStyle = colour;
-    ctx.fillRect(frame.left + 6 + slot.x, y - 5, 8, 2);
-    ctx.fillText(label, frame.left + 17 + slot.x, y);
-  });
-  if (note !== null) {
-    ctx.fillStyle = AXIS;
-    ctx.fillText(note, frame.left + 6, frame.top + 9 + (legendRows - 1) * LEGEND_ROW);
-  }
 }

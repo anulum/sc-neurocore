@@ -35,8 +35,10 @@ import {
   PLOT_AXIS as AXIS,
   PLOT_BORDER as BORDER,
   PLOT_PANEL_BG as PANEL_BG,
+  VERTICAL_AXIS_WIDTH,
 } from "../simulationPlotCanvas";
 import type { PlotFrame } from "./plotFrame";
+import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
 /**
  * Resolve paired samples in the coordinate order used by the field solver.
@@ -93,7 +95,13 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   const axes = phaseAxes(result, nullclineResult);
   if (!axes) return;
   const { vars, xData, yData } = axes;
-  const ph = frame.height - frame.top - frame.bottom;
+  const legend = writeLegend(ctx, frame, nullclineResult === null ? [] : [
+    { text: `d${at(vars, 0)}/dt=0`, colour: "#ff5252" }, { text: `d${at(vars, 1)}/dt=0`, colour: "#81c784" },
+  ]);
+  // Invalid part of the field (domain errors, overflow, non-finite values): not zero.
+  const warning = nullclineResult === null ? "" : phaseDomainWarning(nullclineResult);
+  const { top } = writeRows(ctx, legend, textRows(ctx, warning === "" ? [] : [{ text: warning, colour: "#ffb74d" }], frame.plotWidth));
+  const ph = frame.height - top - frame.bottom;
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   for (const value of xData) {
     xMin = Math.min(xMin, value);
@@ -107,7 +115,7 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   const yPad = (yMax - yMin) * 0.05 || 1;
   xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0) });
+  drawAxes(ctx, frame.left, top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0), y: at(vars, 1) });
   // Draw trajectory with fading colour
   for (let i = 1; i < xData.length; i++) {
     const alpha = 0.15 + 0.85 * (i / xData.length);
@@ -116,21 +124,19 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
     ctx.beginPath();
     ctx.moveTo(
       frame.left + ((at(xData, i - 1) - xMin) / (xMax - xMin)) * frame.plotWidth,
-      frame.top + ph - ((at(yData, i - 1) - yMin) / (yMax - yMin)) * ph
+      top + ph - ((at(yData, i - 1) - yMin) / (yMax - yMin)) * ph
     );
     ctx.lineTo(
       frame.left + ((at(xData, i) - xMin) / (xMax - xMin)) * frame.plotWidth,
-      frame.top + ph - ((at(yData, i) - yMin) / (yMax - yMin)) * ph
+      top + ph - ((at(yData, i) - yMin) / (yMax - yMin)) * ph
     );
     ctx.stroke();
   }
   // Start and end markers
   const sx = frame.left + ((at(xData, 0) - xMin) / (xMax - xMin)) * frame.plotWidth;
-  const sy = frame.top + ph - ((at(yData, 0) - yMin) / (yMax - yMin)) * ph;
+  const sy = top + ph - ((at(yData, 0) - yMin) / (yMax - yMin)) * ph;
   ctx.fillStyle = "#81c784";
   ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(at(vars, 1), frame.left + 4, frame.top + 12);
 
   // Nullcline overlay
   if (nullclineResult) {
@@ -145,20 +151,11 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
         const px = at(point, 0);
         const py = at(point, 1);
         const cx = frame.left + ((px - xMin) / xRange) * frame.plotWidth;
-        const cy = frame.top + ph - ((py - yMin) / yRange) * ph;
-        if (cx >= frame.left && cx <= frame.left + frame.plotWidth && cy >= frame.top && cy <= frame.top + ph) {
+        const cy = top + ph - ((py - yMin) / yRange) * ph;
+        if (cx >= frame.left && cx <= frame.left + frame.plotWidth && cy >= top && cy <= top + ph) {
           ctx.fillRect(cx - 1, cy - 1, 2, 2);
         }
       }
-    }
-    ctx.font = "11px monospace"; ctx.textAlign = "right";
-    ctx.fillStyle = "#ff5252"; ctx.fillText(`d${vars[0]}/dt=0`, frame.left + frame.plotWidth - 4, frame.top + ph - 16);
-    ctx.fillStyle = "#81c784"; ctx.fillText(`d${vars[1]}/dt=0`, frame.left + frame.plotWidth - 4, frame.top + ph - 4);
-    // Invalid part of the field (domain errors, overflow, non-finite values): not zero.
-    const warning = phaseDomainWarning(nullclineResult);
-    if (warning) {
-      ctx.fillStyle = "#ffb74d"; ctx.textAlign = "left";
-      ctx.fillText(warning, frame.left + 4, frame.top + 24);
     }
   }
 }
@@ -171,43 +168,44 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
  * @param charResult - The characterisation to draw.
  */
 export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotFrame, charResult: CharacterizeResponse): void {
-  ctx.fillStyle = "#e6edf3"; ctx.font = "12px sans-serif"; ctx.textAlign = "left";
-  let y = frame.top + 16;
-  const lineH = 18;
-  const col1 = frame.left, col2 = frame.left + frame.plotWidth / 2;
-
-  ctx.fillStyle = "#4fc3f7"; ctx.font = "bold 13px sans-serif";
-  ctx.fillText("Model Characterisation", col1, y); y += lineH + 4;
-
-  ctx.font = "11px monospace"; ctx.fillStyle = "#e6edf3";
-  ctx.fillText(`Pattern: ${charResult.pattern.description}`, col1, y); y += lineH;
-  ctx.fillText(`Sampled onset: ${characterisationThreshold(charResult)}`, col1, y); y += lineH;
-  ctx.fillText(`Max recorded rate: ${charResult.max_rate === null ? "unavailable" : `${charResult.max_rate} Hz`}`, col1, y); y += lineH;
-  ctx.fillText(`Spikes: ${charResult.spike_count}`, col1, y); y += lineH;
-  if (charResult.stats.isi_mean_ms) {
-    ctx.fillText(`ISI: ${charResult.stats.isi_mean_ms} ms (CV=${charResult.stats.isi_cv})`, col1, y); y += lineH;
-  }
-
-  y += 8;
-  ctx.fillStyle = "#4fc3f7"; ctx.font = "bold 11px sans-serif";
-  ctx.fillText("State Variable Ranges", col1, y); y += lineH;
-  ctx.font = "11px monospace"; ctx.fillStyle = "#8b949e";
-  for (const [v, r] of Object.entries(charResult.state_ranges)) {
-    ctx.fillText(`${v}: [${r.min}, ${r.max}] mean=${r.mean}`, col1, y); y += lineH - 2;
-  }
-
-  y += 8;
-  ctx.fillStyle = "#4fc3f7"; ctx.font = "bold 11px sans-serif";
-  ctx.fillText("Parameter sensitivity", col1, y); y += lineH;
-  ctx.font = "11px monospace"; ctx.fillStyle = "#8b949e";
-  for (const row of (charResult.sensitivity ?? []).slice(0, 5)) {
-    ctx.fillText(`${row.param}: ${characterisationSensitivity(row)}`, col1, y, frame.plotWidth / 2 - 12);
-    y += lineH - 2;
-  }
-
-  // f-I curve in right half
-  const fiX = col2, fiY = frame.top + 20, fiW = frame.plotWidth / 2 - 20, fiH = frame.height - fiY - frame.bottom;
   const samples = characterisationSamples(charResult);
+  const [blue, light, grey] = ["#4fc3f7", "#e6edf3", "#8b949e"];
+  const plain = (text: string, colour = light): PlotText => ({ text, colour });
+  const heading = (text: string): PlotText => ({ text, colour: blue, heading: true });
+  const { max_rate: maxRate, stats } = charResult;
+  const texts = [
+    heading("Model Characterisation"),
+    plain(`Pattern: ${charResult.pattern.description}`),
+    plain(`Sampled onset: ${characterisationThreshold(charResult)}`),
+    plain(`Max recorded rate: ${maxRate === null ? "unavailable" : `${String(maxRate)} Hz`}`),
+    plain(`Spikes: ${String(charResult.spike_count)}`),
+    ...(stats.isi_mean_ms !== null ? [plain(`ISI: ${String(stats.isi_mean_ms)} ms (CV=${String(stats.isi_cv)})`)] : []),
+    plain(""),
+    heading("State Variable Ranges"),
+    ...Object.entries(charResult.state_ranges).map(([name, { min, max, mean }]) =>
+      plain(`${name}: [${String(min)}, ${String(max)}] mean=${String(mean)}`, grey)),
+    plain(""),
+    heading("Parameter sensitivity"),
+    ...(charResult.sensitivity ?? []).slice(0, 5).map((row) => plain(`${row.param}: ${characterisationSensitivity(row)}`, grey)),
+  ];
+  // The text stands left of the curve and the numbers of its axis, or above them where the plot is too narrow for both.
+  const beside = frame.plotWidth >= 560;
+  const height = frame.height - frame.top - frame.bottom;
+  const column = beside
+    ? { ...frame, left: 12, plotWidth: frame.left + frame.plotWidth / 2 - VERTICAL_AXIS_WIDTH - 12 }
+    : { ...frame, left: 12, plotWidth: frame.left + frame.plotWidth - 12 };
+  const room = beside ? frame.height - frame.top : height / 2;
+  const whole = textRows(ctx, texts, column.plotWidth);
+  const text = writeRows(ctx, column, whole.length * PLOT_ROW <= room ? whole
+    : [...textRows(ctx, texts, column.plotWidth, room - PLOT_ROW), plain("The rest is in the data table.", grey)]);
+
+  // f-I curve
+  const curve = beside
+    ? { ...frame, left: frame.left + frame.plotWidth / 2, plotWidth: frame.plotWidth / 2 } : { ...frame, top: text.top + 4 };
+  const title = [plain(`f-I curve, rate (Hz) · ${characterisationDomain(samples)}`, blue)];
+  const { top: fiY } = writeRows(ctx, curve, textRows(ctx, title, curve.plotWidth));
+  const { left: fiX, plotWidth: fiW } = curve;
+  const fiH = frame.height - fiY - frame.bottom;
   const curs = charResult.fi_curve.currents;
   const rMax = Math.max(charResult.max_rate ?? 0, 1) * 1.1;
   const curMin = curs[0] ?? 0;
@@ -234,8 +232,6 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
       ctx.fillRect(x - 3, fiY + 2, 6, 2);
     }
   }
-  ctx.fillStyle = "#4fc3f7"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(`f-I curve, rate (Hz) · ${characterisationDomain(samples)}`, fiX + 4, fiY + 15, fiW - 8);
 }
 
 /**
@@ -250,38 +246,37 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
  * @param networkResult - The run to draw.
  */
 export function drawNetworkView(ctx: CanvasRenderingContext2D, frame: PlotFrame, networkResult: NetworkResult): void {
-  const rasterH = Math.floor((frame.height - frame.top - frame.bottom) * 0.6);
-  const rateH = frame.height - frame.top - frame.bottom - rasterH - 10;
+  const legend = writeLegend(ctx, frame, [
+    { text: `E (${String(networkResult.n_exc)})`, colour: "#4fc3f7" }, { text: `I (${String(networkResult.n_inh)})`, colour: "#ff5252" },
+  ]);
+  const { n_spikes: spikes, mean_exc_rate: exc, mean_inh_rate: inh } = networkResult;
+  const { top } = writeRows(ctx, legend, textRows(ctx, [
+    { text: `${String(spikes)} spikes, mean rates E ${String(exc)} Hz and I ${String(inh)} Hz`, colour: AXIS },
+  ], frame.plotWidth));
+  const rasterH = Math.floor((frame.height - top - frame.bottom) * 0.6);
+  const rateH = frame.height - top - frame.bottom - rasterH - 10;
 
   // Raster plot
-  ctx.fillStyle = PANEL_BG; ctx.fillRect(frame.left, frame.top, frame.plotWidth, rasterH);
-  ctx.strokeStyle = BORDER; ctx.strokeRect(frame.left, frame.top, frame.plotWidth, rasterH);
+  ctx.fillStyle = PANEL_BG; ctx.fillRect(frame.left, top, frame.plotWidth, rasterH);
+  ctx.strokeStyle = BORDER; ctx.strokeRect(frame.left, top, frame.plotWidth, rasterH);
   const dur = networkResult.duration;
   for (const [i, t] of networkResult.spike_times.entries()) {
     const n = at(networkResult.spike_neurons, i);
     const x = frame.left + (t / dur) * frame.plotWidth;
-    const y = frame.top + (n / networkResult.n_total) * rasterH;
+    const y = top + (n / networkResult.n_total) * rasterH;
     ctx.fillStyle = n < networkResult.n_exc ? "#4fc3f7" : "#ff5252";
     ctx.fillRect(x, y, 1.5, 1.5);
   }
-  ctx.fillStyle = "#4fc3f7"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(`E (${networkResult.n_exc})`, frame.left + 4, frame.top + 10);
-  ctx.fillStyle = "#ff5252";
-  ctx.fillText(`I (${networkResult.n_inh})`, frame.left + 60, frame.top + 10);
-  ctx.fillStyle = AXIS;
-  ctx.fillText(`${networkResult.n_spikes} spikes`, frame.left + 120, frame.top + 10);
 
   // Population rates
-  const rateY = frame.top + rasterH + 10;
+  const rateY = top + rasterH + 10;
   const rt = networkResult.rate_time;
   if (rt.length > 1) {
     const rMax = Math.max(...networkResult.exc_rates, ...networkResult.inh_rates, 1);
     const rtMin = at(rt, 0);
     const rtMax = at(rt, rt.length - 1);
-    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, rtMin, rtMax, 0, rMax * 1.1, { x: "time (ms)" });
+    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, rtMin, rtMax, 0, rMax * 1.1, { x: "time (ms)", y: "rate (Hz)" });
     drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.exc_rates, rtMin, rtMax, 0, rMax * 1.1, "#4fc3f7", 1.5);
     drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.inh_rates, rtMin, rtMax, 0, rMax * 1.1, "#ff5252", 1.5);
-    ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-    ctx.fillText(`E: ${networkResult.mean_exc_rate}Hz  I: ${networkResult.mean_inh_rate}Hz`, frame.left + 4, rateY + 10);
   }
 }

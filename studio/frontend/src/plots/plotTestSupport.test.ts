@@ -28,6 +28,7 @@ describe("a canvas read back", () => {
     const { texts } = drawn();
 
     expect(texts.map(({ text }) => text)).toEqual([...written, "0.10", "0.20", "State Variable Ranges"]);
+    expect(texts.map(({ bold }) => bold)).toEqual([...written.map(() => false), false, false, true]);
     expect(texts.slice(0, -1).map(({ width }) => width)).toEqual(
       [...written, "0.10", "0.20"].map((text) => { ctx.font = "11px monospace"; return ctx.measureText(text).width; }));
     expect(texts.map(({ at }) => at)).toEqual([[10, 12], [10, 24], [10, 36], [10, 48], [10, 60], [10, 72], [10, 90], [50, 90], [100, 90]]);

@@ -364,6 +364,9 @@ export function describeCharacterization(char: CharacterizeResponse): ViewDescri
     ["Sweep coverage", domain],
     ["Highest recorded rate", maxRate],
     ["Spikes in the base run", String(char.spike_count)],
+    ...(char.stats.isi_mean_ms === null ? [] : [
+      ["Mean interval between spikes", `${r(char.stats.isi_mean_ms)} ms (CV ${r(char.stats.isi_cv)})`],
+    ]),
     ...(seed == null ? [] : [["Replay seed", String(seed)]]),
     ...samples.map((sample) => [
       `Current ${characterisationNumber(sample.current)} ${driveUnit}`,

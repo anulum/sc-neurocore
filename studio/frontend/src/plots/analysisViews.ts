@@ -34,7 +34,19 @@ import {
   PLOT_AXIS as AXIS,
 } from "../simulationPlotCanvas";
 import type { PlotFrame } from "./plotFrame";
-import { PLOT_FONT, type AxisTick } from "./plotText";
+import { below, PLOT_ROW, textRows, writeRows, type AxisTick, type PlotText } from "./plotText";
+
+/**
+ * Write sentences in the colour of the axes from the top of a frame, on as many rows as they need.
+ *
+ * @param ctx - The context to draw into.
+ * @param frame - Where the view may draw.
+ * @param sentences - The sentences.
+ * @returns What is left of the frame below them.
+ */
+function say(ctx: CanvasRenderingContext2D, frame: PlotFrame, ...sentences: string[]): PlotFrame {
+  return writeRows(ctx, frame, textRows(ctx, sentences.map((text): PlotText => ({ text, colour: AXIS })), frame.plotWidth));
+}
 
 /** A spike-triggered average, as the store holds it. */
 export interface SpikeTriggeredAverage {
@@ -59,9 +71,7 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const ph = frame.height - frame.top - frame.bottom;
   const domain = fiDomain(fiResult);
   if (typeof domain === "string") {
-    ctx.fillStyle = AXIS;
-    ctx.textAlign = "center";
-    ctx.fillText(domain, frame.left + frame.plotWidth / 2, frame.top + ph / 2);
+    say(ctx, frame, domain);
     return;
   }
   const { low, high, peak } = domain;
@@ -69,7 +79,7 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const xMin = low - padding;
   const xMax = high + padding;
   const yMax = Math.max(at(fiResult.rates, peak), 1) * 1.1;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax, { x: "I (model units)" });
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax, { x: "I (model units)", y: "f (Hz)" });
   if (low === high) {
     // A path with only a moveTo paints nothing. Keep each measured rate visible.
     ctx.fillStyle = "#4fc3f7";
@@ -79,10 +89,6 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   } else {
     drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, fiResult.currents, fiResult.rates, xMin, xMax, 0, yMax, "#4fc3f7", 2);
   }
-  ctx.fillStyle = AXIS;
-  ctx.font = "11px monospace";
-  ctx.textAlign = "left";
-  ctx.fillText("f (Hz)", frame.left + 4, frame.top + 12);
 }
 
 /**
@@ -103,7 +109,7 @@ export function drawIsiHistogramView(ctx: CanvasRenderingContext2D, frame: PlotF
   const xMin = hist.edges[0] ?? 0;
   const xMax = hist.edges[hist.edges.length - 1] ?? xMin + 1;
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, maxCount * 1.1, { x: "ISI (ms)" });
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, maxCount * 1.1, { x: "ISI (ms)", y: "count" });
   ctx.fillStyle = "rgba(79, 195, 247, 0.6)";
   const xRange = xMax - xMin || 1;
   for (const [i, count] of hist.counts.entries()) {
@@ -116,8 +122,6 @@ export function drawIsiHistogramView(ctx: CanvasRenderingContext2D, frame: PlotF
     const bh = (count / (maxCount * 1.1)) * ph;
     ctx.fillRect(bx, frame.top + ph - bh, Math.max(bw - 1, 1), bh);
   }
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText("count", frame.left + 4, frame.top + 12);
 }
 
 /**
@@ -137,7 +141,7 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
   if (!isFinite(yMin)) { yMin = -80; yMax = 40; }
   const yPad = (yMax - yMin) * 0.05 || 1;
   yMin -= yPad; yMax += yPad;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: bifResult.param_name });
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: bifResult.param_name, y: "V attractor" });
   ctx.fillStyle = "rgba(79,195,247,0.5)";
   for (const [i, paramValue] of param_values.entries()) {
     const x = frame.left + ((paramValue - xMin) / (xMax - xMin || 1)) * frame.plotWidth;
@@ -146,8 +150,6 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
       ctx.fillRect(x - 1, y - 1, 2, 2);
     }
   }
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText("V attractor", frame.left + 4, frame.top + 12);
 }
 
 /**
@@ -157,7 +159,7 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
  * @returns The rectangle its cells fill, in CSS pixels.
  */
 export function heatmapArea(frame: PlotFrame): { left: number; top: number; width: number; height: number } {
-  const top = frame.top + 14;
+  const { top } = below(frame, PLOT_ROW);
   return { left: frame.left, top, width: frame.plotWidth, height: frame.height - top - frame.bottom };
 }
 
@@ -173,10 +175,7 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const { x_values, y_values } = heatmapResult;
   const summary = heatmapMeasurements(heatmapResult);
   if (!summary) {
-    ctx.fillStyle = AXIS;
-    ctx.font = PLOT_FONT;
-    ctx.textAlign = "left";
-    ctx.fillText("No measured firing rates", frame.left, frame.top + 10);
+    say(ctx, frame, "No measured firing rates");
     return;
   }
   const xMin = at(x_values, 0);
@@ -202,9 +201,9 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
       ctx.fillRect(cx, cy, cellW + 1, cellH + 1);
     }
   }
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
+  // One row, however long: a click finds the map right below it.
   const range = `${formatReading(summary.minimum)}–${formatReading(summary.peak.rate)} Hz${summary.unavailable}`;
-  ctx.fillText(`firing rate ${range}`, left, frame.top + 10, width);
+  writeRows(ctx, frame, [{ text: `firing rate ${range}`, colour: AXIS }]);
 }
 
 /**
@@ -218,32 +217,45 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
  * @param sensResult - The elasticities to draw.
  */
 export function drawSensitivityView(ctx: CanvasRenderingContext2D, frame: PlotFrame, sensResult: SensitivityResponse): void {
-  const ph = frame.height - frame.top - frame.bottom - 6;
-  const sens = sensResult.sensitivities.slice(0, 15);
-  if (sens.length === 0) return;
-  const defined = sens.map((s) => s.sensitivity).filter((v): v is number => v !== null);
-  const maxS = Math.max(...defined, 0.01);
-  const barH = Math.min(20, ph / sens.length - 2);
-  ctx.font = "11px monospace";
+  const all = sensResult.sensitivities;
+  if (all.length === 0) return;
+  // No vertical axis stands here, so the names begin at the edge of the canvas.
+  const right = frame.left + frame.plotWidth;
+  const area = say(ctx, { ...frame, left: 4, plotWidth: right - 4 },
+    `base rate: ${String(sensResult.base_rate)} Hz (elasticity |Δrate/Δp|·|p|/rate)`);
+  const height = frame.height - area.top - frame.bottom;
+  const sens = all.slice(0, Math.min(15, Math.max(1, Math.floor(height / PLOT_ROW))));
+  if (sens.length < all.length) {
+    // One row, however long: there is no room for another below the bars.
+    writeRows(ctx, below(area, height + 8), [
+      { text: `the first ${String(sens.length)} of ${String(all.length)} parameters; all are in the data table`, colour: AXIS },
+    ]);
+  }
+  const maxS = Math.max(...sens.map(({ sensitivity }) => sensitivity ?? 0), 0.01);
+  const widest = (texts: string[]): number => Math.max(...texts.map((text) => ctx.measureText(text).width));
+  const values = sens.map(({ sensitivity }) => sensitivity?.toFixed(3) ?? "");
+  const names = Math.min(widest(sens.map(({ param }) => param)), area.plotWidth * 0.4);
+  const bars = area.left + names + 6;
+  const longest = right - bars - widest(values) - 5;
+  const rowHeight = Math.min(22, height / sens.length);
   sens.forEach((s, i) => {
-    const y = frame.top + i * (barH + 2);
+    const y = area.top + i * rowHeight;
+    const baseline = y + rowHeight / 2 + 3;
     ctx.fillStyle = AXIS; ctx.textAlign = "right";
-    ctx.fillText(s.param, frame.left + 65, y + barH - 4);
+    ctx.fillText(s.param, bars - 6, baseline, names);
     ctx.textAlign = "left";
     if (s.sensitivity === null) {
       // Undefined elasticity (zero base rate or zero parameter): no bar, the reason instead of a zero.
       ctx.fillStyle = "#ffb74d";
-      ctx.fillText(`undefined: ${s.reason ?? "no reason given"}`, frame.left + 75, y + barH - 4);
+      ctx.fillText(`undefined: ${s.reason ?? "no reason given"}`, bars, baseline, right - bars);
       return;
     }
-    const bw = (s.sensitivity / maxS) * (frame.plotWidth - 80);
+    const bw = (s.sensitivity / maxS) * longest;
     ctx.fillStyle = "rgba(79,195,247,0.6)";
-    ctx.fillRect(frame.left + 70, y, bw, barH);
+    ctx.fillRect(bars, y + 1, bw, rowHeight - 2);
     ctx.fillStyle = AXIS;
-    ctx.fillText(s.sensitivity.toFixed(3), frame.left + 75 + bw, y + barH - 4);
+    ctx.fillText(at(values, i), bars + bw + 5, baseline);
   });
-  ctx.fillStyle = AXIS; ctx.textAlign = "left";
-  ctx.fillText(`base rate: ${sensResult.base_rate} Hz (elasticity |Δrate/Δp|·|p|/rate)`, frame.left + 4, frame.height - 8);
 }
 
 /**
@@ -303,34 +315,32 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
   const phase = measuredLogPoints(freqs, freqResult.phase_lag_deg);
   const header = `bias ${String(freqResult.bias)}, depth ${String(freqResult.depth)}: ` +
     `I = bias · (1 + depth · sin 2πft)`;
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
   if (gain.x.length === 0) {
-    ctx.fillText(header, frame.left + 4, frame.top + 12);
-    ctx.fillText(unmeasuredFrequencyExplanation(freqResult), frame.left + 4, frame.top + 30);
+    say(ctx, frame, header, unmeasuredFrequencyExplanation(freqResult));
     return;
   }
   const logFirst = Math.log10(freqs[0] ?? 1);
   const logLast = Math.log10(freqs[freqs.length - 1] ?? 10);
   const logMin = logFirst === logLast ? logFirst - 0.1 : logFirst;
   const logMax = logFirst === logLast ? logLast + 0.1 : logLast;
-  const total = frame.height - frame.top - frame.bottom;
-  const gap = 22;
+  const { top } = say(ctx, frame, `gain (Hz per unit) · ${header}`);
+  // Each panel has what it shows written above it.
+  const phaseText = textRows(ctx, [{ text: `phase lag (°) · ${frequencyPhaseLabel(freqResult)}`, colour: AXIS }], frame.plotWidth);
+  const gap = 6 + phaseText.length * PLOT_ROW;
+  const total = frame.height - top - frame.bottom;
   const gainHeight = Math.round((total - gap) * 0.6);
-  const phaseTop = frame.top + gainHeight + gap;
+  const phaseTop = top + gainHeight + gap;
   const phaseHeight = total - gainHeight - gap;
   const gainMax = Math.max(...gain.y, 1e-9) * 1.1;
   const ticks = logFrequencyTicks(logMin, logMax);
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, gainHeight, logMin, logMax, 0, gainMax, { ticks, numbered: false });
-  drawLine(ctx, frame.left, frame.top, frame.plotWidth, gainHeight, gain.x, gain.y, logMin, logMax, 0, gainMax, "#4fc3f7", 2);
+  drawAxes(ctx, frame.left, top, frame.plotWidth, gainHeight, logMin, logMax, 0, gainMax, { ticks, numbered: false });
+  drawLine(ctx, frame.left, top, frame.plotWidth, gainHeight, gain.x, gain.y, logMin, logMax, 0, gainMax, "#4fc3f7", 2);
   drawAxes(ctx, frame.left, phaseTop, frame.plotWidth, phaseHeight, logMin, logMax, -180, 180, { ticks, x: "frequency (Hz, log)" });
   drawLine(ctx, frame.left, phaseTop, frame.plotWidth, phaseHeight, phase.x, phase.y, logMin, logMax, -180, 180, "#ce93d8", 2);
-
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(`gain (Hz per unit) · ${header}`, frame.left + 4, frame.top + 12);
-  ctx.fillText(`phase lag (°) · ${frequencyPhaseLabel(freqResult)}`, frame.left + 4, phaseTop + 12);
+  writeRows(ctx, { ...frame, top: phaseTop - phaseText.length * PLOT_ROW }, phaseText);
   if (phase.x.length === 0) {
-    ctx.fillText("No phase estimate in this sweep.", frame.left + 4, phaseTop + 28);
+    say(ctx, { ...frame, left: frame.left + 4, plotWidth: frame.plotWidth - 8, top: phaseTop + 6 }, "No phase estimate in this sweep.");
   }
 }
 
@@ -346,19 +356,18 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
  */
 export function drawSpikeTriggeredAverageView(ctx: CanvasRenderingContext2D, frame: PlotFrame, staResult: SpikeTriggeredAverage): void {
   if (staResult.time_ms.length === 0) return;
-  const ph = frame.height - frame.top - frame.bottom;
+  const area = say(ctx, frame, `STA (n=${String(staResult.n_spikes)} spikes)`);
+  const ph = frame.height - area.top - frame.bottom;
   const xMin = at(staResult.time_ms, 0);
   const xMax = at(staResult.time_ms, staResult.time_ms.length - 1);
   let yMin = Math.min(...staResult.average), yMax = Math.max(...staResult.average);
   const yPad = (yMax - yMin) * 0.05 || 1;
   yMin -= yPad; yMax += yPad;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: "time from the spike (ms)" });
-  drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, staResult.time_ms, staResult.average, xMin, xMax, yMin, yMax, "#4fc3f7", 2);
+  drawAxes(ctx, frame.left, area.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: "time from the spike (ms)", y: staResult.variable });
+  drawLine(ctx, frame.left, area.top, frame.plotWidth, ph, staResult.time_ms, staResult.average, xMin, xMax, yMin, yMax, "#4fc3f7", 2);
   // Vertical line at t=0
   const x0 = frame.left + ((0 - xMin) / (xMax - xMin)) * frame.plotWidth;
   ctx.strokeStyle = "#ff5252"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
-  ctx.beginPath(); ctx.moveTo(x0, frame.top); ctx.lineTo(x0, frame.top + ph); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0, area.top); ctx.lineTo(x0, area.top + ph); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  ctx.fillText(`STA (n=${staResult.n_spikes} spikes)`, frame.left + 4, frame.top + 12);
 }

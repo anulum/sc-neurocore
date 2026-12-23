@@ -10,13 +10,12 @@
 
 import { describe, expect, it } from "vitest";
 
-import type { AnalysisResultMetadata, PrecisionResponse, SimulateResponse } from "../api/client";
-import { PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
+import type { AnalysisResultMetadata, PrecisionEventComparison, PrecisionResponse, SimulateResponse } from "../api/client";
+import { PLOT_AXIS, PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
 import {
   drawCompareView,
   drawMultiModelView,
   drawPrecisionView,
-  legendSlots,
 } from "./comparisonViews";
 import { plotFrame, type PlotFrame } from "./plotFrame";
 import { completedRun, plotCanvas, type Area, type Drawing, type DrawnText } from "./plotTestSupport";
@@ -84,19 +83,30 @@ describe("drawCompareView", () => {
 
     const [upper, lower] = panels(drawing);
     if (!upper || !lower) throw new Error("Expected two panels");
-    expect(lower.y).toBeCloseTo(upper.y + upper.height + 18, 3);
+    // Each has a row for its name above it, and the upper one has a row for its numbers below it.
+    expect([upper.y, lower.y - upper.y - upper.height, lower.height - upper.height, 300 - lower.y - lower.height]).toEqual([22, 32, 0, 32]);
     expect(traces(drawing)).toEqual([
       [PLOT_COLORS[0], heights(a, upper).map((y, i) => [52 + 168 * i, y])],
       [PLOT_COLORS[1], heights(b, lower).map((y, i) => [52 + 168 * i, y])],
     ]);
     const named = drawing.texts.filter(({ text }) => /^[AB]: /.test(text));
-    expect(named.map(({ text, colour }) => [text, colour])).toEqual([
-      ["A: AdEx (12 Hz)", PLOT_COLORS[0]], ["B: Izhikevich (12 Hz)", PLOT_COLORS[1]],
+    expect(named.map(({ text, colour, at: [, y] }) => [text, colour, y])).toEqual([
+      ["A: AdEx (12 Hz)", PLOT_COLORS[0], upper.y - 4], ["B: Izhikevich (12 Hz)", PLOT_COLORS[1], lower.y - 4],
     ]);
   });
 
+  it("draws a state that never changes in the middle of its panel", () => {
+    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: run([-65, -65]), b: run([0, 0]) });
+
+    const middles = panels(drawing).map(({ y, height }) => y + height / 2);
+    expect(traces(drawing).map(([, points]) => points.map(([, y]) => y))).toEqual(middles.map((y) => [y, y]));
+  });
+
   it("labels a run with no model name as custom", () => {
-    expect(labels(draw(drawCompareView, { analysis_metadata: METADATA, a: run([-65, -60], ""), b: run([-70, -68], "") })))
+    const unnamed = run([-70, -68]);
+    delete unnamed.model_name;
+
+    expect(labels(draw(drawCompareView, { analysis_metadata: METADATA, a: run([-65, -60], ""), b: unnamed })))
       .toEqual(expect.arrayContaining(["A: custom (12 Hz)", "B: custom (12 Hz)"]));
   });
 
@@ -107,7 +117,7 @@ describe("drawCompareView", () => {
 
     expect(panels(drawing)).toHaveLength(2);
     expect(traces(drawing)).toEqual([]);
-    expect(labels(drawing).filter((label) => !/^[0-9.]+$/.test(label))).toEqual(["A: LIF (0 Hz)", "time (ms)", "B: LIF (0 Hz)"]);
+    expect(labels(drawing).filter((label) => !/^[0-9.]+$/.test(label))).toEqual(["A: LIF (0 Hz)", "B: LIF (0 Hz)", "time (ms)"]);
   });
 });
 
@@ -133,6 +143,17 @@ describe("drawMultiModelView", () => {
 
   it("names a run with no model name by its position, and the state drawn", () => {
     expect(labels(draw(drawMultiModelView, [run([-65, -60], "")]))).toContain("Model 1 · v (12 Hz)");
+  });
+
+  it("names a run that recorded no state, and draws the others", () => {
+    const drawing = draw(drawMultiModelView, [completedRun({}, { model_name: "Silent" }), run([-65, -65], "Still")]);
+
+    expect(labels(drawing)).toEqual(expect.arrayContaining(["Silent · no state (12 Hz)", "Still · v (12 Hz)"]));
+    const [panel] = panels(drawing);
+    if (!panel) throw new Error("Expected a panel");
+    // The state that never changes lies in the middle, the run without one leaves no line.
+    const middle = Number((panel.y + panel.height / 2).toFixed(2));
+    expect(traces(drawing)).toEqual([[PLOT_COLORS[1], [[52, middle], [388, middle]]]]);
   });
 
   it("wraps long legend entries onto rows of their own instead of overlapping them", () => {
@@ -172,10 +193,21 @@ describe("drawMultiModelView", () => {
       experiment_sha256: "3".repeat(64), cache: { key: "", cacheable: false },
     } });
 
-    // Wide enough for the sentence: what leaves the canvas is not drawn.
-    expect(labels(draw(drawMultiModelView, [driven("AdExNeuron"), driven("EnergyLIFNeuron")], plotFrame(800, 300)))).toContain(
-      "Every model had the same drive (constant, I = 10), read in each model's own current units.",
-    );
+    const sentence = "Every model had the same drive (constant, I = 10), read in each model's own current units.";
+    const runs = [driven("AdExNeuron"), driven("EnergyLIFNeuron")];
+    expect(labels(draw(drawMultiModelView, runs, plotFrame(800, 300)))).toContain(sentence);
+
+    // In a narrow panel it takes several rows, between the legend and the plot.
+    const narrow = draw(drawMultiModelView, runs);
+    const rows = narrow.texts.filter(({ text, at: [x] }) => x === FRAME.left && sentence.includes(text));
+    expect(rows.map(({ text }) => text).join(" ")).toBe(sentence);
+    expect(rows.length).toBeGreaterThan(1);
+    const [panel] = panels(narrow);
+    expect(panel?.y).toBe((rows.at(-1)?.at[1] ?? NaN) + 4);
+    // The plot keeps a height of 40, so in a low panel the sentence is left out and not cut.
+    const low = draw(drawMultiModelView, runs, plotFrame(400, 135));
+    expect(labels(low).some((label) => sentence.includes(label) && label.includes(" "))).toBe(false);
+    expect(panels(low)[0]?.height).toBeGreaterThanOrEqual(40);
   });
 
   it("starts the plot below the legend, not under it", () => {
@@ -184,7 +216,7 @@ describe("drawMultiModelView", () => {
     const legend = drawing.texts.find(({ text }) => text.startsWith("AdEx · v"));
     const [panel] = panels(drawing);
     if (!legend || !panel) throw new Error("Expected a legend and a panel");
-    expect(panel.y).toBeGreaterThan(legend.at[1]);
+    expect(panel.y).toBe(legend.at[1] + 4);
   });
 
   it("wraps the palette rather than running off the end of it", () => {
@@ -199,21 +231,6 @@ describe("drawMultiModelView", () => {
 
   it("draws nothing for no runs", () => {
     expect(draw(drawMultiModelView, [])).toEqual({ texts: [], rects: [], lines: [], shapes: [] });
-  });
-});
-
-describe("legendSlots", () => {
-  it("keeps entries on one row while they fit and wraps before one would leave the plot", () => {
-    expect(legendSlots([50, 50, 50], 300)).toEqual([
-      { x: 0, row: 0 }, { x: 78, row: 0 }, { x: 156, row: 0 },
-    ]);
-    expect(legendSlots([100, 100, 100], 300)).toEqual([
-      { x: 0, row: 0 }, { x: 128, row: 0 }, { x: 0, row: 1 },
-    ]);
-  });
-
-  it("gives an entry wider than the plot a row of its own", () => {
-    expect(legendSlots([500, 20], 300)).toEqual([{ x: 0, row: 0 }, { x: 0, row: 1 }]);
   });
 });
 
@@ -235,8 +252,12 @@ describe("drawPrecisionView", () => {
 
     const [upper, lower] = panels(drawing);
     if (!upper || !lower) throw new Error("Expected two panels");
-    // Below the lower one is room for its numbers and the name of the axis, above it for the numbers of the upper one.
-    expect([lower.y - upper.y - upper.height, 300 - lower.y - lower.height]).toEqual([16, 32]);
+    // Below the lower one is room for its numbers and the name of the axis, above it for the numbers of the upper one
+    // and what is said about the error.
+    const said = drawing.texts.filter(({ colour }) => colour === "#ffb74d");
+    expect(said.map(({ text }) => text).join(" ")).toMatch(/^\|float64 − bit-true\| \(max=0\.2000, rms=0\.1200, .+\)$/);
+    expect(said.map(({ at: [, y] }) => y - upper.y - upper.height)).toEqual(said.map((_, i) => 28 + 14 * i));
+    expect([lower.y - (said.at(-1)?.at[1] ?? NaN), lower.height - upper.height, 300 - lower.y - lower.height]).toEqual([4, 0, 32]);
     expect(labels(drawing).filter((text) => text === "time (ms)")).toHaveLength(1);
     const both = heights([...float, ...fixed], upper);
     const below = error.map((value) => Number((lower.y + lower.height * (1 - value / (0.2 * 1.1))).toFixed(2)));
@@ -249,6 +270,51 @@ describe("drawPrecisionView", () => {
     expect(named.map(({ text, colour }) => [text, colour])).toEqual([
       ["float64", PLOT_COLORS[0]], ["bit-true Q8.8 kernel (wrap, truncate)", RED],
     ]);
+    expect(Math.max(...named.map(({ at: [, y] }) => y))).toBe(upper.y - 4);
+  });
+
+  describe("with both comparisons", () => {
+    const drift = { max_abs_error: 0.4, mean_abs_error: 0.1, rms_error: 0.25, final_abs_error: 0, first_divergence_step: null, divergence_tolerance: 0.1, trace: [], display: [0, 0.4, 0.1] };
+    const same = { identical: true, reference_count: 7, candidate_count: 7, paired: 7, max_paired_step_offset: 0, first_divergence: null };
+    /** The comparison with these spikes of the bit-true run. */
+    const compared = (events: typeof same | PrecisionEventComparison): PrecisionResponse => ({ ...comparison, comparison: {
+      bit_true: { candidate: "bit-true", variables: { v: drift }, events },
+      parameter_quantisation: { candidate: "parameters", variables: { v: drift }, events: same },
+    } });
+    const [AMBER, LILAC] = ["#ffb74d", "#b39ddb"];
+
+    it("draws the error of the rounded parameters under the bit-true one, on one scale, and says both and the spikes", () => {
+      const drawing = draw(drawPrecisionView, compared(same), plotFrame(900, 400));
+
+      const lower = panels(drawing)[1];
+      if (!lower) throw new Error("Expected two panels");
+      /** Where errors lie under the larger of the two greatest. */
+      const placed = (errors: number[]) => errors.map((value, i) => [52 + 418 * i, Number((lower.y + lower.height * (1 - value / 0.44)).toFixed(2))]);
+      expect(traces(drawing).slice(2)).toEqual([[LILAC, placed([0, 0.4, 0.1])], [AMBER, placed(error)]]);
+      expect(drawing.texts.filter(({ at: [x, y] }) => x === 52 && y > 30).map(({ text, colour }) => [text, colour])).toEqual([
+        [expect.stringMatching(/^\|float64 − bit-true\|/), AMBER],
+        ["|float64 − quantised-parameter float64| (max=0.4000, rms=0.2500)", LILAC],
+        ["spikes identical (7)", PLOT_AXIS],
+      ]);
+    });
+
+    it("says where the spikes part, also when no pair is named", () => {
+      const parted = { ...same, identical: false, candidate_count: 9 };
+
+      expect(labels(draw(drawPrecisionView, compared({ ...parted, first_divergence: { index: 3, reference_step: 5, candidate_step: 6 } }), plotFrame(900, 400))))
+        .toContain("spikes differ: float64 7, bit-true 9, first at #3");
+      expect(labels(draw(drawPrecisionView, compared(parted), plotFrame(900, 400)))).toContain("spikes differ: float64 7, bit-true 9, first at #?");
+    });
+
+    it("leaves out whole sentences where a panel would be lower than 40", () => {
+      // 22 of legend, 18 for numbers and 32 for the axis leave 80 for the panels and 14 for each sentence.
+      const said = (height: number) => {
+        const drawing = draw(drawPrecisionView, compared(same), plotFrame(900, height));
+        return [drawing.texts.filter(({ at: [x, y] }) => x === 52 && y > 30).length, Math.min(...panels(drawing).map((panel) => panel.height))];
+      };
+
+      expect([194, 193, 180, 166, 165].map(said)).toEqual([[3, 40], [2, 46.5], [2, 40], [1, 40], [0, 46.5]]);
+    });
   });
 
   it("draws each run at its own sample times, and no error that has another number of samples", () => {

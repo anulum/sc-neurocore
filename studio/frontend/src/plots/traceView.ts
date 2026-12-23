@@ -28,7 +28,7 @@ import {
 } from "../simulationPlotCanvas";
 import { isTraceVoltageName } from "../studioTraceImport";
 import type { PlotFrame } from "./plotFrame";
-import { axisTicks, niceStep, stepDecimals } from "./plotText";
+import { axisTicks, legendHeight, niceStep, stepDecimals, writeLegend } from "./plotText";
 
 /** What the drive panel of the trace is labelled with. */
 export const CURRENT_PANEL_LABEL = "I (model's own units)";
@@ -148,12 +148,24 @@ export function drawTraceView(
     ? { time: importedTrace.time.slice(first, end), voltage: importedTrace.voltage.slice(first, end) }
     : null;
 
-  // Layout: the states, the drive, the raster, and the rows of the time axis under them.
+  const colourOf = (index: number): string => at(COLORS as readonly string[], index % COLORS.length);
+  // No catalogue model declares the unit of its drive (a conductance model
+  // reads µA/cm², an integrate-and-fire model pA or a dimensionless input),
+  // so the legend names the quantity and says whose unit it is; the axis was
+  // labelled nA for every model.
+  const legend = [
+    ...vars.map((text, i) => ({ text, colour: colourOf(i) })),
+    ...(overlay ? [{ text: "imported", colour: "#ff9800" }] : []),
+    { text: CURRENT_PANEL_LABEL, colour: "#ffb74d" },
+  ];
+  // Layout: the legend, the states, the drive, the raster, and the rows of the time axis under them.
   const gap = 4;
   const rasterH = hasSpikes ? 22 : 0;
   const currentH = 40;
-  const voltH = frame.height - frame.top - currentH - rasterH - gap * 2 - frame.bottom;
+  const statesTop = frame.top + legendHeight(ctx, frame, legend);
+  const voltH = frame.height - statesTop - currentH - rasterH - gap * 2 - frame.bottom;
   if (voltH < 30) return;
+  writeLegend(ctx, frame, legend);
 
   const groups = traceAxisGroups(result.states);
   const units: Record<string, string> = {};
@@ -192,7 +204,7 @@ export function drawTraceView(
     drawAxes(ctx, frame.left, top, frame.plotWidth, height, zTMin, zTMax, lo, hi, { y: traceAxisLabel(names, units), numbered: false });
     for (const name of names) {
       drawLine(ctx, frame.left, top, frame.plotWidth, height, time, result.states[name] ?? [],
-        zTMin, zTMax, lo, hi, at(COLORS as readonly string[], vars.indexOf(name) % COLORS.length));
+        zTMin, zTMax, lo, hi, colourOf(vars.indexOf(name)));
     }
     if (overlay && names === overlayAxis) {
       ctx.setLineDash([4, 3]);
@@ -201,35 +213,20 @@ export function drawTraceView(
       ctx.setLineDash([]);
     }
   };
-  drawStatePanel(groups.primary, frame.top, firstH);
-  if (groups.secondary.length > 0) drawStatePanel(groups.secondary, frame.top + firstH + gap, secondH);
+  drawStatePanel(groups.primary, statesTop, firstH);
+  if (groups.secondary.length > 0) drawStatePanel(groups.secondary, statesTop + firstH + gap, secondH);
   // Spike markers
   if (hasSpikes) {
     ctx.strokeStyle = "rgba(255,82,82,0.2)"; ctx.lineWidth = 1;
-    drawInPanel(ctx, frame.left, frame.top, frame.plotWidth, voltH, () => {
+    drawInPanel(ctx, frame.left, statesTop, frame.plotWidth, voltH, () => {
       for (const idx of result.spikes) {
         const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
-        ctx.beginPath(); ctx.moveTo(x, frame.top); ctx.lineTo(x, frame.top + voltH); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, statesTop); ctx.lineTo(x, statesTop + voltH); ctx.stroke();
       }
     });
   }
-  // Legend
-  ctx.font = "11px monospace";
-  vars.forEach((v, i) => {
-    const colour = at(COLORS as readonly string[], i % COLORS.length);
-    ctx.fillStyle = colour;
-    ctx.fillRect(frame.left + 6 + i * 52, frame.top + 4, 8, 2);
-    ctx.textAlign = "left"; ctx.fillText(v, frame.left + 17 + i * 52, frame.top + 9);
-  });
-
-  // Imported trace overlay
-  if (overlay) {
-    ctx.fillStyle = "#ff9800"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-    ctx.fillText("imported", frame.left + 6 + vars.length * 52, frame.top + 9);
-  }
-
   // Current plot
-  const curY = frame.top + voltH + gap;
+  const curY = statesTop + voltH + gap;
   const I = result.current_trace;
   let iMin = I[0] ?? 0, iMax = iMin;
   for (const sample of I) {
@@ -240,12 +237,6 @@ export function drawTraceView(
   iMax += (iMax - iMin) * 0.1;
   drawAxes(ctx, frame.left, curY, frame.plotWidth, currentH, zTMin, zTMax, iMin, iMax, { y: "drive", numbered: false });
   drawLine(ctx, frame.left, curY, frame.plotWidth, currentH, time, I, zTMin, zTMax, iMin, iMax, "#ffb74d", 1.5);
-  ctx.fillStyle = "#ffb74d"; ctx.font = "11px monospace"; ctx.textAlign = "left";
-  // No catalogue model declares the unit of its drive (a conductance model
-  // reads µA/cm², an integrate-and-fire model pA or a dimensionless input),
-  // so the panel names the quantity and says whose unit it is; the axis was
-  // labelled nA for every model.
-  ctx.fillText(CURRENT_PANEL_LABEL, frame.left + 4, curY + 10);
 
   // Spike raster
   if (hasSpikes) {
@@ -276,7 +267,7 @@ export function drawTraceView(
     const cx = crosshair;
     ctx.strokeStyle = "rgba(79,195,247,0.3)"; ctx.lineWidth = 1;
     ctx.setLineDash([2, 2]);
-    ctx.beginPath(); ctx.moveTo(cx, frame.top); ctx.lineTo(cx, frame.height - frame.bottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, statesTop); ctx.lineTo(cx, frame.height - frame.bottom); ctx.stroke();
     ctx.setLineDash([]);
   }
 }

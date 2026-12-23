@@ -82,6 +82,10 @@ function widthOf(text: string): number {
   return ctx.measureText(text).width;
 }
 
+/** The texts that are no numbers, and whether they stand upwards. */
+const namesOf = (drawing: Drawing): [string, boolean][] => drawing.texts.filter(({ text }) => !/^-?[0-9.]+$/.test(text))
+  .map(({ text, upwards }) => [text, upwards]);
+
 /** The points of every line in one colour, rounded to a thousandth of a pixel. */
 const linesIn = (drawing: Drawing, colour: string): number[][][] => drawing.lines.filter((line) => line.colour === colour)
   .map(({ parts }) => parts.flat().map((point) => point.map((value) => Number(value.toFixed(3)))));
@@ -99,7 +103,9 @@ describe("drawFICurveView", () => {
     // From 0 to a tenth above the peak, in a panel 260 high.
     expect(linesIn(drawing, BLUE)).toEqual([[[52, 268], [220, Number((268 - 2600 / 22).toFixed(3))], [388, Number((268 - 5200 / 22).toFixed(3))]]]);
     const names = drawing.texts.filter(({ text }) => !/^[0-9.]+$/.test(text));
-    expect(names.map(({ text, colour }) => [text, colour])).toEqual([["I (model units)", PLOT_AXIS], ["f (Hz)", PLOT_AXIS]]);
+    expect(names.map(({ text, colour, upwards }) => [text, colour, upwards])).toEqual([
+      ["f (Hz)", PLOT_AXIS, true], ["I (model units)", PLOT_AXIS, false],
+    ]);
   });
 
   it("marks a single measured point at its current and rate", () => {
@@ -138,7 +144,7 @@ describe("drawIsiHistogramView", () => {
       expect((bars[i]?.y ?? 0) + (bars[i]?.height ?? 0)).toBeCloseTo(268, 3);
       expect(bars[i]?.opacity).toBeCloseTo(0.6, 5);
     });
-    expect(labels(drawing)).toEqual(expect.arrayContaining(["ISI (ms)", "count"]));
+    expect(namesOf(drawing)).toEqual([["count", true], ["ISI (ms)", false]]);
   });
 
   it("draws nothing for a run with no histogram", () => {
@@ -169,7 +175,7 @@ describe("drawBifurcationView", () => {
       expect(width).toBeCloseTo(2, 3);
       expect(height).toBeCloseTo(2, 3);
     }
-    expect(labels(drawing)).toEqual(expect.arrayContaining(["I", "V attractor"]));
+    expect(namesOf(drawing)).toEqual([["V attractor", true], ["I", false]]);
   });
 
   it("draws the others when a sweep point has no attractors recorded for it", () => {
@@ -231,9 +237,37 @@ describe("drawSensitivityView", () => {
   it("draws a bar for each defined elasticity, in proportion, and its value behind it", () => {
     const drawing = draw(drawSensitivityView, result([{ param: "tau", sensitivity: 0.5 }, { param: "g", sensitivity: 0.25 }]));
 
-    expect(filled(drawing, BLUE).map(({ x, y, width, height }) => [x, y, width, height])).toEqual([[122, 8, 256, 20], [122, 30, 128, 20]]);
-    expect(drawing.texts.filter(({ text }) => /^0\.\d{3}$/.test(text)).map(({ text, at: [x] }) => [text, x])).toEqual([["0.500", 383], ["0.250", 255]]);
-    expect(labels(drawing)).toEqual(expect.arrayContaining(["tau", "g", "base rate: 12 Hz (elasticity |Δrate/Δp|·|p|/rate)"]));
+    // The bars begin behind the longer name, and the longest one leaves room for its value.
+    const left = 4 + widthOf("tau") + 6;
+    const longest = 388 - left - widthOf("0.500") - 5;
+    const bars = filled(drawing, BLUE);
+    [[left, 23, longest], [left, 45, longest / 2]].forEach(([x = NaN, y = NaN, width = NaN], i) => {
+      expect(bars[i]).toMatchObject({ y, height: 20 });
+      expect(bars[i]?.x).toBeCloseTo(x, 2);
+      expect(bars[i]?.width).toBeCloseTo(width, 2);
+    });
+    expect(bars).toHaveLength(2);
+    const values = drawing.texts.filter(({ text }) => /^0\.\d{3}$/.test(text));
+    expect(values.map(({ text }) => text)).toEqual(["0.500", "0.250"]);
+    values.forEach(({ at: [x, y] }, i) => {
+      expect(x).toBeCloseTo((bars[i]?.x ?? NaN) + (bars[i]?.width ?? NaN) + 5, 2);
+      expect(y).toBe((bars[i]?.y ?? NaN) + 13);
+    });
+    expect(drawing.texts[0]).toMatchObject({ text: "base rate: 12 Hz (elasticity |Δrate/Δp|·|p|/rate)", at: [4, 18] });
+    // Each name ends at its bar.
+    for (const [i, name] of ["tau", "g"].entries()) {
+      const label = drawing.texts.find(({ text }) => text === name);
+      expect((label?.at[0] ?? NaN) + (label?.width ?? NaN)).toBeCloseTo(left - 6, 2);
+      expect(label?.at[1]).toBe((bars[i]?.y ?? NaN) + 13);
+    }
+  });
+
+  it("gives long names two fifths of the panel at most", () => {
+    const param = "recovery_time_constant_of_the_slow_adaptation_current";
+    const drawing = draw(drawSensitivityView, result([{ param, sensitivity: 0.5 }]));
+
+    expect(drawing.texts.find(({ text }) => text === param)?.width).toBeCloseTo(384 * 0.4, 0);
+    expect(filled(drawing, BLUE)[0]?.x).toBeCloseTo(4 + 384 * 0.4 + 6, 2);
   });
 
   it("writes the reason instead of a bar when the elasticity is undefined", () => {
@@ -253,15 +287,28 @@ describe("drawSensitivityView", () => {
     expect(draw(drawSensitivityView, result([], 1))).toEqual(NOTHING);
   });
 
-  it("draws at most fifteen parameters", () => {
-    const drawing = draw(drawSensitivityView, result(Array.from({ length: 40 }, (_, i) => ({ param: `p${String(i)}`, sensitivity: 1 })), 1));
+  it("draws at most fifteen parameters, as many as have a row, and says that there are more", () => {
+    /** Draw this many parameters. */
+    const drawn = (count: number, frame = FRAME) =>
+      draw(drawSensitivityView, result(Array.from({ length: count }, (_, i) => ({ param: `p${String(i)}`, sensitivity: 1 })), 1), frame);
 
-    const bars = filled(drawing, BLUE);
+    const many = drawn(40);
+    const bars = filled(many, BLUE);
     expect(bars).toHaveLength(15);
-    // They end above the sentence about the base rate, which stands 8 over the lower edge.
-    expect(Math.max(...bars.map(({ y, height }) => y + height))).toBeCloseTo(300 - 40, 2);
-    expect(labels(drawing)).toContain("p14");
-    expect(labels(drawing)).not.toContain("p15");
+    // The last one ends a pixel above the room for the sentence.
+    expect(Math.max(...bars.map(({ y, height }) => y + height))).toBeCloseTo(300 - 32 - 1, 2);
+    expect(labels(many)).toContain("p14");
+    expect(labels(many)).not.toContain("p15");
+    expect(many.texts.find(({ text }) => text.startsWith("the first"))).toMatchObject({
+      text: "the first 15 of 40 parameters; all are in the data table", at: [4, 300 - 32 + 18],
+    });
+
+    // Nine rows of 14 fit under the row for the base rate.
+    const low = drawn(15, plotFrame(400, 190));
+    expect(filled(low, BLUE)).toHaveLength(9);
+    expect(labels(low)).toContain("the first 9 of 15 parameters; all are in the data table");
+    expect(filled(drawn(1, plotFrame(400, 60)), BLUE)).toHaveLength(1);
+    expect(labels(drawn(15)).some((label) => label.startsWith("the first"))).toBe(false);
   });
 });
 
@@ -287,11 +334,14 @@ describe("drawFrequencyResponseView", () => {
     const drawing = draw(drawFrequencyResponseView, sweep, wide);
 
     // 1 to 100 Hz on 636 pixels: 10 Hz lies in the middle. The first frequency has no estimate.
-    expect(linesIn(drawing, BLUE)).toEqual([[[370, Number((8 + 143 * (1 - 8 / 8.8)).toFixed(3))], [688, Number((8 + 143 * (1 - 2 / 8.8)).toFixed(3))]]]);
-    expect(linesIn(drawing, VIOLET)).toEqual([[[370, Number((173 + 95 * (168 / 360)).toFixed(3))], [688, Number((173 + 95 * (105 / 360)).toFixed(3))]]]);
+    expect(linesIn(drawing, BLUE)).toEqual([[[370, Number((22 + 136 * (1 - 8 / 8.8)).toFixed(3))], [688, Number((22 + 136 * (1 - 2 / 8.8)).toFixed(3))]]]);
+    expect(linesIn(drawing, VIOLET)).toEqual([[[370, Number((178 + 90 * (168 / 360)).toFixed(3))], [688, Number((178 + 90 * (105 / 360)).toFixed(3))]]]);
     const texts = labels(drawing);
-    expect(texts).toContain("gain (Hz per unit) · bias 10, depth 0.5: I = bias · (1 + depth · sin 2πft)");
-    expect(texts).toContain("phase lag (°) · signed drive maximum");
+    // What each panel shows stands right above it.
+    expect(drawing.texts.filter(({ text }) => text.includes(" · ")).map(({ text, at }) => [text, ...at])).toEqual([
+      ["gain (Hz per unit) · bias 10, depth 0.5: I = bias · (1 + depth · sin 2πft)", 52, 22 - 4],
+      ["phase lag (°) · signed drive maximum", 52, 178 - 4],
+    ]);
     expect(texts).toContain("frequency (Hz, log)");
     // Decade labels, not log10 values.
     const below = drawing.texts.filter(({ at: [, y] }) => y === 280).map(({ text }) => text);
@@ -315,6 +365,13 @@ describe("drawFrequencyResponseView", () => {
     delete stored.phase_reference;
 
     expect(labels(draw(drawFrequencyResponseView, stored))).toContain("phase lag (°) · positive sine peak (legacy)");
+    // On a narrow plot it takes two rows, right above the lower panel and clear of the upper one.
+    const narrow = draw(drawFrequencyResponseView, stored, plotFrame(320, 300));
+    const [upper, lower] = narrow.rects.filter(({ outline }) => outline);
+    if (!upper || !lower) throw new Error("Expected two panels");
+    const rows = narrow.texts.filter(({ at: [, y] }) => y > upper.y + upper.height && y < lower.y);
+    expect(rows.map(({ text, at: [, y] }) => [text, y])).toEqual([["phase lag (°) · positive sine peak", lower.y - 18], ["(legacy)", lower.y - 4]]);
+    expect(lower.y - upper.y - upper.height).toBe(6 + 2 * 14);
   });
 
   it("explains phase without drawing a stroke across an unavailable estimate", () => {
@@ -341,14 +398,22 @@ describe("drawSpikeTriggeredAverageView", () => {
   it("draws the average, rules the spike itself and names the sample size", () => {
     const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -60, -20, -60], n_spikes: 7, time_ms: [-10, -5, 0, 5] });
 
-    expect(labels(drawing)).toEqual(expect.arrayContaining(["STA (n=7 spikes)", "time from the spike (ms)"]));
+    expect(namesOf(drawing)).toEqual([["STA (n=7 spikes)", false], ["v", true], ["time from the spike (ms)", false]]);
+    expect(drawing.texts[0]?.at).toEqual([52, 18]);
     expect(linesIn(drawing, BLUE).map((points) => points.map(([x]) => x))).toEqual([[52, 164, 276, 388]]);
     const rules = drawing.shapes.filter(({ colour }) => colour === RED);
     expect(rules).toHaveLength(1);
     const rule = extentOf(rules[0]?.parts ?? []);
     expect(rule.x + rule.width / 2).toBeCloseTo(276, 2);
-    expect(rule.y).toBeCloseTo(8, 2);
-    expect(rule.height).toBeCloseTo(260, 0);
+    expect(rule.y).toBeCloseTo(22, 2);
+    // Down to the lower edge at 268, where the last three pixels are a gap between two dashes.
+    expect(rule.height).toBeCloseTo(243, 0);
+  });
+
+  it("draws an average that never changes in the middle of its panel", () => {
+    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -65], n_spikes: 1, time_ms: [-5, 5] });
+
+    expect(linesIn(drawing, BLUE)).toEqual([[[52, 22 + 123], [388, 22 + 123]]]);
   });
 
   it("draws nothing for an empty average", () => {

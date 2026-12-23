@@ -528,6 +528,12 @@ need, or a power of ten where that is shorter, and its name stands on a row of
 its own below them. A number that would touch its neighbour on a narrow plot is
 left out; its gridline stays.
 
+Legends and sentences stand on rows of their own, above the panel they belong
+to and clear of the curves. On a narrow plot they take more rows. Where a panel
+would get too low for that, a view leaves out whole sentences and never half of
+one: the dashboard of a characterisation then points to the data table, and the
+elasticities say how many of the parameters have a bar.
+
 The canvas is pixels, so it names itself with a sentence a screen reader
 reads: the variables, the run's length and step, its spike count, and each
 variable's range and final value. **Data table** (bottom right of the plot)

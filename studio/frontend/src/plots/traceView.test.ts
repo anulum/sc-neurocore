@@ -133,9 +133,11 @@ describe("drawTraceView", () => {
     expect(labels(drawing)).not.toContain("mV");
     expect(labels(drawing)).toContain("time (ms)");
     // The axis runs from -65 to -20 and 6 % of that further on each side.
-    const y = (v: number) => Number((8 + 212 * (1 - (v + 67.7) / 50.4)).toFixed(3));
+    const y = (v: number) => Number((22 + 198 * (1 - (v + 67.7) / 50.4)).toFixed(3));
     expect(linesIn(drawing, FIRST)).toEqual([[[52, y(-65)], [164, y(-60)], [276, y(-20)], [388, y(-64)]]]);
-    expect(drawing.rects.filter(({ colour }) => colour === FIRST)).toMatchObject([{ x: 58, y: 12, width: 8, height: 2 }]);
+    // The legend stands on a row of its own above the panels.
+    expect(drawing.rects.filter(({ colour }) => colour === FIRST)).toMatchObject([{ x: 52, y: 13, width: 8, height: 2 }]);
+    expect(drawing.texts.slice(0, 2).map(({ text, colour, at: [, y] }) => [text, colour, y])).toEqual([["v", FIRST, 18], [CURRENT_PANEL_LABEL, DRIVE, 18]]);
   });
 
   it("labels the axis with a unit the run declares", () => {
@@ -177,11 +179,11 @@ describe("drawTraceView", () => {
 
     // Step 1 is sampled after 0.2 ms and step 2 after 0.3 ms, on an axis from 0.1 to 0.4 ms.
     expect(linesIn(spiking, SPIKE)).toEqual([[[164, 248], [164, 266]], [[276, 248], [276, 266]]]);
-    expect(linesIn(spiking, SPIKE, 0.2)).toEqual([[[164, 8], [164, 198]], [[276, 8], [276, 198]]]);
-    expect(panels(spiking).map(({ y, height }) => [y, height])).toEqual([[8, 190], [202, 40], [246, 22]]);
+    expect(linesIn(spiking, SPIKE, 0.2)).toEqual([[[164, 22], [164, 198]], [[276, 22], [276, 198]]]);
+    expect(panels(spiking).map(({ y, height }) => [y, height])).toEqual([[22, 176], [202, 40], [246, 22]]);
     expect(linesIn(silent, SPIKE)).toEqual([]);
     expect(linesIn(silent, SPIKE, 0.2)).toEqual([]);
-    expect(panels(silent).map(({ y, height }) => [y, height])).toEqual([[8, 212], [224, 40]]);
+    expect(panels(silent).map(({ y, height }) => [y, height])).toEqual([[22, 198], [224, 40]]);
   });
 
   it("says what it is zoomed to, and only when it is zoomed", () => {
@@ -222,9 +224,9 @@ describe("drawTraceView", () => {
     expect(others).toEqual([]);
     const { x, y, width, height } = extentOf(rule?.parts ?? []);
     expect(x + width / 2).toBeCloseTo(123, 2);
-    expect(y).toBeCloseTo(8, 2);
-    // Down to the lowest panel, whose edge at 268 falls into a gap between two dashes.
-    expect(y + height).toBeCloseTo(266, 2);
+    expect(y).toBeCloseTo(22, 2);
+    // Down to the lowest panel, whose edge is at 268.
+    expect(y + height).toBeCloseTo(268, 2);
     expect(draw(run()).shapes).toEqual([]);
   });
 
@@ -262,11 +264,24 @@ describe("drawTraceView", () => {
     expect(drawing.lines.length).toBeGreaterThan(0);
     // Its state axis goes from -1 to 1, so it still has numbers.
     expect(labels(drawing)).toContain("-1.0");
-    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual(["drive", CURRENT_PANEL_LABEL, "time (ms)"]);
+    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual([CURRENT_PANEL_LABEL, "drive", "time (ms)"]);
+  });
+
+  it("marks the only sample of a run of one step, and its spike, at the left edge", () => {
+    const drawing = draw(completedRun({ v: [-65] }, { dt: 1, time: [1], spikes: [0] }));
+
+    // The axis has no length: all it shows is its start, under the edge.
+    expect(linesIn(drawing, SPIKE)).toEqual([[[52, 248], [52, 266]]]);
+    expect(linesIn(drawing, SPIKE, 0.2)).toEqual([[[52, 22], [52, 198]]]);
+    const [step, name] = drawing.texts.slice(-2);
+    expect([step?.text, name?.text]).toEqual(["1", "time (ms)"]);
+    expect((step?.at[0] ?? NaN) + (step?.width ?? NaN) / 2).toBeCloseTo(52, 2);
   });
 
   it("draws nothing when the frame is too short for the stacked panels", () => {
-    expect(draw(run(), {}, plotFrame(400, 101))).toEqual({ texts: [], rects: [], lines: [], shapes: [] });
+    // The legend, 30 for the states, 40 for the drive, two gaps of 4 and the rows of the time axis.
+    expect(panels(draw(run(), {}, plotFrame(400, 132))).map(({ height }) => height)).toEqual([30, 40]);
+    expect(draw(run(), {}, plotFrame(400, 131))).toEqual({ texts: [], rects: [], lines: [], shapes: [] });
   });
 });
 

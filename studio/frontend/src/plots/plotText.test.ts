@@ -6,11 +6,15 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — cases for the text on a plot
 
-/** Cases for the numbers of the plots' axes, measured and drawn on a real canvas. */
+/** Cases for the numbers, legends and sentences of the plots, measured and drawn on a real canvas. */
 
 import { describe, expect, it } from "vitest";
 
-import { axisTicks, drawAxisNumbers, niceStep, PLOT_FONT, stepDecimals } from "./plotText";
+import { plotFrame } from "./plotFrame";
+import {
+  axisTicks, drawAxisNumbers, legendSlots, niceStep, PLOT_FONT, PLOT_ROW, stepDecimals, textRows, writeLegend, writeRows,
+  type PlotText,
+} from "./plotText";
 import { plotCanvas } from "./plotTestSupport";
 
 /** The numbers of an axis. */
@@ -107,5 +111,133 @@ describe("drawAxisNumbers", () => {
     };
 
     expect([3.9, 4.1].map(written)).toEqual([1, 2]);
+  });
+});
+
+const [GREY, AMBER] = ["#727d8b", "#ffb74d"];
+
+describe("textRows", () => {
+  const { ctx } = plotCanvas(10, 10);
+  ctx.font = PLOT_FONT;
+  const letter = ctx.measureText("m").width;
+  /** The words of the rows a text takes. */
+  const rows = (text: string, width: number, room?: number) =>
+    textRows(ctx, [{ text, colour: GREY }], width, room).map((row) => row.text);
+
+  it("breaks a text at its blanks where the next word would leave the row", () => {
+    expect(rows("one two three", 13 * letter + 0.1)).toEqual(["one two three"]);
+    expect(rows("one two three", 13 * letter - 0.1)).toEqual(["one two", "three"]);
+    expect(rows("one two three", 5 * letter + 0.1)).toEqual(["one", "two", "three"]);
+  });
+
+  it("gives a word wider than a row a row of its own", () => {
+    expect(rows("a characterisation of", 6 * letter)).toEqual(["a", "characterisation", "of"]);
+    expect(rows("characterisation", 6 * letter)).toEqual(["characterisation"]);
+  });
+
+  it("measures in the type of the plot, whatever type the canvas was left in", () => {
+    ctx.font = "30px monospace";
+
+    expect(rows("one two three", 13 * letter + 0.1)).toEqual(["one two three"]);
+  });
+
+  it("writes each row of a text like the text", () => {
+    const texts: PlotText[] = [{ text: "State ranges", colour: AMBER, heading: true }, { text: "", colour: GREY }, { text: "v", colour: GREY }];
+
+    expect(textRows(ctx, texts, 7 * letter)).toEqual([
+      { text: "State", colour: AMBER, heading: true }, { text: "ranges", colour: AMBER, heading: true },
+      { text: "", colour: GREY }, { text: "v", colour: GREY },
+    ]);
+  });
+
+  it("ends before the first text that does not fit whole", () => {
+    const texts = ["one two", "three four", "five"].map((text): PlotText => ({ text, colour: GREY }));
+    /** How many rows are kept in a height. */
+    const kept = (room: number) => textRows(ctx, texts, 5 * letter + 0.1, room).map(({ text }) => text);
+
+    expect(kept(5 * PLOT_ROW)).toEqual(["one", "two", "three", "four", "five"]);
+    expect(kept(5 * PLOT_ROW - 1)).toEqual(["one", "two", "three", "four"]);
+    // Neither half of the second text, nor the third one without it.
+    expect(kept(4 * PLOT_ROW - 1)).toEqual(["one", "two"]);
+    expect(kept(PLOT_ROW)).toEqual([]);
+  });
+});
+
+describe("writeRows", () => {
+  const frame = plotFrame(200, 150);
+
+  it("writes one row under the other from the top of the frame, and gives what is left", () => {
+    const { ctx, drawn } = plotCanvas(frame.width, frame.height);
+
+    const left = writeRows(ctx, frame, [{ text: "Ranges", colour: AMBER, heading: true }, { text: "v: 1", colour: GREY }]);
+
+    const { texts } = drawn();
+    expect(texts.map(({ text, colour, bold, at }) => [text, colour, bold, ...at])).toEqual([
+      ["Ranges", AMBER, true, frame.left, frame.top + 10], ["v: 1", GREY, false, frame.left, frame.top + 24],
+    ]);
+    ctx.font = PLOT_FONT;
+    const plain = ctx.measureText("v: 1").width;
+    ctx.font = `bold ${PLOT_FONT}`;
+    expect(texts[0]?.width).toBeCloseTo(ctx.measureText("Ranges").width, 2);
+    expect(texts[1]?.width).toBeCloseTo(plain, 2);
+    expect(left).toEqual({ ...frame, top: frame.top + 2 * PLOT_ROW });
+    expect(writeRows(ctx, frame, [])).toEqual(frame);
+  });
+
+  it("squeezes a row that is wider than the frame into it", () => {
+    const { ctx, drawn } = plotCanvas(frame.width, frame.height);
+
+    writeRows(ctx, frame, [{ text: "threshold_adaptation_increment", colour: GREY }]);
+
+    expect(drawn().texts[0]?.width).toBeCloseTo(frame.plotWidth, 0);
+  });
+});
+
+describe("legendSlots", () => {
+  it("keeps entries on one row while they fit and wraps before one would leave the plot", () => {
+    expect(legendSlots([50, 50, 50], 300)).toEqual([
+      { x: 0, row: 0 }, { x: 78, row: 0 }, { x: 156, row: 0 },
+    ]);
+    expect(legendSlots([100, 100, 100], 300)).toEqual([
+      { x: 0, row: 0 }, { x: 128, row: 0 }, { x: 0, row: 1 },
+    ]);
+  });
+
+  it("gives an entry wider than the plot a row of its own", () => {
+    expect(legendSlots([500, 20], 300)).toEqual([{ x: 0, row: 0 }, { x: 0, row: 1 }]);
+  });
+});
+
+describe("writeLegend", () => {
+  const frame = plotFrame(200, 150);
+  /** Write a legend and give what the canvas shows and what is left below it. */
+  function legend(...names: string[]) {
+    const { ctx, drawn } = plotCanvas(frame.width, frame.height);
+    // Whatever was drawn before, the entries begin right of their swatches.
+    ctx.textAlign = "center";
+    const left = writeLegend(ctx, frame, names.map((text, i) => ({ text, colour: i % 2 === 0 ? GREY : AMBER })));
+    return { left, ...drawn() };
+  }
+
+  it("writes each name in its colour behind a swatch of that colour, and gives what is left", () => {
+    const { left, texts, rects } = legend("v", "w");
+
+    expect(texts.map(({ text, colour }) => [text, colour])).toEqual([["v", GREY], ["w", AMBER]]);
+    expect(rects.map(({ colour, width, height }) => [colour, width, height])).toEqual([[GREY, 8, 2], [AMBER, 8, 2]]);
+    texts.forEach(({ at: [x, y] }, i) => { expect([x - (rects[i]?.x ?? 0), y - (rects[i]?.y ?? 0)]).toEqual([11, 5]); });
+    expect(rects[0]).toMatchObject({ x: frame.left, y: frame.top + 5 });
+    expect(left).toEqual({ ...frame, top: frame.top + PLOT_ROW });
+  });
+
+  it("wraps where the names need it, and squeezes one that is wider than the frame", () => {
+    const { left, texts } = legend("recovery", "threshold_adaptation_increment", "v");
+
+    expect(texts.map(({ at: [, y] }) => y)).toEqual([18, 32, 46]);
+    expect((texts[1]?.at[0] ?? NaN) + (texts[1]?.width ?? NaN)).toBeCloseTo(frame.left + frame.plotWidth, 0);
+    expect(left.top).toBe(frame.top + 3 * PLOT_ROW);
+  });
+
+  it("takes no room without an entry", () => {
+    expect(legend()).toEqual({ left: frame, texts: [], rects: [], lines: [], shapes: [] });
   });
 });

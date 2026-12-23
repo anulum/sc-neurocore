@@ -54,6 +54,8 @@ export interface DrawnText extends Mark {
   at: Point;
   /** Whether it reads from bottom to top. */
   upwards: boolean;
+  /** Whether it is set in bold. */
+  bold: boolean;
   /** How far it reaches in the direction it reads, however it was squeezed. */
   width: number;
 }
@@ -243,7 +245,10 @@ export function readDrawing(svg: string): Drawing {
         before.text += " ".repeat(whole) + text;
         before.width = ruler.measureText(before.text).width * scale;
       } else {
-        drawing.texts.push({ ...mark, text, at: shown(matrix, x, y), upwards: matrix[1] < 0, width: ruler.measureText(text).width * scale });
+        drawing.texts.push({
+          ...mark, text, at: shown(matrix, x, y), upwards: matrix[1] < 0, bold: attributes["font-weight"] !== undefined,
+          width: ruler.measureText(text).width * scale,
+        });
         [line, start] = [here, x];
       }
       blank = false;
