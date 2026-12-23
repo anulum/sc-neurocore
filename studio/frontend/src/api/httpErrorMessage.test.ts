@@ -30,8 +30,11 @@ describe("server error sentences", () => {
     expect(errorMessage({ error: "model_simulation_failed" }, 422)).toBe("The model simulation failed.");
   });
 
-  it("prefers a reason or message and falls back to the status", () => {
+  it("says the sentence of a refusal rather than the code beside it, and falls back to the status", () => {
     expect(errorMessage({ reason: "unsupported protocol" }, 422)).toBe("unsupported protocol");
+    expect(errorMessage({ reason: "invalid_fit", message: "a fit needs a parameter to vary" }, 422)).toBe("a fit needs a parameter to vary");
+    expect(errorMessage({ error: "workspace_busy", reason: "The project is being saved." }, 503)).toBe("The project is being saved.");
+    expect(errorMessage({ reason: "invalid_fit", message: "" }, 422)).toBe("invalid_fit");
     expect(errorMessage("plain detail", 400)).toBe("plain detail");
     expect(errorMessage(null, 503)).toBe("503");
   });

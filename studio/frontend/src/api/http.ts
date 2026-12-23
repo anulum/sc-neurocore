@@ -130,7 +130,8 @@ export function errorMessage(detail: unknown, status: number): string {
         ? `: ${record.diagnostic}` : "";
       return `${model}${backend} simulation failed${step}${time}${why}.`;
     }
-    for (const key of ["reason", "message", "error"]) {
+    // The sentence stands under `message` or, without one, under `reason`; beside it stands the code.
+    for (const key of ["message", "reason", "error"]) {
       const value = record[key];
       if (typeof value === "string" && value.length > 0) {
         return value;

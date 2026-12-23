@@ -59,17 +59,6 @@ interface LaboratoryState<T> {
 }
 
 /**
- * Prefer the server's explanatory message when admission has a structured reason.
- *
- * @param caught - Transport or execution error.
- * @returns A sentence suitable for the workbench status.
- */
-function laboratoryError(caught: unknown): string {
-  if (caught instanceof StudioRequestError && typeof caught.detail === "object" && caught.detail !== null && "message" in caught.detail && typeof caught.detail.message === "string") return caught.detail.message;
-  return failureText(caught);
-}
-
-/**
  * Poll one submitted task and recover its identity when the panel is reopened.
  *
  * @param storageKey - Session-specific key for this independent workbench.
@@ -114,7 +103,7 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
           id,
           status: unavailable ? "unavailable" : "status unavailable; retrying",
           result: null,
-          error: laboratoryError(caught),
+          error: failureText(caught),
         });
         if (unavailable) return;
       }
@@ -144,7 +133,7 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
       }
       publishSubmission(storageKey, {
         pending: false,
-        error: { receipt: id, message: laboratoryError(caught) },
+        error: { receipt: id, message: failureText(caught) },
       });
     }
   }
@@ -160,7 +149,7 @@ export function useLaboratoryJob<T>(storageKey: string): LaboratoryState<T> {
       await cancelLaboratoryJob(current.id);
     } catch (caught) {
       setObservedJob((job) => job?.id === current.id && !TERMINAL_JOB_STATUSES.has(job.status)
-        ? { ...job, error: laboratoryError(caught) } : job);
+        ? { ...job, error: failureText(caught) } : job);
     }
   } : null;
 
