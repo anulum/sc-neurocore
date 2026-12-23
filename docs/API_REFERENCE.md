@@ -25482,16 +25482,17 @@ Result of an explanation method.
   - Render a human-readable report of the top attributed inputs.
 
 ### Class `SpikeAttributor`
-Backward spike attribution via eligibility-trace chain.
+Attribution of one output neuron to the input spikes by weight paths.
 
-Traces the contribution of each input spike to the output
-through intermediate layers using eligibility trace products.
-Approximation of temporal backpropagation attribution.
+The score of a spike is the sum, over all paths through the layers, of the
+products of the absolute weights on the path, times a decay for the age of
+the spike. The network is not run: thresholds, membranes and the spikes of
+the hidden layers play no part, and inhibition counts like excitation.
 
 Parameters
 ----------
 decay : float
-    Temporal decay factor for backward attribution (0-1).
+    Factor for every timestep between the spike and the last timestep.
 
 - **__init__**(decay)
 - **attribute**(spikes, weights, output_neuron)

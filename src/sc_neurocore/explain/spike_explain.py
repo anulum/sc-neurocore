@@ -6,17 +6,19 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-level explainability methods
 
-"""Multi-method SNN explainability for network decision attribution.
+"""Three ways to ask which input spikes a network's output rests on.
 
-Provided methods:
-  - SpikeAttributor: backward attribution from output to input spikes
-  - TemporalSaliency: perturbation-based — which input spikes matter most
-  - CausalImportance: forward intervention — silence each neuron, measure impact
+- SpikeAttributor reads the weights only: every input spike gets the size of
+  the weight paths that lead from it to one output neuron.
+- TemporalSaliency runs the network once for every input spike, without it.
+- CausalImportance runs the network once for every input neuron, silenced.
 
-No SNN framework provides a unified, multi-method XAI toolkit.
-
-Reference:
-  Nguyen et al. 2024 — "Temporal Spike Attribution" (TSA)
+References
+----------
+E. Nguyen, M. Nauta, G. Englebienne and C. Seifert, "Feature Attribution
+Explanations for Spiking Neural Networks", 2023,
+https://arxiv.org/abs/2311.02110. Their method also uses the spikes of the
+hidden layers; SpikeAttributor does not.
 """
 
 from __future__ import annotations
@@ -58,17 +60,37 @@ class ExplanationResult:
         return "\n".join(lines)
 
 
-class SpikeAttributor:
-    """Backward spike attribution via eligibility-trace chain.
+def _check_chain(
+    spikes: np.ndarray[Any, Any], weights: list[np.ndarray[Any, Any]], output_neuron: int
+) -> None:
+    """Refuse spikes, weights and an output neuron that do not form one network."""
+    if spikes.ndim != 2:
+        raise ValueError("spikes must have the shape (T, N_input)")
+    if not weights or any(w.ndim != 2 for w in weights):
+        raise ValueError("weights must be matrices of shape (n_out, n_in), at least one")
+    n_in = spikes.shape[1]
+    for layer, w in enumerate(weights):
+        if w.shape[1] != n_in:
+            raise ValueError(f"weights[{layer}] takes {w.shape[1]} inputs, but gets {n_in}")
+        if not np.isfinite(w).all():
+            raise ValueError(f"weights[{layer}] holds a value that is not finite")
+        n_in = w.shape[0]
+    if not 0 <= output_neuron < n_in:
+        raise ValueError(f"output_neuron must be from 0 to {n_in - 1}")
 
-    Traces the contribution of each input spike to the output
-    through intermediate layers using eligibility trace products.
-    Approximation of temporal backpropagation attribution.
+
+class SpikeAttributor:
+    """Attribution of one output neuron to the input spikes by weight paths.
+
+    The score of a spike is the sum, over all paths through the layers, of the
+    products of the absolute weights on the path, times a decay for the age of
+    the spike. The network is not run: thresholds, membranes and the spikes of
+    the hidden layers play no part, and inhibition counts like excitation.
 
     Parameters
     ----------
     decay : float
-        Temporal decay factor for backward attribution (0-1).
+        Factor for every timestep between the spike and the last timestep.
     """
 
     def __init__(self, decay: float = 0.9):
@@ -84,39 +106,36 @@ class SpikeAttributor:
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, N_input)
-            Input spike trains.
-        weights : list of ndarray
-            Weight matrices [W1, W2, ...] where W_i is (n_out, n_in).
-        output_neuron : int
+        spikes : np.ndarray[Any, Any]
+            Input spike trains of shape (T, N_input).
+        weights : list[np.ndarray[Any, Any]]
+            Weight matrices from the input to the output, each of shape
+            (n_out, n_in).
+        output_neuron : int, default=0
             Which output neuron to explain.
 
         Returns
         -------
-        ExplanationResult with importance_map of shape (T, N_input)
+        ExplanationResult
+            Importance map of shape (T, N_input). Its largest score is one, or
+            zero when no path carries a spike.
+
+        Raises
+        ------
+        ValueError
+            If a shape does not fit the next one, a weight is not finite, or
+            there is no such output neuron.
         """
-        T, N_in = spikes.shape
-        importance = np.zeros((T, N_in))
+        _check_chain(spikes, weights, output_neuron)
 
-        # Backward through weight chain: output_neuron → input
-        # Attribution = product of weight paths * temporal decay
-        attribution_weights = np.ones(N_in)
-        for w in reversed(weights):
-            if output_neuron < w.shape[0]:
-                row = np.abs(w[output_neuron])
-                if row.shape[0] == attribution_weights.shape[0]:
-                    attribution_weights = attribution_weights * row
-                else:
-                    attribution_weights = np.abs(w[output_neuron])
-                output_neuron = 0  # reset for next layer
+        # One row vector goes back through the chain, so every path is counted once.
+        paths = np.abs(weights[-1][output_neuron]).astype(np.float64)
+        for w in reversed(weights[:-1]):
+            paths = paths @ np.abs(w)
+        ages = np.arange(spikes.shape[0] - 1, -1, -1)
+        importance = spikes.astype(np.float64) * paths * (self.decay**ages)[:, np.newaxis]
 
-        # Temporal attribution: weight input spikes by attribution + decay
-        for t in range(T):
-            time_weight = self.decay ** (T - 1 - t)
-            importance[t] = spikes[t].astype(np.float64) * attribution_weights * time_weight
-
-        # Normalize
-        max_val = importance.max()
+        max_val = importance.max(initial=0.0)
         if max_val > 0:
             importance /= max_val
 

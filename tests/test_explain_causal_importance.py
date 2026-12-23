@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestCausalImportance from former test_explain.py
+# SC-NeuroCore — Causal importance of input neurons
 
-"""Focused suite: TestCausalImportance from former test_explain.py."""
+"""The importance of an input neuron, measured by silencing it."""
 
 from __future__ import annotations
 
@@ -53,6 +53,12 @@ class TestCausalImportance:
         result = ci.explain(spikes, output_neuron=0)
         # Neuron 2 never fires, silencing it changes nothing
         assert result.importance_map[0, 2] == 0.0
+
+    def test_an_output_that_ignores_the_input(self) -> None:
+        """Where silencing changes nothing no neuron has an importance."""
+        ci = CausalImportance(run_fn=lambda spikes: np.ones(2))
+        result = ci.explain(_make_spikes(), output_neuron=1)
+        assert not result.importance_map.any()
 
     def test_scalar_output(self) -> None:
         """A scalar output still gives an importance per neuron."""

@@ -1,166 +1,129 @@
-# Tutorial 61: SNN Explainability — Why Did It Fire?
+# Tutorial 61: SNN Explainability
 
-Spiking neural networks make decisions through temporal spike patterns.
-Understanding *which spikes at which times* drove a classification is
-harder than in standard ANNs because the temporal dimension adds
-complexity. SC-NeuroCore provides three explanation methods at
-different granularities.
+Which input spikes does an output of a spiking network rest on? The package
+has three ways to ask. Two of them run your network again and again with a
+part of the input taken away; the first one only reads the weights.
 
-## Three Explanation Methods
+| Class | Question | Runs of the network | Scores |
+|-------|----------|---------------------|--------|
+| `SpikeAttributor` | How strong are the weight paths from this spike to the output? | none | one per input spike |
+| `TemporalSaliency` | How much does the output change without this spike? | one per input spike, and one more | one per input spike |
+| `CausalImportance` | How much does the output change without this input neuron? | one per input neuron, and one more | one per input neuron |
 
-| Method | What It Shows | Speed | Granularity |
-|--------|--------------|-------|-------------|
-| **Spike Attribution** | Weight-path importance | Fast (one pass) | Per spike × per timestep |
-| **Temporal Saliency** | Output sensitivity to each spike | Slow (N perturbations) | Per spike × per timestep |
-| **Causal Importance** | Neuron-level impact | Medium (N interventions) | Per neuron |
+All scores are absolute values and are scaled so that the largest is one.
+Compare scores within one result, not between two results.
 
-## Spike Attribution
+## A small network
 
-Trace the contribution of each input spike through the network's weight
-paths to the output. Fast — requires only one forward pass with trace
-recording:
+Two layers of leaky integrate-and-fire neurons, written out so that every
+step can be seen. Only the first two input neurons have a path to output
+neuron 0, and only the last two have one to output neuron 1:
 
 ```python
 import numpy as np
+
+rng = np.random.default_rng(42)
+input_spikes = (rng.random((40, 4)) < 0.3).astype(float)  # (T, N_input)
+
+# Each matrix has the shape (n_out, n_in).
+w_hidden = np.array([[0.9, 0.5, 0.0, 0.0],
+                     [0.0, 0.0, 0.4, 0.9]])
+w_output = np.array([[1.0, 0.0],
+                     [0.0, 1.0]])
+
+
+def lif_layer(spikes, weights, decay=0.9, threshold=1.0):
+    """Return the spikes of one layer for the spikes of the layer before."""
+    v = np.zeros(weights.shape[0])
+    fired = np.zeros((len(spikes), weights.shape[0]))
+    for t, row in enumerate(spikes):
+        v = decay * v + weights @ row
+        fired[t] = v >= threshold
+        v = v - threshold * fired[t]
+    return fired
+
+
+def network(spikes):
+    """Return the number of spikes of each output neuron."""
+    return lif_layer(lif_layer(spikes, w_hidden), w_output).sum(axis=0)
+
+
+print(f"Output spikes: {network(input_spikes)}")
+```
+
+## Spike attribution
+
+```python
 from sc_neurocore.explain import SpikeAttributor
 
-attr = SpikeAttributor(decay=0.9)
+attributor = SpikeAttributor(decay=0.95)
+result = attributor.attribute(input_spikes, [w_hidden, w_output], output_neuron=0)
 
-# Input: 100 timesteps, 64 neurons
-rng = np.random.default_rng(42)
-input_spikes = (rng.random((100, 64)) < 0.1).astype(float)
-
-# Weights: 2-layer network
-weights = [
-    rng.standard_normal((64, 32)).astype(np.float32) * 0.3,
-    rng.standard_normal((32, 10)).astype(np.float32) * 0.3,
-]
-
-result = attr.attribute(input_spikes, weights, output_neuron=0)
-
-# Top 5 most important input spikes
-print("Most important spikes for output neuron 0:")
 for t, n, score in result.top_k(5):
-    print(f"  t={t:>3d}, input neuron={n:>2d}: importance={score:.4f}")
+    print(f"t={t:2d}, input neuron {n}: {score:.3f}")
 
-# Temporal profile: which timesteps matter most
-temporal_importance = result.temporal_profile()
-peak_time = np.argmax(temporal_importance)
-print(f"Peak importance at t={peak_time}")
+per_neuron = result.importance_map.sum(axis=0)
+per_step = result.importance_map.sum(axis=1)
+print(f"Sum per input neuron: {per_neuron.round(2)}")  # neurons 2 and 3 have none
+print(f"Step with the largest sum: {per_step.argmax()}")
 ```
 
-### How Attribution Works
-
-At each timestep, the attribution propagates backward through weights:
+The score of a spike at timestep `t` of input neuron `i` for output neuron `k`
+is
 
 ```text
-attribution[t, i] = sum_j(w[i,j] * spike[t,i] * decay^(T-t))
+score[t, i] = spikes[t, i] * decay^(T - 1 - t) * (|W_last| · … · |W_first|)[k, i]
 ```
 
-Recent spikes matter more (exponential decay). Spikes through
-high-weight paths matter more. The result is a per-spike importance
-score that sums to the total output activation.
+before the scaling. The product of the absolute weight matrices adds up all
+paths from `i` to `k`. The network itself is not run, so thresholds, resets
+and the spikes of the hidden layers play no part, and an inhibitory weight
+counts like an excitatory one of the same size.
 
-## Temporal Saliency
-
-Remove each spike one at a time and measure the output change. More
-accurate than attribution but slower — requires N perturbation runs:
+## Temporal saliency
 
 ```python
 from sc_neurocore.explain import TemporalSaliency
 
-def my_model(spikes):
-    """Your SNN forward pass — returns output spike counts."""
-    return np.random.rand(10)  # replace with actual model
+saliency = TemporalSaliency(run_fn=network).explain(input_spikes, output_neuron=0)
+print(saliency.summary())
 
-sal = TemporalSaliency(run_fn=my_model)
-result = sal.explain(input_spikes, output_neuron=0)
-
-print(result.summary())
-# Total spikes tested: 640
-# Significant spikes: 45 (7.0%)
-# Max saliency: 0.234 at (t=42, neuron=17)
-# Mean saliency: 0.018
-
-# Visualise as heatmap
-saliency_map = result.saliency_map()  # shape: (100, 64)
+without_effect = (input_spikes > 0) & (saliency.importance_map == 0)
+print(f"Spikes that change nothing alone: {without_effect.sum()} of {int(input_spikes.sum())}")
 ```
 
-### When to Use Saliency vs Attribution
+`run_fn` takes spikes of shape `(T, N_input)` and returns one value for each
+output neuron. It must give the same answer for the same spikes: a network
+that draws random numbers needs a fixed seed in every call, otherwise the
+scores show its noise.
 
-- **Attribution** is fast but approximate (linear weight paths only)
-- **Saliency** is exact but slow (one perturbation per spike)
-- Use attribution for quick exploration, saliency for publication figures
+A spike without effect alone can still matter together with others, because
+only one spike is taken away at a time.
 
-## Causal Importance
-
-Silence each neuron entirely (across all timesteps) and measure
-classification accuracy change. Identifies which neurons are critical
-for the network's decision:
+## Causal importance
 
 ```python
 from sc_neurocore.explain import CausalImportance
 
-ci = CausalImportance(run_fn=my_model)
-result = ci.explain(input_spikes, output_neuron=0)
-
-# Per-neuron importance scores
-importance = result.importance_map()  # shape: (n_neurons,)
-critical = np.argsort(importance)[-5:]
-print(f"Top 5 critical neurons: {critical}")
-print(f"Their importance scores: {importance[critical]}")
-
-# Robustness: how many neurons can be silenced before accuracy drops 5%
-print(f"Robustness: can silence {result.robustness_count(threshold=0.05)} neurons")
+causal = CausalImportance(run_fn=network).explain(input_spikes, output_neuron=0)
+print(f"Importance per input neuron: {causal.importance_map[0].round(2)}")
 ```
 
-## Practical Example: MNIST Explanation
+The map has the shape `(1, N_input)`. Neurons 2 and 3 have an importance of
+zero for output neuron 0, as the weights say.
 
-```python
-# After training an MNIST SNN:
-# 1. Run a test digit through the network
-# 2. Attribute: which input pixels (spikes) drove the classification
-# 3. Visualise: overlay importance on the original digit image
+## Which one to use
 
-from sc_neurocore.explain import SpikeAttributor
-
-attr = SpikeAttributor(decay=0.95)
-
-# test_spikes: (25, 784) — 25 timesteps, 784 input pixels
-result = attr.attribute(test_spikes, model_weights, output_neuron=predicted_class)
-
-# Reshape importance to 28x28 image
-pixel_importance = result.spatial_importance()  # sum over time
-importance_image = pixel_importance.reshape(28, 28)
-# Now visualise with matplotlib — high-importance pixels show where
-# the network "looked" to make its decision
-```
-
-## FPGA Deployment
-
-Attribution can run on-chip for real-time explanations:
-
-```python
-# Export attribution logic for FPGA
-# Each synapse has a trace register that accumulates importance
-# Final trace values are the per-input importance scores
-attr.export_fpga("explain_ice40.v", target="ice40")
-```
-
-## Comparison
-
-| Feature | SC-NeuroCore | snnTorch | Norse | Captum |
-|---------|:-----------:|:--------:|:-----:|:------:|
-| Spike attribution | Yes | No | No | ANN only |
-| Temporal saliency | Yes | No | No | ANN only |
-| Causal importance | Yes | No | No | ANN only |
-| Per-spike granularity | Yes | — | — | No (per-sample) |
-| FPGA-compatible | Yes | — | — | No |
+- The attribution costs one matrix product per layer. Use it to compare the
+  wiring of inputs, not to state why the network fired.
+- The saliency measures the network that you pass in. Its time grows with the
+  number of input spikes.
+- The causal importance answers for a whole input neuron and needs fewer runs
+  when there are more spikes than neurons.
 
 ## References
 
-- Binder et al. (2016). "Layer-wise Relevance Propagation for Neural
-  Networks with Local Renormalization Layers." ICANN 2016.
-- Kim et al. (2022). "Exploring Temporal Information Dynamics in Spiking
-  Neural Networks." AAAI 2022.
-- Fang et al. (2023). "SpikingJelly Interpretability Toolkit."
+- E. Nguyen, M. Nauta, G. Englebienne and C. Seifert (2023). "Feature
+  Attribution Explanations for Spiking Neural Networks."
+  [arXiv:2311.02110](https://arxiv.org/abs/2311.02110). Their method also uses
+  the spikes of the hidden layers; `SpikeAttributor` does not.
