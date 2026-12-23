@@ -5194,7 +5194,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 35,
+        "operators": 39,
         "basis": "a"
       },
       "stubs": [
@@ -5202,7 +5202,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/advanced.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "34/154",
+          "verbatim_line_share": "18/154",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5211,7 +5211,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/learning/advanced.jl",
           "rule": "header",
-          "verbatim_line_share": "28/205",
+          "verbatim_line_share": "19/205",
           "loaders": [],
           "named_by": [],
           "declared": null

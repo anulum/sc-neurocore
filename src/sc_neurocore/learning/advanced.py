@@ -15,7 +15,7 @@ Tsodyks-Markram STP, and structural plasticity (synapse grow/prune).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 import math
 from typing import Any
 
@@ -24,6 +24,11 @@ import numpy as np
 # --- Surrogate gradient for BPTT ---
 
 SURROGATE_BETA = 25.0  # steepness of fast-sigmoid surrogate
+
+# --- Reward learning ---
+
+REWARD_TRACE_STEPS = 20.0  # decay of the spike traces
+REWARD_LEARNING_RATE = 0.01  # weight change per unit of reward and eligibility
 
 
 def _require_finite_real(value: float, name: str) -> float:
@@ -271,6 +276,13 @@ class TBPTTLearner:
         -------
         float
             Total loss summed across chunks.
+
+        Raises
+        ------
+        TypeError
+            If ``k`` is not an integer.
+        ValueError
+            If ``k`` is not positive.
         """
         projection = _validate_training_arrays(self.network, inputs, targets)
         if type(self.k) is not int:
@@ -328,8 +340,10 @@ class EligibilityTrace:
 
         Parameters
         ----------
-        pre_spike, post_spike : np.ndarray[Any, Any]
-            Binary (0/1) vectors of length n_pre, n_post.
+        pre_spike : np.ndarray[Any, Any]
+            One 0 or 1 per presynaptic neuron.
+        post_spike : np.ndarray[Any, Any]
+            One 0 or 1 per postsynaptic neuron.
         error_signal : np.ndarray[Any, Any]
             Error signal of length n_post.
 
@@ -337,6 +351,11 @@ class EligibilityTrace:
         -------
         np.ndarray[Any, Any]
             Weight delta matrix of shape (n_pre, n_post).
+
+        Raises
+        ------
+        ValueError
+            If the lengths do not match each other or those of the earlier steps.
         """
         pre = _require_1d_finite(pre_spike, "pre_spike")
         post = _require_1d_finite(post_spike, "post_spike")
@@ -354,60 +373,60 @@ class EligibilityTrace:
 
 
 class RewardModulatedLearner:
-    """Reward-modulated STDP (R-STDP).
+    """Hebbian learning that waits for a reward.
 
-    Maintains per-synapse eligibility traces and applies weight updates
-    scaled by a global reward signal.
+    The learner joins the network. In every step each synapse adds the product of a presynaptic
+    and a postsynaptic spike trace to its eligibility, whichever neuron fired first. A reward
+    then moves the weights by the eligibility collected so far.
+
+    Parameters
+    ----------
+    network : Any
+        The network whose projections learn.
+    tau_reward : float, default=100.0
+        Decay of the eligibility, in steps.
     """
 
     def __init__(self, network: Any, tau_reward: float = 100.0) -> None:
-        tau_val = _require_positive_real(tau_reward, "tau_reward")
         self.network = network
-        self.reward_decay = float(math.exp(-1.0 / tau_val))
-        self._elig: dict[int, np.ndarray[Any, Any]] = {}
-        self._pre_trace: dict[int, np.ndarray[Any, Any]] = {}
-        self._post_trace: dict[int, np.ndarray[Any, Any]] = {}
-        self._init_traces()
+        self.reward_decay = math.exp(-1.0 / _require_positive_real(tau_reward, "tau_reward"))
+        self._traces: dict[Any, tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]] = {}
+        self._eligibility: dict[Any, np.ndarray[Any, Any]] = {}
+        network.add(self)
 
-    def _ensure_projection_traces(self, proj: Any) -> int:
-        pid = id(proj)
-        if pid not in self._elig:
-            self._elig[pid] = np.zeros_like(proj.data)
-            self._pre_trace[pid] = np.zeros(proj.source.n)
-            self._post_trace[pid] = np.zeros(proj.target.n)
-        return pid
+    def observe_step(self, spikes: Mapping[Any, np.ndarray[Any, Any]]) -> None:
+        """Update the traces and the eligibility; the network calls this after each step.
 
-    def _init_traces(self) -> None:
-        for proj in self.network.projections:
-            self._ensure_projection_traces(proj)
+        Parameters
+        ----------
+        spikes : Mapping[Any, np.ndarray[Any, Any]]
+            For every population one 0 or 1 per neuron.
+        """
+        decay = math.exp(-1.0 / REWARD_TRACE_STEPS)
+        for projection in self.network.projections:
+            source, target = projection.source, projection.target
+            before, after = self._traces.get(projection, (np.zeros(source.n), np.zeros(target.n)))
+            before = decay * before + spikes.get(source, 0)
+            after = decay * after + spikes.get(target, 0)
+            self._traces[projection] = before, after
+            origin = np.repeat(np.arange(source.n), np.diff(projection.indptr))
+            self._eligibility[projection] = (
+                self.reward_decay * self._eligibility.get(projection, 0.0)
+                + before[origin] * after[projection.indices]
+            )
 
     def step(self, reward: float) -> None:
-        """Apply reward-modulated weight update.
+        """Move the weights by the reward times the eligibility, not below zero.
 
         Parameters
         ----------
         reward : float
-            Scalar reward signal.
+            Positive to strengthen the synapses that were active, negative to weaken them.
         """
-        reward_value = _require_finite_real(reward, "reward")
-        tau_trace = 20.0
-        trace_decay = math.exp(-1.0 / tau_trace)
-        for proj in self.network.projections:
-            pid = self._ensure_projection_traces(proj)
-            pre_sp = proj.source.voltages > 0.9
-            post_sp = proj.target.voltages > 0.9
-            self._pre_trace[pid] = trace_decay * self._pre_trace[pid] + pre_sp
-            self._post_trace[pid] = trace_decay * self._post_trace[pid] + post_sp
-
-            for i in range(proj.source.n):
-                for k in range(proj.indptr[i], proj.indptr[i + 1]):
-                    j = proj.indices[k]
-                    self._elig[pid][k] = (
-                        self.reward_decay * self._elig[pid][k]
-                        + self._pre_trace[pid][i] * self._post_trace[pid][j]
-                    )
-            proj.data += 0.01 * reward_value * self._elig[pid]
-            np.clip(proj.data, 0.0, None, out=proj.data)
+        change = REWARD_LEARNING_RATE * _require_finite_real(reward, "reward")
+        for projection, eligibility in self._eligibility.items():
+            projection.data += change * eligibility
+            np.clip(projection.data, 0.0, None, out=projection.data)
 
 
 class MetaLearner:
@@ -436,10 +455,17 @@ class MetaLearner:
 
         Parameters
         ----------
-        task_data : tuple
-            (inputs, targets) arrays.
-        n_steps : int
+        task_data : tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            Inputs and targets.
+        n_steps : int, default=5
             Number of inner-loop updates.
+
+        Raises
+        ------
+        TypeError
+            If ``n_steps`` is not an integer.
+        ValueError
+            If ``n_steps`` is not positive.
         """
         if type(n_steps) is not int:
             raise TypeError("n_steps must be an integer")
@@ -464,8 +490,8 @@ class MetaLearner:
 
         Parameters
         ----------
-        tasks : list of tuple
-            Each element is (inputs, targets).
+        tasks : list[tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]]
+            Inputs and targets of each task.
         """
         meta_grad = [np.zeros_like(proj.data) for proj in self.network.projections]
         base_weights = self._snapshot_weights()
@@ -483,44 +509,98 @@ class MetaLearner:
 
 
 class HomeostaticPlasticity:
-    """Homeostatic synaptic scaling to maintain target firing rate.
+    """Synaptic scaling that keeps the mean rate of a population at a target (Turrigiano 2008).
 
-    Turrigiano 2008. Multiplicatively scales all incoming weights to keep
-    the population mean rate near target_rate.
+    All incoming weights w follow dw/dt = w (target - rate) / (tau max(target, rate)), so their
+    ratios stay the same and they change at most by the factor e within ``tau``. The rate is
+    averaged over a tenth of that time.
+
+    Parameters
+    ----------
+    target_rate : float, default=10.0
+        Mean rate per neuron, in Hz.
+    tau : float, default=1000.0
+        Time constant of the scaling, in ms.
+    dt : float, default=1.0
+        Duration of a step, in ms.
+
+    Notes
+    -----
+    The weights onto a population that stays silent grow without a bound.
     """
 
-    def __init__(self, target_rate: float = 10.0, tau: float = 1000.0) -> None:
+    def __init__(self, target_rate: float = 10.0, tau: float = 1000.0, dt: float = 1.0) -> None:
         self.target_rate = _require_positive_real(target_rate, "target_rate")
         self.tau = _require_positive_real(tau, "tau")
-        self._rate_estimate: float | None = None
-        self._last_scale: float | None = None
+        self.dt = _require_positive_real(dt, "dt")
+        self.rate = self.target_rate
+        self._attached: tuple[Any, Any] | None = None
 
-    def update(self, population: Any) -> None:
-        """Scale weights of all incoming projections to *population*.
+    def attach(self, network: Any, population: Any) -> None:
+        """Scale the network's projections onto a population after every step.
 
         Parameters
         ----------
-        population : Population
-            Target population whose rate should be regulated.
+        network : Any
+            The network that runs.
+        population : Any
+            One of its populations.
+
+        Raises
+        ------
+        ValueError
+            If the population does not belong to the network, or if this object already follows
+            one.
         """
-        voltages = np.asarray(population.voltages, dtype=np.float64)
-        if voltages.size == 0:
-            return
-        if not np.all(np.isfinite(voltages)):
-            raise ValueError("population voltages must contain only finite values")
-        current_rate = float(np.mean(voltages > 0.9) * 1000.0)
-        if self._rate_estimate is None:
-            self._rate_estimate = current_rate
-        else:
-            alpha = 1.0 - math.exp(-1.0 / self.tau)
-            self._rate_estimate += alpha * (current_rate - self._rate_estimate)
-        if self._rate_estimate <= 0.0:
-            return
-        scale = float(np.clip(self.target_rate / self._rate_estimate, 0.9, 1.1))
-        for proj in getattr(population, "_projections", []):
-            if hasattr(proj, "data"):
-                proj.data *= scale
-        self._last_scale = scale
+        if self._attached is not None:
+            raise ValueError("one HomeostaticPlasticity follows one population")
+        if not any(member is population for member in network.populations):
+            raise ValueError("the population does not belong to the network")
+        self._attached = network, population
+        network.add(self)
+
+    def observe_step(self, spikes: Mapping[Any, np.ndarray[Any, Any]]) -> None:
+        """Scale the attached projections; the network calls this after each step.
+
+        Parameters
+        ----------
+        spikes : Mapping[Any, np.ndarray[Any, Any]]
+            For every population one 0 or 1 per neuron.
+
+        Raises
+        ------
+        RuntimeError
+            If ``attach`` has not named a population.
+        """
+        if self._attached is None:
+            raise RuntimeError("attach a population first")
+        network, population = self._attached
+        incoming = [p for p in network.projections if p.target is population]
+        self.update(spikes[population], incoming)
+
+    def update(self, spikes: np.ndarray[Any, Any], projections: Iterable[Any]) -> float:
+        """Take the spikes of one step and scale the weights of the given projections.
+
+        Parameters
+        ----------
+        spikes : np.ndarray[Any, Any]
+            One 0 or 1 per neuron of the target population.
+        projections : Iterable[Any]
+            Projections onto that population.
+
+        Returns
+        -------
+        float
+            The factor applied to the weights.
+        """
+        emitted = _require_1d_finite(spikes, "spikes", non_empty=True)
+        share = -math.expm1(-10.0 * self.dt / self.tau)
+        self.rate += share * (1000.0 * float(emitted.mean()) / self.dt - self.rate)
+        error = (self.target_rate - self.rate) / max(self.target_rate, self.rate)
+        scale = math.exp(self.dt / self.tau * error)
+        for projection in projections:
+            projection.data *= scale
+        return scale
 
 
 class ShortTermPlasticity:
@@ -566,6 +646,11 @@ class ShortTermPlasticity:
         -------
         np.ndarray[Any, Any]
             Effective weight multiplier per pre-synaptic neuron.
+
+        Raises
+        ------
+        ValueError
+            If the number of neurons differs from the earlier steps.
         """
         spikes = _require_1d_finite(pre_spikes, "pre_spikes", non_empty=True)
         n = spikes.shape[0]
@@ -619,8 +704,8 @@ class StructuralPlasticity:
 
         Parameters
         ----------
-        projection : Projection
-            Target projection to modify.
+        projection : Any
+            Projection to modify.
         """
         prune_mask = np.abs(projection.data) < self.prune_threshold
         projection.data[prune_mask] = 0.0

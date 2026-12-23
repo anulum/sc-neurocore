@@ -30225,14 +30225,24 @@ Bellec et al. 2020.
   - Compute weight delta from three-factor rule.
 
 ### Class `RewardModulatedLearner`
-Reward-modulated STDP (R-STDP).
+Hebbian learning that waits for a reward.
 
-Maintains per-synapse eligibility traces and applies weight updates
-scaled by a global reward signal.
+The learner joins the network. In every step each synapse adds the product of a presynaptic
+and a postsynaptic spike trace to its eligibility, whichever neuron fired first. A reward
+then moves the weights by the eligibility collected so far.
+
+Parameters
+----------
+network : Any
+    The network whose projections learn.
+tau_reward : float, default=100.0
+    Decay of the eligibility, in steps.
 
 - **__init__**(network, tau_reward)
+- **observe_step**(spikes)
+  - Update the traces and the eligibility; the network calls this after each step.
 - **step**(reward)
-  - Apply reward-modulated weight update.
+  - Move the weights by the reward times the eligibility, not below zero.
 
 ### Class `MetaLearner`
 MAML-style meta-learning for spiking networks.
@@ -30247,14 +30257,32 @@ Outer loop: meta-gradient across tasks.
   - Meta-gradient update across multiple tasks.
 
 ### Class `HomeostaticPlasticity`
-Homeostatic synaptic scaling to maintain target firing rate.
+Synaptic scaling that keeps the mean rate of a population at a target (Turrigiano 2008).
 
-Turrigiano 2008. Multiplicatively scales all incoming weights to keep
-the population mean rate near target_rate.
+All incoming weights w follow dw/dt = w (target - rate) / (tau max(target, rate)), so their
+ratios stay the same and they change at most by the factor e within ``tau``. The rate is
+averaged over a tenth of that time.
 
-- **__init__**(target_rate, tau)
-- **update**(population)
-  - Scale weights of all incoming projections to *population*.
+Parameters
+----------
+target_rate : float, default=10.0
+    Mean rate per neuron, in Hz.
+tau : float, default=1000.0
+    Time constant of the scaling, in ms.
+dt : float, default=1.0
+    Duration of a step, in ms.
+
+Notes
+-----
+The weights onto a population that stays silent grow without a bound.
+
+- **__init__**(target_rate, tau, dt)
+- **attach**(network, population)
+  - Scale the network's projections onto a population after every step.
+- **observe_step**(spikes)
+  - Scale the attached projections; the network calls this after each step.
+- **update**(spikes, projections)
+  - Take the spikes of one step and scale the weights of the given projections.
 
 ### Class `ShortTermPlasticity`
 Tsodyks-Markram short-term plasticity (STP).
@@ -32756,6 +32784,18 @@ ValueError
     geometry is invalid or inconsistent.
 OSError
     The descriptor or its codec file cannot be opened.
+
+---
+
+## Module `network.step_observer`
+
+### Class `StepObserver`
+An object a network calls once per step, such as a learning rule.
+
+``Network.add`` accepts every object that has the method below.
+
+- **observe_step**(spikes)
+  - Take the spikes of one step.
 
 ---
 

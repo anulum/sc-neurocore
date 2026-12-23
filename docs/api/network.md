@@ -92,6 +92,11 @@ Accepts any number of `Population`, `Projection`, monitor or stimulus objects
 positionally. Each is registered into the corresponding internal list by
 `isinstance` dispatch; unknown types raise `TypeError`.
 
+An object with the method `observe_step(spikes)` is registered as an observer
+(`network.step_observer.StepObserver`). The Python loop calls it after every
+step with the spikes of each population; the learning rules
+`RewardModulatedLearner` and `HomeostaticPlasticity` work this way.
+
 `fim_lambda` enables a **Fisher Information Metric self-observation
 feedback** (`_apply_fim`): each timestep the per-source
 weight is pulled toward the population mean of its source spike vector by
@@ -151,8 +156,8 @@ is empty and the engine can run every model:
 1. No embedded stimulus (`TimedArray`, `PoissonInput`, `StepCurrent`): the
    runner has no stimulus input and would run as if there were none.
 2. `spike_gating` is disabled and `fim_lambda == 0.0`.
-3. No `StateMonitor` or `RateMonitor` is attached, because those require
-   per-step traces the Rust runner does not export yet.
+3. No `StateMonitor`, `RateMonitor` or step observer is attached, because
+   those require per-step traces the Rust runner does not export yet.
 4. Every population is what the runner builds from its model name alone
    (no constructor parameters, derived seeds or moved state;
    `rust_dispatch.population_divergence`).
@@ -197,6 +202,7 @@ when you need deterministic dispatch.
 | SpikeMonitor | ✅ per step | ✅ decoded events after run | ✅ on rank 0 |
 | StateMonitor | ✅ per step | ❌ disqualifies Rust | ❌ refused |
 | RateMonitor | ✅ per step | ❌ disqualifies Rust | ✅ on rank 0 |
+| Step observers | ✅ per step | ❌ disqualifies Rust | ❌ refused |
 | Spike gating | ✅ | ❌ disqualifies Rust | ❌ refused |
 | FIM feedback (`fim_lambda > 0`) | ✅ | ❌ disqualifies Rust | ❌ refused |
 | Multi-rank | ❌ | ❌ | ✅ |

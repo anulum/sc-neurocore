@@ -1,79 +1,86 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestHomeostaticPlasticity from former test_learning_advanced.py
+# SC-NeuroCore — Steps of the homeostatic scaling
 
-"""Focused suite: TestHomeostaticPlasticity from former test_learning_advanced.py."""
+"""One step of the homeostatic scaling follows its equation and refuses unusable values."""
 
 from __future__ import annotations
 
-from typing import Any, cast
+import math
 
 import numpy as np
 import pytest
-from sc_neurocore.learning.advanced import (
-    HomeostaticPlasticity,
+
+from sc_neurocore import StochasticLIFNeuron
+from sc_neurocore.learning.advanced import HomeostaticPlasticity
+from sc_neurocore.network.population import Population
+from sc_neurocore.network.projection import Projection
+
+
+@pytest.mark.parametrize(
+    ("argument", "value", "error"),
+    [
+        ("target_rate", 0.0, ValueError),
+        ("tau", 0.0, ValueError),
+        ("dt", -1.0, ValueError),
+        ("tau", math.nan, ValueError),
+        ("tau", True, TypeError),
+    ],
 )
+def test_unusable_arguments_are_refused_by_name(
+    argument: str, value: float, error: type[Exception]
+) -> None:
+    """Every time constant and the target are positive numbers.
+
+    Parameters
+    ----------
+    argument : str
+        Name of the argument.
+    value : float
+        Value it is given.
+    error : type[Exception]
+        Error it raises.
+    """
+    with pytest.raises(error, match=argument):
+        HomeostaticPlasticity(**{argument: value})
 
 
-class TestHomeostaticPlasticity:
-    """Homeostatic plasticity."""
+@pytest.mark.parametrize("spikes", [[1, 1, 0, 0], [0, 0, 0, 0], [1, 1, 1, 1]])
+def test_a_step_follows_the_equation(spikes: list[int]) -> None:
+    """The average moves first, then every weight takes the same factor.
 
-    def test_rejects_invalid_parameters_and_initialises_last_scale(self) -> None:
-        """Invalid rate/tau fail closed and _last_scale starts as None."""
-        controller = HomeostaticPlasticity(target_rate=10.0, tau=5.0)
-        assert controller._last_scale is None
-        with pytest.raises(ValueError, match="target_rate"):
-            HomeostaticPlasticity(target_rate=0.0)
-        with pytest.raises(ValueError, match="tau"):
-            HomeostaticPlasticity(tau=0.0)
-        with pytest.raises(TypeError, match="tau"):
-            HomeostaticPlasticity(tau=cast(Any, True))
+    Parameters
+    ----------
+    spikes : list[int]
+        Spikes of the four target neurons in the step.
+    """
+    source, target = Population(StochasticLIFNeuron, n=3), Population(StochasticLIFNeuron, n=4)
+    projections = [Projection(source, target, weight=w, probability=1.0) for w in (0.2, -0.4)]
+    rule = HomeostaticPlasticity(target_rate=40.0, tau=100.0, dt=2.0)
+    factor = rule.update(np.array(spikes), projections)
+    measured = 1000.0 * sum(spikes) / 4 / 2.0
+    rate = measured + (40.0 - measured) * math.exp(-2.0 / 10.0)
+    expected = math.exp(2.0 / 100.0 * (40.0 - rate) / max(40.0, rate))
+    assert rule.rate == pytest.approx(rate)
+    assert factor == pytest.approx(expected)
+    np.testing.assert_allclose(projections[0].data, 0.2 * expected)
+    np.testing.assert_allclose(projections[1].data, -0.4 * expected)
 
-    def test_active_population_rescales_incoming_projection_weights(self) -> None:
-        """An over-active population pulls its weights down and ignores non-data projections."""
 
-        class _Projection:
-            def __init__(self) -> None:
-                self.data = np.ones(4, dtype=np.float64)
+@pytest.mark.parametrize("spikes", [[], [math.nan], [[1, 0]]])
+def test_unusable_spikes_are_refused(spikes: list[float]) -> None:
+    """An empty, a non-finite and a two-dimensional vector change nothing.
 
-        class _MetadataOnlyProjection:
-            pass
-
-        class _Population:
-            def __init__(self, projection: _Projection) -> None:
-                self.voltages = np.array([1.0, 1.0, 1.0, 0.0])  # 750 Hz
-                self._projections: list[Any] = [projection, _MetadataOnlyProjection()]
-
-        proj = _Projection()
-        controller = HomeostaticPlasticity(target_rate=10.0, tau=1.0)
-        population = _Population(proj)
-
-        controller.update(population)
-
-        assert controller._rate_estimate is not None
-        assert controller._rate_estimate == 750.0
-        assert np.allclose(proj.data, 0.9)
-        assert controller._last_scale == 0.9
-
-        # Second step under silence keeps rate estimate strictly positive via exponential smoothing.
-        population.voltages = np.zeros(4, dtype=np.float64)
-        controller_short = HomeostaticPlasticity(target_rate=500.0, tau=0.25)
-        controller_short.update(type("_P", (), {"voltages": np.ones(4)})())
-        controller_short.update(population)
-        assert controller_short._rate_estimate is not None
-        assert controller_short._rate_estimate > 0.0
-        assert controller_short._last_scale == 1.1
-
-    def test_empty_or_nonfinite_voltages_handled_safely(self) -> None:
-        """Empty voltage vectors are a no-op and non-finite voltages raise ValueError."""
-        controller = HomeostaticPlasticity(target_rate=10.0, tau=10.0)
-        controller.update(type("_EmptyPop", (), {"voltages": np.array([])})())
-        assert controller._rate_estimate is None
-        assert controller._last_scale is None
-
-        with pytest.raises(ValueError, match="finite"):
-            controller.update(type("_BadPop", (), {"voltages": np.array([np.nan])})())
+    Parameters
+    ----------
+    spikes : list[float]
+        Vector that is no set of spikes.
+    """
+    rule = HomeostaticPlasticity(target_rate=10.0)
+    with pytest.raises(ValueError, match="spikes"):
+        rule.update(np.array(spikes), [])
+    assert rule.rate == 10.0

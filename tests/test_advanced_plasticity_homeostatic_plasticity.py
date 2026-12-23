@@ -1,56 +1,96 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestHomeostaticPlasticity from former test_advanced_plasticity.py
+# SC-NeuroCore — Homeostatic scaling in a running network
 
-"""Focused suite: TestHomeostaticPlasticity from former test_advanced_plasticity.py."""
+"""Homeostatic scaling brings a running population to its target rate from any weight."""
 
 from __future__ import annotations
 
-from typing import Any, cast
-
 import numpy as np
-from sc_neurocore.network.projection import Projection
-from sc_neurocore.network.population import Population
+import pytest
+
+from sc_neurocore import StochasticLIFNeuron
+from sc_neurocore.learning.advanced import HomeostaticPlasticity
+from sc_neurocore.network.monitor import SpikeMonitor
 from sc_neurocore.network.network import Network
-from sc_neurocore.learning.advanced import (
-    HomeostaticPlasticity,
-)
+from sc_neurocore.network.population import Population
+from sc_neurocore.network.projection import Projection
+from sc_neurocore.network.stimulus import PoissonInput
 
 
-class TestHomeostaticPlasticity:
-    """Homeostatic scaling of the projection weights."""
+def _network(weight: float) -> tuple[Network, Population, Projection, SpikeMonitor]:
+    """Build twenty driven neurons that project onto ten others.
 
-    def test_update_runs(
-        self, simple_net: tuple[Network, Population, Population, Projection]
-    ) -> None:
-        """An update estimates the current firing rate and scales weights directionally."""
-        _, pop_a, _, proj = simple_net
-        hp = HomeostaticPlasticity(target_rate=10.0, tau=100.0)
-        hp.update(pop_a)
-        assert hp._rate_estimate is not None
-        assert float(hp._rate_estimate) == 0.0
+    Parameters
+    ----------
+    weight : float
+        Weight of every synapse.
 
-        # Active population above target rate (1000 Hz > 10 Hz) scales weights down by clipped 0.9.
-        pop_a.voltages[:] = 1.0
-        cast(Any, pop_a)._projections = [proj]
-        w_before = proj.data.copy()
-        hp_high = HomeostaticPlasticity(target_rate=10.0, tau=100.0)
-        hp_high.update(pop_a)
-        assert hp_high._rate_estimate == 1000.0
-        assert hp_high._last_scale == 0.9
-        np.testing.assert_allclose(proj.data, w_before * 0.9)
+    Returns
+    -------
+    tuple[Network, Population, Projection, SpikeMonitor]
+        The network, the target population, the projection and the monitor of the target.
+    """
+    source = Population(StochasticLIFNeuron, n=20, label="source")
+    target = Population(StochasticLIFNeuron, n=10, label="target")
+    projection = Projection(source, target, weight=weight, probability=1.0, seed=3)
+    drive = PoissonInput(n=20, rate_hz=200.0, weight=30.0, dt=0.001, seed=9)
+    monitor = SpikeMonitor(target)
+    return Network(source, target, projection, drive, monitor), target, projection, monitor
 
-        # Active population below target rate scales weights up by clipped 1.1.
-        pop_a.voltages[:] = 0.0
-        pop_a.voltages[0] = 1.0
-        w_low_before = proj.data.copy()
-        hp_low = HomeostaticPlasticity(target_rate=500.0, tau=100.0)
-        hp_low.update(pop_a)
-        expected_rate = float(np.mean(pop_a.voltages > 0.9) * 1000.0)
-        assert hp_low._rate_estimate == expected_rate
-        assert hp_low._last_scale == 1.1
-        np.testing.assert_allclose(proj.data, w_low_before * 1.1)
+
+@pytest.mark.parametrize("weight", [0.002, 0.5, 2.0])
+def test_a_population_settles_at_its_target_rate(weight: float) -> None:
+    """Too weak and too strong synapses are both scaled until the rate is right.
+
+    Parameters
+    ----------
+    weight : float
+        Weight of every synapse at the start.
+    """
+    network, target, projection, monitor = _network(weight)
+    rule = HomeostaticPlasticity(target_rate=20.0, tau=500.0)
+    rule.attach(network, target)
+    network.run(6.0)
+    late = np.asarray(monitor.spike_times) >= 4000
+    assert late.sum() / target.n / 2.0 == pytest.approx(20.0, rel=0.2)
+    assert rule.rate == pytest.approx(20.0, rel=0.5)
+    assert (projection.data[0] > weight) == (weight == 0.002)
+
+
+def test_without_the_rule_the_rate_stays_off_target() -> None:
+    """The same network fires far above the target when nothing scales it."""
+    network, target, projection, monitor = _network(0.5)
+    network.run(1.0)
+    assert monitor.count / target.n > 200
+    assert np.all(projection.data == 0.5)
+
+
+def test_only_projections_onto_the_population_are_scaled() -> None:
+    """A projection in the other direction keeps its weights."""
+    network, target, projection, _ = _network(0.5)
+    back = Projection(target, projection.source, weight=0.25, probability=1.0, seed=4)
+    network.add(back)
+    HomeostaticPlasticity(target_rate=20.0, tau=100.0).attach(network, target)
+    network.run(0.05)
+    assert np.all(projection.data < 0.5)
+    assert np.all(back.data == 0.25)
+
+
+def test_a_rule_follows_one_population_of_the_network() -> None:
+    """A foreign population, a second one and a missing one are refused."""
+    network, target, projection, _ = _network(0.5)
+    rule = HomeostaticPlasticity()
+    with pytest.raises(RuntimeError, match="attach a population"):
+        rule.observe_step({target: np.zeros(target.n)})
+    with pytest.raises(ValueError, match="does not belong"):
+        rule.attach(network, Population(StochasticLIFNeuron, n=1))
+    assert network.observers == []
+    rule.attach(network, target)
+    with pytest.raises(ValueError, match="follows one population"):
+        rule.attach(network, projection.source)
+    assert network.observers == [rule]

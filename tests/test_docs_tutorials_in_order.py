@@ -38,6 +38,7 @@ PAGES = (
     "25_sc_quantum_bridge.md",
     "26_predictive_coding.md",
     "27_fault_tolerance.md",
+    "28_learning_rules.md",
     "34_arcane_neuron.md",
     "35_model_zoo.md",
     "38_ann_to_snn_conversion.md",

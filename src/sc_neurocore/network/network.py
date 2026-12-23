@@ -20,6 +20,7 @@ from .population import Population
 from .rust_dispatch import network_divergences, projection_divergences
 from .projection import Projection
 from .monitor import SpikeMonitor, StateMonitor, RateMonitor
+from .step_observer import StepObserver
 from .stimulus import TimedArray, PoissonInput, StepCurrent
 
 _RUST_ENGINE: Any = None
@@ -68,6 +69,7 @@ class Network:
         self.state_monitors: list[StateMonitor] = []
         self.rate_monitors: list[RateMonitor] = []
         self.stimuli: list[TimedArray | PoissonInput | StepCurrent] = []
+        self.observers: list[StepObserver] = []
         self.seed = seed
         self.fim_lambda = fim_lambda
         self._spike_gating = False
@@ -95,6 +97,8 @@ class Network:
             self.rate_monitors.append(obj)
         elif isinstance(obj, (TimedArray, PoissonInput, StepCurrent)):
             self.stimuli.append(obj)
+        elif isinstance(obj, StepObserver):
+            self.observers.append(obj)
         else:
             raise TypeError(f"Unknown object type: {type(obj).__name__}")
 
@@ -134,6 +138,9 @@ class Network:
             incompatible.append("StateMonitor")
         if self.rate_monitors:
             incompatible.append("RateMonitor")
+        if self.observers:
+            names = sorted({type(observer).__name__ for observer in self.observers})
+            incompatible.append(f"step observers ({', '.join(names)})")
         incompatible.extend(network_divergences(self.populations))
         incompatible.extend(projection_divergences(self.projections))
         return incompatible
@@ -174,8 +181,8 @@ class Network:
         without changing the run. Python backend only.
 
         The Rust backend preserves spike events and final population voltages.
-        Per-step traces from ``StateMonitor`` and ``RateMonitor``, FIM
-        feedback, and ``spike_gating`` remain Python-only; ``'auto'`` falls
+        Per-step traces from ``StateMonitor`` and ``RateMonitor``, step
+        observers, FIM feedback, and ``spike_gating`` remain Python-only; ``'auto'`` falls
         back to Python for those cases and forced ``'rust'`` raises.
 
         The same applies to what the Rust bridge cannot be *told*. It receives
@@ -243,6 +250,8 @@ class Network:
         self._spike_captures[monitor] = previous.extend(capture) if previous else capture
 
     def _run_mpi(self, duration: float, dt: float) -> int | None:
+        if self.observers:
+            raise ValueError("backend='mpi' returns no single steps; step observers need 'python'")
         # MPIRunner does not honour spike_gating or fim_lambda; refuse
         # rather than silently producing wrong results.
         if self._spike_gating:
@@ -362,6 +371,10 @@ class Network:
             self._update_plasticity(last_spikes)
             if self.fim_lambda > 0:
                 self._apply_fim(last_spikes)
+            if self.observers:
+                emitted = {pop: last_spikes[id(pop)] for pop in self.populations}
+                for observer in self.observers:
+                    observer.observe_step(emitted)
 
         self._last_spikes = last_spikes
         if report_interval:

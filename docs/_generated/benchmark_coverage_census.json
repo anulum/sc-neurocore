@@ -2673,6 +2673,7 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
+        "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
