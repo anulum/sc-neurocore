@@ -116,6 +116,9 @@ it("tells that the service lost a job or cannot know its outcome, and asks no mo
   act(() => { root.render(<><Laboratory storageKey="lost-here" /><Laboratory storageKey="lost-elsewhere" /></>); });
   expect(laboratories().map(({ status, busy }) => [status, busy])).toEqual([["recovering", "true"], ["recovering", "true"]]);
   await until(() => laboratories().every(({ status }) => status !== "recovering"));
+  // One question for each job is all the page has asked, before this case asks for itself.
+  expect(await asked()).toBe(0);
+  expect([...requests].sort()).toEqual([here, elsewhere].map((job) => `/api/fits/jobs/${job}`).sort());
   const { error: reason } = await laboratoryJob(here);
   expect(reason).toMatch(/\S/);
   // The service gives no reason for a job that may still end well where it is.
@@ -124,8 +127,6 @@ it("tells that the service lost a job or cannot know its outcome, and asks no mo
     { status: "interrupted", busy: "false", result: "false", error: reason },
     { status: "unknown", busy: "false", result: "false", error: "" },
   ]);
-  requests.length = 0;
-  expect(await asked()).toBe(0);
 }, 120_000);
 
 it("asks no more for a job once the person's session has ended elsewhere", async () => {

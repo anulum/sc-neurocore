@@ -31,18 +31,18 @@ import { downloadTrainingCheckpoint, exportTrainingCheckpoint, fetchTrainingStat
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
-let server: CandidateTestServer;
+let server: CandidateTestServer | null = null;
 /** The method and the full address of every request that left the page. */
 const requests: string[] = [];
 
 beforeAll(async () => {
   const password = crypto.randomUUID();
-  server = await startCandidateTestServer(password, ["studio.admin"]);
-  dom.happyDOM.setURL(server.origin);
+  const { origin } = server = await startCandidateTestServer(password, ["studio.admin"]);
+  dom.happyDOM.setURL(origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
     beforeAsyncRequest: ({ request }) => {
-      requests.push(`${request.method} ${request.url.slice(server.origin.length)}`);
+      requests.push(`${request.method} ${request.url.slice(origin.length)}`);
       return Promise.resolve();
     },
   };
@@ -55,7 +55,7 @@ afterAll(async () => {
   setStudioAuthToken(null);
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  await server.stop();
+  await server?.stop();
 });
 
 describe("a project whose name would mean something else in an address", () => {
@@ -116,10 +116,17 @@ describe("a name the service does not know", () => {
     ["machine's account", (unknown) => updateStudioIdentityServiceAccount(unknown, account), "PATCH /api/studio/identity/service-accounts/*"],
     ["person's account", (unknown) => updateStudioIdentityBrowserUser(unknown, account), "PATCH /api/studio/identity/browser-users/*"],
     ["person's password", (unknown) => rotateStudioIdentityBrowserUserPassword(unknown, { password: crypto.randomUUID() }), "POST /api/studio/identity/browser-users/*/password"],
+    ["project", (unknown) => loadProject(unknown), "GET /api/project/load/*"],
   ])("stays one part of the address and is refused: a %s", async (_what, ask, address, refusal = 404) => {
     await expect(ask("a?b=1#c%25")).rejects.toMatchObject({ status: refusal });
     // The service has no address with a further part here, and refuses what it does not have.
     await expect(ask("../a")).rejects.toMatchObject({ status: 403 });
     expect(requests).toEqual(["a%3Fb%3D1%23c%2525", "..%2Fa"].map((part) => address.replace("*", part)));
+  });
+
+  it("stays one part of the address, and an administrator is told that there are none: a project's revisions", async () => {
+    expect(await listProjectRevisions("a?b=1#c%25")).toMatchObject({ name: "a?b=1#c%25", revisions: [] });
+    await expect(listProjectRevisions("../a")).rejects.toMatchObject({ status: 403 });
+    expect(requests).toEqual(["GET /api/project/a%3Fb%3D1%23c%2525/revisions", "GET /api/project/..%2Fa/revisions"]);
   });
 });
