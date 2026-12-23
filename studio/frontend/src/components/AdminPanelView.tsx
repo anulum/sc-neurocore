@@ -466,9 +466,9 @@ export default function AdminPanelView({
         {model.audit.lastError && <div className="admin-warning">{model.audit.lastError}</div>}
         {model.recentAuditEvents.length > 0 && (
           <div className="admin-audit-list">
-            {model.recentAuditEvents.map((event) => (
-              <div key={`${event.event_hash ?? event.action}-${event.timestamp_utc ?? "pending"}`}
-                className="admin-audit-row">
+            {/* By place: a log written before its events had digests can hold equal events, and a row keeps no state. */}
+            {model.recentAuditEvents.map((event, place) => (
+              <div key={place} className="admin-audit-row">
                 <span>{event.decision}</span>
                 <strong>{event.action}</strong>
                 <small>{event.principal_id ?? "anonymous"} - {event.reason}</small>

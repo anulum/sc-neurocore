@@ -499,6 +499,12 @@ describe("a newer answer about one part of the operator's status", () => {
 });
 
 describe("the audit log", () => {
+  /** The events on the page: each one's decision, action and person with the reason. */
+  const shown = () => [...section("Audit").querySelectorAll(".admin-audit-row")].map((row) => [...row.children].map((part) => part.textContent));
+  /** The latest events of the last export as the page is to show them, the newest first. */
+  const latest = () => (get().auditExport?.events ?? []).slice(-8).reverse()
+    .map((event) => [event.decision, event.action, `${event.principal_id ?? "anonymous"} - ${event.reason}`]);
+
   it("shows its latest events, the newest first, and names nobody where nobody signed in", async () => {
     await expect(loginStudioBrowserUser("bob", "wrong")).rejects.toThrow();
     const { access_token: token } = await loginStudioBrowserUser("bob", password);
@@ -507,9 +513,8 @@ describe("the audit log", () => {
     button("Export audit events").click();
     await shows(() => figures("Audit").Events !== "unknown");
     await settled();
-    const rows = [...section("Audit").querySelectorAll(".admin-audit-row")].map((row) => [...row.children].map((part) => part.textContent));
-    const events = (get().auditExport?.events ?? []).slice(-8).reverse();
-    expect(rows).toEqual(events.map((event) => [event.decision, event.action, `${event.principal_id ?? "anonymous"} - ${event.reason}`]));
+    const rows = shown();
+    expect(rows).toEqual(latest());
     expect(rows.slice(0, 4)).toEqual([
       ["allow", "studio.audit.export", "alice - authorized"],
       ["deny", "studio.audit.export", "bob - missing_admin_role"],
@@ -517,6 +522,26 @@ describe("the audit log", () => {
       ["deny", "studio.auth.login", "anonymous - invalid_browser_login"],
     ]);
     expect(rows).toHaveLength(8);
+  }, 60_000);
+
+  it("written before its events had digests shows each event once, also after newer ones", async () => {
+    const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
+    await expect(loginStudioBrowserUser("bob", "wrong")).rejects.toThrow();
+    const last = (await readFile(log, "utf-8")).trimEnd().split("\n").at(-1) ?? "";
+    const { event_hash: digest, previous_event_hash: before, ...event } = JSON.parse(last) as Record<string, unknown>;
+    expect([typeof digest, typeof before]).toEqual(["string", "string"]);
+    await rename(log, aside);
+    // The same wrong password, sent several times within one second.
+    await writeFile(log, `${JSON.stringify(event)}\n`.repeat(6), "utf-8");
+    try {
+      for (const newer of [1, 2, 3]) {
+        button("Export audit events").click();
+        await shows(() => get().auditExport?.events.length === 6 + newer);
+        await settled();
+        expect(shown()).toEqual(latest());
+        expect(shown().filter(([decision]) => decision === "deny")).toHaveLength(Math.min(6, 8 - newer));
+      }
+    } finally { await rename(aside, log); }
   }, 60_000);
 
   it("that cannot be read is called unhealthy with the reason, and an export says that it failed", async () => {
