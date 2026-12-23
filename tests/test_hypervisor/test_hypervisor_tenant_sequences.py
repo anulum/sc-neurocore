@@ -11,11 +11,13 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from hypothesis import settings
 from hypothesis import strategies as st
 from hypothesis.stateful import RuleBasedStateMachine, initialize, invariant, precondition, rule
 
 from sc_neurocore.hypervisor.hypervisor import (
+    FirewallRule,
     HWRegion,
     Hypervisor,
     HypervisorConfig,
@@ -262,3 +264,40 @@ def test_a_tenant_is_released_when_its_region_has_left_the_fabric() -> None:
     assert fabric.deallocate("a") is True
     assert (fabric.tenants["a"].region_id, fabric.tenants["a"].active) == (None, False)
     assert fabric.firewall.rules == []
+
+
+def fabric_with_a_holder(synapses_wanted: int) -> Hypervisor:
+    """Return a fabric whose only region is held by ``a`` while ``b`` waits for as many synapses."""
+    fabric = Hypervisor()
+    fabric.add_region(HWRegion(0, 64, 1024, 0, RANGE))
+    for name, synapses in (("a", 1024), ("b", synapses_wanted)):
+        qos = QoSPolicy(max_neurons=64, max_synapses=synapses)
+        assert fabric.register_tenant(Tenant(name, name, qos=qos))
+    assert fabric.allocate("a") == 0
+    return fabric
+
+
+@pytest.mark.parametrize("pushed_out", [False, True], ids=["holding", "pushed_out"])
+def test_a_removed_tenant_leaves_no_firewall_rule(pushed_out: bool) -> None:
+    """The next tenant with the same id reaches no address that the former one could reach."""
+    fabric = fabric_with_a_holder(1024)
+    outside = 5 * RANGE
+    fabric.firewall.add_rule(FirewallRule("a", outside, RANGE))
+    if pushed_out:
+        assert fabric.preempt("a", "b", cycle=1) is not None
+    assert fabric.check_access("a", outside) is True
+    assert fabric.remove_tenant("a") is True
+    assert fabric.register_tenant(Tenant("a", "successor"))
+    assert fabric.check_access("a", outside) is False
+    assert [rule.tenant_id for rule in fabric.firewall.rules] == (["b"] if pushed_out else [])
+
+
+@pytest.mark.parametrize(("synapses_wanted", "handed_over"), [(1024, True), (1025, False)])
+def test_a_region_with_too_few_synapses_is_not_handed_over(
+    synapses_wanted: int, handed_over: bool
+) -> None:
+    """A preemptor gets the region only when the region has the synapses its policy asks for."""
+    fabric = fabric_with_a_holder(synapses_wanted)
+    assert (fabric.preempt("a", "b", cycle=1) is not None) is handed_over
+    held = {name: tenant.region_id for name, tenant in fabric.tenants.items()}
+    assert held == ({"a": None, "b": 0} if handed_over else {"a": 0, "b": None})

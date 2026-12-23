@@ -204,11 +204,13 @@ class Hypervisor:
         return True
 
     def remove_tenant(self, tenant_id: str) -> bool:
-        """Remove a tenant with its region, its firewall rule and the state saved for it.
+        """Remove a tenant with its region, its firewall rules and the state saved for it.
 
-        A later tenant may use the same id; it must not find anything of the former one.
+        A later tenant may use the same id; it must not find anything of the former one. A tenant
+        that was pushed out holds no region, but it may still have rules outside the lost one.
         """
         self.deallocate(tenant_id)
+        self.firewall.remove_tenant_rules(tenant_id)
         self.preemption.forget(tenant_id)
         return self.tenants.pop(tenant_id, None) is not None
 

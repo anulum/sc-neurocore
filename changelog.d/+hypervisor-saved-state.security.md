@@ -8,5 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-The hypervisor keeps the state that a preemption saved for a tenant only as long as the tenant is registered. A later
-tenant with the same id could restore the state of the former one.
+The hypervisor keeps the state that a preemption saved for a tenant, and the tenant's firewall rules, only as long as
+the tenant is registered. A later tenant with the same id could restore the state of the former one, and it could reach
+the addresses of rules that the former one kept after it had lost its region.

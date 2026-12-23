@@ -28718,7 +28718,7 @@ firewall enforcement, and live migration.
 - **deallocate**(tenant_id)
   - Release a tenant's hardware region.
 - **remove_tenant**(tenant_id)
-  - Remove a tenant with its region, its firewall rule and the state saved for it.
+  - Remove a tenant with its region, its firewall rules and the state saved for it.
 - **preempt**(victim_id, preemptor_id, cycle)
   - Hand the victim's region to the preemptor, moving the firewall rule with it.
 - **schedule**(num_cycles)

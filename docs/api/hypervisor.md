@@ -21,8 +21,9 @@ from sc_neurocore.hypervisor.hypervisor import (
   addresses. It returns None and changes nothing otherwise, also when the
   victim's `QoSPolicy.preemptible` is false or its region is too small for the
   preemptor.
-- `remove_tenant` also drops the state saved at a preemption, so a later tenant
-  with the same id cannot restore it.
+- `remove_tenant` also drops the state saved at a preemption and every firewall
+  rule of the tenant, also those outside the region it lost, so a later tenant
+  with the same id cannot restore the state or use the rules.
 - The rule moves through `PreemptionManager.preempt(..., firewall=...)`: every
   victim rule that shares any address with the region is removed whole, and
   the preemptor gets one rule for the region. A victim rule that reaches across
