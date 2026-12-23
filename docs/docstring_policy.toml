@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5867
+expected_file_count = 5868
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -255,6 +255,10 @@ rationale = "A busy audit log delays only what is recorded, for one wait, and on
 [[file]]
 path = "tests/test_studio_browser_session_sequences.py"
 rationale = "The state-machine and thread tests of the browser sessions are fully documented."
+
+[[file]]
+path = "tests/test_studio_examples_show_what_they_say.py"
+rationale = "Every curated example runs through the service, and its text describes the result."
 
 [[file]]
 path = "tests/test_studio_held_call_signals.py"
