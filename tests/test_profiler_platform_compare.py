@@ -10,9 +10,12 @@
 
 from __future__ import annotations
 
-from sc_neurocore.profiler import (
-    compare,
-)
+from importlib.util import find_spec
+
+import pytest
+
+from sc_neurocore.energy import estimate
+from sc_neurocore.profiler import compare
 
 
 class TestCompare:
@@ -61,6 +64,23 @@ class TestCompare:
         r = results[0]
         assert r.platform == "rust"
         assert r.latency_ms > 0
+        assert r.available is (find_spec("sc_neurocore_engine") is not None)
+        assert r.notes == (
+            "assumes 0.1 µs per neuron and step" if r.available else "engine not installed"
+        )
+
+    @pytest.mark.parametrize(("platform", "microseconds"), [("python", 1.0), ("rust", 0.1)])
+    def test_a_processor_row_counts_neurons_and_steps_but_no_weights(
+        self, platform: str, microseconds: float
+    ) -> None:
+        """The time follows from neurons and steps alone, and the note names the assumption."""
+        small, large = (
+            compare([(inputs, 50)], duration=0.2, dt=0.001, platforms=[platform])[0]
+            for inputs in (1, 10_000)
+        )
+        assert small == large
+        assert small.latency_ms == pytest.approx(50 * 200 * microseconds / 1000)
+        assert small.energy_per_inf_nj == pytest.approx(small.latency_ms * small.power_mw * 1000)
 
     def test_fpga_platform(self) -> None:
         """The iCE40 FPGA estimate has a positive latency."""
@@ -71,6 +91,10 @@ class TestCompare:
         r = results[0]
         assert r.platform == "fpga_ice40"
         assert r.latency_ms > 0
+        report = estimate([(16, 8)], target="ice40")
+        assert r.energy_per_inf_nj == report.energy_per_inference_nj
+        assert r.latency_ms == pytest.approx(report.total_latency_cycles / 100_000)
+        assert r == compare([(16, 8)], duration=9.0, platforms=["fpga_ice40"])[0]
 
     def test_unknown_platform(self) -> None:
         """An unknown platform is reported as unavailable."""

@@ -6,21 +6,28 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Cross-platform performance profiler
 
-"""Compare SNN performance across CPU, Rust, and FPGA platforms.
+"""Set rough numbers for a network on a processor and on FPGAs side by side.
 
-Answers the question: "Which platform should I run this SNN on?"
-Measures or estimates latency, throughput, power, and energy for
-each platform, producing a comparison table and Pareto front.
+Nothing is measured. The processor rows multiply the neurons by the time steps and by a fixed time,
+whatever the number of weights; the FPGA rows come from the energy estimate and hold for one
+bitstream through each layer, not for ``duration / dt`` time steps.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from importlib.util import find_spec
+
+#: Assumed seconds for one neuron and one time step in Python and in the Rust engine.
+_PYTHON_SECONDS = 1e-6
+_RUST_SECONDS = 1e-7
+#: Assumed power of one processor core, in milliwatts.
+_CORE_POWER_MW = 10_000.0
 
 
 @dataclass
 class PlatformResult:
-    """Performance result for one platform."""
+    """Assumed or estimated performance on one platform."""
 
     platform: str
     latency_ms: float
@@ -38,26 +45,27 @@ def compare(
     bitstream_length: int = 256,
     platforms: list[str] | None = None,
 ) -> list[PlatformResult]:
-    """Compare SNN performance across platforms.
+    """Set the assumed and estimated numbers of several platforms side by side.
 
     Parameters
     ----------
-    layer_sizes : list of (n_inputs, n_neurons)
-        Network architecture.
-    duration : float
-        Simulation duration in seconds.
-    dt : float
-        Timestep.
-    bitstream_length : int
-        SC bitstream length for FPGA estimates.
-    platforms : list of str, optional
-        Platforms to compare. Default: all available.
-        Options: 'python', 'rust', 'fpga_ice40', 'fpga_artix7'
+    layer_sizes : list[tuple[int, int]]
+        Inputs and neurons of each layer.
+    duration : float, default=0.1
+        Simulated seconds, for the processor rows.
+    dt : float, default=0.001
+        Seconds of one time step, for the processor rows.
+    bitstream_length : int, default=256
+        Bits of one bitstream, for the FPGA rows.
+    platforms : list[str] | None, default=None
+        ``python``, ``rust`` and ``fpga_`` with the name of a target of the energy estimate.
+        None takes ``python``, ``rust``, ``fpga_ice40`` and ``fpga_artix7``.
 
     Returns
     -------
-    list of PlatformResult
-        One result per platform, sorted by energy efficiency.
+    list[PlatformResult]
+        One row for each platform, the least energy first. An unknown platform, and ``rust``
+        without the engine, are marked as not available and stand last.
     """
     if platforms is None:
         platforms = ["python", "rust", "fpga_ice40", "fpga_artix7"]
@@ -65,9 +73,9 @@ def compare(
     results = []
     for platform in platforms:
         if platform == "python":
-            results.append(_profile_python(layer_sizes, duration, dt))
+            results.append(_processor_row("python", _PYTHON_SECONDS, layer_sizes, duration, dt))
         elif platform == "rust":
-            results.append(_profile_rust(layer_sizes, duration, dt))
+            results.append(_processor_row("rust", _RUST_SECONDS, layer_sizes, duration, dt))
         elif platform.startswith("fpga_"):
             target = platform.replace("fpga_", "")
             results.append(_profile_fpga(layer_sizes, target, bitstream_length))
@@ -89,7 +97,19 @@ def compare(
 
 
 def format_table(results: list[PlatformResult]) -> str:
-    """Format comparison results as a readable table."""
+    """Write the rows of a comparison as a text table.
+
+    Parameters
+    ----------
+    results : list[PlatformResult]
+        Rows in the order in which they are to stand.
+
+    Returns
+    -------
+    str
+        Two lines of headings, a rule and one line for each row. A row that is not available has
+        ``N/A`` in place of its numbers.
+    """
     lines = [
         f"{'Platform':<16} {'Latency':>10} {'Throughput':>12} {'Power':>10} {'Energy':>10} {'Notes'}",
         f"{'':<16} {'(ms)':>10} {'(inf/s)':>12} {'(mW)':>10} {'(nJ)':>10}",
@@ -108,69 +128,33 @@ def format_table(results: list[PlatformResult]) -> str:
     return "\n".join(lines)
 
 
-def _profile_python(
-    layer_sizes: list[tuple[int, int]], duration: float, dt: float
+def _processor_row(
+    platform: str,
+    seconds_per_update: float,
+    layer_sizes: list[tuple[int, int]],
+    duration: float,
+    dt: float,
 ) -> PlatformResult:
-    """Measure Python/NumPy backend performance."""
-    total_neurons = sum(n for _, n in layer_sizes)
-    n_steps = int(round(duration / dt))
-
-    # Estimate: ~1 us per neuron per step on modern CPU
-    estimated_time_s = total_neurons * n_steps * 1e-6
-    latency_ms = estimated_time_s * 1000
-    throughput = 1.0 / max(estimated_time_s, 1e-9)
-
-    # CPU power estimate: ~10W for a single core
-    cpu_power_mw = 10000.0
-    energy_nj = cpu_power_mw * estimated_time_s * 1e6
-
+    """Return the row of a processor from an assumed time for one neuron and one time step."""
+    updates = sum(neurons for _, neurons in layer_sizes) * int(round(duration / dt))
+    seconds = updates * seconds_per_update
+    installed = platform == "python" or find_spec("sc_neurocore_engine") is not None
+    assumed = f"assumes {seconds_per_update * 1e6:g} µs per neuron and step"
     return PlatformResult(
-        platform="python",
-        latency_ms=latency_ms,
-        throughput_inf_per_s=throughput,
-        power_mw=cpu_power_mw,
-        energy_per_inf_nj=energy_nj,
-        notes="NumPy, single-core",
-    )
-
-
-def _profile_rust(layer_sizes: list[tuple[int, int]], duration: float, dt: float) -> PlatformResult:
-    """Estimate Rust NetworkRunner performance."""
-    total_neurons = sum(n for _, n in layer_sizes)
-    n_steps = int(round(duration / dt))
-
-    # Rust is ~10x faster than Python for neuron stepping
-    estimated_time_s = total_neurons * n_steps * 1e-7
-    latency_ms = estimated_time_s * 1000
-    throughput = 1.0 / max(estimated_time_s, 1e-9)
-
-    cpu_power_mw = 10000.0
-    energy_nj = cpu_power_mw * estimated_time_s * 1e6
-
-    try:
-        import sc_neurocore_engine  # noqa: F401
-
-        available = True  # pragma: no cover
-        notes = "Rayon parallel, SIMD"  # pragma: no cover
-    except ImportError:
-        available = False
-        notes = "Not installed (estimated)"
-
-    return PlatformResult(
-        platform="rust",
-        latency_ms=latency_ms,
-        throughput_inf_per_s=throughput,
-        power_mw=cpu_power_mw,
-        energy_per_inf_nj=energy_nj,
-        available=available,
-        notes=notes,
+        platform=platform,
+        latency_ms=seconds * 1000,
+        throughput_inf_per_s=1.0 / max(seconds, 1e-9),
+        power_mw=_CORE_POWER_MW,
+        energy_per_inf_nj=_CORE_POWER_MW * seconds * 1e6,
+        available=installed,
+        notes=assumed if installed else "engine not installed",
     )
 
 
 def _profile_fpga(
     layer_sizes: list[tuple[int, int]], target: str, bitstream_length: int
 ) -> PlatformResult:
-    """Estimate FPGA performance using energy estimator."""
+    """Return the row of an FPGA target from the energy estimate."""
     from sc_neurocore.energy import estimate
 
     report = estimate(

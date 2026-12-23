@@ -200,7 +200,7 @@ SC-NIR source-handoff role).
 
 `sc_neurocore.energy.estimate_folded_area(metrics, target=...)` turns that summary into a
 pre-synthesis area/latency/power estimate (`FoldedAreaEstimate`): it maps the folded counts
-onto the Yosys-calibrated per-block costs in `energy/fpga_models.py` — one PE per neuron type,
+onto the assumed per-block costs in `energy/fpga_models.py` — one PE per neuron type,
 a DSP (or LUT multiply on a DSP-less target) per shared multiplier, the weight-ROM mux, the
 spike-bus flip-flops, and `state_ram_bits` of BRAM — and converts `cycles_per_tick` into
 latency, time, and energy per tick. `compile-nir --interconnect folded` prints this estimate

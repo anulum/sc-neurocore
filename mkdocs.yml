@@ -140,9 +140,9 @@ nav:
       - ANN-to-SNN Conversion: tutorials/38_ann_to_snn_conversion.md
       - Learnable Delays: tutorials/39_learnable_delays.md
       - FPGA Deployment: tutorials/40_deploy_to_fpga.md
-      - Energy Estimation: tutorials/41_energy_estimation.md
+      - Estimate an FPGA Design: tutorials/41_energy_estimation.md
       - Spike Debugger: tutorials/42_spike_debugger.md
-      - Platform Profiler: tutorials/43_platform_profiler.md
+      - Compare Platforms: tutorials/43_platform_profiler.md
       - Model Compression: tutorials/44_model_compression.md
       - DVS Pipeline: tutorials/45_dvs_pipeline.md
       - NeuroBench: tutorials/46_neurobench.md

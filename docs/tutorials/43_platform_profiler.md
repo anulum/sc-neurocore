@@ -1,115 +1,139 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 43: Cross-Platform Performance Profiling
+# Tutorial 43: Compare Platforms
 
-Which platform should you run your SNN on? The profiler compares
-Python (NumPy), Rust engine, and multiple FPGA targets in one call,
-producing a ranked table of latency, throughput, power, and energy
-per inference.
+`compare` sets a network in Python, in the Rust engine and on an FPGA side by side. **It measures
+nothing.** The processor rows come from a rule of thumb and the FPGA rows from the
+[estimate of Tutorial 41](41_energy_estimation.md). The table shows which order of magnitude to
+expect. This page also shows how to measure your own network.
 
-## The Decision Problem
-
-You've trained an SNN. Now where do you deploy it?
-
-| Platform | Latency | Power | Dev Time | Best For |
-|----------|---------|-------|----------|----------|
-| Python (NumPy) | ~10 ms | ~15 W (CPU) | Minutes | Prototyping |
-| Rust engine | ~0.1 ms | ~15 W (CPU) | Minutes | Production server |
-| FPGA (ice40) | ~0.02 ms | ~5 mW | Hours | Ultra-low power edge |
-| FPGA (Artix-7) | ~0.005 ms | ~50 mW | Hours | High throughput |
-
-The profiler measures all of these for your specific network and
-produces a recommendation.
-
-## Compare All Platforms
+## The table
 
 ```python
+import sc_neurocore_engine  # for the Rust row
+
 from sc_neurocore.profiler import compare
 from sc_neurocore.profiler.platform_profiler import format_table
 
-results = compare(
-    layer_sizes=[(784, 128), (128, 10)],
-    bitstream_length=256,
-)
-print(format_table(results))
-# Platform        Latency     Throughput    Power     Energy/Inf
-# ─────────────────────────────────────────────────────────────
-# fpga_ice40      0.021 ms    47,619 inf/s  4.6 mW   98 nJ
-# fpga_ecp5       0.021 ms    47,619 inf/s  5.8 mW   121 nJ
-# rust            0.082 ms    12,195 inf/s  15.0 W    1,230,000 nJ
-# fpga_artix7     0.021 ms    47,619 inf/s  7.2 mW   151 nJ
-# python          12.9 ms     78 inf/s      15.0 W    193,500,000 nJ
+network = [(64, 32), (32, 10)]
+print(format_table(compare(network, bitstream_length=256)))
 ```
 
-The table is sorted by energy efficiency. FPGA wins by ~12,000× over
-Python and ~12× over Rust for energy per inference.
+```text
+Platform            Latency   Throughput      Power     Energy Notes
+                       (ms)      (inf/s)       (mW)       (nJ)
+---------------------------------------------------------------------------
+fpga_artix7            0.01     193798.4       2.05      10.56 fits 18%
+fpga_ice40             0.01     193798.4       4.21      21.72 EXCEEDS 152%
+rust                   0.42       2381.0   10000.00 4200000.00 assumes 0.1 µs per neuron and step
+python                 4.20        238.1   10000.00 42000000.00 assumes 1 µs per neuron and step
+```
 
-## Specific Platforms
-
-Compare only the platforms you're considering:
+The rows are sorted by energy. The Rust row needs the engine; without it, the row stands last and
+says so. Each platform can be asked for by name, and every FPGA target of the
+estimate has one:
 
 ```python
-results = compare(
-    layer_sizes=[(64, 32), (32, 10)],
-    platforms=["python", "rust", "fpga_artix7"],
-    bitstream_length=128,
-)
-for r in results:
-    print(f"{r.platform:15s}: {r.energy_per_inf_nj:>10.2f} nJ, "
-          f"{r.latency_ms:>8.3f} ms, {r.throughput_per_s:>10,} inf/s")
+for r in compare(network, platforms=["fpga_ice40", "fpga_ecp5", "fpga_artix7", "fpga_zynq"]):
+    print(f"{r.platform:12} {r.latency_ms * 1000:5.2f} µs  {r.energy_per_inf_nj:5.1f} nJ  {r.notes}")
 ```
 
-## Scaling Analysis
+```text
+fpga_artix7   5.16 µs   10.6 nJ  fits 18%
+fpga_zynq     5.16 µs   10.6 nJ  fits 22%
+fpga_ecp5     5.16 µs   14.6 nJ  fits 14%
+fpga_ice40    5.16 µs   21.7 nJ  EXCEEDS 152%
+```
 
-How does each platform scale with network size?
+A name that is not known gives a row that says so, and no error:
 
 ```python
-import matplotlib
-# (or just print the table)
-
-for n_hidden in [32, 64, 128, 256, 512]:
-    layers = [(784, n_hidden), (n_hidden, 10)]
-    results = compare(layers, platforms=["rust", "fpga_ice40"])
-    rust = next(r for r in results if r.platform == "rust")
-    fpga = next(r for r in results if r.platform == "fpga_ice40")
-    print(f"Hidden={n_hidden:>3d}: Rust={rust.latency_ms:.3f}ms, "
-          f"FPGA={fpga.latency_ms:.3f}ms, "
-          f"FPGA energy advantage={rust.energy_per_inf_nj / fpga.energy_per_inf_nj:.0f}×")
+unknown = compare(network, platforms=["tpu"])[0]
+print(unknown.available, unknown.notes)
 ```
 
-At small network sizes (hidden≤64), FPGA advantage is ~10,000×.
-At large sizes (hidden≥256), FPGA may not fit on iCE40 — switch to
-ECP5 or Artix-7.
+```text
+False Unknown platform 'tpu'
+```
 
-## Interpreting Results
+## Where the numbers come from
 
-**Choose FPGA when:**
+| Row | Time | Power |
+|-----|------|-------|
+| `python` | 1 µs for each neuron and time step | 10 W |
+| `rust` | a tenth of the Python time | 10 W |
+| `fpga_…` | bitstream length + 2 cycles for each layer, at 100 MHz | from the look-up tables |
 
-- Energy budget < 1 mW (battery, implant, sensor node)
-- Latency requirement < 100 µs (real-time control)
-- Network fits on target device
+Three things follow from that:
 
-**Choose Rust when:**
+- **The weights do not count on the processor.** A layer with 10 inputs and one with 10,000 get the
+  same time.
+- **The rows do different work.** The processor rows run `duration / dt` time steps, 100 by default.
+  The FPGA rows run one bitstream through each layer. The factor between them is therefore no
+  advantage of the FPGA.
+- **The FPGA rows are as rough as the estimate.** Its clock and its look-up tables are optimistic, as
+  Tutorial 41 shows with a synthesis.
 
-- Network is too large for FPGA
-- Need flexibility (change network without resynthesis)
-- Server deployment with high throughput
+```python
+few, many = (compare([(inputs, 32)], platforms=["python"])[0] for inputs in (10, 10_000))
+print(f"{few.latency_ms:.1f} ms, {many.latency_ms:.1f} ms")
+```
 
-**Choose Python when:**
+```text
+3.2 ms, 3.2 ms
+```
 
-- Prototyping and experimentation
-- Integration with other Python libraries
-- Training (FPGA can't train)
+## Measure your own network
 
-## Integration with Studio
+For the processor a measurement takes a few lines. Run the network once before the clock starts, so
+that imports and compilation do not count, and take the best of several runs:
 
-The Studio's Synthesis Dashboard shows FPGA resource usage. The
-energy estimate is available via the **Estimate** button (no Yosys
-needed). For a full platform comparison, run the profiler from Python.
+```python
+from time import perf_counter
 
-## References
+from sc_neurocore.network import Network, Population, Projection, SpikeMonitor
+from sc_neurocore.neurons import StochasticLIFNeuron
 
-- Sze et al. (2017). "Efficient Processing of Deep Neural Networks:
-  A Tutorial and Survey." Proceedings of the IEEE 105(12):2295-2329.
-- Horowitz (2014). "Computing's Energy Problem (and what we can do
-  about it)." ISSCC 2014 Keynote.
+
+def build():
+    source = Population(StochasticLIFNeuron, n=64, label="source")
+    target = Population(StochasticLIFNeuron, n=32, label="target")
+    return Network(source, target, Projection(source, target, weight=0.5, probability=0.5, seed=1), SpikeMonitor(target))
+
+
+def seconds(backend, runs=3):
+    build().run(0.1, dt=0.001, backend=backend)
+    best = float("inf")
+    for _ in range(runs):
+        network = build()
+        start = perf_counter()
+        network.run(0.1, dt=0.001, backend=backend)
+        best = min(best, perf_counter() - start)
+    return best
+
+
+measured = seconds("python")
+print(measured > 0)
+```
+
+```text
+True
+```
+
+`measured` holds the seconds for 100 steps on your machine. Use the same function with another
+backend, and state the processor, the versions and the number of runs with every number you publish.
+For an FPGA the time follows from the number of cycles and from the clock that place and route
+reaches, and the power from a measurement on the board.
+
+## How to choose
+
+- **Python** while the network still changes: it is the reference for every other backend, and
+  learning rules run there.
+- **Rust** for long runs and large networks on a server, when the engine supports the model.
+- **An FPGA** when the time of a step must be the same every time, or when there is no room or power
+  for a processor. Check first with a synthesis that the network fits.
+
+## See also
+
+- [Tutorial 41: Estimate an FPGA Design](41_energy_estimation.md)
+- [Platform Profiler](../api/profiler.md)

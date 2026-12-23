@@ -18202,16 +18202,16 @@ reg_bits : int
 Estimate FPGA resources from generated Verilog without synthesis.
 
 Uses pattern matching on the Verilog source to count multipliers, adders,
-registers, and LUTs. This is a heuristic — actual usage depends on the
-synthesis tool, but estimates are within ~20% for typical designs.
+registers, and LUTs. This is a heuristic whose distance from a synthesis has not been
+measured; actual usage depends on the synthesis tool.
 
 Parameters
 ----------
 verilog : str
     Generated Verilog source code.
-data_width : int
+data_width : int, default=16
     Neuron data width (for LUT estimation).
-has_dsp : bool
+has_dsp : bool, default=True
     True if target has DSP blocks (multiplies go to DSP, not LUTs).
 
 Returns
@@ -24262,20 +24262,20 @@ Estimate FPGA resources and power for an SNN.
 
 Parameters
 ----------
-layer_sizes : list of (n_inputs, n_neurons)
-    Architecture as list of layer dimensions.
-target : str
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
+    Inputs and neurons of each layer.
+target : str, default='ice40'
     FPGA target: 'ice40', 'ecp5', 'artix7', 'zynq'.
-bitstream_length : int
+bitstream_length : int, default=256
     SC bitstream length L (affects latency and precision).
-neuron_type : str
+neuron_type : str, default='lif'
     'lif' (clock-driven) or 'event' (event-driven); 'event' is the same as
     ``event_driven=True``.
-event_driven : bool
+event_driven : bool, default=False
     Use event-driven architecture (AER).
-clock_mhz : float
+clock_mhz : float, default=100.0
     Target clock frequency.
-include_infra : bool
+include_infra : bool, default=True
     Include AXI/DMA infrastructure cost.
 
 Returns
@@ -24319,8 +24319,8 @@ so it imports no compiler or bridge module, not even for type checking.
 ### Class `FoldedAreaEstimate`
 Area, latency, and power estimate for a folded-interconnect network.
 
-All counts are pre-synthesis estimates derived from Yosys-calibrated per-block
-costs; treat them as ~20%-accurate architectural guidance, not synthesis truth.
+All counts are pre-synthesis estimates from assumed per-block costs. They compare
+architectures with each other and do not replace a synthesis.
 
 - **__post_init__**()
   - Derive the totals, the energy per tick and the fit against the target budget.
@@ -24337,17 +24337,17 @@ Parameters
 metrics : FoldedMetrics
     The architectural summary attached to a folded compile
     (``NetworkCompilationResult.folded_metrics``, a ``FoldedResourceMetrics``).
-target : str
+target : str, default='ice40'
     FPGA target key in :data:`sc_neurocore.energy.fpga_models.TARGETS`
     (``'ice40'``, ``'ecp5'``, ``'artix7'``, ``'zynq'``).
-data_width : int
+data_width : int, default=16
     Fixed-point data width (the multiply and ROM-mux widths).
-clock_mhz : float
+clock_mhz : float, default=100.0
     Target clock frequency, used to turn cycles into time and energy.
-event_driven : bool
+event_driven : bool, default=False
     Charge the event-driven neuron cost and AER infrastructure instead of the
     clock-driven LIF cost.
-include_infra : bool
+include_infra : bool, default=True
     Add the AXI-Lite register-file (and AER, when ``event_driven``) infrastructure
     LUTs.
 
@@ -44034,33 +44034,45 @@ Full privacy governance contract for BCI/neural workflows.
 ## Module `profiler.platform_profiler`
 
 ### Class `PlatformResult`
-Performance result for one platform.
+Assumed or estimated performance on one platform.
 
 
 ### Function `compare(layer_sizes, duration, dt, bitstream_length, platforms)`
-Compare SNN performance across platforms.
+Set the assumed and estimated numbers of several platforms side by side.
 
 Parameters
 ----------
-layer_sizes : list of (n_inputs, n_neurons)
-    Network architecture.
-duration : float
-    Simulation duration in seconds.
-dt : float
-    Timestep.
-bitstream_length : int
-    SC bitstream length for FPGA estimates.
-platforms : list of str, optional
-    Platforms to compare. Default: all available.
-    Options: 'python', 'rust', 'fpga_ice40', 'fpga_artix7'
+layer_sizes : list&#91;tuple&#91;int, int&#93;&#93;
+    Inputs and neurons of each layer.
+duration : float, default=0.1
+    Simulated seconds, for the processor rows.
+dt : float, default=0.001
+    Seconds of one time step, for the processor rows.
+bitstream_length : int, default=256
+    Bits of one bitstream, for the FPGA rows.
+platforms : list&#91;str&#93; | None, default=None
+    ``python``, ``rust`` and ``fpga_`` with the name of a target of the energy estimate.
+    None takes ``python``, ``rust``, ``fpga_ice40`` and ``fpga_artix7``.
 
 Returns
 -------
-list of PlatformResult
-    One result per platform, sorted by energy efficiency.
+list&#91;PlatformResult&#93;
+    One row for each platform, the least energy first. An unknown platform, and ``rust``
+    without the engine, are marked as not available and stand last.
 
 ### Function `format_table(results)`
-Format comparison results as a readable table.
+Write the rows of a comparison as a text table.
+
+Parameters
+----------
+results : list&#91;PlatformResult&#93;
+    Rows in the order in which they are to stand.
+
+Returns
+-------
+str
+    Two lines of headings, a rule and one line for each row. A row that is not available has
+    ``N/A`` in place of its numbers.
 
 ---
 

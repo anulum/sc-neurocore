@@ -6,10 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — FPGA target models for energy estimation
 
-"""FPGA resource and power models calibrated against synthesis reports.
+"""FPGA targets and assumed costs of the stochastic computing blocks.
 
-LUT counts calibrated against Yosys synth_ice40 reports for SC-NeuroCore
-HDL modules. Power models use C_eff × V² × f × activity estimation.
+The look-up tables and flip-flops of a block are assumptions, not results of a synthesis; the API
+page of the energy estimate gives measured numbers beside them. The power model is
+C_eff × V² × f × activity.
 """
 
 from __future__ import annotations
@@ -45,7 +46,6 @@ class FPGATarget:
         return self.total_bram_kbits / 8.0
 
 
-# Calibrated against Yosys synthesis reports
 ICE40_HX8K = FPGATarget(
     name="ice40_hx8k",
     family="ice40",
@@ -98,8 +98,6 @@ TARGETS = {
 }
 
 
-# SC module resource costs (calibrated from Yosys synth_ice40 reports)
-# Format: (luts, ffs, bram_bits)
 @dataclass(frozen=True)
 class ModuleCost:
     """Resource cost for one SC module instance."""
@@ -110,7 +108,7 @@ class ModuleCost:
     description: str = ""
 
 
-# Per-neuron costs (from Yosys synthesis of sc_lif_neuron.v)
+# Per-neuron costs, without the multipliers of the neuron
 LIF_NEURON = ModuleCost(luts=120, ffs=48, description="Q8.8 LIF neuron")
 EVENT_NEURON = ModuleCost(luts=85, ffs=32, description="Event-driven LIF")
 

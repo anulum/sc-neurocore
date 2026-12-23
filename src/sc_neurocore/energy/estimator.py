@@ -12,8 +12,9 @@ Takes an SNN architecture description (layer sizes, neuron types,
 connectivity) and an FPGA target, returns estimated LUTs, BRAM,
 dynamic power (mW), and energy per inference (nJ) in <1 second.
 
-Calibrated against Yosys synth_ice40 reports for SC-NeuroCore HDL.
-Accuracy target: within 20% of actual synthesis for our modules.
+The block costs are assumptions and no result of a synthesis: they leave out the multipliers and
+the conversion of a neuron's sum to a current. The API page of the energy estimate sets them beside
+measured numbers. Use the estimate to compare variants, not to choose a device.
 """
 
 from __future__ import annotations
@@ -162,20 +163,20 @@ def estimate(
 
     Parameters
     ----------
-    layer_sizes : list of (n_inputs, n_neurons)
-        Architecture as list of layer dimensions.
-    target : str
+    layer_sizes : list[tuple[int, int]]
+        Inputs and neurons of each layer.
+    target : str, default='ice40'
         FPGA target: 'ice40', 'ecp5', 'artix7', 'zynq'.
-    bitstream_length : int
+    bitstream_length : int, default=256
         SC bitstream length L (affects latency and precision).
-    neuron_type : str
+    neuron_type : str, default='lif'
         'lif' (clock-driven) or 'event' (event-driven); 'event' is the same as
         ``event_driven=True``.
-    event_driven : bool
+    event_driven : bool, default=False
         Use event-driven architecture (AER).
-    clock_mhz : float
+    clock_mhz : float, default=100.0
         Target clock frequency.
-    include_infra : bool
+    include_infra : bool, default=True
         Include AXI/DMA infrastructure cost.
 
     Returns

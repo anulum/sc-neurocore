@@ -55,9 +55,9 @@
 - [ANN-to-SNN Conversion](https://anulum.github.io/sc-neurocore/tutorials/38_ann_to_snn_conversion/): SC-NeuroCore converts trained PyTorch ANNs to rate-coded spiking neural networks.
 - [Learnable Delays](https://anulum.github.io/sc-neurocore/tutorials/39_learnable_delays/): SC-NeuroCore supports trainable per-synapse delays in PyTorch surrogate gradient training.
 - [FPGA Deployment](https://anulum.github.io/sc-neurocore/tutorials/40_deploy_to_fpga/): sc-neurocore deploy scaffolds an FPGA synthesis project in one command: a generic LIF neuron module, the SC-NeuroCore HDL library and build scripts for Yosys or Vivado.
-- [Energy Estimation](https://anulum.github.io/sc-neurocore/tutorials/41_energy_estimation/): Predict FPGA resource usage, power consumption, and energy per inference in under one second — before running any synthesis tool.
+- [Estimate an FPGA Design](https://anulum.github.io/sc-neurocore/tutorials/41_energy_estimation/): estimate turns the sizes of a network into look-up tables, block RAM, power and energy for four FPGA targets.
 - [Spike Debugger](https://anulum.github.io/sc-neurocore/tutorials/42_spike_debugger/): When your SNN gives wrong answers, the spike debugger tells you where and why.
-- [Platform Profiler](https://anulum.github.io/sc-neurocore/tutorials/43_platform_profiler/): Which platform should you run your SNN on?
+- [Compare Platforms](https://anulum.github.io/sc-neurocore/tutorials/43_platform_profiler/): compare sets a network in Python, in the Rust engine and on an FPGA side by side.
 - [Model Compression](https://anulum.github.io/sc-neurocore/tutorials/44_model_compression/): Trained SNN models are often too large for small FPGAs or edge neuromorphic chips.
 - [DVS Pipeline](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): Dynamic Vision Sensors (DVS) output asynchronous events instead of frames — each pixel independently reports brightness changes with microsecond resolution.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
@@ -177,7 +177,7 @@
 - [ANN-to-SNN Conversion](https://anulum.github.io/sc-neurocore/api/conversion/): Convert trained PyTorch ANNs to rate-coded spiking neural networks.
 - [Identity Substrate](https://anulum.github.io/sc-neurocore/api/identity/): Persistent spiking neural network for identity continuity.
 - [AI-Optimised Neurons](https://anulum.github.io/sc-neurocore/api/ai_neurons/): Nine novel neuron models designed for AI workloads, not biological simulation.
-- [Energy Estimator](https://anulum.github.io/sc-neurocore/api/energy/): Pre-silicon FPGA resource and power estimation.
+- [Energy Estimator](https://anulum.github.io/sc-neurocore/api/energy/): A rough estimate of the look-up tables, block RAM, power and energy of a network on an FPGA, without a synthesis.
 - [Spike Debugger](https://anulum.github.io/sc-neurocore/api/debug/): Three complementary debug surfaces for stochastic-computing and spiking neural networks: an offline spike tracer + analyser for post-mortem divergence and causality analysis, a live bitstream…
 - [Streaming Server](https://anulum.github.io/sc-neurocore/api/serve/): An HTTP/JSON server that runs a network one time step per request.
 - [Platform Profiler](https://anulum.github.io/sc-neurocore/api/profiler/): Estimates of latency, power and energy of an SNN in Python, in Rust and on FPGAs.

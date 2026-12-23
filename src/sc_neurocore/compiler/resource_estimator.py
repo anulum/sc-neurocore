@@ -57,16 +57,16 @@ def estimate_resources(
     """Estimate FPGA resources from generated Verilog without synthesis.
 
     Uses pattern matching on the Verilog source to count multipliers, adders,
-    registers, and LUTs. This is a heuristic — actual usage depends on the
-    synthesis tool, but estimates are within ~20% for typical designs.
+    registers, and LUTs. This is a heuristic whose distance from a synthesis has not been
+    measured; actual usage depends on the synthesis tool.
 
     Parameters
     ----------
     verilog : str
         Generated Verilog source code.
-    data_width : int
+    data_width : int, default=16
         Neuron data width (for LUT estimation).
-    has_dsp : bool
+    has_dsp : bool, default=True
         True if target has DSP blocks (multiplies go to DSP, not LUTs).
 
     Returns

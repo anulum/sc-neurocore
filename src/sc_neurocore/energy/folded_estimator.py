@@ -14,11 +14,10 @@ in BRAM, and walks the network one neuron per cycle. Its resource profile is
 therefore unlike the fully-unrolled direct path that :mod:`sc_neurocore.energy.estimator`
 models (one neuron datapath per neuron); this module maps the architectural counts
 in a :class:`~sc_neurocore.nir_bridge.fpga_compilation_result.FoldedResourceMetrics` summary
-onto the same Yosys-calibrated per-block costs in :mod:`sc_neurocore.energy.fpga_models`,
-so the folded estimate inherits those primitives' accuracy (~20% of synthesis) rather
-than introducing new, uncalibrated coefficients.
+onto the same assumed per-block costs in :mod:`sc_neurocore.energy.fpga_models`, so both
+estimates are comparable and equally rough.
 
-Modelled resource terms (each from a calibrated primitive or the existing mux/multiply
+Modelled resource terms (each from an assumed block cost or the existing mux/multiply
 convention reused from :func:`sc_neurocore.energy.estimator.estimate`):
 
 * **PE pool** — one combinational neuron datapath per distinct type
@@ -104,8 +103,8 @@ class FoldedMetrics(Protocol):
 class FoldedAreaEstimate:
     """Area, latency, and power estimate for a folded-interconnect network.
 
-    All counts are pre-synthesis estimates derived from Yosys-calibrated per-block
-    costs; treat them as ~20%-accurate architectural guidance, not synthesis truth.
+    All counts are pre-synthesis estimates from assumed per-block costs. They compare
+    architectures with each other and do not replace a synthesis.
     """
 
     target: str
@@ -219,17 +218,17 @@ def estimate_folded_area(
     metrics : FoldedMetrics
         The architectural summary attached to a folded compile
         (``NetworkCompilationResult.folded_metrics``, a ``FoldedResourceMetrics``).
-    target : str
+    target : str, default='ice40'
         FPGA target key in :data:`sc_neurocore.energy.fpga_models.TARGETS`
         (``'ice40'``, ``'ecp5'``, ``'artix7'``, ``'zynq'``).
-    data_width : int
+    data_width : int, default=16
         Fixed-point data width (the multiply and ROM-mux widths).
-    clock_mhz : float
+    clock_mhz : float, default=100.0
         Target clock frequency, used to turn cycles into time and energy.
-    event_driven : bool
+    event_driven : bool, default=False
         Charge the event-driven neuron cost and AER infrastructure instead of the
         clock-driven LIF cost.
-    include_infra : bool
+    include_infra : bool, default=True
         Add the AXI-Lite register-file (and AER, when ``event_driven``) infrastructure
         LUTs.
 

@@ -240,7 +240,7 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
             f"{fm.cycles_per_tick} cycles/tick "
             f"(collapses {fm.direct_neuron_instances} direct neuron instances)"
         )
-        # Map the folded resource counts onto the Yosys-calibrated per-block costs to
+        # Map the folded resource counts onto the assumed per-block costs to
         # report a pre-synthesis area/latency/power estimate (skips the non-FPGA 'web'
         # target, which has no resource model).
         from sc_neurocore.energy import estimate_folded_area

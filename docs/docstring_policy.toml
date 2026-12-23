@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5918
+expected_file_count = 5920
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -43,6 +43,10 @@ rationale = "Block floating-point quantisation of weights with one shared expone
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/cdc_synchroniser.py"
 rationale = "Write a Verilog module that brings a signal or a word into another clock."
+
+[[file]]
+path = "src/sc_neurocore/compiler/resource_estimator.py"
+rationale = "Resource estimation utilities for compiled neuron modules."
 
 [[file]]
 path = "src/sc_neurocore/control/adaptive_loop.py"
@@ -111,6 +115,10 @@ rationale = "Layers and a trainer that learn at every step without stored activa
 [[file]]
 path = "src/sc_neurocore/privacy/dp_snn.py"
 rationale = "Noise on single spikes, a sum of the privacy it costs, and a simple membership test."
+
+[[file]]
+path = "src/sc_neurocore/profiler/platform_profiler.py"
+rationale = "Set rough numbers for a network on a processor and on FPGAs side by side."
 
 [[file]]
 path = "src/sc_neurocore/quantum/param_shift.py"

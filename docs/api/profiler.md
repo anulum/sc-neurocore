@@ -11,7 +11,7 @@ results = compare(layer_sizes=[(64, 32), (32, 10)], platforms=["python", "rust",
 print(format_table(results))
 ```
 
-See [Tutorial 43: Platform Profiler](../tutorials/43_platform_profiler.md).
+See [Tutorial 43: Compare Platforms](../tutorials/43_platform_profiler.md).
 
 ::: sc_neurocore.profiler
     options:

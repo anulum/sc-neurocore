@@ -7465,7 +7465,7 @@
         "numeric": [
           "multiplicative operators"
         ],
-        "operators": 19,
+        "operators": 13,
         "basis": "c"
       },
       "stubs": [
@@ -7473,7 +7473,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/platform_profiler.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "91/104",
+          "verbatim_line_share": "57/104",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
