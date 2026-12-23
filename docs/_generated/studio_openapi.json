@@ -4154,7 +4154,7 @@
         "type": "object"
       },
       "StudioAuditQuarantineArchivePurgeRequest": {
-        "description": "Request body for admin audit quarantine archive retention purges.",
+        "description": "Request body for admin audit quarantine archive retention purges.\n\n``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed;\nwith it no other archive is removed.",
         "properties": {
           "retain_latest": {
             "default": 10,
@@ -4162,6 +4162,24 @@
             "minimum": 1.0,
             "title": "Retain Latest",
             "type": "integer"
+          },
+          "reviewed_job_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Job Ids"
           }
         },
         "title": "StudioAuditQuarantineArchivePurgeRequest",
@@ -9931,7 +9949,7 @@
     },
     "/api/studio/audit/quarantine/archive/purge": {
       "post": {
-        "description": "Purge archive jobs marked as retention prune candidates.",
+        "description": "Purge the prune candidates, only the reviewed ones if the request names them.",
         "operationId": "api_studio_audit_quarantine_archive_purge_api_studio_audit_quarantine_archive_purge_post",
         "requestBody": {
           "content": {

@@ -196,11 +196,12 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
     def api_studio_audit_quarantine_archive_purge(
         purge_request: StudioAuditQuarantineArchivePurgeRequest,
     ) -> dict[str, object]:
-        """Purge archive jobs marked as retention prune candidates."""
+        """Purge the prune candidates, only the reviewed ones if the request names them."""
         result = purge_studio_audit_quarantine_archive_prune_candidates(
             studio_job_manager.list_records(),
             purge_job=studio_job_manager.purge_terminal_record,
             retain_latest=purge_request.retain_latest,
+            reviewed_job_ids=purge_request.reviewed_job_ids,
         ).to_public_dict()
         return cast(dict[str, object], result)
 

@@ -15,9 +15,10 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import TypeAlias, cast
+from typing import Literal, TypeAlias, cast
 
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobRecord
+from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.policy import AUDIT_QUARANTINE_EXPORT_SCHEMA_VERSION
 
 STUDIO_AUDIT_QUARANTINE_ARCHIVE_SCHEMA_VERSION = "studio.audit-quarantine-archive.v1"
@@ -63,7 +64,6 @@ class StudioAuditQuarantineArchiveResult:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free quarantine archive result."""
-
         return {
             "archive_id": self.archive_id,
             "artifact_paths": list(self.artifact_paths),
@@ -101,7 +101,6 @@ class StudioAuditQuarantineArchiveValidation:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free validation result."""
-
         return {
             "archive_id": self.archive_id,
             "errors": list(self.errors),
@@ -150,7 +149,6 @@ class StudioAuditQuarantineArchiveRetentionEntry:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return this retention entry as a path-free JSON object."""
-
         return {
             "archive_id": self.archive_id,
             "artifact_paths": list(self.artifact_paths),
@@ -185,7 +183,6 @@ class StudioAuditQuarantineArchiveRetentionPlan:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free retention plan for operator APIs."""
-
         prune_candidate_count = sum(
             entry.disposition == "prune_candidate" for entry in self.entries
         )
@@ -224,7 +221,6 @@ class StudioAuditQuarantineArchiveRestoreResult:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free quarantine archive restore result."""
-
         return {
             "archive_id": self.archive_id,
             "artifact_paths": list(self.artifact_paths),
@@ -232,6 +228,30 @@ class StudioAuditQuarantineArchiveRestoreResult:
             "schema_version": STUDIO_AUDIT_QUARANTINE_ARCHIVE_RESTORE_SCHEMA_VERSION,
             "summary": self.summary,
         }
+
+
+@dataclass(frozen=True, slots=True)
+class StudioAuditQuarantineArchiveNotPurged:
+    """An archive that a purge was asked to remove and left alone.
+
+    Attributes
+    ----------
+    job_id : str
+        Studio job identifier of the archive.
+    reason : Literal["retained", "missing", "refused"]
+        The archive is among the newest that are kept, there is no such archive,
+        or the job service refused to remove it.
+    message : str
+        The reason as a sentence.
+    """
+
+    job_id: str
+    reason: Literal["retained", "missing", "refused"]
+    message: str
+
+    def to_public_dict(self) -> dict[str, JsonValue]:
+        """Return the archive and the reason as a path-free JSON object."""
+        return {"job_id": self.job_id, "message": self.message, "reason": self.reason}
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +268,8 @@ class StudioAuditQuarantineArchivePurgeResult:
         Number of archive-owner job records that were incomplete or malformed.
     retain_latest:
         Number of newest valid archives retained before purging older entries.
+    not_purged:
+        Archives the purge should have removed and did not, each with its reason.
     """
 
     purged_entries: tuple[StudioAuditQuarantineArchiveRetentionEntry, ...]
@@ -255,11 +277,12 @@ class StudioAuditQuarantineArchivePurgeResult:
     skipped_record_count: int
     retain_latest: int
     schema_version: str = STUDIO_AUDIT_QUARANTINE_ARCHIVE_PURGE_SCHEMA_VERSION
+    not_purged: tuple[StudioAuditQuarantineArchiveNotPurged, ...] = ()
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the path-free purge result for operator APIs."""
-
         return {
+            "not_purged": [archive.to_public_dict() for archive in self.not_purged],
             "purged_archive_count": len(self.purged_entries),
             "purged_entries": [entry.to_public_dict() for entry in self.purged_entries],
             "retained_archive_count": len(self.retained_entries),
@@ -298,7 +321,6 @@ def write_studio_audit_quarantine_archive(
     ValueError
         If the export payload is malformed or not the quarantine export schema.
     """
-
     now = (clock or _utc_now)().astimezone(UTC).replace(microsecond=0)
     archive_id = f"saqa_{context.job_id}"
     export_payload = _audit_quarantine_export_payload(quarantine_export)
@@ -363,7 +385,6 @@ def validate_studio_audit_quarantine_archive(
     StudioAuditQuarantineArchiveValidation
         Path-free validation verdict with stable error codes.
     """
-
     try:
         archive = _audit_quarantine_archive_payload(archive_payload)
         summary = cast(dict[str, JsonValue], archive["summary"])
@@ -417,7 +438,6 @@ def build_studio_audit_quarantine_archive_retention_plan(
     ValueError
         If ``retain_latest`` is not positive.
     """
-
     if retain_latest <= 0:
         raise ValueError("archive_retention_retain_latest_invalid")
     valid_entries: list[StudioAuditQuarantineArchiveRetentionEntry] = []
@@ -497,7 +517,6 @@ def write_studio_audit_quarantine_restore(
     ValueError
         If archive validation fails before restore materialization.
     """
-
     validation = validate_studio_audit_quarantine_archive(
         archive_payload,
         manifest_payload=manifest_payload,
@@ -557,46 +576,85 @@ def purge_studio_audit_quarantine_archive_prune_candidates(
     *,
     purge_job: Callable[[str], StudioJobRecord],
     retain_latest: int = 10,
+    reviewed_job_ids: Sequence[str] | None = None,
 ) -> StudioAuditQuarantineArchivePurgeResult:
     """Purge archive jobs marked as retention prune candidates.
 
+    The plan is made anew from ``records``. An archive written since an operator
+    reviewed the plan pushes an older one out of the newest ``retain_latest``, so
+    a purge that follows a review names what was reviewed, and nothing else goes.
+
     Parameters
     ----------
-    records:
+    records : Sequence[StudioJobRecord]
         Studio job records from the local job manager before deletion.
-    purge_job:
+    purge_job : Callable[[str], StudioJobRecord]
         Callable that performs the path-confined job purge for one job ID.
-    retain_latest:
+    retain_latest : int, default=10
         Number of newest valid quarantine archives to keep.
+    reviewed_job_ids : Sequence[str] | None, default=None
+        Job identifiers of the prune candidates that were reviewed. Without them
+        every prune candidate is purged.
 
     Returns
     -------
     StudioAuditQuarantineArchivePurgeResult
-        Path-free summary of purged and retained archive entries.
+        Path-free summary of purged and retained archive entries. An archive that
+        is gone or that ``purge_job`` refuses to remove does not end the purge; it
+        is named in ``not_purged``.
 
     Raises
     ------
     ValueError
         If ``retain_latest`` is not positive.
     """
-
     retention_plan = build_studio_audit_quarantine_archive_retention_plan(
         records,
         retain_latest=retain_latest,
     )
+    asked = {
+        entry.job_id for entry in retention_plan.entries if entry.disposition == "prune_candidate"
+    }
+    unknown: set[str] = set()
+    if reviewed_job_ids is not None:
+        unknown = set(reviewed_job_ids) - {entry.job_id for entry in retention_plan.entries}
+        asked = set(reviewed_job_ids) - unknown
     purged_entries: list[StudioAuditQuarantineArchiveRetentionEntry] = []
     retained_entries: list[StudioAuditQuarantineArchiveRetentionEntry] = []
+    not_purged: list[StudioAuditQuarantineArchiveNotPurged] = []
     for entry in retention_plan.entries:
-        if entry.disposition == "prune_candidate":
-            purge_job(entry.job_id)
-            purged_entries.append(entry)
-        else:
+        if entry.job_id not in asked:
             retained_entries.append(entry)
+            continue
+        if entry.disposition == "retain":
+            retained_entries.append(entry)
+            not_purged.append(
+                StudioAuditQuarantineArchiveNotPurged(
+                    entry.job_id, "retained", f"It is among the newest {retain_latest} archives."
+                )
+            )
+            continue
+        try:
+            purge_job(entry.job_id)
+        except KeyError:
+            unknown.add(entry.job_id)
+        except StudioJobRefused as refusal:
+            retained_entries.append(entry)
+            not_purged.append(
+                StudioAuditQuarantineArchiveNotPurged(entry.job_id, "refused", str(refusal))
+            )
+        else:
+            purged_entries.append(entry)
+    not_purged.extend(
+        StudioAuditQuarantineArchiveNotPurged(job_id, "missing", "There is no such archive.")
+        for job_id in sorted(unknown)
+    )
     return StudioAuditQuarantineArchivePurgeResult(
         purged_entries=tuple(purged_entries),
         retained_entries=tuple(retained_entries),
         skipped_record_count=retention_plan.skipped_record_count,
         retain_latest=retain_latest,
+        not_purged=tuple(not_purged),
     )
 
 

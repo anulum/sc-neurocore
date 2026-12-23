@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5898
+expected_file_count = 5900
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -159,6 +159,10 @@ rationale = "Measured behaviour facet: probe a model across a current sweep."
 [[file]]
 path = "src/sc_neurocore/studio/platform/audit_log_lock.py"
 rationale = "Keep the processes that share one audit log apart."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/audit_quarantine_archive.py"
+rationale = "Audit quarantine archive contracts for SC-NeuroCore Studio."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_purge_recovery.py"
@@ -351,6 +355,10 @@ rationale = "Hold the modules the wheel ships to leaving sys.path unchanged, wit
 [[file]]
 path = "tests/test_studio_audit_log_waiting.py"
 rationale = "A busy audit log delays only what is recorded, for one wait, and only its account may hold it."
+
+[[file]]
+path = "tests/test_studio_audit_quarantine_purge.py"
+rationale = "A purge removes the reviewed prune candidates and names what it left alone."
 
 [[file]]
 path = "tests/test_studio_browser_session_sequences.py"

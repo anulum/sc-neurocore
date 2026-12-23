@@ -1341,9 +1341,17 @@ download, and hand off the restore artefact before any destructive or
 chain-mutating action.
 After reviewing retention state, administrators can execute the retention purge
 through `POST /api/studio/audit/quarantine/archive/purge` with
-`{"retain_latest": 10}`. The route recomputes the retention plan and removes
-only archive jobs marked as `prune_candidate`; retained archives and non-archive
-jobs are left untouched.
+`{"retain_latest": 10, "reviewed_job_ids": ["sj_..."]}`. The route recomputes
+the retention plan and removes only archive jobs marked as `prune_candidate`;
+retained archives and non-archive jobs are left untouched. `reviewed_job_ids`
+holds the job ids of the prune candidates that were reviewed, 1 to 1000 of them.
+With it, an archive that became a candidate since the review stays, listed in
+`retained_entries` with its disposition `prune_candidate`. Without it every
+candidate is removed, which suits a script that keeps the newest archives.
+`not_purged` names each archive that should have gone and did not, with a
+`message` and a `reason`: `retained` if it is among the newest now, `missing` if
+there is no such archive, `refused` if the job service would not remove it. One
+such archive does not end the purge.
 When `SC_NEUROCORE_STUDIO_AUDIT_ROTATION_BYTES` is set, the retained-file count
 must be a positive integer so rotation always keeps at least one archived JSONL
 segment for incident review and retained-chain verification.

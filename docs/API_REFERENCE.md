@@ -53063,6 +53063,9 @@ Request body for admin audit quarantine archive restore materialization.
 ### Class `StudioAuditQuarantineArchivePurgeRequest`
 Request body for admin audit quarantine archive retention purges.
 
+``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed;
+with it no other archive is removed.
+
 
 ### Class `StudioTrainingWeightRestoreRequest`
 Request body for admin training weight-restore materialization.
@@ -58338,6 +58341,22 @@ artifact_paths:
 - **to_public_dict**()
   - Return the path-free quarantine archive restore result.
 
+### Class `StudioAuditQuarantineArchiveNotPurged`
+An archive that a purge was asked to remove and left alone.
+
+Attributes
+----------
+job_id : str
+    Studio job identifier of the archive.
+reason : Literal&#91;"retained", "missing", "refused"&#93;
+    The archive is among the newest that are kept, there is no such archive,
+    or the job service refused to remove it.
+message : str
+    The reason as a sentence.
+
+- **to_public_dict**()
+  - Return the archive and the reason as a path-free JSON object.
+
 ### Class `StudioAuditQuarantineArchivePurgeResult`
 Path-free result returned after purging archive prune candidates.
 
@@ -58351,6 +58370,8 @@ skipped_record_count:
     Number of archive-owner job records that were incomplete or malformed.
 retain_latest:
     Number of newest valid archives retained before purging older entries.
+not_purged:
+    Archives the purge should have removed and did not, each with its reason.
 
 - **to_public_dict**()
   - Return the path-free purge result for operator APIs.
@@ -58442,22 +58463,31 @@ Raises
 ValueError
     If archive validation fails before restore materialization.
 
-### Function `purge_studio_audit_quarantine_archive_prune_candidates(records, *, purge_job, retain_latest)`
+### Function `purge_studio_audit_quarantine_archive_prune_candidates(records, *, purge_job, retain_latest, reviewed_job_ids)`
 Purge archive jobs marked as retention prune candidates.
+
+The plan is made anew from ``records``. An archive written since an operator
+reviewed the plan pushes an older one out of the newest ``retain_latest``, so
+a purge that follows a review names what was reviewed, and nothing else goes.
 
 Parameters
 ----------
-records:
+records : Sequence&#91;StudioJobRecord&#93;
     Studio job records from the local job manager before deletion.
-purge_job:
+purge_job : Callable&#91;&#91;str&#93;, StudioJobRecord&#93;
     Callable that performs the path-confined job purge for one job ID.
-retain_latest:
+retain_latest : int, default=10
     Number of newest valid quarantine archives to keep.
+reviewed_job_ids : Sequence&#91;str&#93; | None, default=None
+    Job identifiers of the prune candidates that were reviewed. Without them
+    every prune candidate is purged.
 
 Returns
 -------
 StudioAuditQuarantineArchivePurgeResult
-    Path-free summary of purged and retained archive entries.
+    Path-free summary of purged and retained archive entries. An archive that
+    is gone or that ``purge_job`` refuses to remove does not end the purge; it
+    is named in ``not_purged``.
 
 Raises
 ------
