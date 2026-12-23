@@ -65,7 +65,15 @@ describe("analysis job failure sentences", () => {
 
   it("names a failure class it does not know", () => {
     expect(analysisJobErrorMessage("ZeroDivisionError")).toBe(
-      "The analysis failed on the server (ZeroDivisionError).",
+      "The analysis failed (ZeroDivisionError).",
     );
+  });
+
+  it.each(["The analysis was cancelled.", "Is the service running?", "Out of memory!"])("shows a finished sentence as it is: %s", (sentence) => {
+    expect(analysisJobErrorMessage(sentence)).toBe(sentence);
+  });
+
+  it("sets a reason that only holds a full stop into a sentence", () => {
+    expect(analysisJobErrorMessage("only 0.1 ms per step is accepted")).toBe("The analysis failed (only 0.1 ms per step is accepted).");
   });
 });

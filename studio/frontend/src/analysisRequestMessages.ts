@@ -79,13 +79,15 @@ const JOB_FAILURES: Readonly<Record<string, string>> = {
 /**
  * Say in words why an analysis job failed.
  *
- * The job worker reports only an error class or a short status (it never
- * returns a message that could carry a path), and the header showed that
- * class name, such as `ModelSimulationFailure`, as the explanation.
+ * What is known of the failure can be a sentence already, from the service or
+ * from this page, and then it is shown as it is. An error class such as
+ * `ModelSimulationFailure`, a code or a bare reason is set into a sentence. It
+ * does not say where the analysis failed: a request that never arrived did not
+ * fail on the server.
  *
- * @param code - The class name or status the job failed with.
+ * @param reason - What the job failed with.
  * @returns A sentence; an unknown code is named rather than hidden.
  */
-export function analysisJobErrorMessage(code: string): string {
-  return JOB_FAILURES[code] ?? `The analysis failed on the server (${code}).`;
+export function analysisJobErrorMessage(reason: string): string {
+  return JOB_FAILURES[reason] ?? (/[.!?]$/.test(reason) ? reason : `The analysis failed (${reason}).`);
 }
