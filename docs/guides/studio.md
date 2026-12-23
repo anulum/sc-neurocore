@@ -65,8 +65,10 @@ left-panel section is a readiness panel derived from
 root, runtime-limit, and capability gaps into `ready`, `warning`, and
 `blocked` rows before the operator opens Admin or runs release preflight.
 In a deployment that requires sign-in, Studio reloads this status after
-restoring your session. Signing out clears the previous session's operator
-status and evidence links. Sign in and use **Refresh** to read the current status.
+restoring your session. **Logout** asks whether to save the open work to a
+project or to close it, then loads the page afresh, without that work and
+without the previous session's operator status and evidence links. Sign in and
+use **Refresh** to read the current status.
 
 If the model, experiment or template library cannot load, Studio shows a separate alert
 with a **Retry** button for that library. Previously loaded entries remain

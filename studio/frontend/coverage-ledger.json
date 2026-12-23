@@ -282,10 +282,8 @@
       "branches": 100
     },
     "src/components/AuthControl.tsx": {
-      "statements": 45.45,
-      "branches": 75,
-      "reason": "The default frontend cohort leaves 6 statements and 1 branch unexercised.",
-      "todo": "Sign in, expire the session and sign out through the application and verify focus and visible session status."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/BackendMatrix.tsx": {
       "statements": 100,
@@ -514,6 +512,10 @@
       "branches": 100
     },
     "src/components/SessionStorageStatus.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/components/SignOutDialog.tsx": {
       "statements": 100,
       "branches": 100
     },
@@ -1036,6 +1038,10 @@
       "branches": 100
     },
     "src/studioExperimentKey.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/studioFreshPage.ts": {
       "statements": 100,
       "branches": 100
     },

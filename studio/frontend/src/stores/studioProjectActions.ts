@@ -99,16 +99,17 @@ export function createStudioProjectActions(
     try {
       submitted = structuredClone(studioProjectSaveState(get()));
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
-      if (!awaited()) return;
+      if (!awaited()) return null;
       set(current => ({
         ...(workspace === versions.opened && studioProjectSavedState(projectSaveResult)),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
         refusedEdit: remainingFeedback(name, refusedEdit, current.refusedEdit),
       }));
       await get().listServerProjects();
+      return null;
     } catch (e) {
-      if (!awaited()) return;
       const { error, ...conflict } = studioProjectSaveFailureState(e, name, expected);
+      if (!awaited()) return error;
       if (e instanceof StudioRequestError && (e.status === 409 || e.status === 503)) {
         const rejected = conflict.refusedEdit && submitted
           ? { ...conflict.refusedEdit, state: submitted }
@@ -126,6 +127,7 @@ export function createStudioProjectActions(
           projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
         }));
       }
+      return error;
     }
   },
 

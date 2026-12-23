@@ -13,6 +13,10 @@ import { readStoredStudioSessions } from "../studioSavedSessions";
 import { defaultEquationIrConfiguration } from "../equationIrConfig";
 import { initialGraphWorkspaceId } from "../graphJobRecovery";
 import { studioAdminSessionState } from "../adminStoreState";
+import { beginPage } from "../studioFreshPage";
+
+/** Read first of all: after a sign-out, nothing below may start from what the tab still remembers. */
+const signOutNotice = beginPage();
 
 /**
  * What every Studio field holds before anything has happened.
@@ -39,7 +43,7 @@ export const studioInitialData = {
   models: [], selectedModelName: "", modelDetail: null, modelParams: {},
   modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,
-  authSession: null, authLoading: false, authError: null,
+  authSession: null, authLoading: false, authError: signOutNotice,
   ...studioAdminSessionState,
   templates: [], presets: [],
   dt: 0.1, duration: 100, current: 10, protocol: "constant",

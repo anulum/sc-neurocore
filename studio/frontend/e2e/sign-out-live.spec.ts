@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — Source/config provenance header
+
+import { randomBytes } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
+import { scanAccessibility } from "./accessibilityScan";
+
+// The test uses disposable credentials and keeps authentication response bodies out of traces.
+test.use({ trace: "off" });
+
+const password = randomBytes(32).toString("base64url");
+let server: CandidateTestServer;
+
+test.beforeAll(async () => { server = await startCandidateTestServer(password, ["studio.admin"]); });
+test.afterAll(async () => { await server.stop(); });
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto(`${server.origin}/studios/sc-neurocore/`);
+  await signIn(page);
+});
+
+/**
+ * Sign in with the disposable account and wait for the session.
+ *
+ * @param page - The built workbench.
+ */
+async function signIn(page: Page): Promise<void> {
+  await page.getByLabel("Studio username", { exact: true }).fill("alice");
+  await page.getByLabel("Studio password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Login browser session" }).click();
+  await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
+}
+
+/**
+ * The slider that sets how long a run lasts: a setting every project keeps.
+ *
+ * @param page - The built workbench.
+ * @returns The control.
+ */
+const runLength = (page: Page) => page.getByRole("slider", { name: "T (ms)", exact: true });
+
+/**
+ * Work on the page: choose another run length, and leave a mark that only this loaded page has.
+ *
+ * @param page - The built workbench.
+ * @returns The run length before and after.
+ */
+async function work(page: Page): Promise<{ before: string; after: string }> {
+  await expect(runLength(page)).toBeEnabled();
+  const before = await runLength(page).inputValue();
+  await runLength(page).focus();
+  await page.keyboard.press("ArrowRight");
+  const after = await runLength(page).inputValue();
+  expect(after).not.toBe(before);
+  await page.evaluate(() => { document.documentElement.dataset.workedOn = "true"; });
+  return { before, after };
+}
+
+/**
+ * Wait for the page of the next person: loaded afresh, signed out, with nothing of the work.
+ *
+ * @param page - The built workbench.
+ * @param before - The run length a fresh page starts with.
+ */
+async function expectFreshPage(page: Page, before: string): Promise<void> {
+  await expect(page.locator("html[data-worked-on]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
+  await expect(runLength(page)).toHaveValue(before);
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual([]);
+  expect(new URL(page.url()).hash).toBe("");
+}
+
+/**
+ * End the person's session from somewhere else, so that the service refuses to end it again.
+ *
+ * @param page - The built workbench.
+ */
+async function endSessionElsewhere(page: Page): Promise<void> {
+  const status = await page.evaluate(async () => (await fetch("/api/studio/auth/logout", {
+    method: "POST", headers: { authorization: `Bearer ${sessionStorage.getItem("sc-neurocore-studio-auth-token") ?? ""}` },
+  })).status);
+  expect(status).toBe(200);
+}
+
+test("staying keeps the work, and closing it leaves a fresh page to the next person", async ({ page }) => {
+  const { before, after } = await work(page);
+  await page.evaluate(() => { sessionStorage.setItem("sc-studio-fit-job", "job-of-the-person-who-leaves"); });
+  const dialog = page.getByRole("dialog", { name: "Sign out" });
+  const logout = page.getByRole("button", { name: "Logout browser session" });
+
+  await logout.click();
+  await expect(dialog.getByLabel("Project name")).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Save and sign out" })).toBeDisabled();
+  expect((await scanAccessibility(page, "dialog:Sign out")).findings).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(logout).toBeFocused();
+  await logout.click();
+  await dialog.getByRole("button", { name: "Stay signed in" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(logout).toBeFocused();
+  await expect(runLength(page)).toHaveValue(after);
+
+  // A share link stands in the address, so the fresh page is another address than this one.
+  await page.evaluate(() => { history.replaceState(null, "", "#s=an-experiment"); });
+  const entries = await page.evaluate(() => history.length);
+  await logout.click();
+  await dialog.getByRole("button", { name: "Close without saving" }).click();
+  await expectFreshPage(page, before);
+  // The fresh page took the place of the one with the work, so there is no way back to it.
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+});
+
+test("a saved project waits for the person who signs in again", async ({ page }) => {
+  const { before, after } = await work(page);
+  await page.getByRole("button", { name: "Logout browser session" }).click();
+  const dialog = page.getByRole("dialog", { name: "Sign out" });
+  await dialog.getByLabel("Project name").fill("left-behind");
+  await dialog.getByRole("button", { name: "Save and sign out" }).click();
+  await expectFreshPage(page, before);
+
+  await signIn(page);
+  await page.getByRole("button", { name: "Refresh projects" }).click();
+  await page.getByRole("button", { name: "Open project left-behind r1", exact: true }).click();
+  await expect(runLength(page)).toHaveValue(after);
+});
+
+test("a tab whose storage has no room for the reason is left all the same", async ({ page }) => {
+  const { before } = await work(page);
+  await endSessionElsewhere(page);
+  await page.evaluate(() => {
+    // Another application's data takes all the room, down to the last character.
+    for (let size = 1 << 22; size >= 1; size >>= 1) {
+      try { for (let part = 0; ; part += 1) sessionStorage.setItem(`filled-${String(size)}-${String(part)}`, "x".repeat(size)); }
+      catch { /* No room for a part of this size any more: go on with a smaller one. */ }
+    }
+  });
+  await page.getByRole("button", { name: "Logout browser session" }).click();
+  await page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
+  await expect(page.locator("html[data-worked-on]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
+  await expect(runLength(page)).toHaveValue(before);
+  // The reason found no room, which shows that the storage was full.
+  await expect(page.getByText("This page has signed out")).toHaveCount(0);
+});
+
+test("a sign-out the service does not confirm still leaves a fresh page, which says so once", async ({ page }) => {
+  const { before } = await work(page);
+  await endSessionElsewhere(page);
+  await page.getByRole("button", { name: "Logout browser session" }).click();
+  await page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
+  await expectFreshPage(page, before);
+  const notice = page.getByText("This page has signed out, but the service did not confirm it:");
+  await expect(notice).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
+  await expect(notice).toHaveCount(0);
+});

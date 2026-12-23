@@ -782,6 +782,7 @@ body {
 
 .text-prompt::backdrop { background: rgba(0, 0, 0, 0.6); }
 .text-prompt h2 { margin-bottom: 10px; font-size: 15px; font-weight: 600; }
+.text-prompt-note { max-width: 60ch; margin-bottom: 10px; font-size: var(--fs-body); color: var(--text-secondary); }
 .text-prompt-field { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-body); color: var(--text-secondary); }
 .text-prompt-field input,
 .text-prompt-field textarea { width: 100%; font-size: var(--fs-ui); }

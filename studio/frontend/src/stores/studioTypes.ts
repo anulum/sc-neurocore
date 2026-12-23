@@ -444,7 +444,8 @@ export interface StudioState {
   runMultiTargetSynthesis: () => Promise<void>;
   runSynthEstimate: () => Promise<void>;
   checkSynthTools: () => Promise<void>;
-  saveProjectToServer: (name: string) => Promise<void>;
+  /** Resolves to why the service refused the save, or `null` once it stands. */
+  saveProjectToServer: (name: string) => Promise<string | null>;
   /**
    * Store the edit a save conflict refused, as its own branch.
    *

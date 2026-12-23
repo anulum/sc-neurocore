@@ -6,31 +6,51 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import type { SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 
 import type { StudioAuthSession } from "../api/client";
 import { formText } from "../adminFormParsers";
 import { useStudioStore } from "../stores/studio";
+import { openFreshPage } from "../studioFreshPage";
+import SignOutDialog from "./SignOutDialog";
 
 /**
- * Sign-in, wired to the store.
+ * Sign-in and sign-out, wired to the store.
  *
- * A container over `AuthControlView`, which takes its actions as props.
+ * A container over `AuthControlView`, which takes its actions as props. Signing out first asks what
+ * is to become of the work on the page, and ends in a page that is loaded afresh.
  *
  * @returns The control.
  */
 export default function AuthControl() {
-  const { authError, authLoading, authSession, loginBrowserUser, logoutBrowserUser } =
+  const { authError, authLoading, authSession, loginBrowserUser, logoutBrowserUser, projectRevision, saveProjectToServer } =
     useStudioStore();
+  const [leaving, setLeaving] = useState(false);
+
+  /** End the session, then leave a page that holds nothing of the work. */
+  async function signOut() {
+    await logoutBrowserUser();
+    openFreshPage(useStudioStore.getState().authError);
+  }
 
   return (
-    <AuthControlView
-      authError={authError}
-      authLoading={authLoading}
-      authSession={authSession}
-      onLogin={loginBrowserUser}
-      onLogout={logoutBrowserUser}
-    />
+    <>
+      <AuthControlView
+        authError={authError}
+        authLoading={authLoading}
+        authSession={authSession}
+        onLogin={loginBrowserUser}
+        onLogout={() => { setLeaving(true); }}
+      />
+      {leaving && (
+        <SignOutDialog
+          projectName={projectRevision?.name ?? ""}
+          onSave={saveProjectToServer}
+          onSignOut={signOut}
+          onStay={() => { setLeaving(false); }}
+        />
+      )}
+    </>
   );
 }
 
@@ -40,7 +60,7 @@ export interface AuthControlViewProps {
   authLoading: boolean;
   authSession: StudioAuthSession | null;
   onLogin: (username: string, password: string) => Promise<void>;
-  onLogout: () => Promise<void>;
+  onLogout: () => void;
 }
 
 /**
@@ -77,7 +97,7 @@ export function AuthControlView({
         <button
           aria-label="Logout browser session"
           disabled={authLoading}
-          onClick={() => void onLogout()}
+          onClick={onLogout}
         >
           Logout
         </button>

@@ -91,12 +91,21 @@ training monitor, and keyboard shortcuts. The tour is dismissable and
 won't appear again (stored in localStorage).
 
 The readiness panel refreshes after Studio restores a signed-in session.
-Signing out clears the previous session's readiness and evidence links.
-It also clears the names of the projects on the service, the training runs and
-everything the runs have shown, such as verdicts and restored weights. The
-settings of the training form and the work open on the page stay, so that
-unsaved work is not lost; reload the page before you leave it to someone else.
-Sessions saved in this browser stay there until you delete them.
+**Logout** first asks what is to become of the work on the page, so that it does
+not stay for the next person. **Save and sign out** saves it to the project you
+name; the project it was opened from is filled in. When the service refuses the
+save, the dialog gives the reason and you stay signed in. **Close without
+saving** gives the work up, and **Stay signed in** changes nothing. A project
+keeps the model or the equations, the network, the candidates and the settings
+of runs, training and synthesis, but not the results: export those you need
+first.
+
+After a sign-out the browser loads the Studio afresh. Nothing of the work is
+left on the page or in the tab, and a share link is taken out of the address.
+When the service does not confirm the sign-out, the fresh page gives the reason.
+Sessions saved in this browser stay there until you delete them. A session that
+ends by itself, for instance because it has expired, leaves the work on the
+page; sign in again to save it.
 
 ## Guided Flow
 

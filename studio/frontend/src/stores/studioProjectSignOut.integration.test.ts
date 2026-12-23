@@ -103,7 +103,9 @@ async function heldProjects(): Promise<string[]> {
 }
 
 it("a save that was made stands at the service, and leaves nothing on the page", async () => {
-  expect(await answeredAfterSignOut("/api/project/save", () => get().saveProjectToServer("late"))).toEqual([]);
+  let told: string | null | undefined;
+  expect(await answeredAfterSignOut("/api/project/save", async () => { told = await get().saveProjectToServer("late"); })).toEqual([]);
+  expect(told).toBeNull();
   expect(get()).toMatchObject({ projectRevision: null, projectSaveResult: null });
   expect(await heldProjects()).toContain("late");
 }, 60_000);
@@ -120,7 +122,10 @@ it("a project that was asked for is not opened, and its refusal not told", async
 it("a refused save leaves neither its conflict nor its reason", async () => {
   await get().saveProjectToServer("moved");
   await saveProject("moved", { duration: 5 }, 1);
-  expect(await answeredAfterSignOut("/api/project/save", () => get().saveProjectToServer("moved"))).toEqual([]);
+  let told: string | null | undefined;
+  expect(await answeredAfterSignOut("/api/project/save", async () => { told = await get().saveProjectToServer("moved"); })).toEqual([]);
+  // Whoever asked for the save is told how it ended; only the page is not changed by it.
+  expect(told).toContain("Use Keep refused edit");
   expect(get()).toMatchObject({ error: null, projectSaveNotice: null, refusedEdit: null });
 }, 60_000);
 

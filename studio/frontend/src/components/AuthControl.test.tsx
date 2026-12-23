@@ -19,7 +19,7 @@ describe("AuthControl", () => {
         authLoading={false}
         authSession={{ authenticated: false, principal_id: null, roles: [] }}
         onLogin={async () => undefined}
-        onLogout={async () => undefined}
+        onLogout={() => undefined}
       />,
     );
 
@@ -39,7 +39,7 @@ describe("AuthControl", () => {
           roles: ["studio.admin"],
         }}
         onLogin={async () => undefined}
-        onLogout={async () => undefined}
+        onLogout={() => undefined}
       />,
     );
 
