@@ -156,7 +156,7 @@ nav:
       - Spiking Transformers: tutorials/54_spikformer.md
       - O(1) Memory Training: tutorials/55_online_learning.md
       - Architecture Doctor: tutorials/56_architecture_doctor.md
-      - Spike Augmentation: tutorials/57_spike_augmentation.md
+      - Vary Spike Rasters: tutorials/57_spike_augmentation.md
       - Continual Learning: tutorials/58_continual_learning.md
       - Chip Compiler: tutorials/59_chip_compiler.md
       - Temporal Verification: tutorials/60_temporal_verification.md

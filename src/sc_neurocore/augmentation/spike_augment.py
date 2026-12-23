@@ -6,14 +6,9 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Spike-domain data augmentation
 
-"""Spike-aware data augmentation that preserves temporal causality.
+"""Vary spike rasters at random, so that a training sees more than the recorded ones.
 
-Standard image augmentations (flip, rotate, crop) don't apply to spike
-trains. This module provides spike-native transforms: temporal jitter,
-spike dropout, rate scaling, polarity flip, background noise injection,
-and hot pixel simulation.
-
-No SNN framework provides composable spike-domain augmentation.
+A raster is a matrix of zeros and ones: one row for each time step, one column for each neuron.
 """
 
 from __future__ import annotations
@@ -25,26 +20,65 @@ from dataclasses import dataclass
 import numpy as np
 
 
-@dataclass
-class SpikeAugment:
-    """Composable spike-domain augmentation.
+def scale_rate(
+    spikes: np.ndarray[Any, Any], scale: float, rng: np.random.RandomState
+) -> np.ndarray[Any, Any]:
+    """Change the number of spikes of every neuron by a factor, at random.
+
+    Below 1 each spike stays with the probability ``scale``. Above 1 each neuron receives new spikes
+    in its empty steps, on average ``scale - 1`` for each one it has, until every step holds one. A
+    silent neuron stays silent.
 
     Parameters
     ----------
-    jitter_steps : int
-        Max temporal jitter in timesteps (spikes shift +/- jitter).
-    dropout_rate : float
-        Probability of dropping each spike (0.0 = none, 1.0 = all).
-    rate_scale : tuple of float
-        (min_scale, max_scale) for random firing rate scaling.
-    polarity_flip_prob : float
-        Probability of flipping spike polarity (for DVS ON/OFF channels).
-    bg_noise_rate : float
-        Background noise spike probability per neuron per step.
-    hot_pixel_prob : float
-        Probability of a neuron becoming a hot pixel (fires every step).
-    seed : int
-        Random seed for reproducibility.
+    spikes : np.ndarray[Any, Any]
+        Raster of zeros and ones, of shape ``(steps, neurons)``.
+    scale : float
+        Factor for the number of spikes.
+    rng : np.random.RandomState
+        Random stream to draw from.
+
+    Returns
+    -------
+    np.ndarray[Any, Any]
+        Raster of the same shape; the same object when the factor is 1.
+    """
+    if scale < 1.0:
+        kept: np.ndarray[Any, Any] = spikes * (rng.random(spikes.shape) < scale)
+        return kept
+    if scale == 1.0:
+        return spikes
+    present = (spikes > 0).sum(axis=0)
+    empty = np.maximum(spikes.shape[0] - present, 1)
+    added = rng.random(spikes.shape) < (scale - 1.0) * present / empty
+    more: np.ndarray[Any, Any] = np.maximum(spikes, added)
+    return more
+
+
+@dataclass
+class SpikeAugment:
+    """Random changes of a spike raster; each kind is off by default.
+
+    The object draws from one random stream, so every call gives another variant. An object with the
+    same seed repeats the variants in the same order.
+
+    Attributes
+    ----------
+    jitter_steps : int, default=0
+        Most steps by which a spike moves forward or back.
+    dropout_rate : float, default=0.0
+        Probability that a spike is dropped.
+    rate_scale : tuple[float, float], default=(1.0, 1.0)
+        Lowest and highest factor for the number of spikes; each call draws one between them.
+    polarity_flip_prob : float, default=0.0
+        Probability that the two halves of the columns change places. In rasters of an event camera
+        they are the two polarities. An odd number of columns stays as it is.
+    bg_noise_rate : float, default=0.0
+        Probability of a noise spike for each neuron and step.
+    hot_pixel_prob : float, default=0.0
+        Probability that a neuron fires in every step.
+    seed : int, default=42
+        Seed of the random stream.
     """
 
     jitter_steps: int = 0
@@ -55,20 +89,24 @@ class SpikeAugment:
     hot_pixel_prob: float = 0.0
     seed: int = 42
 
+    def __post_init__(self) -> None:
+        """Start the random stream from the seed."""
+        self._rng = np.random.RandomState(self.seed)
+
     def __call__(self, spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Apply all augmentations to a spike tensor.
+        """Return a new variant of a raster.
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, n_neurons)
-            Binary spike matrix.
+        spikes : np.ndarray[Any, Any]
+            Raster of zeros and ones, of shape ``(steps, neurons)``.
 
         Returns
         -------
-        ndarray of same shape
-            Augmented spike matrix.
+        np.ndarray[Any, Any]
+            Raster of the same shape and type.
         """
-        rng = np.random.RandomState(self.seed)
+        rng = self._rng
         out = spikes.copy().astype(np.float64)
 
         if self.jitter_steps > 0:
@@ -114,15 +152,7 @@ class SpikeAugment:
     def _rate_scaling(
         self, spikes: np.ndarray[Any, Any], rng: np.random.RandomState
     ) -> np.ndarray[Any, Any]:
-        lo, hi = self.rate_scale
-        scale = rng.uniform(lo, hi)
-        if scale >= 1.0:
-            return spikes
-        # Probabilistically drop spikes to reduce rate
-        keep_prob = scale
-        mask = rng.random(spikes.shape) < keep_prob
-        scaled: np.ndarray[Any, Any] = spikes * mask
-        return scaled
+        return scale_rate(spikes, rng.uniform(*self.rate_scale), rng)
 
     def _polarity_flip(
         self, spikes: np.ndarray[Any, Any], rng: np.random.RandomState

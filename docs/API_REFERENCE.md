@@ -5281,64 +5281,91 @@ preferred_target_hz : float, optional
 ## Module `augmentation.curriculum`
 
 ### Class `SpikeCurriculum`
-Schedule training difficulty across epochs.
+Length, spike rate and noise of the rasters of each epoch.
 
-Parameters
+Attributes
 ----------
 total_epochs : int
-    Total training epochs.
-start_timesteps : int
-    Initial sequence length.
-end_timesteps : int
-    Final sequence length.
-start_rate_scale : float
-    Initial firing rate multiplier (>1 = amplified = easier).
-end_rate_scale : float
-    Final firing rate multiplier (1.0 = natural).
-start_noise : float
-    Initial background noise rate.
-end_noise : float
-    Final background noise rate.
-warmup_fraction : float
-    Fraction of epochs for linear warmup (0.0-1.0).
+    Epochs of the training.
+start_timesteps : int, default=10
+    Steps of a raster in the first epoch.
+end_timesteps : int, default=100
+    Steps of a raster after the warm-up.
+start_rate_scale : float, default=2.0
+    Factor for the number of spikes in the first epoch.
+end_rate_scale : float, default=1.0
+    Factor for the number of spikes after the warm-up.
+start_noise : float, default=0.0
+    Probability of a noise spike for each neuron and step in the first epoch.
+end_noise : float, default=0.05
+    The same probability after the warm-up.
+warmup_fraction : float, default=0.3
+    Share of the epochs in which the values move from the start to the end.
 
 - **timesteps**(epoch)
-  - Sequence length for this epoch.
+  - Return the number of steps of a raster.
 - **rate_scale**(epoch)
-  - Return the firing-rate multiplier for the given epoch.
+  - Return the factor for the number of spikes.
 - **noise_rate**(epoch)
-  - Background noise rate for this epoch.
+  - Return the probability of a noise spike.
 - **apply_to_spikes**(spikes, epoch, seed)
-  - Apply curriculum-scheduled transforms to a spike tensor.
+  - Return a raster as the given epoch wants it.
 - **schedule_summary**()
-  - Print the curriculum schedule.
+  - Describe the schedule as a table.
 
 ---
 
 ## Module `augmentation.spike_augment`
 
 ### Class `SpikeAugment`
-Composable spike-domain augmentation.
+Random changes of a spike raster; each kind is off by default.
+
+The object draws from one random stream, so every call gives another variant. An object with the
+same seed repeats the variants in the same order.
+
+Attributes
+----------
+jitter_steps : int, default=0
+    Most steps by which a spike moves forward or back.
+dropout_rate : float, default=0.0
+    Probability that a spike is dropped.
+rate_scale : tuple&#91;float, float&#93;, default=(1.0, 1.0)
+    Lowest and highest factor for the number of spikes; each call draws one between them.
+polarity_flip_prob : float, default=0.0
+    Probability that the two halves of the columns change places. In rasters of an event camera
+    they are the two polarities. An odd number of columns stays as it is.
+bg_noise_rate : float, default=0.0
+    Probability of a noise spike for each neuron and step.
+hot_pixel_prob : float, default=0.0
+    Probability that a neuron fires in every step.
+seed : int, default=42
+    Seed of the random stream.
+
+- **__post_init__**()
+  - Start the random stream from the seed.
+- **__call__**(spikes)
+  - Return a new variant of a raster.
+
+### Function `scale_rate(spikes, scale, rng)`
+Change the number of spikes of every neuron by a factor, at random.
+
+Below 1 each spike stays with the probability ``scale``. Above 1 each neuron receives new spikes
+in its empty steps, on average ``scale - 1`` for each one it has, until every step holds one. A
+silent neuron stays silent.
 
 Parameters
 ----------
-jitter_steps : int
-    Max temporal jitter in timesteps (spikes shift +/- jitter).
-dropout_rate : float
-    Probability of dropping each spike (0.0 = none, 1.0 = all).
-rate_scale : tuple of float
-    (min_scale, max_scale) for random firing rate scaling.
-polarity_flip_prob : float
-    Probability of flipping spike polarity (for DVS ON/OFF channels).
-bg_noise_rate : float
-    Background noise spike probability per neuron per step.
-hot_pixel_prob : float
-    Probability of a neuron becoming a hot pixel (fires every step).
-seed : int
-    Random seed for reproducibility.
+spikes : np.ndarray&#91;Any, Any&#93;
+    Raster of zeros and ones, of shape ``(steps, neurons)``.
+scale : float
+    Factor for the number of spikes.
+rng : np.random.RandomState
+    Random stream to draw from.
 
-- **__call__**(spikes)
-  - Apply all augmentations to a spike tensor.
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Raster of the same shape; the same object when the factor is 1.
 
 ---
 

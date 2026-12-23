@@ -10,10 +10,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
-from sc_neurocore.augmentation import (
-    SpikeAugment,
-)
+import pytest
+
+from sc_neurocore.augmentation import SpikeAugment
 from tests.augmentation_support import (
     _make_spikes,
 )
@@ -119,8 +121,34 @@ class TestSpikeAugment:
         out = aug(spikes)
         assert out.dtype == np.int8
 
-    def test_rate_scale_of_one_or_more_leaves_spikes_unchanged(self) -> None:
-        """Rate scaling only removes spikes: a drawn scale of 1 or more returns the raster as it was."""
-        spikes = np.random.default_rng(0).integers(0, 2, (40, 6)).astype(np.float64)
-        out = SpikeAugment(rate_scale=(1.0, 1.5), seed=5)(spikes)
-        np.testing.assert_array_equal(out, spikes)
+    @pytest.mark.parametrize("scale", [0.5, 1.5, 3.0])
+    def test_the_number_of_spikes_changes_by_the_factor(self, scale: float) -> None:
+        """Neurons with 100 and 200 spikes in 1,000 steps keep their ratio, a silent one is silent."""
+        spikes = np.zeros((1000, 3), dtype=np.int8)
+        spikes[::10, 0] = spikes[::5, 1] = 1
+        counts = np.array(
+            [SpikeAugment(rate_scale=(scale, scale), seed=s)(spikes).sum(axis=0) for s in range(40)]
+        )
+        np.testing.assert_allclose(counts.mean(axis=0), scale * spikes.sum(axis=0), rtol=0.05)
+
+    def test_a_higher_rate_keeps_the_recorded_spikes(self) -> None:
+        """New spikes stand in empty steps; the factor cannot fill more steps than there are."""
+        spikes = _make_spikes(T=50, N=4, rate=0.4)
+        assert (SpikeAugment(rate_scale=(1.5, 1.5))(spikes) >= spikes).all()
+        assert SpikeAugment(rate_scale=(100.0, 100.0))(spikes).all()
+
+    def test_every_call_gives_another_variant(self) -> None:
+        """A second call differs in every random change, and a new object repeats both calls."""
+        spikes = _make_spikes(T=60, N=30, rate=0.3)
+        for augment in (
+            SpikeAugment(jitter_steps=3),
+            SpikeAugment(dropout_rate=0.3),
+            SpikeAugment(rate_scale=(0.5, 0.9)),
+            SpikeAugment(bg_noise_rate=0.1),
+            SpikeAugment(hot_pixel_prob=0.3),
+        ):
+            first, second = augment(spikes), augment(spikes)
+            assert not np.array_equal(first, second), augment
+            again = replace(augment)
+            np.testing.assert_array_equal(again(spikes), first)
+            np.testing.assert_array_equal(again(spikes), second)

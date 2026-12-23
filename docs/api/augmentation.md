@@ -1,7 +1,10 @@
 # Spike Augmentation
 
-Data augmentation for spike rasters: temporal jitter, spike dropout, rate scaling, polarity flips,
-background noise and hot pixels.
+Random changes of spike rasters: `SpikeAugment` moves, drops and adds spikes, and `SpikeCurriculum` makes the rasters of
+a training longer and noisier from epoch to epoch. A raster has one row for each time step.
+
+Every call of a `SpikeAugment` gives another variant; an object with the same seed repeats them in the same order.
+`SpikeCurriculum.apply_to_spikes` draws from the seed of the call.
 
 ```python
 import numpy as np

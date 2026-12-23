@@ -11,9 +11,9 @@
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.augmentation import (
-    SpikeCurriculum,
-)
+import pytest
+
+from sc_neurocore.augmentation import SpikeCurriculum
 from tests.augmentation_support import (
     _make_spikes,
 )
@@ -69,7 +69,7 @@ class TestSpikeCurriculum:
         assert out.shape[0] == 50
 
     def test_apply_rate_amplification(self) -> None:
-        """Rate amplification never removes spikes."""
+        """The first epoch doubles the spikes and keeps the recorded ones."""
         c = SpikeCurriculum(
             total_epochs=100,
             start_timesteps=20,
@@ -78,10 +78,19 @@ class TestSpikeCurriculum:
             end_rate_scale=1.0,
             warmup_fraction=0.5,
         )
-        spikes = _make_spikes(T=20, rate=0.1)
-        out = c.apply_to_spikes(spikes, epoch=0, seed=42)
-        # Rate scale 2.0 should add extra spikes
-        assert out.sum() >= spikes.sum()
+        spikes = _make_spikes(T=20, N=500, rate=0.1)
+        out = c.apply_to_spikes(spikes, epoch=0, seed=7)
+        assert (out >= spikes).all()
+        assert out.sum() == pytest.approx(2 * spikes.sum(), rel=0.1)
+
+    def test_the_first_epoch_still_shows_the_input(self) -> None:
+        """With the default schedule two inputs differ, and silence stays silence."""
+        c = SpikeCurriculum(total_epochs=100)
+        left, right = np.zeros((10, 4), dtype=np.int8), np.zeros((10, 4), dtype=np.int8)
+        left[::3, :2] = right[::3, 2:] = 1
+        shown = c.apply_to_spikes(left, epoch=0), c.apply_to_spikes(right, epoch=0)
+        assert not shown[0][:, 2:].any() and not shown[1][:, :2].any()
+        assert not c.apply_to_spikes(np.zeros((10, 4)), epoch=0).any()
 
     def test_schedule_summary(self) -> None:
         """The schedule summary lists epochs and rate scales."""

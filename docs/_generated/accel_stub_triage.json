@@ -1656,7 +1656,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 8,
+        "operators": 6,
         "basis": "a"
       },
       "stubs": [
@@ -1664,7 +1664,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/curriculum.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "19/40",
+          "verbatim_line_share": "15/40",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -1673,7 +1673,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/augmentation/curriculum.jl",
           "rule": "header",
-          "verbatim_line_share": "16/72",
+          "verbatim_line_share": "13/72",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -1691,7 +1691,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 2,
+        "operators": 4,
         "basis": "a"
       },
       "stubs": [
@@ -1699,7 +1699,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spike_augment.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "17/26",
+          "verbatim_line_share": "13/26",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -1708,7 +1708,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/augmentation/spike_augment.jl",
           "rule": "header",
-          "verbatim_line_share": "19/60",
+          "verbatim_line_share": "16/60",
           "loaders": [],
           "named_by": [],
           "declared": null

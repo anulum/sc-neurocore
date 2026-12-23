@@ -1,140 +1,136 @@
-# Tutorial 57: Spike-Domain Augmentation & Curriculum Learning
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-Standard data augmentations (flip, rotate, crop) don't work on spike
-trains — they break temporal structure and timing relationships.
-SC-NeuroCore provides 6 spike-native augmentations plus curriculum
-scheduling that ramps difficulty during training.
+# Tutorial 57: Vary Spike Rasters During Training
 
-## Why Spike-Specific Augmentation
+A network trained on few recordings learns their accidents: the exact time of a spike, one missing
+event, one noisy channel. Random changes hide the accidents. This tutorial changes rasters in ways
+that recordings differ from each other, and makes the changes stronger from epoch to epoch.
 
-Image augmentations operate on pixel intensities. Spike augmentations
-must operate on event timing and binary activations:
+A raster is a matrix of zeros and ones, one row for each time step and one column for each neuron.
+The examples build on one another; run them in order.
 
-| Image Augmentation | Spike Equivalent | Effect |
-|-------------------|-----------------|--------|
-| Random crop | Temporal window jitter | Shifts the observation window |
-| Gaussian noise | Background spike noise | Random false events |
-| Dropout | Spike dropout | Random event deletion |
-| Brightness | Rate scaling | Change overall firing rate |
-| Horizontal flip | Polarity flip | Swap ON/OFF channels (DVS) |
-| — | Temporal jitter | Shift individual spikes in time |
+## 1. One change at a time
 
-## Spike Augmentation
+`SpikeAugment` has six kinds of change. All are off until you set them:
 
 ```python
-from sc_neurocore.augmentation import SpikeAugment
 import numpy as np
+from sc_neurocore.augmentation import SpikeAugment
 
-aug = SpikeAugment(
-    jitter_steps=2,        # shift each spike +/- 2 timesteps
-    dropout_rate=0.1,      # drop 10% of spikes randomly
-    bg_noise_rate=0.01,    # inject 1% background noise spikes
-    hot_pixel_prob=0.005,  # 0.5% hot pixel simulation (DVS)
-    seed=42,
-)
+spikes = (np.random.default_rng(0).random((100, 64)) < 0.1).astype(np.int8)
+print(f"{spikes.sum()} spikes")
 
-# Input: 100 timesteps, 64 channels
-rng = np.random.default_rng(42)
-spikes = (rng.random((100, 64)) < 0.1).astype(np.int8)
-
-augmented = aug(spikes)
-print(f"Original spikes: {spikes.sum()}")
-print(f"Augmented spikes: {augmented.sum()}")
-print(f"Changed positions: {(spikes != augmented).sum()}")
+for name, augment in {
+    "moved by up to 2 steps": SpikeAugment(jitter_steps=2),
+    "10 % dropped": SpikeAugment(dropout_rate=0.1),
+    "half as many again": SpikeAugment(rate_scale=(1.5, 1.5)),
+    "1 % noise": SpikeAugment(bg_noise_rate=0.01),
+    "5 % of the neurons stuck": SpikeAugment(hot_pixel_prob=0.05),
+    "halves swapped": SpikeAugment(polarity_flip_prob=1.0),
+}.items():
+    changed = augment(spikes)
+    print(f"{name:25}{changed.sum():5} spikes, {np.mean(changed != spikes):4.1%} of the raster differs")
 ```
 
-## Available Transforms
+```text
+675 spikes
+moved by up to 2 steps     648 spikes, 15.7% of the raster differs
+10 % dropped               607 spikes, 1.1% of the raster differs
+half as many again        1016 spikes, 5.3% of the raster differs
+1 % noise                  724 spikes, 0.8% of the raster differs
+5 % of the neurons stuck  1040 spikes, 5.7% of the raster differs
+halves swapped             675 spikes, 18.8% of the raster differs
+```
 
-| Transform | Parameter | Effect | When to Use |
-|-----------|-----------|--------|-------------|
-| Temporal jitter | `jitter_steps=2` | Shift each spike ±N steps | Timing invariance |
-| Spike dropout | `dropout_rate=0.1` | Randomly remove spikes | Robustness to missing events |
-| Rate scaling | `rate_scale=(0.8, 1.2)` | Scale firing rates | Intensity invariance |
-| Polarity flip | `polarity_flip_prob=0.5` | Swap ON/OFF channels | DVS mirror augmentation |
-| Background noise | `bg_noise_rate=0.01` | Random noise spikes | Sensor noise robustness |
-| Hot pixel | `hot_pixel_prob=0.005` | Simulate stuck-on sensors | DVS hardware defect tolerance |
+- Two spikes that move into the same step become one, so moving loses a few.
+- `rate_scale` takes a lowest and a highest factor and draws one between them for each raster.
+  Neurons keep their rates relative to each other, and a silent neuron stays silent.
+- Swapping the halves makes sense for an event camera whose first half of the columns holds one
+  polarity and whose second half holds the other. For other data leave it off.
 
-### Composing Augmentations
+## 2. A new variant every time
 
-Augmentations compose: each is applied independently per sample.
-Order doesn't matter for most transforms (except rate scaling + dropout
-which should be applied in that order).
+An object goes on drawing from its random stream, so each call gives another variant. That is what
+a training needs. A new object with the same `seed` repeats the variants in the same order:
 
 ```python
-# Strong augmentation for DVS data
-strong_aug = SpikeAugment(
-    jitter_steps=3,
-    dropout_rate=0.15,
-    bg_noise_rate=0.02,
-    polarity_flip_prob=0.3,
-    hot_pixel_prob=0.01,
-    rate_scale=(0.7, 1.3),
-)
+augment = SpikeAugment(jitter_steps=2, dropout_rate=0.1, bg_noise_rate=0.01, seed=1)
+first, second = augment(spikes), augment(spikes)
+print("two calls equal:", np.array_equal(first, second))
+print("repeated by a new object:", np.array_equal(
+    SpikeAugment(jitter_steps=2, dropout_rate=0.1, bg_noise_rate=0.01, seed=1)(spikes), first
+))
 ```
 
-## Curriculum Learning
+```text
+two calls equal: False
+repeated by a new object: True
+```
 
-Start training on easy patterns (short sequences, amplified rates, no
-noise), then gradually ramp to full difficulty:
+Change the training data only. A test on changed rasters measures something else.
+
+## 3. From easy to hard
+
+`SpikeCurriculum` changes the rasters with the number of the epoch: short ones with many spikes at
+the start, full ones with noise later. The values move along a straight line during the first part
+of the training, `warmup_fraction`:
 
 ```python
 from sc_neurocore.augmentation import SpikeCurriculum
 
 curriculum = SpikeCurriculum(
     total_epochs=100,
-    start_timesteps=10,     # start with short sequences (easy)
-    end_timesteps=200,      # end with full-length (hard)
-    start_rate_scale=2.0,   # amplify rates early (stronger signal)
-    end_rate_scale=1.0,     # natural rates at convergence
-    start_noise=0.0,        # no noise at start
-    end_noise=0.05,         # add noise later (harder)
-    warmup_fraction=0.3,    # ramp over first 30% of training
+    start_timesteps=20, end_timesteps=100,
+    start_rate_scale=2.0, end_rate_scale=1.0,
+    start_noise=0.0, end_noise=0.05,
+    warmup_fraction=0.3,
 )
-
-for epoch in range(100):
-    T = curriculum.timesteps(epoch)
-    scale = curriculum.rate_scale(epoch)
-    noise = curriculum.noise_rate(epoch)
-
-    # Apply curriculum to training data
-    augmented = curriculum.apply_to_spikes(spike_data, epoch=epoch)
-    # Train on augmented data with T timesteps...
-
-    if epoch % 25 == 0:
-        print(f"Epoch {epoch:3d}: T={T:>3d}, scale={scale:.2f}, noise={noise:.3f}")
-
-print(curriculum.schedule_summary())
-# Epoch   0: T= 10, scale=2.00, noise=0.000 (easy)
-# Epoch  25: T=136, scale=1.17, noise=0.042 (ramping)
-# Epoch  50: T=200, scale=1.00, noise=0.050 (full difficulty)
-# Epoch  75: T=200, scale=1.00, noise=0.050 (full difficulty)
+for epoch in (0, 10, 20, 30, 99):
+    shown = curriculum.apply_to_spikes(spikes, epoch, seed=epoch)
+    print(f"epoch {epoch:2}: {len(shown):3} steps, {shown.mean():.1%} spikes "
+          f"(factor {curriculum.rate_scale(epoch):.2f}, noise {curriculum.noise_rate(epoch):.3f})")
 ```
 
-### Why Curriculum Helps SNNs
+```text
+epoch  0:  20 steps, 19.5% spikes (factor 2.00, noise 0.000)
+epoch 10:  46 steps, 19.7% spikes (factor 1.67, noise 0.017)
+epoch 20:  73 steps, 16.3% spikes (factor 1.33, noise 0.033)
+epoch 30: 100 steps, 14.7% spikes (factor 1.00, noise 0.050)
+epoch 99: 100 steps, 14.8% spikes (factor 1.00, noise 0.050)
+```
 
-SNNs are harder to train than ANNs because:
+The recording has 10 % spikes. At the start they are doubled. At the end the factor is 1, and what
+exceeds 10 % is noise. Unlike `SpikeAugment`, this method draws from the `seed` of the call: give
+every sample of every epoch its own number, or all of them get their noise in the same places.
 
-1. Binary activations → sparse gradients
-2. Temporal unrolling → gradient decay over T timesteps
-3. Threshold sensitivity → small parameter changes cause large rate changes
+A recording shorter than the scheduled length is filled up with silence, a longer one is cut at the
+end. Set `end_timesteps` to the length of your recordings.
 
-Starting with short T and amplified rates makes the learning signal
-stronger. The network first learns spatial features, then temporal
-features as T increases.
+## 4. In a training
 
-## Accuracy Impact
+Both fit into one line where the batch is made:
 
-Measured on DVS128 Gesture (11 classes):
+```python
+rasters = np.stack([spikes, np.roll(spikes, 5, axis=0), np.roll(spikes, 9, axis=1)])
+augment = SpikeAugment(jitter_steps=1, dropout_rate=0.1)
+for epoch in range(2):
+    batch = np.stack([
+        curriculum.apply_to_spikes(augment(raster), epoch, seed=1000 * epoch + number)
+        for number, raster in enumerate(rasters)
+    ])
+    print(epoch, batch.shape)
+```
 
-| Training | Accuracy |
-|----------|:--------:|
-| No augmentation | 91.2% |
-| Spike augmentation only | 93.8% (+2.6%) |
-| Curriculum only | 93.1% (+1.9%) |
-| Both | **95.1%** (+3.9%) |
+```text
+0 (3, 20, 64)
+1 (3, 22, 64)
+```
 
-## References
+Whether the changes help depends on the data and on their strength. Train once with and once
+without them, with several seeds each, and compare the accuracy on unchanged test data.
 
-- Li et al. (2022). "Neuromorphic Data Augmentation for Training
-  Spiking Neural Networks." ECCV 2022.
-- Bengio et al. (2009). "Curriculum Learning." ICML 2009.
+## Further reading
+
+- [Augmentation](../api/augmentation.md) lists the parameters.
+- Y. Li et al.: Neuromorphic data augmentation for training spiking neural networks. ECCV 2022.
+- Y. Bengio et al.: Curriculum learning. ICML 2009.

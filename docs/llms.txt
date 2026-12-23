@@ -71,7 +71,7 @@
 - [Spiking Transformers](https://anulum.github.io/sc-neurocore/tutorials/54_spikformer/): Transformers dominate sequence modelling, but their quadratic attention mechanism is expensive on hardware.
 - [O(1) Memory Training](https://anulum.github.io/sc-neurocore/tutorials/55_online_learning/): Train SNNs on arbitrarily long sequences without running out of memory.
 - [Architecture Doctor](https://anulum.github.io/sc-neurocore/tutorials/56_architecture_doctor/): Diagnose your SNN architecture automatically.
-- [Spike Augmentation](https://anulum.github.io/sc-neurocore/tutorials/57_spike_augmentation/): Standard data augmentations (flip, rotate, crop) don't work on spike trains — they break temporal structure and timing relationships.
+- [Vary Spike Rasters](https://anulum.github.io/sc-neurocore/tutorials/57_spike_augmentation/): A network trained on few recordings learns their accidents: the exact time of a spike, one missing event, one noisy channel.
 - [Continual Learning](https://anulum.github.io/sc-neurocore/tutorials/58_continual_learning/): Build SNNs that keep learning after deployment without forgetting previous tasks.
 - [Chip Compiler](https://anulum.github.io/sc-neurocore/tutorials/59_chip_compiler/): Compile your SNN to any neuromorphic chip — Loihi 2, SpiNNaker2, Akida, BrainScaleS-2, Xylo, or custom ASICs.
 - [Temporal Verification](https://anulum.github.io/sc-neurocore/tutorials/60_temporal_verification/): Check temporal safety and liveness properties on a recorded spike raster, and get a counterexample when one fails.
@@ -190,7 +190,7 @@
 - [Spike Profiler](https://anulum.github.io/sc-neurocore/api/spike_profiler/): Live training diagnostics: dead neurons, gradient pathology, saturated layers, energy bottlenecks.
 - [O(1) Online Learning](https://anulum.github.io/sc-neurocore/api/online_learning/): Train SNNs on arbitrarily long sequences without BPTT memory overhead.
 - [Architecture Doctor](https://anulum.github.io/sc-neurocore/api/doctor/): Checks of an SNN architecture: coding efficiency, hardware fit and spike health, each with a suggestion.
-- [Spike Augmentation](https://anulum.github.io/sc-neurocore/api/augmentation/): Data augmentation for spike rasters: temporal jitter, spike dropout, rate scaling, polarity flips, background noise and hot pixels.
+- [Spike Augmentation](https://anulum.github.io/sc-neurocore/api/augmentation/): Random changes of spike rasters: SpikeAugment moves, drops and adds spikes, and SpikeCurriculum makes the rasters of a training longer and noisier from epoch to epoch.
 - [Continual Learning](https://anulum.github.io/sc-neurocore/api/continual/): Train with backprop, deploy with local plasticity.
 - [SNN XAI](https://anulum.github.io/sc-neurocore/api/explain/): Multi-method spike-level explainability: attribution, saliency, causal importance.
 - [Differential Privacy](https://anulum.github.io/sc-neurocore/api/privacy/): Random noise on single spikes, a sum of its privacy cost, a simple membership test, and governance contracts for deployments with personal data.

@@ -6,16 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Curriculum learning scheduler for SNN training
 
-"""Curriculum learning: start easy, ramp to hard.
+"""Start a training with easy rasters and make them harder from epoch to epoch.
 
-Schedules training difficulty along multiple axes:
-- Sequence length: start short, increase over epochs
-- Firing rate scale: start with amplified rates, decay to natural
-- Noise level: start clean, add noise progressively
-- Augmentation intensity: ramp up over training
-
-Reference: Bengio et al. 2009 — "Curriculum Learning"
-Applied to SNNs: no framework provides this as a built-in scheduler.
+The schedule changes three things along a straight line during the first epochs: the length of the
+raster, the number of spikes and the noise. The idea is that of Bengio et al.: Curriculum learning,
+ICML 2009.
 """
 
 from __future__ import annotations
@@ -26,29 +21,31 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .spike_augment import scale_rate
+
 
 @dataclass
 class SpikeCurriculum:
-    """Schedule training difficulty across epochs.
+    """Length, spike rate and noise of the rasters of each epoch.
 
-    Parameters
+    Attributes
     ----------
     total_epochs : int
-        Total training epochs.
-    start_timesteps : int
-        Initial sequence length.
-    end_timesteps : int
-        Final sequence length.
-    start_rate_scale : float
-        Initial firing rate multiplier (>1 = amplified = easier).
-    end_rate_scale : float
-        Final firing rate multiplier (1.0 = natural).
-    start_noise : float
-        Initial background noise rate.
-    end_noise : float
-        Final background noise rate.
-    warmup_fraction : float
-        Fraction of epochs for linear warmup (0.0-1.0).
+        Epochs of the training.
+    start_timesteps : int, default=10
+        Steps of a raster in the first epoch.
+    end_timesteps : int, default=100
+        Steps of a raster after the warm-up.
+    start_rate_scale : float, default=2.0
+        Factor for the number of spikes in the first epoch.
+    end_rate_scale : float, default=1.0
+        Factor for the number of spikes after the warm-up.
+    start_noise : float, default=0.0
+        Probability of a noise spike for each neuron and step in the first epoch.
+    end_noise : float, default=0.05
+        The same probability after the warm-up.
+    warmup_fraction : float, default=0.3
+        Share of the epochs in which the values move from the start to the end.
     """
 
     total_epochs: int
@@ -68,35 +65,72 @@ class SpikeCurriculum:
         return min(1.0, epoch / warmup_end)
 
     def timesteps(self, epoch: int) -> int:
-        """Sequence length for this epoch."""
+        """Return the number of steps of a raster.
+
+        Parameters
+        ----------
+        epoch : int
+            Number of the epoch, from 0.
+
+        Returns
+        -------
+        int
+            Steps, rounded down.
+        """
         p = self._progress(epoch)
         return int(self.start_timesteps + p * (self.end_timesteps - self.start_timesteps))
 
     def rate_scale(self, epoch: int) -> float:
-        """Return the firing-rate multiplier for the given epoch."""
+        """Return the factor for the number of spikes.
+
+        Parameters
+        ----------
+        epoch : int
+            Number of the epoch, from 0.
+
+        Returns
+        -------
+        float
+            Factor; 1 leaves the raster as it is.
+        """
         p = self._progress(epoch)
         return self.start_rate_scale + p * (self.end_rate_scale - self.start_rate_scale)
 
     def noise_rate(self, epoch: int) -> float:
-        """Background noise rate for this epoch."""
+        """Return the probability of a noise spike.
+
+        Parameters
+        ----------
+        epoch : int
+            Number of the epoch, from 0.
+
+        Returns
+        -------
+        float
+            Probability for each neuron and step.
+        """
         p = self._progress(epoch)
         return self.start_noise + p * (self.end_noise - self.start_noise)
 
     def apply_to_spikes(
         self, spikes: np.ndarray[Any, Any], epoch: int, seed: int = 0
     ) -> np.ndarray[Any, Any]:
-        """Apply curriculum-scheduled transforms to a spike tensor.
+        """Return a raster as the given epoch wants it.
 
         Parameters
         ----------
-        spikes : ndarray of shape (T, n_neurons)
+        spikes : np.ndarray[Any, Any]
+            Raster of zeros and ones, of shape ``(steps, neurons)``.
         epoch : int
-        seed : int
+            Number of the epoch, from 0.
+        seed : int, default=0
+            Seed of the random draws. Give every sample of every epoch another one, or all of them
+            receive their noise in the same places.
 
         Returns
         -------
-        ndarray
-            Transformed spikes (possibly truncated/padded to scheduled T).
+        np.ndarray[Any, Any]
+            Raster of the scheduled length, cut or filled up with silence, of the same type.
         """
         rng = np.random.RandomState(seed)
         T_target = self.timesteps(epoch)
@@ -113,14 +147,7 @@ class SpikeCurriculum:
 
         out = out.astype(np.float64)
 
-        # Rate scaling (probabilistic spike duplication or dropout)
-        scale = self.rate_scale(epoch)
-        if scale < 1.0:
-            mask = rng.random(out.shape) < scale
-            out = out * mask
-        elif scale > 1.0:
-            extra = (rng.random(out.shape) < (scale - 1.0)).astype(np.float64)
-            out = np.clip(out + extra * (1 - out), 0, 1)
+        out = scale_rate(out, self.rate_scale(epoch), rng)
 
         # Add noise
         noise = self.noise_rate(epoch)
@@ -131,7 +158,13 @@ class SpikeCurriculum:
         return out.astype(spikes.dtype)
 
     def schedule_summary(self) -> str:
-        """Print the curriculum schedule."""
+        """Describe the schedule as a table.
+
+        Returns
+        -------
+        str
+            One line for every tenth of the epochs, and one for the end.
+        """
         lines = ["Epoch | T    | Rate Scale | Noise"]
         lines.append("-" * 40)
         for e in range(0, self.total_epochs, max(1, self.total_epochs // 10)):
