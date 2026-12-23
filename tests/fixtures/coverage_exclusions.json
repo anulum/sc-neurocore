@@ -7,7 +7,8 @@
   "Owner direction 2026-12-01 ~15:54Z: the neuron-model files stay omitted until the High-Fidelity catalogue rebuild",
   "Owner ruling 2026-12-16 04:18:50Z, 'Pinned pragma (Recommended)': the recording upload write-progress guard keeps a fourth licensed pragma under its named invariant; no real test can reach it on a local filesystem",
   "Owner ruling 2026-12-18 11:25:36Z, 'Licencia na 5 riadkov (Recommended)': the Python 3.14 switch moves the Studio desktop runtime path from python3.12 to python3.14 on five lines of three omitted desktop modules, which no lane measures on push",
-  "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR"
+  "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+  "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page"
  ],
  "licensed": [
   {
@@ -256,7 +257,24 @@
    "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f"
   }
  ],
- "licences_pending": [],
+ "licences_pending": [
+  {
+   "path": "src/sc_neurocore/hub/bundle.py",
+   "function": "build_model_zoo_index",
+   "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
+   "ruling": "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page",
+   "ruled_at_utc": "2026-12-21T16:56:21Z",
+   "record": "maintainers' coordination decision of 2026-12-21T16:56:21Z, kept outside the public tree"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/export.py",
+   "function": "ws_progress",
+   "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a",
+   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
+   "ruled_at_utc": "2026-12-18T16:13:48Z",
+   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+  }
+ ],
  "omit_licences_pending": [],
  "pragmas": [
   {
