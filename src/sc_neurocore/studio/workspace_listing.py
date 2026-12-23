@@ -27,7 +27,7 @@ import stat
 from pathlib import Path
 
 from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
-from sc_neurocore.studio.workspace_records import readable_revisions, recorded_time
+from sc_neurocore.studio.workspace_records import read_revision, readable_revisions, recorded_time
 from sc_neurocore.studio.workspace_schema import (
     WorkspaceSchemaError,
     head_revision,
@@ -47,9 +47,9 @@ from sc_neurocore.studio.workspace_store import (
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
 
 
-def _revision_count(workspace: int) -> int:
+def _revision_count(name: str, workspace: int) -> int:
     """Count the revisions that can be read in an open workspace directory."""
-    return sum(1 for _ in readable_revisions(Path(REVISIONS_DIR), workspace=workspace))
+    return sum(1 for _ in readable_revisions(Path(REVISIONS_DIR), name, workspace=workspace))
 
 
 def _stored_entry(
@@ -79,7 +79,7 @@ def _stored_entry(
         has_head = stat.S_ISREG(os.stat(HEAD_FILE, dir_fd=workspace).st_mode)
     except OSError:
         has_head = False
-    if not has_head and not _revision_count(workspace):
+    if not has_head and not _revision_count(name, workspace):
         return None
     revision: int | None = None
     saved_at: float | None = None
@@ -94,7 +94,9 @@ def _stored_entry(
             return None
         try:
             saved_at = recorded_time(
-                read_document(Path(REVISIONS_DIR, f"{current}.json"), directory=workspace)
+                read_revision(
+                    Path(REVISIONS_DIR, f"{current}.json"), name, current, directory=workspace
+                )
             )
             revision = current
         except WorkspaceSchemaError:
@@ -103,7 +105,7 @@ def _stored_entry(
     return {
         "name": name,
         "revision": revision,
-        "revision_count": _revision_count(workspace),
+        "revision_count": _revision_count(name, workspace),
         "saved_at": saved_at,
     }
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5903
+expected_file_count = 5904
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -415,6 +415,10 @@ rationale = "Opening a project never writes a pre-revision file over a stored re
 [[file]]
 path = "tests/test_studio_workspace_records.py"
 rationale = "The project list, the history and the next save agree on what is stored."
+
+[[file]]
+path = "tests/test_studio_workspace_revision_identity.py"
+rationale = "A revision file is taken only for the project and the number that it states itself."
 
 [[file]]
 path = "tests/test_tools/test_benchmark_evidence_crate.py"

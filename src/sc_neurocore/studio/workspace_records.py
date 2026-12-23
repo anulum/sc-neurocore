@@ -8,11 +8,13 @@
 
 """Say what the stored files of a workspace record: which revisions, and when.
 
-The number of revisions, the history and the number of the next save read the same
-directory. They follow the rules of this module, so they always agree:
+The number of revisions, the history, the number of the next save and every reader of one
+revision use the same directory. They follow the rules of this module, so they always agree:
 
 * revision ``N`` is the file ``N.json``, with the number as the store writes it. A file with
   another name, such as a copy called ``02.json``, is no revision and is left alone;
+* the file must state that it is revision ``N`` of this workspace. One copied from another
+  number or another workspace is not taken for what its place says;
 * a revision that cannot be read is left out, and the others stay;
 * a save time that is not a finite number is no time.
 """
@@ -26,11 +28,19 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from sc_neurocore.studio.workspace_schema import WorkspaceSchemaError, read_document
+from sc_neurocore.studio.workspace_schema import (
+    WorkspaceSchemaError,
+    migrate_document,
+    parse_document,
+)
 
 REVISION_SUFFIX = ".json"
 
 _WRITTEN_NUMBER = re.compile("0|[1-9][0-9]*")
+#: Fields that only a revision has. A project payload from before revisions has none of them.
+_REVISION_FIELDS = frozenset(
+    ("schema_version", "schema_number", "revision", "parent", "adopted_from", "migrated_from")
+)
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
 
 
@@ -72,8 +82,52 @@ def revision_numbers(directory: int | Path) -> list[int]:
     return sorted(number for number in numbers if number is not None and number > 0)
 
 
+def read_revision(
+    path: Path, name: str, number: int, *, directory: int | None = None
+) -> dict[str, Any]:
+    """Read one stored revision and check that it is the one its place says.
+
+    Parameters
+    ----------
+    path : Path
+        File of the revision.
+    name : str
+        Name of the workspace that holds it.
+    number : int
+        The number in the file's name.
+    directory : int | None, default=None
+        Descriptor of an open directory that ``path`` is relative to.
+
+    Returns
+    -------
+    dict[str, Any]
+        The document at the current schema version. A project payload from before revisions
+        states no number and may lack the name; it is taken by its place.
+
+    Raises
+    ------
+    WorkspaceSchemaError
+        The file cannot be read, or it does not state its schema, this workspace and this
+        number.
+    """
+    stored = parse_document(path, directory=directory)
+    document = migrate_document(stored)
+    from_before_revisions = _REVISION_FIELDS.isdisjoint(stored)
+    if not from_before_revisions:
+        stated = stored.get("revision")
+        if stored.get("schema_version") is None:
+            raise WorkspaceSchemaError("the workspace revision does not state its schema")
+        if type(stated) is not int or stated != number:
+            raise WorkspaceSchemaError(
+                "the workspace revision holds an inconsistent revision number"
+            )
+    if stored.get("name") != name and not (from_before_revisions and stored.get("name") is None):
+        raise WorkspaceSchemaError("the workspace revision holds an inconsistent project name")
+    return document
+
+
 def readable_revisions(
-    directory: Path, *, workspace: int | None = None
+    directory: Path, name: str, *, workspace: int | None = None
 ) -> Iterator[tuple[int, dict[str, Any]]]:
     """Yield the number and the document of each revision that can be read, oldest first.
 
@@ -81,6 +135,8 @@ def readable_revisions(
     ----------
     directory : Path
         The directory of the revisions.
+    name : str
+        Name of the workspace that holds them.
     workspace : int | None, default=None
         Descriptor of an open directory that ``directory`` is relative to.
 
@@ -97,7 +153,9 @@ def readable_revisions(
     try:
         for number in revision_numbers(revisions):
             try:
-                document = read_document(Path(f"{number}{REVISION_SUFFIX}"), directory=revisions)
+                document = read_revision(
+                    Path(f"{number}{REVISION_SUFFIX}"), name, number, directory=revisions
+                )
             except WorkspaceSchemaError:
                 continue
             yield number, document
@@ -131,6 +189,7 @@ def recorded_time(document: Mapping[str, Any]) -> float | None:
 
 __all__ = [
     "REVISION_SUFFIX",
+    "read_revision",
     "readable_revisions",
     "recorded_time",
     "revision_numbers",

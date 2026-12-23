@@ -176,8 +176,8 @@ def write_atomic(path: Path, payload: str) -> None:
         os.close(directory_fd)
 
 
-def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]:
-    """Read and migrate one stored workspace document.
+def parse_document(path: Path, *, directory: int | None = None) -> Any:
+    """Read one stored file as the JSON value it holds, before any migration.
 
     Parameters
     ----------
@@ -186,6 +186,45 @@ def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]
     directory : int | None, default=None
         Descriptor of an open directory that ``path`` is relative to. The reader stays in
         that directory even when it is moved meanwhile.
+
+    Returns
+    -------
+    Any
+        The parsed contents.
+
+    Raises
+    ------
+    WorkspaceSchemaError
+        The file is unreadable or is not JSON. The message never contains the path.
+    """
+    try:
+        with open(path, encoding="utf-8", opener=partial(os.open, dir_fd=directory)) as handle:
+            raw = handle.read()
+    except UnicodeDecodeError as exc:
+        raise WorkspaceSchemaError("the workspace revision is not valid UTF-8") from exc
+    except OSError as exc:
+        raise WorkspaceSchemaError(
+            f"the workspace revision could not be read ({exc.strerror})"
+        ) from exc
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise WorkspaceSchemaError(f"the workspace revision is not valid JSON ({exc.msg})") from exc
+    except (ValueError, RecursionError) as exc:
+        raise WorkspaceSchemaError(
+            "the workspace revision holds a number too long or data nested too deeply to read"
+        ) from exc
+
+
+def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]:
+    """Read and migrate one stored workspace document.
+
+    Parameters
+    ----------
+    path : Path
+        File to read.
+    directory : int | None, default=None
+        Descriptor of an open directory that ``path`` is relative to.
 
     Returns
     -------
@@ -198,24 +237,7 @@ def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]
         The file is unreadable, is not JSON, or is not a workspace this build
         understands. The message never contains the path.
     """
-    try:
-        with open(path, encoding="utf-8", opener=partial(os.open, dir_fd=directory)) as handle:
-            raw = handle.read()
-    except UnicodeDecodeError as exc:
-        raise WorkspaceSchemaError("the workspace revision is not valid UTF-8") from exc
-    except OSError as exc:
-        raise WorkspaceSchemaError(
-            f"the workspace revision could not be read ({exc.strerror})"
-        ) from exc
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise WorkspaceSchemaError(f"the workspace revision is not valid JSON ({exc.msg})") from exc
-    except (ValueError, RecursionError) as exc:
-        raise WorkspaceSchemaError(
-            "the workspace revision holds a number too long or data nested too deeply to read"
-        ) from exc
-    return migrate_document(parsed)
+    return migrate_document(parse_document(path, directory=directory))
 
 
 def head_revision(head: Mapping[str, Any]) -> int:

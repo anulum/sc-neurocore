@@ -65578,14 +65578,14 @@ Load one revision of a saved workspace, defaulting to the current one.
 
 Parameters
 ----------
-name:
+name : str
     Workspace name.
-revision:
+revision : int | None, default=None
     Revision to read. ``None`` reads the current one; an earlier number
     reads history, which no later save can have rewritten.
-actor:
+actor : str | None, default=None
     Authenticated principal requesting the read.
-is_admin:
+is_admin : bool, default=True
     Whether the caller holds administrative privilege.
 
 Returns
@@ -68213,13 +68213,41 @@ Returns
 list&#91;int&#93;
     Every positive number ``N`` with a file ``N.json``, whether it can be read or not.
 
-### Function `readable_revisions(directory, *, workspace)`
+### Function `read_revision(path, name, number, *, directory)`
+Read one stored revision and check that it is the one its place says.
+
+Parameters
+----------
+path : Path
+    File of the revision.
+name : str
+    Name of the workspace that holds it.
+number : int
+    The number in the file's name.
+directory : int | None, default=None
+    Descriptor of an open directory that ``path`` is relative to.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The document at the current schema version. A project payload from before revisions
+    states no number and may lack the name; it is taken by its place.
+
+Raises
+------
+WorkspaceSchemaError
+    The file cannot be read, or it does not state its schema, this workspace and this
+    number.
+
+### Function `readable_revisions(directory, name, *, workspace)`
 Yield the number and the document of each revision that can be read, oldest first.
 
 Parameters
 ----------
 directory : Path
     The directory of the revisions.
+name : str
+    Name of the workspace that holds them.
 workspace : int | None, default=None
     Descriptor of an open directory that ``directory`` is relative to.
 
@@ -68342,8 +68370,8 @@ OSError
     A write, replace or directory sync failed. Once a replace has
     succeeded the new file may already be visible even if syncing fails.
 
-### Function `read_document(path, *, directory)`
-Read and migrate one stored workspace document.
+### Function `parse_document(path, *, directory)`
+Read one stored file as the JSON value it holds, before any migration.
 
 Parameters
 ----------
@@ -68352,6 +68380,26 @@ path : Path
 directory : int | None, default=None
     Descriptor of an open directory that ``path`` is relative to. The reader stays in
     that directory even when it is moved meanwhile.
+
+Returns
+-------
+Any
+    The parsed contents.
+
+Raises
+------
+WorkspaceSchemaError
+    The file is unreadable or is not JSON. The message never contains the path.
+
+### Function `read_document(path, *, directory)`
+Read and migrate one stored workspace document.
+
+Parameters
+----------
+path : Path
+    File to read.
+directory : int | None, default=None
+    Descriptor of an open directory that ``path`` is relative to.
 
 Returns
 -------

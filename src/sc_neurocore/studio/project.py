@@ -239,14 +239,14 @@ def load_project(
 
     Parameters
     ----------
-    name:
+    name : str
         Workspace name.
-    revision:
+    revision : int | None, default=None
         Revision to read. ``None`` reads the current one; an earlier number
         reads history, which no later save can have rewritten.
-    actor:
+    actor : str | None, default=None
         Authenticated principal requesting the read.
-    is_admin:
+    is_admin : bool, default=True
         Whether the caller holds administrative privilege.
 
     Returns
@@ -270,9 +270,6 @@ def load_project(
         return {"error": f"Project '{name}'{target} not found"}
     except WorkspaceSchemaError as exc:
         raise ValueError(f"Invalid project payload: {exc}") from exc
-    stored_name = document.get("name")
-    if stored_name is not None and _safe_name(str(stored_name)) != name:
-        raise ValueError("Invalid project payload: inconsistent project name")
     _validate_hdl_identifiers(document)
     return document
 

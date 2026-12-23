@@ -65,6 +65,7 @@ from sc_neurocore.studio.workspace_lock import (
     workspace_lock,
 )
 from sc_neurocore.studio.workspace_records import (
+    read_revision,
     readable_revisions,
     recorded_time,
     revision_numbers,
@@ -692,7 +693,7 @@ class WorkspaceStore:
         path = self._revision_path(name, target)
         if target < 1 or not path.is_file():
             raise KeyError(f"{name}@{target}")
-        return read_document(path)
+        return read_revision(path, name, target)
 
     def revisions(
         self,
@@ -722,7 +723,9 @@ class WorkspaceStore:
                 state_sha256=_stored_state_digest(document["state"]),
                 parent=document.get("parent"),
             )
-            for number, document in readable_revisions(self.workspace_dir(name) / REVISIONS_DIR)
+            for number, document in readable_revisions(
+                self.workspace_dir(name) / REVISIONS_DIR, name
+            )
         )
 
     def list_workspaces(

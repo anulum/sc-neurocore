@@ -65,6 +65,13 @@ leading zero, then `.json`. A copy with another name, such as `02.json`, is left
 alone. The list does not count it, the history does not show it and it takes no
 revision number.
 
+A revision states its project and its number, and both must be those of its place.
+A revision copied over another one, or taken from another project, is treated like
+one that cannot be read: opening it, exporting it, forking it and commenting on it
+are refused, and the revisions beside it stay available. To copy a project, fork
+it or export and import it, and do not copy its directory. A project file from
+before revisions states no number and is read where it lies.
+
 `os.replace` is atomic on POSIX: a reader sees the old bytes or the new ones,
 never half of either. The directory is `fsync`ed after the rename, so the
 rename itself survives a power loss.
