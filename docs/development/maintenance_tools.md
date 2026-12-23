@@ -345,12 +345,14 @@ measured input. A crate without a pin is measured with the caller's
 toolchain, and the measurement record states the pin or its absence.
 
 The `rust-documentation` CI job pins Rust 1.100.1, runs the native parser's
-format/build/Clippy checks, strict adapter checks and real native contracts,
-then runs the original engine ratchet. The build job depends on this check;
-the Rust pre-commit hook uses the same ratchet.
+format/build/Clippy checks, strict adapter checks and real native contracts.
+It then builds the crates the engine needs, with the profile and the compiler of
+the measurement but without its limit of 1800 seconds, and runs the original
+engine ratchet. The build job depends on this check; the Rust pre-commit hook
+uses the same ratchet.
 
 ```bash
-python -m pytest tests/test_tools/test_rustdoc_symbols_native.py tests/test_tools/test_rust_doc_measurement_native.py tests/test_tools/test_rust_doc_measurement_leftovers.py tests/test_tools/test_rust_doc_history_native.py tests/test_tools/test_rust_doc_ratchet_native.py tests/test_tools/test_rust_doc_toolchain_native.py tests/test_tools_rust_doc_ratchet.py -q
+python -m pytest tests/test_tools/test_rustdoc_symbols_native.py tests/test_tools/test_rust_doc_measurement_native.py tests/test_tools/test_rust_doc_measurement_leftovers.py tests/test_tools/test_rust_doc_measurement_preparation.py tests/test_tools/test_rust_doc_history_native.py tests/test_tools/test_rust_doc_ratchet_native.py tests/test_tools/test_rust_doc_toolchain_native.py tests/test_tools_rust_doc_ratchet.py -q
 ```
 
 ### Rust model field documentation

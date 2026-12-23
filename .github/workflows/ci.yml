@@ -203,9 +203,10 @@ jobs:
         with:
           path: target/rust-documentation
           key: >-
-            ${{ runner.os }}-${{ github.repository }}-rustdoc-1.100.1-${{ hashFiles('**/Cargo.lock') }}-${{
+            ${{ runner.os }}-${{ github.repository }}-rustdoc-check-1.100.1-${{ hashFiles('**/Cargo.lock') }}-${{
             hashFiles('engine/src/**', 'tools/rustdoc_symbols/src/**') }}
-          restore-keys: ${{ runner.os }}-${{ github.repository }}-rustdoc-1.100.1-${{ hashFiles('**/Cargo.lock') }}-
+          restore-keys: >-
+            ${{ runner.os }}-${{ github.repository }}-rustdoc-check-1.100.1-${{ hashFiles('**/Cargo.lock') }}-
       - name: Rust syntax producer strict gates
         run: |
           cargo fmt --check --manifest-path tools/rustdoc_symbols/Cargo.toml
@@ -225,6 +226,7 @@ jobs:
             tests/test_tools/test_rustdoc_symbols_native.py
             tests/test_tools/test_rust_doc_measurement_native.py
             tests/test_tools/test_rust_doc_measurement_leftovers.py
+            tests/test_tools/test_rust_doc_measurement_preparation.py
             tests/test_tools/test_rust_doc_history_native.py
             tests/test_tools/test_rust_doc_ratchet_native.py
             tests/test_tools/test_rust_doc_toolchain_native.py
@@ -246,6 +248,7 @@ jobs:
             tests/test_tools/test_rustdoc_symbols_native.py \
             tests/test_tools/test_rust_doc_measurement_native.py \
             tests/test_tools/test_rust_doc_measurement_leftovers.py \
+            tests/test_tools/test_rust_doc_measurement_preparation.py \
             tests/test_tools/test_rust_doc_history_native.py \
             tests/test_tools/test_rust_doc_ratchet_native.py \
             tests/test_tools/test_rust_doc_toolchain_native.py
@@ -254,6 +257,13 @@ jobs:
       # needs the previous pin beside the one installed above.
       - name: Install the Rust toolchain the documentation baseline pins
         run: python -m tools.install_baseline_rust_toolchain
+      # The ratchet checks the engine and gives every Cargo call 30 minutes. The first check without a
+      # cache builds Z3, which took 25 of them, so the crates the engine needs are built here with the
+      # ratchet's profile and compiler and without that limit.
+      - name: Build the crates the engine's documentation check needs
+        run: |
+          RUSTC="$(rustc --print sysroot)/bin/rustc" \
+            cargo rustc --locked --lib --profile check --manifest-path engine/Cargo.toml
       - name: Original engine Rust documentation debt
         run: python -m tools.rust_doc_ratchet
 
