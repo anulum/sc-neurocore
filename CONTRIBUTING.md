@@ -170,7 +170,7 @@ on 3.15 without. The interpreter-independent formal proofs run on 3.14 alone.
 Focused coverage and backend gates are distributed among the 3.14 shards. The
 `test (3.15)` check repeats the result of all shards under a stable name. The
 required `test (3.14)` check requires all test shards to succeed. It combines all
-eight indexed coverage artifacts and native Windows refusal data before applying
+eight indexed coverage artefacts and native Windows refusal data before applying
 the unchanged 100% gate. A failed, absent or misidentified shard cannot pass.
 
 Inspect a shard without running tests or replacing existing coverage data:
@@ -183,7 +183,7 @@ bash tools/run_full_cov.sh --shard=1/8 --list-files | tr '\0' '\n'
 does not depend on `--batch-size`; choose batch size for process memory limits.
 
 CI builds the release engine wheel once per Python ABI and shares that run's
-artifact with its test shards. Ready-to-install wheels use exact source,
+artefact with its test shards. Ready-to-install wheels use exact source,
 dependency, toolchain and platform cache keys. Local installer commands still
 build the engine unless `SC_NEUROCORE_CI_ENGINE_WHEEL_DIR` names the downloaded
 directory; a missing, duplicate or ABI-incompatible wheel fails admission.
@@ -458,7 +458,7 @@ The candidate gate combines branch and subprocess observations
 from the candidate workflow and the owning storage protocol/client tests,
 then applies `tests/studio_candidate_jobs.coveragerc` at 100%. Preserve both
 the candidate and storage modules in that report; admission, actor custody,
-cancellation and artifact reads cross the isolated authority boundary.
+cancellation and artefact reads cross the isolated authority boundary.
 Use a short, test-owned `TMPDIR` for its Unix socket names. Hosted CI uses
 `RUNNER_TEMP`; shared-machine checks remain serial, module-specific and bounded.
 
@@ -467,7 +467,7 @@ with source results for Euler, declared-order Gauss–Seidel and seeded
 diffusion through both direct wheel and sdist-to-wheel builds. Its missing
 installed worker control must fail rather than import the checkout; a corrupt
 installed parent schema must fail the review job without leaking its contents. These
-checks establish software result and artifact custody, not independent
+checks establish software result and artefact custody, not independent
 scientific acceptance or OS isolation.
 
 ### Hosted Studio job coverage
@@ -479,8 +479,8 @@ ASGI application advertises only analysis, executes a simulation and serves
 the recorded result over loopback HTTP. The test requires separate traces
 from the API and the analysis worker before their data enters the union.
 An operator opens the process result after a backend restart. The test verifies
-the recorded artifact size and digest, refuses bytes changed on disk, and
-checks that the original artifact can be downloaded after recovery.
+the recorded artefact size and digest, refuses bytes changed on disk, and
+checks that the original artefact can be downloaded after recovery.
 `tests/studio_host_jobs.coveragerc` requires 100% across the hosted endpoints,
 request schema, worker, and operator job routes.
 The workflow retains the case timings, process traces and JSON coverage report.
@@ -515,7 +515,7 @@ Candidate authoring and process-job cases also run through the installed UI:
 they retain original request bytes after draft changes and reloads, export
 the review packet, and cancel a long reference job through its supervisor.
 Both wheels come from the same checkout: publishing consumes the matching
-Linux engine artifact; release validation builds it with the locked Cargo graph.
+Linux engine artefact; release validation builds it with the locked Cargo graph.
 
 This configuration requires `SC_NEUROCORE_STUDIO_INSTALLED_PYTHON` and
 `SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT` as absolute paths. The selected
@@ -616,7 +616,7 @@ docs(readme): update benchmark table for v3.8
 | `make build` | Build sdist + wheel |
 | `make docker-build` | Build Docker image |
 | `make docker-run` | Run Docker image interactively |
-| `make clean` | Remove build artifacts |
+| `make clean` | Remove build artefacts |
 
 ## Licence
 
