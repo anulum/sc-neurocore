@@ -17,6 +17,12 @@
 /** Tells the next page that it follows a sign-out. It holds the reason of one the service did not confirm, or nothing. */
 const SIGNED_OUT_KEY = "sc-neurocore-studio-signed-out";
 
+/** Stands for a reason that found no room in the tab. */
+const NO_ROOM = "?";
+
+/** What the next page says when the service did not confirm the sign-out. */
+const UNCONFIRMED = "This page has signed out, but the service did not confirm it";
+
 /** Everything the Studio keeps in this tab's session storage begins with one of these. */
 const OWN_KEYS = ["sc-neurocore-", "sc-studio-"];
 
@@ -33,15 +39,18 @@ function forgetTab(): void {
  * The address keeps no fragment, because a share link carries an experiment in it. The page takes
  * the place of the one before in the history, so the browser's Back button does not return to it.
  * The way out comes first: the browser follows it once this call is over, also when the tab's
- * storage has no room left for the mark.
+ * storage has no room left for the mark. The mark comes before its reason: it is shorter than any
+ * receipt, so where a late answer still finds room for one, the next page knows that it has to go.
  *
  * @param refusal - Why the service did not confirm the sign-out, or `null` when it did.
  */
 export function openFreshPage(refusal: string | null): void {
   window.location.replace(window.location.pathname + window.location.search);
   forgetTab();
-  sessionStorage.setItem(SIGNED_OUT_KEY,
-    refusal === null ? "" : `This page has signed out, but the service did not confirm it: ${refusal}`);
+  sessionStorage.setItem(SIGNED_OUT_KEY, refusal === null ? "" : NO_ROOM);
+  if (refusal === null) return;
+  try { sessionStorage.setItem(SIGNED_OUT_KEY, `${UNCONFIRMED}: ${refusal}`); }
+  catch { /* The short mark stays, and the next page says that there was no confirmation. */ }
 }
 
 /**
@@ -59,5 +68,6 @@ export function beginPage(): string | null {
   catch { return null; }
   if (notice === null) return null;
   forgetTab();
-  return notice === "" ? null : notice;
+  if (notice === "") return null;
+  return notice === NO_ROOM ? `${UNCONFIRMED}.` : notice;
 }

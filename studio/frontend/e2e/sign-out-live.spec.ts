@@ -7,6 +7,8 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { scanAccessibility } from "./accessibilityScan";
@@ -89,6 +91,53 @@ async function endSessionElsewhere(page: Page): Promise<void> {
   expect(status).toBe(200);
 }
 
+/**
+ * Let another application's data take all the room of the tab's storage, down to the last character.
+ *
+ * @param page - The built workbench.
+ */
+async function fillStorage(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    for (let size = 1 << 22; size >= 1; size >>= 1) {
+      try { for (let part = 0; ; part += 1) sessionStorage.setItem(`filled-${String(size)}-${String(part)}`, "x".repeat(size)); }
+      catch { /* No room for a part of this size any more: go on with a smaller one. */ }
+    }
+  });
+}
+
+/**
+ * Fill in a small fit of the candidate the tests of the fitting panel use, up to its start.
+ *
+ * @param page - The built workbench.
+ */
+async function prepareFit(page: Page): Promise<void> {
+  const fixtures = join(import.meta.dirname, "fixtures");
+  await page.getByRole("tab", { name: "Candidate model", exact: true }).click();
+  await page.locator("#candidate-draft").fill(await readFile(join(fixtures, "LeakyIntegratorToFit.candidate.json"), "utf-8"));
+  await page.getByRole("tab", { name: "Fitting", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Parameter fitting" });
+  await panel.locator('input[name="fit-source"]').last().check();
+  await panel.getByLabel("Parameter 1 name").fill("v_rest");
+  await panel.getByLabel("Parameter 1 low bound").fill("-80");
+  await panel.getByLabel("Parameter 1 high bound").fill("-50");
+  await panel.getByLabel("Fixed parameters").fill("current_gain=1\nC=1\ntau_m=10");
+  await panel.getByLabel("Generations").fill("2");
+  await panel.locator("#fit-recordings").setInputFiles(["step-plus-5.csv", "step-plus-8.csv"].map((name) => join(fixtures, name)));
+  await panel.getByLabel("Acquisition group of step-plus-8.csv").fill("validation");
+  await panel.getByLabel("Set of step-plus-8.csv").selectOption("holdout");
+}
+
+/**
+ * Something one part of a case waits for and another part gives.
+ *
+ * @returns The promise, and the function that keeps it.
+ */
+function signal<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve: (value: T) => void = () => undefined;
+  const promise = new Promise<T>((keep) => { resolve = keep; });
+  return { promise, resolve };
+}
+
 test("staying keeps the work, and closing it leaves a fresh page to the next person", async ({ page }) => {
   const { before, after } = await work(page);
   await page.evaluate(() => { sessionStorage.setItem("sc-studio-fit-job", "job-of-the-person-who-leaves"); });
@@ -135,20 +184,57 @@ test("a saved project waits for the person who signs in again", async ({ page })
 test("a tab whose storage has no room for the reason is left all the same", async ({ page }) => {
   const { before } = await work(page);
   await endSessionElsewhere(page);
-  await page.evaluate(() => {
-    // Another application's data takes all the room, down to the last character.
-    for (let size = 1 << 22; size >= 1; size >>= 1) {
-      try { for (let part = 0; ; part += 1) sessionStorage.setItem(`filled-${String(size)}-${String(part)}`, "x".repeat(size)); }
-      catch { /* No room for a part of this size any more: go on with a smaller one. */ }
-    }
-  });
+  await fillStorage(page);
   await page.getByRole("button", { name: "Logout browser session" }).click();
   await page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
   await expect(page.locator("html[data-worked-on]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
   await expect(runLength(page)).toHaveValue(before);
-  // The reason found no room, which shows that the storage was full.
-  await expect(page.getByText("This page has signed out")).toHaveCount(0);
+  // The reason found no room, which shows that the storage was full; that there was no confirmation is still said.
+  await expect(page.getByText("This page has signed out, but the service did not confirm it.", { exact: true })).toBeVisible();
+});
+
+test("the number of a job that comes after the sign-out is gone, also from a tab without room for the reason", async ({ page }) => {
+  const { before } = await work(page);
+  await prepareFit(page);
+  // Only the delivery waits, of the service's answer to the fit and of the fresh page; nothing in them is changed.
+  const accepted = signal<string>(), answer = signal<undefined>(), leaving = signal<undefined>(), arrival = signal<undefined>();
+  await page.route("**/api/fits/jobs", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(202);
+    accepted.resolve((await response.json() as { job_id: string }).job_id);
+    await answer.promise;
+    await route.fulfill({ response });
+  });
+  await page.getByRole("button", { name: "Run fit" }).click();
+  const job = await accepted.promise;
+  await endSessionElsewhere(page);
+  await fillStorage(page);
+
+  await page.route("**/studios/sc-neurocore/", async (route) => {
+    leaving.resolve(undefined);
+    await arrival.promise;
+    await route.continue();
+  });
+  // A page on its way out answers no question of the test: the browser tells what is stored.
+  const browser = await page.context().newCDPSession(page);
+  const stored = new Promise<string>((resolve) => {
+    browser.on("DOMStorage.domStorageItemAdded", ({ key, newValue }) => { if (key === "sc-studio-fit-job") resolve(newValue); });
+  });
+  await browser.send("DOMStorage.enable");
+  await page.getByRole("button", { name: "Logout browser session" }).click();
+  const closing = page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
+  await leaving.promise;
+  answer.resolve(undefined);
+  expect(await stored).toBe(job);
+  arrival.resolve(undefined);
+  await closing;
+
+  await expect(page.locator("html[data-worked-on]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
+  await expect(runLength(page)).toHaveValue(before);
+  expect(await page.evaluate(() => sessionStorage.getItem("sc-studio-fit-job"))).toBeNull();
+  await expect(page.getByText("This page has signed out, but the service did not confirm it.", { exact: true })).toBeVisible();
 });
 
 test("a sign-out the service does not confirm still leaves a fresh page, which says so once", async ({ page }) => {
