@@ -261,7 +261,7 @@ python -m pytest tests/test_tools/test_go_doc_measurement_native.py tests/test_t
 `python -m tools.rust_doc_ratchet` protects the engine library's original Git
 source cohort, compiler debt and individual declaration identities. The actual
 compiler produces Cargo JSON diagnostics with `--force-warn missing_docs`;
-warning color, lint attributes and cap-lints cannot turn missing docs into zero.
+warning colour, lint attributes and cap-lints cannot turn missing docs into zero.
 A source/config digest is passed in the compiler invocation so another source
 image cannot share an identical measurement argument set. A separate invocation
 identifier forces the selected library to compile again, and its Cargo artefact
@@ -270,7 +270,7 @@ The crate is checked (`--profile check`), which gives every warning and compiles
 no machine code. Cargo keeps one folder for each set of arguments, and the
 identifier makes each set new, so the measurement removes its own folder as soon
 as its result is proven. Builds of others in the same build folder stay.
-Unrecognized compiler stdout stops measurement on every invocation, including
+Unrecognised compiler stdout stops measurement on every invocation, including
 output from procedural macros; it cannot become an accepted zero through caching.
 
 The locked native `tools/rustdoc_symbols` parser resolves item and member

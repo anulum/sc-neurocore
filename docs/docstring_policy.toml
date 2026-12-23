@@ -533,7 +533,7 @@ rationale = "Hold every Python function to a recorded cyclomatic complexity."
 
 [[file]]
 path = "tools/coverage_exclusion_ratchet.py"
-rationale = "Tier-0 ratchet that refuses any coverage exclusion a trusted base revision does not already record."
+rationale = "Ratchet that refuses any coverage exclusion a trusted base revision does not already record."
 
 
 [[file]]
