@@ -151,6 +151,28 @@ export function studioSimulationConfig(input: StudioSimulationConfigInput): Stud
 }
 
 /**
+ * Build the request that runs another catalogue model under the drive of the page.
+ *
+ * Every field comes from the request of a single run, so that a field added
+ * there is not missing here. The parameters and the time step belong to one
+ * model and are left to the one that runs.
+ *
+ * @param input - The configuration the panel holds.
+ * @param name - The model to run.
+ * @param takesSeed - Whether the model draws at random. One that does not
+ *   refuses a seed.
+ * @returns The request body.
+ */
+export function studioOtherModelConfig(
+  input: StudioSimulationConfigInput, name: string, takesSeed: boolean,
+): StudioSimulationRequest {
+  const single = studioSimulationConfig({
+    ...input, sourceMode: "model", selectedModelName: name, modelParams: {}, seed: takesSeed ? input.seed : null,
+  });
+  return { ...single, dt: null };
+}
+
+/**
  * Extend a run into an f-I curve sweep.
  *
  * The current range runs from zero to twice the configured current, or to

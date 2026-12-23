@@ -44,6 +44,7 @@ import { runStoreDirectAnalysis } from "./studioDirectAnalysis";
 import { runStoreHeavyAnalysis, simulationConfigInput } from "./studioHeavyAnalysis";
 import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "../studioAutoSimulation";
 import { studioExperimentKey, studioPrecisionKey, studioResultIsCurrent } from "../studioExperimentKey";
+import { studioOtherModelRequest } from "../studioOtherModelRequest";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 import { askedNow } from "../personAtPage";
@@ -127,9 +128,8 @@ export function createStudioRunActions(
     }
     set(studioAnalysisStartState("multi"));
     try {
-      const configs = modelNames.slice(0, 4).map((name) => ({
-        name, params: null, dt: null, duration: s.duration, current: s.current, protocol: s.protocol,
-      }));
+      const page = simulationConfigInput(s);
+      const configs = await Promise.all(modelNames.slice(0, 4).map((name) => studioOtherModelRequest(page, name)));
       const multiResults = await fetchMultiSimulate(configs);
       set(studioMultiResultsState(multiResults));
     } catch (e) { set(studioAnalysisFailureState(e)); }
@@ -174,9 +174,10 @@ export function createStudioRunActions(
     }
   },
 
-  runCompare: (configB) => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {
-    const configA = studioSimulationConfig(simulationConfigInput(s));
-    const compareResult = await fetchCompare(configA, configB);
+  runCompare: (other) => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {
+    const page = simulationConfigInput(s);
+    const configB = typeof other === "string" ? await studioOtherModelRequest(page, other) : other;
+    const compareResult = await fetchCompare(studioSimulationConfig(page), configB);
     return studioCompareResultState(compareResult);
   }, "compare"),
 

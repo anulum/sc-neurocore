@@ -17,7 +17,7 @@ import { useStudioStore } from "../stores/studio";
  */
 export default function ComparePanel() {
   const {
-    activeTab, models, selectedModelName, duration, current, protocol, frequencyHz, runCompare, isSimulating,
+    activeTab, models, selectedModelName, runCompare, isSimulating,
   } = useStudioStore();
   const [selection, setCompareModel] = useState("");
 
@@ -30,14 +30,7 @@ export default function ComparePanel() {
 
   /** Run the chosen model on the current experiment. */
   function handleCompare() {
-    void runCompare({
-      model_name: compareModel,
-      params: {},
-      duration,
-      current,
-      protocol,
-      frequency_hz: frequencyHz,
-    });
+    void runCompare(compareModel);
   }
 
   return (

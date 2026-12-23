@@ -501,7 +501,7 @@ current simulation:
 | Spike-triggered average | STA | Mean first recorded state over complete windows around spikes |
 | Frequency response | Freq | Bode plot: gain and phase lag of the rate vs the frequency of a modulated drive |
 | Characterisation | Char | One-click dashboard: pattern, rheobase, f-I, sensitivity |
-| Multi-model overlay | Multi | Compare 2-4 models in one plot |
+| Multi-model overlay | Multi | Compare 2-4 models in one plot, each with its own default parameters and step, under the drive of the page |
 | A/B Comparison | A/B | Split-view of two configurations |
 | E-I Network | E-I | Excitatory-inhibitory network raster + population rates |
 | Code generator | Code | Python script + one-liner for notebooks |

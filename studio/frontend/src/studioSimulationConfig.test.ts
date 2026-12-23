@@ -16,6 +16,7 @@ import {
   studioFrequencyResponseRequest,
   studioHeatmapRequest,
   studioNullclineRequest,
+  studioOtherModelConfig,
   studioPrecisionRequest,
   studioSimulationConfig,
   type StudioSimulationConfigInput,
@@ -89,6 +90,18 @@ describe("Studio simulation request builders", () => {
       params: { tau: 20, e_l: -65 },
       init: { v: -65 },
     });
+  });
+
+  it("runs another model under the same drive, with parameters and a step of its own", () => {
+    const page = { ...input, protocol: "sine", frequencyHz: 25, trial: "fresh", seed: 7 } as const;
+    const other = studioOtherModelConfig(page, "adex", false);
+    expect(other).toEqual({
+      model_name: "adex", params: {}, dt: null, duration: 100, current: 12, protocol: "sine", frequency_hz: 25, trial: "fresh",
+    });
+    expect(studioOtherModelConfig({ ...page, sourceMode: "ode" }, "adex", false)).toEqual(other);
+    expect(studioOtherModelConfig(page, "poisson", true)).toEqual({ ...other, model_name: "poisson", seed: 7 });
+    // Whatever a single run states, this one states too.
+    expect(Object.keys(studioOtherModelConfig(page, "poisson", true))).toEqual(Object.keys(studioSimulationConfig(page)));
   });
 
   it("normalizes blank ODE threshold and reset fields to null for simulation", () => {

@@ -433,7 +433,8 @@ export interface StudioState {
     value: StudioNetworkParams[K],
   ) => void;
   importCSV: (csv: string) => Promise<void>;
-  runCompare: (configB: Record<string, unknown>) => Promise<void>;
+  /** Compare the run on the page with a catalogue model under the same drive, or with a configuration of its own. */
+  runCompare: (other: string | Record<string, unknown>) => Promise<void>;
   runNullclines: () => Promise<void>;
   runFreqResponse: () => Promise<void>;
   computeSTA: () => void;

@@ -11,6 +11,8 @@ import type { Window } from "happy-dom";
 import { createStore } from "zustand/vanilla";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 
+import { simulateModel } from "../api/simulationApi";
+import type { SimulateResponse } from "../api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { studioInitialData } from "./studioInitialState";
 import { createStudioEquationIrActions } from "./studioEquationIrActions";
@@ -95,9 +97,70 @@ it("runs at most four of the named models, each with the run's own duration and 
   const { error, multiResults } = store.getState();
   expect(error).toBeNull();
   expect(bodies).toStrictEqual([
-    names.map((name) => ({ name, params: null, dt: null, duration: 60, current: 6, protocol: "step" })),
+    names.map((name) => ({ model_name: name, params: {}, dt: null, duration: 60, current: 6, protocol: "step", frequency_hz: 10, trial: "replay" })),
   ]);
   expect(multiResults?.map((run) => run.model_name)).toStrictEqual(names);
+}, 60_000);
+
+it.each([[80, [0, 0]], [25, [5, 3]]])("drives several models at %d Hz as each of them alone", async (frequencyHz, spikes) => {
+  const names = ["Izhikevich2007Neuron", "AdExNeuron"];
+  const drive = { duration: 200, current: 500, protocol: "sine" };
+  const store = runStore();
+  store.setState({ ...drive, frequencyHz });
+  await store.getState().runMultiSimulate(names);
+  const { error, multiResults } = store.getState();
+  expect(error).toBeNull();
+  expect(multiResults?.map((run) => run.spikes.length)).toEqual(spikes);
+  const alone = await Promise.all(names.map((name) => simulateModel({ name, ...drive, frequency_hz: frequencyHz })));
+  const samples = (run: SimulateResponse) => ({ time: run.time, states: run.states, spikes: run.spikes });
+  expect(multiResults?.map(samples)).toEqual(alone.map(samples));
+}, 60_000);
+
+/** One model that draws at random beside one that does not, which refuses a seed. */
+const MIXED = ["PoissonNeuron", "AdExNeuron"], STEADY = { duration: 100, current: 125, protocol: "constant" };
+
+it.each([73, 74])("gives the seed %d of the page to the model that draws at random, and only to it", async (seed) => {
+  const store = runStore();
+  store.setState({ ...STEADY, seed });
+  await store.getState().runMultiSimulate(MIXED);
+  const { error, multiResults } = store.getState();
+  expect(error).toBeNull();
+  expect(multiResults?.map((run) => run.experiment?.randomness)).toMatchObject([{ seed, seed_source: "request" }, { kind: "none", seed: null }]);
+  const alone = [await simulateModel({ name: MIXED[0], ...STEADY, seed }), await simulateModel({ name: MIXED[1], ...STEADY })];
+  expect(multiResults?.map((run) => run.spikes)).toEqual(alone.map((run) => run.spikes));
+  expect(multiResults?.[0]?.spikes.length).toBeGreaterThan(0);
+
+  // The A/B comparison asks for its second model in the same way, here for the one on the page itself.
+  store.setState({ sourceMode: "model", selectedModelName: "PoissonNeuron", modelParams: {}, dt: alone[0]?.dt });
+  await store.getState().runCompare("PoissonNeuron");
+  const same = store.getState();
+  expect(same.error).toBeNull();
+  expect(same.compareResult?.b.spikes).toEqual(same.compareResult?.a.spikes);
+  expect(same.compareResult?.b.spikes).toEqual(alone[0]?.spikes);
+}, 60_000);
+
+it("draws a seed of its own for a fresh trial, which gives the same run again", async () => {
+  const store = runStore();
+  store.setState({ ...STEADY, trial: "fresh" });
+  await store.getState().runMultiSimulate(MIXED);
+  const { error, multiResults } = store.getState();
+  expect(error).toBeNull();
+  const randomness = multiResults?.map((run) => run.experiment?.randomness);
+  expect(randomness).toMatchObject([
+    { trial: "fresh", effective_trial: "fresh", seed_source: "drawn" }, { trial: "fresh", effective_trial: "replay", seed: null },
+  ]);
+  const again = await simulateModel({ name: MIXED[0], ...STEADY, seed: randomness?.[0]?.seed });
+  expect(again.spikes).toEqual(multiResults?.[0]?.spikes);
+}, 60_000);
+
+it("says why a seed is refused that the model that draws cannot take", async () => {
+  const store = runStore();
+  store.setState({ ...STEADY, seed: 65_536 });
+  await store.getState().runMultiSimulate(MIXED);
+  const { error, multiResults } = store.getState();
+  expect(multiResults).toBeNull();
+  expect(error).toContain("PoissonNeuron");
+  expect(error).toContain("65536");
 }, 60_000);
 
 it("runs the network for the chosen duration and step", async () => {

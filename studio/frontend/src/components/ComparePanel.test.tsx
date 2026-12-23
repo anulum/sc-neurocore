@@ -157,4 +157,15 @@ describe("ComparePanel", () => {
     }
     expect(compareResult.a.states).not.toEqual(compareResult.b.states);
   }, 60_000);
+
+  it("runs model B as a fresh trial too when the page asks for one", async () => {
+    useStudioStore.setState({ trial: "fresh" });
+    await mount();
+    await chooseModelB("EscapeRateNeuron");
+    await act(async () => { runButton().click(); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const { compareResult, error } = useStudioStore.getState();
+    expect(error).toBeNull();
+    expect(compareResult?.b.experiment?.randomness).toMatchObject({ trial: "fresh", effective_trial: "fresh", seed_source: "drawn" });
+  }, 60_000);
 });
