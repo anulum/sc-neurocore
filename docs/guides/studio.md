@@ -1274,7 +1274,9 @@ npm run test:e2e
 
 The frontend capability shell is fail-closed for registered panels. If the
 backend capability registry omits a panel contract, that panel is disabled
-instead of assuming the underlying API or external tool is available.
+instead of assuming the underlying API or external tool is available. Until the
+registry has been read, every registered panel is closed and says that it has
+not been read.
 
 The Playwright e2e suite first exercises the standalone Vite application and
 its backend contracts. It then builds the deployable output, serves the real

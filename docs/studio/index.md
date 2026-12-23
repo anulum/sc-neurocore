@@ -179,7 +179,8 @@ current inputs:
 - `not applicable` for co-simulation of a hand-written ODE, which is left out
   of the step count;
 - `unsupported`, with the capability registry's message, when this deployment
-  cannot perform the step;
+  cannot perform the step, or with the remark that the registry has not been
+  read yet;
 - `failed`, with the attempt's message, when the latest attempt for the current
   experiment failed — including a failed or interrupted training run, a
   co-simulation of the current RTL that is not bit-exact, and a synthesis that

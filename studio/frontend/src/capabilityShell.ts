@@ -31,10 +31,10 @@ export type CapabilityStatus =
   | "unavailable";
 
 /**
- * What the shell shows for a panel: a capability's status, or `unregistered`
- * for a panel the registry has no contract for.
+ * What the shell shows for a panel: a capability's status, `unregistered` for
+ * a panel no contract governs, or `unknown` while the registry has not been read.
  */
-export type ShellStatus = CapabilityStatus | "unregistered";
+export type ShellStatus = CapabilityStatus | "unregistered" | "unknown";
 
 /** Every panel the shell can show, named by a stable key. */
 export type PanelKey =
@@ -264,11 +264,12 @@ export function summarizeCapabilities(
 /**
  * Decide what one panel may do.
  *
- * @param capabilities - The registry as it was last read.
+ * @param capabilities - The registry as it was last read, empty until it was.
  * @param panelKey - The panel.
  * @returns Its state: available and unregistered when no contract governs it,
- *   unavailable when its contract is missing from the registry, and otherwise
- *   whatever its contract reports, with the unmet requirements listed.
+ *   closed and unknown until the registry has been read, unavailable when its
+ *   contract is missing from it, and otherwise whatever its contract reports,
+ *   with the unmet requirements listed.
  */
 export function panelCapabilityState(
   capabilities: readonly StudioCapability[],
@@ -291,13 +292,17 @@ export function panelCapabilityState(
 
   const capability = capabilityById(capabilities, capabilityId);
   if (capability === null) {
+    // The registry names itself, so a list without an entry is one that has not been read.
+    const unread = capabilities.length === 0;
     return {
       panelKey,
       capabilityId,
       title: PANEL_TITLES[panelKey],
       available: false,
-      status: "unavailable",
-      message: "Backend capability contract is missing from the registry.",
+      status: unread ? "unknown" : "unavailable",
+      message: unread
+        ? "The Studio has not read yet what the service offers, so this view stays closed."
+        : "Backend capability contract is missing from the registry.",
       requirements: [],
       evidence: [],
       docsPath: null,

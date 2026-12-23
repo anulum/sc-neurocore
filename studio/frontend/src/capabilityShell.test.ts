@@ -157,14 +157,19 @@ describe("capability shell contract", () => {
     });
   });
 
-  it("fails closed when a bound panel capability is missing from the registry", () => {
-    expect(panelCapabilityState([], "trace")).toEqual({
+  it.each([
+    ["is missing from the registry", [capability({ capability_id: "studio.capability_registry", title: "Registry" })], "unavailable",
+      "Backend capability contract is missing from the registry."],
+    ["cannot be looked up, for no registry has been read", [], "unknown",
+      "The Studio has not read yet what the service offers, so this view stays closed."],
+  ] as const)("fails closed when a bound panel capability %s", (_, registry, status, message) => {
+    expect(panelCapabilityState(registry, "trace")).toEqual({
       panelKey: "trace",
       capabilityId: "studio.simulation_workbench",
       title: "Trace",
       available: false,
-      status: "unavailable",
-      message: "Backend capability contract is missing from the registry.",
+      status,
+      message,
       requirements: [],
       evidence: [],
       docsPath: null,
