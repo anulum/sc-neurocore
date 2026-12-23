@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -132,7 +132,7 @@ jobs:
           retry_go_install go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           retry_go_install go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
-          retry_go_install go install github.com/anchore/syft/cmd/syft@v1.57.0
+          retry_go_install go install github.com/anchore/syft/cmd/syft@v1.58.0
           retry_go_install go install github.com/zricethezav/gitleaks/v8@v8.30.1
           retry_go_install go install github.com/aquasecurity/trivy/cmd/trivy@v0.76.2
           cargo install cargo-audit --version 0.22.2 --locked
@@ -201,7 +201,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -241,7 +241,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -39,7 +39,7 @@ repos:
         exclude: '^data/'
 
   - repo: https://github.com/crate-ci/typos
-    rev: 276087d9a4f06398b3e04825487805e2d7375888  # v1.52.2
+    rev: 530a344fe896d73d3051f14d9985d10463c95fba  # v1.53.0
     hooks:
       - id: typos
         args: ['--config', '.typos.toml']
@@ -57,7 +57,7 @@ repos:
         args: [--strict]
 
   - repo: https://github.com/jackdewinter/pymarkdown
-    rev: 4b13b0235c9921966e8093b46948041075c80460  # v0.9.42
+    rev: adad1d22b1c3a0b3ee44af9bcd9de89c8fbc8ee6  # v0.9.43
     hooks:
       # Lints Markdown with the [tool.pymarkdown] rules of pyproject.toml.
       - id: pymarkdown

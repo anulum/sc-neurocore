@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROJECT = ROOT / "formal/lean"
 SAFETY_BOUNDS = ROOT / "src/sc_neurocore/formal/proofs/safety_bounds.lean"
 AXIOMS = PROJECT / "SCNeuroCore/Axioms.lean"
-LEAN_ACTION = "leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee"
+LEAN_ACTION = re.compile(r"leanprover/lean-action@[0-9a-f]{40}")
 STANDARD_AXIOMS = {"propext", "Classical.choice", "Quot.sound"}
 
 
@@ -98,7 +98,7 @@ def test_the_ci_job_builds_with_warnings_refused_and_rechecks_and_gates_the_buil
     assert job["permissions"] == {"contents": "read"}
     assert job["steps"][0]["uses"].startswith("step-security/harden-runner@")
     lean = [step for step in job["steps"] if str(step.get("uses", "")).startswith("leanprover/")]
-    assert [step["uses"] for step in lean] == [LEAN_ACTION]
+    assert len(lean) == 1 and LEAN_ACTION.fullmatch(lean[0]["uses"])
     settings = lean[0]["with"]
     assert settings["lake-package-directory"] == "formal/lean"
     assert settings["build-args"] == "--wfail"

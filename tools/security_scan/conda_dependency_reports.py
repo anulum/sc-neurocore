@@ -18,8 +18,8 @@ from urllib.parse import unquote, urlsplit
 
 import yaml
 
-SYFT_VERSION = "1.57.0"
-GRYPE_VERSION = "0.121.2"
+SYFT_VERSION = "1.58.0"
+GRYPE_VERSION = "0.124.0"
 GRYPE_DATABASE_URL = "https://grype.anchore.io/databases"
 
 

@@ -235,7 +235,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="SC-NeuroCore security lane owner",
         noise="low",
-        pinned_version="syft==1.57.0",
+        pinned_version="syft==1.58.0",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(

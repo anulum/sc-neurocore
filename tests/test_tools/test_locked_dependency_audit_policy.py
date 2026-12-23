@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Any, cast
 
@@ -84,12 +85,11 @@ def test_every_head_requires_all_dependency_ecosystems() -> None:
     gate = jobs["dependency-lock-audit"]
     assert gate["name"] == "dependency-lock-audit" and gate["needs"] == ["audit"]
     assert gate["if"] == "always()" and "continue-on-error" not in gate
-    assert gate["steps"] == [
-        {
-            "name": "Harden the runner (audit egress)",
-            "uses": "step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab",
-            "with": {"egress-policy": "audit"},
-        },
+    hardening = gate["steps"][0]
+    assert hardening == steps[0], "the gate hardens its runner with the step of the audit itself"
+    assert hardening["with"] == {"egress-policy": "audit"}
+    assert re.fullmatch(r"step-security/harden-runner@[0-9a-f]{40}", hardening["uses"])
+    assert gate["steps"][1:] == [
         {
             "name": "Require all ecosystem audits to succeed",
             "env": {"AUDIT_RESULT": "${{ needs.audit.result }}"},

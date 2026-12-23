@@ -168,7 +168,7 @@ def test_security_scanner_workflow_runs_syft_cyclonedx_lane() -> None:
 
     run_text = "\n".join(step["run"] for step in steps if isinstance(step, dict) and "run" in step)
 
-    assert "go install github.com/anchore/syft/cmd/syft@v1.57.0" in run_text
+    assert "go install github.com/anchore/syft/cmd/syft@v1.58.0" in run_text
     assert "tools/security_scan/run_syft_cyclonedx_scanners.py" in run_text
     assert "security/ci-security-packet/security/sbom.cdx.json" in run_text
     assert "security/ci-security-packet/security/syft_cyclonedx_summary.json" in run_text
