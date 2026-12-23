@@ -11,9 +11,9 @@
 from __future__ import annotations
 
 import numpy as np
-from sc_neurocore.digital_twin import (
-    FPGAMismatchModel,
-)
+import pytest
+
+from sc_neurocore.digital_twin import FPGAMismatchModel
 
 
 class TestQuantization:
@@ -40,3 +40,18 @@ class TestQuantization:
         """Zero quantises to zero."""
         model = FPGAMismatchModel()
         assert model.quantize(np.array([0.0]))[0] == 0.0
+
+    @pytest.mark.parametrize(
+        ("bits", "smallest", "largest"),
+        [(16, -128.0, 127.99609375), (8, -8.0, 7.9375), (7, -8.0, 7.875), (2, -1.0, 0.5)],
+    )
+    def test_the_range_of_the_format_is_kept(
+        self, bits: int, smallest: float, largest: float
+    ) -> None:
+        """Values beyond the format end at its limits, also after a variation."""
+        model = FPGAMismatchModel(quantization_bits=bits, weight_cv=0.1, threshold_cv=0.1)
+        far = np.array([-1e6, -300.0, 300.0, 1e6])
+        expected = [smallest, smallest, largest, largest]
+        assert model.quantize(far).tolist() == expected
+        assert model.perturb_weights(far).tolist() == expected
+        assert model.perturb_thresholds(far).tolist() == expected

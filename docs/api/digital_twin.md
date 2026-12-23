@@ -1,28 +1,27 @@
-# Digital Twin — FPGA Mismatch Simulation
+# Digital Twin — Weights on Imperfect Hardware
 
-Simulate FPGA hardware imperfections during SNN training. Training through these imperfections produces networks that tolerate hardware mismatch at deployment time.
+Change trained weights and thresholds the way hardware does, to measure how much a network bears, or to train it with
+those changes.
 
-## Hardware Imperfection Model
+## Which hardware does what
 
-Real FPGA implementations suffer from:
+| Imperfection | Where it occurs | Setting |
+|--------------|-----------------|---------|
+| Rounding to a fixed-point number | every digital circuit | `quantization_bits` |
+| Every weight a little different | analogue and mixed-signal synapses | `weight_cv` |
+| Every threshold a little different | analogue and mixed-signal neurons | `threshold_cv` |
+| Time steps of unequal length | circuits without an exact clock | `clock_jitter_pct` |
 
-| Imperfection | Source | Typical Magnitude |
-|-------------|--------|-------------------|
-| Q8.8 quantization | Fixed-point arithmetic | Step = 1/256 |
-| Weight perturbation | Process variation in LUT/BRAM | CV ≈ 2% |
-| Threshold mismatch | Per-neuron comparator variation | CV ≈ 5% |
-| Clock jitter | PLL/oscillator noise | ±1% period |
-| Routing delay | Path-dependent timing skew | Clipped to ±10% |
-
-Calibrated against published data: ~20% coefficient of variation for analog mixed-signal neuromorphic processors. Digital FPGAs have lower variation (~1-5%) but Q8.8 quantization is the dominant error source.
+An FPGA only rounds: the weights of a design are the same in every chip. The random settings describe analogue and
+mixed-signal chips. Their defaults are examples, not measurements of a device; take the values from the data of yours.
 
 ## Components
 
-- **`FPGAMismatchModel`** — Wraps weight matrices and neuron parameters with hardware imperfections.
+- **`FPGAMismatchModel`** — Rounds and varies weights, thresholds and time steps.
 
 | Parameter | Default | Meaning |
 |-----------|---------|---------|
-| `quantization_bits` | 16 | Fixed-point width (16 = Q8.8) |
+| `quantization_bits` | 16 | Bits of a signed fixed-point number, half of them fraction bits (16 = Q8.8) |
 | `weight_cv` | 0.02 | Weight perturbation coefficient of variation |
 | `threshold_cv` | 0.05 | Per-neuron threshold variation |
 | `clock_jitter_pct` | 0.01 | Clock period variation |
@@ -30,12 +29,12 @@ Calibrated against published data: ~20% coefficient of variation for analog mixe
 
 **Methods:**
 
-- `quantize(values)` — Apply Q-format quantization
-- `perturb_weights(weights)` — Add process variation + quantize
-- `perturb_thresholds(thresholds)` — Add per-neuron mismatch + quantize
-- `jitter_timing(n_steps)` — Generate per-step timing variation (clipped to [0.9, 1.1])
-- `apply_to_network_weights(weights)` — Apply all imperfections to a list of weight matrices
-- `mismatch_report(weights)` — Report expected error statistics
+- `quantize(values)` — Round to the format and limit to its range
+- `perturb_weights(weights)` — Multiply every weight by its own random factor, then `quantize`
+- `perturb_thresholds(thresholds)` — The same for thresholds
+- `jitter_timing(n_steps)` — Relative length of every time step, limited to [0.9, 1.1]
+- `apply_to_network_weights(weights)` — `perturb_weights` for a list of matrices
+- `mismatch_report(weights)` — Compare the weights with those of a newly drawn chip
 
 ## Usage
 

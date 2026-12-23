@@ -23105,35 +23105,37 @@ True
 ## Module `digital_twin.mismatch`
 
 ### Class `FPGAMismatchModel`
-Wraps weight matrices and neuron parameters with FPGA imperfections.
+Rounding, and random variation of weights, thresholds and time steps.
 
-Parameters
+Each call draws new variations from one random stream, as if for another chip.
+
+Attributes
 ----------
-quantization_bits : int
-    Fixed-point bit width (default 16 for Q8.8).
-weight_cv : float
-    Coefficient of variation for weight perturbation (default 0.02 = 2%).
-threshold_cv : float
-    Per-neuron threshold variation (default 0.05 = 5%).
-clock_jitter_pct : float
-    Clock period variation (default 0.01 = 1%).
-seed : int
-    Random seed for reproducibility.
+quantization_bits : int, default=16
+    Bits of a signed fixed-point number, half of them fraction bits. 16 bits are Q8.8.
+weight_cv : float, default=0.02
+    Standard deviation of the factor by which a weight differs.
+threshold_cv : float, default=0.05
+    Standard deviation of the factor by which a threshold differs.
+clock_jitter_pct : float, default=0.01
+    Standard deviation of the length of a time step, as a share of the step.
+seed : int, default=42
+    Seed of the random stream.
 
 - **__post_init__**()
   - Start the random stream of the imperfections from the seed.
 - **quantize**(values)
-  - Apply Q-format quantization noise.
+  - Round to the fixed-point grid and limit to the range of the format.
 - **perturb_weights**(weights)
-  - Add process variation noise to weights.
+  - Multiply every weight by its own random factor and round the result.
 - **perturb_thresholds**(thresholds)
-  - Add per-neuron threshold mismatch.
+  - Multiply every threshold by its own random factor and round the result.
 - **jitter_timing**(n_steps)
-  - Generate clock jitter: per-step timing variation.
+  - Draw the length of each time step relative to the ideal one.
 - **apply_to_network_weights**(weights)
-  - Apply all hardware imperfections to a list of weight matrices.
+  - Disturb and round the weight matrices of a network.
 - **mismatch_report**(weights)
-  - Report expected mismatch statistics for given weights.
+  - Compare the weights with those of a newly drawn chip.
 
 ---
 

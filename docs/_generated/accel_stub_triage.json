@@ -2659,7 +2659,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/mismatch.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "5/17",
+          "verbatim_line_share": "4/17",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2668,7 +2668,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/digital_twin/mismatch.jl",
           "rule": "header",
-          "verbatim_line_share": "8/48",
+          "verbatim_line_share": "7/48",
           "loaders": [],
           "named_by": [],
           "declared": null

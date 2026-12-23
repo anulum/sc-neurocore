@@ -62,7 +62,7 @@
 - [DVS Pipeline](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): Dynamic Vision Sensors (DVS) output asynchronous events instead of frames — each pixel independently reports brightness changes with microsecond resolution.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
 - [Auto-Fit](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): Record from a real neuron (or generate synthetic data).
-- [Digital Twin](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Train your SNN through simulated FPGA imperfections so it tolerates hardware mismatch at deployment time.
+- [Test Against Imperfect Hardware](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Weights on a chip are never exactly the ones you trained.
 - [Multimodal Fusion](https://anulum.github.io/sc-neurocore/tutorials/49_multimodal_fusion/): Fuse spike trains from multiple sensors — DVS cameras, microphones, IMUs, tactile arrays — into a unified temporal representation for SNN processing.
 - [AER Communication](https://anulum.github.io/sc-neurocore/tutorials/50_aer_communication/): Route addressed spike events between software processes over UDP.
 - [Hardware-Aware NAS](https://anulum.github.io/sc-neurocore/tutorials/51_nas/): Neural Architecture Search (NAS) finds the optimal SNN architecture for your FPGA automatically.
@@ -184,7 +184,7 @@
 - [Model Compression](https://anulum.github.io/sc-neurocore/api/compression/): Weight pruning, structural pruning, stochastic-aware pruning, and quantisation for FPGA cost reduction.
 - [Resource Optimiser](https://anulum.github.io/sc-neurocore/api/optimizer/): The sc_neurocore.optimizer package exposes two optimisation surfaces:
 - [Auto-Fit](https://anulum.github.io/sc-neurocore/api/autofit/): Automatic neuron model fitting to experimental recordings.
-- [Digital Twin](https://anulum.github.io/sc-neurocore/api/digital_twin/): Simulate FPGA hardware imperfections during SNN training.
+- [Digital Twin](https://anulum.github.io/sc-neurocore/api/digital_twin/): Change trained weights and thresholds the way hardware does, to measure how much a network bears, or to train it with those changes.
 - [Multimodal Fusion](https://anulum.github.io/sc-neurocore/api/fusion/): Fuse spike trains from multiple sensor modalities (vision/DVS, audio/cochlea, IMU) into a unified representation.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/api/benchmarks/): NeuroBench-compatible standardised SNN evaluation framework.
 - [Spike Profiler](https://anulum.github.io/sc-neurocore/api/spike_profiler/): Live training diagnostics: dead neurons, gradient pathology, saturated layers, energy bottlenecks.

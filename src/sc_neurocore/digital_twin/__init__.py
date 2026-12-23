@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Hardware digital twin for FPGA mismatch simulation
 
-"""Simulate FPGA imperfections during training for deployment confidence."""
+"""Change weights, thresholds and time steps the way imperfect hardware does."""
 
 from .mismatch import FPGAMismatchModel
 

@@ -53,6 +53,7 @@ PAGES = (
     "42_spike_debugger.md",
     "43_platform_profiler.md",
     "44_model_compression.md",
+    "48_digital_twin.md",
     "52_formal_equiv.md",
     "54_spikformer.md",
     "56_architecture_doctor.md",
