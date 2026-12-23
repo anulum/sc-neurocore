@@ -147,6 +147,20 @@ class TenantLifecycle(RuleBasedStateMachine):
             self.fabric.add_region(new)
             self.faulted.discard(region)
 
+    @rule(
+        region=st.integers(0, 4),
+        shift=st.integers(1 - RANGE, RANGE - 1),
+        number=st.integers(0, 5),
+    )
+    def add_region_across_another(self, region: int, shift: int, number: int) -> None:
+        """Refuse a region that reaches into another one, as a new one and in place of a free one."""
+        known = dict(self.fabric.regions)
+        if region in known and region != number and number not in self.holds.values():
+            across = HWRegion(number, 64, 1024, max(0, region * RANGE + shift), RANGE)
+            with pytest.raises(ValueError, match="^the region has addresses of region [0-4]$"):
+                self.fabric.add_region(across)
+            assert self.fabric.regions == known
+
     @rule(name=mostly("waiting"))
     def allocate(self, name: str) -> None:
         """Take the first free region that is large enough, or keep the one already held."""

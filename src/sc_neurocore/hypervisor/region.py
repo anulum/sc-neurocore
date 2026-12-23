@@ -55,6 +55,10 @@ class HWRegion:
         """Return whether an address lies in the region's AXI range."""
         return self.axi_base_addr <= addr < self.axi_end_addr
 
+    def shares_address(self, other: HWRegion) -> bool:
+        """Return whether some address lies in both AXI ranges."""
+        return self.axi_base_addr < other.axi_end_addr and other.axi_base_addr < self.axi_end_addr
+
     def fits(self, qos: QoSPolicy) -> bool:
         """Return whether the region has the neurons and the synapses a QoS policy asks for."""
         return self.num_neurons >= qos.max_neurons and self.num_synapses >= qos.max_synapses

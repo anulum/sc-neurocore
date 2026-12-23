@@ -28,8 +28,10 @@ def revoke_tenant_range(
         Firewall whose rules are edited in place.
     tenant_id : str
         Tenant whose rules are removed.
-    base_addr, end_addr : int
-        The range, ``end_addr`` excluded.
+    base_addr : int
+        First address of the range.
+    end_addr : int
+        First address after the range.
 
     Returns
     -------
@@ -51,15 +53,15 @@ def region_violations(rules: Sequence[FirewallRule], regions: Mapping[int, HWReg
 
     Parameters
     ----------
-    rules : sequence of FirewallRule
+    rules : Sequence[FirewallRule]
         Rules to measure against the regions.
-    regions : mapping of int to HWRegion
+    regions : Mapping[int, HWRegion]
         The region model by region id. With an empty mapping there is nothing to measure,
         and no rule is reported.
 
     Returns
     -------
-    list of str
+    List[str]
         In this order:
 
         - ``region_overlap``: two regions share an address;
@@ -71,7 +73,7 @@ def region_violations(rules: Sequence[FirewallRule], regions: Mapping[int, HWReg
     ordered = sorted(regions.items())
     for index, (rid_a, a) in enumerate(ordered):
         for rid_b, b in ordered[index + 1 :]:
-            if a.axi_base_addr < b.axi_end_addr and b.axi_base_addr < a.axi_end_addr:
+            if a.shares_address(b):
                 violations.append(
                     f"region_overlap: region {rid_a}[{hex(a.axi_base_addr)}:{hex(a.axi_end_addr)}] "
                     f"& region {rid_b}[{hex(b.axi_base_addr)}:{hex(b.axi_end_addr)}]"

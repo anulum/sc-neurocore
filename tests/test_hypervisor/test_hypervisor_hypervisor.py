@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestHypervisor from former test_hypervisor.py
+# SC-NeuroCore — Hypervisor: tenants, regions, firewall and migration
 
-"""Focused suite: TestHypervisor from former test_hypervisor.py."""
+"""Follow tenants through registration, allocation, migration and release."""
 
 from __future__ import annotations
 
@@ -145,8 +145,8 @@ class TestHypervisor:
     def test_max_tenants(self) -> None:
         """Registration stops at the tenant limit."""
         hv = Hypervisor(HypervisorConfig(max_tenants=2))
-        hv.add_region(_region(0))
-        hv.add_region(_region(1))
+        hv.add_region(_region(0, base=0x4000_0000))
+        hv.add_region(_region(1, base=0x5000_0000))
         hv.register_tenant(_tenant("t0"))
         hv.register_tenant(_tenant("t1"))
         assert hv.register_tenant(_tenant("t2")) is False

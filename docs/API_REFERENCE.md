@@ -28801,8 +28801,10 @@ firewall : BitstreamFirewall
     Firewall whose rules are edited in place.
 tenant_id : str
     Tenant whose rules are removed.
-base_addr, end_addr : int
-    The range, ``end_addr`` excluded.
+base_addr : int
+    First address of the range.
+end_addr : int
+    First address after the range.
 
 Returns
 -------
@@ -28814,15 +28816,15 @@ Describe what breaks isolation in the region model and in the rules measured aga
 
 Parameters
 ----------
-rules : sequence of FirewallRule
+rules : Sequence&#91;FirewallRule&#93;
     Rules to measure against the regions.
-regions : mapping of int to HWRegion
+regions : Mapping&#91;int, HWRegion&#93;
     The region model by region id. With an empty mapping there is nothing to measure,
     and no rule is reported.
 
 Returns
 -------
-list of str
+List&#91;str&#93;
     In this order:
 
     - ``region_overlap``: two regions share an address;
@@ -28934,6 +28936,8 @@ One isolated hardware region on the fabric.
   - Return whether the region is free to allocate.
 - **contains_addr**(addr)
   - Return whether an address lies in the region's AXI range.
+- **shares_address**(other)
+  - Return whether some address lies in both AXI ranges.
 - **fits**(qos)
   - Return whether the region has the neurons and the synapses a QoS policy asks for.
 

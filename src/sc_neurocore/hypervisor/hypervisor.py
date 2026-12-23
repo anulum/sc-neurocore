@@ -139,12 +139,16 @@ class Hypervisor:
         Raises
         ------
         ValueError
-            If a tenant holds the region of that number. The new one would be free, and a
-            second tenant could move in beside the first.
+            If a tenant holds the region of that number, or if a region of another number has
+            an address of the new one. The new one would be free, and a second tenant could move
+            in beside the first.
         """
         known = self.regions.get(region.region_id)
         if known is not None and known.tenant_id is not None:
             raise ValueError("a region that a tenant holds cannot be replaced")
+        for number, other in self.regions.items():
+            if number != region.region_id and other.shares_address(region):
+                raise ValueError(f"the region has addresses of region {number}")
         self.regions[region.region_id] = region
 
     def register_tenant(self, tenant: Tenant) -> bool:

@@ -17,8 +17,8 @@ from sc_neurocore.hypervisor.hypervisor import (
   one returns that region's id and takes nothing more.
 - Only `allocate` gives a region. `register_tenant` returns False for a tenant
   that comes with a region number or marked as active, and `add_region` refuses,
-  with `ValueError`, to replace a region that a tenant holds. A free or lost
-  region can be replaced.
+  with `ValueError`, to replace a region that a tenant holds or to add one that
+  shares an address with another. A free or lost region can be replaced.
 - `Hypervisor.preempt(victim_id, preemptor_id, cycle)` hands the victim's region
   to a preemptor that holds none, saves the victim's state, and moves the
   firewall rule with the region, so the victim can no longer reach those
