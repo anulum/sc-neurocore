@@ -97,6 +97,14 @@ correct Python ↔ Rust conversions.
     --signer-workflow anulum/sc-neurocore/.github/workflows/release-build.yml
   ```
 
+### Lifecycle documents
+
+From the first release after 4.3.0, each GitHub Release carries one lifecycle
+document per published package in the Common Lifecycle Enumeration
+(ECMA-428), named `<registry>-<package>-<version>-cle.json`. It states the
+policy of the table above for machines: the release is supported, and support
+of every earlier version ended when it was released.
+
 ## Known Limitations
 
 - **Fuzzing covers every engine change, without kept corpora.** Four

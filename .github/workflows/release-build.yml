@@ -210,6 +210,26 @@ jobs:
           syft scan file:Cargo.lock -o cyclonedx-json=sbom-engine-rust.json
           syft scan file:studio/frontend/package-lock.json -o cyclonedx-json=sbom-studio-frontend.json
 
+      # SECURITY.md says for people which release is supported; these documents say it for machines,
+      # one per published package (ECMA-428 CLE). The schema counts only if it is the reviewed file.
+      - name: Write the lifecycle documents of the release
+        env:
+          CLE_SCHEMA_SHA256: 7023b8991005a2af6a4cc8b5eedae63d9c7646fca9dd2e225142a9e5fd6624f9
+        run: |
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --retry 3 --connect-timeout 20 --max-time 60 \
+            --output "$RUNNER_TEMP/cle-1.0.0.schema.json" \
+            https://tc54.org/schemas/cle/cle-1.0.0.schema.json
+          git tag --merged HEAD --list 'v*' > "$RUNNER_TEMP/release-tags.txt"
+          python tools/release_lifecycle.py \
+            --version "${RELEASE_TAG#v}" \
+            --tags "$RUNNER_TEMP/release-tags.txt" \
+            --repository "$GITHUB_REPOSITORY" \
+            --time "$(git show -s --format=%cI HEAD)" \
+            --schema "$RUNNER_TEMP/cle-1.0.0.schema.json" \
+            --schema-sha256 "$CLE_SCHEMA_SHA256" \
+            --output lifecycle
+
       - name: Generate release security packet
         run: |
           mkdir -p security/ci-security-packet
@@ -248,6 +268,9 @@ jobs:
             sbom-studio-frontend.json
             security/ci-security-packet/release_security_artifact_index.json
             security/ci-security-packet/security/release_security_sweep_summary.json
+            "lifecycle/pypi-sc-neurocore-${VERSION}-cle.json"
+            "lifecycle/pypi-sc-neurocore-engine-${VERSION}-cle.json"
+            "lifecycle/cargo-sc_neurocore_engine-${VERSION}-cle.json"
           )
           for f in "${attachments[@]}"; do
             test -s "$f" || { echo "missing release attachment: $f" >&2; exit 1; }

@@ -21,6 +21,8 @@ from typing import Any, cast
 import pytest
 import yaml
 
+from tools.release_lifecycle import PACKAGES
+
 
 def _repo_root() -> Path:
     """Return the repository root for release workflow contract checks."""
@@ -548,6 +550,9 @@ RELEASE_ATTACHMENTS = (
     "sbom-studio-frontend.json",
     "security/ci-security-packet/release_security_artifact_index.json",
     "security/ci-security-packet/security/release_security_sweep_summary.json",
+    "lifecycle/pypi-sc-neurocore-4.0.0-cle.json",
+    "lifecycle/pypi-sc-neurocore-engine-4.0.0-cle.json",
+    "lifecycle/cargo-sc_neurocore_engine-4.0.0-cle.json",
 )
 
 
@@ -720,6 +725,22 @@ def test_release_sboms_describe_what_users_install() -> None:
     assert re.search(r"^\s+sbom\.json$", attachments, re.MULTILINE)
     assert re.search(r"^\s+sbom-engine-rust\.json$", attachments, re.MULTILINE)
     assert re.search(r"^\s+sbom-studio-frontend\.json$", attachments, re.MULTILINE)
+
+
+def test_release_carries_the_lifecycle_document_of_every_package() -> None:
+    """The documents are written before the attachments are staged, from the release tag's history."""
+    job = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]
+    position, step = _step(job, "Write the lifecycle documents of the release")
+    assert position < _step(job, "Release notes for this tag")[0]
+    assert "python tools/release_lifecycle.py" in step["run"]
+    assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["CLE_SCHEMA_SHA256"])
+    checkout = next(s for s in job["steps"] if "actions/checkout@" in str(s.get("uses", "")))
+    assert checkout["with"]["fetch-depth"] == 0, "the earlier release tags must be there"
+    attached = {name for name in RELEASE_ATTACHMENTS if name.startswith("lifecycle/")}
+    assert attached == {
+        f"lifecycle/{package.removeprefix('pkg:').replace('/', '-')}-4.0.0-cle.json"
+        for package in PACKAGES
+    }
 
 
 def test_unpublished_dispatch_runs_the_full_crate_verify_build() -> None:
