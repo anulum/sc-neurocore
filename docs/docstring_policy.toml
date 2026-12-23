@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5811
+expected_file_count = 5813
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -143,6 +143,10 @@ rationale = "Tests of the release recipe on real repositories and archives."
 [[file]]
 path = "tests/test_tools/test_check_changelog_fragments.py"
 rationale = "Exercise the fragment check on real folders with right and wrong fragments."
+
+[[file]]
+path = "tests/test_tools/test_check_image_referrers.py"
+rationale = "Tests of the referrer check against a registry on the loopback interface."
 
 [[file]]
 path = "tests/test_tools/test_compare_release_payloads.py"
@@ -466,6 +470,10 @@ rationale = "Builder of the released wheel and source archive."
 [[file]]
 path = "tools/check_changelog_fragments.py"
 rationale = "Refuse a changelog fragment with an unknown type, a heading, no header or no text, and an entry written into the changelog itself."
+
+[[file]]
+path = "tools/check_image_referrers.py"
+rationale = "Reader of the evidence that a registry holds beside an image."
 
 [[file]]
 path = "tools/compare_release_payloads.py"

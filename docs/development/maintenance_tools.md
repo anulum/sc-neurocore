@@ -497,6 +497,17 @@ python -m pip install --require-hashes -r requirements/build.txt
 python tools/build_release_payload.py --output dist
 ```
 
+### Evidence of the published image
+
+`tools/check_image_referrers.py` asks the registry for everything that refers to an image digest and fails when the
+signature, the build provenance or the bill of materials is missing or names another image. The Docker workflow runs it
+after the push. Anyone can run it, because the image is public.
+
+```bash
+python tools/check_image_referrers.py --registry https://ghcr.io --repository anulum/sc-neurocore \
+  --digest sha256:<digest> --require provenance --require sbom --require signature --output referrers.json
+```
+
 ### Prose of the pages
 
 Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in

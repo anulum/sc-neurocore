@@ -882,6 +882,39 @@ def test_the_release_accepts_only_files_its_own_build_signed() -> None:
     assert verify["env"]["ATTACHMENTS"] == "${{ steps.bundle.outputs.files }}"
 
 
+def test_the_pushed_image_is_signed_and_its_evidence_is_read_back() -> None:
+    """Signature, provenance and bill of materials name the pushed digest and are found again."""
+    job = _named_workflow("docker.yml")["jobs"]["build-push"]
+    digest = "${{ steps.digest.outputs.digest }}"
+    image = "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+    order = [
+        _step(job, name)[0]
+        for name in (
+            "Attest the pushed image",
+            "Write the bill of materials of the pushed image",
+            "Attest the bill of materials",
+            "Install cosign",
+            "Sign the pushed image and verify the signature",
+            "Find the evidence among the referrers of the image",
+        )
+    ]
+    assert order == sorted(order)
+    written = _step(job, "Write the bill of materials of the pushed image")[1]["with"]
+    attested = _step(job, "Attest the bill of materials")[1]["with"]
+    assert written["image"] == f"{image}@{digest}"
+    assert written["output-file"] == attested["sbom-path"]
+    assert (attested["subject-name"], attested["subject-digest"]) == (image, digest)
+    assert attested["push-to-registry"] is True
+    signed = _step(job, "Sign the pushed image and verify the signature")[1]
+    assert signed["env"] == {"IMAGE": f"{image}@{digest}"}
+    assert signed["run"].index("cosign sign --yes") < signed["run"].index("cosign verify")
+    assert "/.github/workflows/docker.yml@${GITHUB_REF}" in signed["run"]
+    found = _step(job, "Find the evidence among the referrers of the image")[1]
+    assert found["env"]["DIGEST"] == digest
+    required = re.findall(r"--require (\w+)", found["run"])
+    assert required == ["provenance", "sbom", "signature"]
+
+
 def test_release_fuzz_subset_can_import_the_package() -> None:
     """The release sweep's fuzz subset imports the package, so the runtime lock is installed with it."""
     release = _named_workflow("release-build.yml")["jobs"]["build-and-verify"]

@@ -97,6 +97,19 @@ correct Python ↔ Rust conversions.
     --signer-workflow anulum/sc-neurocore/.github/workflows/release-build.yml
   ```
 
+### Signed container image
+
+From the first release after 4.3.0, the release image is also signed with
+cosign, without a key: the certificate names the workflow and the tag. The
+registry holds the signature, the build provenance and the SPDX bill of
+materials beside the image, and the workflow fails if one of them is missing.
+
+```bash
+cosign verify ghcr.io/anulum/sc-neurocore:<version> \
+  --certificate-identity https://github.com/anulum/sc-neurocore/.github/workflows/docker.yml@refs/tags/v<version> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ### Reproducible builds
 
 From the first release after 4.3.0, a second machine builds the wheel and the
