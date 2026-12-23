@@ -72,6 +72,25 @@ def test_spikes_after_the_window_are_dropped_instead_of_piled_up(tmp_path: Path)
     assert events(sample) == [(1, 10), (3, 11)]
 
 
+@pytest.mark.parametrize(
+    ("recording", "fault"),
+    [
+        pytest.param(([0.001, 0.002], [3, 700]), "a unit outside 0 to 699", id="unit-too-high"),
+        pytest.param(([0.001], [-1]), "a unit outside 0 to 699", id="negative-unit"),
+        pytest.param(([-0.001], [3]), "a spike time that is negative", id="negative-time"),
+        pytest.param(([float("nan")], [3]), "a spike time that is negative or not", id="no-time"),
+        pytest.param(([0.001, 0.002], [3]), "2 spike times for 1 units", id="a-unit-missing"),
+    ],
+)
+def test_a_recording_that_fits_no_raster_is_refused(
+    tmp_path: Path, recording: tuple[list[float], list[int]], fault: str
+) -> None:
+    """Name the file, the recording and its fault instead of moving a spike to another place."""
+    write_split(tmp_path / "shd_train.h5", [([0.0], [0]), recording], [0, 1])
+    with pytest.raises(ValueError, match=rf"shd_train\.h5: recording 1 has {fault}"):
+        load_shd(root=tmp_path)
+
+
 def test_a_missing_file_is_refused(tmp_path: Path) -> None:
     """The refusal names the file of the split that was asked for."""
     write_split(tmp_path / "shd_train.h5", [([0.0], [0])], [0])

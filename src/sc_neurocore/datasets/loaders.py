@@ -228,6 +228,9 @@ def load_shd(
     ------
     FileNotFoundError
         The directory or the file of the split is missing.
+    ValueError
+        A recording cannot be placed in a raster: its times and units differ in number,
+        a time is negative or not finite, or a unit is outside the 700 channels.
 
     Notes
     -----
@@ -254,6 +257,9 @@ def load_shd(
         for i in range(len(raw_labels)):
             times = np.asarray(spike_times[i], dtype=np.float64) * 1000.0
             units = np.asarray(spike_units[i])
+            fault = _recording_fault(times, units)
+            if fault is not None:
+                raise ValueError(f"{h5_path}: recording {i} has {fault}")
             if len(times) > 0:
                 n_bins = min(int(np.ceil(times.max() / dt_ms)) + 1, T)
             else:
@@ -261,7 +267,7 @@ def load_shd(
             train_arr = np.zeros((n_bins, _SHD_CHANNELS), dtype=bool)
             if len(times) > 0:
                 bin_idx = (times / dt_ms).astype(int)
-                unit_idx = np.clip(units.astype(int), 0, _SHD_CHANNELS - 1)
+                unit_idx = units.astype(int)
                 # A spike after the T-step window is dropped: merging it into the
                 # last bin would invent a burst at the end of every long sample.
                 inside = bin_idx < n_bins
@@ -269,6 +275,17 @@ def load_shd(
             samples.append(train_arr)
 
     return samples, raw_labels.astype(np.int64)
+
+
+def _recording_fault(times: np.ndarray[Any, Any], units: np.ndarray[Any, Any]) -> str | None:
+    """Return what keeps a recording of SHD out of a raster, or None."""
+    if times.shape != units.shape:
+        return f"{times.size} spike times for {units.size} units"
+    if not (np.isfinite(times) & (times >= 0)).all():
+        return "a spike time that is negative or not finite"
+    if not ((units >= 0) & (units < _SHD_CHANNELS)).all():
+        return f"a unit outside 0 to {_SHD_CHANNELS - 1}"
+    return None
 
 
 def _synthetic_shd(
@@ -386,12 +403,10 @@ def _parse_dvs_npy(path: Path) -> np.ndarray[Any, Any]:
     np.ndarray[Any, Any]
         An ``(N, 4)`` float64 array retaining the recorded millisecond times.
 
-    Raises
-    ------
-    ValueError
-        Invalid NPY header, nonreal datatype, incompatible columns, oversized
-        event result, truncation or additional file content.
-    OSError
-        The recording cannot be read.
+    Notes
+    -----
+    An invalid NPY header, a datatype that is not real, incompatible columns, an
+    oversized event result, truncation and additional file content are refused with
+    ``ValueError``. A recording that cannot be read is an ``OSError``.
     """
     return read_dvs_recording(path)
