@@ -29,7 +29,7 @@ jobs:
         ecosystem: [python, rust, npm, go, julia, pixi]
     steps:
       - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,7 +61,7 @@ jobs:
         with:
           go-version: "1.27.5"
           cache: false
-      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
         if: matrix.ecosystem == 'pixi'
         with:
           pixi-version: v0.86.0
@@ -98,7 +98,7 @@ jobs:
     if: always()
     steps:
       - name: Harden the runner (audit egress)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Require all ecosystem audits to succeed
