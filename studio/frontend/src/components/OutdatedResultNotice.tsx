@@ -14,7 +14,7 @@ import { OUTDATED_RESULT } from "../studioResultInputs";
 const RENEWAL_MS = 1_000;
 
 /**
- * Say that the result on the plot was computed with other settings.
+ * Say above the plot that its result was computed with other settings.
  *
  * It is mounted while that is so, and speaks once it has been so for a moment.
  *
@@ -28,9 +28,8 @@ export default function OutdatedResultNotice() {
   }, []);
   return (
     <div role="status" data-testid="outdated-result" style={{
-      position: "absolute", left: 60, bottom: 36, zIndex: 2, maxWidth: "calc(100% - 180px)", pointerEvents: "none",
-      ...(shown && { padding: "4px 8px", border: "1px solid var(--warning)", borderRadius: 4 }),
-      background: "var(--bg-secondary)", color: "var(--text-primary)", fontSize: "var(--fs-body)",
+      flex: "none", color: "var(--text-primary)", fontSize: "var(--fs-body)",
+      ...(shown && { padding: "6px 12px", borderBottom: "1px solid var(--warning)", background: "var(--bg-secondary)" }),
     }}>{shown && OUTDATED_RESULT}</div>
   );
 }

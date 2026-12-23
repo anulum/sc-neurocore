@@ -456,6 +456,7 @@ export default function SimulationPlot() {
           >Data table</button>
         </div>
       )}
+      {outdated && <OutdatedResultNotice key={activeTab} />}
       <div ref={watchPanel} style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
         {emptyGuidance !== null && (
           <div className="view-empty" role="status">
@@ -470,7 +471,6 @@ export default function SimulationPlot() {
             )}
           </div>
         )}
-        {outdated && <OutdatedResultNotice key={activeTab} />}
         {tooltip && (
           <div style={{
             position: "absolute", ...tooltip.place, zIndex: 1,

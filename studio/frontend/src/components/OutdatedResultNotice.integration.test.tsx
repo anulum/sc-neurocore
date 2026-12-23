@@ -66,7 +66,7 @@ const plotName = () => host.querySelector("canvas")?.getAttribute("aria-label") 
 const caption = () => host.querySelector("caption")?.textContent ?? "";
 const notice = () => host.querySelector('[data-testid="outdated-result"]');
 
-it("says so in its name, above its table and, a moment later, on the plot, until the result is computed again", async () => {
+it("says so in its name, above its table and, a moment later, above the plot, until the result is computed again", async () => {
   await act(async () => { await get().loadPreset("fpga_precision"); });
   await idle();
   expect(get()).toMatchObject({ activeTab: "precision", current: 30, error: null });
@@ -81,6 +81,8 @@ it("says so in its name, above its table and, a moment later, on the plot, until
   expect({ name: plotName(), caption: caption() }).toEqual({ name: `${former.name} ${OUTDATED_RESULT}`, caption: `${former.caption}. ${OUTDATED_RESULT}` });
   // The region is there first and is filled then, so that a screen reader speaks it.
   expect(notice()?.getAttribute("role")).toBe("status");
+  // It stands beside the panel of the plot, not in it: there it hid the lower part of the curves.
+  expect(notice()?.nextElementSibling?.contains(host.querySelector("canvas"))).toBe(true);
   expect(notice()?.textContent).toBe("");
   // What a timer sets is drawn when the act around it ends.
   await expect.poll(async () => {

@@ -194,3 +194,20 @@ test("a characterisation is saved only for the drive, the model and the project 
     await expect(svg).toBeEnabled();
   }
 });
+
+test("the note of an outdated result hides nothing of its plot", async ({ page }, testInfo) => {
+  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  await page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true }).click();
+  const plot = page.getByRole("img", { name: /of 20 currents measured/ }), note = page.getByTestId("outdated-result");
+  await expect(plot).toBeVisible({ timeout: 240_000 });
+  await page.getByTestId("slider-T (ms)").fill("120");
+  await expect(note).toContainText(OUTDATED);
+  const said = await note.boundingBox(), drawn = await plot.boundingBox();
+  if (said === null || drawn === null) throw new Error("The plot or its note is not on the page.");
+  expect(said.y + said.height).toBeLessThanOrEqual(drawn.y);
+  expect(await note.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  // The plot takes the room that is left, and stays within the window.
+  expect(drawn.height).toBeGreaterThan(200);
+  expect(drawn.y + drawn.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
+  await page.screenshot({ path: testInfo.outputPath("outdated-characterisation.png") });
+});

@@ -547,7 +547,7 @@ name themselves by title and point to the CSV and JSON exports for their
 numbers.
 
 A result stays on the page when the settings change. The plot then says that it
-was computed with other settings than those on the page now: beside the plot, in
+was computed with other settings than those on the page now: above the plot, in
 its name for a screen reader and in the caption of the data table. Setting the
 values back, or running the analysis again, removes the remark. This holds for
 every view that draws a result of the experiment, the multi-model overlay and

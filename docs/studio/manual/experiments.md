@@ -269,7 +269,8 @@ leaves no window.
 For equations, the precision button shows the word format for the next
 comparison. If the previous model offered no format, the comparison uses
 Q8.8. After a format change, the existing plot and data table retain the
-format that produced them. Run the comparison again for the new format.
+format that produced them, and both say that the settings are others now.
+Run the comparison again for the new format.
 
 The first state error above ½ LSB is the first raw step where the absolute
 difference exceeds half the fixed-point resolution. Step 0 counts. An error

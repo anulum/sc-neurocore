@@ -8,7 +8,7 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-A plot whose settings were changed after its result was computed now says so, on the plot, in its description for
+A plot whose settings were changed after its result was computed now says so, above the plot, in its description for
 assistive technology and in its data table, and it is not saved as JSON, CSV or SVG until the settings are its own
 again or it has been computed again. Until now an old precision verdict, sweep or trace stood beside the new settings
 without a word, and its files looked like files of the experiment on the page. An A/B comparison is also outdated while
