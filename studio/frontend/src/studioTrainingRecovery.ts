@@ -14,10 +14,10 @@ import {
 import type { ResolvedTrainingConfig, TrainingJobSummary, TrainingWeightAttachResult } from "./api/client";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 
-const TRAINING_STATUSES = new Set([
+const TRAINING_STATUSES: ReadonlySet<string> = new Set([
   "running", "completed", "stopped", "failed", "interrupted", "unknown",
 ]);
-const STOP_STATUSES = new Set([
+const STOP_STATUSES: ReadonlySet<TrainingStopStatus> = new Set<TrainingStopStatus>([
   "stopping", "completed", "stopped", "failed", "interrupted", "unknown",
 ]);
 const TERMINAL_STATUSES = new Set(["completed", "stopped", "failed", "interrupted"]);
@@ -85,6 +85,20 @@ function positiveInteger(value: unknown): value is number {
  */
 function nonemptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
+}
+
+/**
+ * Check that a status is a word of its vocabulary.
+ *
+ * The value itself is looked up, not its text: a list of one word reads like
+ * that word, and the end of the run would then not be recognised.
+ *
+ * @param value - Candidate status.
+ * @param vocabulary - The statuses the route may give.
+ * @returns Whether it is one of them.
+ */
+function statusOf<Status extends string>(value: unknown, vocabulary: ReadonlySet<Status>): value is Status {
+  return (vocabulary as ReadonlySet<unknown>).has(value);
 }
 
 /**
@@ -158,14 +172,14 @@ export function decodeTrainingJobSummaries(value: unknown): TrainingJobSummary[]
     if (data === null
       || !nonemptyString(data.job_id)
       || data.job_id.includes("/")
-      || !TRAINING_STATUSES.has(String(data.status))) {
+      || !statusOf(data.status, TRAINING_STATUSES)) {
       throw new Error("Training job list contains an invalid record");
     }
     const config = data.config === null ? null : resolvedConfig(data.config);
     if (data.config !== null && config === null) {
       throw new Error("Training job list contains an invalid configuration");
     }
-    return { job_id: data.job_id, status: data.status as string, config };
+    return { job_id: data.job_id, status: data.status, config };
   });
 }
 
@@ -178,10 +192,10 @@ export function decodeTrainingJobSummaries(value: unknown): TrainingJobSummary[]
  */
 export function decodeTrainingRecoveryStatus(value: unknown, jobId: string): string {
   const data = record(value);
-  if (data?.job_id !== jobId || !TRAINING_STATUSES.has(String(data.status))) {
+  if (data?.job_id !== jobId || !statusOf(data.status, TRAINING_STATUSES)) {
     throw new Error("Selected training job status is invalid");
   }
-  return data.status as string;
+  return data.status;
 }
 
 /**
@@ -193,10 +207,10 @@ export function decodeTrainingRecoveryStatus(value: unknown, jobId: string): str
  */
 export function decodeTrainingStopResult(value: unknown, jobId: string): TrainingStopStatus {
   const data = record(value);
-  if (data?.job_id !== jobId || !STOP_STATUSES.has(String(data.status))) {
+  if (data?.job_id !== jobId || !statusOf(data.status, STOP_STATUSES)) {
     throw new Error("Training stop outcome is invalid");
   }
-  return data.status as TrainingStopStatus;
+  return data.status;
 }
 
 /**

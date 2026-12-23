@@ -75,6 +75,15 @@ describe("retained Training Monitor recovery", () => {
     expect(() => decodeTrainingJobSummaries([row])).toThrow("Training job list contains an invalid record");
   });
 
+  // A list of one word reads like that word once it is made into text.
+  it.each([["a list", ["completed"]], ["nothing", undefined], ["a number", 1]])("refuses %s in the place of a run's status, wherever it is read", (_, status) => {
+    const answer = { job_id: "sj_1", status, config: null };
+
+    expect(() => decodeTrainingJobSummaries([answer])).toThrow("Training job list contains an invalid record");
+    expect(() => decodeTrainingRecoveryStatus(answer, "sj_1")).toThrow("Selected training job status is invalid");
+    expect(() => decodeTrainingStopResult(answer, "sj_1")).toThrow("Training stop outcome is invalid");
+  });
+
   const attached = { source_job_id: "sj_1", job_id: "sj_2", status: "running", architecture_fingerprint: "0f" };
 
   it.each([
