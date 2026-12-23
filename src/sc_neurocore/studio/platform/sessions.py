@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio browser sessions
+# SC-NeuroCore — Studio browser sessions
 
 """Ephemeral browser bearer-session contracts for SC-NeuroCore Studio."""
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import secrets
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -27,13 +28,13 @@ UTC = timezone.utc
 class StudioBrowserSessionIssue:
     """Issued Studio browser session.
 
-    Parameters
+    Attributes
     ----------
-    bearer_token:
+    bearer_token : str
         Raw bearer token returned once to the browser.
-    principal:
+    principal : Principal
         Principal bound to the issued session.
-    expires_at_utc:
+    expires_at_utc : datetime
         UTC expiry timestamp for the session.
     """
 
@@ -71,7 +72,12 @@ class StudioBrowserSessionResult:
 
 
 class StudioBrowserSessionManager:
-    """Issue, authenticate, and revoke ephemeral browser bearer sessions."""
+    """Issue, authenticate, and revoke ephemeral browser bearer sessions.
+
+    Requests are answered in several threads, and every one of them removes expired sessions
+    first. One lock therefore guards the records: without it, a request that walked through them
+    failed while another one changed them, and a revocation could end before its first session.
+    """
 
     def __init__(
         self,
@@ -85,20 +91,22 @@ class StudioBrowserSessionManager:
         self._clock = clock or self._utc_now
         self._token_factory = token_factory or self._default_token
         self._records: dict[str, StudioBrowserSessionRecord] = {}
+        self._lock = threading.Lock()
 
     def issue(self, principal: Principal) -> StudioBrowserSessionIssue:
         """Issue a new browser session for an authenticated principal."""
-        self._purge_expired()
         token = self._token_factory()
         token_hash = _token_hash(token)
-        now = self._now()
-        expires_at = now + timedelta(seconds=self._ttl_seconds)
-        self._records[token_hash] = StudioBrowserSessionRecord(
-            created_at_utc=now,
-            expires_at_utc=expires_at,
-            principal=principal,
-            token_sha256=token_hash,
-        )
+        with self._lock:
+            self._purge_expired()
+            now = self._now()
+            expires_at = now + timedelta(seconds=self._ttl_seconds)
+            self._records[token_hash] = StudioBrowserSessionRecord(
+                created_at_utc=now,
+                expires_at_utc=expires_at,
+                principal=principal,
+                token_sha256=token_hash,
+            )
         return StudioBrowserSessionIssue(
             bearer_token=token,
             expires_at_utc=expires_at,
@@ -113,9 +121,10 @@ class StudioBrowserSessionManager:
         token = _bearer_token(authorization)
         if token is None:
             return StudioBrowserSessionResult(principal=None)
-        self._purge_expired()
         token_hash = _token_hash(token)
-        record = self._records.get(token_hash)
+        with self._lock:
+            self._purge_expired()
+            record = self._records.get(token_hash)
         if record is None or not hmac.compare_digest(record.token_sha256, token_hash):
             return StudioBrowserSessionResult(
                 principal=None,
@@ -128,20 +137,22 @@ class StudioBrowserSessionManager:
         token = _bearer_token(authorization)
         if token is None:
             return False
-        self._purge_expired()
         token_hash = _token_hash(token)
-        return self._records.pop(token_hash, None) is not None
+        with self._lock:
+            self._purge_expired()
+            return self._records.pop(token_hash, None) is not None
 
     def revoke_principal(self, principal_id: str) -> int:
         """Revoke all browser sessions for one principal identifier."""
-        self._purge_expired()
-        revoked = [
-            token_hash
-            for token_hash, record in self._records.items()
-            if record.principal.principal_id == principal_id
-        ]
-        for token_hash in revoked:
-            self._records.pop(token_hash, None)
+        with self._lock:
+            self._purge_expired()
+            revoked = [
+                token_hash
+                for token_hash, record in self._records.items()
+                if record.principal.principal_id == principal_id
+            ]
+            for token_hash in revoked:
+                del self._records[token_hash]
         return len(revoked)
 
     def public_session(
@@ -163,6 +174,7 @@ class StudioBrowserSessionManager:
         }
 
     def _purge_expired(self) -> None:
+        """Remove the expired sessions; the caller holds the lock."""
         now = self._now()
         expired = [
             token_hash
@@ -170,7 +182,7 @@ class StudioBrowserSessionManager:
             if now >= record.expires_at_utc
         ]
         for token_hash in expired:
-            self._records.pop(token_hash, None)
+            del self._records[token_hash]
 
     def _now(self) -> datetime:
         return self._clock().astimezone(UTC)

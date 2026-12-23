@@ -1107,7 +1107,6 @@
 "src/sc_neurocore/studio/platform/preflight.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/studio/platform/process_worker.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/recording_uploads.py" = { DOC301 = 1 }
-"src/sc_neurocore/studio/platform/sessions.py" = { DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/platform/storage_admission_client.py" = { DOC105 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/storage_admission_digest.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/studio/platform/storage_admission_response.py" = { DOC105 = 1 }

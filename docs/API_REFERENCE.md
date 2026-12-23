@@ -60410,13 +60410,13 @@ Apply the same staging contract in embedded and isolated Studio.
 ### Class `StudioBrowserSessionIssue`
 Issued Studio browser session.
 
-Parameters
+Attributes
 ----------
-bearer_token:
+bearer_token : str
     Raw bearer token returned once to the browser.
-principal:
+principal : Principal
     Principal bound to the issued session.
-expires_at_utc:
+expires_at_utc : datetime
     UTC expiry timestamp for the session.
 
 - **to_public_dict**()
@@ -60432,6 +60432,10 @@ Result of authenticating a browser bearer-session token.
 
 ### Class `StudioBrowserSessionManager`
 Issue, authenticate, and revoke ephemeral browser bearer sessions.
+
+Requests are answered in several threads, and every one of them removes expired sessions
+first. One lock therefore guards the records: without it, a request that walked through them
+failed while another one changed them, and a revocation could end before its first session.
 
 - **__init__**(\*, ttl_seconds, clock, token_factory)
 - **issue**(principal)
