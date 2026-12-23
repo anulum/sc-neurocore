@@ -77,6 +77,19 @@ describe("validateAnalysisJobResult by kind", () => {
     expect(validateAnalysisJobResult(sensitivity, "sensitivity").ok).toBe(true);
   });
 
+  it("hands a result on with every field it came with, also one that it does not read", () => {
+    const later = { added_later: "kept" };
+    for (const [kind, body] of [
+      ["fi_curve", fiCurve],
+      ["bifurcation", bifurcation],
+      ["heatmap", { ...heatmap, randomness: { ...later, seed: 7 } }],
+      ["sensitivity", { ...sensitivity, sensitivities: sensitivity.sensitivities.map((row) => ({ ...later, ...row })) }],
+    ] as const) {
+      const result = { ...later, ...body, analysis_metadata: { ...later, ...body.analysis_metadata } };
+      expect(validateAnalysisJobResult(result, kind)).toEqual({ ok: true, value: result });
+    }
+  });
+
   it("keeps the server's classification of each swept point, its state and its drive", () => {
     const classified = {
       ...bifurcation,

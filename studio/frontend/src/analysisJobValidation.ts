@@ -19,6 +19,10 @@
  * differ in length draws a line through points that were never measured
  * together, and nothing downstream would notice.
  *
+ * A result that passes is handed on with everything it came with, fields this
+ * build does not read included. Its evidence receipt seals the whole of it, so
+ * a result with one field left out no longer matches its own receipt.
+ *
  * Refusals are stable identifiers naming the field, so the panel can say what
  * was wrong with a result rather than only that something was.
  */
@@ -164,6 +168,7 @@ export function parseAnalysisResultMetadata(
   return {
     ok: true,
     value: {
+      ...value,
       analysis_type: expectedType,
       evidence_classification: "analysis",
       input_sha256: value.input_sha256,
@@ -208,6 +213,7 @@ function parseFiCurve(
   return {
     ok: true,
     value: {
+      ...body,
       analysis_metadata: metadata,
       currents: currents.value,
       rates: rates.value,
@@ -271,6 +277,7 @@ function parseBifurcation(
   return {
     ok: true,
     value: {
+      ...body,
       analysis_metadata: metadata,
       attractors,
       param_name: body.param_name,
@@ -339,7 +346,7 @@ function parseHeatmap(
       return { ok: false, error: "heatmap_randomness_invalid" };
     }
     try {
-      randomness = { seed: readSimulationSeed(body.randomness.seed) };
+      randomness = { ...body.randomness, seed: readSimulationSeed(body.randomness.seed) };
     } catch {
       return { ok: false, error: "heatmap_randomness_invalid" };
     }
@@ -347,6 +354,7 @@ function parseHeatmap(
   return {
     ok: true,
     value: {
+      ...body,
       analysis_metadata: metadata,
       param_x: body.param_x,
       param_y: body.param_y,
@@ -388,7 +396,7 @@ function parseSensitivity(
     if (entry.base_rate !== undefined && entry.base_rate !== body.base_rate) {
       return { ok: false, error: "sensitivity_base_rate_invalid" };
     }
-    const row: SensitivityResponse["sensitivities"][number] = { param: entry.param, sensitivity: null };
+    const row: SensitivityResponse["sensitivities"][number] = { ...entry, param: entry.param, sensitivity: null };
     if (entry.base_rate !== undefined) row.base_rate = body.base_rate;
     if (entry.sensitivity === null) {
       if (!isNonEmptyString(entry.reason)) {
@@ -422,6 +430,7 @@ function parseSensitivity(
   return {
     ok: true,
     value: {
+      ...body,
       analysis_metadata: metadata,
       base_rate: body.base_rate,
       sensitivities,

@@ -38,6 +38,13 @@ what actually ran. An `exported` receipt was written while assembling the pack
 from payloads an operator supplied, so it attests only what the exporter
 received. Both are honest; they are not the same claim.
 
+The Studio page of versions 4.0.0 to 4.3.0 dropped the receipt of every f-I
+curve, bifurcation sweep, sensitivity analysis and heatmap as its result
+arrived. A pack exported from that page therefore holds an `exported` receipt
+for each of them. The figures are the ones the run gave, but such a pack
+cannot show that; run the analysis again and export it to obtain a pack that
+can.
+
 ## The seal survives the browser
 
 A payload leaving the Studio passes through the operator's browser before it
