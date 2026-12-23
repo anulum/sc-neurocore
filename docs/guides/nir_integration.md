@@ -376,8 +376,11 @@ ownership requires another copy or a separately reviewed custody redesign.
 Each sample lowers the graph 25 times and compiles it five times. These
 shared-workstation medians describe local regression context rather than
 production throughput.
-The committed graph recording fingerprints the parser and node factories as
-well as the graph modules.
+The recording of that day is `benchmarks/results/bench_nir_graph.json` in
+commit `5cd07528b6`. The committed recording compares the published parent
+`f3dda6576` with a later commit whose graph modules differ in type annotations
+only: both write the same 22,995 bytes. It fingerprints the parser
+and node factories as well as the graph modules.
 
 ## Runnable Demos
 

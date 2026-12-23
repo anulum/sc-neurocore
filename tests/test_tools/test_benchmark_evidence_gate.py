@@ -972,7 +972,7 @@ def test_the_tracked_report_passes_the_gates_that_map_digests() -> None:
 _LIST_HELD_DIGESTS = {
     "autonomous-learning-modularisation-local-diagnostics": 32,
     "bioware-modularisation-local-diagnostics": 14,
-    "nir-graph-modularisation-local-diagnostics": 26,
+    "nir-graph-modularisation-local-diagnostics": 28,
 }
 
 
