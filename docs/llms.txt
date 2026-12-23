@@ -59,7 +59,7 @@
 - [Spike Debugger](https://anulum.github.io/sc-neurocore/tutorials/42_spike_debugger/): When your SNN gives wrong answers, the spike debugger tells you where and why.
 - [Compare Platforms](https://anulum.github.io/sc-neurocore/tutorials/43_platform_profiler/): compare sets a network in Python, in the Rust engine and on an FPGA side by side.
 - [Compress a Trained Network](https://anulum.github.io/sc-neurocore/tutorials/44_model_compression/): A trained network usually works with fewer weights and with fewer bits for each weight.
-- [DVS Pipeline](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): Dynamic Vision Sensors (DVS) output asynchronous events instead of frames — each pixel independently reports brightness changes with microsecond resolution.
+- [Turn Camera Events into Spikes](https://anulum.github.io/sc-neurocore/tutorials/45_dvs_pipeline/): An event camera sends no pictures.
 - [NeuroBench](https://anulum.github.io/sc-neurocore/tutorials/46_neurobench/): Generate standardised evaluation reports compatible with the NeuroBench framework for fair comparison with other neuromorphic systems.
 - [Fit a Model to a Recording](https://anulum.github.io/sc-neurocore/tutorials/47_autofit/): fit takes a recorded voltage and the current that was injected, tries several neuron models and returns the ones whose voltage comes closest, with their parameters.
 - [Test Against Imperfect Hardware](https://anulum.github.io/sc-neurocore/tutorials/48_digital_twin/): Weights on a chip are never exactly the ones you trained.

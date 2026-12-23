@@ -144,7 +144,7 @@ nav:
       - Spike Debugger: tutorials/42_spike_debugger.md
       - Compare Platforms: tutorials/43_platform_profiler.md
       - Compress a Trained Network: tutorials/44_model_compression.md
-      - DVS Pipeline: tutorials/45_dvs_pipeline.md
+      - Turn Camera Events into Spikes: tutorials/45_dvs_pipeline.md
       - NeuroBench: tutorials/46_neurobench.md
       - Fit a Model to a Recording: tutorials/47_autofit.md
       - Test Against Imperfect Hardware: tutorials/48_digital_twin.md

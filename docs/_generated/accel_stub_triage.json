@@ -8775,7 +8775,7 @@
         "numeric": [
           "numpy calls"
         ],
-        "operators": 9,
+        "operators": 6,
         "basis": "a"
       },
       "stubs": [
@@ -8783,7 +8783,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/dvs.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "39/70",
+          "verbatim_line_share": "17/70",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -8792,7 +8792,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/sensors/dvs.jl",
           "rule": "header",
-          "verbatim_line_share": "50/96",
+          "verbatim_line_share": "24/96",
           "loaders": [],
           "named_by": [],
           "declared": null

@@ -6,20 +6,11 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — DVS event camera pipeline
 
-"""DVS (Dynamic Vision Sensor) event processing pipeline.
+"""Turn the events of an event camera (DVS) into spike trains or frames.
 
-Load event camera data, convert to spike trains or frames, and feed
-into SC-NeuroCore networks for processing and FPGA deployment.
-
-Supports raw event arrays (structured numpy) and integration with
-the Tonic library for standard DVS datasets (N-MNIST, DVS-Gesture,
-N-Cars, etc.).
-
-Event format: structured array with fields (x, y, t, p)
-  x: pixel x coordinate
-  y: pixel y coordinate
-  t: timestamp (microseconds)
-  p: polarity (0=OFF, 1=ON)
+An event is a row of a structured array: the pixel ``x`` and ``y``, the time ``t`` in microseconds
+and the polarity ``p``, above zero for ON (brighter) and otherwise OFF (darker). Events come from
+NumPy arrays or, with the optional package Tonic, from the data sets N-MNIST and DVS128 Gesture.
 """
 
 from __future__ import annotations
@@ -51,10 +42,23 @@ class DVSLoader:
         return self.width * self.height
 
     def from_numpy(self, events: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
-        """Load events from structured numpy array.
+        """Give events the named fields that the conversions read.
 
-        Expected fields: 'x', 'y', 't', 'p' (or positional columns).
-        Returns structured array with named fields.
+        Parameters
+        ----------
+        events : np.ndarray[Any, Any]
+            Structured array with the fields ``x``, ``y``, ``t`` and ``p``, or a plain array whose
+            first four columns are x, y, time and polarity.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Structured array; a structured input comes back as it is.
+
+        Raises
+        ------
+        ValueError
+            If the array has neither named fields nor four columns.
         """
         if events.dtype.names is not None:
             return events
@@ -74,13 +78,21 @@ class DVSLoader:
         Parameters
         ----------
         dataset_name : str
-            Tonic dataset name: 'nmnist', 'dvs_gesture', 'ncars', etc.
-        index : int
-            Sample index in the dataset.
+            ``nmnist`` or ``dvs_gesture``. Tonic downloads the data set into ``./data``.
+        index : int, default=0
+            Sample index in the training part of the data set.
 
         Returns
         -------
-        (events, target) tuple
+        tuple[np.ndarray[Any, Any], int]
+            The events of the sample and its class.
+
+        Raises
+        ------
+        ImportError
+            If Tonic is not installed.
+        ValueError
+            If the data set is unknown.
         """
         try:
             import tonic
@@ -100,6 +112,30 @@ class DVSLoader:
         return self.from_numpy(events), target  # pragma: no cover
 
 
+def _bin_events(
+    events: np.ndarray[Any, Any], width: int, height: int, dt_us: float, duration_us: float | None
+) -> tuple[int, tuple[np.ndarray[Any, Any], ...]]:
+    """Return the number of bins, and bin, row, column and ON flag of every event in the duration."""
+    if width < 1 or height < 1 or not dt_us > 0:
+        raise ValueError("width, height and dt_us must be positive")
+    x, y = events["x"].astype(np.int64), events["y"].astype(np.int64)
+    outside = (x < 0) | (x >= width) | (y < 0) | (y >= height)
+    if outside.any():
+        first = int(np.argmax(outside))
+        raise ValueError(
+            f"event {first} at x={x[first]}, y={y[first]} lies outside the {width} x {height} sensor"
+        )
+    elapsed = events["t"].astype(np.float64)
+    if elapsed.size:
+        elapsed -= elapsed.min()
+    if duration_us is None:
+        duration_us = float(elapsed.max(initial=0.0)) + dt_us
+    n_bins = max(1, int(np.ceil(duration_us / dt_us)))
+    inside = elapsed < duration_us
+    bins = np.minimum((elapsed[inside] / dt_us).astype(np.int64), n_bins - 1)
+    return n_bins, (bins, y[inside], x[inside], events["p"][inside] > 0)
+
+
 def events_to_spike_trains(
     events: np.ndarray[Any, Any],
     width: int,
@@ -107,49 +143,34 @@ def events_to_spike_trains(
     dt_us: float = 1000.0,
     duration_us: float | None = None,
 ) -> np.ndarray[Any, Any]:
-    """Convert DVS events to binary spike train matrix.
+    """Convert DVS events to binary spike trains.
+
+    Several events of one pixel and polarity in one bin make one spike.
 
     Parameters
     ----------
-    events : structured ndarray with x, y, t, p fields
-    width, height : int
-        Sensor dimensions.
-    dt_us : float
-        Time bin width in microseconds (default 1000 = 1ms).
-    duration_us : float, optional
-        Total duration. If None, inferred from event timestamps.
+    events : np.ndarray[Any, Any]
+        Structured array with the fields ``x``, ``y``, ``t`` and ``p``.
+    width : int
+        Sensor width in pixels.
+    height : int
+        Sensor height in pixels.
+    dt_us : float, default=1000.0
+        Length of a time bin in microseconds.
+    duration_us : float | None, default=None
+        Microseconds after the first event that the trains cover; later events are left out. None
+        covers all events.
 
     Returns
     -------
-    ndarray of shape (n_bins, width * height * 2)
-        Binary spike trains. Channels: [ON pixels, OFF pixels].
+    np.ndarray[Any, Any]
+        Zeros and ones of shape ``(bins, 2 * width * height)``: first the ON channel of every pixel,
+        row by row, then the OFF channels.
     """
-    x = events["x"].astype(np.int64)
-    y = events["y"].astype(np.int64)
-    t = events["t"].astype(np.float64)
-    p = events["p"].astype(np.int8)
-
-    t_min = t.min()
-    t_rel = t - t_min
-
-    if duration_us is None:
-        duration_us = t_rel.max() + dt_us
-
-    n_bins = max(1, int(np.ceil(duration_us / dt_us)))
-    n_channels = width * height * 2
-
-    spikes = np.zeros((n_bins, n_channels), dtype=np.int8)
-
-    for i in range(len(events)):
-        bin_idx = min(int(t_rel[i] / dt_us), n_bins - 1)
-        pixel_idx = int(y[i]) * width + int(x[i])
-        if p[i] > 0:
-            channel = pixel_idx
-        else:
-            channel = width * height + pixel_idx
-        if 0 <= channel < n_channels:
-            spikes[bin_idx, channel] = 1
-
+    n_bins, (bins, rows, columns, on) = _bin_events(events, width, height, dt_us, duration_us)
+    pixels = width * height
+    spikes = np.zeros((n_bins, 2 * pixels), dtype=np.int8)
+    spikes[bins, rows * width + columns + np.where(on, 0, pixels)] = 1
     return spikes
 
 
@@ -160,40 +181,29 @@ def events_to_frames(
     dt_us: float = 10000.0,
     duration_us: float | None = None,
 ) -> np.ndarray[Any, Any]:
-    """Convert DVS events to event count frames.
+    """Count the DVS events of each pixel in frames.
 
     Parameters
     ----------
-    events : structured ndarray
-    width, height : int
-    dt_us : float
-        Frame duration in microseconds (default 10000 = 10ms).
-    duration_us : float, optional
+    events : np.ndarray[Any, Any]
+        Structured array with the fields ``x``, ``y``, ``t`` and ``p``.
+    width : int
+        Sensor width in pixels.
+    height : int
+        Sensor height in pixels.
+    dt_us : float, default=10000.0
+        Length of a frame in microseconds.
+    duration_us : float | None, default=None
+        Microseconds after the first event that the frames cover; later events are left out. None
+        covers all events.
 
     Returns
     -------
-    ndarray of shape (n_frames, 2, height, width)
-        Event count frames with ON and OFF channels.
+    np.ndarray[Any, Any]
+        Event counts of shape ``(frames, 2, height, width)``. Channel 0 holds the OFF events and
+        channel 1 the ON events; the spike trains have them the other way round.
     """
-    x = events["x"].astype(np.int64)
-    y = events["y"].astype(np.int64)
-    t = events["t"].astype(np.float64)
-    p = events["p"].astype(np.int8)
-
-    t_min = t.min()
-    t_rel = t - t_min
-
-    if duration_us is None:
-        duration_us = t_rel.max() + dt_us
-
-    n_frames = max(1, int(np.ceil(duration_us / dt_us)))
+    n_frames, (bins, rows, columns, on) = _bin_events(events, width, height, dt_us, duration_us)
     frames = np.zeros((n_frames, 2, height, width), dtype=np.float32)
-
-    for i in range(len(events)):
-        f = min(int(t_rel[i] / dt_us), n_frames - 1)
-        yi = min(int(y[i]), height - 1)
-        xi = min(int(x[i]), width - 1)
-        ch = 1 if p[i] > 0 else 0
-        frames[f, ch, yi, xi] += 1.0
-
+    np.add.at(frames, (bins, on.astype(np.int64), rows, columns), 1.0)
     return frames

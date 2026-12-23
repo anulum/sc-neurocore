@@ -1,181 +1,189 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 45: DVS Event Camera Pipeline
+# Tutorial 45: From an Event Camera to Spikes
 
-Dynamic Vision Sensors (DVS) output asynchronous events instead of
-frames — each pixel independently reports brightness changes with
-microsecond resolution. This event-driven data is a natural match for
-spiking neural networks. This tutorial covers the full pipeline: load
-events, convert to spike representations, classify with an SNN, and
-deploy to FPGA.
+An event camera sends no pictures. Each pixel reports on its own when it becomes brighter (ON) or
+darker (OFF), with a time in microseconds. This tutorial turns such events into spike trains and
+frames, and lets two groups of spiking neurons tell in which direction a bar moves.
 
-## Event Camera Basics
+The examples build on one another; run them in order.
 
-A DVS pixel fires when log-intensity changes by a threshold:
+## 1. Events
 
-```text
-event = (x, y, timestamp_us, polarity)
-```
-
-- **x, y**: pixel coordinates
-- **timestamp**: microsecond precision
-- **polarity**: +1 (ON, brightness increase) or -1 (OFF, decrease)
-
-Advantages over frame cameras: no motion blur, >120 dB dynamic range,
-microsecond latency, low power (~10 mW). Datasets: N-MNIST, CIFAR10-DVS,
-DVS128 Gesture, Gen1 Automotive.
-
-## 1. Load Events
+An event has four values: the pixel `x` and `y`, the time `t` in microseconds, and the polarity `p`,
+1 for ON and 0 for OFF. Here a bright bar, two pixels wide, crosses a sensor of 16 x 12 pixels and
+moves by one pixel every 5 ms. Its front edge makes a column of ON events, its back edge a column of
+OFF events, with a jitter of up to 1 ms:
 
 ```python
 import numpy as np
 from sc_neurocore.sensors import DVSLoader
 
-loader = DVSLoader(width=128, height=128)
+WIDTH, HEIGHT = 16, 12
 
-# From structured NumPy array (standard event format)
-events = np.zeros(10000, dtype=[
-    ('x', np.int32), ('y', np.int32),
-    ('t', np.int64), ('p', np.int8),
-])
-events['x'] = np.random.randint(0, 128, 10000)
-events['y'] = np.random.randint(0, 128, 10000)
-events['t'] = np.sort(np.random.randint(0, 1_000_000, 10000))  # 1 second
-events['p'] = np.random.choice([-1, 1], 10000)
+def moving_bar(direction, seed=0):
+    """Events of a bar that moves to the right (1) or to the left (-1)."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for step in range(WIDTH + 2):
+        for column, polarity in ((step, 1), (step - 2, 0)):
+            if 0 <= column < WIDTH:
+                x = column if direction == 1 else WIDTH - 1 - column
+                for y in range(HEIGHT):
+                    rows.append((x, y, 5000 * step + rng.integers(0, 1000), polarity))
+    return np.array(sorted(rows, key=lambda row: row[2]))
 
-loaded = loader.from_numpy(events)
-print(f"Loaded {len(loaded)} events over {loaded['t'].ptp() / 1e6:.2f}s")
+camera = DVSLoader(width=WIDTH, height=HEIGHT)
+events = camera.from_numpy(moving_bar(1))
+print(events.dtype.names, len(events), "events in", (events["t"].max() - events["t"].min()) // 1000, "ms")
 ```
 
-### From Tonic (community datasets)
-
-```python
-# pip install tonic
-# Tonic provides N-MNIST, CIFAR10-DVS, DVS128 Gesture, etc.
-events, label = loader.from_tonic("nmnist", index=0)
-print(f"N-MNIST digit {label}: {len(events)} events")
+```text
+('x', 'y', 't', 'p') 384 events in 85 ms
 ```
 
-## 2. Convert to Spike Trains
+`from_numpy` takes a plain array with the columns x, y, time and polarity, or a structured array
+with these fields.
 
-Bin events into discrete timesteps for SNN processing:
+## 2. Spike trains
+
+`events_to_spike_trains` sorts the events into time bins. Every pixel gets two channels, one for ON
+and one for OFF. A channel is 1 in a bin when at least one event fell into it:
 
 ```python
 from sc_neurocore.sensors import events_to_spike_trains
 
-spike_trains = events_to_spike_trains(
-    events, width=128, height=128,
-    dt_us=1000,  # 1ms bins
-)
-# Shape: (n_bins, 2 * 128 * 128) — ON and OFF channels concatenated
-print(f"Spike tensor: {spike_trains.shape}")
-print(f"Mean spike rate: {spike_trains.mean():.4f}")
+spikes = events_to_spike_trains(events, WIDTH, HEIGHT, dt_us=1000)
+print(spikes.shape, f"{spikes.mean():.1%} ones")
+
+on = spikes[:, : WIDTH * HEIGHT].reshape(-1, HEIGHT, WIDTH)
+for time in (0, 5, 10):
+    print(f"{time:2d} ms, ON events in column", np.flatnonzero(on[time : time + 1].any(axis=(0, 1))))
 ```
 
-The `dt_us` parameter controls temporal resolution:
+```text
+(87, 384) 1.1% ones
+ 0 ms, ON events in column [0]
+ 5 ms, ON events in column [1]
+10 ms, ON events in column [2]
+```
 
-- 1000 µs (1 ms): standard SNN timestep, good balance
-- 100 µs: high temporal resolution, many bins, sparse
-- 10000 µs (10 ms): coarse, fewer bins, denser per bin
+The first half of the channels is ON, the second OFF, row by row. Longer bins give fewer steps and
+lose the exact time:
 
-## 3. Convert to Frames
+```python
+for dt_us in (100, 1000, 10_000):
+    trains = events_to_spike_trains(events, WIDTH, HEIGHT, dt_us=dt_us)
+    print(f"{dt_us:6d} µs: {trains.shape[0]:4d} bins, {trains.sum()} spikes")
+```
 
-For hybrid approaches or visualisation, accumulate events into frames:
+```text
+   100 µs:  860 bins, 384 spikes
+  1000 µs:   87 bins, 384 spikes
+ 10000 µs:   10 bins, 384 spikes
+```
+
+## 3. Frames
+
+`events_to_frames` counts the events of each pixel instead. Its channel 0 is OFF and channel 1 ON:
 
 ```python
 from sc_neurocore.sensors import events_to_frames
 
-frames = events_to_frames(
-    events, width=128, height=128,
-    dt_us=10000,  # 10ms per frame = 100 FPS equivalent
-)
-# Shape: (n_frames, 2, 128, 128) — ON and OFF channels
-print(f"Frame tensor: {frames.shape}")
+frames = events_to_frames(events, WIDTH, HEIGHT, dt_us=10_000)
+print(frames.shape, frames.sum())
+print("ON events for each column in the first frame:", frames[0, 1].sum(axis=0).astype(int))
 ```
 
-Frame representation loses temporal precision but enables use of
-standard CNN architectures. For SNN-native processing, use spike trains.
+```text
+(10, 2, 12, 16) 384.0
+ON events for each column in the first frame: [12 12  0  0  0  0  0  0  0  0  0  0  0  0  0  0]
+```
 
-## 4. Classify with SNN
+## 4. Which way does it move
 
-Feed spike trains into a spiking network:
+When the bar moves to the right, a pixel becomes brighter 5 ms after its left neighbour. A detector
+for this direction compares each pixel with the past of the neighbour. One neuron for each column adds
+up the matches of its rows and fires when most rows agree:
 
 ```python
-from sc_neurocore.training import SpikingNet, train_epoch, auto_device
-import torch
-from torch.utils.data import TensorDataset, DataLoader
+from sc_neurocore import StochasticLIFNeuron
 
-device = auto_device()
+def spike_count(before, now):
+    """Spikes of one neuron for each column that sees both events at once."""
+    matches = (before & now).sum(axis=1) / HEIGHT
+    neurons = [StochasticLIFNeuron(noise_std=0.0, refractory_period=0) for _ in range(matches.shape[1])]
+    return sum(neuron.step(20.0 * drive) for row in matches for neuron, drive in zip(neurons, row))
 
-# Create model: 2 * 128 * 128 inputs → 256 hidden → 10 classes
-model = SpikingNet(
-    n_input=2 * 128 * 128,  # ON + OFF channels
-    n_hidden=256,
-    n_output=10,
-    n_layers=2,
-    learn_beta=True,
-).to(device)
+def direction(events, delay=5):
+    """Spikes of the detectors for right and left."""
+    trains = events_to_spike_trains(camera.from_numpy(events), WIDTH, HEIGHT, dt_us=1000)
+    on = trains[:, : WIDTH * HEIGHT].reshape(-1, HEIGHT, WIDTH)
+    past, now = on[:-delay], on[delay:]
+    return spike_count(past[:, :, :-1], now[:, :, 1:]), spike_count(past[:, :, 1:], now[:, :, :-1])
 
-# Prepare data (spike_trains is already temporal)
-# For N-MNIST: shape is (T, batch, 2*128*128)
-x = torch.from_numpy(spike_trains).float().unsqueeze(1)  # add batch dim
-y = torch.tensor([label])
-
-# Training loop uses the standard train_epoch
-# (spike_trains are already in temporal format)
+print("bar to the right:", direction(moving_bar(1)))
+print("bar to the left: ", direction(moving_bar(-1)))
 ```
 
-## 5. Deploy to FPGA
-
-The entire pipeline from event input to classification can run on FPGA:
-
-```bash
-# In the Studio:
-# 1. Design your network on the Canvas
-# 2. Train in the Training Monitor
-# 3. Click Pipeline → ice40 to compile and synthesise
-
-# Or via CLI:
-sc-neurocore deploy model.nir --target ice40
+```text
+bar to the right: (15, 0)
+bar to the left:  (0, 15)
 ```
 
-The event-driven nature of DVS data matches SC-NeuroCore's event-driven
-RTL (AER encoder/decoder/router). Events arrive asynchronously, get
-routed to the correct neuron population, and spikes propagate through
-the network — all in hardware, with microsecond latency.
+The delay sets the speed to which the detector answers. With another delay the two events no longer
+meet:
 
-## Performance Comparison
+```python
+for delay in (3, 5, 10):
+    print(f"delay {delay:2d} ms:", direction(moving_bar(1), delay=delay))
+```
 
-| Framework | DVS Support | SNN Training | FPGA Deploy |
-|-----------|:-----------:|:------------:|:-----------:|
-| SC-NeuroCore | Load + convert + train + deploy | Yes | Yes |
-| Tonic | Load + convert | No | No |
-| snnTorch | Via Tonic | Yes | No |
-| SpikingJelly | Load + convert + train | Yes | No |
-| Lava | Load + train | Yes | Loihi only |
+```text
+delay  3 ms: (0, 0)
+delay  5 ms: (15, 0)
+delay 10 ms: (0, 0)
+```
 
-SC-NeuroCore is the only framework that takes DVS events from raw
-input through to FPGA deployment in a single tool.
+## 5. Events that do not fit
 
-## Datasets
+An event outside the given sensor is refused, because it would land in another pixel:
 
-| Dataset | Resolution | Classes | Events/sample | Duration |
-|---------|-----------|---------|---------------|----------|
-| N-MNIST | 34 × 34 | 10 | ~5K | 300 ms |
-| CIFAR10-DVS | 128 × 128 | 10 | ~30K | 1 s |
-| DVS128 Gesture | 128 × 128 | 11 | ~200K | 6 s |
-| N-Caltech101 | 240 × 180 | 101 | ~50K | 300 ms |
-| Gen1 Automotive | 304 × 240 | 2 | ~100K/frame | continuous |
+```python
+try:
+    events_to_spike_trains(events, width=8, height=12)
+except ValueError as error:
+    print(error)
+```
 
-All loadable via Tonic integration or direct NumPy structured arrays.
+```text
+event 169 at x=8, y=0 lies outside the 8 x 12 sensor
+```
 
-## References
+`duration_us` limits the time from the first event on. Later events are left out, so recordings of
+different length get the same shape:
 
-- Lichtsteiner et al. (2008). "A 128×128 120dB 15µs Latency Asynchronous
-  Temporal Contrast Vision Sensor." IEEE JSSC 43(2):566-576.
-- Orchard et al. (2015). "Converting Static Image Datasets to Spiking
-  Neuromorphic Datasets Using Saccades." Front. Neurosci. 9:437.
-- Li et al. (2017). "CIFAR10-DVS: An Event-Stream Dataset for Object
-  Classification." Front. Neurosci. 11:309.
-- Amir et al. (2017). "A Low Power, Fully Event-Based Gesture
-  Recognition System." CVPR 2017.
+```python
+short = events_to_spike_trains(events, WIDTH, HEIGHT, dt_us=1000, duration_us=20_000)
+print(short.shape, short.sum())
+```
+
+```text
+(20, 384) 72
+```
+
+## Recordings from data sets
+
+`DVSLoader().from_tonic("nmnist", index=0)` returns the events and the class of one recording. It
+needs the package `tonic`, which downloads the data set into the folder `data` the first time. The
+other name is `dvs_gesture`. N-MNIST has 34 x 34 pixels, DVS128 Gesture 128 x 128.
+
+## Further reading
+
+- [Sensors and DVS Pipeline](../api/sensors.md)
+- [Tutorial 03: Surrogate Gradient Training](03_surrogate_gradient_training.md) trains networks on
+  spike trains.
+- P. Lichtsteiner, C. Posch, T. Delbruck: A 128 x 128 120 dB 15 µs latency asynchronous temporal
+  contrast vision sensor. IEEE Journal of Solid-State Circuits 43(2), 566-576, 2008.
+- G. Orchard et al.: Converting static image datasets to spiking neuromorphic datasets using
+  saccades. Frontiers in Neuroscience 9, 437, 2015.

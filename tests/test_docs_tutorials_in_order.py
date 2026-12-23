@@ -53,6 +53,7 @@ PAGES = (
     "42_spike_debugger.md",
     "43_platform_profiler.md",
     "44_model_compression.md",
+    "45_dvs_pipeline.md",
     "47_autofit.md",
     "48_digital_twin.md",
     "49_multimodal_fusion.md",

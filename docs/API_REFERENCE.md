@@ -48725,43 +48725,57 @@ height : int
 - **n_pixels**()
   - Return the total number of pixels in the DVS frame.
 - **from_numpy**(events)
-  - Load events from structured numpy array.
+  - Give events the named fields that the conversions read.
 - **from_tonic**(dataset_name, index)
   - Load events from a Tonic dataset (requires tonic package).
 
 ### Function `events_to_spike_trains(events, width, height, dt_us, duration_us)`
-Convert DVS events to binary spike train matrix.
+Convert DVS events to binary spike trains.
+
+Several events of one pixel and polarity in one bin make one spike.
 
 Parameters
 ----------
-events : structured ndarray with x, y, t, p fields
-width, height : int
-    Sensor dimensions.
-dt_us : float
-    Time bin width in microseconds (default 1000 = 1ms).
-duration_us : float, optional
-    Total duration. If None, inferred from event timestamps.
+events : np.ndarray&#91;Any, Any&#93;
+    Structured array with the fields ``x``, ``y``, ``t`` and ``p``.
+width : int
+    Sensor width in pixels.
+height : int
+    Sensor height in pixels.
+dt_us : float, default=1000.0
+    Length of a time bin in microseconds.
+duration_us : float | None, default=None
+    Microseconds after the first event that the trains cover; later events are left out. None
+    covers all events.
 
 Returns
 -------
-ndarray of shape (n_bins, width * height * 2)
-    Binary spike trains. Channels: &#91;ON pixels, OFF pixels&#93;.
+np.ndarray&#91;Any, Any&#93;
+    Zeros and ones of shape ``(bins, 2 * width * height)``: first the ON channel of every pixel,
+    row by row, then the OFF channels.
 
 ### Function `events_to_frames(events, width, height, dt_us, duration_us)`
-Convert DVS events to event count frames.
+Count the DVS events of each pixel in frames.
 
 Parameters
 ----------
-events : structured ndarray
-width, height : int
-dt_us : float
-    Frame duration in microseconds (default 10000 = 10ms).
-duration_us : float, optional
+events : np.ndarray&#91;Any, Any&#93;
+    Structured array with the fields ``x``, ``y``, ``t`` and ``p``.
+width : int
+    Sensor width in pixels.
+height : int
+    Sensor height in pixels.
+dt_us : float, default=10000.0
+    Length of a frame in microseconds.
+duration_us : float | None, default=None
+    Microseconds after the first event that the frames cover; later events are left out. None
+    covers all events.
 
 Returns
 -------
-ndarray of shape (n_frames, 2, height, width)
-    Event count frames with ON and OFF channels.
+np.ndarray&#91;Any, Any&#93;
+    Event counts of shape ``(frames, 2, height, width)``. Channel 0 holds the OFF events and
+    channel 1 the ON events; the spike trains have them the other way round.
 
 ---
 
