@@ -216,6 +216,8 @@ export function decodeTrainingStopResult(value: unknown, jobId: string): Trainin
 /**
  * Read a weight attachment only when it answers what was asked: these weights, a new run that has begun, and the mode.
  *
+ * The page follows the run named here, so the name has the form the service gives and is not that of the source.
+ *
  * A warm start may leave its mode unsaid, as services did before a run could be resumed exactly.
  *
  * @param value - Candidate attachment response.
@@ -229,8 +231,12 @@ export function decodeTrainingAttachment(
   mode: "warm_start" | "exact_resume",
 ): TrainingWeightAttachResult {
   const data = record(value);
-  if (data?.source_job_id !== sourceJobId || typeof data.job_id !== "string" || data.job_id.length === 0
-    || data.status !== "running" || ((mode === "exact_resume" || data.mode !== undefined) && data.mode !== mode)) {
+  if (data?.source_job_id !== sourceJobId
+    || typeof data.job_id !== "string"
+    || !/^sj_[0-9a-f]{16}$/.test(data.job_id)
+    || data.job_id === sourceJobId
+    || data.status !== "running"
+    || ((mode === "exact_resume" || data.mode !== undefined) && data.mode !== mode)) {
     throw new Error("Training attachment response does not identify the requested operation");
   }
   return data as unknown as TrainingWeightAttachResult;

@@ -84,25 +84,30 @@ describe("retained Training Monitor recovery", () => {
     expect(() => decodeTrainingStopResult(answer, "sj_1")).toThrow("Training stop outcome is invalid");
   });
 
-  const attached = { source_job_id: "sj_1", job_id: "sj_2", status: "running", architecture_fingerprint: "0f" };
+  const [source, begun] = ["sj_00000000000000a1", "sj_00000000000000a2"];
+  const attached = { source_job_id: source, job_id: begun, status: "running", architecture_fingerprint: "0f" };
 
   it.each([
     ["warm_start", attached], ["warm_start", { ...attached, mode: "warm_start" }], ["exact_resume", { ...attached, mode: "exact_resume" }],
   ] as const)("reads a weight attachment that answers a %s", (mode, answer) => {
-    expect(decodeTrainingAttachment(answer, "sj_1", mode)).toEqual(answer);
+    expect(decodeTrainingAttachment(answer, source, mode)).toEqual(answer);
   });
 
   // The service of this repository gives none of these answers, so they are written here as what they are: wrong data.
   it.each([
-    ["weights of another run", "warm_start", { ...attached, source_job_id: "sj_other" }],
+    ["weights of another run", "warm_start", { ...attached, source_job_id: "sj_00000000000000a3" }],
     ["no name of the new run", "warm_start", { ...attached, job_id: 7 }],
+    ["a list in the place of that name", "warm_start", { ...attached, job_id: [begun] }],
     ["an empty name of the new run", "warm_start", { ...attached, job_id: "" }],
+    ["a blank name of the new run", "warm_start", { ...attached, job_id: "   " }],
+    ["a name the service does not give", "warm_start", { ...attached, job_id: `${begun}/..` }],
+    ["the name of the run the weights come from", "exact_resume", { ...attached, job_id: source, mode: "exact_resume" }],
     ["a run that has not begun", "warm_start", { ...attached, status: "queued" }],
     ["another mode", "warm_start", { ...attached, mode: "exact_resume" }],
     ["an unsaid mode of an exact resume", "exact_resume", attached],
     ["no document", "warm_start", null],
   ] as const)("refuses a weight attachment with %s", (_, mode, answer) => {
-    expect(() => decodeTrainingAttachment(answer, "sj_1", mode))
+    expect(() => decodeTrainingAttachment(answer, source, mode))
       .toThrow("Training attachment response does not identify the requested operation");
   });
 
