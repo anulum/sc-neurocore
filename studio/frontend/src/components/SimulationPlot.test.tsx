@@ -6,19 +6,19 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { FICurveResponse, SimulateResponse } from "../api/client";
+import { useStudioStore } from "../stores/studio";
 import SimulationPlot from "./SimulationPlot";
 
-const mockStore = vi.hoisted(() => ({
-  state: {},
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => mockStore.state,
-}));
+const initial = useStudioStore.getState();
+let host: HTMLDivElement;
+let root: Root;
 
 const simulationResult: SimulateResponse = {
   current_trace: [1, 1],
@@ -66,88 +66,77 @@ const fiResult: FICurveResponse = {
 };
 
 /**
- * Put the store into a known state before a case renders the plot.
+ * Show the panel with a completed run in the store.
  *
- * @param overrides - The store fields this case depends on.
+ * @param state - The fields the case sets itself.
  */
-function resetStore(overrides: Record<string, unknown>): void {
-  mockStore.state = {
-    activeTab: "trace",
-    bifResult: null,
-    charResult: null,
-    compareResult: null,
-    fiResult: null,
-    freqResult: null,
-    heatmapResult: null,
-    importedTrace: null,
-    isSimulating: false,
-    multiResults: null,
-    networkResult: null,
-    nullclineResult: null,
-    precResult: null,
-    result: simulationResult,
-    runSimulation: async () => undefined,
-    sensResult: null,
-    staResult: null,
-    sweepParam: "",
-    sweepParamY: "",
-    ...overrides,
-  };
+function show(state: Partial<ReturnType<typeof useStudioStore.getState>> = {}): void {
+  act(() => {
+    useStudioStore.setState({ activeTab: "trace", result: simulationResult, ...state });
+    root.render(<SimulationPlot />);
+  });
 }
 
+/** The names of the panel's buttons. */
+const buttons = (): (string | null)[] => Array.from(host.querySelectorAll("button"), (button) => button.textContent);
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => { root.unmount(); });
+  host.remove();
+  useStudioStore.setState(initial, true);
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
+});
+
 describe("SimulationPlot", () => {
-  beforeEach(() => { resetStore({}); });
+  it("names the evidence of the run beside its trace", () => {
+    show();
 
-  it("renders simulation evidence metadata on the trace view", () => {
-    const html = renderToStaticMarkup(<SimulationPlot />);
-
-    expect(html).toContain("class simulation");
-    expect(html).toContain("source ode");
-    expect(html).toContain("status completed");
-    expect(html).toContain("in 1111111111");
-    expect(html).toContain("out 2222222222");
+    for (const item of ["class simulation", "source ode", "status completed", "in 1111111111", "out 2222222222"]) {
+      expect(host.textContent).toContain(item);
+    }
   });
 
-  it("renders analysis evidence metadata on analysis views", () => {
-    resetStore({ activeTab: "fi-curve", fiResult });
+  it("names the evidence of an analysis beside its view, and not that of the run", () => {
+    show({ activeTab: "fi-curve", fiResult });
 
-    const html = renderToStaticMarkup(<SimulationPlot />);
-
-    expect(html).toContain("type fi_curve");
-    expect(html).toContain("class analysis");
-    expect(html).toContain("in 3333333333");
-    expect(html).toContain("out 4444444444");
+    for (const item of ["type fi_curve", "class analysis", "in 3333333333", "out 4444444444"]) {
+      expect(host.textContent).toContain(item);
+    }
+    expect(host.textContent).not.toContain("class simulation");
   });
 
   it("says an analysis view is empty instead of passing the trace off as its result", () => {
-    resetStore({ activeTab: "bifurcation" });
+    show({ activeTab: "bifurcation" });
 
-    const html = renderToStaticMarkup(<SimulationPlot />);
-
-    expect(html).toContain("<h2 class=\"visually-hidden\">Bifurcation</h2>");
-    expect(html).toContain("role=\"status\"");
-    expect(html).toContain("No bifurcation diagram yet");
-    expect(html).toContain("Choose a parameter in Sweep X");
-    expect(html).toContain("aria-label=\"Bifurcation: No bifurcation diagram yet.");
+    expect(host.querySelector("h2.visually-hidden")?.textContent).toBe("Bifurcation");
+    const status = host.querySelector('[role="status"]');
+    expect(status?.textContent).toContain("No bifurcation diagram yet");
+    expect(status?.textContent).toContain("Choose a parameter in Sweep X");
+    expect(host.querySelector("canvas")?.getAttribute("aria-label")).toMatch(/^Bifurcation: No bifurcation diagram yet\./);
     // The trace's own table and evidence are not offered under another view's name.
-    expect(html).not.toContain(">Data table<");
-    expect(html).not.toContain("class simulation");
+    expect(buttons()).not.toContain("Data table");
+    expect(host.textContent).not.toContain("class simulation");
   });
 
   it("offers the action that fills an empty view", () => {
-    resetStore({ activeTab: "network" });
+    show({ activeTab: "network" });
 
-    const html = renderToStaticMarkup(<SimulationPlot />);
-
-    expect(html).toContain("No E-I network run yet");
-    expect(html).toMatch(/<button[^>]*>Run E-I network<\/button>/);
+    expect(host.textContent).toContain("No E-I network run yet");
+    expect(buttons()).toEqual(["Run E-I network"]);
   });
 
   it("keeps the trace view's table and heading", () => {
-    const html = renderToStaticMarkup(<SimulationPlot />);
+    show();
 
-    expect(html).toContain("<h2 class=\"visually-hidden\">Trace</h2>");
-    expect(html).toContain(">Data table<");
-    expect(html).not.toContain("role=\"status\"");
+    expect(host.querySelector("h2.visually-hidden")?.textContent).toBe("Trace");
+    expect(buttons()).toEqual(["Data table"]);
+    expect(host.querySelector('[role="status"]')).toBeNull();
   });
 });

@@ -7,6 +7,7 @@
 // SC-NeuroCore — Panel analysis to store ownership boundary
 
 import { studioStageOutcomeState } from "./stores/studioStageFailure";
+import { withResultInputs } from "./studioResultInputs";
 import type { StudioState } from "./stores/studioTypes";
 import type { StudioAnalysisJobIntegrationPatch } from "./useStudioAnalysisJobIntegration";
 
@@ -30,9 +31,9 @@ export function applyStudioPanelAnalysisPatch(
 ): void {
   const state = get();
   const failure = "error" in patch && typeof patch.error === "string" ? patch.error : null;
-  const delivered = typeof patch.analysisExperimentKey === "string";
+  const inputs = patch.analysisExperimentKey, delivered = typeof inputs === "string";
   const stage = failure !== null || delivered
     ? studioStageOutcomeState("analyse", failure, state)
     : {};
-  set({ ...patch, ...stage, isSimulating: state.isSimulating, error: state.error });
+  set({ ...(delivered ? withResultInputs(patch, inputs, state) : patch), ...stage, isSimulating: state.isSimulating, error: state.error });
 }

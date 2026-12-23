@@ -48,6 +48,7 @@ import type { TrainingWeightRestoreVerification } from "../trainingRestore";
 import type { TrainingConversionResult } from "../trainingConversion";
 import type { GuidedFlowStepKey } from "../guidedFlowState";
 import type { SpikeTriggeredAverage } from "../plots/analysisViews";
+import type { StudioResultInputs } from "../studioResultInputs";
 import type { StudioStageFailure } from "./studioStageFailure";
 
 /** Whether a run is driven by a catalogue model or by an ODE. */
@@ -137,6 +138,8 @@ export interface StudioState {
   precResult: PrecisionResponse | null;
   heatmapResult: HeatmapResponse | null;
   heatmapExperimentKey: string | null;
+  /** The model last chosen as B for a comparison, empty for none; see `studioComparedModel`. */
+  compareModel: string;
   compareResult: CompareResponse | null;
   nullclineResult: NullclineResponse | null;
   /** Identity of the displayed field, independent of later analyses. */
@@ -160,6 +163,8 @@ export interface StudioState {
    * some analysis of the current run exists, not which one.
    */
   analysisExperimentKey: string | null;
+  /** What each result on the page was computed with, to tell when the page has moved on. */
+  resultInputs: StudioResultInputs;
   multiResults: SimulateResponse[] | null;
   importedTrace: ImportedTrace | null;
   networkResult: NetworkResult | null;
@@ -364,6 +369,7 @@ export interface StudioState {
   /** Replace the workspace's candidate draft; an empty draft removes it. */
   setCandidateDraft: (text: string) => void;
   setModelFilter: (f: string) => void;
+  setCompareModel: (name: string) => void;
   setSweepParam: (p: string) => void;
 
   loadTemplates: () => Promise<void>;

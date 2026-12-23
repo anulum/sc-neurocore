@@ -28,6 +28,7 @@
  * per number, and no dependence on the order fields happened to be written.
  */
 
+import type { AnalysisJobKind } from "./api/types";
 import { canonicalSealText } from "./evidenceSeal";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
 import { precisionFormat, type StudioSimulationConfigInput } from "./studioSimulationConfig";
@@ -78,6 +79,29 @@ export function studioExperimentKey(input: StudioSimulationConfigInput): string 
  */
 export function studioPrecisionKey(input: StudioSimulationConfigInput, qFormat: string): string {
   return canonicalSealText({ experiment: studioExperimentKey(input), qFormat: precisionFormat(qFormat) });
+}
+
+/** The parameters chosen for a sweep, empty where none is. */
+export interface StudioSweepAxes {
+  sweepParam: string;
+  sweepParamY: string;
+}
+
+/**
+ * Identify an analysis job, including the parameters that it sweeps.
+ *
+ * @param input - Captured experiment configuration.
+ * @param kind - The analysis.
+ * @param axes - The chosen parameters; only those that the analysis sweeps count.
+ * @returns The identity of the analysis.
+ */
+export function studioAnalysisKey(
+  input: StudioSimulationConfigInput, kind: AnalysisJobKind, { sweepParam, sweepParamY }: StudioSweepAxes,
+): string {
+  const experiment = studioExperimentKey(input);
+  if (kind === "bifurcation") return canonicalSealText({ experiment, sweep: [sweepParam] });
+  if (kind === "heatmap") return canonicalSealText({ experiment, sweep: [sweepParam, sweepParamY] });
+  return experiment;
 }
 
 /**

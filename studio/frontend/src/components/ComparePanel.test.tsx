@@ -17,6 +17,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
 import { studioInitialData } from "../stores/studioInitialState";
+import { studioViewIsOutdated } from "../studioResultInputs";
 import ComparePanel from "./ComparePanel";
 
 let server: CandidateTestServer | undefined;
@@ -156,6 +157,24 @@ describe("ComparePanel", () => {
       expect(side.time.at(-1)).toBeCloseTo(80);
     }
     expect(compareResult.a.states).not.toEqual(compareResult.b.states);
+  }, 60_000);
+
+  it("keeps a comparison up to date only while its model B is the chosen one", async () => {
+    await mount();
+    await chooseModelB("Izhikevich2007Neuron");
+    await act(async () => { runButton().click(); });
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    const { compareResult } = useStudioStore.getState();
+    expect(compareResult).not.toBeNull();
+    const outdated = () => studioViewIsOutdated(useStudioStore.getState());
+    expect(outdated()).toBe(false);
+    for (const other of ["LapicqueNeuron", ""]) {
+      await chooseModelB(other);
+      expect(outdated()).toBe(true);
+      expect(useStudioStore.getState().compareResult).toBe(compareResult);
+      await chooseModelB("Izhikevich2007Neuron");
+      expect(outdated()).toBe(false);
+    }
   }, 60_000);
 
   it("runs model B as a fresh trial too when the page asks for one", async () => {

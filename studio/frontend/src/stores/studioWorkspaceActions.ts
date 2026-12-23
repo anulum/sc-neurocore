@@ -63,7 +63,8 @@ export type StudioWorkspaceActions = Pick<StudioStoreActions,
   "setSourceMode" | "setEquations" | "setThreshold" | "setReset" | "setOdeParam" | "setOdeInit" |
   "setModelParam" | "setModelIntegrator" | "setModelQFormat" | "setDt" | "setDuration" | "setCurrent" |
   "setProtocol" | "setFrequencyHz" | "setSeed" | "setTrial" | "setActiveTab" | "setCandidateDraft" |
-  "setModelFilter" | "setSweepParam" | "setSweepParamY" | "loadTemplates" | "loadModels" | "loadPresets" |
+  "setModelFilter" | "setCompareModel" | "setSweepParam" | "setSweepParamY" | "loadTemplates" | "loadModels" |
+  "loadPresets" |
   "selectTemplate" | "selectModel" | "loadPreset" | "resetDefaults">;
 
 /** The workspace actions, and the step that shows a restored experiment. */
@@ -328,6 +329,7 @@ export function createStudioWorkspaceActions(
   setActiveTab: (tab) => { set(activeTabState(tab)); },
   setCandidateDraft: (text) => { set({ candidates: text === "" ? [] : [{ text }] }); },
   setModelFilter: (f) => { set(modelFilterState(f)); },
+  setCompareModel: (compareModel) => { set({ compareModel }); },
   setSweepParam: (p) => {
     // Sweep Y excludes X. Clear a displaced choice in the same update so
     // changing X again cannot silently restore a hidden parameter.

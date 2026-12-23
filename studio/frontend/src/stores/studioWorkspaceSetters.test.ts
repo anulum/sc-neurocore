@@ -347,6 +347,7 @@ describe("a change to what is on screen neither voids nor re-simulates", () => {
   it.each<[string, Setter, Partial<StudioState>]>([
     ["the tab", (s) => { s.setActiveTab("train"); }, { activeTab: "train" }],
     ["the model filter", (s) => { s.setModelFilter("izh"); }, { modelFilter: "izh" }],
+    ["the second model of a comparison", (s) => { s.setCompareModel("AdExNeuron"); }, { compareModel: "AdExNeuron" }],
     ["the swept parameter", (s) => { s.setSweepParam("tau_m"); }, { sweepParam: "tau_m" }],
     ["the second swept parameter", (s) => { s.setSweepParamY("E_L"); }, { sweepParamY: "E_L" }],
     ["a candidate draft", (s) => { s.setCandidateDraft("dv/dt = -v"); }, { candidates: [{ text: "dv/dt = -v" }] }],

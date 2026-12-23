@@ -33,12 +33,12 @@ import type {
   SynthResult,
 } from "./api/client";
 import type { StudioProjectTrainingConfig } from "./studioProjectState";
-import type { StudioSimulationConfigSource } from "./studioSimulationConfigInput";
+import type { StudioResultInputsSource } from "./studioResultInputs";
 import type { StudioBundleContextSource } from "./studioBundleContext";
 import type { StudioStageFailure } from "./stores/studioStageFailure";
 
 /** Every field the guided workflow's completion rules read. */
-export interface StudioGuidedFlowSource extends StudioSimulationConfigSource, StudioBundleContextSource {
+export interface StudioGuidedFlowSource extends StudioResultInputsSource, StudioBundleContextSource {
   analysisExperimentKey: string | null;
   modelIntegrator: string;
   modelQFormat: string;

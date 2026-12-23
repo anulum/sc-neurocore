@@ -43,7 +43,9 @@ import { networkParamState } from "../studioInputState";
 import { runStoreDirectAnalysis } from "./studioDirectAnalysis";
 import { runStoreHeavyAnalysis, simulationConfigInput } from "./studioHeavyAnalysis";
 import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "../studioAutoSimulation";
+import { studioComparisonKey } from "../studioComparison";
 import { studioExperimentKey, studioPrecisionKey, studioResultIsCurrent } from "../studioExperimentKey";
+import { studioNetworkRequest, studioResultInputsNow, withResultInputs, type StudioResultName } from "../studioResultInputs";
 import { studioOtherModelRequest } from "../studioOtherModelRequest";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
@@ -89,6 +91,16 @@ export function createStudioRunActions(
   // A later paste supersedes even a response already in transit.
   let importGeneration = 0;
   let importError: string | null = null;
+  /**
+   * Give the page what a run brought, unless the settings are others by now.
+   *
+   * @param name - The result that the run was for.
+   * @param inputs - What it was asked for with.
+   * @param patch - Its result or its refusal.
+   */
+  const deliver = (name: StudioResultName, inputs: string | null, patch: Partial<StudioState>): void => {
+    set(studioResultInputsNow(name, get()) === inputs ? patch : { isSimulating: false });
+  };
   return {
   autoSimulate: () => {
     debounceTimer = scheduleStudioAutoSimulation(debounceTimer, () => {
@@ -126,13 +138,14 @@ export function createStudioRunActions(
       set(studioBusyRefusalState());
       return;
     }
+    const inputs = studioResultInputsNow("multiResults", s);
     set(studioAnalysisStartState("multi"));
     try {
       const page = simulationConfigInput(s);
       const configs = await Promise.all(modelNames.slice(0, 4).map((name) => studioOtherModelRequest(page, name)));
       const multiResults = await fetchMultiSimulate(configs);
-      set(studioMultiResultsState(multiResults));
-    } catch (e) { set(studioAnalysisFailureState(e)); }
+      deliver("multiResults", inputs, withResultInputs(studioMultiResultsState(multiResults), inputs, get()));
+    } catch (e) { deliver("multiResults", inputs, studioAnalysisFailureState(e)); }
   },
 
   setNetworkParam: (key, value) => {
@@ -145,16 +158,12 @@ export function createStudioRunActions(
       set(studioBusyRefusalState());
       return;
     }
+    const inputs = studioResultInputsNow("networkResult", s);
     set(studioAnalysisStartState("network"));
     try {
-      const np = s.networkParams;
-      // Catalogue steps can be in seconds. The network API always takes milliseconds.
-      const dt = s.sourceMode === "model" && s.modelDetail?.clock?.unit === "s" ? s.dt * 1000 : s.dt;
-      const networkResult = await simulateNetwork({
-        ...np, duration: s.duration, dt,
-      });
-      set(studioNetworkResultState(networkResult));
-    } catch (e) { set(studioAnalysisFailureState(e)); }
+      const networkResult = await simulateNetwork({ ...studioNetworkRequest(s) });
+      deliver("networkResult", inputs, withResultInputs(studioNetworkResultState(networkResult), inputs, get()));
+    } catch (e) { deliver("networkResult", inputs, studioAnalysisFailureState(e)); }
   },
 
   importCSV: async (csv) => {
@@ -179,7 +188,7 @@ export function createStudioRunActions(
     const configB = typeof other === "string" ? await studioOtherModelRequest(page, other) : other;
     const compareResult = await fetchCompare(studioSimulationConfig(page), configB);
     return studioCompareResultState(compareResult);
-  }, "compare"),
+  }, "compare", studioComparisonKey),
 
   runNullclines: () => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {
     if (s.sourceMode !== "ode" || s.equations.length < 2) {

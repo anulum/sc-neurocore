@@ -14,6 +14,7 @@ import { simulationExportPlan } from "../simulationExports";
 import { fullTraceUnavailableReason } from "../simulationRaw";
 import { frequencyResponseArtefact } from "../frequencyResponsePresentation";
 import { studioAnalysisErrorState, studioSTAResultState } from "../studioAnalysisState";
+import { OUTDATED_EXPORT, studioExportIsOutdated } from "../studioResultInputs";
 
 /**
  * Export the frequency response, characterisation image, or current simulation trace.
@@ -27,6 +28,10 @@ export function exportStudioTrace(
   get: () => StudioState,
   set: (patch: Partial<StudioState>) => void,
 ): void {
+  if (studioExportIsOutdated(kind, get())) {
+    set(studioAnalysisErrorState(OUTDATED_EXPORT));
+    return;
+  }
   const { activeTab, charResult, freqResult, isSimulating, result } = get();
   if (activeTab === "freq") {
     if (freqResult === null) {
@@ -44,7 +49,7 @@ export function exportStudioTrace(
       set(studioAnalysisErrorState("No completed characterisation is available to export."));
       return;
     }
-    const image = new Blob([characterisationSvg(charResult)], { type: "image/svg+xml;charset=utf-8" });
+    const image = new Blob([characterisationSvg(charResult, get())], { type: "image/svg+xml;charset=utf-8" });
     downloadBrowserArtefact(image, "characterisation.svg");
     return;
   }

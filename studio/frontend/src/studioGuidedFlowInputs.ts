@@ -48,13 +48,17 @@ import { studioBundleIsCurrent } from "./studioBundleContext";
 import type { GuidedFlowInputs, GuidedFlowStepKey } from "./guidedFlowState";
 import {
   studioKeyOrNull,
-  studioPrecisionKey,
   studioResultIsCurrent,
   studioTrainingKey,
 } from "./studioExperimentKey";
-import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
+import { studioResultInputsNow } from "./studioResultInputs";
 import { currentStudioStageFailure, studioStageExperimentKey } from "./stores/studioStageFailure";
+
+/** The results of the page's analyses, by their fields. */
+const ANALYSES = [
+  "fiResult", "bifResult", "sensResult", "heatmapResult", "compareResult", "nullclineResult", "freqResult", "charResult", "precResult",
+] as const;
 
 /**
  * What the reader has decided, which no result can tell us.
@@ -78,23 +82,9 @@ export function studioGuidedFlowInputs(
   decisions: StudioGuidedFlowDecisions,
 ): GuidedFlowInputs {
   const currentExperimentKey = studioStageExperimentKey(state);
-  const analysisResults = [
-    state.fiResult,
-    state.bifResult,
-    state.sensResult,
-    state.heatmapResult,
-    state.compareResult,
-    state.nullclineResult,
-    state.freqResult,
-    state.charResult,
-  ];
   return {
-    analysisComplete: (analysisResults.some((analysis) => analysis !== null)
-      && studioResultIsCurrent(state.analysisExperimentKey, currentExperimentKey))
-      || (state.precResult !== null && studioResultIsCurrent(
-        state.analysisExperimentKey,
-        studioKeyOrNull(() => studioPrecisionKey(studioSimulationConfigInput(state), state.modelQFormat)),
-      )),
+    analysisComplete: ANALYSES.some((name) => state[name] !== null
+      && studioResultIsCurrent(state.analysisExperimentKey, studioResultInputsNow(name, state))),
     compileComplete: state.compileTraceability !== null,
     cosimApplicable: state.sourceMode === "model",
     cosimComplete: cosimMatchesCompile(state),

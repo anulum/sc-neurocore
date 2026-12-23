@@ -530,6 +530,19 @@ last sample is the run's last, so they are the run's own values. Other views
 name themselves by title and point to the CSV and JSON exports for their
 numbers.
 
+A result stays on the page when the settings change. The plot then says that it
+was computed with other settings than those on the page now: beside the plot, in
+its name for a screen reader and in the caption of the data table. Setting the
+values back, or running the analysis again, removes the remark. This holds for
+every view that draws a result of the experiment, the multi-model overlay and
+the E-I network included. An A/B comparison also depends on the model that is
+chosen as model B, and a sweep on the parameters that are chosen for its axes:
+with others, or none, it is outdated. Such a result is not saved as a file
+either: JSON, CSV and SVG are offered again as soon as the settings are its own
+or it has been computed again. These files hold the run on the page, also in the
+view of an analysis, and their buttons say so there. Only the frequency response
+and the picture of a characterisation are files of their own view.
+
 A series with more samples than the plot has pixel columns is stroked as each
 column's first, lowest, highest and last sample, plus one sample either side of
 the visible window, so every visible extreme survives while the path the

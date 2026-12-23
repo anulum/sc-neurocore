@@ -344,6 +344,35 @@ it("reports a first status read that the stopped service never answers", async (
   }
 }, 110_000);
 
+it.each([["others", false], ["others and then the same again", true]] as const)("brings a sweep to the page only while its parameters are chosen: %s", async (_, same) => {
+  const bench = await openWorkbench();
+  try {
+    act(() => { get().setActiveTab("heatmap"); });
+    const [x = "", y = "", other = ""] = Object.entries(get().modelParams).filter(([, value]) => value !== 0).map(([name]) => name);
+    const choose = (axis: number, name: string) => {
+      const select = bench.host.querySelectorAll<HTMLSelectElement>('[aria-label="Sweep parameters"] select')[axis];
+      if (select === undefined) throw new Error("The page offers no such parameter.");
+      act(() => { select.value = name; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    };
+    choose(0, x);
+    choose(1, y);
+    const submission = bench.hold("POST", /^\/api\/analysis\/jobs$/, 1);
+    act(() => { bench.submit().click(); });
+    await submission.reached;
+    choose(1, other);
+    if (same) choose(1, y);
+    submission.release();
+    await expect.poll(async () => { await bench.settle(); return (await serviceJobs(bench.server.origin)).map(job => job.status); },
+      { timeout: 120_000, interval: 200 }).toEqual(["completed"]);
+    await idle(1_500);
+    await bench.settle();
+    expect([get().heatmapResult !== null, get().analysisExperimentKey !== null, get().heatmapExperimentKey !== null]).toEqual([same, same, same]);
+    if (same) expect(get().heatmapResult).toMatchObject({ param_x: x, param_y: y });
+  } finally {
+    await bench.close();
+  }
+}, 200_000);
+
 it("shows a job that finished before its first status read and reads it only once", async () => {
   const bench = await openWorkbench();
   try {

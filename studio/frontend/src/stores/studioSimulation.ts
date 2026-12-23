@@ -8,6 +8,7 @@
 
 import { simulateModel, simulateODE } from "../api/client";
 import { studioExperimentKey } from "../studioExperimentKey";
+import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { studioSimulationConfig } from "../studioSimulationConfig";
 import { studioAnalysisStartState, studioAnalysisIdleState,
@@ -44,7 +45,9 @@ export async function runStoreSimulation(
     if (studioExperimentKey(studioSimulationConfigInput(get())) !== key) {
       set(studioAnalysisIdleState()); return;
     }
-    set({ ...studioSimulationResultState(result), resultExperimentKey: key });
+    // The run takes the average around its spikes away, so its inputs are recorded for the next average too:
+    // that one is computed from this trace, whatever the settings are by then.
+    set({ ...withResultInputs(studioSimulationResultState(result), key, get()), resultExperimentKey: key });
   } catch (error: unknown) {
     let failure = error;
     try {

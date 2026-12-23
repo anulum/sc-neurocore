@@ -6,9 +6,9 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { useState } from "react";
 import { Btn } from "../appChrome";
 import { useStudioStore } from "../stores/studio";
+import { studioComparedModel } from "../studioComparison";
 
 /**
  * Pick a second model and run it beside the current one.
@@ -16,17 +16,16 @@ import { useStudioStore } from "../stores/studio";
  * @returns The panel.
  */
 export default function ComparePanel() {
+  const store = useStudioStore();
   const {
-    activeTab, models, selectedModelName, runCompare, isSimulating,
-  } = useStudioStore();
-  const [selection, setCompareModel] = useState("");
+    activeTab, models, selectedModelName, runCompare, setCompareModel, isSimulating,
+  } = store;
 
   if (activeTab !== "trace" && activeTab !== "compare") return null;
 
   const available = models.filter((m) => m.name !== selectedModelName);
 
-  // A catalogue refresh or a new primary model can remove the selected option.
-  const compareModel = available.some((m) => m.name === selection) ? selection : "";
+  const compareModel = studioComparedModel(store);
 
   /** Run the chosen model on the current experiment. */
   function handleCompare() {

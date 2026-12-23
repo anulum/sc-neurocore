@@ -8,6 +8,7 @@
 
 import { studioAnalysisFailureState, studioAnalysisStartState, studioBusyRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
+import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import type { StudioState } from "./studioTypes";
 
@@ -46,7 +47,7 @@ export async function runStoreDirectAnalysis(
       set({ isSimulating: false });
       return;
     }
-    set({ ...patch, error: null, isSimulating: false, analysisExperimentKey: requestedKey });
+    set({ ...withResultInputs(patch, requestedKey, get()), error: null, isSimulating: false, analysisExperimentKey: requestedKey });
   } catch (error: unknown) {
     let failure = error;
     try {

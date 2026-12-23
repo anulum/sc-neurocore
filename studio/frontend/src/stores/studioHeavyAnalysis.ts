@@ -11,7 +11,8 @@ import type { AnalysisJobKind } from "../api/client";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
 import { studioAnalysisFailureState, studioBusyRefusalState } from "../studioAnalysisState";
-import { studioExperimentKey } from "../studioExperimentKey";
+import { studioAnalysisKey } from "../studioExperimentKey";
+import { withResultInputs } from "../studioResultInputs";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
 import type { StudioState } from "./studioTypes";
 import type { StudioSeedSweepContext } from "../studioAnalysisJobSelection";
@@ -65,18 +66,20 @@ export function simulationConfigInput(s: StudioState): StudioSimulationConfigInp
 }
 
 /**
- * Derive an experiment identity or report invalid input without submitting.
+ * Derive the identity of an analysis or report invalid input without submitting.
  *
+ * @param kind - The analysis.
  * @param state - The current experiment configuration.
  * @param set - Reports invalid configuration and withdraws completion evidence.
  * @returns The key, or null when the configuration cannot be identified.
  */
-function experimentKeyOrFailure(
+function analysisKeyOrFailure(
+  kind: AnalysisJobKind,
   state: StudioState,
   set: (partial: Partial<StudioState>) => void,
 ): string | null {
   try {
-    return studioExperimentKey(simulationConfigInput(state));
+    return studioAnalysisKey(simulationConfigInput(state), kind, state);
   } catch (error: unknown) {
     set({ ...studioAnalysisFailureState(error), analysisExperimentKey: null });
     return null;
@@ -129,20 +132,20 @@ export async function runStoreHeavyAnalysis(
   }
   // Only a successful result patch may attest this experiment. Start/failure
   // patches must not relabel a historical result as a newly completed analysis.
-  const requestedKey = experimentKeyOrFailure(s, set);
+  const requestedKey = analysisKeyOrFailure(kind, s, set);
   if (requestedKey === null) return;
   await runStudioAnalysisJob(
     { simulation: simulationConfigInput(s), selection: selection.selection },
     {
       applyPatch: (patch) => {
-        if (experimentKeyOrFailure(get(), set) !== requestedKey) {
+        if (analysisKeyOrFailure(kind, get(), set) !== requestedKey) {
           if (!patch.isSimulating) set({ isSimulating: false });
           return;
         }
         // The result sink clears error and ends the run only after validation;
         // start patches are busy, and failure patches carry a non-null error.
         const completed = !patch.isSimulating && "error" in patch && patch.error === null;
-        set({ ...patch, analysisExperimentKey: completed ? requestedKey : null,
+        set({ ...(completed ? withResultInputs(patch, requestedKey, get()) : patch), analysisExperimentKey: completed ? requestedKey : null,
           ...(kind === "heatmap" ? { heatmapExperimentKey: completed ? requestedKey : null } : {}) });
       },
     },

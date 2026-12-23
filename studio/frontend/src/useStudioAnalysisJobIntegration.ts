@@ -24,7 +24,7 @@
  */
 
 import { useEffect, useMemo, useRef } from "react";
-import { studioExperimentKey } from "./studioExperimentKey";
+import { studioAnalysisKey } from "./studioExperimentKey";
 import { canonicalSealText } from "./evidenceSeal";
 
 import type { AnalysisJobKind, AnalysisJobRequestBody } from "./api/client";
@@ -272,7 +272,7 @@ export function useStudioAnalysisJobIntegration(
     submitted.pending = false;
     appliedKeyRef.current = key;
     try {
-      if (studioExperimentKey(input.simulation) !== submitted.experiment
+      if (studioAnalysisKey(input.simulation, submitted.kind, input) !== submitted.experiment
         || session.state.analysis !== submitted.kind) return;
     } catch { return; }
     const outcome = applyCompletedAnalysisJobResult({
@@ -287,7 +287,7 @@ export function useStudioAnalysisJobIntegration(
     if (outcome.applied || outcome.error !== null) {
       appliedKeyRef.current = key;
     }
-  }, [applyPatch, input.simulation, session.state]);
+  }, [applyPatch, input.simulation, input.sweepParam, input.sweepParamY, session.state]);
 
   const canSubmit = studioAnalysisJobIntegrationCanSubmit({
     sessionCanSubmit: session.canSubmit,
@@ -308,7 +308,7 @@ export function useStudioAnalysisJobIntegration(
       if (!canSubmit || submittedRef.current?.pending || !resolved.request.ok) return;
       try {
         if (canonicalSealText(request) !== canonicalSealText(resolved.request.value)) return;
-        submittedRef.current = { experiment: studioExperimentKey(input.simulation), kind: request.analysis, pending: true };
+        submittedRef.current = { experiment: studioAnalysisKey(input.simulation, request.analysis, input), kind: request.analysis, pending: true };
         appliedKeyRef.current = null;
         applyPatch?.({ analysisExperimentKey: null,
           ...(request.analysis === "heatmap" ? { heatmapExperimentKey: null } : {}) });

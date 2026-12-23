@@ -49,9 +49,11 @@ import { panelTitle } from "../capabilityShell";
 import { emptyViewDescription, emptyViewGuidance } from "../viewEmptyState";
 import type { EmptyViewAction } from "../viewEmptyState";
 import { plotDescription } from "../plotAccessibility";
-import { describeView } from "../viewDescriptions";
+import { describeView, remarkedDescription } from "../viewDescriptions";
+import { OUTDATED_RESULT, studioViewIsOutdated } from "../studioResultInputs";
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
+import OutdatedResultNotice from "./OutdatedResultNotice";
 
 /** Whichever analysis result the active tab is showing, if any. */
 type AnalysisResult =
@@ -141,10 +143,12 @@ export default function SimulationPlot() {
   // What the view draws, in words and as a table: the canvas's accessible
   // name and the Data table both read it, so neither describes the trace
   // while the canvas shows something else.
-  const viewDescription = emptyGuidance !== null ? null : describeView(activeTab, {
+  const described = emptyGuidance !== null ? null : describeView(activeTab, {
     result, fiResult, bifResult, heatmapResult, sensResult, staResult, freqResult, charResult,
     compareResult, networkResult, nullclineResult, precResult, multiResults,
   }, traceShown);
+  const outdated = described !== null && studioViewIsOutdated(store);
+  const viewDescription = outdated ? remarkedDescription(described, OUTDATED_RESULT) : described;
   const emptyActions: Record<EmptyViewAction, () => void> = {
     characterize: () => { store.runCharacterize(); },
     freq: () => { void store.runFreqResponse(); },
@@ -427,6 +431,7 @@ export default function SimulationPlot() {
           )}
         </div>
       )}
+      {outdated && <OutdatedResultNotice key={activeTab} />}
       {tooltip && (
         <div style={{
           position: "absolute", left: tooltip.x + 10, top: tooltip.y - 24,

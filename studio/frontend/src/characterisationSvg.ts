@@ -11,20 +11,23 @@ import type { CharacterizeResponse } from "./api/types";
 import {
   characterisationCurrentUnit,
   characterisationDomain,
+  characterisationDrive,
   characterisationNumber,
   characterisationSamples,
   characterisationSegments,
   characterisationThreshold,
 } from "./characterisationPresentation";
+import { characterizeRequestConfig, type CharacterizeRequestInput } from "./characterizeStoreState";
 import { escapeSvgText } from "./simulationExports";
 
 /**
  * Export the displayed f-I curve with its missing points and sampled interval.
  *
  * @param result - The characterisation shown by the workbench.
+ * @param experiment - What it was asked for: the model with its parameters, and the drive.
  * @returns A standalone SVG with the observations in its metadata.
  */
-export function characterisationSvg(result: CharacterizeResponse): string {
+export function characterisationSvg(result: CharacterizeResponse, experiment: CharacterizeRequestInput): string {
   const samples = characterisationSamples(result);
   const domain = characterisationDomain(samples);
   const threshold = characterisationThreshold(result);
@@ -52,21 +55,24 @@ export function characterisationSvg(result: CharacterizeResponse): string {
     const { path, color } = marks[status];
     return `<path d="${path}" stroke="${color}" data-sample-status="${status}"><title>${notice}</title></path>`;
   });
+  const name = escapeSvgText(experiment.selectedModelName), drive = characterisationDrive(result, experiment);
   const metadata = escapeSvgText(stringifyStudioJson({
+    experiment: characterizeRequestConfig(experiment),
     unit, threshold: result.threshold ?? null, samples, sensitivity: result.sensitivity ?? [],
     contract: result.contract ?? null, base_run: result.base_run ?? null,
     randomness: result.randomness,
   }));
   return [
-    '<svg xmlns="http://www.w3.org/2000/svg" width="820" height="410" viewBox="0 0 820 410">',
-    '<title>Model characterisation, f-I curve</title>',
-    `<desc>${escapeSvgText(`${domain}. Sampled onset: ${threshold}. Vertical marks indicate refused samples, crosses indicate failed samples and dashes indicate unverified samples.`)}</desc>`,
+    '<svg xmlns="http://www.w3.org/2000/svg" width="820" height="430" viewBox="0 0 820 430">',
+    `<title>Model characterisation of ${name}, f-I curve</title>`,
+    `<desc>${escapeSvgText(`${drive}. ${domain}. Sampled onset: ${threshold}. Vertical marks indicate refused samples, crosses indicate failed samples and dashes indicate unverified samples.`)}</desc>`,
     `<metadata>${metadata}</metadata>`,
-    '<rect width="820" height="410" fill="#fff"/>',
+    '<rect width="820" height="430" fill="#fff"/>',
     '<g fill="#17242e" font-family="sans-serif" font-size="14">',
-    '<text x="30" y="32" font-size="20">Model characterisation</text>',
-    `<text x="30" y="58">${escapeSvgText(`Sampled onset: ${threshold}`)}</text>`,
-    `<text x="30" y="82">${escapeSvgText(domain)}</text>`,
+    `<text x="30" y="32" font-size="20">Model characterisation: ${name}</text>`,
+    `<text x="30" y="58">${escapeSvgText(drive)}</text>`,
+    `<text x="30" y="82">${escapeSvgText(`Sampled onset: ${threshold}`)}</text>`,
+    `<text x="30" y="412">${escapeSvgText(domain)}</text>`,
     '<text x="22" y="115">Rate (Hz)</text>',
     `<text x="65" y="129" text-anchor="end">${characterisationNumber(maxRate)}</text>`,
     '<text x="65" y="334" text-anchor="end">0</text>',

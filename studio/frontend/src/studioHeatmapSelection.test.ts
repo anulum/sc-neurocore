@@ -79,6 +79,21 @@ it.each(["model", "ode"] as const)("replays a measured %s cell without rounding 
   }
 }, 90_000);
 
+it("replays a cell only while both axes of its heatmap are the chosen ones", async () => {
+  const map = await measure("ode");
+  const { odeParams } = getState();
+  for (const [sweepParam, sweepParamY] of [["gain", "tau"], ["tau", ""], ["", "gain"]] as const) {
+    setState({ sweepParam, sweepParamY, error: null });
+    await selectStudioHeatmapPoint(map, 0, 0, getState, setState);
+    expect(getState().error).toContain("other settings");
+    expect(getState().odeParams).toBe(odeParams);
+  }
+  setState({ sweepParam: "tau", sweepParamY: "gain", error: null });
+  await selectStudioHeatmapPoint(map, 0, 0, getState, setState);
+  expect(getState().error).toBeNull();
+  expect(getState().odeParams).toEqual({ tau: map.x_values[0], gain: map.y_values[0] });
+}, 90_000);
+
 it.each(["x", "y"] as const)("uses the selected %s coordinate as the only seed, and refuses a second point meanwhile", async (axis) => {
   const busy = "Another run is still in progress; start this one again when it has finished.";
   const map = await measure("model", axis);
@@ -113,6 +128,6 @@ it("refuses stale, blank and inexact cells before changing the experiment", asyn
   delete legacy.randomness;
   await refuse(legacy, "no recorded seed");
   setState({ heatmapExperimentKey: null });
-  await refuse(map, "another experiment");
+  await refuse(map, "other settings");
   expect(getState().modelParams.seed).toBe(9223372036854775807n);
 }, 90_000);

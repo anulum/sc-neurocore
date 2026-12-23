@@ -50,6 +50,7 @@ describe("applyStudioPanelAnalysisPatch", () => {
     // The store's own request diagnostics are not the panel's to change.
     expect(state.error).toBe("store-owned message");
     expect(state.isSimulating).toBe(true);
+    expect(state.resultInputs).toEqual({});
   });
 
   it("withdraws the analysis failure when the panel delivers a result", () => {
@@ -71,6 +72,8 @@ describe("applyStudioPanelAnalysisPatch", () => {
 
     expect(store.getState().stageFailure).toBeNull();
     expect(store.getState().analysisExperimentKey).toBe(key);
+    // The view can tell from now on whether the result still fits the page.
+    expect(store.getState().resultInputs).toEqual({ fiResult: key });
   });
 
   it("leaves another stage's failure alone when the panel only withdraws a result", () => {

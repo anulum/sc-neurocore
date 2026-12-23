@@ -69,6 +69,17 @@ export interface ViewDescription {
 /** Most rows a view's table lists before it says how many it left out. */
 export const VIEW_TABLE_ROW_LIMIT = 200;
 
+/**
+ * Add to a description that its result is outdated.
+ *
+ * @param description - The view in words and as a table.
+ * @param remark - What is to be said of both.
+ * @returns The description with the remark after its sentence and its caption.
+ */
+export function remarkedDescription({ sentence, table }: ViewDescription, remark: string): ViewDescription {
+  return { sentence: `${sentence} ${remark}`, table: { ...table, caption: `${table.caption}. ${remark}` } };
+}
+
 const r = formatReading;
 
 /**

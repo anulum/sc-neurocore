@@ -11,7 +11,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { useStudioStore } from "../stores/studio";
-import { studioExperimentKey } from "../studioExperimentKey";
+import { studioAnalysisKey, studioExperimentKey } from "../studioExperimentKey";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import SimulationPlot from "./SimulationPlot";
 
@@ -36,7 +36,7 @@ it.each((["model", "ode"] as const).flatMap((sourceMode) =>
       analysis_metadata: { analysis_type: "heatmap", evidence_classification: "analysis", input_sha256: "a".repeat(64),
         result_sha256: "b".repeat(64), output_keys: ["rates"], schema_version: "studio.analysis-result.v1", source: sourceMode, status: "completed" } },
   });
-  const key = studioExperimentKey(studioSimulationConfigInput(useStudioStore.getState()));
+  const seeded = useStudioStore.getState(), key = studioAnalysisKey(studioSimulationConfigInput(seeded), "heatmap", seeded);
   // Seed a completed-analysis context; lifecycle production is tested separately.
   useStudioStore.setState({ analysisExperimentKey: key, heatmapExperimentKey: key });
   if (condition === "stale") {
@@ -66,7 +66,7 @@ it.each((["model", "ode"] as const).flatMap((sourceMode) =>
     expect(useStudioStore.getState()[sourceMode === "model" ? "modelParams" : "odeParams"]).toEqual({ x: 1, y: 2 });
     expect(useStudioStore.getState().verilogSrc).toBe("module previous; endmodule");
     expect(fetch).not.toHaveBeenCalled();
-    if (condition === "stale") expect(useStudioStore.getState().error).toContain("another experiment");
+    if (condition === "stale") expect(useStudioStore.getState().error).toContain("other settings");
     if (condition === "invalid") expect(useStudioStore.getState().error).toContain("finite values");
     if (condition === "missing") expect(useStudioStore.getState().error).toContain("no measured firing rate");
     if (condition === "busy") expect(useStudioStore.getState().isSimulating).toBe(true);

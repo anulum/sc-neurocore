@@ -11,13 +11,16 @@ import { describe, expect, it } from "vitest";
 import { studioBundleContextKey } from "./studioBundleContext";
 
 import type { SimulateResponse, SynthResult } from "./api/client";
+import { studioComparisonKey } from "./studioComparison";
 import {
+  studioAnalysisKey,
   studioExperimentKey,
   studioTrainingKey,
 } from "./studioExperimentKey";
 import { studioGuidedFlowInputs } from "./studioGuidedFlowInputs";
 import { trainingConfigUpdatedState } from "./trainingStoreState";
 import type { StudioGuidedFlowSource } from "./studioGuidedFlowSource";
+import { studioInitialData } from "./stores/studioInitialState";
 import { studioStageOutcomeState } from "./stores/studioStageFailure";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 
@@ -52,6 +55,7 @@ function source(overrides: Partial<StudioGuidedFlowSource> = {}): StudioGuidedFl
     modelIntegrator: "euler",
     bifResult: null,
     charResult: null,
+    compareModel: "",
     compareResult: null,
     compileEvidenceBundle: null,
     compileTraceability: null,
@@ -66,7 +70,12 @@ function source(overrides: Partial<StudioGuidedFlowSource> = {}): StudioGuidedFl
     freqResult: null,
     frequencyHz: 10,
     heatmapResult: null,
+    modelDetail: null,
     modelParams: { tau_m: 10 },
+    models: [],
+    networkParams: studioInitialData.networkParams,
+    sweepParam: "",
+    sweepParamY: "",
     multiTargetResult: null,
     nullclineResult: null,
     odeInit: { v: -65 },
@@ -199,6 +208,43 @@ describe("analysis completion", () => {
     });
 
     expect(derive(switched).analysisComplete).toBe(false);
+  });
+});
+
+describe("a comparison", () => {
+  const compared = source({
+    compareResult: {} as never, compareModel: "AdExNeuron", models: [{ name: "AdExNeuron" }, { name: "ThetaNeuron" }],
+  });
+  compared.analysisExperimentKey = studioComparisonKey(compared);
+
+  it("completes the analysis step with the two sides that it was made of", () => {
+    expect(derive(compared).analysisComplete).toBe(true);
+    expect(derive({ ...compared, compareResult: null }).analysisComplete).toBe(false);
+  });
+
+  it.each<[string, Partial<StudioGuidedFlowSource>]>([
+    ["another model B", { compareModel: "ThetaNeuron" }],
+    ["no model B", { compareModel: "" }],
+    ["a model B that the catalogue does not have any more", { models: [{ name: "ThetaNeuron" }] }],
+    ["model B as model A", { selectedModelName: "AdExNeuron" }],
+    ["another current", { current: 11 }],
+    ["a current that is no number", { current: Number.NaN }],
+  ])("does not complete it any more with %s", (_, change) => {
+    expect(derive({ ...compared, ...change }).analysisComplete).toBe(false);
+  });
+});
+
+describe("a sweep", () => {
+  it.each([
+    ["heatmap", { heatmapResult: {} as never }, true], ["bifurcation", { bifResult: {} as never }, false],
+  ] as const)("completes the analysis step only for the parameters it swept: %s", (kind, result, both) => {
+    const swept = source({ ...result, sweepParam: "tau_m", sweepParamY: "C" });
+    swept.analysisExperimentKey = studioAnalysisKey(studioSimulationConfigInput(swept), kind, swept);
+    expect(derive(swept).analysisComplete).toBe(true);
+    expect(derive({ ...swept, sweepParam: "E_L" }).analysisComplete).toBe(false);
+    expect(derive({ ...swept, sweepParamY: "E_L" }).analysisComplete).toBe(!both);
+    // An analysis that nothing recorded is not completed by the key of one.
+    expect(derive({ ...swept, bifResult: null, heatmapResult: null }).analysisComplete).toBe(false);
   });
 });
 

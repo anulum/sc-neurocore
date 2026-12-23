@@ -7,6 +7,7 @@
 // SC-NeuroCore — Shared presentation of measured characterisation samples
 
 import type { CharacterizePointStatus, CharacterizeResponse, CharacterizeSensitivity } from "./api/types";
+import type { CharacterizeRequestInput } from "./characterizeStoreState";
 
 /** A chart point with explicit custody of its rate. */
 export type CharacterizeSample = { current: number; reason: string | null } & (
@@ -53,6 +54,19 @@ export function characterisationThreshold(result: CharacterizeResponse): string 
   return threshold.status === "bracketed"
     ? `${bound}, grid step ${characterisationNumber(threshold.grid_step)}`
     : `Partial, ${bound}`;
+}
+
+/**
+ * Say what drove the model, and for how long.
+ *
+ * @param result - The characterisation.
+ * @param experiment - What it was asked for.
+ * @returns The drive, the current that the other currents are taken around, and the length of a run.
+ */
+export function characterisationDrive(result: CharacterizeResponse, experiment: CharacterizeRequestInput): string {
+  const { current, duration, protocol } = experiment, frequency = result.base_run?.protocol.frequency_hz;
+  const at = typeof frequency === "number" ? ` at ${characterisationNumber(frequency)} Hz` : "";
+  return `Drive: ${protocol}${at}, base current ${characterisationNumber(current)} ${characterisationCurrentUnit(result)}, runs of ${characterisationNumber(duration)} ms`;
 }
 
 /**

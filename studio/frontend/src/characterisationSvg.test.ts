@@ -10,10 +10,11 @@ import { describe, expect, it } from "vitest";
 
 import type { CharacterizeResponse } from "./api/types";
 import {
-  characterisationDomain, characterisationSamples, characterisationSegments, characterisationSensitivity,
+  characterisationDomain, characterisationDrive, characterisationSamples, characterisationSegments, characterisationSensitivity,
   characterisationThreshold,
 } from "./characterisationPresentation";
 import { characterisationSvg } from "./characterisationSvg";
+import { characterizeRequestConfig, type CharacterizeRequestInput } from "./characterizeStoreState";
 
 const empty: CharacterizeResponse = {
   pattern: { pattern: "silent", description: "No spikes" },
@@ -26,7 +27,29 @@ const empty: CharacterizeResponse = {
   stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
 };
 
+/** What the picture says of the experiment. */
+const experiment: CharacterizeRequestInput = {
+  selectedModelName: "LapicqueNeuron", modelParams: { tau: 20 }, current: 4, dt: 0.1, duration: 80,
+  protocol: "constant", frequencyHz: 37.5, seed: null, trial: "replay",
+};
+
 describe("characterisation evidence", () => {
+  it("names the model and its drive, and holds everything that was asked for", () => {
+    const driven = (protocol: Record<string, unknown>) => ({ ...empty, base_run: { current: 4, rate_hz: 0, protocol } });
+    const constant = characterisationSvg(driven({ kind: "constant", frequency_hz: null }), experiment);
+    expect(constant).toContain("<title>Model characterisation of LapicqueNeuron, f-I curve</title>");
+    expect(constant).toContain(">Model characterisation: LapicqueNeuron</text>");
+    expect(constant).toContain(">Drive: constant, base current 4 model units, runs of 80 ms</text>");
+    const metadata = /<metadata>(.*)<\/metadata>/.exec(constant)?.[1]?.replaceAll("&quot;", '"') ?? "";
+    expect(JSON.parse(metadata)).toMatchObject({ experiment: characterizeRequestConfig(experiment) });
+
+    const sine = characterisationSvg(driven({ kind: "sine", frequency_hz: 37.5 }), { ...experiment, protocol: "sine", selectedModelName: "A<b>" });
+    expect(sine).toContain("Drive: sine at 37.5 Hz, base current 4 model units, runs of 80 ms");
+    expect(sine).toContain(">Model characterisation: A&lt;b&gt;</text>");
+    // A result of an older service that does not say how its runs were driven.
+    expect(characterisationDrive(empty, experiment)).toBe("Drive: constant, base current 4 model units, runs of 80 ms");
+  });
+
   it("preserves measured zero and missing samples without connecting across a gap", () => {
     const result: CharacterizeResponse = {
       ...empty,
@@ -44,7 +67,7 @@ describe("characterisation evidence", () => {
     const samples = characterisationSamples(result);
     expect(characterisationSegments(samples)).toEqual([[[0, 0], [1, 0.0000001]], [[4, 8]]]);
     expect(characterisationDomain(samples)).toBe("3 of 5 currents measured, 1 refused, 1 failed");
-    const svg = characterisationSvg(result);
+    const svg = characterisationSvg(result, experiment);
     expect(svg.match(/<polyline /g)).toHaveLength(2);
     expect(svg.match(/data-sample-status="measured"/g)).toHaveLength(3);
     expect(svg).toContain("Input &lt; minimum &amp; must be finite");
@@ -59,12 +82,12 @@ describe("characterisation evidence", () => {
   it("marks legacy unverified observations without endorsing their old threshold", () => {
     const legacy = { ...empty, fi_curve: { currents: [0], rates: [0] }, threshold_current: 8 };
     expect(characterisationDomain(characterisationSamples(legacy))).toBe("0 of 1 currents measured, 1 unverified");
-    const svg = characterisationSvg(legacy);
+    const svg = characterisationSvg(legacy, experiment);
     expect(svg).toContain('data-sample-status="unverified"');
     expect(svg).toContain("Unverified in this legacy result");
     expect(svg).not.toContain("<circle ");
     expect(svg).not.toContain("NaN");
-    expect(characterisationSvg(empty)).not.toContain("NaN");
+    expect(characterisationSvg(empty, experiment)).not.toContain("NaN");
   });
 
   it("uses the declared axis unit and guards against a missing stored rate", () => {
@@ -77,7 +100,7 @@ describe("characterisation evidence", () => {
         applicability: [], limitations: [], domain: "empty", domain_detail: {},
       },
     };
-    const svg = characterisationSvg(result);
+    const svg = characterisationSvg(result, experiment);
     expect(svg).toContain("Current (pA)");
     expect(svg).toContain('data-sample-status="unverified"');
     expect(svg).not.toContain("<circle ");

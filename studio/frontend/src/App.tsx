@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { compileEvidenceRequest } from "./compileEvidenceRequest";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
+import { OUTDATED_EXPORT, studioExportIsOutdated, studioExportRemark } from "./studioResultInputs";
 import { useStudioStore } from "./stores/studio";
 import type { ViewTab } from "./stores/studio";
 import { panelCapabilityState } from "./capabilityShell";
@@ -116,10 +117,11 @@ export default function App() {
   const s = useStudioStore();
   const frequencyView = s.activeTab === "freq";
   const characterisationView = s.activeTab === "characterize";
-  const canExportSvg = !frequencyView && (characterisationView
+  const outdatedSvg = studioExportIsOutdated("svg", s), outdatedData = studioExportIsOutdated("json", s);
+  const canExportSvg = !outdatedSvg && !frequencyView && (characterisationView
     ? s.charResult !== null && !s.isSimulating
     : s.result !== null);
-  const canExportData = frequencyView ? s.freqResult !== null : s.result !== null;
+  const canExportData = !outdatedData && (frequencyView ? s.freqResult !== null : s.result !== null);
   const { loadCapabilities, loadAuditStatus, loadAuthSession, loadOperatorStatus, loadPresets } = s;
   const { applyShareLink } = s;
   const modelCount = s.models.length;
@@ -541,13 +543,16 @@ export default function App() {
             <Btn label="Reset" onClick={s.resetDefaults} ghost
               title="Restore the model's default parameters and protocol" />
             <Btn label="JSON" onClick={s.exportData} disabled={!canExportData} ghost
-              title={frequencyView ? "Download the frequency response as JSON" : "Download the current run as JSON"} />
+              title={outdatedData ? OUTDATED_EXPORT
+                : frequencyView ? "Download the frequency response as JSON" : `Download the current run as JSON${studioExportRemark("json", s.activeTab)}`} />
             <Btn label="CSV" onClick={s.exportCSV} disabled={!canExportData} ghost
-              title={frequencyView ? "Download the frequency response as CSV" : "Download the current trace as CSV"} />
+              title={outdatedData ? OUTDATED_EXPORT
+                : frequencyView ? "Download the frequency response as CSV" : `Download the current trace as CSV${studioExportRemark("csv", s.activeTab)}`} />
             <Btn label="SVG" onClick={s.exportSVG} disabled={!canExportSvg} ghost
-              title={frequencyView ? "Download the frequency response as JSON or CSV"
+              title={outdatedSvg ? OUTDATED_EXPORT
+                : frequencyView ? "Download the frequency response as JSON or CSV"
                 : characterisationView ? "Download the characterisation plot as SVG"
-                  : "Download the time trace as SVG"} />
+                  : `Download the time trace as SVG${studioExportRemark("svg", s.activeTab)}`} />
             <Btn label="Replay pack" onClick={() => { void s.exportReplayPack(); }}
               disabled={panelUnavailable("code") || (s.sourceMode === "model" && s.modelDetail?.name !== s.selectedModelName)}
               title="Download a sealed pack another installation can run and compare"

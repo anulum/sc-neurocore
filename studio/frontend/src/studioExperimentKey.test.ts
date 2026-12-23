@@ -8,7 +8,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { studioExperimentKey, studioResultIsCurrent } from "./studioExperimentKey";
+import type { AnalysisJobKind } from "./api/types";
+import { studioAnalysisKey, studioExperimentKey, studioResultIsCurrent } from "./studioExperimentKey";
 import type { StudioSimulationConfigInput } from "./studioSimulationConfig";
 
 /**
@@ -115,6 +116,26 @@ describe("whether a result is current", () => {
   it("refuses a result that recorded no key at all", () => {
     // No key means no evidence that the result belongs to what is on screen.
     expect(studioResultIsCurrent(null, studioExperimentKey(config()))).toBe(false);
+  });
+});
+
+describe("the key of an analysis", () => {
+  const key = (kind: AnalysisJobKind, sweepParam: string, sweepParamY: string, change = {}) =>
+    studioAnalysisKey(config(change), kind, { sweepParam, sweepParamY });
+
+  it("is that of the experiment where nothing is swept", () => {
+    for (const kind of ["fi_curve", "sensitivity"] as const) expect(key(kind, "tau_m", "C")).toBe(studioExperimentKey(config()));
+  });
+
+  it("holds the swept parameter of a bifurcation, and not the one of the other axis", () => {
+    expect(key("bifurcation", "tau_m", "C")).toBe(key("bifurcation", "tau_m", "E_L"));
+    expect(key("bifurcation", "C", "C")).not.toBe(key("bifurcation", "tau_m", "C"));
+  });
+
+  it("holds both parameters of a heatmap in their order, and the experiment", () => {
+    const others = [key("heatmap", "E_L", "C"), key("heatmap", "tau_m", "E_L"), key("heatmap", "C", "tau_m"), key("heatmap", "tau_m", "C", { current: 11 })];
+    expect(new Set([key("heatmap", "tau_m", "C"), ...others]).size).toBe(5);
+    expect(key("heatmap", "tau_m", "C")).toBe(key("heatmap", "tau_m", "C"));
   });
 });
 

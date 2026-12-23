@@ -31,7 +31,7 @@
     "e2e/graph-job-races-live.test.tsx",
     "e2e/graphJobTestContext.ts",
     "e2e/catalogue-to-silicon-live.spec.ts",
-    "e2e/operator-readiness-live.spec.ts",
+    "e2e/operator-readiness-live.spec.ts", "e2e/outdated-results-live.spec.ts",
     "e2e/sign-out-live.spec.ts",
     "e2e/model-scan-live.test.ts",
     "e2e/model-browser-live.test.tsx",

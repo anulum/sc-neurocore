@@ -10,7 +10,7 @@ import type { HeatmapResponse } from "./api/client";
 import { compilerConfigurationInvalidatedState } from "./compilerStoreState";
 import { heatmapRate } from "./heatmapMeasurements";
 import { studioBusyRefusalState } from "./studioAnalysisState";
-import { studioExperimentKey } from "./studioExperimentKey";
+import { studioAnalysisKey } from "./studioExperimentKey";
 import { seedState } from "./studioInputState";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { StudioState } from "./stores/studioTypes";
@@ -36,8 +36,8 @@ export async function selectStudioHeatmapPoint(
   }
   try {
     if (state.heatmapResult !== heatmap || state.heatmapExperimentKey === null
-      || state.heatmapExperimentKey !== studioExperimentKey(studioSimulationConfigInput(state))) {
-      throw new Error("Heatmap belongs to another experiment; run the sweep again before selecting a point.");
+      || state.heatmapExperimentKey !== studioAnalysisKey(studioSimulationConfigInput(state), "heatmap", state)) {
+      throw new Error("This heatmap was computed with other settings than those on the page now. Run the sweep again before selecting a point.");
     }
     const params = state.sourceMode === "model" ? state.modelParams : state.odeParams;
     const x = heatmap.x_values[xi], y = heatmap.y_values[yi];

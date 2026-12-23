@@ -11,6 +11,7 @@ import { characterizeFailureState, characterizeProgressMessageState,
   characterizeRequestConfig, characterizeRunStartState } from "../characterizeStoreState";
 import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
+import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import type { StudioState } from "./studioTypes";
 
@@ -82,7 +83,8 @@ export function runStoreCharacterize(
       if ("isSimulating" in patch) {
         done = true;
         detach();
-        set({ ...patch, analysisExperimentKey: "charResult" in patch ? key : null });
+        set("charResult" in patch ? { ...withResultInputs(patch, key, get()), analysisExperimentKey: key }
+          : { ...patch, analysisExperimentKey: null });
       } else set(patch);
     };
     const fallback = (): void => {
