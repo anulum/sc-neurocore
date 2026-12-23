@@ -22,7 +22,7 @@ from typing import Any
 import numpy as np
 from scipy import sparse
 
-from sc_neurocore.network import Network
+from sc_neurocore.network import Network, Projection
 
 from .configs import dvs_gesture_classifier, mnist_classifier, shd_speech_classifier
 
@@ -57,12 +57,12 @@ def _dense_to_csr(
     )
 
 
-def _apply_weights(proj: object, dense: np.ndarray[Any, Any]) -> None:
+def _apply_weights(proj: Projection, dense: np.ndarray[Any, Any]) -> None:
     """Overwrite a Projection's CSR data with a dense weight matrix."""
     indptr, indices, data = _dense_to_csr(dense)
-    proj.indptr = indptr  # type: ignore[attr-defined]
-    proj.indices = indices  # type: ignore[attr-defined]
-    proj.data = data  # type: ignore[attr-defined]
+    proj.indptr = indptr
+    proj.indices = indices
+    proj.data = data
 
 
 def _weight_spec_for(name: str) -> _WeightSpec:

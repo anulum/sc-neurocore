@@ -5550,7 +5550,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/pretrained.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "8/28",
+          "verbatim_line_share": "7/28",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
