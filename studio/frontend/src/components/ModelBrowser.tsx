@@ -804,14 +804,8 @@ export function CatalogueResults({
                                             }}
                                         >
                                             <DualAxisBadge
-                                                scienceLabel={
-                                                    m.science_label
-                                                }
-                                                siliconLabel={
-                                                    m.silicon_label
-                                                }
-                                                scienceTier={m.science_tier}
-                                                siliconTier={m.silicon_tier}
+                                                science={{ declared: m.science_label, verified: m.verified_science_label, tier: m.verified_science_tier }}
+                                                silicon={{ declared: m.silicon_label, verified: m.verified_silicon_label, tier: m.verified_silicon_tier }}
                                             />
                                             <EvidenceTierBadge
                                                 tier={m.tier}

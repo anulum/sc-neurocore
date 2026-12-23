@@ -72,75 +72,57 @@ export default function EvidenceTierBadge({
   );
 }
 
+/** What one axis of readiness says about a model. */
+export interface AxisReadiness {
+  /** The tier its descriptor declares. */
+  declared: string;
+  /** The tier that receipts prove. The filters of the list read this one. */
+  verified: string;
+  /** The proven tier as a number, or `null` when none is proven on this axis. */
+  tier: number | null;
+}
+
+/** The look that both badges share. */
+const AXIS_BADGE = { fontSize: "var(--fs-meta)", padding: "0 4px", borderRadius: 2, fontWeight: 700, whiteSpace: "nowrap" } as const;
+
+/**
+ * Name the proven tier, and the declared one after it when the two differ.
+ *
+ * @param axis - The readiness on one axis.
+ * @returns For example "H2", or "H1 of H2".
+ */
+function tierText({ declared, verified }: AxisReadiness): string {
+  return declared === verified ? declared : `${verified} of ${declared}`;
+}
+
 /**
  * Science and silicon readiness as two badges rather than one number.
  *
  * A model can be scientifically well-founded and nowhere near silicon, or the
- * reverse; one figure would hide that.
+ * reverse; one figure would hide that. A badge has the colour of what is
+ * proven, never of what is only declared.
  *
- * @param props - Both labels, both tiers, and whether to show the full form.
+ * @param props - The readiness on both axes, and whether each badge names its axis.
  * @returns The pair of badges.
  */
-export function DualAxisBadge({
-  scienceLabel,
-  siliconLabel,
-  scienceTier,
-  siliconTier,
-  full = false,
-}: {
-  scienceLabel: string;
-  siliconLabel: string;
-  scienceTier?: number;
-  siliconTier?: number | null;
-  full?: boolean;
-}) {
-  const sColor =
-    (scienceTier ?? 0) >= 5
-      ? "var(--success)"
-      : (scienceTier ?? 0) >= 3
-        ? "var(--accent)"
-        : "var(--text-muted)";
-  const hEnrolled = siliconTier !== null && siliconTier !== undefined;
-  const hColor =
-    hEnrolled && siliconTier >= 2
-      ? "var(--success)"
-      : hEnrolled
-        ? "var(--accent)"
-        : "var(--bg-tertiary)";
-  const sTitle = `Science readiness ${scienceLabel}${scienceTier !== undefined ? ` (S${scienceTier})` : ""}`;
-  const hTitle = hEnrolled
-    ? `Silicon readiness ${siliconLabel} (H${siliconTier})`
-    : "Silicon readiness not enrolled (none)";
+export function DualAxisBadge({ science, silicon, full = false }: { science: AxisReadiness; silicon: AxisReadiness; full?: boolean }) {
+  const scienceTier = science.tier ?? 0;
+  const proven = silicon.tier !== null;
+  const explained = ({ declared, verified }: AxisReadiness) => `declared ${declared}, verified ${verified}`;
   return (
     <span style={{ display: "inline-flex", gap: 2, alignItems: "center" }}>
-      <span
-        title={sTitle}
-        style={{
-          fontSize: "var(--fs-meta)",
-          padding: "0 4px",
-          borderRadius: 2,
-          fontWeight: 700,
-          color: "var(--bg-primary)",
-          background: sColor,
-          whiteSpace: "nowrap",
-        }}
-      >
-        {full ? `science ${scienceLabel}` : scienceLabel}
+      <span title={`Science readiness: ${explained(science)}`} style={{
+        ...AXIS_BADGE, color: "var(--bg-primary)",
+        background: scienceTier >= 5 ? "var(--success)" : scienceTier >= 3 ? "var(--accent)" : "var(--text-muted)",
+      }}>
+        {full ? "science " : ""}{tierText(science)}
       </span>
-      <span
-        title={hTitle}
-        style={{
-          fontSize: "var(--fs-meta)",
-          padding: "0 4px",
-          borderRadius: 2,
-          fontWeight: 700,
-          color: hEnrolled ? "var(--bg-primary)" : "var(--text-muted)",
-          background: hColor,
-          whiteSpace: "nowrap",
-          border: hEnrolled ? "none" : "1px solid var(--border)",
-        }}
-      >
-        {full ? `silicon ${siliconLabel}` : siliconLabel}
+      <span title={`Silicon readiness: ${silicon.declared === "none" ? "not enrolled" : explained(silicon)}`} style={{
+        ...AXIS_BADGE, color: proven ? "var(--bg-primary)" : "var(--text-muted)",
+        background: silicon.tier === null ? "var(--bg-tertiary)" : silicon.tier >= 2 ? "var(--success)" : "var(--accent)",
+        border: proven ? "none" : "1px solid var(--border)",
+      }}>
+        {full ? "silicon " : ""}{tierText(silicon)}
       </span>
     </span>
   );

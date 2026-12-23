@@ -106,7 +106,10 @@ The model browser sends its search text, family, behaviour and readiness
 filters to this route and lists what it admits. The only filter it applies
 itself is a firing pattern from its own live scan, which exists nowhere else.
 Its readiness filters are labelled "proven" and are buttons a keyboard reaches
-and a screen reader hears as pressed or not.
+and a screen reader hears as pressed or not. A row shows two badges, science and
+silicon. Each names the verified tier, in its colour, and the declared one after
+it where the two differ, for example `H1 of H2`; its tooltip spells both out.
+The detail of the model shows the same two badges.
 
 ## Linking to a model
 

@@ -167,6 +167,27 @@ it("narrows the catalogue exactly as the service answers and opens the chosen mo
     const provenSilicon = await serviceMatches(server.origin, { min_verified_silicon: "1" });
     expect(provenSilicon.length).toBeLessThan(everything.length);
     expect(shown()).toEqual(provenSilicon);
+    // A row under this filter names the tier that is proven, and the one that is only declared after it.
+    const catalogue = new Map((await fetchModels()).map(model => [model.name, model]));
+    const rowOf = (name: string) => Array.from(host.querySelectorAll<HTMLButtonElement>("button.model-row-select"))
+      .find(item => (item.getAttribute("title") ?? "").split(": ")[0] === name)?.closest('[role="listitem"]') ?? undefined;
+    const badges = (scope: ParentNode | undefined) => Array.from(scope?.querySelectorAll<HTMLElement>('span[title*=" readiness: "]') ?? []);
+    for (const name of provenSilicon) {
+      const { silicon_label: declared, verified_silicon_label: proven } = catalogue.get(name) ?? {};
+      expect(proven).toMatch(/^H[1-5]$/);
+      expect(badges(rowOf(name))[1]?.textContent).toBe(proven === declared ? proven : `${String(proven)} of ${String(declared)}`);
+    }
+    // The detail of a model whose tiers differ says the same as its row.
+    const differing = provenSilicon.find(name => catalogue.get(name)?.silicon_label !== catalogue.get(name)?.verified_silicon_label);
+    if (differing === undefined) throw new Error("No proven model declares another silicon tier");
+    const inRow = badges(rowOf(differing)).map(badge => [badge.textContent, badge.title]);
+    await press(rowOf(differing)?.querySelector<HTMLButtonElement>("button.model-row-select") ?? undefined);
+    await expect.poll(async () => { await settle(); return get().modelDetail?.name ?? null; }, { timeout: 20_000, interval: 100 }).toBe(differing);
+    const verified = host.querySelector('[data-testid="verified-tiers"]');
+    const inDetail = badges(verified?.parentElement ?? undefined).map(badge => [badge.textContent.replace(/^(science|silicon) /, ""), badge.title]);
+    expect(inDetail).toEqual(inRow);
+    const proven = catalogue.get(differing);
+    expect(verified?.textContent).toContain(`verified ${String(proven?.verified_science_label)} / ${String(proven?.verified_silicon_label)}`);
     await press(buttons(silicon).find(button => button.textContent.trim() === "any silicon"));
     const perfect = () => buttons().find(button =>
       (button.getAttribute("title") ?? "").startsWith("Proven at S5 and at the model's declared terminal silicon tier"));

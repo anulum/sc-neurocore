@@ -70,18 +70,14 @@ export default function ModelInfo() {
         </div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 4, alignItems: "center" }}>
           <DualAxisBadge
-            scienceLabel={
-              modelDetail.readiness?.science_label ?? modelDetail.science_label
-            }
-            siliconLabel={
-              modelDetail.readiness?.silicon_label ?? modelDetail.silicon_label
-            }
-            scienceTier={modelDetail.readiness?.science_tier ?? modelDetail.science_tier}
-            siliconTier={
-              modelDetail.readiness?.silicon_tier !== undefined
-                ? modelDetail.readiness.silicon_tier
-                : modelDetail.silicon_tier
-            }
+            science={{
+              declared: modelDetail.science_label, verified: modelDetail.verified_science_label,
+              tier: modelDetail.verified_science_tier,
+            }}
+            silicon={{
+              declared: modelDetail.silicon_label, verified: modelDetail.verified_silicon_label,
+              tier: modelDetail.verified_silicon_tier,
+            }}
             full
           />
           <EvidenceTierBadge tier={modelDetail.tier} evidenceKind={modelDetail.evidence_kind} full />
