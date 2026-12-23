@@ -1,185 +1,191 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Tutorial 44: SNN Model Compression
+# Tutorial 44: Compress a Trained Network
 
-Trained SNN models are often too large for small FPGAs or edge
-neuromorphic chips. Model compression reduces resource usage through
-pruning, quantisation, and automatic target-aware optimisation — while
-preserving accuracy.
+A trained network usually works with fewer weights and with fewer bits for each weight. This
+tutorial trains a small classifier for handwritten digits, removes weights and neurons, lowers the
+precision, and measures after every step how many digits are still recognised.
 
-SC-NeuroCore provides a compression pipeline that goes from a trained
-PyTorch SNN directly to a size-optimised FPGA deployment.
+The functions of `sc_neurocore.compression` take a list with one weight matrix for each layer, in
+the shape `(neurons, inputs)`, and return new matrices. The matrices you pass stay as they are.
 
-## Why Compress?
+Install the packages with `pip install sc-neurocore scikit-learn`. The examples build on one
+another; run them in order.
 
-| Target | LUTs Available | Typical SNN Requirement | Fits? |
-|--------|---------------|------------------------|-------|
-| iCE40 UP5K | 5,280 | 2,000–50,000 | Maybe |
-| ECP5 25K | 24,288 | 2,000–50,000 | Usually |
-| Artix-7 35T | 20,800 | 2,000–50,000 | Usually |
+## 1. A network to compress
 
-A 784→256→128→10 MNIST SNN has ~230K weights. At Q8.8 (16 bits each),
-that's 3.7 Mbit — too large for iCE40's 30 BRAMs (240 Kbit). After
-pruning (90% sparsity) and quantisation (4-bit), it fits in 37 Kbit.
-
-## 1. Weight Pruning
-
-Remove near-zero synaptic weights. SNN weights are naturally sparse —
-many connections have negligible effect on firing patterns.
+The network has 64 inputs, 48 hidden neurons and 10 outputs, and is trained in NumPy:
 
 ```python
 import numpy as np
-from sc_neurocore.compression import prune_weights
+from sklearn.datasets import load_digits
+from sklearn.model_selection import train_test_split
 
-# Simulate trained weights (3 layers)
-weights = [
-    np.random.randn(784, 256) * 0.05,  # input → hidden1
-    np.random.randn(256, 128) * 0.1,   # hidden1 → hidden2
-    np.random.randn(128, 10) * 0.2,    # hidden2 → output
-]
+digits = load_digits()
+x_train, x_test, y_train, y_test = train_test_split(
+    digits.data / 16.0, digits.target, test_size=300, random_state=0, stratify=digits.target
+)
 
-# Prune weights below threshold
-pruned, report = prune_weights(weights, threshold=0.05)
-print(f"Sparsity: {report.sparsity:.1%}")
-print(f"Parameters: {report.original_params:,} → {report.remaining_params:,}")
-print(f"Memory reduction: {report.compression_ratio:.1f}×")
+def forward(weights, images):
+    """Activity of the hidden neurons and the scores of the ten digits."""
+    hidden = np.maximum(0.0, images @ weights[0].T)
+    return hidden, hidden @ weights[1].T
+
+rng = np.random.default_rng(0)
+weights = [rng.normal(0, 0.15, (48, 64)), rng.normal(0, 0.15, (10, 48))]
+for _ in range(600):
+    hidden, scores = forward(weights, x_train)
+    share = np.exp(scores - scores.max(axis=1, keepdims=True))
+    error = (share / share.sum(axis=1, keepdims=True) - np.eye(10)[y_train]) / len(x_train)
+    back = (error @ weights[1]) * (hidden > 0)
+    weights = [weights[0] - 0.5 * back.T @ x_train, weights[1] - 0.5 * error.T @ hidden]
+
+def accuracy(weights):
+    """Share of the test images whose highest score is the right digit."""
+    return np.mean(forward(weights, x_test)[1].argmax(axis=1) == y_test)
+
+print(f"{sum(w.size for w in weights)} weights, accuracy {accuracy(weights):.1%}")
 ```
 
-### Magnitude vs Activity-Based Pruning
+```text
+3552 weights, accuracy 97.3%
+```
 
-Magnitude pruning removes small weights. Activity-based pruning removes
-weights connected to low-activity neurons — more targeted for SNNs:
+## 2. Remove small weights
+
+`prune_weights` sets weights to zero. With `method="percentile"` the threshold is the share of the
+weights to remove from each layer, in percent; by default it is the largest magnitude to remove.
 
 ```python
 from sc_neurocore.compression import prune_weights
 
-# Activity-based: monitor spike rates during validation,
-# prune weights connected to neurons with <5% firing rate
-pruned, report = prune_weights(
-    weights,
-    method="activity",
-    activity_threshold=0.05,
-    spike_rates=monitored_rates,  # from SpikeMonitor
-)
+for percent in (25, 50, 75, 90):
+    pruned, report = prune_weights(weights, threshold=percent, method="percentile")
+    print(f"{report.sparsity:.0%} zero, {report.remaining_params:4d} left, accuracy {accuracy(pruned):.1%}")
 ```
 
-## 2. Structural Pruning
+```text
+25% zero, 2664 left, accuracy 97.0%
+50% zero, 1776 left, accuracy 97.3%
+75% zero,  888 left, accuracy 90.0%
+90% zero,  356 left, accuracy 63.7%
+```
 
-Remove entire neurons (not just individual weights). This reduces
-network dimensions, directly cutting LUT and FF usage:
+The matrices keep their shape. A zero saves something only when the hardware leaves the weight out;
+a block RAM that stores the whole matrix stays as large as before.
+
+## 3. Remove neurons that do little
+
+`prune_neurons` makes the matrices smaller: it removes the row of a neuron and the column in the
+next layer that reads it. It takes the activity of the neurons, one array for each layer:
 
 ```python
 from sc_neurocore.compression import prune_neurons
 
-# Remove neurons with <5% average firing rate
-pruned_weights, report = prune_neurons(weights, activity_threshold=0.05)
-print(f"Removed {report.pruned_neurons} neurons")
-print(f"New dimensions: {report.new_dimensions}")
-# e.g., [784, 196, 112, 10] — hidden layers shrunk
+activity = forward(weights, x_train)[0].mean(axis=0)
+rates = [activity, np.full(10, np.inf)]
+for threshold in (0.1, 0.5, 1.0):
+    smaller, report = prune_neurons(weights, firing_rates=rates, activity_threshold=threshold)
+    print(f"below {threshold}: {report.pruned_neurons:2d} neurons removed, "
+          f"{smaller[0].shape} and {smaller[1].shape}, accuracy {accuracy(smaller):.1%}")
 ```
 
-## 3. Weight Quantisation
+```text
+below 0.1: 13 neurons removed, (35, 64) and (10, 35), accuracy 97.3%
+below 0.5: 19 neurons removed, (29, 64) and (10, 29), accuracy 97.3%
+below 1.0: 27 neurons removed, (21, 64) and (10, 21), accuracy 93.7%
+```
 
-Reduce weight precision from float32 to lower bit-widths:
+The outputs of the network are neurons too. The infinite rates keep all ten of them; an output at
+or below the threshold would be removed, and the digits after it would move up by one.
+
+Without `firing_rates`, the length of a neuron's weight vector takes the place of the activity.
+
+## 4. Fewer bits for each weight
+
+`quantize_weights` rounds each matrix to the values that a signed number with the given bits can
+hold, scaled to the largest weight of the matrix. `bits` goes from 2 to 16; other numbers are set to
+the nearer end.
 
 ```python
-from sc_neurocore.compression.quantization import quantize_weights
+from sc_neurocore.compression import quantize_weights
 
-# Q8.8 (16-bit fixed-point) — SC-NeuroCore's default hardware format
-q16 = quantize_weights(weights, bits=16, scheme="fixed_point")
-
-# Q4.4 (8-bit) — aggressive, 2× compression vs Q8.8
-q8 = quantize_weights(weights, bits=8, scheme="fixed_point")
-
-# Binary weights (1-bit) — extreme compression, XOR-based compute
-q1 = quantize_weights(weights, bits=1, scheme="binary")
-
-# Ternary weights {-1, 0, +1} — 2-bit, no multipliers needed
-q2 = quantize_weights(weights, bits=2, scheme="ternary")
+for bits in (16, 8, 6, 4, 3, 2):
+    coarse = quantize_weights(weights, bits=bits)
+    print(f"{bits:2d} bits: accuracy {accuracy(coarse):.1%}")
 ```
 
-### Quantisation Impact on Accuracy
+```text
+16 bits: accuracy 97.3%
+ 8 bits: accuracy 97.3%
+ 6 bits: accuracy 97.0%
+ 4 bits: accuracy 97.3%
+ 3 bits: accuracy 93.3%
+ 2 bits: accuracy 32.3%
+```
 
-Measured on MNIST SNN (784→128→10, 25 timesteps):
-
-| Precision | Bits/Weight | Accuracy | Memory | LUTs (est.) |
-|-----------|-------------|----------|--------|-------------|
-| float32 | 32 | 97.2% | 400 KB | — |
-| Q8.8 | 16 | 97.0% | 200 KB | baseline |
-| Q4.4 | 8 | 96.5% | 100 KB | 0.6× |
-| Ternary | 2 | 94.1% | 25 KB | 0.2× |
-| Binary | 1 | 91.8% | 12.5 KB | 0.1× |
-
-These numbers are from our training benchmarks (see
-`benchmarks/results/`), not estimates.
-
-## 4. Delay Quantisation
-
-Learnable delays (from `DelayLinear`) are float-valued during training.
-For hardware, they must be integer clock cycles:
+Two bits leave the three values -1, 0 and 1 times the largest weight. Zeros stay zeros, so pruning
+and rounding can be combined:
 
 ```python
-from sc_neurocore.compression.quantization import quantize_delays
-
-delays = np.array([1.3, 2.7, 4.1, 0.8])
-quantised = quantize_delays(delays, resolution=2)
-# [2, 4, 4, 2] — rounded to nearest multiple of resolution
+both = quantize_weights(prune_weights(weights, threshold=50, method="percentile")[0], bits=6)
+print(f"{np.mean([np.mean(w == 0) for w in both]):.0%} zero, accuracy {accuracy(both):.1%}")
 ```
 
-## 5. Auto-Optimise for Target FPGA
+```text
+50% zero, accuracy 97.0%
+```
 
-Start with `fit_to_target(layer_sizes, weights, target="ice40")` for a
-shape-based HX8K resource estimate. To search for a smaller design, use the
-[compiled UP5K fitting example](../api/optimizer.md#deterministic-resource-fitting).
-The compiled fit accepts a change only after synthesis and routing confirm
-package, capacity and timing. Validate the accuracy of the selected weights
-on your own model data before deployment.
+That holds for the symmetric grid, which is the default. With `symmetric=False` the grid runs from
+the smallest to the largest weight and need not contain the zero.
 
-## 6. End-to-End: Train → Compress → Deploy
+## 5. Weights as bitstreams
+
+In stochastic computing a weight is the probability of a one in a stream. A weight of 0.002 gives
+half a one in a stream of 256 bits, and one of 0.998 misses half a one. `prune_stochastic` replaces
+both by the nearest constant, 0 or 1, for which the hardware needs no random numbers:
 
 ```python
-from sc_neurocore.training import SpikingNet, train_epoch
-from sc_neurocore.compression import prune_weights
-from sc_neurocore.compression.quantization import quantize_weights
+from sc_neurocore.compression import prune_stochastic
 
-# 1. Train
-model = SpikingNet(n_input=784, n_hidden=128, n_output=10)
-# ... training loop ...
-
-# 2. Export SC weights
-sc_weights = model.to_sc_weights()
-
-# 3. Prune
-pruned, _ = prune_weights(
-    [w["weight"] for w in sc_weights],
-    threshold=0.05,
-)
-
-# 4. Quantise
-quantised = quantize_weights(pruned, bits=8)
-
-# 5. In the Studio:
-#    - Load the quantised weights
-#    - Click Pipeline → ice40
-#    - View resource utilisation with compression applied
+streams = [np.array([[0.002, 0.3, 0.998, 1.0]])]
+simple, report = prune_stochastic(streams, bitstream_length=256, min_popcount_bits=1.0)
+print(simple[0], f"{report.pruned_params} zero, {report.constant_params} constant")
 ```
 
-## Comparison with Other Frameworks
+```text
+[[0.  0.3 1.  1. ]] 1 zero, 2 constant
+```
 
-| Feature | SC-NeuroCore | snnTorch | Norse | Lava |
-|---------|:-----------:|:-------:|:-----:|:----:|
-| Weight pruning | Yes | Manual | No | No |
-| Structural pruning | Yes | No | No | No |
-| Quantisation (multi-level) | 1/2/4/8/16-bit | No | No | 8-bit |
-| FPGA-aware auto-optimise | Yes | No | No | Loihi-aware |
-| Delay quantisation | Yes | No | No | No |
+## 6. Delays
 
-## References
+Trained delays are fractions of a step; hardware needs whole steps. `quantize_delays` rounds to a
+multiple of `resolution`:
 
-- Han et al. (2016). "Deep Compression: Compressing Deep Neural
-  Networks with Pruning, Trained Quantization and Huffman Coding." ICLR.
-- Kundu et al. (2021). "Spike-Thrift: Towards Energy-Efficient Deep
-  Spiking Neural Networks by Limiting Spiking Activity via Attention-
-  Guided Compression." WACV 2021.
-- Kim et al. (2022). "Exploring Lottery Ticket Hypothesis in Spiking
-  Neural Networks." ECCV 2022.
+```python
+from sc_neurocore.compression import quantize_delays
+
+print(quantize_delays(np.array([1.3, 2.7, 4.1, 0.8]), resolution=1))
+print(quantize_delays(np.array([1.3, 2.7, 4.1, 0.8]), resolution=2, max_delay=2))
+```
+
+```text
+[1 3 4 1]
+[2 2 2 0]
+```
+
+A coarse resolution turns short delays into zero, so check the behaviour of the network afterwards.
+
+## Fit a device
+
+`fit_to_target` in `sc_neurocore.optimizer` tries prunings and precisions one after another and keeps
+a step only when synthesis and routing confirm that the design fits. The
+[Optimiser API](../api/optimizer.md#deterministic-resource-fitting) has an example. It checks
+capacity and timing; the accuracy on your data you measure yourself, as above.
+
+## Further reading
+
+- [SNN Model Compression](../api/compression.md) lists all parameters.
+- [Tutorial 07: Classifying Digits with Bitstreams](07_mnist_sc_classification.md)
+- S. Han, H. Mao, W. J. Dally: Deep Compression: Compressing Deep Neural Networks with Pruning,
+  Trained Quantization and Huffman Coding. ICLR 2016.

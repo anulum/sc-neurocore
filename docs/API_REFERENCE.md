@@ -18911,24 +18911,41 @@ Build a response without invoking a network service or toolchain.
 ### Class `PruningReport`
 Results of a pruning operation.
 
+Attributes
+----------
+original_params : int
+    Weights before the pruning.
+pruned_params : int
+    Weights set to zero, or removed with their neuron.
+remaining_params : int
+    The other weights.
+sparsity : float
+    Share of the pruned weights, from 0 to 1.
+original_neurons : int, default=0
+    Neurons before a structural pruning.
+pruned_neurons : int, default=0
+    Neurons a structural pruning removed.
+constant_params : int, default=0
+    Remaining weights that stochastic pruning set to 1 or -1.
+
 
 ### Function `prune_weights(weights, threshold, method)`
 Prune small weights from layer weight matrices.
 
 Parameters
 ----------
-weights : list of ndarray
-    Weight matrices for each layer.
-threshold : float
-    Pruning threshold. Weights with |w| <= threshold are zeroed.
-method : str
-    'magnitude' (default): prune by absolute value.
-    'percentile': treat threshold as percentile (0-100) of weight
-    magnitudes to prune.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One weight matrix for each layer.
+threshold : float, default=0.01
+    Largest magnitude that is set to zero, or the percentage of weights to set to zero.
+method : str, default='magnitude'
+    ``percentile`` reads ``threshold`` as a percentage, from 0 to 100, of the nonzero weights
+    of each layer; any other name reads it as a magnitude.
 
 Returns
 -------
-(pruned_weights, PruningReport)
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, PruningReport&#93;
+    New matrices of the same shapes, and what was pruned.
 
 ### Function `prune_neurons(weights, firing_rates, activity_threshold)`
 Structural pruning: remove neurons with low firing rates.
@@ -18939,42 +18956,43 @@ connections). Reduces layer width, not just sparsity.
 
 Parameters
 ----------
-weights : list of ndarray
-    Weight matrices &#91;W1, W2, ...&#93; where W_i has shape (n_out, n_in).
-firing_rates : list of ndarray, optional
-    Per-neuron firing rates for each layer. If None, uses output
-    weight magnitude as a proxy for importance.
-activity_threshold : float
-    Neurons with firing rate (or weight norm) below this are pruned.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    One matrix for each layer, of shape ``(neurons, inputs)``.
+firing_rates : list&#91;np.ndarray&#91;Any, Any&#93;&#93; | None, default=None
+    Firing rates of the neurons of each layer. A layer without rates is judged by the length of
+    the weight vector of each neuron.
+activity_threshold : float, default=0.001
+    Largest rate, or length, at which a neuron is removed. This holds for the last layer too,
+    so outputs of the network can be removed.
 
 Returns
 -------
-(pruned_weights, PruningReport)
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, PruningReport&#93;
+    New, smaller matrices, and what was pruned.
 
 ### Function `prune_stochastic(weights, bitstream_length, min_popcount_bits)`
-Stochastic-aware pruning: score weights by bitstream contribution.
+Replace weights whose bitstream is nearly constant by the constant.
 
-In SC networks, weight w encodes probability p = clip(|w|, 0, 1).
-The expected popcount contribution per inference is:
-    contribution = min(p, 1-p) * bitstream_length
-
-Weights that produce nearly-deterministic bitstreams (p near 0 or 1)
-contribute almost nothing to computation — they can be replaced with
-constant 0/1 gates, saving AND+popcount hardware.
+A weight ``w`` is the probability ``p = clip(|w|, 0, 1)`` of a one in its stream. A constant
+zero in its place loses ``p * bitstream_length`` ones, a constant one adds
+``(1 - p) * bitstream_length``. When the nearer constant is wrong by fewer than
+``min_popcount_bits`` ones, the weight becomes 0, or 1 with the sign of the weight. Either needs
+no random numbers, and a zero needs no gate either.
 
 Parameters
 ----------
-weights : list of ndarray
-    Weight matrices (values in &#91;0, 1&#93; for unipolar SC).
-bitstream_length : int
-    Bitstream length (L). Longer streams = more bits per weight.
-min_popcount_bits : float
-    Minimum expected popcount contribution to keep a weight.
-    Weights contributing fewer bits than this are zeroed.
+weights : list&#91;np.ndarray&#91;Any, Any&#93;&#93;
+    Weight matrices; the magnitudes are probabilities.
+bitstream_length : int, default=256
+    Bits of a stream. A longer stream shows smaller differences.
+min_popcount_bits : float, default=1.0
+    Expected number of wrong ones from which on a weight stays as it is.
 
 Returns
 -------
-(pruned_weights, PruningReport)
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, PruningReport&#93;
+    New matrices, and a report that counts the zeros as pruned and the weights set to 1 or -1
+    as ``constant_params``.
 
 ---
 

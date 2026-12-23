@@ -2138,7 +2138,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/pruning.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "70/85",
+          "verbatim_line_share": "66/85",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2147,7 +2147,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/compression/pruning.jl",
           "rule": "header",
-          "verbatim_line_share": "61/105",
+          "verbatim_line_share": "60/105",
           "loaders": [],
           "named_by": [],
           "declared": null

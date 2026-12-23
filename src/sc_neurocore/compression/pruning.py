@@ -11,8 +11,8 @@
 Weight pruning: zero out weights below a magnitude threshold.
 Structural pruning: remove entire neurons that fire below an
 activity threshold, reducing layer width.
-Stochastic pruning: score weights by bitstream contribution —
-how many popcount bits they contribute per inference. SC-specific.
+Stochastic pruning: replace weights whose bitstream is nearly constant
+by the constant, 0 or 1.
 
 All methods reduce FPGA resource usage when combined with
 Projection(weight_threshold=) for runtime sparsity exploitation.
@@ -28,7 +28,25 @@ import numpy as np
 
 @dataclass
 class PruningReport:
-    """Results of a pruning operation."""
+    """Results of a pruning operation.
+
+    Attributes
+    ----------
+    original_params : int
+        Weights before the pruning.
+    pruned_params : int
+        Weights set to zero, or removed with their neuron.
+    remaining_params : int
+        The other weights.
+    sparsity : float
+        Share of the pruned weights, from 0 to 1.
+    original_neurons : int, default=0
+        Neurons before a structural pruning.
+    pruned_neurons : int, default=0
+        Neurons a structural pruning removed.
+    constant_params : int, default=0
+        Remaining weights that stochastic pruning set to 1 or -1.
+    """
 
     original_params: int
     pruned_params: int
@@ -36,6 +54,7 @@ class PruningReport:
     sparsity: float
     original_neurons: int = 0
     pruned_neurons: int = 0
+    constant_params: int = 0
 
 
 def prune_weights(
@@ -47,18 +66,18 @@ def prune_weights(
 
     Parameters
     ----------
-    weights : list of ndarray
-        Weight matrices for each layer.
-    threshold : float
-        Pruning threshold. Weights with |w| <= threshold are zeroed.
-    method : str
-        'magnitude' (default): prune by absolute value.
-        'percentile': treat threshold as percentile (0-100) of weight
-        magnitudes to prune.
+    weights : list[np.ndarray[Any, Any]]
+        One weight matrix for each layer.
+    threshold : float, default=0.01
+        Largest magnitude that is set to zero, or the percentage of weights to set to zero.
+    method : str, default='magnitude'
+        ``percentile`` reads ``threshold`` as a percentage, from 0 to 100, of the nonzero weights
+        of each layer; any other name reads it as a magnitude.
 
     Returns
     -------
-    (pruned_weights, PruningReport)
+    tuple[list[np.ndarray[Any, Any]], PruningReport]
+        New matrices of the same shapes, and what was pruned.
     """
     pruned = []
     total_original = 0
@@ -103,17 +122,19 @@ def prune_neurons(
 
     Parameters
     ----------
-    weights : list of ndarray
-        Weight matrices [W1, W2, ...] where W_i has shape (n_out, n_in).
-    firing_rates : list of ndarray, optional
-        Per-neuron firing rates for each layer. If None, uses output
-        weight magnitude as a proxy for importance.
-    activity_threshold : float
-        Neurons with firing rate (or weight norm) below this are pruned.
+    weights : list[np.ndarray[Any, Any]]
+        One matrix for each layer, of shape ``(neurons, inputs)``.
+    firing_rates : list[np.ndarray[Any, Any]] | None, default=None
+        Firing rates of the neurons of each layer. A layer without rates is judged by the length of
+        the weight vector of each neuron.
+    activity_threshold : float, default=0.001
+        Largest rate, or length, at which a neuron is removed. This holds for the last layer too,
+        so outputs of the network can be removed.
 
     Returns
     -------
-    (pruned_weights, PruningReport)
+    tuple[list[np.ndarray[Any, Any]], PruningReport]
+        New, smaller matrices, and what was pruned.
     """
     n_layers = len(weights)
     pruned_weights = [w.copy() for w in weights]
@@ -161,47 +182,46 @@ def prune_stochastic(
     bitstream_length: int = 256,
     min_popcount_bits: float = 1.0,
 ) -> tuple[list[np.ndarray[Any, Any]], PruningReport]:
-    """Stochastic-aware pruning: score weights by bitstream contribution.
+    """Replace weights whose bitstream is nearly constant by the constant.
 
-    In SC networks, weight w encodes probability p = clip(|w|, 0, 1).
-    The expected popcount contribution per inference is:
-        contribution = min(p, 1-p) * bitstream_length
-
-    Weights that produce nearly-deterministic bitstreams (p near 0 or 1)
-    contribute almost nothing to computation — they can be replaced with
-    constant 0/1 gates, saving AND+popcount hardware.
+    A weight ``w`` is the probability ``p = clip(|w|, 0, 1)`` of a one in its stream. A constant
+    zero in its place loses ``p * bitstream_length`` ones, a constant one adds
+    ``(1 - p) * bitstream_length``. When the nearer constant is wrong by fewer than
+    ``min_popcount_bits`` ones, the weight becomes 0, or 1 with the sign of the weight. Either needs
+    no random numbers, and a zero needs no gate either.
 
     Parameters
     ----------
-    weights : list of ndarray
-        Weight matrices (values in [0, 1] for unipolar SC).
-    bitstream_length : int
-        Bitstream length (L). Longer streams = more bits per weight.
-    min_popcount_bits : float
-        Minimum expected popcount contribution to keep a weight.
-        Weights contributing fewer bits than this are zeroed.
+    weights : list[np.ndarray[Any, Any]]
+        Weight matrices; the magnitudes are probabilities.
+    bitstream_length : int, default=256
+        Bits of a stream. A longer stream shows smaller differences.
+    min_popcount_bits : float, default=1.0
+        Expected number of wrong ones from which on a weight stays as it is.
 
     Returns
     -------
-    (pruned_weights, PruningReport)
+    tuple[list[np.ndarray[Any, Any]], PruningReport]
+        New matrices, and a report that counts the zeros as pruned and the weights set to 1 or -1
+        as ``constant_params``.
     """
     pruned = []
     total_original = 0
     total_pruned = 0
+    total_constant = 0
 
     for w in weights:
         total_original += w.size
         w_copy = w.copy()
 
-        # SC probability: clip to [0, 1]
         p = np.clip(np.abs(w_copy), 0.0, 1.0)
-        # Expected popcount contribution: min(p, 1-p) * L
-        # This is the "unpredictable" fraction of the bitstream
-        contribution = np.minimum(p, 1.0 - p) * bitstream_length
-
-        mask = contribution < min_popcount_bits
-        w_copy[mask] = 0.0
-        total_pruned += int(mask.sum())
+        constant = np.minimum(p, 1.0 - p) * bitstream_length < min_popcount_bits
+        zeros = constant & (p < 0.5)
+        ones = constant & ~zeros
+        w_copy[zeros] = 0.0
+        w_copy[ones] = np.sign(w_copy[ones])
+        total_pruned += int(zeros.sum())
+        total_constant += int(ones.sum())
         pruned.append(w_copy)
 
     remaining = total_original - total_pruned
@@ -212,4 +232,5 @@ def prune_stochastic(
         pruned_params=total_pruned,
         remaining_params=remaining,
         sparsity=sparsity,
+        constant_params=total_constant,
     )

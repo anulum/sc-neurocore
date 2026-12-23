@@ -143,7 +143,7 @@ nav:
       - Estimate an FPGA Design: tutorials/41_energy_estimation.md
       - Spike Debugger: tutorials/42_spike_debugger.md
       - Compare Platforms: tutorials/43_platform_profiler.md
-      - Model Compression: tutorials/44_model_compression.md
+      - Compress a Trained Network: tutorials/44_model_compression.md
       - DVS Pipeline: tutorials/45_dvs_pipeline.md
       - NeuroBench: tutorials/46_neurobench.md
       - Auto-Fit: tutorials/47_autofit.md
