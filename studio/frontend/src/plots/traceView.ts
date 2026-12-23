@@ -19,6 +19,7 @@ import { at } from "../arrayAt";
 import type { ImportedTrace, SimulateResponse } from "../api/client";
 import {
   drawAxes,
+  drawInPanel,
   drawLine,
   niceStep,
   PLOT_AXIS as AXIS,
@@ -212,10 +213,12 @@ export function drawTraceView(
   // Spike markers
   if (hasSpikes) {
     ctx.strokeStyle = "rgba(255,82,82,0.2)"; ctx.lineWidth = 1;
-    for (const idx of result.spikes) {
-      const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
-      ctx.beginPath(); ctx.moveTo(x, frame.top); ctx.lineTo(x, frame.top + voltH); ctx.stroke();
-    }
+    drawInPanel(ctx, frame.left, frame.top, frame.plotWidth, voltH, () => {
+      for (const idx of result.spikes) {
+        const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
+        ctx.beginPath(); ctx.moveTo(x, frame.top); ctx.lineTo(x, frame.top + voltH); ctx.stroke();
+      }
+    });
   }
   // Legend
   ctx.font = "11px monospace";
@@ -263,10 +266,12 @@ export function drawTraceView(
     ctx.fillStyle = PANEL_BG; ctx.fillRect(frame.left, rasY, frame.plotWidth, rasterH);
     ctx.strokeStyle = BORDER; ctx.lineWidth = 1; ctx.strokeRect(frame.left, rasY, frame.plotWidth, rasterH);
     ctx.strokeStyle = "#ff5252"; ctx.lineWidth = 1.5;
-    for (const idx of result.spikes) {
-      const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
-      ctx.beginPath(); ctx.moveTo(x, rasY + 2); ctx.lineTo(x, rasY + rasterH - 2); ctx.stroke();
-    }
+    drawInPanel(ctx, frame.left, rasY, frame.plotWidth, rasterH, () => {
+      for (const idx of result.spikes) {
+        const x = frame.left + (((idx + 1) * result.dt - zTMin) / (zTMax - zTMin || 1)) * frame.plotWidth;
+        ctx.beginPath(); ctx.moveTo(x, rasY + 2); ctx.lineTo(x, rasY + rasterH - 2); ctx.stroke();
+      }
+    });
   }
 
   // X-axis labels

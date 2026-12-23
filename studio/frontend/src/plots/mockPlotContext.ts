@@ -95,6 +95,9 @@ export function mockPlotContext(): PlotRecording {
     }),
     strokeRect: vi.fn(),
     beginPath: vi.fn(),
+    // This record knows no clipping: e2e/trace-data-custody-live.spec.ts reads the pixels past a panel.
+    rect: () => undefined,
+    clip: () => undefined,
     closePath: vi.fn(),
     arc: vi.fn(),
     fill: vi.fn(),

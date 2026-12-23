@@ -418,3 +418,68 @@ test("A/B comparison replays the saved seed and applies the configured sine to b
   await page.getByRole("button", { name: "Data table", exact: true }).click();
   await expect(page.getByRole("table", { name: "A/B comparison", exact: true })).toContainText("AdExNeuron");
 });
+
+test("a zoomed trace and its spikes end at the edges of their panels", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok());
+  await page.goto("./");
+  const result = parseStudioJson(await (await simulated).text()) as SimulateResponse;
+  const plot = page.getByRole("img", { name: /^Trace of / });
+  await expect(plot).toHaveAccessibleName(new RegExp(`${String(result.n_steps)} steps`));
+
+  /** Count the pixels in the colours of the trace, its spikes and its drive: in the panels, and past them. */
+  const coloured = () => plot.evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("The trace has no drawing context");
+    const ratio = canvas.width / canvas.clientWidth;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const count = { inside: { trace: 0, spikes: 0, drive: 0 }, past: { trace: 0, spikes: 0, drive: 0 } };
+    data.forEach((red, i) => {
+      if (i % 4 !== 0) return;
+      const x = ((i / 4) % canvas.width) / ratio;
+      const green = data[i + 1] ?? 0, blue = data[i + 2] ?? 0;
+      // A panel starts 52 pixels from the left and ends 12 from the right; two more are for its border.
+      const where = x > 50 && x < canvas.clientWidth - 10 ? count.inside : count.past;
+      if (blue - red > 80) where.trace++;
+      if (red - blue > 15) {
+        if (green - blue > 5) where.drive++;
+        else where.spikes++;
+      }
+    });
+    return count;
+  });
+  const none = { trace: 0, spikes: 0, drive: 0 };
+  /** Whether the panels show all three. */
+  const shown = ({ inside }: Awaited<ReturnType<typeof coloured>>) =>
+    inside.trace > 500 && inside.spikes > 100 && inside.drive > 100;
+  const whole = await coloured();
+  expect(whole.past).toEqual(none);
+  expect(shown(whole)).toBe(true);
+
+  const bounds = await plot.boundingBox();
+  if (bounds === null) throw new Error("The trace has no browser geometry");
+  const spike = result.spikes[Math.floor(result.spikes.length / 2)];
+  const [first, last] = [result.time[0], result.time.at(-1)];
+  if (spike === undefined || first === undefined || last === undefined) throw new Error("The run has no spike to look for");
+  const x = bounds.x + 52 + (bounds.width - 64) * (((spike + 1) * result.dt - first) / (last - first));
+  const y = bounds.y + 60;
+  await page.mouse.move(x, y);
+  for (let turn = 0; turn < 4; turn++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await coloured()).inside).not.toEqual(whole.inside);
+  const zoomed = await coloured();
+  expect(shown(zoomed)).toBe(true);
+  expect(zoomed.past).toEqual(none);
+
+  // The zoom keeps the time under the pointer. Drawn on past the panel, this spike would now stand
+  // over the numbers of the vertical axis.
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + 26, y);
+  await page.mouse.up();
+  await expect.poll(async () => (await coloured()).inside).not.toEqual(zoomed.inside);
+  const panned = await coloured();
+  expect(shown(panned)).toBe(true);
+  expect(panned.past).toEqual(none);
+});

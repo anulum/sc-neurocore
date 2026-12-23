@@ -206,6 +206,38 @@ export function displayIndices(
 }
 
 /**
+ * Draw inside one panel, and cut off whatever would leave it.
+ *
+ * A zoomed trace has samples on both sides of its window. Uncut, its line and
+ * its spike marks ran on over the numbers of the vertical axis. Half the width
+ * of the line in force is kept past each edge, so that a line along an edge
+ * keeps its full width: set `lineWidth` first.
+ *
+ * @param ctx - The canvas to draw on.
+ * @param x0 - The panel's left edge, in canvas pixels.
+ * @param y0 - The panel's top edge, in canvas pixels.
+ * @param pw - The panel's width.
+ * @param ph - The panel's height.
+ * @param draw - What to draw.
+ */
+export function drawInPanel(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  y0: number,
+  pw: number,
+  ph: number,
+  draw: () => void,
+): void {
+  const margin = ctx.lineWidth / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x0 - margin, y0 - margin, pw + 2 * margin, ph + 2 * margin);
+  ctx.clip();
+  draw();
+  ctx.restore();
+}
+
+/**
  * Stroke a polyline of ``(xData[i], yData[i])`` samples into a plot panel.
  *
  * The two lists are paired samples of one trace and callers pass them from the
@@ -215,7 +247,8 @@ export function displayIndices(
  * reading past the end and stroking `NaN` coordinates — was worse than either.
  * Surfacing a malformed response to the reader belongs to whoever validates
  * responses, not to a drawing primitive. A series with more samples than the
- * panel has pixels is stroked through {@link displayIndices}.
+ * panel has pixels is stroked through {@link displayIndices}, and the line ends
+ * at the edges of the panel.
  *
  * @param ctx - The canvas to draw on.
  * @param x0 - The panel's left edge, in canvas pixels.
@@ -250,12 +283,14 @@ export function drawLine(
   const yRange = yMax - yMin || 1;
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
-  ctx.beginPath();
-  displayIndices(xData, yData, xMin, xMax, pw).forEach((i, order) => {
-    const x = x0 + ((at(xData, i) - xMin) / xRange) * pw;
-    const y = y0 + ph - ((at(yData, i) - yMin) / yRange) * ph;
-    if (order === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+  drawInPanel(ctx, x0, y0, pw, ph, () => {
+    ctx.beginPath();
+    displayIndices(xData, yData, xMin, xMax, pw).forEach((i, order) => {
+      const x = x0 + ((at(xData, i) - xMin) / xRange) * pw;
+      const y = y0 + ph - ((at(yData, i) - yMin) / yRange) * ph;
+      if (order === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
   });
-  ctx.stroke();
 }
