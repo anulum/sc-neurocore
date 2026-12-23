@@ -67,6 +67,9 @@ Each epoch emits:
 | Learn Beta | off | on/off | Learnable membrane leak |
 | Learn Threshold | off | on/off | Learnable spike threshold |
 
+A number can be typed with an exponent, such as `1e-3`. **Train** stays disabled
+while one of the fields holds no number.
+
 ### Surrogate Gradient Functions
 
 Six surrogate gradient approximations for the non-differentiable

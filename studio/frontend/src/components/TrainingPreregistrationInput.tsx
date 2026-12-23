@@ -8,6 +8,7 @@
 
 import type { TrainingModelKind, TrainingPreregistration, TrainingPreregistrationMetric } from "../api/client";
 import { PREREGISTRATION_RATIONALE_MAX, preregistrationProblem } from "../trainingPreregistration";
+import NumberField from "./NumberField";
 
 /** The criterion being edited, and where edits go. */
 export interface TrainingPreregistrationInputProps {
@@ -48,8 +49,8 @@ export default function TrainingPreregistrationInput({ value, onChange, modelKin
       </label>
       <label>
         Threshold
-        <input aria-label="Criterion threshold" type="number" step="any" value={value.threshold}
-          onChange={(e) => { onChange({ ...value, threshold: e.target.value === "" ? Number.NaN : Number(e.target.value) }); }}
+        <NumberField aria-label="Criterion threshold" step="any" value={value.threshold} without={Number.NaN}
+          onChange={(threshold) => { onChange({ ...value, threshold }); }}
           style={{ display: "block", width: "100%", fontSize: "var(--fs-body)" }} />
       </label>
       <label style={{ gridColumn: "1 / -1" }}>

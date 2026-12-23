@@ -62,6 +62,32 @@ test("a met criterion is reported as met after the live run", async ({ page }) =
     .toHaveText(new RegExp(`^${jobId} · completed`));
 });
 
+test("numbers typed with an exponent reach the run as they were typed", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("tab", { name: "Training" }).click();
+  await page.getByLabel("Judge this run against a criterion stored before it starts").check();
+  await page.getByLabel("Criterion metric", { exact: true }).selectOption("val_loss");
+  for (const [name, text] of [
+    ["Epochs", "1"], ["Batch Size", "3.2e1"], ["Timesteps", "4"], ["Learning Rate", "1e-3"], ["Criterion threshold", "2.5e1"],
+  ] as const) {
+    const field = page.getByLabel(name, { exact: true });
+    await field.click();
+    await page.keyboard.press("ControlOrMeta+A");
+    // Key by key, as a reader types it.
+    await page.keyboard.type(text);
+    await expect(field, name).toHaveValue(text);
+  }
+  const started = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/training/start");
+  await page.getByRole("button", { name: "Train", exact: true }).last().click();
+  const body = (await started).postDataJSON() as Record<string, unknown>;
+  expect(body).toMatchObject({ epochs: 1, batch_size: 32, timesteps: 4, lr: 0.001, preregistration: { metric: "val_loss", threshold: 25 } });
+  const start = await (await (await started).response())?.json() as { job_id: string };
+  await expect.poll(async () => {
+    const status = await page.request.get(`/api/training/status/${start.job_id}`);
+    return (await status.json() as { status: string }).status;
+  }, { timeout: 120_000 }).toBe("completed");
+});
+
 test("a missed criterion is reported as missed and survives selecting the retained run", async ({ page }) => {
   const jobId = await trainWithCriterion(page, "val_loss", "0");
   const verdict = page.getByRole("status", { name: "Preregistered verdict" });

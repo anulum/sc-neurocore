@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import type { StudioProjectTrainingConfig } from "../studioProjectState";
 import { readEventTrainingData } from "../studioEventTrainingData";
+import NumberField from "./NumberField";
 import TrainingEventInput from "./TrainingEventInput";
 import TrainingPreregistrationInput from "./TrainingPreregistrationInput";
 import { preregistrationProblem } from "../trainingPreregistration";
@@ -114,26 +115,26 @@ export default function TrainingConfiguration({
           </label>
           <label style={{ color: "var(--text-secondary)" }}>
             Epochs
-            <input aria-label="Epochs" type="number" value={config.epochs} min={1} max={100}
-              onChange={(e) => { setConfig("epochs", Number(e.target.value)); }}
+            <NumberField aria-label="Epochs" value={config.epochs} without={0} min={1} max={100}
+              onChange={(value) => { setConfig("epochs", value); }}
               style={{ display: "block", width: "100%", fontSize: "var(--fs-body)" }} />
           </label>
           <label style={{ color: "var(--text-secondary)" }}>
             Batch Size
-            <input aria-label="Batch Size" type="number" value={config.batch_size} min={1} step={1}
-              onChange={(e) => { setConfig("batch_size", Number(e.target.value)); }}
+            <NumberField aria-label="Batch Size" value={config.batch_size} without={0} min={1} step={1}
+              onChange={(value) => { setConfig("batch_size", value); }}
               style={{ display: "block", width: "100%", fontSize: "var(--fs-body)" }} />
           </label>
           <label style={{ color: "var(--text-secondary)" }}>
             Learning Rate
-            <input aria-label="Learning Rate" type="number" value={config.lr} min={0.0001} max={0.1} step={0.0001}
-              onChange={(e) => { setConfig("lr", Number(e.target.value)); }}
+            <NumberField aria-label="Learning Rate" value={config.lr} without={0} min={0.0001} max={0.1} step={0.0001}
+              onChange={(value) => { setConfig("lr", value); }}
               style={{ display: "block", width: "100%", fontSize: "var(--fs-body)" }} />
           </label>
           <label style={{ color: "var(--text-secondary)" }}>
             Timesteps
-            <input aria-label="Timesteps" type="number" value={config.timesteps} min={1} step={1}
-              onChange={(e) => { setConfig("timesteps", Number(e.target.value)); }}
+            <NumberField aria-label="Timesteps" value={config.timesteps} without={0} min={1} step={1}
+              onChange={(value) => { setConfig("timesteps", value); }}
               style={{ display: "block", width: "100%", fontSize: "var(--fs-body)" }} />
           </label>
           {conversion && <label style={{ color: "var(--text-secondary)" }}>
