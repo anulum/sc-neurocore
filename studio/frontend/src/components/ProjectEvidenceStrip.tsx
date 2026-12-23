@@ -40,7 +40,7 @@ export default function ProjectEvidenceStrip({
   onExportBundle,
 }: ProjectEvidenceStripProps) {
   return (
-    <div>
+    <div id="project-evidence" role="group" aria-label="Project evidence" tabIndex={-1}>
       <EvidenceSummaryStrip
         variant="panel"
         items={[

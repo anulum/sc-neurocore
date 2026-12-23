@@ -358,7 +358,7 @@ it("keeps project and hardware evidence reachable before and after compilation",
     name: saved?.name, revision: saved?.revision,
   });
   await clickWorkbenchExport("Open project bundle");
-  expect(useStudioStore.getState().activeTab).toBe("ir");
+  expect(document.activeElement?.querySelector('[aria-label="Download project evidence artefact evidence/project.json"]')).not.toBeNull();
 
   await act(async () => { await state.runCompile(); });
   await act(async () => { await state.runSynthesis(); });

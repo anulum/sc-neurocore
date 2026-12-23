@@ -271,7 +271,7 @@ export default function App() {
         return;
       case "project":
         if (projectBundleExported) {
-          activatePanel(s.sourceMode === "model" ? "trace" : "ir");
+          focusSection("project-evidence");
           return;
         }
         exportProjectEvidenceBundle();

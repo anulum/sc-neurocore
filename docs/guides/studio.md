@@ -58,7 +58,8 @@ shows the saved-project/session state, selected model or ODE mode, simulation
 state, audit/capability evidence health, compile/synthesis readiness, and
 evidence-bundle export availability. The export card targets synthesis evidence
 first, then compile evidence, then saved-project evidence, and opens the owning
-surface when that scoped bundle is already available for artefact download.
+surface when that scoped bundle is already available for artefact download; for
+a project, that is its entry under **Projects** in the left panel.
 Each card links to the production Studio surface that owns the action. The next
 left-panel section is a readiness panel derived from
 `/api/studio/operator/status`; it turns route-policy, identity, audit, job

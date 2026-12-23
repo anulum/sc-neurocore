@@ -828,6 +828,12 @@ test("the workbench exports the new saved revision after a previous project bund
   })).toEqual({ action: "Open project bundle", refusal: 0 });
   expect(bundle.bundle_id).not.toBe(previousBundle.bundle_id);
 
+  // The card leads to the files, which stand with the project in the left panel.
+  await action.click();
+  const evidence = page.getByRole("group", { name: "Project evidence", exact: true });
+  await expect(evidence).toBeFocused();
+  await expect(evidence).toBeInViewport();
+
   const projectArtifact = bundle.artifacts.find(({ relative_path }) => relative_path === "evidence/project.json");
   expect(projectArtifact).toBeDefined();
   const [download] = await Promise.all([
