@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5839
+    "test_files": 5840
   },
   "documentation": {
     "public_pages": [
@@ -5478,6 +5478,7 @@
       "tests/test_fuzz_studio_graph_inputs.py",
       "tests/test_fuzz_transfer_checkpoint_inputs.py",
       "tests/test_gamma_oscillation_go_parity.py",
+      "tests/test_gamma_oscillation_julia_loading.py",
       "tests/test_gamma_oscillation_julia_parity.py",
       "tests/test_gamma_oscillation_mojo_parity.py",
       "tests/test_gamma_oscillation_native_backend_dispatch.py",

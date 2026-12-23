@@ -8,16 +8,13 @@
 
 """Pyramidal-Interneuron Network Gamma (PING) oscillation circuit.
 
-Conductance-based PING per **Börgers & Kopell 2003** (Neural Comp.
-15:509-538) — itself a refinement of **Whittington et al. 1995**
-(Nature 373:612-615). The previous implementation was a rate-coded
-reduced model that did not reproduce the published gamma-band peak; this
-rewrite ships the full conductance model so the spectral peak,
-phase-locking, and weak-PING-vs-strong-PING transition published in
-those papers are reproducible.
+Leaky integrate-and-fire cells with AMPA and GABA conductances. The mechanism is that of
+Whittington et al. 1995 (Nature 373:612-615) and Börgers & Kopell 2003 (Neural Comp. 15:509-538):
+excitatory cells drive inhibitory cells, whose volley silences the excitatory cells until its
+conductance has decayed. The cells, the weights and the drive are not those of either paper; the
+weights were chosen so that the default circuit runs near 40 Hz.
 
-Per-neuron model (Börgers-Kopell §2, also Wang & Buzsáki 1996 for
-the I cell):
+Each cell follows:
 
     C_m dV/dt = -g_L (V - E_L)
                 - g_AMPA (V - E_AMPA)        # E inputs onto E and I
@@ -25,28 +22,14 @@ the I cell):
                 + I_drive
                 + sigma * sqrt(dt) * xi(t)
 
-Spike when V crosses `v_threshold`; clamp to `v_reset` for an
-absolute refractory period (`t_refrac`). Each pre-synaptic spike
-adds a unit step to the post-synaptic conductance trace, which
-then decays exponentially:
+It spikes when V reaches ``v_threshold`` and stays at ``v_reset`` for ``t_refrac``. Each spike of a
+population adds a step to one conductance of every cell, which decays exponentially:
 
     dg_AMPA/dt = -g_AMPA / tau_AMPA + w_AMPA * Σ delta(t - t_spike^pre_E)
     dg_GABA/dt = -g_GABA / tau_GABA + w_GABA * Σ delta(t - t_spike^pre_I)
 
-Defaults are the published values from Börgers-Kopell 2003 Fig 2
-(weak-PING regime, 40 Hz):
-
-    tau_AMPA  = 3 ms        E_AMPA  =   0 mV
-    tau_GABA  = 9 ms        E_GABA  = -80 mV
-    g_L       = 0.1 mS/cm²  E_L     = -67 mV
-    C_m       = 1 µF/cm²
-    v_thresh  = -52 mV      v_reset = -67 mV    t_refrac = 2 ms
-    w_EE = 0.05  w_EI = 0.25  w_IE = 0.25  w_II = 0.20
-
-Drive `I_drive_e_mean` ≈ 1.4 µA/cm² puts E cells in the supra-
-threshold regime; I cells receive a smaller `I_drive_i_mean` so
-they fire only when dragged up by the recurrent E→I conductance —
-the canonical PING gain mechanism.
+The frequency follows the drive of the excitatory cells as well as ``tau_gaba``: with the other
+defaults it is 12 Hz at a drive of 1.4 µA/cm², 40 Hz at 2.0 and 83 Hz at 3.0.
 
 Usage:
 
@@ -68,24 +51,9 @@ from typing import Any, Callable
 
 import numpy as np
 
-# Optional Rust per-step kernel — built from `engine/src/ping.rs` and
-# exposed by `sc_neurocore_engine.py_ping_step`. The Rust backend is
-# bit-deterministic for matching seeds because the noise samples are
-# drawn on the Python side and passed in as `xi_e` / `xi_i` arrays.
-# Selectable via the `backend=` argument; the default `"auto"` prefers
-# Rust when available and falls back to NumPy.
-#
-# Import the symbol from the compiled `sc_neurocore_engine` submodule
-# directly — the top-level `bridge/sc_neurocore_engine/__init__.py`
-# Python wrapper that pytest places earlier on `sys.path` does not
-# expose every Rust symbol, so the bare `from sc_neurocore_engine
-# import …` would yield `False` whenever the bridge wrapper wins
-# the import race.
-# Tracks the Rust PING kernel when the compiled `sc_neurocore_engine`
-# wheel is present, `None` otherwise. Loaded via `importlib` (rather than
-# `from X import Y as _rust_ping_step`) so the variable binding is a
-# regular assignment — the `from X import Y as Z` form would trip mypy's
-# no-redef rule twice over inside the nested try/except fallback.
+# The Rust kernel `py_ping_step` of the compiled engine. The compiled submodule is asked first,
+# because a source checkout can put the Python wrapper of the engine, which does not name every
+# kernel, before the installed package. `importlib` keeps the binding a plain assignment.
 import importlib as _importlib
 
 _rust_ping_step: Callable[..., Any] | None = None
@@ -121,9 +89,7 @@ _JULIA_PING_LOADED = False
 def _ensure_julia_ping_step() -> None:
     """Load the Julia PING kernel once, on first use.
 
-    Idempotent by design: a caller that has already replaced either module
-    handle — a test pinning the kernel as present or absent — keeps its value,
-    because the load runs at most once and never again after that.
+    The load runs at most once, so a handle that a caller has replaced since keeps its value.
     """
     global _julia_ping_step, _HAS_JULIA_PING_STEP, _JULIA_PING_LOADED
     if _JULIA_PING_LOADED:
@@ -141,7 +107,7 @@ def _ensure_julia_ping_step() -> None:
             jl.seval(f'include("{kernel}")')
             _julia_ping_step = jl.GammaOscillationAccel.py_ping_step
             _HAS_JULIA_PING_STEP = True
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         _logger.debug("Julia PING accel unavailable: %r", error)
 
 
@@ -162,7 +128,7 @@ try:
         _go_lib = ctypes.CDLL(_go_ping_lib)
         _go_ping_step = _go_lib.py_ping_step_c
         _HAS_GO_PING_STEP = True
-except Exception as _go_err:  # noqa: BLE001
+except Exception as _go_err:
     _logger.debug("Go PING accel unavailable: %r", _go_err)
 
 _mojo_ping_step: Any = None  # ctypes function pointer; precise type varies
@@ -177,10 +143,9 @@ try:
         _mojo_lib = load_mojo_library(_mojo_ping_lib)
         _mojo_ping_step = _mojo_lib.py_ping_step
         _HAS_MOJO_PING_STEP = True
-except Exception as _mojo_err:  # noqa: BLE001
+except Exception as _mojo_err:
     _logger.debug("Mojo PING accel unavailable: %r", _mojo_err)
 
-# Border-Kopell 2003 published defaults (Fig 2A, weak-PING 40 Hz).
 _DEFAULT_C_M = 1.0  # µF/cm²
 _DEFAULT_G_L = 0.1  # mS/cm²
 _DEFAULT_E_L = -67.0  # mV
@@ -195,18 +160,86 @@ _DEFAULT_TAU_GABA = 9.0  # ms
 
 @dataclass
 class PINGCircuit:
-    """Conductance-based PING circuit (Börgers-Kopell 2003).
+    """Circuit of excitatory and inhibitory cells that oscillates in the gamma band.
 
-    Parameters mirror the publication; defaults reproduce the 40 Hz
-    weak-PING regime from Fig 2A. Override `i_drive_e_mean` to scan
-    drive-frequency curves; override `w_EI` / `w_IE` to scan the
-    gain-loop strength.
+    Attributes
+    ----------
+    n_excitatory : int, default=80
+        Number of excitatory cells.
+    n_inhibitory : int, default=20
+        Number of inhibitory cells.
+    c_m : float, default=_DEFAULT_C_M
+        Membrane capacitance in µF/cm².
+    g_l : float, default=_DEFAULT_G_L
+        Leak conductance in mS/cm².
+    e_l : float, default=_DEFAULT_E_L
+        Leak reversal potential in mV.
+    e_ampa : float, default=_DEFAULT_E_AMPA
+        Reversal potential of the excitatory conductance in mV.
+    e_gaba : float, default=_DEFAULT_E_GABA
+        Reversal potential of the inhibitory conductance in mV.
+    v_threshold : float, default=_DEFAULT_V_THRESH
+        Spike threshold in mV.
+    v_reset : float, default=_DEFAULT_V_RESET
+        Voltage after a spike in mV.
+    t_refrac : float, default=_DEFAULT_T_REFRAC
+        Absolute refractory period in ms.
+    tau_ampa : float, default=_DEFAULT_TAU_AMPA
+        Decay time of the excitatory conductance in ms.
+    tau_gaba : float, default=_DEFAULT_TAU_GABA
+        Decay time of the inhibitory conductance in ms.
+    w_ee : float, default=0.0006
+        Conductance step per spike, excitatory to excitatory, for 80 excitatory cells.
+    w_ei : float, default=0.003
+        Conductance step per spike, excitatory to inhibitory, for 80 excitatory cells.
+    w_ie : float, default=0.005
+        Conductance step per spike, inhibitory to excitatory, for 20 inhibitory cells.
+    w_ii : float, default=0.01
+        Conductance step per spike, inhibitory to inhibitory, for 20 inhibitory cells.
+    i_drive_e_mean : float, default=2.0
+        Mean drive of the excitatory cells in µA/cm². It sets the frequency.
+    i_drive_e_sigma : float, default=0.05
+        Spread of that drive between the cells.
+    i_drive_i_mean : float, default=0.0
+        Mean drive of the inhibitory cells; at zero they fire only when excitatory cells drive them.
+    i_drive_i_sigma : float, default=0.05
+        Spread of that drive between the cells.
+    sigma_e : float, default=0.10
+        Membrane noise of the excitatory cells.
+    sigma_i : float, default=0.05
+        Membrane noise of the inhibitory cells.
+    seed : int, default=42
+        Seed of the circuit's own generator.
+    backend : str, default="auto"
+        ``"auto"`` takes the Rust kernel when it is built and Python otherwise; ``"python"``,
+        ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` name one kernel. Julia is loaded only for
+        ``"julia"``.
+    v_e : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Voltages of the excitatory cells.
+    v_i : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Voltages of the inhibitory cells.
+    g_ampa_e : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Excitatory conductance of the excitatory cells.
+    g_ampa_i : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Excitatory conductance of the inhibitory cells.
+    g_gaba_e : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Inhibitory conductance of the excitatory cells.
+    g_gaba_i : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Inhibitory conductance of the inhibitory cells.
+    refrac_e : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Remaining refractory time of the excitatory cells in ms.
+    refrac_i : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Remaining refractory time of the inhibitory cells in ms.
+    i_drive_e : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Drive of each excitatory cell, constant during a run.
+    i_drive_i : np.ndarray[Any, Any], default=field(default_factory=lambda: np.zeros(0), repr=False)
+        Drive of each inhibitory cell, constant during a run.
     """
 
     n_excitatory: int = 80
     n_inhibitory: int = 20
 
-    # Membrane biophysics (Börgers-Kopell §2).
+    # Membrane.
     c_m: float = _DEFAULT_C_M
     g_l: float = _DEFAULT_G_L
     e_l: float = _DEFAULT_E_L
@@ -220,26 +253,14 @@ class PINGCircuit:
     tau_ampa: float = _DEFAULT_TAU_AMPA
     tau_gaba: float = _DEFAULT_TAU_GABA
 
-    # Connection weights (per-spike conductance jump applied to
-    # every post-synaptic cell — all-to-all mean-field coupling).
-    # The defaults below were chosen to reproduce the Börgers-Kopell
-    # 2003 Fig 2A weak-PING regime (40 Hz dominant frequency with
-    # `i_drive_e_mean = 2.0 µA/cm²`, N_E=80, N_I=20), verified by
-    # `tests/test_gamma_oscillation.py::TestPublishedFidelity::
-    # test_gamma_frequency_is_30_to_80_hz`. They are smaller than
-    # the published per-synapse values because every pre-synaptic
-    # spike here contributes to every post-synaptic cell (the
-    # cumulative burst conductance scales with N_pre).
+    # Conductance step per spike, applied to every cell of the target population. The values give
+    # about 40 Hz at the default sizes and drive.
     w_ee: float = 0.0006  # E → E (recurrent excitation)
     w_ei: float = 0.003  # E → I (gain loop forward)
     w_ie: float = 0.005  # I → E (gain loop feedback)
     w_ii: float = 0.01  # I → I (lateral inhibition)
 
-    # External drive (µA/cm²): per-neuron Gaussian heterogeneity
-    # around the mean. Setting `i_drive_e_mean` ≈ 1.4 puts E cells
-    # in the supra-threshold regime that drives gamma; setting
-    # `i_drive_i_mean` ≈ 0 forces I cells to spike only when pulled
-    # up by recurrent E→I — the canonical PING gain loop.
+    # Drive in µA/cm², drawn once per cell around the mean.
     i_drive_e_mean: float = 2.0
     i_drive_e_sigma: float = 0.05
     i_drive_i_mean: float = 0.0
@@ -251,9 +272,6 @@ class PINGCircuit:
 
     seed: int = 42
 
-    # Backend: "auto" (Rust if available, else Python), "rust",
-    # "python". Selecting "rust" when the Rust kernel is not built
-    # raises `RuntimeError` from `__post_init__`.
     backend: str = "auto"
 
     # State (sized and populated by __post_init__; the empty-array
@@ -276,27 +294,20 @@ class PINGCircuit:
         if self.n_excitatory <= 0 or self.n_inhibitory <= 0:
             raise ValueError("PINGCircuit needs at least 1 E and 1 I neuron")
         self._rng = np.random.default_rng(self.seed)
-        # Normalise per-spike conductance contributions so the
-        # per-target drive is invariant under changes to
-        # `n_excitatory` / `n_inhibitory`. Default weights `w_*`
-        # were tuned for the canonical 80 / 20 PING circuit; without
-        # this normalisation a 400 / 100 circuit receives 5× more
-        # drive per spike and the dominant frequency drifts out of
-        # the published 30-80 Hz band (verified by
-        # `benchmarks/bench_gamma_oscillation.py`).
+        # The weights hold for 80 and 20 cells. Scaled by the sizes, a volley of a whole population
+        # adds the same conductance in a circuit of any size.
         self._w_ee_eff = self.w_ee * (80.0 / self.n_excitatory)
         self._w_ei_eff = self.w_ei * (80.0 / self.n_excitatory)
         self._w_ie_eff = self.w_ie * (20.0 / self.n_inhibitory)
         self._w_ii_eff = self.w_ii * (20.0 / self.n_inhibitory)
 
-        # Resolve backend selection. "auto" prefers the Rust kernel
-        # if available; explicit "rust" raises if the kernel is
-        # missing rather than silently downgrading.
-        _ensure_julia_ping_step()
+        # A named kernel that is missing raises; it is never replaced by another one.
         if self.backend not in {"auto", "rust", "python", "julia", "go", "mojo"}:
             raise ValueError(
                 f"backend must be one of 'auto'|'rust'|'python'|'julia'|'go'|'mojo', got {self.backend!r}"
             )
+        if self.backend == "julia":
+            _ensure_julia_ping_step()
         if self.backend == "rust" and not _HAS_RUST_PING_STEP:
             raise RuntimeError(
                 "backend='rust' requested but `sc_neurocore_engine.py_ping_step` is not available"
@@ -313,7 +324,7 @@ class PINGCircuit:
         self._use_go = self.backend == "go"
         self._use_mojo = self.backend == "mojo"
         # Initial V drawn near E_L with small jitter, so spike onset
-        # is asynchronous (matches Whittington 1995 burn-in).
+        # is asynchronous.
         self.v_e = self.e_l + self._rng.uniform(-2.0, 2.0, self.n_excitatory)
         self.v_i = self.e_l + self._rng.uniform(-2.0, 2.0, self.n_inhibitory)
         self.g_ampa_e = np.zeros(self.n_excitatory, dtype=np.float64)
@@ -337,7 +348,18 @@ class PINGCircuit:
     # ── Single timestep ──────────────────────────────────────────
 
     def step(self, dt: float = 0.1) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """Advance one timestep (dt in ms); return (spikes_e, spikes_i)."""
+        """Advance the circuit by one time step.
+
+        Parameters
+        ----------
+        dt : float, default=0.1
+            Length of the step in ms.
+
+        Returns
+        -------
+        tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]
+            Which excitatory and which inhibitory cells spiked, as boolean arrays.
+        """
         if self._use_rust:
             return self._step_rust(dt)
         if self._use_julia:
@@ -349,16 +371,11 @@ class PINGCircuit:
         return self._step_python(dt)
 
     def _step_rust(self, dt: float) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """Run the Rust-backed per-step kernel.
+        """Run the Rust kernel for one step.
 
-        Matches the Python path
-        bit-identically for a given seed.
-
-        Noise samples are pre-drawn on the Python side so the per-
-        instance RNG state evolves identically across both backends;
-        cross-population conductance propagation stays in Python
-        because it is an O(N) update that the FFI overhead does not
-        amortise.
+        The noise is drawn in Python in the same order as on the Python path, so both give the same
+        spikes for a seed; the voltages differ by rounding only. The conductances of the target
+        cells are updated in Python.
         """
         assert _rust_ping_step is not None  # gated by self._use_rust
         assert (
@@ -633,13 +650,7 @@ class PINGCircuit:
         return spikes_e_u8.astype(bool), spikes_i_u8.astype(bool)
 
     def _step_python(self, dt: float) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
-        """Run the reference Python per-step kernel.
-
-        Bit-identical to
-        `_step_rust` for a given seed (the noise is pre-drawn at the
-        same point in the per-instance RNG sequence, so the two
-        backends consume RNG identically).
-        """
+        """Run the reference kernel in NumPy for one step."""
         assert (
             self.v_e is not None
             and self.v_i is not None
@@ -652,10 +663,7 @@ class PINGCircuit:
             and self.i_drive_e is not None
             and self.i_drive_i is not None
         )
-        # Pre-draw noise so the RNG-consumption order matches the
-        # Rust path exactly. The original ordering (decay → noise)
-        # gives the same final result because nothing else draws
-        # from the RNG between the two operations.
+        # The noise is drawn first, in the order of the compiled kernels.
         noise_e = (
             self.sigma_e
             * np.sqrt(dt)
@@ -717,21 +725,10 @@ class PINGCircuit:
         # Propagate spikes through synapses. E spikes raise AMPA on
         # both E (recurrent) and I (gain loop); I spikes raise GABA
         # on both E (inhibition) and I (self-inhibition).
-        # `count_nonzero` instead of `.sum()`/`np.sum(...)`: under
-        # coverage instrumentation NumPy can be reloaded, which makes
-        # the Python-level `_NoValue` sentinel mismatch the C-level
-        # one used by `umr_sum`, raising `TypeError` from `_methods.py`.
-        # `count_nonzero` is a direct C call that does not use that
-        # sentinel and so is reload-safe.
+        # `count_nonzero` also works when a coverage run has loaded NumPy a second time.
         n_e_spikes = int(np.count_nonzero(spikes_e))
         n_i_spikes = int(np.count_nonzero(spikes_i))
         if n_e_spikes > 0:
-            # Each E spike contributes the per-source-normalised
-            # `_w_*_eff` to every post-synaptic cell. Mean-field
-            # all-to-all coupling matches Börgers-Kopell §2 "fully
-            # connected subnetwork"; the 80/20 normalisation in
-            # `__post_init__` keeps the published default weights
-            # gamma-band-correct at any `n_excitatory` / `n_inhibitory`.
             self.g_ampa_e += self._w_ee_eff * n_e_spikes
             self.g_ampa_i += self._w_ei_eff * n_e_spikes
         if n_i_spikes > 0:

@@ -9450,7 +9450,7 @@
     },
     {
       "python": "src/sc_neurocore/network/gamma_oscillation.py",
-      "line": 137,
+      "line": 103,
       "status": "resolved",
       "target": "src/sc_neurocore/accel/julia/network/gamma_oscillation.jl"
     },

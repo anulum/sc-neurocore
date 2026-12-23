@@ -242,18 +242,21 @@ decays, pyramidal cells fire again — the cycle repeats at gamma frequency.
 import numpy as np
 from sc_neurocore.network.gamma_oscillation import PINGCircuit
 
-ping = PINGCircuit(n_excitatory=80, n_inhibitory=20)
+ping = PINGCircuit(n_excitatory=80, n_inhibitory=20, seed=42)
 
-# Step the circuit in a loop (no run() — use step())
-exc_spikes_total = 0
-for t in range(1000):
-    exc_spikes, inh_spikes = ping.step(drive=5.0, dt=0.1)
-    exc_spikes_total += exc_spikes.sum()
+# 500 ms in steps of 0.1 ms, after 100 ms in which the rhythm sets in
+for _ in range(1000):
+    ping.step(dt=0.1)
+exc_log = [ping.step(dt=0.1)[0] for _ in range(5000)]
 
-print(f"Total excitatory spikes: {exc_spikes_total}")
-# The frequency depends on the drive and E/I balance
-# drive=5.0 typically produces 40-50 Hz gamma
+print(f"Mean rate: {np.mean(ping.population_rate(exc_log, dt=0.1)):.1f} Hz")
+print(f"Strongest line: {ping.dominant_frequency(exc_log, dt=0.1):.1f} Hz")
 ```
+
+Both lines print 40.0 Hz. The frequency depends on the drive and on the decay of the
+inhibition: `i_drive_e_mean=3.0` gives a mean rate of about 83 Hz, `tau_gaba=18.0` one of
+about 26 Hz. In the second case `dominant_frequency` returns the first harmonic, 54 Hz, so
+compare it with the mean rate.
 
 ### Why gamma matters
 

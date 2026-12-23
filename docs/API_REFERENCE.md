@@ -31979,17 +31979,85 @@ SCHardwareError
 ## Module `network.gamma_oscillation`
 
 ### Class `PINGCircuit`
-Conductance-based PING circuit (Börgers-Kopell 2003).
+Circuit of excitatory and inhibitory cells that oscillates in the gamma band.
 
-Parameters mirror the publication; defaults reproduce the 40 Hz
-weak-PING regime from Fig 2A. Override `i_drive_e_mean` to scan
-drive-frequency curves; override `w_EI` / `w_IE` to scan the
-gain-loop strength.
+Attributes
+----------
+n_excitatory : int, default=80
+    Number of excitatory cells.
+n_inhibitory : int, default=20
+    Number of inhibitory cells.
+c_m : float, default=_DEFAULT_C_M
+    Membrane capacitance in µF/cm².
+g_l : float, default=_DEFAULT_G_L
+    Leak conductance in mS/cm².
+e_l : float, default=_DEFAULT_E_L
+    Leak reversal potential in mV.
+e_ampa : float, default=_DEFAULT_E_AMPA
+    Reversal potential of the excitatory conductance in mV.
+e_gaba : float, default=_DEFAULT_E_GABA
+    Reversal potential of the inhibitory conductance in mV.
+v_threshold : float, default=_DEFAULT_V_THRESH
+    Spike threshold in mV.
+v_reset : float, default=_DEFAULT_V_RESET
+    Voltage after a spike in mV.
+t_refrac : float, default=_DEFAULT_T_REFRAC
+    Absolute refractory period in ms.
+tau_ampa : float, default=_DEFAULT_TAU_AMPA
+    Decay time of the excitatory conductance in ms.
+tau_gaba : float, default=_DEFAULT_TAU_GABA
+    Decay time of the inhibitory conductance in ms.
+w_ee : float, default=0.0006
+    Conductance step per spike, excitatory to excitatory, for 80 excitatory cells.
+w_ei : float, default=0.003
+    Conductance step per spike, excitatory to inhibitory, for 80 excitatory cells.
+w_ie : float, default=0.005
+    Conductance step per spike, inhibitory to excitatory, for 20 inhibitory cells.
+w_ii : float, default=0.01
+    Conductance step per spike, inhibitory to inhibitory, for 20 inhibitory cells.
+i_drive_e_mean : float, default=2.0
+    Mean drive of the excitatory cells in µA/cm². It sets the frequency.
+i_drive_e_sigma : float, default=0.05
+    Spread of that drive between the cells.
+i_drive_i_mean : float, default=0.0
+    Mean drive of the inhibitory cells; at zero they fire only when excitatory cells drive them.
+i_drive_i_sigma : float, default=0.05
+    Spread of that drive between the cells.
+sigma_e : float, default=0.10
+    Membrane noise of the excitatory cells.
+sigma_i : float, default=0.05
+    Membrane noise of the inhibitory cells.
+seed : int, default=42
+    Seed of the circuit's own generator.
+backend : str, default="auto"
+    ``"auto"`` takes the Rust kernel when it is built and Python otherwise; ``"python"``,
+    ``"rust"``, ``"julia"``, ``"go"`` and ``"mojo"`` name one kernel. Julia is loaded only for
+    ``"julia"``.
+v_e : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Voltages of the excitatory cells.
+v_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Voltages of the inhibitory cells.
+g_ampa_e : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Excitatory conductance of the excitatory cells.
+g_ampa_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Excitatory conductance of the inhibitory cells.
+g_gaba_e : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Inhibitory conductance of the excitatory cells.
+g_gaba_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Inhibitory conductance of the inhibitory cells.
+refrac_e : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Remaining refractory time of the excitatory cells in ms.
+refrac_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Remaining refractory time of the inhibitory cells in ms.
+i_drive_e : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Drive of each excitatory cell, constant during a run.
+i_drive_i : np.ndarray&#91;Any, Any&#93;, default=field(default_factory=lambda: np.zeros(0), repr=False)
+    Drive of each inhibitory cell, constant during a run.
 
 - **__post_init__**()
   - Validate the population sizes and initialise oscillator state.
 - **step**(dt)
-  - Advance one timestep (dt in ms); return (spikes_e, spikes_i).
+  - Advance the circuit by one time step.
 - **reset_state**()
   - Re-initialise voltages, conductances and refractory state.
 - **population_rate**(spike_log, dt, bin_ms)

@@ -1,86 +1,163 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestNativeBackendDispatch from former test_gamma_oscillation.py
+# SC-NeuroCore — Choice and refusal of the gamma circuit's kernels
 
-"""Focused suite: TestNativeBackendDispatch from former test_gamma_oscillation.py."""
+"""The gamma circuit finds its compiled kernels, and refuses a named one it cannot load.
+
+The Go and Mojo libraries lie beside the module, so a missing or damaged library is a real file of
+a linked installation, and the code runs there in an interpreter of its own.
+"""
 
 from __future__ import annotations
 
-from typing import Any
-import ctypes
-import importlib
+from pathlib import Path
+
 import numpy as np
-import os
 import pytest
+
+from sc_neurocore.network.gamma_oscillation import PINGCircuit
+from tests.engine_requirement import require_engine
+from tests.studio_linked_installation import linked_installation, run_in_installation
+
+LIBRARIES = {
+    "go": "accel/go/gamma_oscillation/libgamma_oscillation.so",
+    "mojo": "accel/mojo/kernels/libgamma_oscillation.so",
+}
+#: Build a circuit with the named kernel, step it, and report the refusal, the log and the spikes.
+BUILD = """
+import io
+import json
+import logging
 import sys
-from sc_neurocore.network import (
-    gamma_oscillation as gamma_oscillation_module,
-)
-from sc_neurocore.network.gamma_oscillation import (
-    _HAS_GO_PING_STEP,
-    _HAS_JULIA_PING_STEP,
-    _HAS_MOJO_PING_STEP,
-    PINGCircuit,
-)
-from tests.module_reload import (
-    restore_module_namespace,
-    snapshot_module_namespace,
-)
-from types import (
-    SimpleNamespace,
-)
-from typing import (
-    cast,
-)
+
+if "without-engine" in sys.argv:
+    # The import system's own mark of a package that is not there.
+    sys.modules["sc_neurocore_engine"] = None
+log = io.StringIO()
+logging.basicConfig(stream=log, level=logging.DEBUG)
+
+from sc_neurocore.network.gamma_oscillation import PINGCircuit
+
+refusal, spikes = "", 0
+try:
+    circuit = PINGCircuit(backend=sys.argv[1])
+    spikes = sum(int(circuit.step(dt=0.1)[0].sum()) for _ in range(500))
+except RuntimeError as error:
+    refusal = str(error)
+engine = getattr(sys.modules.get("sc_neurocore_engine"), "__file__", None)
+print(json.dumps({"refusal": refusal, "spikes": spikes, "log": log.getvalue(), "engine": engine}))
+"""
 
 
-class TestNativeBackendDispatch:
-    """Explicit native backends expose the same public step contract."""
+@pytest.fixture
+def installation(tmp_path: Path) -> Path:
+    """Lay out the package without the circuit's Go and Mojo libraries.
 
-    @pytest.mark.parametrize(
-        "backend,availability_flag,match",
-        [
-            (
-                "rust",
-                "_HAS_RUST_PING_STEP",
-                "sc_neurocore_engine.py_ping_step",
-            ),
-            ("julia", "_HAS_JULIA_PING_STEP", "julia kernel"),
-            ("go", "_HAS_GO_PING_STEP", "go kernel"),
-            ("mojo", "_HAS_MOJO_PING_STEP", "mojo kernel"),
-        ],
+    Parameters
+    ----------
+    tmp_path : Path
+        Folder of the test.
+
+    Returns
+    -------
+    Path
+        The folder to import the package from.
+    """
+    return linked_installation(
+        tmp_path, real_files=["network/gamma_oscillation.py"], withheld=LIBRARIES.values()
     )
-    def test_explicit_backend_fails_closed_when_kernel_unavailable(
-        self,
-        monkeypatch: pytest.MonkeyPatch,
-        backend: str,
-        availability_flag: str,
-        match: str,
-    ) -> None:
-        """An explicit backend without its kernel is rejected."""
-        monkeypatch.setattr(gamma_oscillation_module, availability_flag, False)
-        with pytest.raises(RuntimeError, match=match):
-            PINGCircuit(backend=backend)
 
-    @pytest.mark.parametrize(
-        "backend,is_available",
-        [
-            ("julia", _HAS_JULIA_PING_STEP),
-            ("go", _HAS_GO_PING_STEP),
-            ("mojo", _HAS_MOJO_PING_STEP),
-        ],
+
+@pytest.mark.parametrize("backend", sorted(LIBRARIES))
+def test_a_kernel_that_is_not_built_is_refused(installation: Path, backend: str) -> None:
+    """Without its library a named kernel is refused.
+
+    Parameters
+    ----------
+    installation : Path
+        The package without both libraries.
+    backend : str
+        The kernel the circuit asks for.
+    """
+    answer = run_in_installation(installation, BUILD, backend)
+    assert (
+        answer["refusal"] == f"backend='{backend}' requested but {backend} kernel is not available"
     )
-    def test_explicit_backend_produces_boolean_spike_trains(
-        self, backend: str, is_available: bool
-    ) -> None:
-        """An available native backend gives boolean spike trains."""
-        if not is_available:
-            pytest.skip(f"{backend} PING kernel is not built")
+    assert "accel unavailable" not in answer["log"]
 
+
+@pytest.mark.parametrize("backend", sorted(LIBRARIES))
+def test_a_damaged_library_is_refused_and_logged(installation: Path, backend: str) -> None:
+    """A library that does not load leaves the import working and its kernel refused.
+
+    Parameters
+    ----------
+    installation : Path
+        The package without both libraries.
+    backend : str
+        The kernel the circuit asks for.
+    """
+    (installation / "sc_neurocore" / LIBRARIES[backend]).write_bytes(b"not a library")
+    answer = run_in_installation(installation, BUILD, backend)
+    assert (
+        answer["refusal"] == f"backend='{backend}' requested but {backend} kernel is not available"
+    )
+    assert f"{backend.capitalize()} PING accel unavailable" in answer["log"]
+
+
+def test_without_the_engine_rust_is_refused_and_auto_takes_python(installation: Path) -> None:
+    """The automatic choice falls back to NumPy, the named Rust kernel does not.
+
+    Parameters
+    ----------
+    installation : Path
+        The package without both libraries.
+    """
+    named = run_in_installation(installation, BUILD, "rust", "without-engine")
+    assert "`sc_neurocore_engine.py_ping_step` is not available" in named["refusal"]
+    automatic = run_in_installation(installation, BUILD, "auto", "without-engine")
+    assert automatic["refusal"] == ""
+    assert automatic["spikes"] > 0
+
+
+def test_an_engine_built_as_one_module_is_found(installation: Path) -> None:
+    """The kernel is also found when the compiled engine is itself the top-level module.
+
+    Parameters
+    ----------
+    installation : Path
+        The package without both libraries.
+    """
+    compiled = Path(str(require_engine().__file__))
+    flat = installation / compiled.name
+    flat.symlink_to(compiled)
+    answer = run_in_installation(installation, BUILD, "rust")
+    assert answer["refusal"] == ""
+    assert answer["engine"] == str(flat)
+    assert answer["spikes"] == run_in_installation(installation, BUILD, "python")["spikes"] > 0
+
+
+@pytest.mark.parametrize("backend", ["python", "rust", "go", "mojo"])
+def test_a_driven_circuit_gives_boolean_spike_trains(backend: str) -> None:
+    """Every kernel returns one boolean per cell, and both populations fire.
+
+    Parameters
+    ----------
+    backend : str
+        The kernel the circuit asks for.
+
+    Raises
+    ------
+    RuntimeError
+        If the NumPy or the Rust kernel is refused; an unbuilt Go or Mojo kernel skips the case.
+    """
+    if backend == "rust":
+        require_engine()
+    try:
         ping = PINGCircuit(
             n_excitatory=12,
             n_inhibitory=6,
@@ -93,107 +170,17 @@ class TestNativeBackendDispatch:
             seed=17,
             backend=backend,
         )
+    except RuntimeError as refusal:
+        if backend not in LIBRARIES:
+            raise
+        pytest.skip(str(refusal))
 
-        total_e = 0
-        total_i = 0
-        for _ in range(250):
-            spikes_e, spikes_i = ping.step(dt=0.1)
-            assert spikes_e.dtype == np.bool_
-            assert spikes_i.dtype == np.bool_
-            assert spikes_e.shape == (12,)
-            assert spikes_i.shape == (6,)
-            total_e += int(np.count_nonzero(spikes_e))
-            total_i += int(np.count_nonzero(spikes_i))
-
-        assert total_e > 0
-        assert total_i > 0
-        assert np.all(np.isfinite(ping.v_e))
-        assert np.all(np.isfinite(ping.v_i))
-        assert np.all(ping.g_ampa_e >= 0.0)
-        assert np.all(ping.g_gaba_i >= 0.0)
-
-    def test_rust_kernel_discovery_falls_back_without_import_side_effects(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A missing Rust engine leaves the Rust lane off without side effects."""
-        module_importlib = vars(gamma_oscillation_module)["_importlib"]
-        real_import_module = module_importlib.import_module
-
-        def reject_rust_engine(name: str) -> Any:
-            if name in {"sc_neurocore_engine.sc_neurocore_engine", "sc_neurocore_engine"}:
-                raise ImportError(name)
-            return real_import_module(name)
-
-        monkeypatch.setattr(module_importlib, "import_module", reject_rust_engine)
-        _saved_ns = snapshot_module_namespace(gamma_oscillation_module)
-        reloaded = importlib.reload(gamma_oscillation_module)
-        try:
-            assert reloaded._HAS_RUST_PING_STEP is False
-            assert reloaded._rust_ping_step is None
-            with pytest.raises(RuntimeError, match="sc_neurocore_engine.py_ping_step"):
-                reloaded.PINGCircuit(backend="rust")
-        finally:
-            monkeypatch.undo()
-            restore_module_namespace(gamma_oscillation_module, _saved_ns)
-
-    def test_rust_kernel_discovery_uses_root_package_fallback(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The Rust kernel is found through the root package."""
-        importlib_module = cast(Any, gamma_oscillation_module)._importlib
-        real_import_module = importlib_module.import_module
-
-        def fallback_root_engine(name: str) -> object:
-            if name == "sc_neurocore_engine.sc_neurocore_engine":
-                raise ImportError(name)
-            if name == "sc_neurocore_engine":
-                return SimpleNamespace(py_ping_step=lambda *args: (0, 0))
-            return real_import_module(name)
-
-        monkeypatch.setattr(importlib_module, "import_module", fallback_root_engine)
-        _saved_ns = snapshot_module_namespace(gamma_oscillation_module)
-        reloaded = importlib.reload(gamma_oscillation_module)
-        try:
-            assert reloaded._HAS_RUST_PING_STEP is True
-            assert reloaded._rust_ping_step is not None
-        finally:
-            monkeypatch.undo()
-            restore_module_namespace(gamma_oscillation_module, _saved_ns)
-
-    def test_julia_discovery_failure_remains_optional(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A Julia discovery failure leaves the lane off."""
-        monkeypatch.setitem(sys.modules, "juliacall", None)
-        _saved_ns = snapshot_module_namespace(gamma_oscillation_module)
-        reloaded = importlib.reload(gamma_oscillation_module)
-        try:
-            assert reloaded._HAS_JULIA_PING_STEP is False
-            assert reloaded._julia_ping_step is None
-        finally:
-            monkeypatch.undo()
-            restore_module_namespace(gamma_oscillation_module, _saved_ns)
-
-    def test_ctypes_backend_discovery_failures_remain_optional(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """Native library discovery failures leave the lanes off."""
-
-        def fake_exists(path: str) -> bool:
-            return path.endswith("libgamma_oscillation.so")
-
-        def reject_cdll(path: str) -> object:
-            raise OSError(path)
-
-        monkeypatch.setattr(os.path, "exists", fake_exists)
-        monkeypatch.setattr(ctypes, "CDLL", reject_cdll)
-        _saved_ns = snapshot_module_namespace(gamma_oscillation_module)
-        reloaded = importlib.reload(gamma_oscillation_module)
-        try:
-            assert reloaded._HAS_GO_PING_STEP is False
-            assert reloaded._go_ping_step is None
-            assert reloaded._HAS_MOJO_PING_STEP is False
-            assert reloaded._mojo_ping_step is None
-        finally:
-            monkeypatch.undo()
-            restore_module_namespace(gamma_oscillation_module, _saved_ns)
+    fired = np.zeros(2, dtype=np.int64)
+    for _ in range(250):
+        spikes = ping.step(dt=0.1)
+        assert [train.dtype for train in spikes] == [np.dtype(np.bool_)] * 2
+        assert [train.shape for train in spikes] == [(12,), (6,)]
+        fired += [int(np.count_nonzero(train)) for train in spikes]
+    assert np.all(fired > 0)
+    assert np.all(np.isfinite(ping.v_e)) and np.all(np.isfinite(ping.v_i))
+    assert np.all(ping.g_ampa_e >= 0.0) and np.all(ping.g_gaba_i >= 0.0)

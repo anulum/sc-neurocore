@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5889
+expected_file_count = 5890
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -243,6 +243,10 @@ rationale = "The federation manifest stamps the version constant of its own sour
 [[file]]
 path = "tests/test_federation/test_studio_manifest_check.py"
 rationale = "Run the manifest command as a maintainer runs it, on right, stale and broken manifests."
+
+[[file]]
+path = "tests/test_gamma_oscillation_julia_loading.py"
+rationale = "Only a gamma circuit that asks for the Julia kernel loads Julia."
 
 [[file]]
 path = "tests/test_generated_output_snapshots.py"
