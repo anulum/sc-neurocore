@@ -44,8 +44,8 @@ interface Conditions {
   frames: "passed" | "held";
   /** Whether the service's own end of the socket waits until released. */
   goodbye: "passed" | "held";
-  /** The HTTP answer: the service's own, the same held until released, an empty object, or none. */
-  answer: "passed" | "held" | "empty" | "none";
+  /** The HTTP answer: the service's own, the same held until released, an empty object, none, or none once released. */
+  answer: "passed" | "held" | "empty" | "none" | "lost";
 }
 const usual: Conditions = { socket: "passed", frames: "passed", goodbye: "passed", answer: "passed" };
 let conditions = { ...usual };
@@ -111,6 +111,7 @@ beforeAll(async () => {
     if (run) seen.http += 1;
     if (run && conditions.answer === "empty") { outgoing.writeHead(200, { "Content-Type": "application/json" }); outgoing.end("{}"); return; }
     if (run && conditions.answer === "none") { outgoing.destroy(); return; }
+    if (run && conditions.answer === "lost") { held.push(() => { outgoing.destroy(); }); return; }
     const forwarded = httpRequest({
       host: target.hostname, port: target.port, path: incoming.url, method: incoming.method,
       headers: { ...incoming.headers, host: target.host, origin: live.origin, "sec-fetch-site": "same-origin" },
@@ -394,12 +395,11 @@ describe("over HTTP", () => {
     expect(seen).toMatchObject({ submitted: 0, http: 0 });
   }, 60_000);
 
-  it.each([["result", "held"], ["failure", "none"]] as const)("drops a %s that arrives after the source changed", async (_, answer) => {
+  it.each([["result", "held"], ["failure", "lost"]] as const)("drops a %s that arrives after the source changed", async (_, answer) => {
     Object.assign(conditions, { socket: "refused", answer });
     get().runCharacterize();
-    await expect.poll(() => seen.http, { timeout: 30_000, interval: 1 }).toBe(1);
+    await expect.poll(() => held.length, { timeout: 30_000, interval: 10 }).toBe(1);
     otherSource();
-    if (answer === "held") await expect.poll(() => held.length, { timeout: 30_000, interval: 10 }).toBe(1);
     release();
     await ended();
     expect(get()).toMatchObject(nothingShown);
