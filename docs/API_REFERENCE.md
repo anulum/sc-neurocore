@@ -68234,7 +68234,31 @@ cfg : EvolverConfig
 ## Module `swarm.swarm_env`
 
 ### Class `EnvConfig`
-Environment hyper-parameters.
+Size and content of the arena.
+
+Attributes
+----------
+width : float, default=100.0
+    Width of the arena.
+height : float, default=100.0
+    Height of the arena.
+n_agents : int, default=20
+    Number of agents.
+n_obstacles : int, default=5
+    Number of circular obstacles.
+n_targets : int, default=3
+    Number of targets.
+boundary_mode : str, default="wrap"
+    ``"wrap"`` lets an agent leave on one side and enter on the other; every other value
+    stops it at the border.
+capture_radius : float, default=3.0
+    Distance at which an agent captures a target.
+respawn_targets : bool, default=True
+    Whether a captured target moves to a new place.
+agent_config : Optional&#91;AgentConfig&#93;, default=None
+    Configuration of every agent; the defaults of :class:`AgentConfig` when left out.
+seed : Optional&#91;int&#93;, default=None
+    Seed of the arena's generator.
 
 
 ### Class `SwarmEnvironment`
@@ -68247,21 +68271,21 @@ cfg : EnvConfig
 
 - **__init__**(cfg)
 - **get_positions**()
-  - Return (n_agents, 2) position array.
+  - Return the positions of the agents.
 - **get_headings**()
-  - Return (n_agents,) heading array.
+  - Return the headings of the agents.
 - **get_pairwise_distances**()
-  - Return (n_agents, n_agents) Euclidean distance matrix.
+  - Return the distance between every two agents.
 - **get_neighbor_distances**(agent_idx, k)
-  - Return sorted distances to the *k* nearest neighbours.
+  - Return the distances from one agent to its nearest neighbours.
 - **get_obstacle_distances**(agent_idx, k)
-  - Distances to the *k* nearest obstacle surfaces (negative = inside).
+  - Return the distances from one agent to the nearest obstacle surfaces.
 - **get_target_distances**(agent_idx, k)
-  - Distances to the *k* nearest targets.
+  - Return the distances from one agent to the nearest targets.
 - **step**(dt, fields)
   - Advance the simulation by one tick.
 - **get_state**()
-  - Return a JSON-serialisable snapshot.
+  - Return a snapshot of the arena that JSON can hold.
 
 ---
 

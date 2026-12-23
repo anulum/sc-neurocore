@@ -4,12 +4,12 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — A two-dimensional arena with agents, obstacles and targets
+# SC-NeuroCore — Two-dimensional arena with agents, obstacles and targets
 
-"""A two-dimensional arena with agents, obstacles and targets.
+"""Two-dimensional arena with agents, obstacles and targets.
 
-Obstacles are circles ``(x, y, radius)``.  Targets are points ``(x, y)`` with
-optional respawn-on-capture semantics.
+Obstacles are circles ``(x, y, radius)``. Targets are points ``(x, y)`` that can move to a new
+place when an agent captures them.
 """
 
 from __future__ import annotations
@@ -25,7 +25,32 @@ from .collective_fields import CollectiveFields
 
 @dataclass
 class EnvConfig:
-    """Environment hyper-parameters."""
+    """Size and content of the arena.
+
+    Attributes
+    ----------
+    width : float, default=100.0
+        Width of the arena.
+    height : float, default=100.0
+        Height of the arena.
+    n_agents : int, default=20
+        Number of agents.
+    n_obstacles : int, default=5
+        Number of circular obstacles.
+    n_targets : int, default=3
+        Number of targets.
+    boundary_mode : str, default="wrap"
+        ``"wrap"`` lets an agent leave on one side and enter on the other; every other value
+        stops it at the border.
+    capture_radius : float, default=3.0
+        Distance at which an agent captures a target.
+    respawn_targets : bool, default=True
+        Whether a captured target moves to a new place.
+    agent_config : Optional[AgentConfig], default=None
+        Configuration of every agent; the defaults of :class:`AgentConfig` when left out.
+    seed : Optional[int], default=None
+        Seed of the arena's generator.
+    """
 
     width: float = 100.0
     height: float = 100.0
@@ -96,24 +121,52 @@ class SwarmEnvironment:
     # ------------------------------------------------------------------
 
     def get_positions(self) -> np.ndarray[Any, Any]:
-        """Return (n_agents, 2) position array."""
+        """Return the positions of the agents.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Array of shape ``(n_agents, 2)``.
+        """
         return np.array([a.position for a in self.agents])
 
     def get_headings(self) -> np.ndarray[Any, Any]:
-        """Return (n_agents,) heading array."""
+        """Return the headings of the agents.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Array of shape ``(n_agents,)`` in radians.
+        """
         return np.array([a.heading for a in self.agents])
 
     def get_pairwise_distances(self) -> np.ndarray[Any, Any]:
-        """Return (n_agents, n_agents) Euclidean distance matrix."""
+        """Return the distance between every two agents.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Symmetric array of shape ``(n_agents, n_agents)``.
+        """
         pos = self.get_positions()
         diff = pos[:, np.newaxis, :] - pos[np.newaxis, :, :]
         distances: np.ndarray[Any, Any] = np.sqrt((diff**2).sum(axis=-1))
         return distances
 
     def get_neighbor_distances(self, agent_idx: int, k: int = 8) -> np.ndarray[Any, Any]:
-        """Return sorted distances to the *k* nearest neighbours.
+        """Return the distances from one agent to its nearest neighbours.
 
-        If fewer than *k* other agents exist the array is zero-padded.
+        Parameters
+        ----------
+        agent_idx : int
+            Index of the agent.
+        k : int, default=8
+            How many neighbours to return.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            ``k`` ascending distances, filled up with zeros when there are fewer other agents.
         """
         pos = self.get_positions()
         diff = pos - pos[agent_idx]
@@ -126,7 +179,21 @@ class SwarmEnvironment:
         return out
 
     def get_obstacle_distances(self, agent_idx: int, k: int = 3) -> np.ndarray[Any, Any]:
-        """Distances to the *k* nearest obstacle surfaces (negative = inside)."""
+        """Return the distances from one agent to the nearest obstacle surfaces.
+
+        Parameters
+        ----------
+        agent_idx : int
+            Index of the agent.
+        k : int, default=3
+            How many obstacles to return.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            ``k`` ascending distances, negative inside an obstacle, filled up with zeros when
+            there are fewer obstacles.
+        """
         pos = self.agents[agent_idx].position
         centers = self.obstacles[:, :2]
         radii = self.obstacles[:, 2]
@@ -138,7 +205,20 @@ class SwarmEnvironment:
         return out
 
     def get_target_distances(self, agent_idx: int, k: int = 2) -> np.ndarray[Any, Any]:
-        """Distances to the *k* nearest targets."""
+        """Return the distances from one agent to the nearest targets.
+
+        Parameters
+        ----------
+        agent_idx : int
+            Index of the agent.
+        k : int, default=2
+            How many targets to return.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            ``k`` ascending distances, filled up with zeros when there are fewer targets.
+        """
         pos = self.agents[agent_idx].position
         dists = np.sqrt(((self.targets - pos) ** 2).sum(axis=-1))
         sorted_d = np.sort(dists)
@@ -157,9 +237,9 @@ class SwarmEnvironment:
         Parameters
         ----------
         dt : float, default=1.0
-            Timestep (used by collective fields diffusion).
+            Time step of the motion, the deposits and the fields.
         fields : CollectiveFields | None, default=None
-            If provided, agents read/write collective fields.
+            Fields that the agents read and write; without them these inputs stay zero.
         """
         cfg = self.cfg
         for idx, agent in enumerate(self.agents):
@@ -211,7 +291,13 @@ class SwarmEnvironment:
     # ------------------------------------------------------------------
 
     def get_state(self) -> dict[str, Any]:
-        """Return a JSON-serialisable snapshot."""
+        """Return a snapshot of the arena that JSON can hold.
+
+        Returns
+        -------
+        dict[str, Any]
+            The step count, positions, headings, obstacles, targets and captures.
+        """
         return {
             "step": self.step_count,
             "positions": self.get_positions().tolist(),
