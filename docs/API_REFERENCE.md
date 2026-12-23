@@ -28710,9 +28710,9 @@ firewall enforcement, and live migration.
 
 - **__init__**(config)
 - **add_region**(region)
-  - Register a hardware region.
+  - Register a hardware region, or put a new one in the place of one that nobody holds.
 - **register_tenant**(tenant)
-  - Register a new tenant.
+  - Register a new tenant, which holds nothing until it is given a region.
 - **allocate**(tenant_id)
   - Allocate a free region to a tenant.
 - **deallocate**(tenant_id)

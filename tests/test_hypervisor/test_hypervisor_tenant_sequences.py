@@ -127,6 +127,26 @@ class TenantLifecycle(RuleBasedStateMachine):
         if accepted:
             self.tenants[name] = tenant
 
+    @rule(name=NAMES, region=st.sampled_from([None, 0, 1]), active=st.booleans())
+    def bring_a_region_along(self, name: str, region: int | None, active: bool) -> None:
+        """Refuse a tenant that says it holds a region or runs already; nothing changes."""
+        if region is not None or active:
+            visitor = Tenant(name, "visitor", region_id=region, active=active)
+            assert self.fabric.register_tenant(visitor) is False
+
+    @rule(region=st.integers(0, 4), neurons=SIZES)
+    def replace_region(self, region: int, neurons: int) -> None:
+        """Put a new region in the place of one that is free or lost, never of one in use."""
+        if region not in self.fabric.regions:
+            return
+        new = HWRegion(region, neurons, neurons * 16, region * RANGE, RANGE)
+        if region in self.holds.values():
+            with pytest.raises(ValueError, match="^a region that a tenant holds"):
+                self.fabric.add_region(new)
+        else:
+            self.fabric.add_region(new)
+            self.faulted.discard(region)
+
     @rule(name=mostly("waiting"))
     def allocate(self, name: str) -> None:
         """Take the first free region that is large enough, or keep the one already held."""

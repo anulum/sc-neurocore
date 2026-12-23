@@ -129,11 +129,41 @@ class Hypervisor:
         self.uptime_ns: int = 0
 
     def add_region(self, region: HWRegion) -> None:
-        """Register a hardware region."""
+        """Register a hardware region, or put a new one in the place of one that nobody holds.
+
+        Parameters
+        ----------
+        region : HWRegion
+            Region under its own number.
+
+        Raises
+        ------
+        ValueError
+            If a tenant holds the region of that number. The new one would be free, and a
+            second tenant could move in beside the first.
+        """
+        known = self.regions.get(region.region_id)
+        if known is not None and known.tenant_id is not None:
+            raise ValueError("a region that a tenant holds cannot be replaced")
         self.regions[region.region_id] = region
 
     def register_tenant(self, tenant: Tenant) -> bool:
-        """Register a new tenant."""
+        """Register a new tenant, which holds nothing until it is given a region.
+
+        Parameters
+        ----------
+        tenant : Tenant
+            Tenant under an id that is not taken.
+
+        Returns
+        -------
+        bool
+            False, with nothing changed, when the house is full, the id is taken, or the
+            tenant comes with a region or marked as active. Only :meth:`allocate` gives a
+            region; one that a tenant brought along could be another tenant's.
+        """
+        if tenant.region_id is not None or tenant.active:
+            return False
         if len(self.tenants) >= self.config.max_tenants:
             return False
         if tenant.tenant_id in self.tenants:
