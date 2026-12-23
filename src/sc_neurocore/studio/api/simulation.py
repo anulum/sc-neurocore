@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from collections import OrderedDict
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
@@ -81,51 +80,11 @@ from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
+from sc_neurocore.studio.simulation_cache import SimulationCache
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_trace
 
-CACHE_RAW_ELEMENT_LIMIT = 200_000
-
-
-class _SimCache:
-    """LRU cache for simulation results keyed by the resolved experiment digest.
-
-    The key is the ``experiment_sha256`` of the resolved
-    :class:`~sc_neurocore.studio.experiment_spec.ExperimentSpec`, which binds
-    the effective inputs (model revision or equation digest, numerical
-    profile, effective dt and step count, typed initial state, protocol and
-    drive digest, randomness contract, backend and runtime digests), so runs
-    that differ in any of them cannot share an entry. A fresh stochastic
-    trial is never stored. Results whose raw block exceeds
-    :data:`CACHE_RAW_ELEMENT_LIMIT` elements are returned but not retained.
-    """
-
-    def __init__(self, maxsize: int = 64) -> None:
-        self._cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
-        self._maxsize = maxsize
-        self.hits = 0
-        self.misses = 0
-
-    def get(self, experiment_sha256: str) -> dict[str, Any] | None:
-        """Return a retained experiment and refresh its eviction order."""
-        if experiment_sha256 in self._cache:
-            self.hits += 1
-            self._cache.move_to_end(experiment_sha256)
-            return self._cache[experiment_sha256]
-        self.misses += 1
-        return None
-
-    def put(self, experiment_sha256: str, result: dict[str, Any]) -> None:
-        """Retain a produced simulation result within the raw recording limit."""
-        if result["raw"]["element_count"] > CACHE_RAW_ELEMENT_LIMIT:
-            return
-        self._cache[experiment_sha256] = result
-        self._cache.move_to_end(experiment_sha256)
-        if len(self._cache) > self._maxsize:
-            self._cache.popitem(last=False)
-
-
-_cache = _SimCache()
+_cache = SimulationCache()
 
 
 def _resolve_or_422(request: dict[str, Any]) -> ExperimentSpec:
@@ -290,7 +249,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
 
     @router.get("/api/cache/stats")
     def api_cache_stats() -> dict[str, int]:
-        return {"hits": _cache.hits, "misses": _cache.misses, "size": len(_cache._cache)}
+        return _cache.statistics()
 
     @router.post("/api/compare")
     def api_compare(req: CompareRequest) -> Any:

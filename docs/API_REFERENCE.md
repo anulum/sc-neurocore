@@ -66248,6 +66248,35 @@ Sweep current and compute firing rate at each level.
 
 ---
 
+## Module `studio.simulation_cache`
+
+### Class `SimulationCache`
+The most recently used simulation results by the digest of their experiment.
+
+The key is the ``experiment_sha256`` of the resolved
+:class:`~sc_neurocore.studio.experiment_spec.ExperimentSpec`, which binds
+the effective inputs (model revision or equation digest, numerical
+profile, effective dt and step count, typed initial state, protocol and
+drive digest, randomness contract, backend and runtime digests), so runs
+that differ in any of them cannot share an entry. The caller never stores a
+fresh stochastic trial. Requests are answered in several threads at once;
+one lock covers each lookup and each store.
+
+Parameters
+----------
+maxsize : int, default=64
+    How many results are kept; the one that was not used for longest leaves first.
+
+- **__init__**(maxsize)
+- **get**(experiment_sha256)
+  - Return the result of an experiment and count the lookup.
+- **put**(experiment_sha256, result)
+  - Keep a result unless its recording is too large.
+- **statistics**()
+  - Return the counters at one moment.
+
+---
+
 ## Module `studio.simulation_manifest`
 
 ### Class `StudioSimulationRunManifest`

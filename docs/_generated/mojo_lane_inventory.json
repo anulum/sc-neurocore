@@ -1063,7 +1063,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nas/darts_sc_nas.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "5/25",
+      "verbatim_line_share": "4/25",
       "transcription_candidates": []
     },
     {
@@ -4174,7 +4174,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/spike_gnn/spike_gnn.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "16/35",
+      "verbatim_line_share": "14/35",
       "transcription_candidates": []
     },
     {

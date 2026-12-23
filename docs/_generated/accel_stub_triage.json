@@ -5622,7 +5622,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/darts_sc_nas.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "5/25",
+          "verbatim_line_share": "4/25",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9519,7 +9519,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/spike_gnn.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "16/35",
+          "verbatim_line_share": "14/35",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
