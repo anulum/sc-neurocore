@@ -17,7 +17,7 @@ export interface AdminAuditArchiveSectionProps {
   archive: AdminAuditArchiveModel;
   onCreateAuditArchive: (limit: number) => Promise<void>;
   onLoadAuditArchiveRetention: (retainLatest: number) => Promise<void>;
-  onPurgeAuditArchiveRetention: (retainLatest: number) => Promise<void>;
+  onPurgeAuditArchiveRetention: (retainLatest: number, reviewedJobIds: readonly string[]) => Promise<void>;
   onRestoreAuditArchive: (
     archive: Record<string, unknown>,
     manifest: Record<string, unknown> | null,
@@ -97,14 +97,15 @@ export default function AdminAuditArchiveSection({
   /**
    * Carry out the purge the retention plan describes.
    *
-   * The number is the plan's own, never the one in the field: a purge cannot be
-   * undone, and the plan is what the reader has seen.
+   * The number is the plan's own, never the one in the field, and the archives
+   * are named one by one: a purge cannot be undone, and the plan is what the
+   * reader has seen. The service leaves alone what became a candidate since.
    *
    * @param event - The submission.
    */
   function submitPurge(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    void onPurgeAuditArchiveRetention(archive.retainLatest);
+    void onPurgeAuditArchiveRetention(archive.retainLatest, archive.purgeJobIds);
   }
 
   /**
@@ -217,6 +218,9 @@ export default function AdminAuditArchiveSection({
       {archive.validationWarnings !== "none" && (
         <div className="admin-warning">{archive.validationWarnings}</div>
       )}
+      {archive.notPurged.map(({ jobId, message }) => (
+        <div key={jobId} className="admin-warning">{`${jobId} was not purged. ${message}`}</div>
+      ))}
       <div className="admin-audit-list">
         {archive.listedEntries.length === 0 ? (
           <div className="admin-audit-row">
@@ -291,6 +295,9 @@ export default function AdminAuditArchiveSection({
           <small role="status">
             {`The reviewed plan keeps the latest ${archive.retainLatest}. Review again before a purge.`}
           </small>
+        )}
+        {archive.pruneCandidateCount > archive.purgeJobIds.length && (
+          <small>{`One purge takes the ${archive.purgeJobIds.length} oldest of the ${archive.pruneCandidateCount} candidates.`}</small>
         )}
       </form>
       <form className="admin-evidence-form" onSubmit={submitValidation}>

@@ -255,6 +255,7 @@ export const auditArchiveRetentionAfterPurge = {
 };
 
 export const auditArchivePurge = {
+  not_purged: [],
   purged_archive_count: 1,
   purged_entries: [auditArchiveRetention.entries[1]],
   retained_archive_count: 1,

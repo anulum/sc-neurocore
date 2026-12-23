@@ -17,7 +17,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { buildAdminShellModel } from "../adminShell";
-import { fetchStudioAuditQuarantineArchiveRetention, fetchStudioJobs, logoutStudioBrowserUser, setStudioAuthToken } from "../api/client";
+import {
+  createStudioAuditQuarantineArchive, fetchStudioAuditQuarantineArchiveRetention, fetchStudioJobs, logoutStudioBrowserUser,
+  purgeStudioAuditQuarantineArchiveRetention, setStudioAuthToken,
+} from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import AdminAuditArchiveSection from "./AdminAuditArchiveSection";
@@ -302,7 +305,8 @@ describe("the audit archives", () => {
 describe("a purge of archives", () => {
   it("takes what the reviewed plan names, and nothing once another number is typed", async () => {
     await archive(3);
-    const all = (await kept()).map((entry) => entry.archive_id);
+    const entries = await kept();
+    const all = entries.map((entry) => entry.archive_id);
     const plan = String(all.length - 1);
     await review(plan);
     expect(named()).toEqual(all.slice(-1));
@@ -317,9 +321,62 @@ describe("a purge of archives", () => {
     button(PURGE).form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await shows(() => sent().length > 0);
     await settled();
-    expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: all.length - 1 } }]);
+    expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: all.length - 1, reviewed_job_ids: [entries.at(-1)?.job_id] } }]);
     expect((await kept()).map((entry) => entry.archive_id)).toEqual(all.slice(0, -1));
     expect(warnings()).toEqual([]);
+  }, 120_000);
+
+  it("leaves an archive alone that the page showed as kept, also when another one was made meanwhile", async () => {
+    await archive(2);
+    const entries = await kept();
+    const all = entries.map((entry) => entry.archive_id);
+    await review(String(all.length - 1));
+    expect(named()).toEqual(all.slice(-1));
+    // Another page makes an archive, of which this one hears nothing: by number alone, a purge would take two now.
+    await createStudioAuditQuarantineArchive(1);
+    requests.length = 0;
+    await press(PURGE);
+    expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: all.length - 1, reviewed_job_ids: [entries.at(-1)?.job_id] } }]);
+    expect((await kept()).slice(1).map((entry) => entry.archive_id)).toEqual(all.slice(0, -1));
+    expect(figures()).toMatchObject({ "Last purge": `1 purged / ${all.length} retained`, "Prune candidates": "1" });
+    // The plan was read again: the archive the new one displaced is a candidate now, for the reader to see before the next purge.
+    expect(named()).toEqual(all.slice(-2, -1));
+    expect(warnings()).toEqual([]);
+  }, 120_000);
+
+  it("names an archive that was gone already, and takes the others", async () => {
+    await archive(3);
+    const entries = await kept();
+    await review(String(entries.length - 2));
+    const [one, oldest] = entries.slice(-2);
+    // Another page is quicker with one of the two.
+    await purgeStudioAuditQuarantineArchiveRetention(entries.length - 1, [oldest?.job_id ?? ""]);
+    await press(PURGE);
+    expect(warnings()).toEqual([`${String(oldest?.job_id)} was not purged. There is no such archive.`]);
+    expect(figures()["Last purge"]).toBe(`1 purged / ${entries.length - 2} retained / 1 not purged`);
+    const left = (await kept()).map((entry) => entry.job_id);
+    expect(left).toEqual(entries.slice(0, -2).map((entry) => entry.job_id));
+    expect(left).not.toContain(one?.job_id);
+  }, 120_000);
+
+  it("takes a thousand archives at once at most, the oldest ones, and says so", async () => {
+    await archive(1);
+    await review("1");
+    const plan = get().auditArchiveRetention;
+    const newest = plan?.entries[0];
+    if (!plan || !newest) throw new Error("The service has no plan.");
+    // So many archives would take the service minutes to make. The plan is made longer here, with jobs the service
+    // does not know: it takes a request with a thousand names, no more, and answers for each one.
+    const ids = Array.from({ length: 1001 }, (_, index) => `sj_f${index.toString(16).padStart(15, "0")}`);
+    const candidates = ids.map((job_id) => ({ ...newest, archive_id: `saqa_${job_id}`, disposition: "prune_candidate" as const, job_id }));
+    useStudioStore.setState({ auditArchiveRetention: { ...plan, entries: [newest, ...candidates], prune_candidate_count: 1001 } });
+    await shows(() => figures()["Prune candidates"] === "1001");
+    expect(section().textContent).toContain("One purge takes the 1000 oldest of the 1001 candidates.");
+    requests.length = 0;
+    await press(PURGE);
+    expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: 1, reviewed_job_ids: ids.slice(1) } }]);
+    expect(figures()["Last purge"]).toMatch(/^0 purged \/ \d+ retained \/ 1000 not purged$/);
+    expect(section().textContent).not.toContain("One purge takes");
   }, 120_000);
 
   it("is open again when the plan's number is, and closed when the plan takes nothing", async () => {

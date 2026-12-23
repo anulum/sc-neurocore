@@ -151,6 +151,7 @@ const auditArchiveRetention: StudioAuditQuarantineArchiveRetentionPlan = {
 };
 
 const auditArchivePurge: StudioAuditQuarantineArchivePurgeResult = {
+  not_purged: [{ job_id: "sj_gone", message: "There is no such archive.", reason: "missing" }],
   purged_archive_count: 1,
   purged_entries: [at(auditArchiveRetention.entries, 1)],
   retained_archive_count: 1,
@@ -464,8 +465,10 @@ describe("admin shell model", () => {
           retainedEventCount: 7,
         },
       ],
-      lastPurge: "1 purged / 1 retained",
+      lastPurge: "1 purged / 1 retained / 1 not purged",
+      notPurged: [{ jobId: "sj_gone", message: "There is no such archive." }],
       pruneCandidateCount: 1,
+      purgeJobIds: ["sj_old"],
       purgedArchiveCount: 1,
       reasonCounts: "chain_broken:1, legacy_row:2",
       retainedArchiveCount: 1,

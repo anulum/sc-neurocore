@@ -183,11 +183,11 @@ export function createStudioAdminActions(
       set(auditFailureState(error, "Audit archive restore failed"));
     }
   }),
-  purgeAuditQuarantineArchiveRetention: sessionAction(async (set, retainLatest) => {
+  purgeAuditQuarantineArchiveRetention: sessionAction(async (set, retainLatest, reviewedJobIds) => {
     // Without an answer nobody knows which archives are left, so the plan goes until it is read again.
     set({ ...auditLoadingState(), auditArchiveRetention: null });
     try {
-      const auditArchivePurge = await purgeStudioAuditQuarantineArchiveRetention(retainLatest);
+      const auditArchivePurge = await purgeStudioAuditQuarantineArchiveRetention(retainLatest, reviewedJobIds);
       const [operatorStatus, jobList, auditArchiveRetention] = await Promise.all([
         fetchStudioOperatorStatus(),
         fetchStudioJobs(),

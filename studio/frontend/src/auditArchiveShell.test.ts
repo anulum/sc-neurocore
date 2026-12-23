@@ -267,6 +267,7 @@ function archivePurge(
   overrides: Partial<StudioAuditQuarantineArchivePurgeResult> = {},
 ): StudioAuditQuarantineArchivePurgeResult {
   return {
+    not_purged: overrides.not_purged ?? [],
     purged_archive_count: overrides.purged_archive_count ?? 1,
     purged_entries: overrides.purged_entries ?? [
       archiveRetentionEntry({ archive_id: "archive-old", disposition: "prune_candidate" }),

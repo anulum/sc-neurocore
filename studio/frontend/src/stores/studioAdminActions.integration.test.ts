@@ -196,9 +196,11 @@ describe("audit", () => {
   it("purges by the retention plan and reads the plan again", async () => {
     const { jobId: older } = await archiveQuarantine();
     const { jobId: newest } = await archiveQuarantine();
+    await get().loadAuditQuarantineArchiveRetention(1);
+    const reviewed = (get().auditArchiveRetention?.entries ?? []).filter((entry) => entry.disposition === "prune_candidate").map((entry) => entry.job_id);
     requests.length = 0;
-    await get().purgeAuditQuarantineArchiveRetention(1);
-    expect(requests[0]).toStrictEqual({ call: "POST /api/studio/audit/quarantine/archive/purge", body: { retain_latest: 1 } });
+    await get().purgeAuditQuarantineArchiveRetention(1, reviewed);
+    expect(requests[0]).toStrictEqual({ call: "POST /api/studio/audit/quarantine/archive/purge", body: { retain_latest: 1, reviewed_job_ids: reviewed } });
     expect(sorted(calls().slice(1)))
       .toStrictEqual(sorted([STATUS, JOBS, "GET /api/studio/audit/quarantine/archive/retention?retain_latest=1"]));
     expect(get().auditArchivePurge?.purged_entries.map((entry) => entry.job_id)).toContain(older);
@@ -344,7 +346,7 @@ describe("a reader without the right to administer", () => {
     ["loadAuditQuarantineArchiveRetention", () => get().loadAuditQuarantineArchiveRetention(1)],
     ["validateAuditQuarantineArchive", () => get().validateAuditQuarantineArchive({}, null)],
     ["restoreAuditQuarantineArchive", () => get().restoreAuditQuarantineArchive({}, null)],
-    ["purgeAuditQuarantineArchiveRetention", () => get().purgeAuditQuarantineArchiveRetention(1)],
+    ["purgeAuditQuarantineArchiveRetention", () => get().purgeAuditQuarantineArchiveRetention(1, ["sj_0000000000000000"])],
     ["loadJobStatus", () => get().loadJobStatus()],
     ["loadIdentityServiceAccounts", () => get().loadIdentityServiceAccounts()],
     ["createIdentityBrowserUser", () => get().createIdentityBrowserUser({

@@ -42,7 +42,7 @@ export interface AdminPanelViewProps {
   onLoadIdentityServiceAccounts: () => Promise<void>;
   onLoadJobStatus: () => Promise<void>;
   onLoadOperatorStatus: () => Promise<void>;
-  onPurgeAuditArchiveRetention: (retainLatest: number) => Promise<void>;
+  onPurgeAuditArchiveRetention: (retainLatest: number, reviewedJobIds: readonly string[]) => Promise<void>;
   onRestoreAuditArchive: (
     archive: Record<string, unknown>,
     manifest: Record<string, unknown> | null,

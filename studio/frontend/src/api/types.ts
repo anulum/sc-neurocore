@@ -1090,8 +1090,18 @@ export interface StudioAuditQuarantineArchiveRetentionPlan {
   skipped_record_count: number;
 }
 
+/** An archive a purge was asked to remove and left alone. */
+export interface StudioAuditQuarantineArchiveNotPurged {
+  job_id: string;
+  /** The reason as a sentence. */
+  message: string;
+  /** It is among the newest that are kept, there is no such archive, or the job service refused to remove it. */
+  reason: "retained" | "missing" | "refused";
+}
+
 /** What a purge actually removed and kept, in the plan's own terms. */
 export interface StudioAuditQuarantineArchivePurgeResult {
+  not_purged: StudioAuditQuarantineArchiveNotPurged[];
   purged_archive_count: number;
   purged_entries: StudioAuditQuarantineArchiveRetentionEntry[];
   retained_archive_count: number;

@@ -379,7 +379,7 @@ export interface StudioState {
     archive: Record<string, unknown>,
     manifest: Record<string, unknown> | null,
   ) => Promise<void>;
-  purgeAuditQuarantineArchiveRetention: (retainLatest: number) => Promise<void>;
+  purgeAuditQuarantineArchiveRetention: (retainLatest: number, reviewedJobIds: readonly string[]) => Promise<void>;
   createEvidenceBundle: (request: StudioEvidenceBundleRequest) => Promise<void>;
   createEvidenceBundleForSurface: (
     surface: EvidenceBundleSurface,

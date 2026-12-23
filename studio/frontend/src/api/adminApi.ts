@@ -128,15 +128,18 @@ export const restoreStudioAuditQuarantineArchive = (
  * Carry out the purge {@link fetchStudioAuditQuarantineArchiveRetention} plans.
  *
  * This is the destructive half, and it is a separate call so the plan can be
- * read first.
+ * read first. The service makes the plan anew, so the request names what was
+ * read: an archive written since then moves another one out of the newest that
+ * are kept, and that one was shown as kept.
  *
  * @param retainLatest - How many archives to keep.
- * @returns What was purged and what was retained.
+ * @param reviewedJobIds - The archives the plan named for removal, up to a thousand; no other one is removed.
+ * @returns What was purged, what was retained and what was left alone against the request.
  */
-export const purgeStudioAuditQuarantineArchiveRetention = (retainLatest = 10) =>
+export const purgeStudioAuditQuarantineArchiveRetention = (retainLatest: number, reviewedJobIds: readonly string[]) =>
   post<StudioAuditQuarantineArchivePurgeResult>(
     "/studio/audit/quarantine/archive/purge",
-    { retain_latest: retainLatest },
+    { retain_latest: retainLatest, reviewed_job_ids: reviewedJobIds },
   );
 
 /**

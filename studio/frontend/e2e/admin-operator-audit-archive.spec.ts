@@ -94,7 +94,7 @@ test("admin audit archive controls create, review, and purge archives", async ({
     { archive: archivePayload, manifest: manifestPayload },
   ]);
   expect(api.bodies("/api/studio/audit/quarantine/archive/purge")).toEqual([
-    { retain_latest: 1 },
+    { retain_latest: 1, reviewed_job_ids: ["sj_old"] },
   ]);
   expect(api.requests("/api/studio/audit/quarantine/archive/retention?retain_latest=1")).toBe(2);
 });

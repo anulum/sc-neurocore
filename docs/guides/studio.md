@@ -1332,7 +1332,10 @@ section: operators can create a quarantine archive, review the retention plan
 with a bounded retain-latest value, paste path-free archive JSON plus an
 optional companion manifest for validation, materialise a restore artefact job,
 and execute the retention purge without copying host paths or raw audit files
-into the browser.
+into the browser. The purge names the archives that the reviewed plan showed as
+`prune_candidate`, at most the thousand oldest of them, and removes no other
+one, also when an archive was written after the review. The section then reads
+the plan again and shows each named archive that was not purged, with the reason.
 Administrators can materialise a validated quarantine archive into confined
 restore artefacts through `POST /api/studio/audit/quarantine/archive/restore`.
 The route validates the archive and optional manifest, then writes
