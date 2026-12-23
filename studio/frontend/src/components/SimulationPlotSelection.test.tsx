@@ -4,71 +4,181 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Heatmap selection through mounted UI
+// SC-NeuroCore — cases for choosing parameters by a click on the heatmap
+
 // @vitest-environment happy-dom
 
+import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { drawPlotPanel, type Drawing, type DrawnRect } from "../plots/plotTestSupport";
 import { useStudioStore } from "../stores/studio";
-import { studioAnalysisKey, studioExperimentKey } from "../studioExperimentKey";
-import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import SimulationPlot from "./SimulationPlot";
 
-const initial = useStudioStore.getState();
-let root: Root | undefined;
-afterEach(async () => {
-  await act(async () => { root?.unmount(); await Promise.resolve(); });
-  useStudioStore.setState(initial, true);
-  document.body.replaceChildren();
-  vi.restoreAllMocks(); vi.unstubAllGlobals();
+const { getState, setState } = useStudioStore;
+const initial = getState();
+const page = window as unknown as Window;
+let server: CandidateTestServer | undefined;
+let root: Root;
+let host: HTMLDivElement;
+let canvas: HTMLCanvasElement;
+let shown: () => Drawing;
+/** Hardware compiled for the parameters in force before a click. */
+const PREVIOUS = "module previous; endmodule";
+
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  page.happyDOM.setURL(server.origin);
+  page.happyDOM.settings.fetch.requestHeaders = [{
+    url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
+    headers: { "sec-fetch-site": "same-origin" },
+  }];
+}, 90_000);
+afterAll(async () => { await server?.stop(); });
+
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => { root.render(<SimulationPlot />); });
+  const element = host.querySelector("canvas");
+  if (element === null) throw new Error("The plot did not mount");
+  canvas = element;
+  shown = drawPlotPanel(canvas, page, 400, 300);
+  // The canvas fills its panel, which stands somewhere on the page.
+  canvas.getBoundingClientRect = () => new DOMRect(20, 10, 400, 300);
 });
 
-it.each((["model", "ode"] as const).flatMap((sourceMode) =>
-  (["current", "stale", "busy", "invalid", "missing"] as const).map((condition) => ({ sourceMode, condition }))))("handles $sourceMode heatmap click with $condition context", async ({ sourceMode, condition }) => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-  const fetch = vi.fn<typeof globalThis.fetch>().mockRejectedValue(new Error("Controlled simulation failure"));
-  vi.stubGlobal("fetch", fetch);
-  useStudioStore.setState({ sourceMode, activeTab: "heatmap", modelParams: { x: 1, y: 2 }, odeParams: { x: 1, y: 2 },
-    verilogSrc: "module previous; endmodule",
-    heatmapResult: { param_x: "x", param_y: "y", x_values: [3], y_values: [4], rates: condition === "missing" ? [] : [[1]], rate_min: 1, rate_max: 1,
-      analysis_metadata: { analysis_type: "heatmap", evidence_classification: "analysis", input_sha256: "a".repeat(64),
-        result_sha256: "b".repeat(64), output_keys: ["rates"], schema_version: "studio.analysis-result.v1", source: sourceMode, status: "completed" } },
-  });
-  const seeded = useStudioStore.getState(), key = studioAnalysisKey(studioSimulationConfigInput(seeded), "heatmap", seeded);
-  // Seed a completed-analysis context; lifecycle production is tested separately.
-  useStudioStore.setState({ analysisExperimentKey: key, heatmapExperimentKey: key });
-  if (condition === "stale") {
-    useStudioStore.setState({ duration: 200 });
-    useStudioStore.setState({ analysisExperimentKey: studioExperimentKey(studioSimulationConfigInput(useStudioStore.getState())) });
-  }
-  if (condition === "busy") useStudioStore.setState({ isSimulating: true });
-  if (condition === "invalid") {
-    const heatmap = useStudioStore.getState().heatmapResult;
-    if (!heatmap) throw new Error("Missing seeded heatmap");
-    useStudioStore.setState({ heatmapResult: { ...heatmap, x_values: [Number.NaN] } });
-  }
-  const container = document.createElement("div"); document.body.append(container);
-  root = createRoot(container);
-  await act(async () => { root?.render(<SimulationPlot />); await Promise.resolve(); });
-  const canvas = container.querySelector("canvas");
-  if (!canvas) throw new Error("Heatmap canvas missing");
-  canvas.width = 300; canvas.height = 150;
-  await act(async () => { canvas.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 100, clientY: 40 }));
-    await Promise.resolve(); });
-  if (condition === "current") {
-    expect(useStudioStore.getState()[sourceMode === "model" ? "modelParams" : "odeParams"]).toEqual({ x: 3, y: 4 });
-    expect(useStudioStore.getState().verilogSrc).toBe("");
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(useStudioStore.getState().error).toBe("Controlled simulation failure");
-  } else {
-    expect(useStudioStore.getState()[sourceMode === "model" ? "modelParams" : "odeParams"]).toEqual({ x: 1, y: 2 });
-    expect(useStudioStore.getState().verilogSrc).toBe("module previous; endmodule");
-    expect(fetch).not.toHaveBeenCalled();
-    if (condition === "stale") expect(useStudioStore.getState().error).toContain("other settings");
-    if (condition === "invalid") expect(useStudioStore.getState().error).toContain("finite values");
-    if (condition === "missing") expect(useStudioStore.getState().error).toContain("no measured firing rate");
-    if (condition === "busy") expect(useStudioStore.getState().isSimulating).toBe(true);
-  }
+afterEach(() => {
+  act(() => { root.unmount(); });
+  host.remove();
+  setState(initial, true);
+  page.happyDOM.settings.canvasAdapter = null;
+  Object.assign(window, { devicePixelRatio: 1 });
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 });
+
+/**
+ * Wait until the service has answered the run in progress.
+ *
+ * @throws {Error} When the run is still in progress after thirty seconds.
+ */
+async function settled(): Promise<void> {
+  const end = Date.now() + 30_000;
+  while (getState().isSimulating) {
+    if (Date.now() > end) throw new Error("The run did not end");
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  }
+}
+
+/**
+ * Sweep two parameters through the service and show the map.
+ *
+ * @param sourceMode - Whether a catalogue model or the author's equation is swept.
+ * @returns The map, and its cells as the canvas shows them, row by row from the lowest.
+ */
+async function sweep(sourceMode: "model" | "ode") {
+  // Choosing the model runs it, and it draws at random: without a seed only a fresh run is allowed.
+  act(() => { setState({ trial: "fresh" }); });
+  await act(async () => { await getState().selectModel("SCStochasticRateAdaptationNeuron"); });
+  await settled();
+  expect(getState().error).toBeNull();
+  act(() => {
+    setState({
+      sourceMode, trial: "replay", seed: null, dt: 1, duration: 64, current: 60, protocol: "constant",
+      equations: ["dv/dt = -v / tau + gain * I"], odeParams: { tau: 5, gain: 3 },
+      modelParams: { f_max: 240, delta_a: 0.05, seed: 194 }, activeTab: "heatmap", verilogSrc: PREVIOUS,
+      sweepParam: sourceMode === "ode" ? "tau" : "f_max", sweepParamY: sourceMode === "ode" ? "gain" : "delta_a",
+    });
+  });
+  await act(async () => { await getState().runHeatmap(); });
+  expect(getState().error).toBeNull();
+  const map = getState().heatmapResult;
+  if (map === null) throw new Error("No map came back");
+  // Before the cells come the ground of the plot and that of its panel.
+  const cells = shown().rects.filter(({ outline }) => !outline).slice(2);
+  expect(cells).toHaveLength(map.x_values.length * map.y_values.length);
+  return { map, cells };
+}
+
+/**
+ * Click on the canvas.
+ *
+ * @param x - Where, in device pixels from its left edge.
+ * @param y - Where, in device pixels from its top edge.
+ */
+function click(x: number, y: number): void {
+  const init = { bubbles: true, clientX: 20 + x / window.devicePixelRatio, clientY: 10 + y / window.devicePixelRatio };
+  act(() => { canvas.dispatchEvent(new MouseEvent("click", init)); });
+}
+
+/** The middle of a cell; each is drawn one CSS pixel over its neighbours. */
+const middle = ({ x, y, width, height }: DrawnRect): [number, number] =>
+  [x + (width - window.devicePixelRatio) / 2, y + (height - window.devicePixelRatio) / 2];
+
+it.each([["model", 1], ["ode", 2]] as const)("runs the %s again with the values of the cell under the pointer, at %i device pixels each", async (sourceMode, ratio) => {
+  Object.assign(window, { devicePixelRatio: ratio });
+  const { map, cells } = await sweep(sourceMode);
+  const [column, row] = [2, 3];
+  const cell = cells[row * map.x_values.length + column];
+  if (cell === undefined) throw new Error("The map has no such cell");
+
+  click(...middle(cell));
+
+  // The view changes at once, and hardware compiled for the former parameters goes.
+  expect(getState()).toMatchObject({ isSimulating: true, activeTab: "trace", verilogSrc: "" });
+  await settled();
+  expect(getState().error).toBeNull();
+  expect(sourceMode === "model" ? getState().modelParams : getState().odeParams).toMatchObject({
+    [map.param_x]: map.x_values[column], [map.param_y]: map.y_values[row],
+  });
+  expect(getState().result?.stats.rate_hz).toBe(map.rates[row]?.[column]);
+}, 90_000);
+
+it("takes the outermost cells and nothing past them", async () => {
+  const { map, cells } = await sweep("ode");
+  const [left, bottom] = [cells[0], cells[0]];
+  const [right, top] = [cells[map.x_values.length - 1], cells.at(-1)];
+  if (!left || !bottom || !right || !top) throw new Error("The map has no cells");
+  const { odeParams, result } = getState();
+  const [x, y] = middle(left);
+
+  click(left.x - 2, y);
+  click(right.x + right.width + 1, y);
+  click(x, top.y - 2);
+  click(x, bottom.y + bottom.height + 1);
+
+  expect(getState()).toMatchObject({ activeTab: "heatmap", isSimulating: false, error: null, verilogSrc: PREVIOUS });
+  expect(getState().odeParams).toBe(odeParams);
+  expect(getState().result).toBe(result);
+
+  click(...middle(right));
+  expect(getState().odeParams).toMatchObject({ [map.param_x]: map.x_values.at(-1), [map.param_y]: map.y_values[0] });
+  await settled();
+
+  act(() => { getState().setActiveTab("heatmap"); });
+  // The first run made the map one of another experiment, which a click says.
+  click(...middle(top));
+  expect(getState().error).toContain("computed with other settings");
+  expect(getState().odeParams).toMatchObject({ [map.param_y]: map.y_values[0] });
+}, 90_000);
+
+it("takes a click for a choice only on the heatmap", async () => {
+  const { cells } = await sweep("ode");
+  const [cell] = cells;
+  if (cell === undefined) throw new Error("The map has no cells");
+  const { odeParams } = getState();
+  act(() => { getState().setActiveTab("trace"); });
+
+  click(...middle(cell));
+
+  expect(getState()).toMatchObject({ activeTab: "trace", isSimulating: false, error: null });
+  expect(getState().odeParams).toBe(odeParams);
+  act(() => { setState({ activeTab: "heatmap", heatmapResult: null }); });
+  click(...middle(cell));
+  expect(getState()).toMatchObject({ activeTab: "heatmap", isSimulating: false, error: null });
+}, 90_000);

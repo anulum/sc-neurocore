@@ -4,132 +4,124 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — the simulation plot's render timing mark, through the mounted plot
+// SC-NeuroCore — cases for the render timing mark of the plot
+
 // @vitest-environment happy-dom
 
+import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { SimulateResponse } from "../api/client";
+import { completedRun, drawPlotPanel, type Drawing } from "../plots/plotTestSupport";
+import { PLOT_COLORS } from "../simulationPlotCanvas";
 import { useStudioStore } from "../stores/studio";
 import SimulationPlot from "./SimulationPlot";
 
+const page = window as unknown as Window;
 const initial = useStudioStore.getState();
-let root: Root | undefined;
-let container: HTMLDivElement;
+let root: Root;
+let host: HTMLDivElement;
+let shown: () => Drawing;
 
 /**
- * Return a stand-in 2D context: every method does nothing, `measureText` has a width.
+ * Put the plot on the page, in a panel of this size.
  *
- * The plot's drawing code is exercised elsewhere; these cases need only that a
- * drawing call succeeds, as it does in a browser.
- *
- * @returns The context.
+ * @param width - The width of the panel in CSS pixels.
  */
-function standInContext(): CanvasRenderingContext2D {
-  const fields: Record<string | symbol, unknown> = {
-    measureText: () => ({ width: 10 }),
-    createLinearGradient: () => ({ addColorStop: () => undefined }),
-  };
-  return new Proxy(fields, {
-    get: (target, key) => (key in target ? target[key] : () => undefined),
-    set: (target, key, value) => {
-      target[key] = value;
-      return true;
-    },
-  }) as unknown as CanvasRenderingContext2D;
+function mount(width = 400): void {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => { root.render(<SimulationPlot />); });
+  shown = drawPlotPanel(host.querySelector("canvas"), page, width, 300);
 }
 
-/**
- * Build a simulation result of two samples.
- *
- * @param last - The second sample of `v`, so two results differ.
- * @returns The result.
- */
-function simulation(last: number): SimulateResponse {
-  return {
-    current_trace: [1, 1],
-    dt: 0.1,
-    model_name: "custom",
-    n_steps: 2,
-    run_metadata: {
-      dt: 0.1, evidence_classification: "simulation", input_sha256: "1".repeat(64), n_steps: 2,
-      result_sha256: "2".repeat(64), sample_count: 2, schema_version: "studio.simulation-run.v1", source: "ode",
-      spike_count: 0, status: "completed", state_variables: ["v"],
-    },
-    spike_count: 0,
-    spikes: [],
-    states: { v: [0, last] },
-    stats: { isi_cv: null, isi_histogram: null, isi_mean_ms: null, rate_hz: 0 },
-    time: [0, 0.1],
-  };
+/** Take the plot from the page. */
+function unmount(): void {
+  act(() => { root.unmount(); });
+  host.remove();
 }
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => standInContext());
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(
-    { width: 400, height: 300, top: 0, left: 0, right: 400, bottom: 300, x: 0, y: 0, toJSON: () => ({}) },
-  );
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  useStudioStore.setState({ activeTab: "trace", result: null });
+  mount();
 });
 
-afterEach(async () => {
-  await act(async () => { root?.unmount(); await Promise.resolve(); });
+afterEach(() => {
+  unmount();
   useStudioStore.setState(initial, true);
-  document.body.replaceChildren();
+  page.happyDOM.settings.canvasAdapter = null;
   performance.clearMarks();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
 });
 
 /** The trace-drawn marks recorded so far. */
-function traceMarks(): number {
-  return performance.getEntriesByName("studio:trace-drawn", "mark").length;
-}
+const marks = (): number => performance.getEntriesByName("studio:trace-drawn", "mark").length;
+
+/** How many traces the canvas shows. */
+const traces = (): number => shown().lines.filter(({ colour }) => colour === PLOT_COLORS[0]).length;
 
 /**
  * Put a state into the store and let the plot draw it.
  *
- * @param state - The store fields of the case.
+ * @param state - The fields of the case.
  */
-async function show(state: Partial<ReturnType<typeof useStudioStore.getState>>): Promise<void> {
-  await act(async () => {
-    useStudioStore.setState(state);
-    root?.render(<SimulationPlot />);
-    await Promise.resolve();
-  });
+function show(state: Partial<ReturnType<typeof useStudioStore.getState>>): void {
+  act(() => { useStudioStore.setState(state); });
+}
+
+/** Make the plot draw again, as a window of another size does. */
+function redraw(): void {
+  act(() => { window.dispatchEvent(new Event("resize")); });
 }
 
 describe("SimulationPlot render timing", () => {
-  it("marks each new result's trace once, and not a redraw of the same trace", async () => {
-    await show({ activeTab: "trace", result: simulation(0.1) });
-    expect(traceMarks()).toBe(1);
-    await act(async () => { window.dispatchEvent(new Event("resize")); await Promise.resolve(); });
-    expect(traceMarks()).toBe(1);
-    await show({ result: simulation(0.2) });
-    expect(traceMarks()).toBe(2);
+  it("marks each new result's trace once, and not a redraw of the same trace", () => {
+    show({ result: completedRun({ v: [0, 0.1] }) });
+    expect([marks(), traces()]).toEqual([1, 1]);
+    redraw();
+    expect([marks(), traces()]).toEqual([1, 1]);
+    show({ result: completedRun({ v: [0, 0.2] }) });
+    expect([marks(), traces()]).toEqual([2, 1]);
   });
 
-  it("marks nothing while another view, or no result, is drawn", async () => {
-    await show({ activeTab: "trace", result: null });
-    expect(traceMarks()).toBe(0);
-    await show({ activeTab: "bifurcation", result: simulation(0.1) });
-    expect(traceMarks()).toBe(0);
+  it("marks nothing while another view, or no result, is drawn", () => {
+    redraw();
+    expect([marks(), traces()]).toEqual([0, 0]);
+    show({ activeTab: "bifurcation", result: completedRun({ v: [0, 0.1] }) });
+    expect([marks(), traces()]).toEqual([0, 0]);
   });
 
-  it("draws the same markup whether or not the timeline takes marks", async () => {
-    await show({ activeTab: "trace", result: simulation(0.1) });
-    const marked = container.innerHTML;
-    await act(async () => { root?.unmount(); await Promise.resolve(); });
-    root = createRoot(container);
-    vi.spyOn(performance, "mark").mockImplementation(() => {
-      throw new Error("no timeline");
-    });
-    await show({ activeTab: "trace", result: simulation(0.1) });
-    expect(container.innerHTML).toBe(marked);
+  it("marks a result only when its panel has room for the trace", () => {
+    unmount();
+    mount(99);
+    show({ result: completedRun({ v: [0, 0.1] }) });
+    expect(marks()).toBe(0);
+    shown = drawPlotPanel(host.querySelector("canvas"), page, 400, 300);
+    redraw();
+    expect([marks(), traces()]).toEqual([1, 1]);
+  });
+
+  it("draws the same page and picture where the timeline takes no marks", () => {
+    const result = completedRun({ v: [0, 0.1] });
+    show({ result });
+    const [markup, picture] = [host.innerHTML, shown()];
+    unmount();
+    performance.clearMarks();
+    // A page without User Timing has no such method.
+    Object.defineProperty(performance, "mark", { configurable: true, value: undefined });
+    try {
+      show({ result: null });
+      mount();
+      show({ result });
+      expect(marks()).toBe(0);
+      expect(host.innerHTML).toBe(markup);
+      expect(shown()).toEqual(picture);
+    } finally {
+      Reflect.deleteProperty(performance, "mark");
+    }
+    expect(typeof performance.mark).toBe("function");
   });
 });

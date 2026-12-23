@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — cases for what the plot panel says beside its canvas
 
 // @vitest-environment happy-dom
 
@@ -12,43 +12,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { FICurveResponse, SimulateResponse } from "../api/client";
+import type { FICurveResponse } from "../api/client";
+import { completedRun } from "../plots/plotTestSupport";
 import { useStudioStore } from "../stores/studio";
 import SimulationPlot from "./SimulationPlot";
 
 const initial = useStudioStore.getState();
 let host: HTMLDivElement;
 let root: Root;
-
-const simulationResult: SimulateResponse = {
-  current_trace: [1, 1],
-  dt: 0.1,
-  model_name: "custom",
-  n_steps: 2,
-  run_metadata: {
-    dt: 0.1,
-    evidence_classification: "simulation",
-    input_sha256: "1".repeat(64),
-    n_steps: 2,
-    result_sha256: "2".repeat(64),
-    sample_count: 2,
-    schema_version: "studio.simulation-run.v1",
-    source: "ode",
-    spike_count: 0,
-    status: "completed",
-    state_variables: ["v"],
-  },
-  spike_count: 0,
-  spikes: [],
-  states: { v: [0, 0.1] },
-  stats: {
-    isi_cv: null,
-    isi_histogram: null,
-    isi_mean_ms: null,
-    rate_hz: 0,
-  },
-  time: [0, 0.1],
-};
 
 const fiResult: FICurveResponse = {
   analysis_metadata: {
@@ -72,7 +43,7 @@ const fiResult: FICurveResponse = {
  */
 function show(state: Partial<ReturnType<typeof useStudioStore.getState>> = {}): void {
   act(() => {
-    useStudioStore.setState({ activeTab: "trace", result: simulationResult, ...state });
+    useStudioStore.setState({ activeTab: "trace", result: completedRun({ v: [0, 0.1] }), ...state });
     root.render(<SimulationPlot />);
   });
 }
@@ -98,7 +69,7 @@ describe("SimulationPlot", () => {
   it("names the evidence of the run beside its trace", () => {
     show();
 
-    for (const item of ["class simulation", "source ode", "status completed", "in 1111111111", "out 2222222222"]) {
+    for (const item of ["class simulation", "source model", "status completed", "in 1111111111", "out 2222222222"]) {
       expect(host.textContent).toContain(item);
     }
   });
@@ -125,11 +96,14 @@ describe("SimulationPlot", () => {
     expect(host.textContent).not.toContain("class simulation");
   });
 
-  it("offers the action that fills an empty view", () => {
+  it("offers the action that fills an empty view, unless a run is in progress", () => {
     show({ activeTab: "network" });
 
     expect(host.textContent).toContain("No E-I network run yet");
     expect(buttons()).toEqual(["Run E-I network"]);
+    expect(host.querySelector("button")?.disabled).toBe(false);
+    show({ activeTab: "network", isSimulating: true });
+    expect(host.querySelector("button")?.disabled).toBe(true);
   });
 
   it("keeps the trace view's table and heading", () => {
