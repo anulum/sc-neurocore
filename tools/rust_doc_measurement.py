@@ -458,6 +458,52 @@ def _case(
     return RustDebtCase(path, matches[0].identity)
 
 
+def _is_measured_library(message: Mapping[str, object], library: tuple[str, str, str]) -> bool:
+    """Tell whether Cargo printed this message for the library with this manifest, name and source."""
+    manifest, name, source = library
+    if message.get("manifest_path") != manifest:
+        return False
+    target = _object(message.get("target"))
+    return target.get("name") == name and target.get("src_path") == source and _is_library(target)
+
+
+def _library_run(
+    raw: str, library: tuple[str, str, str]
+) -> tuple[list[dict[str, object]], list[str]]:
+    """Read the library's missing-doc diagnostics and built files from one successful Cargo run."""
+    diagnostics: list[dict[str, object]] = []
+    finished = artifact = False
+    files: object = None
+    for line in raw.splitlines():
+        message = _object(json.loads(line))
+        reason = message.get("reason")
+        if reason == "build-finished":
+            if finished or message.get("success") is not True:
+                raise RustMeasurementError("Cargo did not finish one successful Rust measurement.")
+            finished = True
+        if reason not in {"compiler-artifact", "compiler-message"}:
+            continue
+        if not _is_measured_library(message, library):
+            continue
+        if reason == "compiler-artifact":
+            if artifact or message.get("fresh") is not False:
+                raise RustMeasurementError(
+                    "Cargo did not prove one fresh selected library compilation."
+                )
+            artifact = True
+            files = message.get("filenames")
+            continue
+        diagnostic = _object(message.get("message"))
+        code = diagnostic.get("code")
+        if isinstance(code, dict) and code.get("code") == "missing_docs":
+            diagnostics.append(diagnostic)
+    if not finished or not artifact:
+        raise RustMeasurementError(
+            "Cargo omitted successful measurement or library artifact proof."
+        )
+    return diagnostics, cast(list[str], files)
+
+
 def measure_rust_findings(
     root: Path,
     manifest: str,
@@ -521,41 +567,11 @@ def measure_rust_findings(
             f'sc_neurocore_doc_execution="{uuid4().hex}"',
         )
         raw = _run(root, list(argv), environment)
+        diagnostics, libraries = _library_run(
+            raw, (str(root / manifest), target_name, target_source)
+        )
         cases: set[RustDebtCase] = set()
-        finished = artifact = False
-        libraries: object = None
-        for line in raw.splitlines():
-            message = _object(json.loads(line))
-            reason = message.get("reason")
-            if reason == "build-finished":
-                if finished or message.get("success") is not True:
-                    raise RustMeasurementError(
-                        "Cargo did not finish one successful Rust measurement."
-                    )
-                finished = True
-            if reason not in {"compiler-artifact", "compiler-message"}:
-                continue
-            if message.get("manifest_path") != str(root / manifest):
-                continue
-            target = _object(message.get("target"))
-            if (
-                target.get("name") != target_name
-                or target.get("src_path") != target_source
-                or not _is_library(target)
-            ):
-                continue
-            if reason == "compiler-artifact":
-                if artifact or message.get("fresh") is not False:
-                    raise RustMeasurementError(
-                        "Cargo did not prove one fresh selected library compilation."
-                    )
-                artifact = True
-                libraries = message.get("filenames")
-                continue
-            diagnostic = _object(message.get("message"))
-            code = diagnostic.get("code")
-            if not isinstance(code, dict) or code.get("code") != "missing_docs":
-                continue
+        for diagnostic in diagnostics:
             case = _case(
                 root, workspace_root, diagnostic, symbols, admit_expansions=admit_expansions
             )
@@ -564,11 +580,7 @@ def measure_rust_findings(
                     "Rust missing-doc declaration identities are duplicated."
                 )
             cases.add(case)
-        if not finished or not artifact:
-            raise RustMeasurementError(
-                "Cargo omitted successful measurement or library artifact proof."
-            )
-        for library in cast(list[str], libraries):
+        for library in libraries:
             discard_library(Path(library))
         declarations = {RustDebtCase(path, "/crate") for path in symbols}
         declarations.update(
