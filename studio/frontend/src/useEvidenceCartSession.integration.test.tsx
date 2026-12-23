@@ -164,13 +164,27 @@ describe.each(RUNS)("a finished $kind", ({ kind, action, slot, finished }) => {
     expect(said()).toBeNull();
   }, 120_000);
 
-  it("bears the name of the model it was asked for, also when the equations are chosen as soon as it is there", async () => {
+  it("stays when the equations are chosen as soon as it is there, which takes it off the page", async () => {
     const leave = useStudioStore.subscribe((state, before) => {
-      if (state[slot] !== null && state[slot] !== before[slot]) state.setSourceMode("ode");
+      if (state[slot] !== null && state[slot] !== before[slot]) setTimeout(() => { state.setSourceMode("ode"); }, 0);
+    });
+    try { await cart()[action](); } finally { leave(); }
+    await expect.poll(() => get().sourceMode).toBe("ode");
+    expect(get()[slot]).toBeNull();
+    await expect.poll(() => cart().cart.items.map(({ sourceName }) => sourceName)).toEqual([MODEL]);
+    expect(cart().cart.items[0]).toMatchObject({ payload: { source_mode: "model" } });
+  }, 120_000);
+
+  it("bears the name of the model it was asked for, wherever the page is when the run ends", async () => {
+    // No click gets between a result and the end of its run, but the store may: the name is taken when the run starts.
+    const leave = useStudioStore.subscribe((state, before) => {
+      if (state[slot] !== null && state[slot] !== before[slot]) {
+        useStudioStore.setState({ sourceMode: "ode", selectedModelName: "AdExNeuron" });
+      }
     });
     try { await cart()[action](); } finally { leave(); }
     await expect.poll(() => cart().cart.items.length).toBe(1);
-    expect(get().sourceMode).toBe("ode");
+    expect([get().sourceMode, get().selectedModelName]).toEqual(["ode", "AdExNeuron"]);
     expect(cart().cart.items[0]).toMatchObject({ sourceName: MODEL, payload: { source_mode: "model" } });
   }, 120_000);
 

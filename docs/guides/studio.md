@@ -537,7 +537,10 @@ browser draws stays bounded. The result data are not changed; this applies
 wherever a series is longer than the server's own display projection, such as
 an imported trace. A series whose horizontal values do not increase (a phase
 portrait) is drawn in full. Every parameter slider carries its name and unit
-and states its value for assistive technology.
+and states its value for assistive technology. A value that an example, a
+project or a link brings may lie outside a slider's usual bounds or between its
+steps. The slider then reaches as far again beyond the value and takes finer
+steps, so that its thumb stands at the value.
 
 ### Characterisation Dashboard
 
@@ -596,7 +599,12 @@ simulation accepts a nonzero `bias` only with the `sine` protocol.
 - **Session save/load**: save named sessions to localStorage
 - **Shareable URLs**: state encoded in URL hash (click **Share link**)
 - **10 preset experiments**: threshold exploration, adaptation, bursting, chaos,
-  hardware comparison, and more
+  hardware comparison, and more. Each is simulated once with the settings that
+  the sliders then show; an f-I curve or a precision comparison that it suggests
+  follows. Nothing computed for the former experiment stays on the page. A
+  current, duration, protocol or seed that you change while an example is
+  loading stands. If you change the equations or parameters meanwhile, the
+  example is not opened, and the page says so
 - **CSV export**: download the full-resolution raw traces at their post-step
   sample times as comma-separated values
 - **JSON export**: download the complete simulation response (raw traces,

@@ -18,7 +18,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
-import ParameterSliders, { sliderBounds } from "./ParameterSliders";
+import ParameterSliders, { boundsHolding, sliderBounds } from "./ParameterSliders";
 
 describe("sliderBounds", () => {
   it("uses the curated range when it is a valid interval", () => {
@@ -54,6 +54,25 @@ describe("integer constructor slider bounds", () => {
     expect(sliderBounds(0, null, "int")).toEqual([-2, 2, 1]);
     expect(sliderBounds(-3, null, "int")).toEqual([-9, 3, 1]);
     expect(sliderBounds(3, [9, 1], "int")).toEqual([-3, 9, 1]);
+  });
+});
+
+describe("the bounds of a slider that is given a value", () => {
+  it.each<[string, [number, number, number | "any"], number, [number, number, number | "any"]]>([
+    ["stay as usual for a value on their steps", [-100, 100, 0.1], 12.5, [-100, 100, 0.1]],
+    ["stay as usual at the bound itself", [10, 2000, 10], 2000, [10, 2000, 10]],
+    ["reach as far again above a larger value", [-100, 100, 0.1], 500, [-100, 1000, 0.1]],
+    ["reach as far again below a smaller negative value", [-100, 100, 0.1], -250, [-500, 100, 0.1]],
+    ["begin at a smaller positive value, and stay above zero", [10, 2000, 10], 4, [4, 2000, 1]],
+    ["end at a larger negative value, and stay below zero", [-9, -5, 1], -2, [-9, -2, 1]],
+    ["become as fine as the value", [-100, 100, 0.1], 0.04, [-100, 100, 0.01]],
+    ["become as fine as a whole number", [10, 2000, 10], 255, [10, 2000, 1]],
+    ["become both wider and finer", [10, 2000, 10], 4000.25, [10, 8000.5, 0.01]],
+    ["have no step for a value with many digits", [-100, 100, 0.1], 1 / 3, [-100, 100, "any"]],
+    ["keep the finest step that is offered", [-100, 100, 0.1], 0.0000007, [-100, 100, 1e-7]],
+    ["stay without a step if they had none", [1, 9, "any"], 12.345, [1, 24.69, "any"]],
+  ])("%s", (_, usual, value, expected) => {
+    expect(boundsHolding(usual, value)).toEqual(expected);
   });
 });
 
@@ -236,6 +255,29 @@ it("preserves seed drafts exactly and replays the chosen Poisson trial", async (
   expect(result.experiment?.randomness).toMatchObject({ seed: 123, trial: "replay" });
   expect(result.experiment?.parameters.rate_hz).toBe(85);
 }, 30_000);
+
+it("holds a loaded current and duration, and keeps its room while they are moved", async () => {
+  await openModel("PerfectIntegratorNeuron");
+  const reach = (label: string) => { const { min, max, step, value } = input(label); return [min, max, step, value]; };
+  await act(async () => { useStudioStore.setState({ current: 500, duration: 4000 }); });
+  expect([reach("I"), reach("T (ms)")]).toEqual([["-100", "1000", "0.1", "500"], ["10", "8000", "10", "4000"]]);
+  await edit("I", "20");
+  await edit("T (ms)", "50");
+  // The room does not shrink under the thumb.
+  expect([reach("I"), reach("T (ms)")]).toEqual([["-100", "1000", "0.1", "20"], ["10", "8000", "10", "50"]]);
+  expect(useStudioStore.getState()).toMatchObject({ current: 20, duration: 50 });
+  await act(async () => { useStudioStore.setState({ current: 0.04 }); });
+  expect(reach("I")).toEqual(["-100", "100", "0.01", "0.04"]);
+  expect(input("I").getAttribute("aria-valuetext")).toBe("0.0400");
+  await simulation();
+}, 30_000);
+
+it("holds a loaded parameter outside the range that its model declares", async () => {
+  await openModel("AdExNeuron");
+  const declared = Number(input("tau_w (ms)").max);
+  await act(async () => { useStudioStore.setState((state) => ({ modelParams: { ...state.modelParams, tau_w: 2 * declared } })); });
+  expect([input("tau_w (ms)").value, input("tau_w (ms)").max]).toEqual([String(2 * declared), String(4 * declared)]);
+});
 
 it("runs the edited ODE and its sinusoidal input independently of an inactive model seed", async () => {
   await act(async () => {

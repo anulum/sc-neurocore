@@ -16,6 +16,7 @@ import { studioProjectFailureState } from "../studioProjectState";
 import type { StudioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState } from "../compilerStoreState";
 import {
+  formerResultsClearedState,
   modelDetailLoadedState,
   modelSelectionStartedState,
   modelsLoadedState,
@@ -45,6 +46,14 @@ import {
   thresholdState,
 } from "../studioInputState";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
+
+/** What the reader has edited since a moment, as against what a choice made at that moment brings. */
+interface LaterEdits {
+  /** Whether the equations or the parameters of what is run were edited. */
+  source: () => boolean;
+  /** Leave the run settings that were edited out of what the choice brings. */
+  keep: (patch: Partial<StudioState>) => Partial<StudioState>;
+}
 
 /**
  * The experiment workspace's actions: the inputs being edited, the template, model and preset catalogues they are
@@ -76,6 +85,10 @@ export interface StudioWorkspaceActionBinding {
  * switch of source and a restored experiment each outdate the model details still on their way; the counters that do
  * so live in this closure, which is why the restore step is returned with the actions.
  *
+ * A run setting that the reader edits while a choice is still loading stands: the choice brings the others. Equations
+ * and parameters edited meanwhile are work that an example would replace, so the example is not opened then and the
+ * page says so. Whatever takes the page over, the results of the former experiment go.
+ *
  * A preset or a project that is still loading gives way to what the reader chose after it. A choice made here is counted
  * in `versions.chosen`, by which a project that arrives after it knows that it must not replace it. A project retires a
  * pending preset only when it has arrived: one that cannot be loaded must not leave the preset half applied. What a
@@ -98,13 +111,36 @@ export function createStudioWorkspaceActions(
    * opens with is not the reader's choice, so it does not count.
    */
   let experimentChoice = 0;
-  /** Counts the currents the reader set, so that a model still loading does not put its default over a newer one. */
-  let currentEdits = 0;
+  /** Counts the edits of each run setting, by its field, and under "source" those of the equations and parameters. */
+  const edits = new Map<string, number>();
   /** The selection whose details are on their way, by its version, or null. */
   let detailsPending: number | null = null;
   let modelsLoadVersion = 0;
   let presetsLoadVersion = 0;
   let templatesLoadVersion = 0;
+
+  /**
+   * Count an edit of the reader's.
+   *
+   * @param field - The run setting, or "source".
+   */
+  const edited = (field: "current" | "dt" | "duration" | "protocol" | "seed" | "source"): void => {
+    edits.set(field, (edits.get(field) ?? 0) + 1);
+  };
+
+  /**
+   * Note the edits made until now, as a choice begins to load.
+   *
+   * @returns What the reader has edited after that.
+   */
+  const editsFromNow = (): LaterEdits => {
+    const before = new Map(edits);
+    const stands = (field: string): boolean => edits.get(field) === before.get(field);
+    return {
+      source: () => !stands("source"),
+      keep: (patch) => Object.fromEntries(Object.entries(patch).filter(([field]) => stands(field))),
+    };
+  };
 
   /**
    * Fetch the details of the model a selection is for, and mark them as on their way meanwhile.
@@ -151,6 +187,7 @@ export function createStudioWorkspaceActions(
     const version = ++modelSelectionVersion;
     experimentChoice += 1;
     const { sourceMode, selectedModelName } = get();
+    set(formerResultsClearedState());
     if (sourceMode !== "model") {
       void get().runSimulation();
       return;
@@ -171,23 +208,43 @@ export function createStudioWorkspaceActions(
   };
 
   /**
-   * Choose a model, take over its details and run it.
+   * Choose a model and take over its details.
    *
    * It rejects when the details cannot be loaded, so each caller reports the failure where its reader looks.
+   *
+   * @param name - The model.
+   * @param later - What the reader has edited since the choice.
+   * @param runtime - The run settings that the choice brings beside the model's own, none if it is the model alone.
+   * @param params - The model parameters that the choice sets. One that the model does not have is not left out: the
+   *   service refuses the run and names it.
+   * @param keepCurrent - Whether the current stands over the model's own default, as a shared run's does.
+   * @returns Whether the model is still the one that is wanted.
+   */
+  const takeModel = async (
+    name: string, later: LaterEdits, runtime: Partial<StudioState> = {}, params: Record<string, number> = {}, keepCurrent = false,
+  ): Promise<boolean> => {
+    const version = ++modelSelectionVersion;
+    fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
+    const detail = await fetchSelectedDetail(name, version);
+    // An older request may finish after a newer model has been selected.
+    if (version !== modelSelectionVersion) return false;
+    // The step belongs to the model: one that was edited meanwhile was that of the experiment before it.
+    const own = modelDetailLoadedState(detail, keepCurrent);
+    fill({
+      ...later.keep({ ...own, ...runtime }), dt: detail.dt, modelParams: { ...own.modelParams, ...params }, modelCompilerNotice: null,
+    });
+    return true;
+  };
+
+  /**
+   * Choose a model, take over its details and run it.
    *
    * @param name - The model.
    * @param keepCurrent - Whether the current stands over the model's own default, as a shared run's does.
    */
   const openModel = async (name: string, keepCurrent = false): Promise<void> => {
-    const version = ++modelSelectionVersion;
-    const edits = currentEdits;
-    fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
-    const detail = await fetchSelectedDetail(name, version);
-    // An older request may finish after a newer model has been selected.
-    if (version !== modelSelectionVersion) return;
-    fill({ ...modelDetailLoadedState(detail, keepCurrent || edits !== currentEdits), modelCompilerNotice: null });
     // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
-    await get().runSimulation();
+    if (await takeModel(name, editsFromNow(), {}, {}, keepCurrent)) await get().runSimulation();
   };
 
   const actions: StudioWorkspaceActions = {
@@ -195,7 +252,7 @@ export function createStudioWorkspaceActions(
     const changed = get().sourceMode !== m;
     if (changed) chooseExperiment();
     if (m === "ode") modelSelectionVersion += 1;
-    set({ ...sourceModeState(m), ...compilerConfigurationInvalidatedState() });
+    set({ ...sourceModeState(m), ...(changed ? formerResultsClearedState() : {}), ...compilerConfigurationInvalidatedState() });
     if (m === "model" && get().modelDetail === null && get().selectedModelName) {
       void get().selectModel(get().selectedModelName);
     } else if (changed) {
@@ -206,18 +263,22 @@ export function createStudioWorkspaceActions(
     }
   },
   setEquations: (eqs) => {
+    edited("source");
     set({ ...equationsState(eqs), ...compilerConfigurationInvalidatedState() });
     get().autoSimulate();
   },
   setThreshold: (t) => {
+    edited("source");
     set({ ...thresholdState(t), ...compilerConfigurationInvalidatedState() });
     get().autoSimulate();
   },
   setReset: (r) => {
+    edited("source");
     set({ ...resetState(r), ...compilerConfigurationInvalidatedState() });
     get().autoSimulate();
   },
   setOdeParam: (key, value) => {
+    edited("source");
     set((s) => ({
       ...numberRecordEntryState("odeParams", s.odeParams, key, value),
       ...compilerConfigurationInvalidatedState(),
@@ -225,6 +286,7 @@ export function createStudioWorkspaceActions(
     get().autoSimulate();
   },
   setOdeInit: (key, value) => {
+    edited("source");
     set((s) => ({
       ...numberRecordEntryState("odeInit", s.odeInit, key, value),
       ...compilerConfigurationInvalidatedState(),
@@ -232,33 +294,36 @@ export function createStudioWorkspaceActions(
     get().autoSimulate();
   },
   setModelParam: (key, value) => {
+    edited("source");
     set((s) => ({
       ...numberRecordEntryState("modelParams", s.modelParams, key, value),
       ...compilerConfigurationInvalidatedState(),
     }));
     get().autoSimulate();
   },
-  setModelIntegrator: (modelIntegrator) => { set({
-    modelIntegrator, modelCompilerNotice: null,
-    ...compilerConfigurationInvalidatedState(),
-  }); },
-  setModelQFormat: (modelQFormat) => { set({
-    modelQFormat, modelCompilerNotice: null,
-    ...compilerConfigurationInvalidatedState(),
-  }); },
+  setModelIntegrator: (modelIntegrator) => {
+    edited("source");
+    set({ modelIntegrator, modelCompilerNotice: null, ...compilerConfigurationInvalidatedState() });
+  },
+  setModelQFormat: (modelQFormat) => {
+    edited("source");
+    set({ modelQFormat, modelCompilerNotice: null, ...compilerConfigurationInvalidatedState() });
+  },
   setDt: (dt) => {
+    // The step of a model says nothing about the equations that may be loading.
+    if (get().sourceMode === "ode") edited("dt");
     set({ ...dtState(dt), ...compilerConfigurationInvalidatedState() });
     get().autoSimulate();
   },
-  setDuration: (d) => { set(durationState(d)); get().autoSimulate(); },
+  setDuration: (d) => { edited("duration"); set(durationState(d)); get().autoSimulate(); },
   setCurrent: (c) => {
-    currentEdits += 1;
+    edited("current");
     set({ ...currentState(c), ...compilerCosimInvalidatedState(get().sourceMode === "model") });
     get().autoSimulate();
   },
-  setProtocol: (p) => { set(protocolState(p)); get().autoSimulate(); },
+  setProtocol: (p) => { edited("protocol"); set(protocolState(p)); get().autoSimulate(); },
   setFrequencyHz: (frequencyHz) => { set(frequencyHzState(frequencyHz)); get().autoSimulate(); },
-  setSeed: (seed) => { set(seedState(seed, get().sourceMode === "model" ? get().modelParams : undefined)); get().autoSimulate(); },
+  setSeed: (seed) => { edited("seed"); set(seedState(seed, get().sourceMode === "model" ? get().modelParams : undefined)); get().autoSimulate(); },
   setTrial: (trial) => { set(trialState(trial)); get().autoSimulate(); },
   setActiveTab: (tab) => { set(activeTabState(tab)); },
   setCandidateDraft: (text) => { set({ candidates: text === "" ? [] : [{ text }] }); },
@@ -346,31 +411,39 @@ export function createStudioWorkspaceActions(
 
   loadPreset: async (id) => {
     const choice = chooseExperiment();
+    const later = editsFromNow();
+    set({ experimentOpenNotice: null });
     try {
       const preset = await fetchPreset(id);
+      if (choice === experimentChoice && later.source()) {
+        const title = get().presets.find((known) => known.id === id)?.title ?? id;
+        set({ experimentOpenNotice: `The experiment "${title}" was not opened: the equations or parameters on the page were changed while it was loading. Choose it again to replace them.` });
+        return;
+      }
       for (const step of presetLoadSteps(presetSelection(preset))) {
-        // The preset and its model each take time to arrive, and the reader may have chosen something else meanwhile.
+        // The preset, its model and its run each take time, and the reader may have chosen something else meanwhile.
         if (choice !== experimentChoice) return;
         switch (step.kind) {
-          case "choose-model":
-            await openModel(step.modelName);
-            break;
-          case "apply-run-settings":
-            fill(step.runtime);
+          case "open-model":
+            await takeModel(step.modelName, later, step.runtime ?? {}, step.params);
             break;
           case "set-equations":
             modelSelectionVersion += 1;
-            fill({ ...step.state, ...compilerConfigurationInvalidatedState() });
+            fill({ ...later.keep(step.state), ...compilerConfigurationInvalidatedState() });
+            break;
+          case "open-view":
+            set(activeTabState(step.activeTab));
+            break;
+          case "simulate":
+            await get().runSimulation();
+            // An analysis of what the service refuses to run would only replace the refusal.
+            if (get().error !== null) return;
             break;
           case "run-fi-curve":
             void get().runFICurve();
             break;
           case "run-precision":
             void get().runPrecision();
-            break;
-          case "open-and-run":
-            set(activeTabState(step.activeTab));
-            void get().runSimulation();
             break;
         }
       }

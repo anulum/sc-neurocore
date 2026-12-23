@@ -16,7 +16,7 @@
  * rather than trusting the shape.
  */
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
-import type { StudioSimulationSourceMode } from "./studioSimulationConfig";
+import { DEFAULT_PRECISION_Q_FORMAT, type StudioSimulationSourceMode } from "./studioSimulationConfig";
 
 /** The tabs a selection may move the Studio to. */
 export type StudioSelectionViewTab =
@@ -46,29 +46,44 @@ export interface PresetsLoadedStatePatch {
   presets: PresetSummary[];
 }
 
+/** Another experiment takes the page: nothing that was computed for the former one is shown any more. */
+export interface FormerResultsClearedStatePatch {
+  analysisExperimentKey: null;
+  bifResult: null;
+  charResult: null;
+  compareResult: null;
+  fiResult: null;
+  freqResult: null;
+  heatmapExperimentKey: null;
+  heatmapResult: null;
+  nullclineExperimentKey: null;
+  nullclineResult: null;
+  precResult: null;
+  result: null;
+  resultExperimentKey: null;
+  sensResult: null;
+  staResult: null;
+}
+
 /** A template was chosen: its equations, parameters and protocol replace the experiment. */
-export interface TemplateSelectedStatePatch {
+export interface TemplateSelectedStatePatch extends FormerResultsClearedStatePatch {
   current: number;
   dt: number;
   duration: number;
   equations: string[];
   error: null;
-  fiResult: null;
   odeInit: Record<string, number>;
   odeParams: Record<string, number>;
   reset: string;
-  result: null;
   sourceMode: StudioSimulationSourceMode;
   threshold: string;
 }
 
 /** A model was chosen and its contract is being fetched. */
-export interface ModelSelectionStartedStatePatch {
+export interface ModelSelectionStartedStatePatch extends FormerResultsClearedStatePatch {
   error: null;
-  fiResult: null;
   modelDetail: null;
   modelParams: Record<string, number>;
-  result: null;
   selectedModelName: string;
   sourceMode: "model";
 }
@@ -93,15 +108,17 @@ export interface ModelPresetRuntimeStatePatch {
 }
 
 /** The typed-equation experiment a preset carries. */
-export interface OdePresetSelectedStatePatch {
+export interface OdePresetSelectedStatePatch extends FormerResultsClearedStatePatch {
   current: number;
   dt: number;
   duration: number;
   equations: string[];
+  modelQFormat: string;
   odeInit: Record<string, number>;
   odeParams: Record<string, number>;
   protocol: string;
   reset: string;
+  seed: null;
   sourceMode: "ode";
   threshold: string;
 }
@@ -115,17 +132,34 @@ export interface StudioPresetSelection {
    * them, with the Studio's default current, duration and protocol for whatever a preset omits.
    */
   modelRuntimeState: ModelPresetRuntimeStatePatch | null;
+  /** The model parameters that the preset sets; every other one keeps the model's own value. */
+  modelParams: Record<string, number>;
   odeState: OdePresetSelectedStatePatch | null;
 }
 
 /** One thing the Studio does, in order, to load a preset. */
 export type StudioPresetLoadStep =
-  | { kind: "choose-model"; modelName: string }
-  | { kind: "apply-run-settings"; runtime: ModelPresetRuntimeStatePatch }
+  | { kind: "open-model"; modelName: string; runtime: ModelPresetRuntimeStatePatch | null; params: Record<string, number> }
   | { kind: "set-equations"; state: OdePresetSelectedStatePatch }
+  | { kind: "open-view"; activeTab: StudioSelectionViewTab }
+  | { kind: "simulate" }
   | { kind: "run-fi-curve" }
-  | { kind: "run-precision" }
-  | { kind: "open-and-run"; activeTab: StudioSelectionViewTab };
+  | { kind: "run-precision" };
+
+/**
+ * Take what was computed for the former experiment off the page.
+ *
+ * Runs of a network, of several models and an imported trace are not results of the experiment and stay.
+ *
+ * @returns The patch.
+ */
+export function formerResultsClearedState(): FormerResultsClearedStatePatch {
+  return {
+    analysisExperimentKey: null, bifResult: null, charResult: null, compareResult: null, fiResult: null, freqResult: null,
+    heatmapExperimentKey: null, heatmapResult: null, nullclineExperimentKey: null, nullclineResult: null, precResult: null,
+    result: null, resultExperimentKey: null, sensResult: null, staResult: null,
+  };
+}
 
 /**
  * Take the templates into the store.
@@ -165,16 +199,15 @@ export function presetsLoadedState(presets: PresetSummary[]): PresetsLoadedState
  */
 export function templateSelectedState(template: NeuronTemplate): TemplateSelectedStatePatch {
   return {
+    ...formerResultsClearedState(),
     current: template.current,
     dt: template.dt,
     duration: template.duration,
     equations: [...template.equations],
     error: null,
-    fiResult: null,
     odeInit: { ...template.init },
     odeParams: { ...template.params },
     reset: template.reset,
-    result: null,
     sourceMode: "ode",
     threshold: template.threshold,
   };
@@ -190,8 +223,8 @@ export function modelSelectionStartedState(
   selectedModelName: string,
 ): ModelSelectionStartedStatePatch {
   return {
-    error: null, fiResult: null, modelDetail: null, modelParams: {},
-    result: null, selectedModelName, sourceMode: "model",
+    ...formerResultsClearedState(),
+    error: null, modelDetail: null, modelParams: {}, selectedModelName, sourceMode: "model",
   };
 }
 
@@ -267,6 +300,7 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
     action: presetPostLoadAction(preset.suggested_view),
     modelName: modelPresetName(preset),
     modelRuntimeState: modelPresetRuntimeState(preset),
+    modelParams: preset.mode === "model" ? numberRecordValue(preset.params) : {},
     odeState: odePresetState(preset),
   };
 }
@@ -274,11 +308,11 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
 /**
  * The steps that load a preset, in the order the Studio takes them.
  *
- * A model preset chooses its model and then applies its run settings, and
- * keeps the model's own when it brings none; an equation preset sets its
- * equations; a preset with neither changes no experiment. Every preset then
- * runs what it suggests: the f-I curve, the precision comparison, or a
- * simulation shown in the view it names.
+ * A model preset opens its model with the preset's run settings and parameters
+ * in place, and with the model's own where it brings none; an equation preset sets its
+ * equations; a preset with neither changes no experiment. Every preset is then
+ * simulated once, in the view it names, so that the trace on the page is its
+ * own. The f-I curve or the precision comparison that it suggests follows.
  *
  * @param selection - What the preset selects (presetSelection).
  * @returns The steps.
@@ -286,16 +320,16 @@ export function presetSelection(preset: Record<string, unknown>): StudioPresetSe
 export function presetLoadSteps(selection: StudioPresetSelection): StudioPresetLoadStep[] {
   const steps: StudioPresetLoadStep[] = [];
   if (selection.modelName !== null) {
-    steps.push({ kind: "choose-model", modelName: selection.modelName });
-    if (selection.modelRuntimeState !== null) {
-      steps.push({ kind: "apply-run-settings", runtime: selection.modelRuntimeState });
-    }
+    steps.push({
+      kind: "open-model", modelName: selection.modelName, runtime: selection.modelRuntimeState, params: selection.modelParams,
+    });
   } else if (selection.odeState !== null) {
     steps.push({ kind: "set-equations", state: selection.odeState });
   }
+  if (selection.action.kind === "simulate") steps.push({ kind: "open-view", activeTab: selection.action.activeTab });
+  steps.push({ kind: "simulate" });
   if (selection.action.kind === "fi-curve") steps.push({ kind: "run-fi-curve" });
-  else if (selection.action.kind === "precision") steps.push({ kind: "run-precision" });
-  else steps.push({ kind: "open-and-run", activeTab: selection.action.activeTab });
+  if (selection.action.kind === "precision") steps.push({ kind: "run-precision" });
   return steps;
 }
 
@@ -335,14 +369,17 @@ function odePresetState(preset: Record<string, unknown>): OdePresetSelectedState
   const equations = stringArrayValue(preset.equations);
   if (equations.length === 0) return null;
   return {
+    ...formerResultsClearedState(),
     current: finiteNumberValue(preset.current, 10),
     dt: finiteNumberValue(preset.dt, 0.1),
     duration: finiteNumberValue(preset.duration, 200),
     equations,
+    modelQFormat: DEFAULT_PRECISION_Q_FORMAT,
     odeInit: numberRecordValue(preset.init),
     odeParams: numberRecordValue(preset.params),
     protocol: stringValue(preset.protocol, "constant"),
     reset: stringValue(preset.reset, ""),
+    seed: null,
     sourceMode: "ode",
     threshold: stringValue(preset.threshold, ""),
   };

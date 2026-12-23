@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from "./api/client";
 import {
+  formerResultsClearedState,
   modelDefaultParameters,
   modelParameterKind,
   modelDetailLoadedState,
@@ -156,16 +157,15 @@ describe("model selection store state helpers", () => {
     const state = templateSelectedState(selected);
 
     expect(state).toEqual({
+      ...formerResultsClearedState(),
       current: 10,
       dt: 0.1,
       duration: 100,
       equations: ["dv/dt = -(v - E_L) / tau_m + I / C"],
       error: null,
-      fiResult: null,
       odeInit: { v: -65 },
       odeParams: { C: 1, E_L: -65, tau_m: 10 },
       reset: "v = -65",
-      result: null,
       sourceMode: "ode",
       threshold: "v > -50",
     });
@@ -178,11 +178,10 @@ describe("model selection store state helpers", () => {
     const detail = modelDetail();
 
     expect(modelSelectionStartedState("lif")).toEqual({
+      ...formerResultsClearedState(),
       error: null,
-      fiResult: null,
       modelDetail: null,
       modelParams: {},
-      result: null,
       selectedModelName: "lif",
       sourceMode: "model",
     });
@@ -223,12 +222,14 @@ describe("model selection store state helpers", () => {
       duration: 250,
       mode: "model",
       model_name: "adex",
+      params: { b: 0.18, bad: "x" },
       protocol: "step",
       suggested_view: "phase",
     })).toEqual({
       action: { activeTab: "phase", kind: "simulate" },
       modelName: "adex",
       modelRuntimeState: { current: 7, duration: 250, protocol: "step" },
+      modelParams: { b: 0.18 },
       odeState: null,
     });
   });
@@ -250,15 +251,19 @@ describe("model selection store state helpers", () => {
       action: { kind: "fi-curve" },
       modelName: null,
       modelRuntimeState: { current: 0, duration: 200, protocol: "constant" },
+      modelParams: {},
       odeState: {
+        ...formerResultsClearedState(),
         current: 0,
         dt: 0.2,
         duration: 200,
         equations: ["dv/dt = -v / tau"],
+        modelQFormat: "Q8.8",
         odeInit: { v: -65 },
         odeParams: { tau: 10 },
         protocol: "constant",
         reset: "v = -65",
+        seed: null,
         sourceMode: "ode",
         threshold: "v > -50",
       },
@@ -276,39 +281,42 @@ describe("model selection store state helpers", () => {
 
 describe("the steps that load a preset", () => {
   // In-memory presets (ruling R1(b)): the plan is a pure function of what the reader made of a preset.
-  it("chooses a model preset's model with its run settings, then runs the f-I curve it suggests", () => {
+  it("opens a model preset's model with its run settings, runs it, then the f-I curve it suggests", () => {
     expect(presetLoadSteps(presetSelection({
       mode: "model", model_name: "HodgkinHuxleyNeuron", current: 42, duration: 350, protocol: "ramp", suggested_view: "fi-curve",
     }))).toEqual([
-      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron" },
-      { kind: "apply-run-settings", runtime: { current: 42, duration: 350, protocol: "ramp" } },
+      { kind: "open-model", modelName: "HodgkinHuxleyNeuron", runtime: { current: 42, duration: 350, protocol: "ramp" }, params: {} },
+      { kind: "simulate" },
       { kind: "run-fi-curve" },
     ]);
   });
 
-  it("chooses the model and leaves its run settings alone when the selection brings none", () => {
+  it("opens the model and leaves its run settings alone when the selection brings none", () => {
     expect(presetLoadSteps({
-      action: { kind: "simulate", activeTab: "trace" }, modelName: "HodgkinHuxleyNeuron", modelRuntimeState: null, odeState: null,
+      action: { kind: "simulate", activeTab: "trace" }, modelName: "HodgkinHuxleyNeuron", modelRuntimeState: null, modelParams: { gna: 90 }, odeState: null,
     })).toEqual([
-      { kind: "choose-model", modelName: "HodgkinHuxleyNeuron" },
-      { kind: "open-and-run", activeTab: "trace" },
+      { kind: "open-model", modelName: "HodgkinHuxleyNeuron", runtime: null, params: { gna: 90 } },
+      { kind: "open-view", activeTab: "trace" },
+      { kind: "simulate" },
     ]);
   });
 
-  it("sets an equation preset's equations, then runs the precision comparison it suggests", () => {
+  it("sets an equation preset's equations, runs them, then the precision comparison it suggests", () => {
     const steps = presetLoadSteps(presetSelection({ equations: ["dv/dt = -v + I"], params: { tau: 12 }, suggested_view: "precision" }));
-    expect(steps.map((step) => step.kind)).toEqual(["set-equations", "run-precision"]);
-    expect(steps[0]).toMatchObject({ state: { sourceMode: "ode", equations: ["dv/dt = -v + I"], odeParams: { tau: 12 } } });
+    expect(steps.map((step) => step.kind)).toEqual(["set-equations", "simulate", "run-precision"]);
+    expect(steps[0]).toMatchObject({ state: {
+      ...formerResultsClearedState(), sourceMode: "ode", equations: ["dv/dt = -v + I"], odeParams: { tau: 12 }, seed: null, modelQFormat: "Q8.8",
+    } });
   });
 
   it("opens the view an equation preset names and runs it", () => {
-    expect(presetLoadSteps(presetSelection({ equations: ["dv/dt = -v"], suggested_view: "phase" })).at(-1))
-      .toEqual({ kind: "open-and-run", activeTab: "phase" });
+    expect(presetLoadSteps(presetSelection({ equations: ["dv/dt = -v"], suggested_view: "phase" })).slice(1))
+      .toEqual([{ kind: "open-view", activeTab: "phase" }, { kind: "simulate" }]);
   });
 
   it("changes no experiment for a preset that names none, and only opens its view and runs", () => {
     // The service's catalogue sends no such preset; the plan still says what loading one would do.
-    expect(presetLoadSteps(presetSelection({ suggested_view: "isi" }))).toEqual([{ kind: "open-and-run", activeTab: "isi" }]);
+    expect(presetLoadSteps(presetSelection({ suggested_view: "isi" }))).toEqual([{ kind: "open-view", activeTab: "isi" }, { kind: "simulate" }]);
   });
 });
 

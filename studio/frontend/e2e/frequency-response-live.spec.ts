@@ -18,8 +18,9 @@ import { parseStudioJson } from "../src/studioJson";
  * @param page - Installed Studio browser session.
  * @param bias - Signed operating point.
  * @param dt - Authored simulation step in milliseconds.
+ * @param samePage - Whether the page stays as it is, with whatever the project before left on it.
  */
-async function openSquareDriveProject(page: Page, bias: number, dt: number): Promise<void> {
+async function openSquareDriveProject(page: Page, bias: number, dt: number, samePage = false): Promise<void> {
   const name = `frequency-${String(bias)}-${String(dt)}-${String(Date.now())}`;
   const saved = await page.request.post("/api/project/save", {
     headers: { "Sec-Fetch-Site": "none" },
@@ -33,7 +34,7 @@ async function openSquareDriveProject(page: Page, bias: number, dt: number): Pro
     },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
-  await page.goto("./");
+  if (!samePage) await page.goto("./");
   await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
   const simulated = page.waitForResponse((response) => {
     if (new URL(response.url()).pathname !== "/api/simulate") return false;
@@ -106,7 +107,9 @@ async function measure(page: Page): Promise<{ result: FreqResponse; requestedMax
   const asked = (r: { url: () => string }) => new URL(r.url()).pathname === "/api/freq-response";
   const sent = page.waitForRequest(asked, { timeout: 60_000 });
   const completed = page.waitForResponse(asked);
-  await page.getByRole("button", { name: "Measure frequency response", exact: true }).click();
+  // An empty view offers the measurement a second time, so the toolbar's own button is named.
+  await page.getByRole("group", { name: "Analyse", exact: true })
+    .getByRole("button", { name: "Measure frequency response", exact: true }).click();
   // A click that sends nothing fails here and names what the Studio shows, instead of waiting out the test.
   await sent.catch(async () => {
     const shown = (await page.getByRole("alert").allTextContents()).map((text) => text.trim()).filter(Boolean).join(" | ");
@@ -150,6 +153,37 @@ test("frequency response preserves signed phase through the installed workbench 
     expect(text).toContain("signed-drive-maximum");
     expect(text).toContain("phase_quantization_deg");
     expect(text).toContain("samples_per_period");
+  }
+});
+
+test("frequency response belongs to the project that is open, also without a reload", async ({ page }) => {
+  await page.goto("./");
+  const files = page.getByRole("group", { name: "Import and export", exact: true });
+  /** Save the response in both formats and read the drive that each file names. */
+  const savedBias = async (): Promise<string[]> => {
+    const named: string[] = [];
+    for (const format of ["JSON", "CSV"]) {
+      const downloaded = page.waitForEvent("download");
+      await files.getByRole("button", { name: format, exact: true }).click();
+      named.push(await readFile(await (await downloaded).path(), "utf8"));
+    }
+    const [json = "", csv = ""] = named, [header = "", ...rows] = csv.trim().split("\n");
+    const column = header.split(",").indexOf("bias");
+    expect(column).toBeGreaterThanOrEqual(0);
+    return [String((parseStudioJson(json) as FreqResponse).bias), ...new Set(rows.map((row) => String(Number(row.split(",")[column]))))];
+  };
+  for (const [index, bias] of [4, -4, 4].entries()) {
+    await openSquareDriveProject(page, bias, 1, true);
+    if (index > 0) {
+      // Nothing of the project before is on view or can be saved.
+      await expect(page.getByRole("tab", { name: "Frequency response", exact: true })).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("button", { name: "Data table", exact: true })).toHaveCount(0);
+      for (const format of ["JSON", "CSV"]) await expect(files.getByRole("button", { name: format, exact: true })).toBeDisabled();
+    }
+    await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+    const { result } = await measure(page);
+    expect(result.phase_lag_deg[0]).toBeCloseTo(referenceAtTenHertz(bias).lag, 10);
+    expect(await savedBias()).toEqual([String(bias), String(bias)]);
   }
 });
 

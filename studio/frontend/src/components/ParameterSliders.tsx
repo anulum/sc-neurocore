@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { useState } from "react";
+
 import TimeStepControl from "./TimeStepControl";
 import { modelParameterValue } from "../modelInputs";
 import { seedFromInput } from "../simulationSeed";
@@ -72,7 +74,43 @@ export function sliderBounds(
 }
 
 /**
+ * Find the decimal place of a number's last digit.
+ *
+ * @param value - The number.
+ * @returns The power of ten of that digit: 3 for 4000, 0 for 255 and -2 for 0.04.
+ */
+function lastPlace(value: number): number {
+  const text = value.toExponential(), power = text.indexOf("e");
+  return Number(text.slice(power + 1)) - text.slice(0, power).replace(/^-?\d\.?/, "").length;
+}
+
+/** How many decimal places finer than usual a step may become; a value that needs more is given no step. */
+const FINER_PLACES = 6;
+
+/**
+ * Widen the usual bounds of a slider so that they hold a value it was given.
+ *
+ * A browser moves the thumb of a range input to the nearest value that its bounds and step allow, without a word. The
+ * thumb would then stand elsewhere than the number beside it, and the first key would start from there. A bound that
+ * the value passes is put as far again beyond it, so that there is room on both sides, and the step becomes as fine as
+ * the value's last digit.
+ *
+ * @param bounds - The usual bounds, with a power of ten as step or none.
+ * @param value - The value.
+ * @returns Bounds and a step by which the value can be set.
+ */
+export function boundsHolding([lo, hi, step]: [number, number, number | "any"], value: number): [number, number, number | "any"] {
+  const low = value < lo ? Math.min(value, 2 * value) : lo;
+  const high = value > hi ? Math.max(value, 2 * value) : hi;
+  if (step === "any" || lastPlace(value) >= lastPlace(step)) return [low, high, step];
+  return [low, high, lastPlace(step) - lastPlace(value) > FINER_PLACES ? "any" : Number(`1e${lastPlace(value)}`)];
+}
+
+/**
  * One labelled parameter slider.
+ *
+ * Its bounds follow the value it was last given from elsewhere, by an example, a project or a link, and not the one
+ * it is being moved to: they would otherwise shrink under the thumb.
  *
  * @param props - The label, value, change handler, bounds, unit and tooltip.
  * @returns The slider.
@@ -83,7 +121,13 @@ function Slider({ label, value, onChange, bounds, unit, title }: {
   bounds?: [number, number, number | "any"];
   unit?: string; title?: string;
 }) {
-  const [lo, hi, st] = bounds ?? sliderRange(value);
+  const [given, setGiven] = useState({ value, loaded: value });
+  if (!Object.is(given.value, value)) setGiven({ value, loaded: value });
+  const [lo, hi, st] = bounds === undefined ? sliderRange(value) : boundsHolding(bounds, given.loaded);
+  const move = (next: number) => {
+    setGiven({ value: next, loaded: given.loaded });
+    onChange(next);
+  };
   return (
     <div className="slider-row" title={title === "" ? undefined : title}>
       <span className="slider-label">{label}</span>
@@ -93,7 +137,7 @@ function Slider({ label, value, onChange, bounds, unit, title }: {
         aria-label={unit ? `${label} (${unit})` : label}
         aria-valuetext={unit ? `${fmt(value)} ${unit}` : fmt(value)}
         data-testid={`slider-${label}`}
-        onChange={(e) => { onChange(parseFloat(e.target.value)); }} />
+        onChange={(e) => { move(parseFloat(e.target.value)); }} />
       <span className="slider-value">
         {fmt(value)}
         {unit ? <span style={{ color: "var(--text-muted)", marginLeft: 3 }}>{unit}</span> : null}
