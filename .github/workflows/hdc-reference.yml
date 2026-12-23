@@ -57,7 +57,7 @@ jobs:
           python -c "
           import importlib.metadata, torch
           assert importlib.metadata.version('torch-hd') == '5.8.4'
-          assert torch.__version__ == '2.15.0+cpu'
+          assert torch.__version__ == '2.16.0+cpu'
           assert torch.version.cuda is None"
 
       - name: HDC semantic and pinned reference comparisons

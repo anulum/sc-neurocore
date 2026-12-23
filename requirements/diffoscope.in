@@ -5,4 +5,4 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — differences between two release builds (diffoscope, only when they differ)
-diffoscope==341
+diffoscope==343

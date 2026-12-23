@@ -4,17 +4,17 @@ colorama==0.4.6 \
     --hash=sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44 \
     --hash=sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6
     # via griffecli
-griffe==2.4.1 \
-    --hash=sha256:766123e26ec35b2ead63202e9e43ec309d876085d571b7df288256cd6fe4a3ef \
-    --hash=sha256:ca58ccdb1d8590ad062fad837a875dd704f94acf7a0104795a098a991ceaf728
+griffe==2.5.0 \
+    --hash=sha256:9007cb5415490e12cf09491e643e467bb7f2da3a6358483df62ef4ebde280c76 \
+    --hash=sha256:cd7ea1951dfa449fe251765ea5d27189540c3a42f634ec5b020ab3604e56fb2c
     # via -r requirements/griffe.in
-griffecli==2.4.1 \
-    --hash=sha256:1678938e7b75a0aa34d3e408d550707a192f5297c3005aa0f92660648c30bc0a \
-    --hash=sha256:6db9acad984990b08c833ab5ec73d5a604e317b2290074d04c91ca9e52d35a7b
+griffecli==2.5.0 \
+    --hash=sha256:8e7b3ce01c81c8908fe14a57357ffe9d401d66401f690b70a2a35a9b7694d1a6 \
+    --hash=sha256:e8a39dc10d420877f61f074d1b692c9a87dcc3083016847f055c789600e79986
     # via griffe
-griffelib==2.4.1 \
-    --hash=sha256:40c028dd2e623f464423f0e11e3c553158f1cf4f1368239a370534d73e1407ff \
-    --hash=sha256:76bc562f936ad1ce198d2cf6d0731bd5c92a7d934b69ef828ef22ee0ffdb62ce
+griffelib==2.5.0 \
+    --hash=sha256:585fde796d3766998962a7cf9b7f8c4764087b54d53d40a1100611456552c1c8 \
+    --hash=sha256:9b920dc4da5bcd5bd14b34a8bc5e757ac43f2b03e580836aaf393210fcec6375
     # via
     #   griffe
     #   griffecli

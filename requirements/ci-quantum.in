@@ -8,8 +8,8 @@
 
 # Local CPU simulators exercised by quantum hardware bridge regressions in CI.
 # Cloud-only IBM Quantum runtime credentials/clients remain outside this profile.
-qiskit==2.6.2
+qiskit==2.6.3
 qiskit-aer==0.18.4
 pennylane==0.45.1
 # Keep NetworkX aligned with requirements/ci-torch-cpu.txt.
-networkx==3.6.1
+networkx==3.7

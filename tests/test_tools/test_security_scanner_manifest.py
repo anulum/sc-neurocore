@@ -70,9 +70,9 @@ def test_manifest_scanner_versions_match_governed_locks() -> None:
     scanners = {scanner["name"]: scanner for scanner in tool.build_scanner_manifest()["scanners"]}
 
     assert scanners["pip-audit"]["pinned_version"] == "pip-audit==2.10.1"
-    assert scanners["semgrep"]["pinned_version"] == "semgrep==1.185.0"
-    assert scanners["ruff"]["pinned_version"] == "ruff==0.17.5"
-    assert scanners["mypy"]["pinned_version"] == "mypy==2.4.1"
+    assert scanners["semgrep"]["pinned_version"] == "semgrep==1.190.0"
+    assert scanners["ruff"]["pinned_version"] == "ruff==0.17.8"
+    assert scanners["mypy"]["pinned_version"] == "mypy==2.5.0"
     repo = Path(__file__).resolve().parents[2]
     for name, source in (("semgrep", "semgrep.in"), ("ruff", "lint.in"), ("mypy", "lint.in")):
         assert scanners[name]["pinned_version"] in (repo / "requirements" / source).read_text()

@@ -1,8 +1,8 @@
 furo>=2024.8.6
 mike==2.2.0
 mkdocs==1.6.1
-mkdocs-material==9.8.1
+mkdocs-material==9.8.3
 mkdocstrings[python]==1.0.8
-pygments==2.21.0
-pymdown-extensions==13.1
+pygments==2.21.1
+pymdown-extensions==14.0.1
 sphinx>=8,<10

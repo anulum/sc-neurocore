@@ -25,7 +25,7 @@ from tools.security_scan.python_dependency_profiles import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 QUANTUM_PROFILE = "requirements/ci-quantum.txt"
 EXPECTED_QUANTUM_VERSIONS = {
-    "qiskit": "2.6.2",
+    "qiskit": "2.6.3",
     "qiskit-aer": "0.18.4",
     "pennylane": "0.45.1",
 }
@@ -54,7 +54,7 @@ def test_main_ci_test_job_installs_hash_locked_quantum_simulators() -> None:
     quantum_check = [
         'python -c "',
         "import qiskit, qiskit_aer, pennylane",
-        "assert qiskit.__version__ == '2.6.2'",
+        "assert qiskit.__version__ == '2.6.3'",
         "assert qiskit_aer.__version__ == '0.18.4'",
         "assert pennylane.__version__ == '0.45.1'",
         '"',

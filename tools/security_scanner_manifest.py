@@ -196,7 +196,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="SC-NeuroCore security lane owner",
         noise="low",
-        pinned_version="semgrep==1.185.0",
+        pinned_version="semgrep==1.190.0",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(
@@ -302,7 +302,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="SC-NeuroCore typing owner",
         noise="low",
-        pinned_version="mypy==2.4.1",
+        pinned_version="mypy==2.5.0",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(
@@ -336,7 +336,7 @@ _MANDATORY_SCANNERS = (
         ),
         owner="SC-NeuroCore code quality owner",
         noise="low",
-        pinned_version="ruff==0.17.5",
+        pinned_version="ruff==0.17.8",
         allowed_to_fail_rationale=None,
     ),
     ScannerManifestEntry(

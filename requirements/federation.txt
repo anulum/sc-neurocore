@@ -319,7 +319,7 @@ rpds-py==2026.9.1 \
     # via
     #   jsonschema
     #   referencing
-scpn-studio-platform==0.11.3 \
-    --hash=sha256:59bd4f88029c34a717189975617e5e9890e403820ebcd52645bda6487b7e8fc6 \
-    --hash=sha256:b9f0a1fb336b15e57fd7415dda74411935ba714fc86978ac0717834921d52603
+scpn-studio-platform==0.11.4 \
+    --hash=sha256:507c1c139f8fe509b0d8ba80b8af699bb5a29a969953c941f7ee825c2e46a589 \
+    --hash=sha256:c351bcc6d292e2e9a6fbe85bd5c7b9de617f765b6bdbefc8d2b57d40c3f560ee
     # via -r requirements/federation.in

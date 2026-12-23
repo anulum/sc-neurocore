@@ -14,7 +14,7 @@ import hashlib
 import re
 import shlex
 import shutil
-import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -22,11 +22,6 @@ import yaml
 from packaging.markers import Marker, default_environment
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 from tools.security_scan.python_dependency_profiles import (
     CPU_INDEX,
@@ -258,6 +253,29 @@ def test_cpu_mapping_requires_exact_profile_and_official_index(
         read_dependency_profile(tmp_path, "requirements/runtime.txt")
 
 
+def _locked_cpu_torch() -> str:
+    """Return the version of the CPU build that the lock pins."""
+    lock = (REPO / "requirements/ci-torch-cpu.txt").read_text(encoding="utf-8")
+    pinned = re.findall(r"(?m)^torch==(\S+)", lock)
+    assert len(pinned) == 1 and pinned[0].endswith("+cpu"), pinned
+    return str(pinned[0])
+
+
+def test_every_torch_version_a_workflow_expects_is_the_locked_one() -> None:
+    """No step compares the installed torch with a version that the lock no longer pins."""
+    expected: dict[str, set[str]] = {}
+    for path in sorted((REPO / ".github/workflows").glob("*.yml")):
+        text = path.read_text(encoding="utf-8")
+        found = set(re.findall(r"torch\.__version__ == [\"']([^\"']+)[\"']", text))
+        assert text.count("torch.__version__ ==") == len(
+            re.findall(r"torch\.__version__ == [\"'][^\"']+[\"']", text)
+        ), f"{path.name} compares the torch version with something else than a literal"
+        if found:
+            expected[path.name] = found
+    assert len(expected) >= 7, sorted(expected)
+    assert set().union(*expected.values()) == {_locked_cpu_torch()}, expected
+
+
 def test_every_development_install_in_ci_takes_the_hash_locked_cpu_torch() -> None:
     """Each workflow step that runs ``ci_install_dev.py`` installs the CPU torch lock first.
 
@@ -267,7 +285,9 @@ def test_every_development_install_in_ci_takes_the_hash_locked_cpu_torch() -> No
     the CPU build afterwards.
     """
     install = "python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt"
-    check = "assert torch.__version__ == '2.15.0+cpu'; assert torch.version.cuda is None"
+    check = (
+        f"assert torch.__version__ == '{_locked_cpu_torch()}'; assert torch.version.cuda is None"
+    )
     steps: list[str] = []
     for path in sorted((REPO / ".github/workflows").glob("*.yml")):
         workflow = yaml.safe_load(path.read_text(encoding="utf-8"))

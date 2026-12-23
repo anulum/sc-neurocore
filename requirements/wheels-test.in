@@ -10,4 +10,4 @@
 setuptools>=78.0
 numpy>=2.3.2
 pytest==9.2.0
-filelock==4.3.0
+filelock==4.7.0
