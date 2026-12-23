@@ -27,6 +27,7 @@ import EvidenceSummaryStrip, {
 } from "./EvidenceSummaryStrip";
 import EvidenceTierBadge, { DualAxisBadge } from "./EvidenceTierBadge";
 import { failureText } from "../failureText";
+import { firingPatternText } from "../firingPatternText";
 
 /**
  * Maturity dot colours.
@@ -677,7 +678,7 @@ export function CatalogueResults({
                                           "var(--text-muted)",
                             }}
                         >
-                            {p}
+                            {firingPatternText(p)}
                         </button>
                     ))}
                 </div>
@@ -889,7 +890,7 @@ export function CatalogueResults({
                                                         fontWeight: 600,
                                                     }}
                                                 >
-                                                    {beh.pattern}
+                                                    {firingPatternText(beh.pattern, beh.spike_count)}
                                                 </span>
                                             )}
                                             {/* The count, not the names: a comma-joined list of

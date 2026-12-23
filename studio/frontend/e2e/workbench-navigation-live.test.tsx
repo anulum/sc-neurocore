@@ -16,6 +16,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import App from "../src/App";
 import { startCandidateTestServer } from "../src/candidateTestServer";
+import { firingPatternText } from "../src/firingPatternText";
 import { useStudioStore } from "../src/stores/studio";
 
 it("navigates the saved design, chooses hardware without launching tools and runs the threshold preset", async () => {
@@ -127,6 +128,30 @@ it("navigates the saved design, chooses hardware without launching tools and run
     // The preset ramps through rheobase halfway through the 200 ms recording.
     expect(trace.time[first]).toBeGreaterThan(100);
     expect(trace.time[first]).toBeLessThan(150);
+
+    // The header names the pattern of the run, or the number of its spikes when there are too few for one.
+    const header = () => {
+      const shown = host.querySelector(".header-stats"), run = get().result;
+      return { run, pattern: shown?.getAttribute("data-pattern"), text: shown?.textContent };
+    };
+    /** Change a setting, and wait for the run that the page starts by itself a moment later. */
+    const rerun = async (edit: () => void) => {
+      const former = get().result;
+      act(edit);
+      await act(async () => { await expect.poll(() => !get().isSimulating && get().result !== former, { timeout: 30_000 }).toBe(true); });
+    };
+    // Under a constant drive a shorter run holds the first spikes of the longer one; the ramp would climb faster in it.
+    await rerun(() => { get().setProtocol("constant"); });
+    const steady = header();
+    const { time = [], spikes = [], pattern: found } = steady.run ?? {};
+    expect(spikes.length).toBeGreaterThan(2);
+    expect(steady.pattern).toBe(found?.pattern);
+    expect(steady.text).toBe(`${firingPatternText(found?.pattern ?? "")} · ${String(steady.run?.stats.rate_hz)} Hz`);
+    const between = ((time[spikes[1] ?? 0] ?? 0) + (time[spikes[2] ?? 0] ?? 0)) / 2;
+    await rerun(() => { get().setDuration(Math.round(between)); });
+    const short = header();
+    expect(short.run?.spike_count).toBe(2);
+    expect(short).toMatchObject({ pattern: "single_spike", text: `2 spikes · ${String(short.run?.stats.rate_hz)} Hz` });
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     lanes.defaultValue = originalLanes;

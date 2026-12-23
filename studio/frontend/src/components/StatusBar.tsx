@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { firingPatternText, spikeCountText } from "../firingPatternText";
 import { useStudioStore } from "../stores/studio";
 
 /**
@@ -57,9 +58,12 @@ export default function StatusBar() {
     }
   } else if (result) {
     if (sourceMode === "model") parts.push(selectedModelName);
-    parts.push(`${result.spike_count} spikes`);
+    const spikes = spikeCountText(result.spike_count);
+    parts.push(spikes);
     parts.push(`${result.stats.rate_hz} Hz`);
-    if (result.pattern) parts.push(result.pattern.pattern);
+    // Where there are too few spikes for a pattern, its name is their number, which stands there already.
+    const pattern = result.pattern && firingPatternText(result.pattern.pattern, result.spike_count);
+    if (pattern && pattern !== spikes) parts.push(pattern);
     parts.push(`dt=${result.dt} T=${result.time[result.time.length - 1]}ms`);
   }
 

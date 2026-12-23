@@ -118,6 +118,20 @@ describe("StatusBar", () => {
     });
   });
 
+  it.each([
+    [0, "silent", "0 spikes, 0 Hz, silent"], [1, "single_spike", "1 spike, 5 Hz"], [2, "single_spike", "2 spikes, 10 Hz"],
+    [12, "tonic", "12 spikes, 60 Hz, tonic"],
+  ])("names the pattern of a run with %i spikes, and nothing twice", async (spikes, pattern, said) => {
+    useStudioStore.setState({
+      isSimulating: false, activeTab: "trace", sourceMode: "ode", networkResult: null, graphSimResult: null,
+      result: {
+        ...finishedRun, spike_count: spikes, stats: { ...finishedRun.stats, rate_hz: 5 * spikes },
+        pattern: { pattern, description: "What the service says of it." },
+      },
+    });
+    expect(await statusText()).toContain(`${said}, dt=0.1`);
+  });
+
   it("puts a finished run in the status region, read as a list, and keeps the shortcut hint out of it", async () => {
     useStudioStore.setState({
       isSimulating: false, activeTab: "trace", sourceMode: "model", selectedModelName: "AdExNeuron",

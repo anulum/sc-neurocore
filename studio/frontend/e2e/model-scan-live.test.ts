@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import ModelBrowser from "../src/components/ModelBrowser";
+import { firingPatternText } from "../src/firingPatternText";
 import { fetchStudioJobAtStatusRoute } from "../src/api/client";
 import { validateModelScanJobResult } from "../src/modelScanJobValidation";
 import { useStudioStore } from "../src/stores/studio";
@@ -75,12 +76,21 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     expect(found.length).toBeGreaterThan(1);
     const group = host.querySelector('[role="group"][aria-label="Filter by firing pattern"]');
     if (!group) throw new Error("Missing firing-pattern filter");
-    const choice = (label: string): HTMLButtonElement => {
+    const choice = (pattern: string): HTMLButtonElement => {
+      const label = firingPatternText(pattern);
       const item = Array.from(group.querySelectorAll("button")).find(candidate => candidate.textContent === label);
       if (!item) throw new Error(`Missing pattern ${label}`);
       return item;
     };
-    expect(Array.from(group.querySelectorAll("button")).map(item => item.textContent)).toEqual(["all", ...found]);
+    expect(Array.from(group.querySelectorAll("button")).map(item => item.textContent)).toEqual(["all", ...found.map(pattern => firingPatternText(pattern))]);
+    // Fewer than three spikes show no pattern: such a row names how many there were.
+    const few = models.filter(model => model.pattern === "single_spike");
+    expect(few.length).toBeGreaterThan(0);
+    for (const { name, spike_count } of few) {
+      const row = host.querySelector(`[data-testid="model-contract-${name}"]`)?.closest('[role="listitem"]');
+      const texts = Array.from(row?.querySelectorAll("span") ?? [], ({ textContent }) => textContent);
+      expect(texts).toContain(spike_count === 1 ? "1 spike" : `${String(spike_count)} spikes`);
+    }
     for (const pattern of found) {
       act(() => { choice(pattern).click(); });
       expect(choice(pattern).getAttribute("aria-pressed")).toBe("true");
@@ -117,7 +127,7 @@ it("shows the worker's catalogue evidence, filters by its firing patterns, and r
     expect(button.textContent).toBe("cancelled");
     expect(button.disabled).toBe(false);
     expect(host.querySelector('[data-testid="model-scan-job-error"]')?.textContent)
-      .toBe("model_scan_job_cancelled");
+      .toBe("The scan was cancelled.");
     expect(host.textContent).not.toContain(metadata.result_sha256.slice(0, 10));
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });

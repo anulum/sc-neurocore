@@ -45,6 +45,7 @@ export {
   type AnalysisJobSession,
   type AnalysisJobSessionOptions,
 } from "./analysisJobSession";
+import { jobWithoutResultText } from "./jobWithoutResult";
 
 /**
  * Where a job is. The three terminal failures are distinct on purpose:
@@ -173,6 +174,9 @@ export function analysisJobPhaseLabel(phase: AnalysisJobPhase): string {
   }
 }
 
+/** What the page calls this job. */
+const JOB = "The analysis";
+
 /**
  * Reduce a server error to something safe to show.
  *
@@ -181,12 +185,12 @@ export function analysisJobPhaseLabel(phase: AnalysisJobPhase): string {
  * browser shows it to whoever opened the panel.
  *
  * @param raw - The server's message.
- * @returns The message to show, or a generic identifier when it was blank.
+ * @returns The message to show, or that there was none when it was blank.
  */
-function publicErrorMessage(raw: string): string {
-  const trimmed = raw.trim();
+function publicErrorMessage(raw: string | null | undefined): string {
+  const trimmed = raw?.trim() ?? "";
   if (trimmed.length === 0) {
-    return "analysis_job_failed";
+    return jobWithoutResultText(JOB, "failed");
   }
   return trimmed.replace(/\/(?:home|media|tmp|var)\/[^\s"']+/g, "[path]");
 }
@@ -290,7 +294,7 @@ export function reduceAnalysisJob(
       if (record.status === "failed") {
         return {
           ...state,
-          error: publicErrorMessage(record.error ?? "analysis_job_failed"),
+          error: publicErrorMessage(record.error),
           phase: "failed",
           result: null,
         };
@@ -298,7 +302,7 @@ export function reduceAnalysisJob(
       if (record.status === "cancelled") {
         return {
           ...state,
-          error: "analysis_job_cancelled",
+          error: jobWithoutResultText(JOB, "cancelled"),
           phase: "cancelled",
           result: null,
         };
@@ -306,7 +310,7 @@ export function reduceAnalysisJob(
       if (record.status === "timed_out") {
         return {
           ...state,
-          error: "analysis_job_timed_out",
+          error: jobWithoutResultText(JOB, "timed_out"),
           phase: "timed_out",
           result: null,
         };
@@ -314,7 +318,7 @@ export function reduceAnalysisJob(
       if (record.status === "interrupted" || record.status === "unknown") {
         return {
           ...state,
-          error: `analysis_job_${record.status}`,
+          error: jobWithoutResultText(JOB, record.status),
           phase: record.status,
           result: null,
         };

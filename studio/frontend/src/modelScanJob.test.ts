@@ -19,6 +19,7 @@ import {
   startScanWhenPermitted,
   validateModelScanJobResult,
 } from "./modelScanJob";
+import { jobWithoutResultText } from "./jobWithoutResult";
 
 /**
  * Build a scan job record in the given status.
@@ -197,6 +198,20 @@ describe("reduceModelScanJob", () => {
     expect(malformed.behaviors).toEqual({});
   });
 
+  it.each([
+    ["cancelled", null, "The scan was cancelled."],
+    ["timed_out", null, "The scan took longer than the service allows and was stopped."],
+    ["failed", null, "The scan failed, and the service gave no reason."],
+    ["failed", "  ", "The scan failed, and the service gave no reason."],
+    ["failed", " The catalogue could not be read. ", "The catalogue could not be read."],
+  ] as const)("says why a scan that is %s with the message %j has no result", (status, error, said) => {
+    let state = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
+    state = reduceModelScanJob(state, { type: "submit_succeeded", receipt: receipt() });
+    state = reduceModelScanJob(state, { type: "poll", record: jobRecord({ status, error }) });
+    expect(state).toMatchObject({ phase: status, error: said, scanMetadata: null, behaviors: {} });
+    expect(canSubmitModelScanJob(state)).toBe(true);
+  });
+
   it.each(["interrupted", "unknown"] as const)(
     "keeps a recovered %s scan distinct from successful completion",
     (status) => {
@@ -207,7 +222,7 @@ describe("reduceModelScanJob", () => {
         record: jobRecord({ status, result: validResult }),
       });
       expect(state.phase).toBe(status);
-      expect(state.error).toBe(`model_scan_job_${status}`);
+      expect(state.error).toBe(jobWithoutResultText("The scan", status));
       expect(state.scanMetadata).toBeNull();
       expect(state.behaviors).toEqual({});
       expect(isModelScanJobBusy(state.phase)).toBe(status === "unknown");
@@ -459,11 +474,11 @@ describe("catalogue scan ownership", () => {
     await session.startScan();
     expect(modelScanJobPhaseLabel(session.getState().phase)).toBe("failed");
     expect(session.getState()).toMatchObject({
-      error: "model_scan_failed", jobId: null, statusRoute: null, behaviors: {}, scanMetadata: null,
+      error: jobWithoutResultText("The scan", "failed"), jobId: null, statusRoute: null, behaviors: {}, scanMetadata: null,
     });
     await session.startScan();
     expect(session.getState()).toMatchObject({
-      phase: "timed_out", error: "model_scan_job_timed_out", behaviors: {}, scanMetadata: null,
+      phase: "timed_out", error: jobWithoutResultText("The scan", "timed_out"), behaviors: {}, scanMetadata: null,
     });
     expect(canSubmitModelScanJob(session.getState())).toBe(true);
   });
@@ -531,7 +546,7 @@ describe("catalogue scan ownership", () => {
     await session.startScan();
     expect(session.getState().error).toBe("model_scan_poll_failed");
     await session.startScan();
-    expect(session.getState().error).toBe("model_scan_job_failed");
+    expect(session.getState().error).toBe(jobWithoutResultText("The scan", "failed"));
   });
 
   it("ignores a queued callback even if the scheduler cannot retract it", async () => {

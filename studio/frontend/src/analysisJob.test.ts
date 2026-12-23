@@ -16,6 +16,7 @@ import {
   isAnalysisJobBusy,
   reduceAnalysisJob,
 } from "./analysisJob";
+import { jobWithoutResultText } from "./jobWithoutResult";
 
 /**
  * Build a job record in the given status.
@@ -139,6 +140,20 @@ describe("reduceAnalysisJob", () => {
     expect(redacted.error).not.toContain("/home/anulum");
   });
 
+  it.each([
+    ["cancelled", null, "The analysis was cancelled."],
+    ["timed_out", null, "The analysis took longer than the service allows and was stopped."],
+    ["failed", null, "The analysis failed, and the service gave no reason."],
+    ["failed", "  ", "The analysis failed, and the service gave no reason."],
+    ["failed", " The model has no such parameter. ", "The model has no such parameter."],
+  ] as const)("says why a job that is %s with the message %j has no result", (status, error, said) => {
+    let state = reduceAnalysisJob(initialAnalysisJobState(), { type: "submit_started", analysis: "fi_curve" });
+    state = reduceAnalysisJob(state, { type: "submit_succeeded", receipt: receipt() });
+    state = reduceAnalysisJob(state, { type: "poll", record: jobRecord({ status, error }) });
+    expect(state).toMatchObject({ phase: status, error: said, result: null });
+    expect(canSubmitAnalysisJob(state)).toBe(true);
+  });
+
   it.each(["interrupted", "unknown"] as const)(
     "keeps a recovered %s job distinct from successful completion",
     (status) => {
@@ -152,7 +167,7 @@ describe("reduceAnalysisJob", () => {
         record: jobRecord({ status, result: fiResult }),
       });
       expect(state.phase).toBe(status);
-      expect(state.error).toBe(`analysis_job_${status}`);
+      expect(state.error).toBe(jobWithoutResultText("The analysis", status));
       expect(state.result).toBeNull();
       expect(isAnalysisJobBusy(state.phase)).toBe(status === "unknown");
       expect(canSubmitAnalysisJob(state)).toBe(status === "interrupted");

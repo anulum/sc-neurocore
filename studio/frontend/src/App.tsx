@@ -11,6 +11,7 @@ import { studioSeedSweepContext } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
 import ListLoadNotices from "./components/ListLoadNotices";
+import { firingPatternText } from "./firingPatternText";
 import RefusedProjectEdit from "./components/RefusedProjectEdit";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
@@ -441,7 +442,7 @@ export default function App() {
           <div className="header-spacer" />
           {pattern && (
             <span className="header-stats" data-pattern={pattern.pattern}>
-              {pattern.pattern}{s.result ? ` · ${s.result.stats.rate_hz} Hz` : ""}
+              {firingPatternText(pattern.pattern, s.result?.spike_count)}{s.result ? ` · ${s.result.stats.rate_hz} Hz` : ""}
             </span>
           )}
           <AuthControl />
