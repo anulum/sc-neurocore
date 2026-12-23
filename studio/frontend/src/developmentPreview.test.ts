@@ -27,6 +27,16 @@ describe("development preview labelling", () => {
     );
   });
 
+  it("says of a production deployment that its interface is a preview still, and nothing more of any other", () => {
+    const note = "Experimental lab Studio — not a production-validated release surface.";
+    expect(developmentPreviewBannerModel("production")).toEqual({
+      detail: `${note} Operator profile reports production defaults, but this UI remains preview until release criteria pass.`,
+      label: "Development preview",
+      visible: true,
+    });
+    for (const profile of ["staging", null, undefined]) expect(developmentPreviewBannerModel(profile).detail).toBe(note);
+  });
+
   it("builds visible banner copy including the required label", () => {
     const model = developmentPreviewBannerModel("development");
     expect(model.visible).toBe(true);

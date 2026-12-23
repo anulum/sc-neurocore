@@ -34,4 +34,12 @@ describe("saturationWarning", () => {
     );
     expect(saturationWarning([])).toBeNull();
   });
+
+  it("speaks of every population whose rate the step sets", () => {
+    const both = saturatedPopulations([{ label: "Exc 0", mean_rate_hz: 1290 }, { label: "Inh 1", mean_rate_hz: 1000 }], 0.5);
+    expect(saturationWarning(both)).toBe(
+      "Exc 0 spikes on 65 % of steps; Inh 1 spikes on 50 % of steps: the time step sets these rates, not the model. "
+        + "The network has run away; weaken excitation or strengthen inhibition.",
+    );
+  });
 });

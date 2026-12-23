@@ -126,6 +126,24 @@ describe("trainingRestore", () => {
       .toThrow("Training weight restore verification artefact path mismatch.");
   });
 
+  it.each([
+    ["job", { source_job_id: "sj_other" }, "Training weight restore verification source job mismatch."],
+    ["expected digest", { expected_sha256: "c".repeat(64) }, "Training weight restore verification expected digest mismatch."],
+    ["size", { size_bytes: 6 }, "Training weight restore verification size mismatch."],
+  ])("refuses a manifest whose verification names another %s", async (_, other, reason) => {
+    const plan = await restorePlanForPayload("weights");
+    const verification = await verifyTrainingWeightArtifactBlob(plan, new Blob(["weights"]));
+    expect(() => buildTrainingWeightRestoreVerificationManifest(plan, { ...verification, ...other })).toThrow(reason);
+  });
+
+  it("dates a verification with the moment it was made", async () => {
+    const plan = await restorePlanForPayload("weights");
+    const before = Date.now();
+    const { verified_at_utc } = await verifyTrainingWeightArtifactBlob(plan, new Blob(["weights"]));
+    expect(Date.parse(verified_at_utc)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(verified_at_utc)).toBeLessThanOrEqual(Date.now());
+  });
+
   it("rejects restore verification manifests for inconsistent hashes", async () => {
     const plan = await restorePlanForPayload("weights");
     const verification = {

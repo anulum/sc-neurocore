@@ -36,6 +36,15 @@ describe("formatCitation", () => {
     expect(c).not.toContain("doi.org");
   });
 
+  it("leaves out what the catalogue does not know, without a gap", () => {
+    expect(formatCitation(prov({ authors: ["SC-NeuroCore project"], year: null, doi: "", paper_title: "" }), "X"))
+      .toBe("SC-NeuroCore project. Implemented as X in SC-NeuroCore.");
+    expect(formatCitation(prov({ authors: [], paper_title: "" }), "X"))
+      .toBe("https://doi.org/10.1152/jn.00686.2005 Implemented as X in SC-NeuroCore.");
+    expect(formatCitation(prov({ doi: "" }), "X"))
+      .toBe("Brette, R., Gerstner, W. (2005). Adaptive exponential integrate-and-fire model. Implemented as X in SC-NeuroCore.");
+  });
+
   it("returns empty for models without citeable provenance", () => {
     expect(formatCitation(null, "X")).toBe("");
     expect(formatCitation(prov({ doi: "", authors: [] }), "X")).toBe("");
