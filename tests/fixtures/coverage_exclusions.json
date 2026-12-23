@@ -255,26 +255,19 @@
    "path": "src/sc_neurocore/studio/model_introspection.py",
    "function": "_fixed_step_attribute",
    "code_sha256": "5cb4207a42d4c4ce1531b4358bc8b9f64890e21cd7843cd4949befee96731a5f"
-  }
- ],
- "licences_pending": [
+  },
   {
    "path": "src/sc_neurocore/hub/bundle.py",
    "function": "build_model_zoo_index",
-   "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad",
-   "ruling": "Owner rule 2026-12-21 16:56:21Z, for every repository: a guard that no real input reaches is never deleted; it keeps a coverage pragma, a test that proves why no input reaches it, a documented exception with its reason and an entry on the coverage-debt page",
-   "ruled_at_utc": "2026-12-21T16:56:21Z",
-   "record": "maintainers' coordination decision of 2026-12-21T16:56:21Z, kept outside the public tree"
+   "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
   },
   {
    "path": "src/sc_neurocore/studio/api/export.py",
    "function": "ws_progress",
-   "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a",
-   "ruling": "Owner ruling 2026-12-18 16:13:48Z, 'Pragma + test invariantu (Recommended)': each Studio guard that no real input can reach keeps a licensed pinned pragma under its named invariant, with a test pinning the invariant wherever one can be stated; every guard is read by RIGOR",
-   "ruled_at_utc": "2026-12-18T16:13:48Z",
-   "record": "maintainers' coordination decision of 2026-12-18T16:27:40Z, kept outside the public tree"
+   "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a"
   }
  ],
+ "licences_pending": [],
  "omit_licences_pending": [],
  "pragmas": [
   {
@@ -488,6 +481,11 @@
    "code_sha256": "215e734da9deb09e7941de59b216b60ae112ca87a63bedbec9c33fcefed9a7ad"
   },
   {
+   "path": "src/sc_neurocore/hub/bundle.py",
+   "function": "build_model_zoo_index",
+   "code_sha256": "e256ee8e7aff6957a781d8328f0f68e26996564c81fa458da59fbca2305138ad"
+  },
+  {
    "path": "src/sc_neurocore/layers/vectorized_layer.py",
    "function": "_has_scipy_sparse",
    "code_sha256": "2800f23759c55b35f8f5adeabdccf21a5c66aa664178e4c98a86439c38399d9a"
@@ -691,6 +689,11 @@
    "path": "src/sc_neurocore/studio/api/compiler.py",
    "function": "cosim_integrators_of",
    "code_sha256": "f6c9e19a6095a032f981d945fd40e291bbfbe862d772a7d8db4ac0e15147e902"
+  },
+  {
+   "path": "src/sc_neurocore/studio/api/export.py",
+   "function": "ws_progress",
+   "code_sha256": "018c8bdfc8ffd1df2d0671d10b8d2307705d26654b31407b23b5aeedeb90794a"
   },
   {
    "path": "src/sc_neurocore/studio/api/preset_flows.py",

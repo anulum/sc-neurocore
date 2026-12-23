@@ -109,7 +109,9 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
 
         try:
             await ws_progress_handler(websocket)
-        except WebSocketDisconnect:
+        # Named invariant (owner ruling 2026-12-18): the handler catches a disconnect at
+        # each receive, send and close, so none leaves it.
+        except WebSocketDisconnect:  # pragma: no cover - named invariant
             pass
 
     return router

@@ -83,6 +83,8 @@ is recorded but whose invariant still needs a test; those rows are open debt.
 | `src/sc_neurocore/studio/model_introspection.py` | `_model_field_specs` | No registered plain class collects free arguments, and the signature of a class leaves `self` out. | `tests/test_studio_model_introspection_fallback.py::test_every_registered_plain_class_takes_only_numbers` |
 | `src/sc_neurocore/studio/model_introspection.py` | `_model_field_specs` | Every constructor argument of a registered plain class has a number for its default. | `tests/test_studio_model_introspection_fallback.py::test_every_registered_plain_class_takes_only_numbers` |
 | `src/sc_neurocore/studio/model_introspection.py` | `_fixed_step_attribute` | Every step that a registered model fixes on its class is finite and positive. | `tests/test_studio_model_introspection_fallback.py::test_every_step_fixed_on_a_registered_class_is_positive` |
+| `src/sc_neurocore/hub/bundle.py` | `build_model_zoo_index` | The index makes its own plugin registry, and a registry lists exactly the names under which it holds a plugin. | `tests/test_hub_bundle.py::test_index_lists_every_builtin_plugin` |
+| `src/sc_neurocore/studio/api/export.py` | `ws_progress` | The progress handler catches the disconnect itself where it reads the request, sends a frame and closes the socket. | `tests/test_studio_progress_peer_disconnects.py::test_a_peer_that_leaves_before_its_request_ends_the_handler_quietly`, `tests/test_studio_progress_peer_disconnects.py::test_a_peer_that_leaves_during_an_answer_ends_the_handler_quietly` |
 
 The inventory also pins older pragmas that predate these licences. They keep
 their recorded place there and are not listed here.

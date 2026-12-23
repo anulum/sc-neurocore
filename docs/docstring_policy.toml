@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5913
+expected_file_count = 5914
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -423,6 +423,10 @@ rationale = "An event finds the row before it at the end of the log, whatever st
 [[file]]
 path = "tests/test_studio_policy_audit_processes.py"
 rationale = "Processes that share one audit log leave one unbroken chain, or say why they cannot."
+
+[[file]]
+path = "tests/test_studio_progress_peer_disconnects.py"
+rationale = "A peer may leave the progress stream at any point, and the handler ends without an error."
 
 [[file]]
 path = "tests/test_studio_simulation_cache.py"

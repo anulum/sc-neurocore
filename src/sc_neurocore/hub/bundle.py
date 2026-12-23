@@ -120,7 +120,9 @@ def build_model_zoo_index() -> dict[str, Any]:
     for name in registry.list_plugins():
         plugin = registry.get(name)
         if plugin is None:
-            continue
+            # Named invariant (owner rule 2026-12-21): the registry is made above and not
+            # shared, and it lists exactly the names that it can return.
+            continue  # pragma: no cover - named invariant
         meta = plugin.meta()
         plugin_entries.append(
             {

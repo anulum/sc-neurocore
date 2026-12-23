@@ -25,6 +25,7 @@ from sc_neurocore.hub import (
     build_model_zoo_index,
     write_hub_bundle,
 )
+from sc_neurocore.model_zoo.model_zoo import PluginRegistry
 
 
 class _HubBundleOptions(TypedDict, total=False):
@@ -155,6 +156,7 @@ def test_benchmark_plan_is_opt_in() -> None:
     "kwargs, message",
     [
         ({"bind_host": ""}, "bind_host must not be empty"),
+        ({"bind_host": "bad host"}, "must not contain whitespace"),
         ({"studio_port": 0}, "studio_port must be in the range"),
         ({"image": ""}, "image must not be empty"),
         ({"cache_dir": "/tmp/cache"}, "cache_dir must be"),
@@ -230,13 +232,19 @@ def test_write_hub_bundle_creates_compose_manifests_and_directories(tmp_path: Pa
     assert paths["readme"].read_text(encoding="utf-8").endswith("\n")
 
 
-def test_ingress_scope_classifies_host_categories() -> None:
+@pytest.mark.parametrize(
+    ("bind_host", "scope"),
+    [
+        ("example.com", "operator_selected_hostname"),
+        ("127.0.0.2", "loopback"),
+        ("8.8.8.8", "public_or_routable"),
+    ],
+)
+def test_hub_manifest_classifies_the_ingress_of_a_host(bind_host: str, scope: str) -> None:
     """Distinguish operator hostnames, loopback addresses and routable ingress."""
-    from sc_neurocore.hub.bundle import _ingress_scope
+    manifest = build_hub_manifest(HubBundleConfig(bind_host=bind_host))
 
-    assert _ingress_scope("example.com") == "operator_selected_hostname"
-    assert _ingress_scope("127.0.0.2") == "loopback"
-    assert _ingress_scope("8.8.8.8") == "public_or_routable"
+    assert manifest["network_policy"]["ingress_scope"] == scope
 
 
 def test_authentication_hosts_include_the_selected_bundle_bind(tmp_path: Path) -> None:
@@ -249,30 +257,11 @@ def test_authentication_hosts_include_the_selected_bundle_bind(tmp_path: Path) -
     assert settings["SC_NEUROCORE_STUDIO_ALLOW_HEADER_PRINCIPAL"] == "false"
 
 
-def test_validate_bind_host_rejects_whitespace() -> None:
-    """Reject a host value containing whitespace before bundle generation."""
-    from sc_neurocore.hub.bundle import _validate_bind_host
+def test_index_lists_every_builtin_plugin() -> None:
+    """The registry holds a plugin for each name that it lists, so the index leaves none out."""
+    registry = PluginRegistry.with_builtins()
+    names = registry.list_plugins()
+    plugins = [registry.get(name) for name in names]
 
-    with pytest.raises(ValueError, match="must not contain whitespace"):
-        _validate_bind_host("bad host")
-
-
-def test_model_zoo_index_skips_unresolvable_plugin_names(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A listed plugin name that fails to resolve is skipped rather than crashing
-    # the index build.
-    """Omit listed plugin names which the registry cannot resolve."""
-
-    class _GhostRegistry:
-        @classmethod
-        def with_builtins(cls) -> "_GhostRegistry":
-            return cls()
-
-        def list_plugins(self) -> list[str]:
-            return ["ghost"]
-
-        def get(self, name: str) -> None:
-            return None
-
-    monkeypatch.setattr("sc_neurocore.hub.bundle.PluginRegistry", _GhostRegistry)
-    index = build_model_zoo_index()
-    assert index["plugins"] == []
+    assert [plugin.meta().name for plugin in plugins if plugin is not None] == names
+    assert [entry["name"] for entry in build_model_zoo_index()["plugins"]] == names

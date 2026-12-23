@@ -39,8 +39,8 @@ FIXTURE = ROOT / "tests/fixtures/coverage_exclusions.json"
 DEBT_PAGE = ROOT / "docs/development/coverage_debt.md"
 NAMED_TEST = re.compile(r"`(tests/[\w/]+\.py)::([\w:]+)`")
 PRAGMA = re.compile(r"#\s*pragma:\s*no\s*(?:cover|branch)")
-NAMED = re.compile(r"# Named invariant \(owner ruling (\d{4}-\d{2}-\d{2})\)")
-RULED = re.compile(r"Owner ruling (\d{4}-\d{2}-\d{2})")
+NAMED = re.compile(r"# Named invariant \(owner rul(?:e|ing) (\d{4}-\d{2}-\d{2})\)")
+RULED = re.compile(r"Owner rul(?:e|ing) (\d{4}-\d{2}-\d{2})")
 LICENSED_ENDINGS = (
     "# pragma: no cover - named invariant",
     "# pragma: no branch - named invariant",
@@ -124,8 +124,8 @@ def test_licensed_pragmas_name_their_invariant() -> None:
 
     The pragma is found by its enclosing function and code digest, so two licensed lines
     with the same code in different functions of one file are told apart. The comment block
-    above it opens with ``# Named invariant (owner ruling DATE)``, and DATE is the date of a
-    ruling the inventory records.
+    above it opens with ``# Named invariant (owner ruling DATE)``, or ``owner rule`` for a rule
+    that holds in every repository, and DATE is the date of one that the inventory records.
     """
     fixture = _fixture()
     licensed = fixture["licensed"]

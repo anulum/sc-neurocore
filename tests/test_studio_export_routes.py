@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fastapi import WebSocket
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
@@ -193,22 +192,3 @@ def test_progress_websocket_closes_when_policy_audit_fails(tmp_path: Path) -> No
 
     assert exc_info.value.code == 1011
     assert not (audit / "studio.jsonl").exists()
-
-
-def test_progress_websocket_treats_peer_disconnect_as_normal(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A disconnect raised by the stream handler is consumed after acceptance."""
-
-    async def _disconnect(websocket: WebSocket) -> None:
-        del websocket
-        raise WebSocketDisconnect(code=1000)
-
-    import sc_neurocore.studio.progress as progress
-
-    monkeypatch.setattr(progress, "ws_progress_handler", _disconnect)
-    client = _client(tmp_path)
-
-    with client.websocket_connect("/ws/progress", headers={"origin": _ORIGIN}):
-        pass
