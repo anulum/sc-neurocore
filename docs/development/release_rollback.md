@@ -22,10 +22,10 @@ in place. A faulty release is withdrawn and then fixed forward with a new patch 
 ## Partial publication
 
 `publish.yml` (PyPI and crates.io), `docker.yml` (GHCR) and `release.yml` (GitHub Release) start independently on
-the tag, so one can fail after another has published. First decide whether a published artifact is faulty or a
+the tag, so one can fail after another has published. First decide whether a published artefact is faulty or a
 channel is only missing.
 
-- **A channel is missing and the published artifacts are good.** Re-run the failed jobs of that tag run. The uploads
+- **A channel is missing and the published artefacts are good.** Re-run the failed jobs of that tag run. The uploads
   are idempotent: both PyPI steps skip files PyPI already holds (`skip-existing`), and the crate job skips a version
   that crates.io already lists. A missing GitHub Release can also be published from the tag by dispatching
   `release.yml` with `tag` set to the release tag and `publish` set to true.
@@ -33,7 +33,7 @@ channel is only missing.
 - **GHCR after a partial push.** Re-run the Docker job only when it pushed no tag. A re-run builds the image again,
   and the new image can differ from the one already pushed. Once a tag is pushed, create each missing tag from it
   without a rebuild, with the `alias_from` and `alias_to` inputs of `docker.yml`.
-- **A published artifact is faulty.** Withdraw it as below, even when other channels never published, and fix
+- **A published artefact is faulty.** Withdraw it as below, even when other channels never published, and fix
   forward.
 
 Record the partial state and how it was completed in the release record.

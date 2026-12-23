@@ -240,10 +240,10 @@ def test_publish_workflow_builds_and_smoke_tests_engine_wheels_before_upload() -
 
 
 def test_every_uploaded_engine_wheel_is_smoke_tested_on_its_own_platform() -> None:
-    """The smoke matrix installs exactly the artifacts the build jobs upload, each natively.
+    """The smoke matrix installs exactly the artefacts the build jobs upload, each natively.
 
-    Each build job names its artifact ``engine-wheel-<platform>-py<version>``; the smoke
-    job downloads one such artifact per matrix cell, on a runner of that platform with that
+    Each build job names its artefact ``engine-wheel-<platform>-py<version>``; the smoke
+    job downloads one such artefact per matrix cell, on a runner of that platform with that
     Python, so a wheel that cannot be installed or imported anywhere stops the upload.
     """
     jobs = _workflow()["jobs"]

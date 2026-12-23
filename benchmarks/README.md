@@ -122,7 +122,7 @@ include the [hardware and timing scope](../docs/benchmarks/BENCHMARKS.md#recordi
 ### Cold-process codec file workflows
 
 Both platforms read the same CLI reference in
-`benchmarks/results/codec_cli_backends.json`. Finalize that report first.
+`benchmarks/results/codec_cli_backends.json`. Finalise that report first.
 Each file benchmark records its exact digest. If the reference changes,
 repeat both file runs against the new bytes. See the
 [Linux measurement conditions](../docs/benchmarks/BENCHMARKS.md#linux-codec-measurement-conditions).

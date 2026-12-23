@@ -128,7 +128,7 @@ def test_release_workflow_installs_real_release_sweep_tools() -> None:
 
 
 def test_release_workflow_uploads_security_packet_even_on_failure() -> None:
-    """The security packet is uploaded as an artifact even when a later step fails."""
+    """The security packet is uploaded as an artefact even when a later step fails."""
     steps = _builder_steps()
     upload_steps = [
         step
