@@ -4,11 +4,14 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Source/config provenance header
+// SC-NeuroCore — cases for the frame and the canvas of a plot
 
-/** Cases for the plot geometry and the canvas preparation. */
+// @vitest-environment happy-dom
 
-import { describe, expect, it, vi } from "vitest";
+/** Cases for the plot geometry and the canvas preparation, on the canvases of a page. */
+
+import type { Window } from "happy-dom";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { PLOT_BG } from "../simulationPlotCanvas";
 import {
@@ -20,35 +23,19 @@ import {
   plotFrame,
   preparePlotCanvas,
 } from "./plotFrame";
-import { mockPlotContext } from "./mockPlotContext";
+import { drawPageCanvases, type Drawing } from "./plotTestSupport";
 
-/**
- * The arguments every `scale` call was made with.
- *
- * Read through a helper rather than asserted on the method itself, because
- * naming `ctx.scale` unbound is a real hazard the strict profile refuses.
- *
- * @param ctx - The recording context.
- * @returns One entry per call.
- */
-function scaleCalls(ctx: CanvasRenderingContext2D): [number, number][] {
-  return (ctx.scale as unknown as { mock: { calls: [number, number][] } }).mock.calls;
-}
+const page = window as unknown as Window;
+let canvas: HTMLCanvasElement;
+let shown: () => Drawing;
 
-/**
- * A canvas element whose context is the recording one.
- *
- * @param ctx - The context `getContext` should hand back, or `null`.
- * @returns The stand-in element.
- */
-function canvasWith(ctx: CanvasRenderingContext2D | null): HTMLCanvasElement {
-  return {
-    width: 0,
-    height: 0,
-    style: { width: "", height: "" },
-    getContext: vi.fn(() => ctx),
-  } as unknown as HTMLCanvasElement;
-}
+beforeEach(() => {
+  const read = drawPageCanvases(page);
+  canvas = document.createElement("canvas");
+  shown = () => read(canvas);
+});
+
+afterEach(() => { page.happyDOM.settings.canvasAdapter = null; });
 
 describe("plotFrame", () => {
   it("insets the plot area from both sides", () => {
@@ -71,49 +58,47 @@ describe("plotFrame", () => {
 });
 
 describe("preparePlotCanvas", () => {
-  it("sizes the canvas in device pixels and scales the context back", () => {
-    const recording = mockPlotContext();
-    const canvas = canvasWith(recording.ctx);
+  /** The ground of a plot, over all of a canvas. */
+  const ground = (width: number, height: number) => ({ colour: PLOT_BG, opacity: 1, clip: null, x: 0, y: 0, width, height, outline: false });
 
+  it("sizes the canvas in device pixels, and what is drawn in CSS pixels fills it", () => {
     const prepared = preparePlotCanvas(canvas, 400, 300, 2);
 
-    expect(prepared).not.toBeNull();
-    expect(canvas.width).toBe(800);
-    expect(canvas.height).toBe(600);
-    expect(canvas.style.width).toBe("400px");
-    expect(canvas.style.height).toBe("300px");
-    expect(scaleCalls(recording.ctx)).toEqual([[2, 2]]);
+    expect(prepared?.frame).toEqual(plotFrame(400, 300));
+    expect([canvas.width, canvas.height]).toEqual([800, 600]);
+    expect([canvas.style.width, canvas.style.height]).toEqual(["400px", "300px"]);
+    prepared?.ctx.fillRect(10, 20, 30, 40);
+    expect(shown().rects).toEqual([ground(800, 600), { ...ground(60, 80), x: 20, y: 40 }]);
   });
 
-  it("clears the canvas to the plot background before returning it", () => {
-    const recording = mockPlotContext();
+  it("clears the canvas to the plot background, again at each drawing", () => {
+    for (let turn = 0; turn < 2; turn++) {
+      preparePlotCanvas(canvas, 400, 300, 2)?.ctx.fillRect(0, 0, 1, 1);
 
-    preparePlotCanvas(canvasWith(recording.ctx), 400, 300, 1);
-
-    expect(recording.rects).toEqual([
-      { fill: PLOT_BG, height: 300, width: 400, x: 0, y: 0 },
-    ]);
+      expect(shown().rects.map(({ width, height }) => [width, height])).toEqual([[800, 600], [2, 2]]);
+    }
   });
 
   it("treats a nonsensical device pixel ratio as one", () => {
-    const recording = mockPlotContext();
-    const canvas = canvasWith(recording.ctx);
+    for (const ratio of [0, -1, NaN]) {
+      preparePlotCanvas(canvas, 400, 300, ratio);
 
-    preparePlotCanvas(canvas, 400, 300, 0);
-
-    expect(canvas.width).toBe(400);
-    expect(scaleCalls(recording.ctx)).toEqual([[1, 1]]);
+      expect([canvas.width, canvas.height]).toEqual([400, 300]);
+      expect(shown().rects).toEqual([ground(400, 300)]);
+    }
   });
 
-  it("refuses a canvas too small to draw in, on either side", () => {
-    const recording = mockPlotContext();
-
-    expect(preparePlotCanvas(canvasWith(recording.ctx), PLOT_MIN_SIDE - 1, 300, 1)).toBeNull();
-    expect(preparePlotCanvas(canvasWith(recording.ctx), 400, PLOT_MIN_SIDE - 1, 1)).toBeNull();
-    expect(recording.rects).toEqual([]);
+  it("refuses a canvas too small to draw in, on either side, and leaves it as it was", () => {
+    expect(preparePlotCanvas(canvas, PLOT_MIN_SIDE - 1, 300, 1)).toBeNull();
+    expect(preparePlotCanvas(canvas, 400, PLOT_MIN_SIDE - 1, 1)).toBeNull();
+    expect(canvas.outerHTML).toBe("<canvas></canvas>");
+    expect(preparePlotCanvas(canvas, PLOT_MIN_SIDE, PLOT_MIN_SIDE, 1)).not.toBeNull();
   });
 
-  it("refuses a canvas whose context the browser will not give", () => {
-    expect(preparePlotCanvas(canvasWith(null), 400, 300, 1)).toBeNull();
+  it("refuses a canvas whose context the page will not give", () => {
+    // Without a canvas of its own, happy-dom gives none.
+    page.happyDOM.settings.canvasAdapter = null;
+
+    expect(preparePlotCanvas(canvas, 400, 300, 1)).toBeNull();
   });
 });

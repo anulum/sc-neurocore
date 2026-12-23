@@ -44,6 +44,7 @@
     "@eslint/js": "10.0.1",
     "@module-federation/runtime": "2.9.3",
     "@module-federation/vite": "1.24.0",
+    "@napi-rs/canvas": "1.2.1",
     "@playwright/test": "1.65.2",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",

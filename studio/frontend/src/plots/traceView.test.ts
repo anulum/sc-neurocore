@@ -7,7 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 /**
- * Cases for the default trace view.
+ * Cases for the default trace view, drawn on a real canvas.
  *
  * Zoom and crosshair are arguments here, not refs, so the interaction states
  * that used to need a mouse are ordinary inputs.
@@ -16,9 +16,9 @@
 import { describe, expect, it } from "vitest";
 
 import type { ImportedTrace, SimulateResponse } from "../api/client";
-import { PLOT_COLORS } from "../simulationPlotCanvas";
-import { drewNonFinite, mockPlotContext } from "./mockPlotContext";
+import { PLOT_AXIS, PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
 import { plotFrame } from "./plotFrame";
+import { completedRun, extentOf, plotCanvas, type Area, type Drawing } from "./plotTestSupport";
 import {
   CURRENT_PANEL_LABEL,
   drawTraceView,
@@ -36,151 +36,231 @@ const PLAIN: TraceViewOptions = {
   zoom: { xMax: NaN, xMin: NaN },
 };
 
+const [FIRST, SECOND, DRIVE] = PLOT_COLORS;
+const SPIKE = "#ff5252";
+const IMPORTED = "#ff9800";
+
 /**
- * A run with one variable and the spikes given.
+ * A run of four samples of one state.
  *
  * @param spikes - Raw step indices at which it spiked.
- * @returns A run with only what the trace view reads.
+ * @returns The run.
  */
 function run(spikes: number[] = []): SimulateResponse {
+  return completedRun({ v: [-65, -60, -20, -64] }, { current_trace: [0, 1, 1, 0], spikes });
+}
+
+/**
+ * A recording to lay over a run.
+ *
+ * @param time - Its times in milliseconds.
+ * @param voltage - Its voltages.
+ * @returns The recording, as the import gives it.
+ */
+function recorded(time: number[], voltage: number[]): ImportedTrace {
   return {
-    current_trace: [0, 1, 1, 0],
-    dt: 0.1,
-    spikes,
-    states: { v: [-65, -60, -20, -64] },
-    time: [0.1, 0.2, 0.3, 0.4],
-  } as unknown as SimulateResponse;
+    time, voltage, dt: 0.1, spikes: [], spike_count: 0,
+    stats: { mean: 0, std: 0, min: Math.min(...voltage), max: Math.max(...voltage), threshold_estimate: 0 },
+  };
+}
+
+/**
+ * Draw a run on a canvas of its own.
+ *
+ * @param result - The run.
+ * @param options - What differs from the plain view.
+ * @param frame - Where the view may draw.
+ * @returns What the canvas shows.
+ */
+function draw(result: SimulateResponse, options: Partial<TraceViewOptions> = {}, frame = FRAME): Drawing {
+  const { ctx, drawn } = plotCanvas(frame.width, frame.height);
+  drawTraceView(ctx, frame, result, { ...PLAIN, ...options });
+  return drawn();
+}
+
+/** The texts of a drawing, in the order they were drawn. */
+const labels = (drawing: Drawing): string[] => drawing.texts.map(({ text }) => text);
+
+/** The names along the vertical axes, from top to bottom. */
+const axisNames = (drawing: Drawing): string[] => drawing.texts.filter(({ upwards }) => upwards).map(({ text }) => text);
+
+/** The panels, from top to bottom. */
+const panels = (drawing: Drawing): Area[] => drawing.rects.filter(({ outline }) => outline);
+
+/**
+ * The points of every line in one colour.
+ *
+ * @param drawing - What a canvas shows.
+ * @param colour - The colour.
+ * @param opacity - How much the line covers.
+ * @returns One list of points for each line, rounded to a thousandth of a pixel.
+ */
+function linesIn(drawing: Drawing, colour: string, opacity = 1): number[][][] {
+  return drawing.lines.filter((line) => line.colour === colour && line.opacity === opacity)
+    .map(({ parts }) => parts.flat().map((point) => point.map((value) => Number(value.toFixed(3)))));
+}
+
+/**
+ * Where the overlaid recording lies.
+ *
+ * @param drawing - What a canvas shows.
+ * @returns The rectangle its dashes fill, or `null` without a recording.
+ */
+function overlayExtent(drawing: Drawing): Area | null {
+  const dashes = drawing.shapes.filter(({ colour }) => colour === IMPORTED);
+  return dashes.length === 0 ? null : extentOf(dashes.flatMap(({ parts }) => parts));
+}
+
+/**
+ * Whether a mark stays inside a panel, but for half the width of its line.
+ *
+ * @param inner - The rectangle the mark fills.
+ * @param outer - The panel.
+ * @returns Whether it does.
+ */
+function within(inner: Area, outer: Area): boolean {
+  return inner.x >= outer.x - 1 && inner.y >= outer.y - 1 &&
+    inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1;
 }
 
 describe("drawTraceView", () => {
-  it("labels both axes and draws the trace", () => {
-    const recording = mockPlotContext();
+  it("labels both axes and draws the trace through its samples", () => {
+    const drawing = draw(run());
 
-    drawTraceView(recording.ctx, FRAME, run(), PLAIN);
-
-    const labels = recording.texts.map((t) => t.text);
     // No unit is declared for v, so the axis names the state, not mV.
-    expect(labels.filter((label) => label === "v")).toHaveLength(2);
-    expect(labels).not.toContain("mV");
-    expect(labels).toContain("ms");
-    expect(drewNonFinite(recording)).toBe(false);
+    expect(axisNames(drawing)).toEqual(["v", "drive"]);
+    expect(labels(drawing).filter((label) => label === "v")).toHaveLength(2);
+    expect(labels(drawing)).not.toContain("mV");
+    expect(labels(drawing)).toContain("ms");
+    // The axis runs from -65 to -20 and 6 % of that further on each side.
+    const y = (v: number) => Number((8 + 228 * (1 - (v + 67.7) / 50.4)).toFixed(3));
+    expect(linesIn(drawing, FIRST)).toEqual([[[52, y(-65)], [164, y(-60)], [276, y(-20)], [388, y(-64)]]]);
+    expect(drawing.rects.filter(({ colour }) => colour === FIRST)).toMatchObject([{ x: 58, y: 12, width: 8, height: 2 }]);
   });
 
   it("labels the axis with a unit the run declares", () => {
-    const recording = mockPlotContext();
-    const declared = {
+    const declared: SimulateResponse = {
       ...run(),
-      state_layout: { variables: [{ name: "v", unit: "mV" }] },
-    } as unknown as SimulateResponse;
+      state_layout: {
+        schema_version: "studio.state-layout.v1", source: "descriptor", schema_profile: "test", recorded: ["v"], complete: true,
+        incomplete_reasons: [], undeclared_mutable: [], custody_notes: [],
+        variables: [{
+          name: "v", unit: "mV", role: "biological", meaning: "membrane voltage", declared_init: -65, kind: "scalar", shape: null,
+          observable: true, reason: "", trace: "per-step",
+        }],
+      },
+    };
 
-    drawTraceView(recording.ctx, FRAME, declared, PLAIN);
-
-    expect(recording.texts.map((t) => t.text)).toContain("mV");
+    expect(axisNames(draw(declared))).toEqual(["mV", "drive"]);
   });
 
   it("does not claim a unit for the drive that no model declares", () => {
-    const recording = mockPlotContext();
+    const drawing = draw(run());
 
-    drawTraceView(recording.ctx, FRAME, run(), PLAIN);
-
-    const labels = recording.texts.map((t) => t.text);
-    expect(labels).toContain(CURRENT_PANEL_LABEL);
-    expect(labels).toContain("drive");
-    expect(labels).not.toContain("nA");
+    expect(labels(drawing)).toContain(CURRENT_PANEL_LABEL);
+    expect(labels(drawing)).not.toContain("nA");
+    // From 0 to 1 and a tenth more, in a panel 40 high that starts at 240.
+    const top = Number((240 + 40 * (1 - 1 / 1.1)).toFixed(3));
+    expect(linesIn(drawing, DRIVE)).toEqual([[[52, 280], [164, top], [276, top], [388, 280]]]);
   });
 
-  it("draws no raster band for a run that never spiked", () => {
-    const withSpikes = mockPlotContext();
-    const without = mockPlotContext();
+  it("draws a drive that never changes near the middle of its panel, not along its edge", () => {
+    const [line] = linesIn(draw({ ...run(), current_trace: [5, 5, 5, 5] }), DRIVE);
 
-    drawTraceView(withSpikes.ctx, FRAME, run([1, 2]), PLAIN);
-    drawTraceView(without.ctx, FRAME, run([]), PLAIN);
+    // From one below to one above, and a tenth more.
+    expect(new Set(line?.map(([, y]) => y))).toEqual(new Set([Number((280 - 40 / 2.2).toFixed(3))]));
+  });
 
-    expect(withSpikes.strokes).toContain("#ff5252");
-    expect(without.strokes).not.toContain("#ff5252");
+  it("marks each spike in the trace and in a row of its own, and leaves the row out of a run without one", () => {
+    const spiking = draw(run([1, 2]));
+    const silent = draw(run([]));
+
+    // Step 1 is sampled after 0.2 ms and step 2 after 0.3 ms, on an axis from 0.1 to 0.4 ms.
+    expect(linesIn(spiking, SPIKE)).toEqual([[[164, 264], [164, 282]], [[276, 264], [276, 282]]]);
+    expect(linesIn(spiking, SPIKE, 0.2)).toEqual([[[164, 8], [164, 214]], [[276, 8], [276, 214]]]);
+    expect(panels(spiking).map(({ y, height }) => [y, height])).toEqual([[8, 206], [218, 40], [262, 22]]);
+    expect(linesIn(silent, SPIKE)).toEqual([]);
+    expect(linesIn(silent, SPIKE, 0.2)).toEqual([]);
+    expect(panels(silent).map(({ y, height }) => [y, height])).toEqual([[8, 228], [240, 40]]);
   });
 
   it("says what it is zoomed to, and only when it is zoomed", () => {
-    const zoomed = mockPlotContext();
-    const whole = mockPlotContext();
+    expect(labels(draw(run(), { zoom: { xMax: 0.3, xMin: 0.1 } }))).toContain("zoom: 0.1–0.3 ms (dbl-click to reset)");
+    expect(labels(draw(run())).some((label) => label.startsWith("zoom:"))).toBe(false);
+  });
 
-    drawTraceView(zoomed.ctx, FRAME, run(), { ...PLAIN, zoom: { xMax: 0.3, xMin: 0.1 } });
-    drawTraceView(whole.ctx, FRAME, run(), PLAIN);
+  it("cuts everything outside a zoomed window at the panel it belongs to", () => {
+    const zoomed = draw(run([0, 1, 2]), { zoom: { xMin: 0.2, xMax: 0.3 } });
 
-    expect(zoomed.texts.map((t) => t.text)).toContain(
-      "zoom: 0.1–0.3 ms (dbl-click to reset)",
-    );
-    expect(whole.texts.some((t) => t.text.startsWith("zoom:"))).toBe(false);
+    const [trace, drive, raster] = panels(zoomed);
+    if (!trace || !drive || !raster) throw new Error("Expected three panels");
+    // The first sample and the first spike lie one window to the left of the panel, over the axis.
+    expect(linesIn(zoomed, FIRST)[0]?.[0]?.[0]).toBeCloseTo(52 - 336, 2);
+    for (const opacity of [1, 0.2]) expect(linesIn(zoomed, SPIKE, opacity).map(([start]) => start?.[0])).toEqual([52, 388]);
+    for (const [colour, opacity, panel, width] of [
+      [FIRST, 1, trace, 1.2], [SPIKE, 0.2, trace, 1], [DRIVE, 1, drive, 1.5], [SPIKE, 1, raster, 1.5],
+    ] as const) {
+      const lines = zoomed.lines.filter((line) => line.colour === colour && line.opacity === opacity);
+      expect(lines.length).toBeGreaterThan(0);
+      for (const { clip } of lines) {
+        expect(clip?.x).toBeCloseTo(panel.x - width / 2, 3);
+        expect(clip?.y).toBeCloseTo(panel.y - width / 2, 3);
+        expect(clip?.width).toBeCloseTo(panel.width + width, 3);
+        expect(clip?.height).toBeCloseTo(panel.height + width, 3);
+      }
+    }
   });
 
   it("rules the crosshair where it is asked to and nowhere otherwise", () => {
-    const withCross = mockPlotContext();
-    const without = mockPlotContext();
-
-    drawTraceView(withCross.ctx, FRAME, run(), { ...PLAIN, crosshair: 123 });
-    drawTraceView(without.ctx, FRAME, run(), PLAIN);
-
-    expect(withCross.path).toContain("M123,8");
-    expect(without.path.some((p) => p.startsWith("M123,"))).toBe(false);
+    // Its dashes are the only shape of a run without a recording.
+    const [rule, ...others] = draw(run(), { crosshair: 123 }).shapes;
+    expect(others).toEqual([]);
+    const { x, y, width, height } = extentOf(rule?.parts ?? []);
+    expect(x + width / 2).toBeCloseTo(123, 2);
+    expect(y).toBeCloseTo(8, 2);
+    expect(y + height).toBeCloseTo(290, 2);
+    expect(draw(run()).shapes).toEqual([]);
   });
 
   it("overlays an imported trace when there is one", () => {
-    const recording = mockPlotContext();
-    const imported = {
-      dt: 0.1,
-      spikes: [],
-      time: [0.1, 0.2, 0.3, 0.4],
-      voltage: [-66, -61, -25, -63],
-    } as unknown as ImportedTrace;
+    const drawing = draw(run(), { importedTrace: recorded([0.1, 0.2, 0.3, 0.4], [-66, -61, -25, -63]) });
 
-    drawTraceView(recording.ctx, FRAME, run(), { ...PLAIN, importedTrace: imported });
-
-    expect(recording.strokes).toContain("#ff9800");
-    expect(drewNonFinite(recording)).toBe(false);
+    const overlay = overlayExtent(drawing);
+    const [panel] = panels(drawing);
+    if (!overlay || !panel) throw new Error("The recording is not drawn");
+    expect(within(overlay, panel)).toBe(true);
+    expect(overlay.width).toBeGreaterThan(330);
+    expect(drawing.texts.filter(({ colour }) => colour === IMPORTED).map(({ text }) => text)).toEqual(["imported"]);
+    expect(overlayExtent(draw(run()))).toBeNull();
   });
 
   it("draws a reimported voltage on its own axis when another state is first", () => {
-    const recording = mockPlotContext();
-    const base = run();
     const voltage = [-65, -60, -20, -64];
-    const result = { ...base, states: { u: [0, 0.1, 0.2, 0.3], v: voltage } };
-    const imported: ImportedTrace = {
-      voltage, time: base.time, dt: base.dt, spikes: [], spike_count: 0,
-      stats: { mean: 0, std: 0, min: -65, max: -20, threshold_estimate: 0 },
-    };
-    const lines = new Map<string | CanvasGradient | CanvasPattern, string[]>();
-    recording.ctx.stroke = () => {
-      lines.set(recording.ctx.strokeStyle, recording.path.slice(-voltage.length));
-    };
+    const result = completedRun({ u: [0, 0.1, 0.2, 0.3], v: voltage });
 
-    drawTraceView(recording.ctx, FRAME, result, { ...PLAIN, importedTrace: imported });
+    const drawing = draw(result, { importedTrace: recorded(result.time, voltage) });
 
-    expect(lines.get("#ff9800")).toHaveLength(voltage.length);
-    expect(lines.get("#ff9800")).toEqual(lines.get(PLOT_COLORS[1]));
+    // The same samples on the same axis: the dashes lie along the line of v.
+    const overlay = overlayExtent(drawing);
+    const [line] = drawing.lines.filter(({ colour }) => colour === SECOND);
+    if (!overlay || !line) throw new Error("Expected the state and the recording");
+    const own = extentOf(line.parts);
+    for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(overlay[side] - own[side])).toBeLessThan(2);
+    expect(axisNames(drawing)).toEqual(["u", "v", "drive"]);
   });
 
-  it("draws finite geometry for a run with no samples at all", () => {
-    const recording = mockPlotContext();
-    const empty = {
-      current_trace: [],
-      dt: 0.1,
-      spikes: [],
-      states: {},
-      time: [],
-    } as unknown as SimulateResponse;
+  it("draws its axes and no line for a run with no samples at all", () => {
+    const drawing = draw(completedRun({}));
 
-    drawTraceView(recording.ctx, FRAME, empty, PLAIN);
-
-    expect(drewNonFinite(recording)).toBe(false);
+    expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
+    expect(drawing.lines.length).toBeGreaterThan(0);
+    // Its state axis goes from -1 to 1, so it still has numbers.
+    expect(labels(drawing)).toContain("-1.00");
+    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual([CURRENT_PANEL_LABEL, "drive", "ms"]);
   });
 
   it("draws nothing when the frame is too short for the stacked panels", () => {
-    const recording = mockPlotContext();
-
-    drawTraceView(recording.ctx, plotFrame(400, 101), run(), PLAIN);
-
-    expect(recording.texts).toEqual([]);
-    expect(recording.path).toEqual([]);
+    expect(draw(run(), {}, plotFrame(400, 101))).toEqual({ texts: [], rects: [], lines: [], shapes: [] });
   });
 });
 
@@ -216,75 +296,61 @@ describe("traceAxisLabel", () => {
 
 describe("drawTraceView with gating variables", () => {
   it("draws two state panels and never claims mV for undeclared states", () => {
-    const recording = mockPlotContext();
-    const hh = {
-      ...run(),
-      states: { v: [-75, 31, -65, -70], m: [0.02, 0.99, 0.05, 0.03], h: [0.07, 0.58, 0.6, 0.6] },
-    } as SimulateResponse;
+    const drawing = draw(completedRun(
+      { v: [-75, 31, -65, -70], m: [0.02, 0.99, 0.05, 0.03], h: [0.07, 0.58, 0.6, 0.6] },
+      { current_trace: [0, 1, 1, 0] },
+    ));
 
-    drawTraceView(recording.ctx, FRAME, hh, PLAIN);
-
-    const labels = recording.texts.map((t) => t.text);
-    expect(labels).toContain("v");
-    expect(labels).toContain("m, h");
-    expect(labels).not.toContain("mV");
-    expect(drewNonFinite(recording)).toBe(false);
+    expect(axisNames(drawing)).toEqual(["v", "m, h", "drive"]);
+    expect(labels(drawing)).not.toContain("mV");
+    const [voltage, gates] = panels(drawing);
+    if (!voltage || !gates) throw new Error("Expected two state panels");
+    const lines = drawing.lines.filter(({ colour, clip }) => PLOT_COLORS.slice(0, 3).some((own) => own === colour) && (clip?.y ?? 300) < 200);
+    expect(lines.map(({ colour, parts }) => [colour, within(extentOf(parts), voltage), within(extentOf(parts), gates)])).toEqual([
+      [FIRST, true, false], [SECOND, false, true], [DRIVE, false, true],
+    ]);
   });
 });
 
 it("keeps visible imported voltages inside the state panel and outside the drive panel", () => {
-  const recording = mockPlotContext();
-  const importedTrace: ImportedTrace = {
-    time: [-1, 0.1, 0.3, 0.4, 1], voltage: [9999, -120, 45, 0, -9999],
-    dt: 0.1, spikes: [], spike_count: 0,
-    stats: { mean: -15, std: 6324, min: -9999, max: 9999, threshold_estimate: 12633 },
-  };
-  let start = 0;
-  let overlay: string[] = [];
-  recording.ctx.beginPath = () => { start = recording.path.length; };
-  recording.ctx.stroke = () => {
-    if (recording.ctx.strokeStyle === "#ff9800") overlay = recording.path.slice(start);
-  };
-  drawTraceView(recording.ctx, FRAME, run(), { ...PLAIN, importedTrace });
-  const drive = recording.rects.find(rect => rect.y > FRAME.top && rect.height === 40);
-  if (!drive) throw new Error("Missing drive panel");
-  expect(overlay).toHaveLength(3);
+  const importedTrace = recorded([-1, 0.1, 0.3, 0.4, 1], [9999, -120, 45, 0, -9999]);
+
+  const drawing = draw(run(), { importedTrace });
+
+  const overlay = overlayExtent(drawing);
+  const [panel] = panels(drawing);
+  if (!overlay || !panel) throw new Error("The recording is not drawn");
+  expect(within(overlay, panel)).toBe(true);
+  // The voltages before and after the run would press the visible ones flat.
+  expect(overlay.height).toBeGreaterThan(0.8 * panel.height);
   for (const xMin of [-4, 2]) {
-    const outside = mockPlotContext();
-    drawTraceView(outside.ctx, FRAME, run(), { ...PLAIN, importedTrace, zoom: { xMin, xMax: xMin + 1 } });
-    expect(outside.strokes).not.toContain("#ff9800");
-    expect(outside.texts.map(t => t.text)).not.toContain("imported");
+    const outside = draw(run(), { importedTrace, zoom: { xMin, xMax: xMin + 1 } });
+    expect(overlayExtent(outside)).toBeNull();
+    expect(labels(outside)).not.toContain("imported");
   }
-  const ys = overlay.map(point => Number(point.split(",")[1]));
-  expect(Math.min(...ys)).toBeGreaterThan(FRAME.top);
-  expect(Math.max(...ys)).toBeLessThan(drive.y);
-  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(0.8 * (drive.y - FRAME.top));
 });
 
 it("draws a long negative drive inside its own panel without spreading the samples", () => {
-  const recording = mockPlotContext();
   const time = Array.from({ length: 150000 }, (_, index) => index / 10);
-  const current_trace = time.map((_, i) => i % 2 ? -20 : -21);
-  const ys: number[] = [];
-  recording.ctx.lineTo = (_, y) => { if (recording.ctx.strokeStyle === "#ffb74d") ys.push(y); };
-  drawTraceView(recording.ctx, FRAME, { ...run(), time, current_trace, states: { v: time } }, PLAIN);
-  const drive = recording.rects.find(rect => rect.y > FRAME.top && rect.height === 40);
-  if (!drive) throw new Error("Missing drive panel");
-  expect(ys.length).toBeGreaterThan(1);
-  expect(Math.min(...ys)).toBeGreaterThanOrEqual(drive.y);
-  expect(Math.max(...ys)).toBeLessThanOrEqual(drive.y + drive.height);
-  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(30);
+
+  const drawing = draw(completedRun({ v: time }, { time, current_trace: time.map((_, i) => i % 2 ? -20 : -21) }));
+
+  const drive = panels(drawing)[1];
+  const [line] = linesIn(drawing, DRIVE);
+  if (!drive || !line) throw new Error("Missing drive panel");
+  const extent = extentOf([line.map(([x = NaN, y = NaN]) => [x, y] as const)]);
+  expect(within(extent, drive)).toBe(true);
+  expect(extent.height).toBeGreaterThan(30);
 });
 
 it("distinguishes sub-millisecond ticks and terminates at adjacent representable times", () => {
-  const fine = mockPlotContext();
-  drawTraceView(fine.ctx, FRAME, run(), { ...PLAIN, zoom: { xMin: 0.11, xMax: 0.12 } });
-  const labels = fine.texts.filter(label => label.y === FRAME.height - 2).map(label => label.text);
-  expect(labels).toContain("0.112");
-  expect(labels).toContain("0.114");
-  expect(labels).toContain("zoom: 0.11–0.12 ms (dbl-click to reset)");
-  const adjacent = mockPlotContext();
-  drawTraceView(adjacent.ctx, FRAME, run(), { ...PLAIN, zoom: { xMin: 1, xMax: 1 + Number.EPSILON } });
-  expect(drewNonFinite(adjacent)).toBe(false);
+  const fine = draw(run(), { zoom: { xMin: 0.11, xMax: 0.12 } });
+  const below = fine.texts.filter(({ at: [, y], colour }) => y === FRAME.height - 2 && colour === PLOT_AXIS).map(({ text }) => text);
+  expect(below).toContain("0.112");
+  expect(below).toContain("0.114");
+  expect(labels(fine)).toContain("zoom: 0.11–0.12 ms (dbl-click to reset)");
+
+  const adjacent = draw(run(), { zoom: { xMin: 1, xMax: 1 + Number.EPSILON } });
   expect(adjacent.texts.length).toBeLessThan(50);
+  expect(labels(adjacent)).toContain("ms");
 });

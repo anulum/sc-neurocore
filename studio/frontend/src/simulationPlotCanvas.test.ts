@@ -8,8 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { mockPlotContext, drewNonFinite } from "./plots/mockPlotContext";
-
+import { plotCanvas, type Area, type Drawing } from "./plots/plotTestSupport";
 import {
   displayIndices,
   drawAxes,
@@ -17,8 +16,21 @@ import {
   niceStep,
   PLOT_AXIS,
   PLOT_BORDER,
+  PLOT_GRID,
   PLOT_PANEL_BG,
 } from "./simulationPlotCanvas";
+
+/**
+ * The only line of a drawing.
+ *
+ * @param drawing - What a canvas shows.
+ * @returns Its points, and the part of the canvas it is cut to.
+ */
+function onlyLine(drawing: Drawing): { colour: string; points: number[][]; clip: Area | null } {
+  const [line] = drawing.lines;
+  if (line === undefined || drawing.lines.length > 1 || line.parts.length !== 1) throw new Error("Expected one line");
+  return { colour: line.colour, points: (line.parts[0] ?? []).map((point) => point.map((value) => Number(value.toFixed(3)))), clip: line.clip };
+}
 
 describe("niceStep", () => {
   it("returns 1 for non-positive or non-finite ranges", () => {
@@ -37,74 +49,107 @@ describe("niceStep", () => {
 
 describe("drawAxes", () => {
   it("finishes both axes when a tick cannot advance between adjacent samples", () => {
-    const recording = mockPlotContext();
+    const { ctx, drawn } = plotCanvas(400, 200);
     const next = 1 + Number.EPSILON;
-    drawAxes(recording.ctx, 10, 20, 200, 100, 1, next, 1, next, "I (model units)");
-    expect(recording.texts.map((text) => text.text)).toEqual(["I (model units)"]);
-    expect(recording.path).toHaveLength(0);
-    expect(drewNonFinite(recording)).toBe(false);
+
+    drawAxes(ctx, 10, 20, 200, 100, 1, next, 1, next, "I (model units)");
+
+    const { texts, lines } = drawn();
+    expect(texts.map(({ text }) => text)).toEqual(["I (model units)"]);
+    expect(lines).toEqual([]);
   });
 
-  it("paints the panel, then draws every tick label in the axis colour", () => {
-    const recording = mockPlotContext();
-    drawAxes(recording.ctx, 10, 20, 200, 100, 0, 10, 0, 5, "t (ms)");
+  it("paints the panel and its border, then a line and a number in the axis colour for each tick", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
 
-    expect(recording.rects).toContainEqual({
-      fill: PLOT_PANEL_BG, height: 100, width: 200, x: 10, y: 20,
+    drawAxes(ctx, 30, 20, 200, 100, 0, 10, 0, 5);
+
+    const { texts, rects, lines } = drawn();
+    const panel = { x: 30, y: 20, width: 200, height: 100, opacity: 1, clip: null };
+    expect(rects).toEqual([
+      { ...panel, colour: PLOT_PANEL_BG, outline: false },
+      { ...panel, colour: PLOT_BORDER, outline: true },
+    ]);
+    // The numbers at 0 and 5 would touch the edges of the panel, so the vertical axis leaves them out.
+    expect(texts.map(({ text }) => text)).toEqual(["1.00", "2.00", "3.00", "4.00", "0", "2", "4", "6", "8", "10"]);
+    expect(texts.every(({ colour }) => colour === PLOT_AXIS)).toBe(true);
+    expect(lines.map(({ parts }) => parts)).toEqual([
+      ...[100, 80, 60, 40].map((y) => [[[30, y], [230, y]]]),
+      ...[30, 70, 110, 150, 190, 230].map((x) => [[[x, 20], [x, 120]]]),
+    ]);
+    expect(lines.every(({ colour }) => colour === PLOT_GRID)).toBe(true);
+    const ends = texts.slice(0, 4).map(({ text, at: [x] }) => x + ctx.measureText(text).width);
+    for (const end of ends) expect(end).toBeCloseTo(26, 2);
+    texts.slice(4).forEach(({ text, at: [x, y] }, i) => {
+      expect(x + ctx.measureText(text).width / 2).toBeCloseTo(30 + 40 * i, 2);
+      expect(y).toBe(132);
     });
-    expect(recording.strokes).toContain(PLOT_BORDER);
-    expect(recording.texts.length).toBeGreaterThan(0);
-    expect(recording.texts.every((text) => text.fill === PLOT_AXIS)).toBe(true);
-    expect(drewNonFinite(recording)).toBe(false);
   });
 
-  it("labels the horizontal axis with the unit it was given", () => {
-    const recording = mockPlotContext();
-    drawAxes(recording.ctx, 10, 20, 200, 100, 0, 10, 0, 5, "t (ms)");
+  it("labels the horizontal axis with the unit it was given, or only with its lines", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawAxes(ctx, 10, 20, 200, 100, 0, 10, 0, 5, "t (ms)");
+    const label = drawn().texts.at(-1);
+    expect(label?.text).toBe("t (ms)");
+    expect((label?.at[0] ?? 0) + ctx.measureText("t (ms)").width).toBeCloseTo(210, 2);
 
-    expect(recording.texts.map((text) => text.text)).toContain("t (ms)");
+    drawAxes(ctx, 10, 20, 200, 100, 0, 10, 0, 5, undefined, false);
+    const { texts, lines } = drawn();
+    expect(texts.map(({ text }) => text)).toEqual(["1.00", "2.00", "3.00", "4.00"]);
+    expect(lines).toHaveLength(10);
   });
 });
 
 describe("drawLine", () => {
   it("keeps a flat trace on its baseline when all measured voltages agree", () => {
-    const recording = mockPlotContext();
-    drawAxes(recording.ctx, 10, 20, 200, 100, 0, 2, -65, -65);
-    expect(recording.texts.map(({ text }) => text)).toEqual(["0.00", "0.50", "1.00", "1.50", "2.00"]);
-    drawLine(recording.ctx, 10, 20, 200, 100, [0, 1, 2], [-65, -65, -65], 0, 2, -65, -65, "#4fc3f7");
-    expect(recording.path.slice(-3)).toEqual(["M10,120", "L110,120", "L210,120"]);
-    expect(drewNonFinite(recording)).toBe(false);
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawAxes(ctx, 10, 20, 200, 100, 0, 2, -65, -65);
+    expect(drawn().texts.map(({ text }) => text)).toEqual(["0.00", "0.50", "1.00", "1.50", "2.00"]);
+
+    drawLine(ctx, 10, 20, 200, 100, [0, 1, 2], [-65, -65, -65], 0, 2, -65, -65, "#4fc3f7");
+
+    expect(onlyLine(drawn()).points).toEqual([[10, 120], [110, 120], [210, 120]]);
   });
 
   it("preserves both extrema and acquisition order when a single timestamp fills one pixel", () => {
-    const recording = mockPlotContext();
-    drawLine(recording.ctx, 10, 20, 1, 100, [3, 3, 3, 3, 3], [5, 10, 6, 0, 4], 3, 3, 0, 10, "#4fc3f7");
-    expect(recording.path).toEqual(["M10,70", "L10,20", "L10,120", "L10,80"]);
-    expect(drewNonFinite(recording)).toBe(false);
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawLine(ctx, 10, 20, 1, 100, [3, 3, 3, 3, 3], [5, 10, 6, 0, 4], 3, 3, 0, 10, "#4fc3f7");
+    expect(onlyLine(drawn()).points).toEqual([[10, 70], [10, 20], [10, 120], [10, 80]]);
   });
 
-  it("strokes a polyline through scaled data points", () => {
-    const recording = mockPlotContext();
-    drawLine(recording.ctx, 0, 0, 100, 50, [0, 1], [0, 10], 0, 1, 0, 10, "#4fc3f7", 2);
+  it("strokes a line in its colour through the scaled samples, cut half its width outside the panel", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawLine(ctx, 20, 30, 100, 50, [0, 1], [0, 10], 0, 1, 0, 10, "#4fc3f7", 2);
+    expect(onlyLine(drawn())).toEqual({ colour: "#4fc3f7", points: [[20, 80], [120, 30]], clip: { x: 19, y: 29, width: 102, height: 52 } });
 
-    expect(recording.strokes).toContain("#4fc3f7");
-    expect(recording.path).toEqual(["M0,50", "L100,0"]);
-    expect(drewNonFinite(recording)).toBe(false);
+    // Nothing that is drawn later is cut.
+    ctx.fillRect(0, 0, 400, 200);
+    expect(drawn().rects[0]?.clip).toBeNull();
   });
 
   it("draws the paired prefix when the two lists disagree in length", () => {
-    const recording = mockPlotContext();
-    drawLine(recording.ctx, 0, 0, 100, 50, [0, 0.5, 1], [0, 10], 0, 1, 0, 10, "#4fc3f7", 2);
-
-    expect(recording.path).toEqual(["M0,50", "L50,0"]);
-    expect(drewNonFinite(recording)).toBe(false);
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawLine(ctx, 0, 0, 100, 50, [0, 0.5, 1], [0, 10], 0, 1, 0, 10, "#4fc3f7", 2);
+    expect(onlyLine(drawn()).points).toEqual([[0, 50], [50, 0]]);
   });
 
-  it("draws nothing at all rather than a NaN path when one list is empty", () => {
-    const recording = mockPlotContext();
-    drawLine(recording.ctx, 0, 0, 100, 50, [0, 1], [], 0, 1, 0, 10, "#4fc3f7", 2);
+  it("draws nothing at all when one list is empty", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
+    drawLine(ctx, 0, 0, 100, 50, [0, 1], [], 0, 1, 0, 10, "#4fc3f7", 2);
+    expect(drawn().lines).toEqual([]);
+  });
 
-    expect(recording.path).toEqual([]);
+  it("cuts a long path without moving what it shows", () => {
+    const { time, voltage } = longTrace(100_000);
+    const { ctx, drawn } = plotCanvas(800, 200);
+    drawLine(ctx, 0, 0, 800, 200, time, voltage, 0, time.at(-1) ?? 0, -80, 40, "#4fc3f7");
+
+    const { points } = onlyLine(drawn());
+    expect(points.length).toBeLessThanOrEqual(4 * 800 + 2);
+    // The first sample is a spike at 30 mV on a -80..40 mV axis 200 px tall.
+    const top = Number((200 - ((30 + 80) / 120) * 200).toFixed(3));
+    expect(points[0]).toEqual([0, top]);
+    expect(points.filter(([, y]) => y === top)).toHaveLength(voltage.filter((value) => value === 30).length);
   });
 });
 
@@ -166,16 +211,5 @@ describe("displayIndices", () => {
 
     expect(kept.filter((i) => Number.isNaN(voltage[i])).every((i) => i === 0)).toBe(true);
     expect(kept).toContain(4999);
-  });
-
-  it("cuts the path drawLine hands the canvas without moving what it shows", () => {
-    const { time, voltage } = longTrace(100_000);
-    const recording = mockPlotContext();
-    drawLine(recording.ctx, 0, 0, 800, 200, time, voltage, 0, time.at(-1) ?? 0, -80, 40, "#4fc3f7");
-
-    expect(recording.path.length).toBeLessThanOrEqual(4 * 800 + 2);
-    // The first sample is a spike at 30 mV on a -80..40 mV axis 200 px tall.
-    expect(recording.path[0]).toBe(`M0,${200 - ((30 + 80) / 120) * 200}`);
-    expect(drewNonFinite(recording)).toBe(false);
   });
 });

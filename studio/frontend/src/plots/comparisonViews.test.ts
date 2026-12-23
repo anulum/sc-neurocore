@@ -6,164 +6,198 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-/** Cases for the views that draw more than one run. */
+/** Cases for the views that draw more than one run, on a real canvas. */
 
 import { describe, expect, it } from "vitest";
 
-import type { CompareResponse, PrecisionResponse, SimulateResponse } from "../api/client";
-import { PLOT_COLORS } from "../simulationPlotCanvas";
+import type { AnalysisResultMetadata, PrecisionResponse, SimulateResponse } from "../api/client";
+import { PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
 import {
   drawCompareView,
   drawMultiModelView,
   drawPrecisionView,
   legendSlots,
 } from "./comparisonViews";
-import { drewNonFinite, mockPlotContext, MONOSPACE_ADVANCE_PX } from "./mockPlotContext";
-import { plotFrame } from "./plotFrame";
+import { plotFrame, type PlotFrame } from "./plotFrame";
+import { completedRun, plotCanvas, type Area, type Drawing, type DrawnText } from "./plotTestSupport";
 
 const FRAME = plotFrame(400, 300);
+const RED = "#ff5252";
+
+/** Analysis metadata is required by the types and read by none of these views. */
+const METADATA: AnalysisResultMetadata = {
+  analysis_type: "test", evidence_classification: "analysis", input_sha256: "a".repeat(64), output_keys: [],
+  result_sha256: "b".repeat(64), schema_version: "studio.analysis-result.v1", source: "model", status: "completed",
+};
 
 /**
- * A run carrying one variable, enough for the views that only plot the first.
+ * A run of one state.
  *
- * @param name - The variable's name.
- * @param values - Its samples.
- * @param modelName - The name to label it with.
- * @returns A run with only what these views read.
+ * @param values - The samples of v.
+ * @param model_name - The model it names.
+ * @returns The run.
  */
-function run(name: string, values: number[], modelName = "LIF"): SimulateResponse {
-  return {
-    dt: 0.1,
-    model_name: modelName,
-    states: { [name]: values },
-    stats: { rate_hz: 12 },
-    time: values.map((_, index) => index * 0.1),
-  } as unknown as SimulateResponse;
+const run = (values: number[], model_name = "LIF"): SimulateResponse => completedRun({ v: values }, { model_name });
+
+/**
+ * Draw a view on a canvas of its own.
+ *
+ * @param view - The view.
+ * @param result - What it draws.
+ * @param frame - Where it may draw.
+ * @returns What the canvas shows.
+ */
+function draw<Result>(view: (ctx: CanvasRenderingContext2D, frame: PlotFrame, result: Result) => void, result: Result, frame = FRAME): Drawing {
+  const { ctx, drawn } = plotCanvas(frame.width, frame.height);
+  view(ctx, frame, result);
+  return drawn();
+}
+
+/** The texts of a drawing, in the order they were drawn. */
+const labels = (drawing: Drawing): string[] => drawing.texts.map(({ text }) => text);
+
+/** The panels, from top to bottom. */
+const panels = (drawing: Drawing): Area[] => drawing.rects.filter(({ outline }) => outline);
+
+/** The points of every line that is no part of a grid, rounded to a hundredth of a pixel, with its colour. */
+const traces = (drawing: Drawing): [string, number[][]][] => drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)
+  .map(({ colour, parts }) => [colour, parts.flat().map((point) => point.map((value) => Number(value.toFixed(2))))]);
+
+/**
+ * Give the height of samples in a panel, 5 % of their range inside each edge.
+ *
+ * @param values - The samples; the axis spans the least and the greatest of them.
+ * @param panel - The panel.
+ * @param pad - How much further the axis goes on each side, as a part of the range.
+ * @returns Each sample's place, rounded to a hundredth of a pixel.
+ */
+function heights(values: number[], panel: Area, pad = 0.05): number[] {
+  const low = Math.min(...values), range = Math.max(...values) - low;
+  return values.map((value) => Number((panel.y + panel.height * (1 - (value - low + pad * range) / (range * (1 + 2 * pad)))).toFixed(2)));
 }
 
 describe("drawCompareView", () => {
-  it("labels both runs with their own model and rate", () => {
-    const recording = mockPlotContext();
+  it("draws both runs, each on a scale of its own, and labels them with their model and rate", () => {
+    const [a, b] = [[-65, -60, -20], [-70, -68, -30]];
 
-    drawCompareView(recording.ctx, FRAME, {
-      a: run("v", [-65, -60, -20], "AdEx"),
-      b: run("v", [-70, -68, -30], "Izhikevich"),
-    } as CompareResponse);
+    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: run(a, "AdEx"), b: run(b, "Izhikevich") });
 
-    const labels = recording.texts.map((t) => t.text);
-    expect(labels).toContain("A: AdEx (12 Hz)");
-    expect(labels).toContain("B: Izhikevich (12 Hz)");
-    expect(drewNonFinite(recording)).toBe(false);
+    const [upper, lower] = panels(drawing);
+    if (!upper || !lower) throw new Error("Expected two panels");
+    expect(lower.y).toBeCloseTo(upper.y + upper.height + 10, 3);
+    expect(traces(drawing)).toEqual([
+      [PLOT_COLORS[0], heights(a, upper).map((y, i) => [52 + 168 * i, y])],
+      [PLOT_COLORS[1], heights(b, lower).map((y, i) => [52 + 168 * i, y])],
+    ]);
+    const named = drawing.texts.filter(({ text }) => /^[AB]: /.test(text));
+    expect(named.map(({ text, colour }) => [text, colour])).toEqual([
+      ["A: AdEx (12 Hz)", PLOT_COLORS[0]], ["B: Izhikevich (12 Hz)", PLOT_COLORS[1]],
+    ]);
   });
 
   it("labels a run with no model name as custom", () => {
-    const recording = mockPlotContext();
-
-    drawCompareView(recording.ctx, FRAME, {
-      a: run("v", [-65, -60], ""),
-      b: run("v", [-70, -68], ""),
-    } as CompareResponse);
-
-    expect(recording.texts.map((t) => t.text)).toContain("A: custom (12 Hz)");
+    expect(labels(draw(drawCompareView, { analysis_metadata: METADATA, a: run([-65, -60], ""), b: run([-70, -68], "") })))
+      .toEqual(expect.arrayContaining(["A: custom (12 Hz)", "B: custom (12 Hz)"]));
   });
 
-  it("draws finite geometry for a run with no states at all", () => {
-    const recording = mockPlotContext();
-    const empty = { dt: 0.1, states: {}, stats: { rate_hz: 0 }, time: [] } as unknown as SimulateResponse;
+  it("draws two named, empty panels for runs with no states at all", () => {
+    const empty = completedRun({}, { stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null } });
 
-    drawCompareView(recording.ctx, FRAME, { a: empty, b: empty } as CompareResponse);
+    const drawing = draw(drawCompareView, { analysis_metadata: METADATA, a: empty, b: empty });
 
-    expect(drewNonFinite(recording)).toBe(false);
+    expect(panels(drawing)).toHaveLength(2);
+    expect(traces(drawing)).toEqual([]);
+    expect(labels(drawing).filter((label) => !/^[0-9.]+$/.test(label))).toEqual(["A: LIF (0 Hz)", "B: LIF (0 Hz)"]);
   });
 });
 
 describe("drawMultiModelView", () => {
-  it("draws one trace and one legend entry per run", () => {
-    const recording = mockPlotContext();
+  /** The swatches of the legend. */
+  const swatches = (drawing: Drawing) => drawing.rects.filter(({ width, height }) => width === 8 && height === 2);
 
-    drawMultiModelView(recording.ctx, FRAME, [
-      run("v", [-65, -60, -20], "AdEx"),
-      run("v", [-70, -68, -30], "Izhikevich"),
+  it("draws one trace and one legend entry per run, all on one scale", () => {
+    const [a, b] = [[-65, -60, -20], [-70, -68, -30]];
+
+    const drawing = draw(drawMultiModelView, [run(a, "AdEx"), run(b, "Izhikevich")]);
+
+    const [panel] = panels(drawing);
+    if (!panel) throw new Error("Expected a panel");
+    const both = heights([...a, ...b], panel, 0.06);
+    expect(traces(drawing)).toEqual([
+      [PLOT_COLORS[0], both.slice(0, 3).map((y, i) => [52 + 168 * i, y])],
+      [PLOT_COLORS[1], both.slice(3).map((y, i) => [52 + 168 * i, y])],
     ]);
-
-    const swatches = recording.rects.filter((r) => r.width === 8 && r.height === 2);
-    expect(swatches).toHaveLength(2);
-    expect(swatches[0]?.fill).toBe(PLOT_COLORS[0]);
-    expect(swatches[1]?.fill).toBe(PLOT_COLORS[1]);
-    expect(drewNonFinite(recording)).toBe(false);
+    expect(swatches(drawing).map(({ colour }) => colour)).toEqual(PLOT_COLORS.slice(0, 2));
   });
 
   it("names a run with no model name by its position, and the state drawn", () => {
-    const recording = mockPlotContext();
-
-    drawMultiModelView(recording.ctx, FRAME, [run("v", [-65, -60], "")]);
-
-    expect(recording.texts.map((t) => t.text)).toContain("Model 1 · v (12 Hz)");
+    expect(labels(draw(drawMultiModelView, [run([-65, -60], "")]))).toContain("Model 1 · v (12 Hz)");
   });
 
   it("wraps long legend entries onto rows of their own instead of overlapping them", () => {
-    const recording = mockPlotContext();
+    const { ctx, drawn } = plotCanvas(FRAME.width, FRAME.height);
     const long = ["SCExponentialTwoCompartmentLIFNeuron", "SCNonResettingAdaptiveLIFNeuron", "AdExNeuron"];
 
-    drawMultiModelView(recording.ctx, FRAME, long.map((name) => run("v", [-65, -60], name)));
+    drawMultiModelView(ctx, FRAME, long.map((name) => run([-65, -60], name)));
 
-    const entries = recording.texts.filter((t) => t.text.includes(" · v "));
-    expect(entries).toHaveLength(3);
+    const entries = drawn().texts.filter(({ text }) => text.includes(" · v "));
+    expect(entries.map(({ text }) => text)).toEqual(long.map((name) => `${name} · v (12 Hz)`));
+    ctx.font = "11px monospace";
+    /** Where an entry ends, by the canvas's own measure. */
+    const end = ({ text, at: [x] }: DrawnText) => x + ctx.measureText(text).width;
     for (const [i, a] of entries.entries()) {
-      for (const b of entries.slice(i + 1)) {
-        const sameRow = a.y === b.y;
-        const apart = Math.abs(a.x - b.x) >= Math.min(a.text.length, b.text.length) * MONOSPACE_ADVANCE_PX;
-        expect(!sameRow || apart).toBe(true);
-      }
-      expect(a.x + a.text.length * MONOSPACE_ADVANCE_PX).toBeLessThanOrEqual(FRAME.left + FRAME.plotWidth + 1);
+      for (const b of entries.slice(i + 1)) expect(a.at[1] !== b.at[1] || end(a) <= b.at[0] || end(b) <= a.at[0]).toBe(true);
+      expect(end(a)).toBeLessThanOrEqual(FRAME.left + FRAME.plotWidth);
     }
-    expect(new Set(entries.map((t) => t.y)).size).toBeGreaterThan(1);
+    expect(new Set(entries.map(({ at: [, y] }) => y)).size).toBeGreaterThan(1);
+  });
+
+  it("puts two short legend entries side by side", () => {
+    const entries = draw(drawMultiModelView, [run([-65, -60], "A"), run([-65, -60], "B")]).texts.filter(({ text }) => text.includes(" · v "));
+
+    expect(new Set(entries.map(({ at: [, y] }) => y)).size).toBe(1);
+    expect(entries).toHaveLength(2);
   });
 
   it("says which drive the runs had and that its units are each model's", () => {
-    const recording = mockPlotContext();
-    const driven = (name: string) => ({
-      ...run("v", [-65, -60], name),
-      experiment: { protocol: { kind: "constant", current: 10, frequency_hz: null } },
-    }) as unknown as SimulateResponse;
+    const driven = (name: string) => completedRun({ v: [-65, -60] }, { model_name: name, experiment: {
+      schema_version: "studio.experiment-spec.v1", source: "model", model: { name },
+      numerical: { method: "euler", family: "explicit", dt: 0.1, dt_source: "request", substeps: 1, time_unit: "ms" },
+      steps: { n_steps: 2, duration_requested_ms: 0.2, duration_effective_ms: 0.2, synchronous_limit: 100 },
+      parameters: {}, initial_state: { v: -65 }, initial_state_source: "model",
+      protocol: { kind: "constant", current: 10, frequency_hz: null },
+      randomness: { kind: "none", seed: null, seed_source: "none", trial: "replay", effective_trial: "replay", generator: null },
+      backend: { selected: "python", rejected: [] }, runtime: {},
+      experiment_sha256: "3".repeat(64), cache: { key: "", cacheable: false },
+    } });
 
-    drawMultiModelView(recording.ctx, FRAME, [driven("AdExNeuron"), driven("EnergyLIFNeuron")]);
-
-    expect(recording.texts.map((t) => t.text)).toContain(
+    // Wide enough for the sentence: what leaves the canvas is not drawn.
+    expect(labels(draw(drawMultiModelView, [driven("AdExNeuron"), driven("EnergyLIFNeuron")], plotFrame(800, 300)))).toContain(
       "Every model had the same drive (constant, I = 10), read in each model's own current units.",
     );
   });
 
   it("starts the plot below the legend, not under it", () => {
-    const recording = mockPlotContext();
+    const drawing = draw(drawMultiModelView, [run([-65, -60], "AdEx")]);
 
-    drawMultiModelView(recording.ctx, FRAME, [run("v", [-65, -60], "AdEx")]);
-
-    const legend = recording.texts.find((t) => t.text.startsWith("AdEx · v"));
-    const panel = recording.rects.find((r) => r.width === FRAME.plotWidth);
-    expect(legend).toBeDefined();
-    expect(panel).toBeDefined();
-    expect((panel?.y ?? 0)).toBeGreaterThan(legend?.y ?? Infinity);
+    const legend = drawing.texts.find(({ text }) => text.startsWith("AdEx · v"));
+    const [panel] = panels(drawing);
+    if (!legend || !panel) throw new Error("Expected a legend and a panel");
+    expect(panel.y).toBeGreaterThan(legend.at[1]);
   });
 
   it("wraps the palette rather than running off the end of it", () => {
-    const recording = mockPlotContext();
-    const many = Array.from({ length: PLOT_COLORS.length + 2 }, () => run("v", [-65, -60]));
+    const many = Array.from({ length: PLOT_COLORS.length + 2 }, () => run([-65, -60]));
 
-    drawMultiModelView(recording.ctx, FRAME, many);
+    const drawing = draw(drawMultiModelView, many);
 
-    const swatches = recording.rects.filter((r) => r.width === 8 && r.height === 2);
-    expect(swatches).toHaveLength(many.length);
-    expect(swatches[PLOT_COLORS.length]?.fill).toBe(PLOT_COLORS[0]);
+    const colours = [...PLOT_COLORS, PLOT_COLORS[0], PLOT_COLORS[1]];
+    expect(swatches(drawing).map(({ colour }) => colour)).toEqual(colours);
+    expect(traces(drawing).map(([colour]) => colour)).toEqual(colours);
   });
 
   it("draws nothing for no runs", () => {
-    const recording = mockPlotContext();
-
-    drawMultiModelView(recording.ctx, FRAME, []);
-
-    expect(recording.texts).toEqual([]);
-    expect(recording.path).toEqual([]);
+    expect(draw(drawMultiModelView, [])).toEqual({ texts: [], rects: [], lines: [], shapes: [] });
   });
 });
 
@@ -183,55 +217,61 @@ describe("legendSlots", () => {
 });
 
 describe("drawPrecisionView", () => {
-  /** A precision comparison with only the fields the view reads. */
-  const comparison = {
+  // The lowest sample is one of the fixed-point run, the highest one of the reference.
+  const [float, fixed, error] = [[-65, -60, -20], [-66, -60, -21], [0, 0.1, 0.2]];
+  /** A comparison with a bit-true kernel. */
+  const comparison: PrecisionResponse = {
+    analysis_metadata: METADATA,
     arithmetic: { overflow: "wrap", q_format: "Q8.8", rounding: "truncate" },
-    error: {
-      display: [0, 0.1, 0.2],
-      max_error: 0.2,
-      mean_error: 0.1,
-      rms_error: 0.12,
-      trace: [0, 0.1, 0.2],
-      variable: "v",
-    },
-    fixed_result: run("v", [-65, -60, -21]),
-    float_result: run("v", [-65, -60, -20]),
-  } as unknown as PrecisionResponse;
+    error: { display: error, max_error: 0.2, mean_error: 0.1, rms_error: 0.12, trace: error, variable: "v" },
+    fixed_result: run(fixed),
+    float_result: run(float),
+    quantized_params: {},
+  };
 
-  it("names both arithmetics it is comparing", () => {
-    const recording = mockPlotContext();
+  it("draws both runs on one scale and their error below, and names both arithmetics", () => {
+    const drawing = draw(drawPrecisionView, comparison);
 
-    drawPrecisionView(recording.ctx, FRAME, comparison);
+    const [upper, lower] = panels(drawing);
+    if (!upper || !lower) throw new Error("Expected two panels");
+    const both = heights([...float, ...fixed], upper);
+    const below = error.map((value) => Number((lower.y + lower.height * (1 - value / (0.2 * 1.1))).toFixed(2)));
+    expect(traces(drawing)).toEqual([
+      [PLOT_COLORS[0], both.slice(0, 3).map((y, i) => [52 + 168 * i, y])],
+      [RED, both.slice(3).map((y, i) => [52 + 168 * i, y])],
+      ["#ffb74d", below.map((y, i) => [52 + 168 * i, y])],
+    ]);
+    const named = drawing.texts.filter(({ text }) => text === "float64" || text.includes("Q8.8"));
+    expect(named.map(({ text, colour }) => [text, colour])).toEqual([
+      ["float64", PLOT_COLORS[0]], ["bit-true Q8.8 kernel (wrap, truncate)", RED],
+    ]);
+  });
 
-    const labels = recording.texts.map((t) => t.text);
-    expect(labels).toContain("float64");
-    expect(labels.some((l) => l.includes("Q8.8"))).toBe(true);
-    expect(drewNonFinite(recording)).toBe(false);
+  it("draws each run at its own sample times, and no error that has another number of samples", () => {
+    const shifted = { ...comparison.fixed_result, time: [0.1, 0.15, 0.3] };
+
+    const drawing = draw(drawPrecisionView, { ...comparison, fixed_result: shifted, error: { ...comparison.error, display: [0, 0.1] } });
+
+    expect(traces(drawing).map(([colour, points]) => [colour, points.map(([x]) => x)])).toEqual([
+      [PLOT_COLORS[0], [52, 220, 388]], [RED, [52, 136, 388]],
+    ]);
   });
 
   it("falls back to a plain format name when there is no bit-true arithmetic", () => {
-    const recording = mockPlotContext();
-    const withoutArithmetic = {
-      ...comparison,
-      arithmetic: undefined,
-      encoding: { q_format: "Q4.12" },
-    } as unknown as PrecisionResponse;
+    const exact = { requested: 0.5, word: 2048, quantised: 0.5, abs_error: 0 };
+    const encoded: PrecisionResponse = { ...comparison, encoding: {
+      q_format: "Q4.12", data_width: 16, fraction: 12, resolution: 2 ** -12, params: {}, init: {}, dt: exact,
+      drive: { protocol: "constant", frequency_hz: 0, n_steps: 3, max_abs_error: 0, min: 0, max: 0 },
+    } };
+    delete encoded.arithmetic;
 
-    drawPrecisionView(recording.ctx, FRAME, withoutArithmetic);
-
-    expect(recording.texts.map((t) => t.text)).toContain("Q4.12");
+    expect(labels(draw(drawPrecisionView, encoded))).toContain("Q4.12");
   });
 
   it("says fixed-point when neither block names a format", () => {
-    const recording = mockPlotContext();
-    const bare = {
-      ...comparison,
-      arithmetic: undefined,
-      encoding: undefined,
-    } as unknown as PrecisionResponse;
+    const bare: PrecisionResponse = { ...comparison };
+    delete bare.arithmetic;
 
-    drawPrecisionView(recording.ctx, FRAME, bare);
-
-    expect(recording.texts.map((t) => t.text)).toContain("fixed-point");
+    expect(labels(draw(drawPrecisionView, bare))).toContain("fixed-point");
   });
 });

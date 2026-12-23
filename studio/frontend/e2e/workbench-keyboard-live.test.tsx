@@ -15,8 +15,9 @@ import type { ReplayPack } from "../src/api/types";
 import App from "../src/App";
 import { verifyEvidenceCartExportRoundTrip, type EvidenceCartExportBundle } from "../src/evidenceCart";
 import SimulationPlot from "../src/components/SimulationPlot";
-import { drewNonFinite, mockPlotContext } from "../src/plots/mockPlotContext";
+import { drawPlotPanel, type Drawing } from "../src/plots/plotTestSupport";
 import { startCandidateTestServer } from "../src/candidateTestServer";
+import { PLOT_BG, PLOT_COLORS, PLOT_GRID } from "../src/simulationPlotCanvas";
 import { useStudioStore } from "../src/stores/studio";
 
 // Monaco installs document-level handlers for the lifetime of this DOM.
@@ -26,6 +27,12 @@ afterAll(() => {
   if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
   else Reflect.deleteProperty(navigator, "clipboard");
 });
+
+/** The colour of each line that is no part of a grid, in the order they were drawn. */
+const traceColours = ({ lines }: Drawing): string[] => lines.map(({ colour }) => colour).filter((colour) => colour !== PLOT_GRID);
+
+/** The filled marks of one width, such as the dots of a raster. */
+const marks = ({ rects }: Drawing, width: number) => rects.filter((rect) => !rect.outline && Math.abs(rect.width - width) < 0.001);
 
 it("keeps shortcuts, visible results and recordings in sync from startup through a model change", async () => {
   const server = await startCandidateTestServer();
@@ -162,12 +169,8 @@ it("draws a standalone network, then follows the selected cell into phase and in
       headers: { "sec-fetch-site": "same-origin" } }];
     act(() => { root.render(<SimulationPlot />); });
     const canvas = host.querySelector("canvas");
-    if (!canvas?.parentElement) throw new Error("Plot did not mount");
-    // happy-dom has no rasterizer. Record the actual drawing commands here.
-    // The live Chromium journey independently checks the pixels.
-    const drawing = mockPlotContext();
-    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
-    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    if (!canvas) throw new Error("Plot did not mount");
+    const shown = drawPlotPanel(canvas, dom, 600, 400);
     try {
       act(() => { get().setActiveTab("network"); });
       const start = host.querySelector<HTMLButtonElement>(".view-empty button");
@@ -179,7 +182,10 @@ it("draws a standalone network, then follows the selected cell into phase and in
       expect(get().result).toBeNull();
       const net = get().networkResult;
       if (!net) throw new Error("Network simulation returned no result");
-      expect(drawing.texts.map(({ text }) => text)).toContain(`${String(net.n_spikes)} spikes`);
+      const network = shown();
+      expect(network.texts.map(({ text }) => text)).toContain(`${String(net.n_spikes)} spikes`);
+      expect(marks(network, 1.5)).toHaveLength(net.n_spikes);
+      expect(traceColours(network)).toEqual(["#4fc3f7", "#ff5252"]);
       expect(canvas.getAttribute("aria-label")).toContain("E-I network of");
       const tableButton = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === "Data table");
       if (!tableButton) throw new Error("Network table unavailable");
@@ -191,9 +197,11 @@ it("draws a standalone network, then follows the selected cell into phase and in
       expect(get().result).toBeNull();
       expect(host.querySelector("caption")?.textContent).toBe("Overlaid runs");
       expect(Array.from(host.querySelectorAll("tbody th"), (cell) => cell.textContent)).toEqual(models);
-      for (const name of models) {
-        expect(drawing.texts.some(({ text }) => text.startsWith(name + " · "))).toBe(true);
-      }
+      const overlay = shown();
+      expect(traceColours(overlay)).toEqual([PLOT_COLORS[0], PLOT_COLORS[1]]);
+      models.forEach((name, i) => {
+        expect(overlay.texts.find(({ text }) => text.startsWith(name + " · "))?.colour).toBe(PLOT_COLORS[i]);
+      });
 
       await act(async () => {
         useStudioStore.setState({ current: 800, duration: 200 });
@@ -203,10 +211,17 @@ it("draws a standalone network, then follows the selected cell into phase and in
       const run = get().result;
       if (!run?.stats.isi_histogram) throw new Error("Expected repeated firing in the driven AdEx cell");
       act(() => { get().setActiveTab("phase"); });
-      expect(drawing.texts.map(({ text }) => text)).toContain(Object.keys(run.states)[1]);
+      const portrait = shown();
+      expect(portrait.texts.map(({ text }) => text)).toContain(Object.keys(run.states)[1]);
+      // One stroke from each sample to the next, and a dot where the orbit starts.
+      expect(traceColours(portrait)).toHaveLength(run.time.length - 1);
+      expect(portrait.shapes).toHaveLength(1);
       expect(canvas.getAttribute("aria-label")).toContain("Phase portrait");
       act(() => { get().setActiveTab("isi"); });
-      expect(drawing.texts.map(({ text }) => text)).toContain("ISI (ms)");
+      const histogram = shown();
+      expect(histogram.texts.map(({ text }) => text)).toContain("ISI (ms)");
+      expect(histogram.rects.filter(({ colour }) => colour === PLOT_COLORS[0]))
+        .toHaveLength(run.stats.isi_histogram.counts.filter((n) => n > 0).length);
       expect(host.querySelector("caption")?.textContent).toBe("Interspike intervals per bin");
       const counts = Array.from(host.querySelectorAll("tbody tr td:last-child"), (cell) => Number(cell.textContent));
       expect(counts).toEqual(run.stats.isi_histogram.counts);
@@ -221,7 +236,9 @@ it("draws a standalone network, then follows the selected cell into phase and in
       if (!sta) throw new Error("Expected an average of complete spike windows");
       expect(sta.time_ms[sta.time_ms.length / 2]).toBe(0);
       expect(host.querySelector("caption")?.textContent).toContain("by time relative to the spike");
-      expect(drawing.texts.map(({ text }) => text)).toContain(`STA (n=${String(sta.n_spikes)} spikes)`);
+      const triggered = shown();
+      expect(triggered.texts.map(({ text }) => text)).toContain(`STA (n=${String(sta.n_spikes)} spikes)`);
+      expect(traceColours(triggered)).toEqual([PLOT_COLORS[0]]);
       await act(async () => {
         useStudioStore.setState({ current: 0 });
         await get().runSimulation();
@@ -231,10 +248,10 @@ it("draws a standalone network, then follows the selected cell into phase and in
       act(() => { get().setActiveTab("sta"); });
       expect(host.querySelector("table")).toBeNull();
       expect(canvas.getAttribute("aria-label")).toContain("0 spikes");
-      expect(drewNonFinite(drawing)).toBe(false);
+      // Without an average only the ground is left on the canvas.
+      expect(shown()).toMatchObject({ texts: [], rects: [{ colour: PLOT_BG, width: 600, height: 400 }], lines: [], shapes: [] });
     } finally {
-      context.mockRestore();
-      bounds.mockRestore();
+      dom.happyDOM.settings.canvasAdapter = null;
     }
   } finally {
     act(() => { root.unmount(); });
@@ -481,10 +498,8 @@ it("identifies the requested word format from both precision controls through th
     act(() => { get().setActiveTab("precision"); });
     const panel = container.querySelector("main");
     const canvas = panel?.querySelector("canvas");
-    if (!canvas?.parentElement) throw new Error("Missing precision canvas");
-    const drawing = mockPlotContext();
-    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
-    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    if (!canvas) throw new Error("Missing precision canvas");
+    const shown = drawPlotPanel(canvas, dom, 600, 400);
     try {
       const check = panel?.querySelector<HTMLButtonElement>(".view-empty button");
       if (!check) throw new Error("Missing precision action");
@@ -499,7 +514,10 @@ it("identifies the requested word format from both precision controls through th
       expect(get().error).toBeNull();
       expect(get().precResult?.arithmetic?.q_format).toBe("Q16.16");
       expect(canvas.getAttribute("aria-label")).toContain("Q16.16 candidate");
-      expect(drawing.texts.some(({ text }) => text.includes("Q16.16 kernel"))).toBe(true);
+      const compared = shown();
+      expect(compared.texts.some(({ text }) => text.includes("Q16.16 kernel"))).toBe(true);
+      // The two runs, and below them the errors of quantised parameters and of the kernel.
+      expect(traceColours(compared)).toEqual(["#4fc3f7", "#ff5252", "#b39ddb", "#ffb74d"]);
       const table = Array.from(container.querySelectorAll("button")).find(button => button.textContent === "Data table");
       act(() => { table?.click(); });
       expect(panel?.querySelector("caption")?.textContent).toContain("Q16.16 against float64");
@@ -515,10 +533,11 @@ it("identifies the requested word format from both precision controls through th
       expect(get().error).toBeNull();
       expect(get().precResult?.arithmetic?.q_format).toBe("Q8.8");
       expect(panel?.querySelector("caption")?.textContent).toContain("Q8.8 against float64");
-      expect(drewNonFinite(drawing)).toBe(false);
+      const again = shown();
+      expect(again.texts.some(({ text }) => text.includes("Q8.8 kernel"))).toBe(true);
+      expect(traceColours(again)).toHaveLength(4);
     } finally {
-      context.mockRestore();
-      bounds.mockRestore();
+      dom.happyDOM.settings.canvasAdapter = null;
     }
   } finally {
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
@@ -547,12 +566,8 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       headers: { "sec-fetch-site": "same-origin" } }];
     act(() => { root.render(<SimulationPlot />); });
     const canvas = host.querySelector("canvas");
-    if (!canvas?.parentElement) throw new Error("Plot did not mount");
-    // happy-dom has no rasterizer. Record the actual drawing commands here.
-    // The live Chromium journey independently checks the pixels.
-    const drawing = mockPlotContext();
-    const context = vi.spyOn(canvas, "getContext").mockReturnValue(drawing.ctx);
-    const bounds = vi.spyOn(canvas.parentElement, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    if (!canvas) throw new Error("Plot did not mount");
+    const shown = drawPlotPanel(canvas, dom, 600, 400);
     try {
       await act(async () => {
         useStudioStore.setState({ current: 500, duration: 80 });
@@ -572,14 +587,23 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       expect(get().error).toBeNull();
       expect(get().bifResult?.param_name).toBe("a");
       expect(host.querySelector("caption")?.textContent).toContain("at each value of a");
+      expect(marks(shown(), 2)).toHaveLength(get().bifResult?.attractors.flat().length ?? NaN);
       await act(async () => { await get().runHeatmap(); });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toBe("Firing rate (Hz): rows b, columns a");
       expect(host.querySelectorAll("tbody tr")).toHaveLength(15);
-      expect(drawing.texts.some(({ text }) => text.includes("b vs a"))).toBe(true);
+      const map = shown();
+      expect(map.texts.some(({ text }) => text.includes("b vs a"))).toBe(true);
+      const measured = get().heatmapResult?.rates.flat().length;
+      expect(measured).toBe(225);
+      // A cell for each measurement, on the ground of the plot and of its panel.
+      expect(map.rects.filter(({ outline }) => !outline)).toHaveLength(225 + 2);
       await act(async () => { await get().runSensitivity(); });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toContain("Rate elasticity");
+      const bars = get().sensResult?.sensitivities.slice(0, 15).filter(({ sensitivity }) => sensitivity !== null && sensitivity > 0);
+      expect(bars?.length).toBeGreaterThan(0);
+      expect(shown().rects.filter(({ colour }) => colour === PLOT_COLORS[0])).toHaveLength(bars?.length ?? NaN);
       expect(canvas.getAttribute("aria-label")).toContain("base rate");
       await act(async () => {
         await get().runCompare({ model_name: "AdExNeuron", params: {}, duration: 80, current: 500, protocol: "constant" });
@@ -587,6 +611,7 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toBe("A/B comparison");
       expect(host.querySelector("table")?.textContent).toContain("AdExNeuron");
+      expect(traceColours(shown())).toEqual([PLOT_COLORS[0], PLOT_COLORS[1]]);
       act(() => { get().setActiveTab("freq"); });
       const frequency = host.querySelector<HTMLButtonElement>(".view-empty button");
       expect(frequency?.textContent).toBe("Measure frequency response");
@@ -596,6 +621,8 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toContain("Response at each drive frequency");
+      // The gain above and the phase lag below.
+      expect(traceColours(shown())).toEqual(["#4fc3f7", "#ce93d8"]);
       act(() => { get().setActiveTab("characterize"); });
       const characterize = host.querySelector<HTMLButtonElement>(".view-empty button");
       expect(characterize?.textContent).toBe("Characterize");
@@ -605,12 +632,14 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       });
       expect(get().error).toBeNull();
       expect(host.querySelector("caption")?.textContent).toBe("Characterisation");
+      const statuses = get().charResult?.fi_curve.statuses?.filter((status) => status === "measured");
+      expect(statuses?.length).toBeGreaterThan(0);
+      expect(marks(shown(), 4)).toHaveLength(statuses?.length ?? NaN);
       act(() => { get().setActiveTab("heatmap"); });
       expect(host.querySelector("caption")?.textContent).toBe("Firing rate (Hz): rows b, columns a");
-      expect(drewNonFinite(drawing)).toBe(false);
+      expect(shown().rects.filter(({ outline }) => !outline)).toHaveLength(225 + 2);
     } finally {
-      context.mockRestore();
-      bounds.mockRestore();
+      dom.happyDOM.settings.canvasAdapter = null;
     }
   } finally {
     act(() => { root.unmount(); });
