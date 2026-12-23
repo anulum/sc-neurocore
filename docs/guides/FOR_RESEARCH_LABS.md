@@ -186,7 +186,7 @@ path; validate the exact model, quantisation and target separately.
 - [SC for ML Engineers](SC_FOR_ML_ENGINEERS.md) — positioning vs
   snnTorch/Norse, surrogate gradient details
 - [Tutorial: Surrogate Gradient Training](../tutorials/03_surrogate_gradient_training.md)
-- [Tutorial: MNIST SC Classification](../tutorials/07_mnist_sc_classification.md)
+- [Tutorial: Classifying Digits with Bitstreams](../tutorials/07_mnist_sc_classification.md)
 
 ## Rust Engine (Optional, Recommended)
 

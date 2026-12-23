@@ -1,288 +1,196 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Stochastic Computing Theory: A Deep Dive
+# Tutorial 19: Stochastic Computing Theory
 
-The mathematical foundations of stochastic computing, from Gaines (1969)
-to modern SC neural networks. This tutorial bridges the gap between
-"it works" and "here's why it works."
+This tutorial derives the precision of stochastic computing (SC) and checks each statement with a
+short calculation. It needs basic probability theory and [Tutorial 01](01_stochastic_computing_fundamentals.md).
 
-**Prerequisites**: Basic probability theory, familiarity with Tutorial 01.
+The examples build on one another; run them in order.
 
-## 1. Bernoulli bitstreams as random variables
+## 1. A bitstream is an estimator
 
-A stochastic bitstream of length L encoding probability p is a sequence
-of i.i.d. Bernoulli(p) random variables:
+A stream of L independent bits, each 1 with probability p, represents p by its mean:
 
-```text
-B = (b_1, b_2, ..., b_L)  where b_i ~ Bernoulli(p)
-
-P(b_i = 1) = p
-P(b_i = 0) = 1 - p
-
-Estimator: p̂ = (1/L) Σ b_i
-E[p̂] = p                    (unbiased)
-Var(p̂) = p(1-p)/L           (central limit theorem)
-σ(p̂) = √(p(1-p)/L)         (standard error)
-```
-
-For p=0.5 (worst case), σ = 1/(2√L):
-
-| L | σ | Effective bits |
-|---|---|---------------|
-| 64 | 0.063 | ~4 |
-| 256 | 0.031 | ~5 |
-| 1024 | 0.016 | ~6 |
-| 4096 | 0.008 | ~7 |
-
-Effective bits ≈ -log₂(σ). The 1/√L scaling means doubling precision
-costs 4× the bitstream length — diminishing returns.
-
-## 2. Multiplication via AND
-
-For independent bitstreams A ~ Bernoulli(p_a) and B ~ Bernoulli(p_b):
-
-```text
-C = A AND B
-
-P(C = 1) = P(A=1) · P(B=1) = p_a · p_b
-```
-
-This is exact multiplication with zero error — as long as A and B
-are independent. Independence is the fundamental requirement.
-
-### Correlation destroys accuracy
-
-If A and B share the same random source:
-
-```text
-P(A AND B) = P(A=1, B=1) = p_a·p_b + ρ·√(p_a(1-p_a)·p_b(1-p_b))
-
-where ρ is the Pearson correlation between the bitstreams.
-```
-
-For ρ=1 (same LFSR): P(A AND A) = p_a ≠ p_a² (unless p_a ∈ {0, 1}).
-This is squaring, not multiplication. Useful for computing x² but
-not for general weight × input.
+$$\hat p = \frac{1}{L}\sum_i b_i, \qquad E[\hat p] = p, \qquad
+\sigma(\hat p) = \sqrt{\frac{p(1-p)}{L}}.$$
 
 ```python
 import numpy as np
 
-L = 10000
-p_a, p_b = 0.7, 0.4
-
-# Independent
-rng_a = np.random.RandomState(42)
-rng_b = np.random.RandomState(137)
-A = (rng_a.rand(L) < p_a).astype(int)
-B = (rng_b.rand(L) < p_b).astype(int)
-print(f"Independent: AND mean = {(A & B).mean():.4f} (expected {p_a*p_b:.4f})")
-
-# Correlated (same RNG)
-rng_shared = np.random.RandomState(42)
-U = rng_shared.rand(L)
-A_corr = (U < p_a).astype(int)
-B_corr = (U < p_b).astype(int)
-print(f"Correlated:  AND mean = {(A_corr & B_corr).mean():.4f} (expected {min(p_a, p_b):.4f})")
+generator = np.random.default_rng(0)
+for length in (64, 256, 1024, 4096):
+    means = generator.binomial(length, 0.5, size=100_000) / length
+    print(f"L={length:4d}: measured {means.std():.4f}, formula {0.5 / np.sqrt(length):.4f}")
 ```
-
-With shared randomness, AND(A, B) = min(p_a, p_b) — this is the
-stochastic MIN operation, not multiplication.
-
-## 3. Addition via MUX
-
-A 2:1 multiplexer with select line S ~ Bernoulli(0.5):
 
 ```text
-C = S ? A : B
-
-P(C=1) = P(S=1)·P(A=1) + P(S=0)·P(B=1) = 0.5·p_a + 0.5·p_b
+L=  64: measured 0.0622, formula 0.0625
+L= 256: measured 0.0313, formula 0.0312
+L=1024: measured 0.0157, formula 0.0156
+L=4096: measured 0.0078, formula 0.0078
 ```
 
-This computes the scaled sum (p_a + p_b)/2. For N inputs with
-random selection:
+The error is largest at p = 0.5 and halves when the stream becomes four times as long. The sample
+mean reaches the Cramér-Rao bound p(1-p)/L, so no other estimate from the same independent bits is
+more precise.
 
-```text
-P(C=1) = (1/N) Σ p_i
-```
+## 2. AND multiplies independent streams
 
-Exact arithmetic average — no carry propagation, no overflow.
+For independent streams P(A ∧ B) = p_a p_b: the result is a stream with exactly that probability,
+and only its finite length causes an error. For dependent streams
 
-## 4. The SC noise floor
+$$P(A \wedge B) = p_a p_b + \rho\,\sqrt{p_a(1-p_a)\,p_b(1-p_b)}$$
 
-Every SC operation adds noise. For a chain of K operations:
-
-```text
-Total variance ≈ Σ_k Var(output_k) / L_k
-```
-
-In a multi-layer network with layers of sizes N_1, N_2, ..., N_K:
-
-```text
-Output σ ≈ √(K / L)  (rough approximation)
-```
-
-This is why deep SC networks (K > 5) need longer bitstreams or
-ensemble averaging — noise compounds through layers.
+with their correlation ρ. Two streams made from the same random numbers give the smaller of the two
+probabilities instead of the product:
 
 ```python
-# Demonstrate noise compounding
+length = 100_000
+first, second = generator.random(length), generator.random(length)
+print(f"independent: {np.mean((first < 0.7) & (second < 0.4)):.2f}, product 0.28")
+print(f"same numbers: {np.mean((first < 0.7) & (first < 0.4)):.2f}, minimum 0.40")
+```
+
+```text
+independent: 0.28, product 0.28
+same numbers: 0.40, minimum 0.40
+```
+
+## 3. A multiplexer adds
+
+A multiplexer whose select stream is 1 with probability 1/2 passes a bit of A or of B, so its
+output has the probability (p_a + p_b)/2. With N inputs and a uniform selection it is the mean of
+all N. The sum never overflows, but the scale factor 1/N makes the result small against the noise
+for many inputs:
+
+```python
+select = generator.random(length) < 0.5
+output = np.where(select, first < 0.7, second < 0.4)
+print(f"multiplexer: {output.mean():.2f}, mean 0.55")
+```
+
+```text
+multiplexer: 0.55, mean 0.55
+```
+
+`VectorizedSCLayer` does not use a multiplexer. It counts the ones of every product and returns the
+sum over the inputs, which avoids the scale factor.
+
+## 4. Noise from layer to layer
+
+A layer that receives an uncertain value passes the uncertainty on and adds its own. How much
+arrives at the output depends on the weights, so measure it for your network. Here the layers have
+32 neurons with random weights between 0 and 1. Their output is divided by the number of inputs
+before it is encoded again; a sum that is only clipped to 1 would saturate:
+
+```python
 from sc_neurocore import VectorizedSCLayer
 
-def measure_layer_noise(n_layers, L, n_trials=100):
-    layers = [VectorizedSCLayer(n_inputs=32, n_neurons=32, length=L)
-              for _ in range(n_layers)]
-    x = np.full(32, 0.5)  # constant input
-
+def relative_noise(depth, length):
+    """Standard deviation over 200 runs divided by the mean, for one output neuron."""
+    layers = [
+        VectorizedSCLayer(n_inputs=32, n_neurons=32, length=length, seed=number)
+        for number in range(depth)
+    ]
     outputs = []
-    for _ in range(n_trials):
-        h = x.copy()
+    for _ in range(200):
+        values = np.full(32, 0.5)
         for layer in layers:
-            h = np.clip(layer.forward(h), 0.01, 0.99)
-        outputs.append(h.mean())
+            values = layer.forward(values) / layer.n_inputs
+        outputs.append(values[0])
+    return np.std(outputs) / np.mean(outputs)
 
-    return np.std(outputs)
-
-print("Noise vs depth (L=256):")
-for depth in [1, 2, 3, 5, 8]:
-    noise = measure_layer_noise(depth, L=256)
-    print(f"  {depth} layers: σ = {noise:.4f}")
+for depth in (1, 2, 4):
+    print(f"{depth} layers: {relative_noise(depth, 256):.3f} at L=256, "
+          f"{relative_noise(depth, 1024):.3f} at L=1024")
 ```
-
-## 5. XNOR for bipolar encoding
-
-Unipolar SC represents [0, 1]. For signed values [-1, 1], use
-bipolar encoding:
 
 ```text
-Value x ∈ [-1, 1]
-P(bit=1) = (x + 1) / 2
-
-Multiplication: XNOR(A, B)
-P(XNOR = 1) = P(A=1)·P(B=1) + P(A=0)·P(B=0)
-             = p_a·p_b + (1-p_a)(1-p_b)
-             = 2·p_a·p_b - p_a - p_b + 1
+1 layers: 0.015 at L=256, 0.008 at L=1024
+2 layers: 0.027 at L=256, 0.015 at L=1024
+4 layers: 0.075 at L=256, 0.037 at L=1024
 ```
 
-Converting back to bipolar values:
+## 5. XNOR multiplies signed values
 
-```text
-x_a = 2p_a - 1,  x_b = 2p_b - 1
-XNOR encodes: x_a · x_b
-```
-
-XNOR is an exact signed multiplier in bipolar SC.
-
-## 6. Stochastic number precision theory
-
-The Fisher information of a Bernoulli(p) bitstream of length L:
-
-```text
-I(p) = L / (p(1-p))
-```
-
-Cramér-Rao lower bound on estimator variance:
-
-```text
-Var(p̂) ≥ 1/I(p) = p(1-p)/L
-```
-
-The sample mean achieves this bound — it is the most efficient
-estimator. No encoding scheme can do better than 1/√L precision
-for L random bits.
-
-### Comparison with deterministic binary
-
-A deterministic B-bit binary number has precision 2^(-B).
-An SC bitstream of length L = 2^B has precision ~1/√(2^B) = 2^(-B/2).
-
-SC is exponentially less precise per bit. But each bit requires
-1 gate to process, while binary requires O(2^B) gates. The total
-"precision × area" product is comparable.
-
-## 7. Sobol sequences for better precision
-
-LFSR bitstreams are not truly random — they are pseudo-random with
-known correlation structure. Low-discrepancy sequences (Sobol, Halton)
-can improve SC precision beyond 1/√L:
+Bipolar encoding represents x between -1 and 1 by a stream with p = (x + 1)/2. The XNOR of two
+independent streams is 1 with probability p_a p_b + (1 - p_a)(1 - p_b), which is the encoding of
+x_a x_b:
 
 ```python
-# Standard LFSR encoding
-from sc_neurocore import BitstreamEncoder
-
-enc_lfsr = BitstreamEncoder(length=256, seed=42)
-bits_lfsr = enc_lfsr.encode(0.3)
-error_lfsr = abs(bits_lfsr.mean() - 0.3)
-
-# Sobol-like deterministic encoding (for comparison)
-# Generate bits by comparing p against evenly spaced thresholds
-thresholds = np.linspace(0, 1, 256, endpoint=False)
-np.random.shuffle(thresholds)  # shuffle to avoid systematic patterns
-bits_sobol = (thresholds < 0.3).astype(np.uint8)
-error_sobol = abs(bits_sobol.mean() - 0.3)
-
-print(f"LFSR error:  {error_lfsr:.6f}")
-print(f"Sobol error: {error_sobol:.6f}")
+x_a, x_b = -0.5, 0.6
+same = (first < (x_a + 1) / 2) == (second < (x_b + 1) / 2)
+print(f"XNOR: {2 * same.mean() - 1:.2f}, product {x_a * x_b:.2f}")
 ```
-
-Sobol encoding achieves O(log(L)/L) error vs O(1/√L) for random —
-but loses the independence property needed for AND multiplication.
-Use Sobol only when computing single values, not products.
-
-## 8. Error propagation in SC neural networks
-
-For a two-layer SC network with layers W₁ (n×m) and W₂ (m×k):
 
 ```text
-h = SC_forward(W₁, x)     error: σ_h ≈ √(n/(L·m))
-y = SC_forward(W₂, h)     error: σ_y ≈ √(m/(L·k)) + propagated σ_h
-
-Total output error: σ_y ≈ √(1/L) · (√(n/m) + √(m/k))
+XNOR: -0.30, product -0.30
 ```
 
-This predicts:
+## 6. How much a stream says
 
-- Wider layers (larger m) reduce noise (more averaging in the MUX tree)
-- Output error scales as 1/√L (confirming the fundamental limit)
-- Deeper networks accumulate errors additively
+The number of ones in a stream has only L + 1 possible values, so a stream carries at most
+log₂(L + 1) bits about its probability. Because of the noise it carries less. For a probability
+that is uniformly distributed the mutual information follows from the binomial distribution:
 
-## 9. Information-theoretic capacity
+```python
+from scipy.stats import binom
 
-The mutual information between SC input and output:
+def information(length):
+    """Bits that the number of ones tells about a uniformly distributed probability."""
+    p = (np.arange(2000) + 0.5) / 2000
+    return np.log2(length + 1) - np.mean(binom.entropy(length, p)) / np.log(2)
+
+for length in (16, 256, 4096):
+    print(f"L={length:4d}: at most {np.log2(length + 1):.1f} bits, {information(length):.1f} with noise")
+```
 
 ```text
-I(X; Y) ≤ L · C_BSC(p_e)
-
-where C_BSC(p_e) = 1 - H(p_e) is the binary symmetric channel capacity
-and p_e is the effective bit error rate.
+L=  16: at most 4.1 bits, 1.5 with noise
+L= 256: at most 8.0 bits, 3.4 with noise
+L=4096: at most 12.0 bits, 5.4 with noise
 ```
 
-For L=256 and a well-designed SC circuit (p_e ≈ 0.01):
+Sixteen times the length adds two bits. A binary number needs one more wire per bit, but its
+multiplier grows with the square of the word length, while an SC multiplier stays a single gate.
+
+## 7. Low-discrepancy sequences
+
+The bits need not be random. Comparing p with evenly distributed thresholds gives a mean that is
+wrong by at most about 1/L. Two different dimensions of a Sobol sequence do this for a product as
+well:
+
+```python
+from scipy.stats import qmc
+
+def worst(length, thresholds):
+    """Largest error of the AND product over a grid of 81 pairs of probabilities."""
+    grid = np.arange(1, 10) / 10
+    return max(
+        abs(np.mean((thresholds[:, 0] < p) & (thresholds[:, 1] < q)) - p * q)
+        for p in grid
+        for q in grid
+    )
+
+for length in (64, 256, 1024):
+    sobol = qmc.Sobol(d=2, scramble=False).random(length)
+    print(f"L={length:4d}: random {worst(length, generator.random((length, 2))):.3f}, "
+          f"Sobol {worst(length, sobol):.3f}")
+```
 
 ```text
-I(X; Y) ≤ 256 · (1 - H(0.01)) ≈ 256 · 0.92 ≈ 235 bits
+L=  64: random 0.161, Sobol 0.032
+L= 256: random 0.055, Sobol 0.008
+L=1024: random 0.027, Sobol 0.003
 ```
 
-This is the theoretical maximum information an SC link of length 256
-can carry per encoding — about 29 bytes. A single float32 carries 32
-bits. So an SC encoding of L=256 carries ~7× more information than a
-single float, but spread across 256 clock cycles.
-
-## What you learned
-
-- Bernoulli bitstreams are unbiased estimators with σ ∝ 1/√L
-- AND gate = exact multiplication (requires independent inputs)
-- MUX = exact scaled addition (no overflow possible)
-- Correlated bitstreams break multiplication (AND becomes MIN)
-- XNOR implements signed (bipolar) multiplication
-- Noise compounds through layers: keep networks wide and shallow
-- Sobol encoding can beat 1/√L for single values but breaks AND
-- SC trades exponential area savings for polynomial precision loss
+The error of the Sobol pair falls almost as fast as 1/L. The price is that the streams must stay
+aligned: use different dimensions for the operands of every product, and do not feed the result
+into a circuit that assumes independent random bits.
 
 ## Further reading
 
-- Gaines, B.R. (1969). "Stochastic Computing Systems." Advances in
-  Information Systems Science, Vol. 2.
-- Alaghi & Hayes (2013). "Survey of Stochastic Computing."
-  ACM TODAES, 18(2).
-- Tutorial 01: SC Fundamentals (practical introduction)
-- Tutorial 16: Debugging SC Networks (applied noise diagnosis)
+- Gaines, B. R. (1969): Stochastic computing systems. *Advances in Information Systems Science* 2.
+- Alaghi, A. and Hayes, J. P. (2013): Survey of stochastic computing. *ACM Transactions on Embedded
+  Computing Systems* 12(2s).
+- [Tutorial 18: Ensembles of SC Networks](18_ensemble_methods.md)

@@ -1,246 +1,140 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# MNIST Classification with Stochastic Computing
+# Tutorial 07: Classifying Digits with Bitstreams
 
-Classify handwritten digits using a two-layer SC spiking neural network.
-This tutorial demonstrates the complete pipeline: pixel encoding →
-bitstream multiplication → LIF integration → spike-rate readout.
+This tutorial trains a small classifier in floating point, moves its weights into a stochastic
+computing (SC) layer and measures how many digits the layer still recognises for different stream
+lengths. It uses the 1797 handwritten digits of 8 x 8 pixels that come with scikit-learn, so
+nothing is downloaded.
 
-**Prerequisites**: `pip install sc-neurocore scikit-learn matplotlib`
+Install the packages with `pip install sc-neurocore scikit-learn`. The examples build on one
+another; run them in order.
 
-## 1. Load and preprocess MNIST
+## 1. The data
+
+The pixels become numbers between 0 and 1, the range of a unipolar stream:
 
 ```python
 import numpy as np
-from sklearn.datasets import fetch_openml
+from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
-mnist = fetch_openml("mnist_784", version=1, as_frame=False, parser="liac-arff")
-X = mnist.data.astype(np.float64) / 255.0  # normalise to [0, 1]
-y = mnist.target.astype(int)
-
-# Use a small subset for SC (bitstream simulation is slower than float)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, train_size=2000, test_size=500, random_state=42, stratify=y
+digits = load_digits()
+images = digits.data / 16.0
+x_train, x_test, y_train, y_test = train_test_split(
+    images, digits.target, test_size=300, random_state=0, stratify=digits.target
 )
-print(f"Train: {X_train.shape}, Test: {X_test.shape}")
+print(x_train.shape, x_test.shape)
 ```
-
-SC is compute-intensive (each scalar becomes an L-bit stream), so we
-use 2000 training / 500 test images. For production, use the Rust
-engine or `VectorizedSCLayer` with GPU.
-
-## 2. Dimensionality reduction
-
-784 inputs × L bits per input is expensive. Reduce to 50 features
-via PCA, preserving ~85% variance:
-
-```python
-from sklearn.decomposition import PCA
-
-pca = PCA(n_components=50, random_state=42)
-X_train_pca = pca.fit_transform(X_train)
-X_test_pca = pca.transform(X_test)
-
-# Rescale to [0, 1] for SC unipolar encoding
-from sklearn.preprocessing import MinMaxScaler
-scaler = MinMaxScaler()
-X_train_sc = scaler.fit_transform(X_train_pca)
-X_test_sc = scaler.transform(X_test_pca).clip(0, 1)
-
-print(f"Reduced features: {X_train_sc.shape[1]}, range [{X_train_sc.min():.2f}, {X_train_sc.max():.2f}]")
-```
-
-## 3. SC network architecture
-
-Two-layer fully connected SNN:
 
 ```text
-50 inputs → [VectorizedSCLayer: 128 neurons] → [VectorizedSCLayer: 10 neurons] → argmax
+(1497, 64) (300, 64)
 ```
 
-The `VectorizedSCLayer` uses packed uint64 bitwise operations
-internally — orders of magnitude faster than loop-based `SCDenseLayer`.
+## 2. Train with weights that a stream can hold
+
+The streams represent weights between 0 and 1. A softmax classifier only compares its outputs, so
+its weights may be shifted by a common amount per input and scaled together without changing a
+decision. The training therefore needs no limits:
+
+```python
+def softmax(scores):
+    """Probabilities of the classes, one row per image."""
+    shifted = np.exp(scores - scores.max(axis=1, keepdims=True))
+    return shifted / shifted.sum(axis=1, keepdims=True)
+
+weights = np.zeros((10, 64))
+target = np.eye(10)[y_train]
+for _ in range(500):
+    error = softmax(x_train @ weights.T) - target
+    weights -= 0.5 * (error.T @ x_train / len(x_train) + 1e-3 * weights)
+
+def accuracy(scores):
+    """Share of the test images whose largest output is the right digit."""
+    return np.mean(scores.argmax(axis=1) == y_test)
+
+print(f"floating point: {accuracy(x_test @ weights.T):.1%}")
+```
+
+```text
+floating point: 95.7%
+```
+
+## 3. Move the weights into the range
+
+Subtracting the smallest weight of each input and dividing by the largest value maps all weights
+to 0 to 1:
+
+```python
+shifted = weights - weights.min(axis=0)
+unipolar = shifted / shifted.max()
+print(f"range {unipolar.min():.0f} to {unipolar.max():.0f}")
+print("same decisions:", np.array_equal(
+    (x_test @ unipolar.T).argmax(axis=1), (x_test @ weights.T).argmax(axis=1)
+))
+```
+
+```text
+range 0 to 1
+same decisions: True
+```
+
+## 4. Classify with bitstreams
+
+`VectorizedSCLayer` multiplies the streams of pixels and weights with AND gates and counts the
+ones. Longer streams give a smaller error:
 
 ```python
 from sc_neurocore import VectorizedSCLayer
 
-BITSTREAM_LENGTH = 512  # precision vs speed tradeoff
+def sc_accuracy(length):
+    """Accuracy of the SC layer for one stream length."""
+    layer = VectorizedSCLayer.from_exported_weights({"weight": unipolar}, length=length, seed=0)
+    return accuracy(np.array([layer.forward(image) for image in x_test]))
 
-layer1 = VectorizedSCLayer(n_inputs=50, n_neurons=128, length=BITSTREAM_LENGTH)
-layer2 = VectorizedSCLayer(n_inputs=128, n_neurons=10, length=BITSTREAM_LENGTH)
+for length in (64, 256, 1024, 4096):
+    print(f"L={length:4d}: {sc_accuracy(length):.1%}")
 ```
-
-## 4. Forward pass
-
-Each layer maps input probabilities → output firing rates (also in [0,1]).
-The final 10-neuron layer produces one rate per digit class.
-
-```python
-def forward(x):
-    """Single-sample forward pass returning 10 class scores."""
-    h = layer1.forward(x)
-    h = np.clip(h, 0.01, 0.99)  # avoid degenerate bitstreams at 0 or 1
-    out = layer2.forward(h)
-    return out
-
-# Test on one sample
-scores = forward(X_train_sc[0])
-print(f"Scores shape: {scores.shape}")  # (10,)
-print(f"Predicted: {scores.argmax()}, True: {y_train[0]}")
-```
-
-## 5. Training via rate-coded pseudo-gradient
-
-SC networks lack a clean differentiable path through the stochastic
-encoding. We use a simple approach: treat the layer weights as
-continuous parameters and update them using the derivative of the
-expected (rate-level) computation, bypassing the bitstream noise.
-
-```python
-def softmax(z):
-    e = np.exp(z - z.max())
-    return e / e.sum()
-
-def cross_entropy_grad(scores, label):
-    """Gradient of cross-entropy w.r.t. scores (before softmax)."""
-    probs = softmax(scores)
-    probs[label] -= 1.0
-    return probs
-
-LR = 0.005
-EPOCHS = 15
-
-for epoch in range(EPOCHS):
-    # Shuffle training data
-    perm = np.random.permutation(len(X_train_sc))
-    correct = 0
-
-    for idx in perm:
-        x = X_train_sc[idx]
-        label = y_train[idx]
-
-        # Forward
-        h1 = layer1.forward(x)
-        h1_clip = np.clip(h1, 0.01, 0.99)
-        scores = layer2.forward(h1_clip)
-
-        pred = scores.argmax()
-        if pred == label:
-            correct += 1
-
-        # Backward (rate-level pseudo-gradient)
-        grad_out = cross_entropy_grad(scores, label)
-
-        # Update layer2 weights: dL/dW2 ≈ grad_out ⊗ h1
-        dW2 = np.outer(grad_out, h1_clip)
-        layer2.weights -= LR * dW2
-        layer2.weights = np.clip(layer2.weights, 0.01, 0.99)
-        layer2._refresh_packed_weights()
-
-        # Backprop through layer2 to get grad_h1
-        grad_h1 = layer2.weights.T @ grad_out
-
-        # Update layer1 weights: dL/dW1 ≈ grad_h1 ⊗ x
-        dW1 = np.outer(grad_h1, x)
-        layer1.weights -= LR * dW1
-        layer1.weights = np.clip(layer1.weights, 0.01, 0.99)
-        layer1._refresh_packed_weights()
-
-    acc = correct / len(X_train_sc) * 100
-    print(f"Epoch {epoch+1:2d}/{EPOCHS}  Train acc: {acc:.1f}%")
-```
-
-Weight updates happen in float, then `_refresh_packed_weights()`
-re-encodes the continuous weights as new bitstreams. This is the
-standard SC training pattern: float gradients + stochastic inference.
-
-## 6. Evaluation
-
-```python
-correct = 0
-for i in range(len(X_test_sc)):
-    scores = forward(X_test_sc[i])
-    if scores.argmax() == y_test[i]:
-        correct += 1
-
-test_acc = correct / len(X_test_sc) * 100
-print(f"Test accuracy: {test_acc:.1f}%")
-```
-
-Expected: ~85-90% with L=512, 50 PCA features, 15 epochs.
-This is competitive with float SNNs at the same architecture size.
-
-## 7. Bitstream length vs accuracy
-
-SC precision scales with bitstream length. Measure the tradeoff:
-
-```python
-for L in [64, 128, 256, 512, 1024]:
-    l1 = VectorizedSCLayer(n_inputs=50, n_neurons=128, length=L)
-    l2 = VectorizedSCLayer(n_inputs=128, n_neurons=10, length=L)
-    # Copy trained weights
-    l1.weights = layer1.weights.copy()
-    l2.weights = layer2.weights.copy()
-    l1._refresh_packed_weights()
-    l2._refresh_packed_weights()
-
-    correct = 0
-    for i in range(len(X_test_sc)):
-        h = np.clip(l1.forward(X_test_sc[i]), 0.01, 0.99)
-        if l2.forward(h).argmax() == y_test[i]:
-            correct += 1
-
-    print(f"L={L:5d}  Accuracy: {correct/len(X_test_sc)*100:.1f}%")
-```
-
-Expected trend:
 
 ```text
-L=   64  Accuracy: ~75%
-L=  128  Accuracy: ~80%
-L=  256  Accuracy: ~85%
-L=  512  Accuracy: ~88%
-L= 1024  Accuracy: ~89%
+L=  64: 89.7%
+L= 256: 94.3%
+L=1024: 94.3%
+L=4096: 95.7%
 ```
 
-Diminishing returns past L=512 confirm the 1/√L precision scaling.
+## 5. Which digits get confused
 
-## 8. Confusion matrix
+The confusion matrix has the right digit in the rows and the answer in the columns. Print the
+pairs that are mixed up most often with short streams:
 
 ```python
-from sklearn.metrics import confusion_matrix
-import matplotlib.pyplot as plt
-
-preds = [forward(X_test_sc[i]).argmax() for i in range(len(X_test_sc))]
-cm = confusion_matrix(y_test, preds)
-
-fig, ax = plt.subplots(figsize=(8, 6))
-im = ax.imshow(cm, cmap="Blues")
-ax.set_xlabel("Predicted")
-ax.set_ylabel("True")
-ax.set_title("SC-SNN MNIST Confusion Matrix")
-for i in range(10):
-    for j in range(10):
-        ax.text(j, i, str(cm[i, j]), ha="center", va="center",
-                color="white" if cm[i, j] > cm.max()/2 else "black", fontsize=8)
-plt.colorbar(im)
-plt.tight_layout()
-plt.savefig("mnist_sc_confusion.png", dpi=150)
-print("Saved mnist_sc_confusion.png")
+layer = VectorizedSCLayer.from_exported_weights({"weight": unipolar}, length=256, seed=0)
+answers = np.array([layer.forward(image).argmax() for image in x_test])
+confusion = np.zeros((10, 10), dtype=int)
+np.add.at(confusion, (y_test, answers), 1)
+np.fill_diagonal(confusion, 0)
+for index in np.argsort(-confusion, axis=None, kind="stable")[:3]:
+    right, answer = divmod(int(index), 10)
+    print(f"{right} read as {answer}: {confusion[right, answer]} times")
 ```
 
-## What you learned
+```text
+4 read as 8: 2 times
+8 read as 1: 2 times
+9 read as 5: 2 times
+```
 
-- SC classification pipeline: PCA → unipolar encode → SC layers → argmax
-- `VectorizedSCLayer` with packed uint64 ops for practical training speed
-- Rate-level pseudo-gradient training with float weight updates
-- Bitstream length controls precision/speed tradeoff (1/√L scaling)
-- 50 PCA features + 128 hidden + L=512 achieves ~88% on MNIST
+## What limits the accuracy
 
-## Next steps
+The difference between the best and the second best output has to be larger than the noise. The
+shift of the weights in section 3 adds the same amount to all outputs, which costs range without
+helping the decision. Bipolar streams avoid it, and [ensembles](18_ensemble_methods.md) lower the
+noise.
 
-- Replace PCA with a convolutional SC front-end (`SCConv2DLayer`)
-- Use the Rust engine for 10-100x training speedup
-- Add STDP for unsupervised feature extraction (see `StochasticSTDPSynapse`)
-- Deploy the trained network on FPGA (see [FPGA in 20 Minutes](fpga_in_20_minutes.md))
+## Further reading
+
+- [Tutorial 03: Surrogate Gradient Training](03_surrogate_gradient_training.md) trains a network of
+  spiking neurons.
+- [Tutorial 14: Exporting a Network](14_network_export_deployment.md)
+- [Tutorial 19: Stochastic Computing Theory](19_sc_theory_deep_dive.md)

@@ -259,7 +259,7 @@ and interop examples.
 ## Further reading
 
 - Tutorial 03: Surrogate Gradient Training
-- Tutorial 07: MNIST Classification
+- [Tutorial 07: Classifying Digits with Bitstreams](../tutorials/07_mnist_sc_classification.md)
 - Tutorial 10: Reservoir Computing
 - Guide: [NIR Integration](nir_integration.md)
 - Guide: Performance Tuning

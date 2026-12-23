@@ -124,9 +124,9 @@ attention layers.
 
 | Resource | What you learn |
 |----------|---------------|
-| [MNIST SC Classification](tutorials/07_mnist_sc_classification.md) | End-to-end SC image classification |
+| [Classifying Digits](tutorials/07_mnist_sc_classification.md) | Train in floating point, classify with bitstreams |
 | [Reservoir Computing](tutorials/10_reservoir_computing.md) | Echo state networks with SC recurrent layers |
-| [Multi-Scale Networks](tutorials/11_multi_scale_networks.md) | Hierarchical cortical column models |
+| [Networks of Several Populations](tutorials/11_multi_scale_networks.md) | Inhibition, two neuron models, delays |
 | [Hyper-Dimensional Computing](tutorials/04_hyperdimensional_computing.md) | HDC encoding, bundling, binding |
 | [Advanced Usage Patterns](guides/ADVANCED_USAGE_PATTERNS.md) | Custom neuron models, quantum entropy, analysis tools |
 | [Brunel Network Translation](tutorials/06_brunel_network_translation.md) | Translate a classic balanced network to SC |
@@ -163,7 +163,7 @@ vectorisation for production-grade throughput.
 | [FPGA in 20 Minutes](tutorials/fpga_in_20_minutes.md) | Yosys synthesis, Verilator simulation, resource utilisation |
 | [Hardware Co-simulation](tutorials/09_hardware_cosimulation.md) | Python ↔ Verilog cycle-exact verification |
 | [Fixed-Point Arithmetic](tutorials/13_fixed_point_design.md) | Q8.8 format, overflow, weight export |
-| [Network Export & Deployment](tutorials/14_network_export_deployment.md) | Rust, FPGA, and checkpoint export |
+| [Network Export & Deployment](tutorials/14_network_export_deployment.md) | Weights as a file, in the Rust engine and as Verilog |
 | [Hardware Guide](hardware/HARDWARE_GUIDE.md) | HDL module inventory, timing constraints |
 | [FPGA Toolchain Guide](hardware/FPGA_TOOLCHAIN_GUIDE.md) | Yosys + sv2v + nextpnr setup |
 | [Hardware Manual](hardware/SC_NEUROCORE_HARDWARE_MANUAL.md) | Pin-level specification for each Verilog module |
@@ -184,7 +184,7 @@ verify it with Verilator, and read the resource utilisation report.
 | [Technical Manual](guides/TECHNICAL_MANUAL.md) | Internal design decisions, numerical choices |
 | [Foundational Whitepaper](research/SC_NEUROCORE_FOUNDATIONAL_WHITEPAPER.md) | Theoretical basis for the SC-SNN approach |
 | [Quantum-SC Hybrid Networks](tutorials/15_quantum_sc_hybrid.md) | Quantum circuits as SC front-ends |
-| [Neuromorphic Signal Processing](tutorials/12_neuromorphic_signal_processing.md) | SC filterbanks, edge detection |
+| [Signals as Bitstreams and Spikes](tutorials/12_neuromorphic_signal_processing.md) | Filter with a multiplexer, frequency of a spike train |
 | [Integration Guide](guides/INTEGRATION_GUIDE.md) | Building and driving the SHD accelerator on a PYNQ-Z2, and its open steps |
 
 **Checkpoint**: You can add a custom neuron model, wire it into the

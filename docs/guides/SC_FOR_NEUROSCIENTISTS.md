@@ -168,5 +168,5 @@ and much faster.
 - Tutorial 02: Building Your First SNN
 - Tutorial 06: Brunel Network Translation
 - Tutorial 08: Online Learning with STDP
-- Tutorial 11: Multi-Scale Networks
+- [Tutorial 11: Networks of Several Populations](../tutorials/11_multi_scale_networks.md)
 - Research: Neuromorphic Computing Primer

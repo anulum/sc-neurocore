@@ -1,252 +1,167 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Fixed-Point Arithmetic for Hardware Deployment
+# Tutorial 13: Fixed-Point Arithmetic for Hardware
 
-Design and verify fixed-point neural networks that map directly to
-FPGA logic. This tutorial covers the Q8.8 number format used by
-SC-NeuroCore's hardware path, quantisation-aware training, and
-systematic verification against the floating-point reference.
+The Verilog neuron of SC-NeuroCore calculates with 16-bit integers. This tutorial explains the
+number format, steps the Python model that repeats this arithmetic bit by bit, and shows what
+rounding and overflow do.
 
-**Prerequisites**: `pip install sc-neurocore numpy`
+The examples build on one another; run them in order.
 
-## 1. Why fixed-point?
+## 1. The Q8.8 format
 
-FPGAs have no floating-point units (or expensive ones). Fixed-point
-arithmetic uses integer ALUs with an implicit binary point:
-
-```text
-Q8.8 format (16-bit signed):
-  bit 15: sign
-  bits 14-8: integer part (-128 to 127)
-  bits 7-0: fractional part (resolution = 1/256 ≈ 0.0039)
-
-  Example: 0x0180 = 1.5 (1 × 256 + 128 = 384 → 384/256 = 1.5)
-```
-
-SC-NeuroCore's `FixedPointLIFNeuron` and Verilog `sc_lif_neuron.v`
-both use Q8.8 — the Python model is **bit-true**, meaning every
-intermediate value matches the hardware exactly.
-
-## 2. The FixedPointLIFNeuron
-
-```python
-from sc_neurocore import FixedPointLIFNeuron
-
-neuron = FixedPointLIFNeuron()
-
-# Step with explicit Q8.8 parameters
-# leak_k=240 ≈ 0.9375, gain_k=16 ≈ 0.0625, threshold=256 = 1.0
-spike, v = neuron.step(leak_k=240, gain_k=16, I_t=100)
-print(f"Spike: {spike}, V: {v} (Q8 raw)")
-print(f"V as float: {v / 256:.4f}")
-```
-
-The internal computation:
-
-```text
-V_next = clamp_s16((leak_k * V_mem) >> 8 + (gain_k * I_t) >> 8)
-spike  = V_next >= THRESHOLD
-V_out  = 0 if spike else V_next
-```
-
-Every multiply is 16×16→32, then right-shift by 8 (the fractional
-bits). `clamp_s16` saturates to [-32768, 32767].
-
-## 3. Float → Q8.8 conversion
+A Q8.8 number is a signed 16-bit integer that stands for its value divided by 256. The range is
+-128 to 127.996 and the step 1/256, so rounding to the nearest number is wrong by at most 1/512:
 
 ```python
 import numpy as np
 
-def float_to_q8(x):
-    """Convert float to Q8.8 signed integer."""
-    return int(np.clip(np.round(x * 256), -32768, 32767))
+def to_q8(value):
+    """Round to Q8.8 and limit to the range of 16 bits."""
+    return int(np.clip(np.round(value * 256), -32768, 32767))
 
-def q8_to_float(q):
-    """Convert Q8.8 signed integer to float."""
-    return q / 256.0
-
-# Verify round-trip
-for val in [0.0, 1.0, -1.0, 0.5, 0.9375, -0.0039]:
-    q = float_to_q8(val)
-    back = q8_to_float(q)
-    error = abs(back - val)
-    print(f"  {val:+.4f} → Q8={q:+6d} → {back:+.4f}  error={error:.4f}")
+for value in (1.5, -1.0, 0.7, 200.0):
+    print(f"{value} -> {to_q8(value)} -> {to_q8(value) / 256}")
 ```
 
-Maximum quantisation error: 1/(2×256) = 0.00195.
+```text
+1.5 -> 384 -> 1.5
+-1.0 -> -256 -> -1.0
+0.7 -> 179 -> 0.69921875
+200.0 -> 32767 -> 127.99609375
+```
 
-## 4. Quantisation-aware weight training
+The last value does not fit and is limited. That is a decision of `to_q8`; the neuron below does not
+limit.
 
-Train in float, quantise weights to Q8.8 after each update:
+## 2. The neuron
+
+`FixedPointLIFNeuron` is the bit-true model of `hdl/sc_lif_neuron.v`. In each clock cycle
+
+```text
+v_next = v + (((v_rest - v) * leak_k) >> 8) + ((I_t * gain_k) >> 8) + noise_in
+```
+
+and reaching the threshold gives a spike and a reset. `leak_k` is the share of the distance to
+rest that is lost per cycle: 16 means 1/16, and 240 would remove almost everything at once.
+
+```python
+from sc_neurocore import FixedPointLIFNeuron
+
+neuron = FixedPointLIFNeuron(refractory_period=0)
+trace = [neuron.step(leak_k=16, gain_k=256, I_t=to_q8(0.1)) for _ in range(20)]
+print("voltages:", [v for _, v in trace])
+print("spikes at", [cycle for cycle, (spike, _) in enumerate(trace) if spike])
+```
+
+```text
+voltages: [26, 50, 72, 93, 113, 131, 148, 164, 179, 193, 206, 219, 231, 242, 252, 0, 26, 50, 72, 93]
+spikes at [15]
+```
+
+The Python class waits two cycles after a spike by default, the Verilog module none. Set
+`refractory_period` and `REFRACTORY_PERIOD` to the same number when you compare them.
+
+## 3. Compare with floating point
+
+The same equation without rounding shows what the integers cost. The shift rounds towards minus
+infinity, so small steps get lost in one direction:
+
+```python
+def float_spikes(current, cycles):
+    """Spikes of the same neuron in floating point."""
+    v, spikes = 0.0, 0
+    for _ in range(cycles):
+        v += -v / 16 + current
+        if v >= 1.0:
+            v, spikes = 0.0, spikes + 1
+    return spikes
+
+def fixed_spikes(current, cycles):
+    """Spikes of the fixed-point neuron."""
+    neuron = FixedPointLIFNeuron(refractory_period=0)
+    return sum(neuron.step(16, 256, to_q8(current))[0] for _ in range(cycles))
+
+for current in (0.064, 0.07, 0.1, 0.3):
+    print(f"I={current}: float {float_spikes(current, 1000)}, fixed {fixed_spikes(current, 1000)}")
+```
+
+```text
+I=0.064: float 16, fixed 0
+I=0.07: float 28, fixed 26
+I=0.1: float 62, fixed 62
+I=0.3: float 250, fixed 250
+```
+
+Near the threshold current the rounding decides whether the neuron fires at all. Test a design with
+the currents that it will meet, not only with strong ones.
+
+## 4. Overflow
+
+The registers of the neuron do not saturate. A sum outside 16 bits wraps to the other end of the
+range, in Python as in Verilog:
+
+```python
+neuron = FixedPointLIFNeuron(v_threshold=32767)
+print(neuron.step(leak_k=0, gain_k=256, I_t=30000))
+print(neuron.step(leak_k=0, gain_k=256, I_t=30000))
+```
+
+```text
+(0, 30000)
+(0, -5536)
+```
+
+The second voltage is negative although both currents were positive. Keep the threshold and the
+largest input so small that their sum stays below 32768.
+
+## 5. Quantise the weights
+
+Rounding the weights of a layer changes its output less than the noise of the bitstreams does:
 
 ```python
 from sc_neurocore import VectorizedSCLayer
 
-L = 512
-layer = VectorizedSCLayer(n_inputs=50, n_neurons=20, length=L)
+weights = np.random.default_rng(0).uniform(size=(10, 50))
+rounded = np.round(weights * 256) / 256
+x = np.random.default_rng(1).uniform(size=50)
+layer = VectorizedSCLayer.from_exported_weights({"weight": rounded}, length=512, seed=0)
 
-# Quantise weights to Q8.8 grid
-def quantise_weights(weights):
-    """Snap weights to Q8.8 representable values."""
-    q = np.round(weights * 256).astype(np.int16)
-    return q.astype(np.float64) / 256.0
-
-# Before quantisation
-pre_quant = layer.weights.copy()
-layer.weights = quantise_weights(layer.weights)
-layer._refresh_packed_weights()
-
-# Measure quantisation error
-quant_error = np.abs(pre_quant - layer.weights)
-print(f"Mean quantisation error: {quant_error.mean():.6f}")
-print(f"Max quantisation error:  {quant_error.max():.6f}")
-print(f"Unique weight values:    {len(np.unique(layer.weights))}")
+print(f"largest change of an output by rounding: {np.abs((rounded - weights) @ x).max():.3f}")
+print(f"largest error with streams of 512 bits: {np.abs(layer.forward(x) - rounded @ x).max():.3f}")
 ```
 
-## 5. Overflow detection
+```text
+largest change of an output by rounding: 0.013
+largest error with streams of 512 bits: 0.170
+```
 
-Fixed-point multiply can overflow. Detect and prevent it:
+## 6. Write the weights for Verilog
+
+`$readmemh` reads one hexadecimal number per line. Convert to a Python integer before masking, so
+that negative values become their 16-bit pattern:
 
 ```python
-def safe_q8_multiply(a, b):
-    """Q8.8 multiply with overflow detection.
+from pathlib import Path
 
-    a, b: Q8.8 integers (int16 range).
-    Returns: (a * b) >> 8, clamped to int16.
-    """
-    product = int(a) * int(b)  # 32-bit intermediate
-    shifted = product >> 8
-    if shifted > 32767:
-        return 32767  # positive saturation
-    elif shifted < -32768:
-        return -32768  # negative saturation
-    return shifted
-
-# Test boundary cases
-cases = [
-    (32767, 256, "max × 1.0"),
-    (32767, 32767, "max × max (overflow)"),
-    (-32768, 256, "min × 1.0"),
-    (256, 256, "1.0 × 1.0"),
-]
-for a, b, label in cases:
-    result = safe_q8_multiply(a, b)
-    print(f"  {label}: {a} × {b} >> 8 = {result} ({q8_to_float(result):.4f})")
+matrix = np.array([[0.5, -0.25], [1.0, 0.0]])
+words = [f"{to_q8(value) & 0xFFFF:04X}" for value in matrix.ravel()]
+Path("weights.hex").write_text("\n".join(words) + "\n", encoding="ascii")
+print(words)
 ```
 
-## 6. Systematic float vs fixed-point comparison
-
-Compare a full network simulation in both modes:
-
-```python
-np.random.seed(42)
-N_STEPS = 200
-
-# Float reference model
-from sc_neurocore import StochasticLIFNeuron
-float_neuron = StochasticLIFNeuron(length=256)
-
-# Fixed-point model
-fp_neuron = FixedPointLIFNeuron()
-
-float_spikes = []
-fp_spikes = []
-voltage_errors = []
-
-currents = np.random.randint(-30, 80, size=N_STEPS)
-
-for I in currents:
-    # Float path
-    f_spike, f_state = float_neuron.step(x_value=max(0, int(I)))
-    float_spikes.append(f_spike)
-
-    # Fixed-point path (same parameters in Q8)
-    q_spike, q_v = fp_neuron.step(leak_k=240, gain_k=16, I_t=int(I))
-    fp_spikes.append(q_spike)
-
-float_count = sum(float_spikes)
-fp_count = sum(fp_spikes)
-print(f"Float spikes:  {float_count}")
-print(f"Q8.8 spikes:   {fp_count}")
-print(f"Spike count difference: {abs(float_count - fp_count)}")
+```text
+['0080', 'FFC0', '0100', '0000']
 ```
-
-## 7. Weight export for FPGA
-
-Export trained weights as Verilog `$readmemh` format:
-
-```python
-def export_weights_hex(weights, filename):
-    """Export Q8.8 weight matrix as hex file for $readmemh."""
-    q_weights = np.round(weights * 256).astype(np.int16)
-    with open(filename, "w") as f:
-        f.write(f"// Q8.8 weights: {q_weights.shape[0]} × {q_weights.shape[1]}\n")
-        for row in q_weights:
-            for val in row:
-                # Convert signed int16 to unsigned hex representation
-                unsigned = val & 0xFFFF
-                f.write(f"{unsigned:04X}\n")
-
-# Export a layer's weights
-export_weights_hex(layer.weights, "layer_weights.hex")
-
-# Verify the file
-with open("layer_weights.hex") as f:
-    lines = [l.strip() for l in f if not l.startswith("//")]
-print(f"Exported {len(lines)} weight values")
-print(f"First 5: {lines[:5]}")
-```
-
-In Verilog, load with:
 
 ```verilog
-reg signed [15:0] weights [0:N*M-1];
-initial $readmemh("layer_weights.hex", weights);
+reg signed [15:0] weights [0:3];
+initial $readmemh("weights.hex", weights);
 ```
 
-## 8. Bit-exact verification protocol
+## Further reading
 
-The gold standard before FPGA deployment:
-
-```python
-def verify_bit_exact(n_steps=1000, seed=42):
-    """Verify Python fixed-point model matches expected hardware behaviour."""
-    np.random.seed(seed)
-    fp = FixedPointLIFNeuron()
-
-    voltages = []
-    spikes = []
-    for _ in range(n_steps):
-        I = np.random.randint(-50, 100)
-        s, v = fp.step(leak_k=240, gain_k=16, I_t=I)
-        spikes.append(s)
-        voltages.append(v)
-
-        # Invariant: voltage is always valid int16
-        assert -32768 <= v <= 32767, f"Voltage overflow: {v}"
-        # Invariant: after spike, voltage resets to 0
-        if s:
-            assert v == 0, f"Post-spike voltage not zero: {v}"
-
-    print(f"Bit-exact verification: {n_steps} steps, {sum(spikes)} spikes")
-    print(f"Voltage range: [{min(voltages)}, {max(voltages)}]")
-    print(f"All invariants hold ✓")
-
-verify_bit_exact()
-```
-
-## What you learned
-
-- Q8.8 format: 16-bit signed, 8 integer bits, 8 fractional bits
-- `FixedPointLIFNeuron` is bit-true to the Verilog RTL
-- Quantisation-aware training: snap weights to Q8.8 grid after each update
-- Overflow detection: multiply in 32-bit, shift, saturate to int16
-- Weight export via `$readmemh` hex files for FPGA loading
-- Bit-exact verification: voltage bounds + post-spike reset invariants
-
-## Next steps
-
-- Run co-simulation (Tutorial 09) to verify against actual Verilog
-- Implement Q4.12 format for higher precision at smaller integer range
-- Use `FixedPointBitstreamEncoder` for stochastic encoding in hardware
-- Synthesise the full network with Yosys and measure LUT/FF usage
+- [Tutorial 09: Hardware Co-simulation](09_hardware_cosimulation.md) compares the Python model with
+  the simulated Verilog.
+- [Co-simulation guide](../guides/cosimulation_guide.md)
+- [Formal verification](../guides/formal_verification.md)

@@ -1,263 +1,145 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Ensemble Methods for SC Networks
+# Tutorial 18: Ensembles of SC Networks
 
-Reduce stochastic computing noise by running multiple independent
-networks and aggregating their outputs. SC ensembles exploit the
-1/√N noise reduction property — the same principle that makes
-longer bitstreams more precise.
+A bitstream of length L estimates a probability with an error of the order of 1/√L. Averaging N
+independent estimates divides that error by √N, just as a stream N times as long does. This
+tutorial measures the effect for one layer and builds a small ensemble on it.
 
-**Prerequisites**: `pip install sc-neurocore scikit-learn matplotlib`
+The examples build on one another; run them in order.
 
-## 1. Why ensembles matter more in SC
+## 1. The noise of one layer
 
-In conventional DNNs, ensembles improve accuracy by ~1-3%.
-In SC networks, ensembles are more impactful because they reduce
-the inherent bitstream noise:
-
-```text
-Single network noise:   σ ∝ 1/√L
-Ensemble of N networks: σ ∝ 1/√(N·L)
-
-Equivalent effect: ensemble of 4 networks at L=256
-                 = single network at L=1024
-```
-
-The ensemble approach is often cheaper than increasing L because
-the N networks can run in parallel on separate hardware.
-
-## 2. Basic ensemble: majority vote
-
-The simplest ensemble: N networks vote on the classification:
+`VectorizedSCLayer.forward` returns for each neuron the sum over the inputs of the products x · w.
+For comparison `layer.weights @ x` gives the exact value:
 
 ```python
 import numpy as np
 from sc_neurocore import VectorizedSCLayer
 
-N_ENSEMBLE = 5
-N_IN = 50
-N_HIDDEN = 64
-N_OUT = 10
-L = 256
+x = np.random.default_rng(0).uniform(0.1, 0.9, size=50)
 
-# Create N independent networks (different random seeds)
-ensembles = []
-for i in range(N_ENSEMBLE):
-    np.random.seed(i * 1000)
-    l1 = VectorizedSCLayer(n_inputs=N_IN, n_neurons=N_HIDDEN, length=L)
-    l2 = VectorizedSCLayer(n_inputs=N_HIDDEN, n_neurons=N_OUT, length=L)
-    ensembles.append((l1, l2))
+def layer_noise(length):
+    """Standard deviation of the output over 200 runs, mean of ten neurons."""
+    layer = VectorizedSCLayer(n_inputs=50, n_neurons=10, length=length, seed=1)
+    return np.std([layer.forward(x) for _ in range(200)], axis=0).mean()
 
-def ensemble_predict(x, method="vote"):
-    """Run all ensemble members and aggregate."""
-    predictions = []
-    scores_all = []
-
-    for l1, l2 in ensembles:
-        h = np.clip(l1.forward(x), 0.01, 0.99)
-        scores = l2.forward(h)
-        scores_all.append(scores)
-        predictions.append(scores.argmax())
-
-    if method == "vote":
-        # Majority vote
-        from collections import Counter
-        votes = Counter(predictions)
-        return votes.most_common(1)[0][0], scores_all
-    elif method == "average":
-        # Average scores, then argmax
-        avg = np.mean(scores_all, axis=0)
-        return avg.argmax(), scores_all
-
-x_test = np.random.uniform(0.1, 0.9, size=N_IN)
-pred_vote, _ = ensemble_predict(x_test, "vote")
-pred_avg, _ = ensemble_predict(x_test, "average")
-print(f"Majority vote:   class {pred_vote}")
-print(f"Average scores:  class {pred_avg}")
+noise = {length: layer_noise(length) for length in (64, 256, 1024)}
+for length, value in noise.items():
+    print(f"L={length}: {value / noise[64]:.2f} of the noise at L=64")
 ```
-
-## 3. Confidence estimation
-
-SC ensembles provide natural confidence estimates from disagreement:
-
-```python
-def ensemble_confidence(x):
-    """Predict with confidence from ensemble agreement."""
-    _, scores_all = ensemble_predict(x, "average")
-    scores_arr = np.array(scores_all)  # (N_ENSEMBLE, N_OUT)
-
-    # Mean prediction
-    mean_scores = scores_arr.mean(axis=0)
-    predicted_class = mean_scores.argmax()
-
-    # Confidence metrics
-    agreement = np.mean([s.argmax() == predicted_class for s in scores_arr])
-    score_std = scores_arr[:, predicted_class].std()
-
-    return predicted_class, agreement, score_std
-
-pred, agreement, std = ensemble_confidence(x_test)
-print(f"Predicted: {pred}")
-print(f"Agreement: {agreement:.0%} ({int(agreement * N_ENSEMBLE)}/{N_ENSEMBLE} agree)")
-print(f"Score std: {std:.4f} (lower = more confident)")
-```
-
-Agreement < 60% or high score std → low confidence, flag for review.
-
-## 4. Noise reduction measurement
-
-Quantify the ensemble's noise reduction:
-
-```python
-def measure_noise_reduction(x, n_runs=50):
-    """Measure output variance across multiple evaluations."""
-    # Single network variance
-    l1, l2 = ensembles[0]
-    single_outputs = []
-    for _ in range(n_runs):
-        h = np.clip(l1.forward(x), 0.01, 0.99)
-        single_outputs.append(l2.forward(h))
-    single_var = np.var(single_outputs, axis=0).mean()
-
-    # Ensemble average variance
-    ens_outputs = []
-    for _ in range(n_runs):
-        scores_all = []
-        for l1, l2 in ensembles:
-            h = np.clip(l1.forward(x), 0.01, 0.99)
-            scores_all.append(l2.forward(h))
-        ens_outputs.append(np.mean(scores_all, axis=0))
-    ens_var = np.var(ens_outputs, axis=0).mean()
-
-    ratio = single_var / max(ens_var, 1e-10)
-    print(f"Single network variance: {single_var:.6f}")
-    print(f"Ensemble variance:       {ens_var:.6f}")
-    print(f"Noise reduction:         {ratio:.1f}× (expected: ~{N_ENSEMBLE}×)")
-
-measure_noise_reduction(x_test)
-```
-
-## 5. Diversity-promoting training
-
-Ensemble members should disagree on hard examples. Promote diversity
-by training each member on a different data bootstrap:
-
-```python
-from sklearn.datasets import make_moons
-
-X, y = make_moons(n_samples=1000, noise=0.2, random_state=42)
-X = (X - X.min(axis=0)) / (X.max(axis=0) - X.min(axis=0))
-X = np.clip(X, 0.01, 0.99)
-
-# Bootstrap training: each member sees a different 80% of data
-for i, (l1, l2) in enumerate(ensembles):
-    np.random.seed(i)
-    idx = np.random.choice(len(X), size=int(0.8 * len(X)), replace=True)
-    X_boot = X[idx]
-    y_boot = y[idx]
-
-    # Training loop (simplified — see Tutorial 07 for full version)
-    lr = 0.01
-    for epoch in range(10):
-        for j in range(len(X_boot)):
-            h = np.clip(l1.forward(X_boot[j]), 0.01, 0.99)
-            scores = l2.forward(h)
-            # Pseudo-gradient update...
-            # (omitted for brevity)
-
-print(f"Trained {N_ENSEMBLE} ensemble members on bootstrapped data")
-```
-
-## 6. Weighted ensemble based on validation performance
-
-Weight each member by its validation accuracy:
-
-```python
-def weighted_ensemble(x, member_weights):
-    """Weighted score averaging."""
-    total = np.zeros(N_OUT)
-    for (l1, l2), w in zip(ensembles, member_weights):
-        h = np.clip(l1.forward(x), 0.01, 0.99)
-        scores = l2.forward(h)
-        total += w * scores
-    return total.argmax()
-
-# Assign weights based on individual accuracy
-# (in practice, compute from validation set)
-member_weights = np.array([0.85, 0.88, 0.82, 0.90, 0.86])
-member_weights = member_weights / member_weights.sum()
-
-pred = weighted_ensemble(x_test, member_weights)
-print(f"Weighted prediction: {pred}")
-```
-
-## 7. FPGA parallel ensemble
-
-On FPGA, ensemble members run in parallel — no latency increase:
 
 ```text
-                ┌──── Network 1 ────┐
-   Input ──────├──── Network 2 ────├──── Majority ──── Output
-   (shared)    ├──── Network 3 ────├     Vote
-                └──── Network 4 ────┘
-
-   Latency: same as single network
-   Area: N × single network
-   Accuracy: +5-10% over single
+L=64: 1.00 of the noise at L=64
+L=256: 0.48 of the noise at L=64
+L=1024: 0.24 of the noise at L=64
 ```
 
-Resource cost for 5-member ensemble (50→64→10, L=256):
+A stream four times as long halves the noise.
 
-| Resource | Single | Ensemble (5) |
-|----------|--------|-------------|
-| LUTs | ~8,000 | ~40,000 |
-| FFs | ~3,000 | ~15,000 |
-| Power | ~5 mW | ~25 mW |
-| Latency | 256 clk | 256 clk |
-| Accuracy | ~85% | ~90% |
+## 2. Repeat one layer or combine several
 
-The ECP5-85K (83K LUTs) can fit a 5-member ensemble with room
-for the voter logic.
-
-## 8. Temporal ensemble (free accuracy boost)
-
-Instead of N networks, run the same network N times with different
-LFSR seeds and average. Zero extra hardware — just time:
+Each call of `forward` draws new input streams. The streams of the weights are drawn once, when
+the layer is built. Repeating one layer therefore averages out only the noise of the inputs; members
+with the same weights and different seeds average out both:
 
 ```python
-def temporal_ensemble(layer1, layer2, x, n_runs=5):
-    """Run same network multiple times, average outputs."""
-    all_scores = []
-    for run in range(n_runs):
-        # Each forward pass uses different internal LFSR state
-        h = np.clip(layer1.forward(x), 0.01, 0.99)
-        scores = layer2.forward(h)
-        all_scores.append(scores)
+weights = np.random.default_rng(1).uniform(size=(10, 50))
 
-    avg = np.mean(all_scores, axis=0)
-    return avg.argmax(), avg
+def member(seed, length=256):
+    """A layer with the given weights and random streams of its own."""
+    return VectorizedSCLayer.from_exported_weights({"weight": weights}, length=length, seed=seed)
 
-l1, l2 = ensembles[0]
-pred, avg_scores = temporal_ensemble(l1, l2, x_test, n_runs=10)
-print(f"Temporal ensemble (10 runs): class {pred}")
-print(f"Score std: {np.array([temporal_ensemble(l1, l2, x_test)[1] for _ in range(5)]).std(axis=0).mean():.4f}")
+def error(outputs):
+    """Root mean square distance of the averaged outputs from the exact ones."""
+    return np.sqrt(np.mean((np.mean(outputs, axis=0) - weights @ x) ** 2))
+
+one = member(0)
+print(f"one run: {error([one.forward(x)]):.2f}")
+print(f"one layer, 64 runs: {error([one.forward(x) for _ in range(64)]):.2f}")
+print(f"64 layers, one run each: {error([member(seed).forward(x) for seed in range(64)]):.2f}")
 ```
 
-Temporal ensemble trades latency for accuracy with zero area overhead.
+```text
+one run: 0.18
+one layer, 64 runs: 0.09
+64 layers, one run each: 0.02
+```
 
-## What you learned
+Repeating a layer costs only time, but its error stops falling where that of the weight streams
+begins.
 
-- SC ensembles reduce noise by √N (more impactful than in float DNNs)
-- Majority vote: simple, works with any number of classes
-- Score averaging: smoother, enables confidence estimation
-- Agreement rate provides natural confidence metric
-- Bootstrap training promotes ensemble diversity
-- FPGA ensembles run in parallel — accuracy boost with no latency cost
-- Temporal ensemble: multiple runs, same network, zero area overhead
+## 3. Average the scores or count the votes
 
-## Next steps
+For a classification each member proposes the neuron with the largest output. The members can vote,
+or their outputs can be averaged before the decision. Here both are compared with the decision of
+the exact products on 300 inputs, with short streams so that the noise matters:
 
-- Combine ensemble with STDP: each member self-organises differently
-- Implement hardware voter logic in Verilog
-- Compare N×L/N ensemble vs single L network (which is better?)
-- Use confidence estimates for active learning (label uncertain samples)
+```python
+inputs = np.random.default_rng(2).uniform(size=(300, 50))
+right = (inputs @ weights.T).argmax(axis=1)
+members = [member(seed, length=64) for seed in range(9)]
+scores = np.array([[layer.forward(row) for row in inputs] for layer in members])
+
+alone = (scores.argmax(axis=2) == right).mean()
+votes = np.array([np.bincount(column).argmax() for column in scores.argmax(axis=2).T])
+print(f"one member: {alone:.0%} like the exact decision")
+print(f"vote of nine: {(votes == right).mean():.0%}")
+print(f"average of nine: {(scores.mean(axis=0).argmax(axis=1) == right).mean():.0%}")
+```
+
+```text
+one member: 76% like the exact decision
+vote of nine: 90%
+average of nine: 91%
+```
+
+Both correct most of the errors of a single member. A vote needs less wiring in hardware: a class
+number per member instead of all scores.
+
+## 4. How sure is the ensemble?
+
+The share of members that agree with the decision tells easy inputs from close ones:
+
+```python
+agreement = (scores.argmax(axis=2) == votes).mean(axis=0)
+correct = votes == right
+for name, chosen in (("all agree", agreement == 1.0), ("others", agreement < 1.0)):
+    print(f"{name}: {chosen.sum()} inputs, {correct[chosen].mean():.0%} like the exact decision")
+```
+
+```text
+all agree: 89 inputs, 100% like the exact decision
+others: 211 inputs, 86% like the exact decision
+```
+
+## 5. Networks of several layers
+
+The output of a layer is a sum over its inputs, not a probability. Divide it by the number of
+inputs before you encode it for the next layer; clipping it to 1 instead would saturate every
+hidden neuron:
+
+```python
+hidden = one.forward(x)
+print(f"sums: {hidden.min():.1f} to {hidden.max():.1f}")
+probabilities = hidden / one.n_inputs
+print(f"probabilities: {probabilities.min():.2f} to {probabilities.max():.2f}")
+```
+
+```text
+sums: 11.2 to 13.5
+probabilities: 0.22 to 0.27
+```
+
+## 6. On an FPGA
+
+Members that run side by side multiply the area and keep the latency; one layer that runs N times
+keeps the area and multiplies the time. In both cases each member or run needs seeds of its own for
+the weight streams too, for the reason measured in section 2. This tutorial names no resource
+figures, because none have been synthesised for these examples.
+
+## Further reading
+
+- [Tutorial 01: Stochastic Computing Fundamentals](01_stochastic_computing_fundamentals.md)
+- [Tutorial 19: Stochastic Computing Theory](19_sc_theory_deep_dive.md)
+- [API: Layers](../api/layers.md)

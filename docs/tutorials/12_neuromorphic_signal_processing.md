@@ -1,274 +1,156 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-# Neuromorphic Signal Processing
+# Tutorial 12: Signals as Bitstreams and Spikes
 
-Process real-world signals (audio, sensor data, time series) using
-SC-NeuroCore's stochastic bitstream pipeline. Neuromorphic signal
-processing replaces DSP multiply-accumulate operations with single-gate
-logic, achieving orders-of-magnitude power savings on FPGA.
+This tutorial encodes a sampled signal as bitstreams, filters it with a multiplexer, and finds a
+frequency in the spikes of a neuron. Each result is compared with ordinary arithmetic.
 
-**Prerequisites**: `pip install sc-neurocore scipy matplotlib`
+The examples build on one another; run them in order.
 
-## 1. SC as a signal processing primitive
+## 1. Encode a signal
 
-Traditional DSP computes weighted sums with multipliers and adders.
-In stochastic computing:
-
-| DSP operation | SC equivalent | Gate count |
-|---------------|---------------|------------|
-| Multiply | AND gate | 1 |
-| Weighted sum | MUX tree | N + 1 |
-| Integration | Counter | log₂(L) |
-| Filtering | Shift-register + AND | N + 1 |
-
-SC trades precision for area: a 16-bit multiplier needs ~256 gates;
-an SC multiplier (AND) needs 1. The precision scales as 1/√L with
-bitstream length L.
-
-## 2. Encode an audio signal
-
-Convert a 1 kHz sine wave into a unipolar bitstream:
+Each sample between 0 and 1 becomes a stream whose share of ones is the value of the sample. Here
+the signal is a sine of 1 kHz, sampled at 16 kHz, with some noise:
 
 ```python
 import numpy as np
 from sc_neurocore import BitstreamEncoder
 
-# Generate 1 kHz sine at 16 kHz sample rate
-fs = 16000
-duration = 0.01  # 10 ms segment
-t = np.arange(int(fs * duration)) / fs
-signal = 0.5 + 0.4 * np.sin(2 * np.pi * 1000 * t)  # unipolar [0.1, 0.9]
+rng = np.random.default_rng(0)
+time = np.arange(160) / 16_000
+clean = 0.5 + 0.3 * np.sin(2 * np.pi * 1000 * time)
+signal = np.clip(clean + rng.normal(0, 0.05, time.size), 0, 1)
 
-L = 256  # bitstream length per sample
-encoder = BitstreamEncoder(x_min=0.0, x_max=1.0, length=L, seed=42)
+def encode(values, length):
+    """One stream per sample."""
+    encoder = BitstreamEncoder(length=length, seed=1)
+    return np.array([encoder.encode(float(value)) for value in values])
 
-# Encode each sample as an L-bit stream
-bitstreams = np.zeros((len(signal), L), dtype=np.uint8)
-for i, s in enumerate(signal):
-    bitstreams[i] = encoder.encode(float(s))
+def rms(difference):
+    """Root mean square."""
+    return np.sqrt(np.mean(np.square(difference)))
 
-print(f"Signal: {len(signal)} samples")
-print(f"Bitstreams: {bitstreams.shape} (samples × bits)")
-print(f"Mean bit density: {bitstreams.mean():.3f} (expected: {signal.mean():.3f})")
+for length in (256, 4096):
+    print(f"L={length}: rms error {rms(encode(signal, length).mean(axis=1) - signal):.3f}")
 ```
 
-## 3. SC low-pass filter
+```text
+L=256: rms error 0.027
+L=4096: rms error 0.007
+```
 
-A first-order IIR low-pass filter in SC uses a shift register to
-maintain state and an AND gate for multiplication:
+## 2. A filter made of a multiplexer
+
+A filter whose coefficients are positive and add up to 1 is a weighted mean of the last samples.
+A multiplexer that picks sample n - k with the probability h[k] computes it without a multiplier:
 
 ```python
-from sc_neurocore import BitstreamSynapse
+from scipy.signal import lfilter
 
-def sc_lowpass(bitstreams, alpha=0.9):
-    """First-order IIR filter: y[n] = α·y[n-1] + (1-α)·x[n].
+taps = np.array([0.1, 0.2, 0.4, 0.2, 0.1])
 
-    In SC: α is a bitstream, multiplication is AND.
-    """
-    n_samples, L = bitstreams.shape
-    alpha_bits = (np.random.rand(L) < alpha).astype(np.uint8)
-    output = np.zeros((n_samples, L), dtype=np.uint8)
-    state = np.zeros(L, dtype=np.uint8)
-
-    for n in range(n_samples):
-        # y[n] = α·y[n-1] (AND gate)
-        feedback = state & alpha_bits
-        # (1-α)·x[n]: use inverted α mask
-        new_input = bitstreams[n] & (~alpha_bits & 1)
-        # Combine via OR (approximate addition for low duty cycles)
-        output[n] = feedback | new_input
-        state = output[n]
-
+def stochastic_filter(streams):
+    """Pick for each output bit one of the last samples with the probability of its tap."""
+    samples, length = streams.shape
+    output = np.zeros_like(streams)
+    for n in range(len(taps) - 1, samples):
+        chosen = rng.choice(len(taps), size=length, p=taps)
+        output[n] = streams[n - chosen, np.arange(length)]
     return output
 
-filtered = sc_lowpass(bitstreams, alpha=0.95)
-decoded_filtered = filtered.mean(axis=1)
-print(f"Filtered signal range: [{decoded_filtered.min():.3f}, {decoded_filtered.max():.3f}]")
+exact = lfilter(taps, 1.0, signal)
+settled = slice(len(taps) - 1, None)
+for length in (256, 4096):
+    filtered = stochastic_filter(encode(signal, length)).mean(axis=1)
+    print(f"L={length}: rms error {rms((filtered - exact)[settled]):.3f}")
 ```
 
-## 4. SC FIR filter
+```text
+L=256: rms error 0.031
+L=4096: rms error 0.007
+```
 
-An N-tap FIR filter uses N AND gates (one per tap) and a MUX tree
-for summation:
+The result is again a stream, so filters can follow one another. Every one adds noise of its own,
+and a stream four times as long halves it. Coefficients with both signs need the bipolar encoding
+of [Tutorial 19](19_sc_theory_deep_dive.md).
+
+## 3. What the filter does
+
+The noise of the samples shrinks, and the sine loses some of its amplitude, exactly as with the
+ordinary filter:
 
 ```python
-def sc_fir(bitstreams, taps):
-    """SC FIR filter: y[n] = Σ h[k] · x[n-k].
-
-    Each tap weight h[k] is a bitstream probability.
-    Multiplication by AND, summation by MUX (random select).
-    """
-    n_samples, L = bitstreams.shape
-    n_taps = len(taps)
-    output = np.zeros((n_samples, L), dtype=np.uint8)
-
-    for n in range(n_taps - 1, n_samples):
-        # For each bit position, randomly select one tap (MUX)
-        tap_select = np.random.randint(0, n_taps, size=L)
-        for b in range(L):
-            k = tap_select[b]
-            tap_bits = (np.random.rand() < taps[k])
-            output[n, b] = bitstreams[n - k, b] & int(tap_bits)
-
-    return output
-
-# 5-tap moving average (equal weights = 1/5 = 0.2)
-taps = [0.2] * 5
-fir_out = sc_fir(bitstreams, taps)
-decoded_fir = fir_out.mean(axis=1)
-print(f"FIR output mean: {decoded_fir[10:].mean():.3f}")
+delayed = clean[settled.start - 2 : -2]
+print(f"noise before: {rms(signal - clean):.3f}")
+smooth = exact[settled]
+gain = np.dot(smooth - 0.5, delayed - 0.5) / np.dot(delayed - 0.5, delayed - 0.5)
+print(f"noise after: {rms(smooth - 0.5 - gain * (delayed - 0.5)):.3f}")
+print(f"amplitude: {gain:.2f} of the input")
 ```
 
-## 5. Spike-based edge detection
+```text
+noise before: 0.048
+noise after: 0.026
+amplitude: 0.94 of the input
+```
 
-Detect edges (transients) in a signal using the difference between
-fast and slow LIF neurons — the neuromorphic equivalent of a
-band-pass filter:
+## 4. A frequency in a spike train
+
+A neuron that is driven by a slow signal fires more often near its maxima. The spectrum of its
+spikes shows the frequency of the signal:
 
 ```python
 from sc_neurocore import StochasticLIFNeuron
 
-fast_neuron = StochasticLIFNeuron(length=L)
-slow_neuron = StochasticLIFNeuron(length=L)
+steps = np.arange(4000) / 1000
+neuron = StochasticLIFNeuron()
+spikes = np.array([neuron.step(0.1 + 0.08 * np.sin(2 * np.pi * 7 * t)) for t in steps])
 
-fast_spikes = []
-slow_spikes = []
-edge_signal = []
-
-# Test signal: step function with noise
-test_signal = np.concatenate([
-    np.full(50, 0.2),
-    np.full(50, 0.8),
-    np.full(50, 0.2),
-    np.full(50, 0.8),
-])
-test_signal += np.random.normal(0, 0.02, len(test_signal))
-test_signal = np.clip(test_signal, 0.01, 0.99)
-
-for t in range(len(test_signal)):
-    x = int(test_signal[t] * 255)
-    fs, _ = fast_neuron.step(x_value=x)
-    ss, _ = slow_neuron.step(x_value=max(1, x // 2))
-    fast_spikes.append(fs)
-    slow_spikes.append(ss)
-    edge_signal.append(abs(fs - ss))
-
-fast_rate = np.convolve(fast_spikes, np.ones(10) / 10, mode="same")
-slow_rate = np.convolve(slow_spikes, np.ones(10) / 10, mode="same")
-edge_rate = np.convolve(edge_signal, np.ones(10) / 10, mode="same")
-
-print(f"Edge peaks at steps: {np.where(edge_rate > 0.3)[0]}")
+spectrum = np.abs(np.fft.rfft(spikes - spikes.mean()))
+frequencies = np.fft.rfftfreq(spikes.size, d=0.001)
+below = frequencies < 30
+print(f"{spikes.sum()} spikes in 4 s, strongest frequency below 30 Hz: "
+      f"{frequencies[below][spectrum[below].argmax()]:.0f} Hz")
 ```
 
-## 6. Spectral analysis via spike trains
+```text
+280 spikes in 4 s, strongest frequency below 30 Hz: 7 Hz
+```
 
-Extract frequency content from spike trains using inter-spike
-interval (ISI) histograms:
+The search stops at 30 Hz because the spectrum of a spike train also has peaks at the firing rate
+and its multiples.
+
+## 5. React to a change
+
+Two running averages of different length differ only after a change. Their difference marks the
+steps of a signal and stays at zero in between:
 
 ```python
-from scipy import signal as scipy_signal
-
-# Generate a two-tone signal
-fs = 16000
-t = np.arange(8000) / fs
-two_tone = 0.5 + 0.2 * np.sin(2 * np.pi * 440 * t) + 0.15 * np.sin(2 * np.pi * 880 * t)
-two_tone = np.clip(two_tone, 0.01, 0.99)
-
-# Encode and pass through LIF neuron
-neuron = StochasticLIFNeuron(length=128)
-spike_times = []
-for step in range(len(two_tone)):
-    spike, _ = neuron.step(x_value=int(two_tone[step] * 255))
-    if spike:
-        spike_times.append(step)
-
-# ISI histogram → frequency estimate
-isis = np.diff(spike_times)
-if len(isis) > 10:
-    freqs_hz = fs / isis  # convert ISI to frequency
-    hist, bin_edges = np.histogram(freqs_hz, bins=100, range=(100, 2000))
-    bin_centers = (bin_edges[:-1] + bin_edges[1:]) / 2
-    peak_freq = bin_centers[hist.argmax()]
-    print(f"Dominant ISI frequency: {peak_freq:.0f} Hz (expected: 440 Hz)")
+levels = np.repeat([0.2, 0.8, 0.2, 0.8], 50)
+fast = slow = levels[0]
+marks = []
+for n, value in enumerate(levels):
+    fast += 0.5 * (value - fast)
+    slow += 0.1 * (value - slow)
+    if abs(fast - slow) > 0.25:
+        marks.append(n)
+starts = [n for n in marks if n - 1 not in marks]
+print("changes at", np.flatnonzero(np.diff(levels)) + 1, "found at", starts)
 ```
 
-## 7. Comparison: SC vs conventional DSP
-
-```python
-# Conventional FIR for reference
-from scipy.signal import firwin, lfilter
-
-# Design 5-tap low-pass at 2 kHz cutoff, 16 kHz sample rate
-h = firwin(5, 2000, fs=16000)
-conventional = lfilter(h, 1.0, signal)
-
-# SC version (decode back to float for comparison)
-sc_version = decoded_fir[:len(conventional)]
-
-# NMSE
-valid = slice(10, None)  # skip transient
-nmse = np.mean((sc_version[valid] - conventional[valid]) ** 2) / np.var(conventional[valid])
-print(f"SC vs conventional NMSE: {nmse:.4f}")
-print(f"SC uses {5} AND gates + 1 MUX vs {5} multipliers + {4} adders")
+```text
+changes at [ 50 100 150] found at [51, 101, 151]
 ```
 
-## 8. Hardware cost comparison
+## 6. Costs in hardware
 
-| Component | Conventional (16-bit) | SC (L=256) |
-|-----------|----------------------|------------|
-| Multiplier | ~256 LUTs | 1 LUT (AND) |
-| 5-tap FIR | ~1280 LUTs | ~10 LUTs |
-| Power (est.) | ~50 mW | ~0.5 mW |
-| Precision | 16-bit exact | ~8-bit effective |
-| Latency | 1 cycle | L=256 cycles |
+An AND gate or a multiplexer needs far less logic than a multiplier, but the result takes L clock
+cycles, and every stream needs random numbers. Which of the two designs wins depends on the
+precision and the sampling rate. Synthesise both for your device before you decide; this tutorial
+names no resource or power figures, because it measures none.
 
-SC trades latency for area and power. For applications where
-latency tolerance > 256 clock cycles (audio, slow sensors),
-SC wins on power by 100x.
+## Further reading
 
-## 9. Real-time processing pipeline
-
-Combine encoding, filtering, and spike-based feature extraction
-into a streaming pipeline:
-
-```python
-class NeuromorphicDSP:
-    """Streaming SC signal processing pipeline."""
-
-    def __init__(self, n_filters=8, length=128):
-        self.encoder = BitstreamEncoder(length=length, seed=0)
-        self.length = length
-        self.filters = [StochasticLIFNeuron(length=length) for _ in range(n_filters)]
-
-    def process_sample(self, sample):
-        """Process one sample, return n_filters spike outputs."""
-        bits = self.encoder.encode(float(sample))
-        x_val = int(np.clip(sample, 0, 1) * 255)
-        return [n.step(x_value=x_val)[0] for n in self.filters]
-
-pipeline = NeuromorphicDSP(n_filters=8, length=128)
-features = []
-for s in signal[:100]:
-    features.append(pipeline.process_sample(s))
-
-features = np.array(features)
-print(f"Feature matrix: {features.shape} (samples × filters)")
-print(f"Active filters per step: {features.sum(axis=1).mean():.1f}")
-```
-
-## What you learned
-
-- SC replaces DSP multipliers with AND gates (1 LUT vs ~256)
-- Low-pass IIR filter: shift register + AND + OR
-- FIR filter: N AND gates + MUX tree
-- Spike-based edge detection: fast LIF minus slow LIF
-- ISI histograms extract frequency content from spike trains
-- SC trades latency for 100x power reduction — ideal for always-on sensors
-- Streaming pipeline: encode → filter → spike features
-
-## Next steps
-
-- Implement a full SC filterbank for audio preprocessing
-- Deploy the FIR filter on FPGA and measure real power consumption
-- Use neuromorphic features as input to an SC classifier (Tutorial 07)
-- Compare SC filterbank against Mel filterbank for speech recognition
+- [Tutorial 01: Stochastic Computing Fundamentals](01_stochastic_computing_fundamentals.md)
+- [Tutorial 09: Hardware Co-simulation](09_hardware_cosimulation.md)
+- [Tutorial 13: Fixed-Point Arithmetic for Hardware](13_fixed_point_design.md)
