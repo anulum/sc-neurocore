@@ -1283,6 +1283,14 @@ Persistent audit rows are written as canonical JSONL with `previous_event_hash`
 and `event_hash` fields. The audit status and export endpoints verify the
 retained hash chain and report `integrity_verified`, `integrity_error`, and the
 latest retained event hash without exposing filesystem paths or secret material.
+Requests that are answered at the same time are recorded one after another, so
+each row names the row before it. An event is refused, and with it the request,
+when the last row of the log cannot be read. The audit status and the log of the
+server then name `AuditLastRowUnreadable`.
+To set a log aside that is damaged or that ends in such a row, stop Studio, move
+the log together with its rotated files (`<log>.1` and so on) to another folder,
+and start Studio again. It begins a new log with the first event; the files that
+were moved stay as they are for the review.
 Legacy or unverifiable retained rows are not silently trusted: status and export
 payloads include `retained_event_count`, `quarantined_event_count`, and
 `quarantine_reason` so operators can separate verified evidence from rows that

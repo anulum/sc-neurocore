@@ -94,3 +94,55 @@ def test_jsonl_audit_sink_sanitizes_append_os_error(
     status = audit_sink.status()
     assert status.healthy is False
     assert status.last_error == "PermissionError"
+
+
+@pytest.mark.parametrize(
+    ("last_row", "integrity_error"),
+    [
+        (b'{"event_hash":"ab', "AuditExportInvalidJson"),
+        (b'["a list"]\n', "AuditExportInvalidRow"),
+        (b"\xff\xfe\n", "AuditExportInvalidJson"),
+    ],
+    ids=["torn", "no object", "no text"],
+)
+def test_jsonl_audit_sink_appends_nothing_behind_an_unreadable_row(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, last_row: bytes, integrity_error: str
+) -> None:
+    """Refuse an event whose predecessor cannot be read, by name, and leave the log as it is.
+
+    The status keeps that name apart from what is wrong with the retained rows, and the log of
+    the server has it too.
+    """
+    contract = policy_contract()
+    audit_path = tmp_path / "studio-audit.jsonl"
+    audit_sink = contract["JsonlAuditSink"](audit_path)
+    event = contract["AuditEvent"](
+        action="studio.simulate.run",
+        route="/api/simulate",
+        principal_id="operator-7",
+        decision="allow",
+        reason="authorized",
+    )
+    audit_sink.record(event)
+    with audit_path.open("ab") as log:
+        log.write(last_row)
+    before = audit_path.read_bytes()
+
+    with pytest.raises(contract["AuditSinkError"], match="append failed"):
+        audit_sink.record(event)
+
+    assert caplog.messages == ["Studio audit log refuses events: AuditLastRowUnreadable"]
+    assert audit_path.read_bytes() == before
+    with pytest.raises(contract["AuditSinkError"], match="export failed"):
+        audit_sink.export_recent()
+    status = audit_sink.status()
+    assert (status.healthy, status.integrity_verified) == (False, False)
+    assert (status.last_error, status.integrity_error) == (
+        "AuditLastRowUnreadable",
+        integrity_error,
+    )
+
+    audit_path.write_bytes(before.splitlines(keepends=True)[0])
+    audit_sink.record(event)
+    assert (audit_sink.status().healthy, audit_sink.status().last_error) == (True, None)
+    assert audit_sink.status().retained_event_count == 2

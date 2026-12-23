@@ -60146,6 +60146,12 @@ ValueError
 ### Class `JsonlAuditSink`
 Append-only JSONL audit sink for Studio policy decisions.
 
+Every event carries the hash of the one before it, and requests are answered in several
+threads. One lock therefore holds the reading of the last hash, the rotation and the append
+together: without it two events could name the same predecessor, and every later row counted
+as a break of the chain. Readers take the retained files under the same lock, so that no
+rotation happens between two of them.
+
 - **__init__**(path, \*, rotation_bytes, retained_files)
   - Configure an append-only audit log and bounded rotation policy.
 - **path**()

@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform import (
+    JsonlAuditSink,
     StudioRuntimeSettings,
     make_browser_user_password_verifier,
 )
@@ -507,3 +509,46 @@ def test_an_unwritable_audit_log_refuses_a_mutation_before_its_authorisation(
     assert response.status_code == 503
     assert response.json()["detail"] == "audit_append_failed"
     assert str(audit) not in response.text
+
+
+def test_a_torn_audit_row_refuses_a_mutation_and_keeps_the_store(tmp_path: Path) -> None:
+    """Answer 503, not an internal error, while the last audit row cannot be read."""
+    client = _configured_client(tmp_path)
+    audit = tmp_path / "audit" / "studio.jsonl"
+    audit.parent.mkdir()
+    audit.write_text('{"event_hash":"ab', encoding="utf-8")
+    store = tmp_path / "studio-identities.json"
+    before = store.read_bytes()
+
+    response = client.request(
+        "PATCH",
+        "/api/studio/identity/service-accounts/svc-admin",
+        json={"active": True, "roles": ["studio.admin", "studio.viewer"]},
+    )
+
+    assert (response.status_code, response.json()["detail"]) == (503, "audit_append_failed")
+    assert store.read_bytes() == before
+    assert audit.read_text(encoding="utf-8") == '{"event_hash":"ab'
+
+
+def test_accounts_changed_beside_other_requests_leave_one_audit_chain(tmp_path: Path) -> None:
+    """Answer every request that arrives beside others, and record all of them in one chain."""
+    first = _configured_client(tmp_path)
+
+    def requests(number: int) -> list[int]:
+        """Change an account in one thread and read it in the others."""
+        client = TestClient(first.app, base_url=str(first.base_url), headers=dict(first.headers))
+        route = "/api/studio/identity/service-accounts/svc-admin"
+        change = {"active": True, "roles": ["studio.admin", "studio.viewer"]}
+        if number:
+            return [client.get(route).status_code for _ in range(12)]
+        return [client.patch(route, json=change).status_code for _ in range(6)]
+
+    with ThreadPoolExecutor(max_workers=6) as threads:
+        answers = [code for codes in threads.map(requests, range(6)) for code in codes]
+
+    assert answers == [200] * (6 + 5 * 12)
+    status = JsonlAuditSink(tmp_path / "audit" / "studio.jsonl").status()
+    assert (status.integrity_verified, status.quarantined_event_count) == (True, 0)
+    assert status.retained_event_count is not None
+    assert status.retained_event_count >= len(answers)

@@ -1094,8 +1094,7 @@
 "src/sc_neurocore/studio/platform/model_cosim_process.py" = { D202 = 1 }
 "src/sc_neurocore/studio/platform/nir_compile_process.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/operator.py" = { D202 = 7 }
-"src/sc_neurocore/studio/platform/policy_audit.py" = { D202 = 12, DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC301 = 1, DOC503 = 2 }
-"src/sc_neurocore/studio/platform/policy_audit_integrity.py" = { D202 = 10 }
+"src/sc_neurocore/studio/platform/policy_audit.py" = { DOC301 = 1, DOC503 = 2 }
 "src/sc_neurocore/studio/platform/policy_gateway.py" = { D202 = 12, DOC301 = 2 }
 "src/sc_neurocore/studio/platform/policy_models.py" = { D202 = 9, DOC301 = 1 }
 "src/sc_neurocore/studio/platform/preflight.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }

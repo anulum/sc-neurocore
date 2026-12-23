@@ -240,7 +240,7 @@ _APPROVED_NOTIMPLEMENTED_GUARDS = {
     ),
     _RaiseSite(
         "src/sc_neurocore/studio/platform/policy_audit_integrity.py",
-        "_JsonlAuditIntegrityMixin._export_paths",
+        "_JsonlAuditIntegrityMixin._export_texts",
         "<abstract>",
     ),
 }

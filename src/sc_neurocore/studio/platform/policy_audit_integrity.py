@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio audit integrity helpers
+# SC-NeuroCore — Studio audit integrity helpers
 
 """Integrity, quarantine, and export helpers for the Studio JSONL audit sink."""
 
@@ -20,59 +20,70 @@ from sc_neurocore.studio.platform.policy_models import (
 )
 
 
+class _UnreadableAuditError(AuditSinkError):
+    """Retained rows that cannot be read, with the public name of the reason.
+
+    The reason travels with the refusal: another request may change the sink's last error before
+    the one that was refused has read it.
+    """
+
+    def __init__(self, reason: str) -> None:
+        super().__init__("Studio audit export failed.")
+        self.reason = reason
+
+
 class _JsonlAuditIntegrityMixin:
     """Internal integrity operations shared by the concrete JSONL audit sink."""
 
     _path: Path
     _last_error: str | None
 
-    def _export_paths(self) -> tuple[Path, ...]:
-        """Return retained audit paths from oldest to newest."""
-
+    def _export_texts(self) -> list[str]:
+        """Return the contents of the retained logs from oldest to newest."""
         raise NotImplementedError  # pragma: no cover - subclass contract
 
     def _raw_export_rows(self) -> list[dict[object, object]]:
         """Load retained JSON objects before scalar public-value validation."""
-
         rows: list[dict[object, object]] = []
         try:
-            for path in self._export_paths():
-                if not path.exists():
-                    continue
-                for line in path.read_text(encoding="utf-8").splitlines():
+            for text in self._export_texts():
+                for line in text.splitlines():
                     if not line.strip():
                         continue
                     parsed = json.loads(line)
                     if not isinstance(parsed, dict):
-                        self._last_error = "AuditExportInvalidRow"
-                        raise AuditSinkError("Studio audit export failed.")
+                        raise self._unreadable("AuditExportInvalidRow")
                     rows.append(parsed)
-        except json.JSONDecodeError as exc:
-            self._last_error = "AuditExportInvalidJson"
-            raise AuditSinkError("Studio audit export failed.") from exc
+        except ValueError as exc:
+            raise self._unreadable("AuditExportInvalidJson") from exc
         except OSError as exc:
-            self._last_error = type(exc).__name__
-            raise AuditSinkError("Studio audit export failed.") from exc
+            raise self._unreadable(type(exc).__name__) from exc
         return rows
+
+    def _unreadable(self, reason: str) -> _UnreadableAuditError:
+        """Keep the reason as the sink's last error and return the refusal that names it."""
+        self._last_error = reason
+        return _UnreadableAuditError(reason)
 
     def _public_export_row(self, parsed: dict[object, object]) -> dict[str, str | None]:
         """Validate and narrow one retained row to its public scalar shape."""
-
         row: dict[str, str | None] = {}
         for key, value in parsed.items():
             if not isinstance(key, str) or not (isinstance(value, str) or value is None):
-                self._last_error = "AuditExportInvalidRow"
-                raise AuditSinkError("Studio audit export failed.")
+                raise self._unreadable("AuditExportInvalidRow")
             row[key] = value
         return row
 
     def _verify_integrity(self) -> _AuditIntegrityReport:
-        """Verify row hashes and chain continuity across retained logs."""
-
+        """Read the retained logs and verify their rows."""
         try:
             rows = [self._public_export_row(row) for row in self._raw_export_rows()]
-        except AuditSinkError:
-            return _AuditIntegrityReport(False, self._last_error, None)
+        except _UnreadableAuditError as refusal:
+            return _AuditIntegrityReport(False, refusal.reason, None)
+        return self._verify_rows(rows)
+
+    def _verify_rows(self, rows: list[dict[str, str | None]]) -> _AuditIntegrityReport:
+        """Verify row hashes and chain continuity across the retained rows."""
         previous_hash: str | None = None
         latest_hash: str | None = None
         quarantined_event_count = 0
@@ -127,7 +138,6 @@ class _JsonlAuditIntegrityMixin:
         rows: list[dict[str, str | None]],
     ) -> list[dict[str, str | None]]:
         """Select legacy, corrupt, or chain-broken rows for quarantine."""
-
         quarantined_rows: list[dict[str, str | None]] = []
         previous_hash: str | None = None
         for index, row in enumerate(rows):
@@ -167,7 +177,6 @@ class _JsonlAuditIntegrityMixin:
         requires_previous_hash: bool,
     ) -> str | None:
         """Return the stable quarantine reason for one hashed row."""
-
         if event_hash != self._event_hash(row):
             return "tampered_or_corrupt_rows"
         if requires_previous_hash and row.get("previous_event_hash") != previous_hash:
@@ -181,7 +190,6 @@ class _JsonlAuditIntegrityMixin:
         quarantine_reason: str,
     ) -> list[dict[str, str | None]]:
         """Mark a broken row and every dependent successor for quarantine."""
-
         return [
             {
                 **row,
@@ -193,7 +201,6 @@ class _JsonlAuditIntegrityMixin:
     @staticmethod
     def _quarantine_summary(rows: list[dict[str, str | None]]) -> str | None:
         """Summarize the distinct quarantine reasons in an export."""
-
         reasons = {
             row["quarantine_reason"] for row in rows if row.get("quarantine_reason") is not None
         }
@@ -204,14 +211,18 @@ class _JsonlAuditIntegrityMixin:
         return "multiple_quarantine_reasons"
 
     def _previous_event_hash(self) -> str | None:
-        """Return the newest active-log hash, ignoring blank trailing rows."""
+        """Return the newest active-log hash, ignoring blank trailing rows.
 
+        A last row that is no JSON object, or no text at all, raises ``ValueError``.
+        """
         if not self._path.exists():
             return None
         for line in reversed(self._path.read_text(encoding="utf-8").splitlines()):
             if not line.strip():
                 continue
             previous_row = json.loads(line)
+            if not isinstance(previous_row, dict):
+                raise ValueError("The last audit row is not a JSON object.")
             previous_hash = previous_row.get("event_hash")
             return previous_hash if isinstance(previous_hash, str) else None
         return None
@@ -219,7 +230,6 @@ class _JsonlAuditIntegrityMixin:
     @staticmethod
     def _event_hash(row: dict[str, str | None]) -> str:
         """Return the canonical SHA-256 digest for an unsigned audit row."""
-
         unsigned_row = dict(row)
         unsigned_row.pop("event_hash", None)
         canonical_row = json.dumps(
