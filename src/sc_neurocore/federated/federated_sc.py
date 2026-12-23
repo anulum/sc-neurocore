@@ -142,7 +142,7 @@ class DPMechanism:
         ----------
         bitstream_length : int
             Number L of released bits.
-        delta : float
+        delta : float, default=1e-05
             Probability δ with which the bound may fail, between 0 and 1.
 
         Returns
@@ -220,9 +220,9 @@ class PrivacyAccountant:
 
         Parameters
         ----------
-        mechanism
+        mechanism : DPMechanism
             The randomised response that the round used.
-        bitstream_length
+        bitstream_length : int
             The number of all bits that one client sent in the round. A client that sends several
             streams counts their lengths together.
 
@@ -333,9 +333,9 @@ class CommitmentScheme:
 
         Parameters
         ----------
-        data : numpy.ndarray
+        data : np.ndarray[Any, Any]
             Numbers or truth values.
-        nonce : bytes, optional
+        nonce : Optional[bytes], default=None
             Random bytes that keep a guessable array from being found by trying.
 
         Returns
@@ -343,10 +343,9 @@ class CommitmentScheme:
         str
             The digest in hexadecimal.
 
-        Raises
-        ------
-        ValueError
-            If the element type cannot be committed to; see ``array_commitment``.
+        Notes
+        -----
+        An element type that ``array_commitment`` cannot commit to is a ``ValueError``.
         """
         return array_commitment(data, nonce or b"")
 
@@ -363,7 +362,7 @@ class CommitmentScheme:
 
         Parameters
         ----------
-        rng : numpy.random.Generator, optional
+        rng : Optional[np.random.Generator], default=None
             Source of the bytes in place of the operating system.
 
         Returns
@@ -399,18 +398,18 @@ class SCGradientEncoder:
 
         Parameters
         ----------
-        gradients : numpy.ndarray
+        gradients : np.ndarray[Any, Any]
             One finite value for each stream.
-        seeds : numpy.ndarray
+        seeds : np.ndarray[Any, Any]
             Seeds of the shift registers, taken in turn; of each the lower 16 bits count.
-        rng : numpy.random.Generator
+        rng : np.random.Generator
             Source of the noise.
-        bounds : tuple of float, optional
+        bounds : Optional[Tuple[float, float]], default=None
             The range that becomes [0, 1]; without it the range of the gradients.
 
         Returns
         -------
-        list of numpy.ndarray
+        List[np.ndarray[Any, Any]]
             One stream of ``bitstream_length`` bits for each gradient.
         """
         g_min, g_max = bounds or (gradients.min(), gradients.max())
@@ -479,16 +478,16 @@ class FederatedClient:
 
         Parameters
         ----------
-        data : numpy.ndarray
+        data : np.ndarray[Any, Any]
             The features, one row for each example.
-        labels : numpy.ndarray
+        labels : np.ndarray[Any, Any]
             The label of each example.
-        lr : float
+        lr : float, default=0.01
             The step size.
 
         Returns
         -------
-        numpy.ndarray
+        np.ndarray[Any, Any]
             The gradient, one value for each feature.
 
         Raises
@@ -522,15 +521,15 @@ class FederatedClient:
 
         Parameters
         ----------
-        gradients : numpy.ndarray
+        gradients : np.ndarray[Any, Any]
             One value for each bitstream.
-        bounds : tuple of float, optional
+        bounds : Optional[Tuple[float, float]], default=None
             The range the streams refer to; without it the gradients' own range, which the last two
             results then disclose.
 
         Returns
         -------
-        tuple
+        Tuple[List[np.ndarray[Any, Any]], str, float, float]
             The bitstreams, the commitment, and the lower and upper end of the range.
         """
         seeds = self.rng.integers(1, 65535, size=len(gradients), dtype=np.int64)
@@ -629,16 +628,16 @@ class FederatedAggregator:
 
         Parameters
         ----------
-        client_bitstreams : list of list of numpy.ndarray
+        client_bitstreams : List[List[np.ndarray[Any, Any]]]
             The bitstreams of each client. A commitment covers the matrix with one stream in each row.
-        commitments : list of str
+        commitments : List[str]
             The commitment of each client.
-        nonces : list of bytes, optional
+        nonces : Optional[List[bytes]], default=None
             The nonce of each client; None if no commitment has one.
 
         Returns
         -------
-        list of bool
+        List[bool]
             One result for each client. It is False for streams of different lengths or of another
             type than numbers, which no honest client sends.
 
@@ -747,27 +746,30 @@ class FederatedRound:
 
         Parameters
         ----------
-        data_per_client : list of numpy.ndarray
+        data_per_client : List[np.ndarray[Any, Any]]
             The features of each client, one row for each example.
-        labels_per_client : list of numpy.ndarray
+        labels_per_client : List[np.ndarray[Any, Any]]
             The labels of each client.
-        client_weights : list of float, optional
+        client_weights : Optional[List[float]], default=None
             The weight of each client's bits in the majority; equal weights by default.
 
         Returns
         -------
-        numpy.ndarray or None
+        Optional[np.ndarray[Any, Any]]
             The aggregated gradient, or None for a round that would pass the target of the
             accountant. Such a round does not start: no client trains and nothing is sent.
 
         Raises
         ------
         ValueError
-            If the gradient of a client is not finite. Nothing has left the clients then, so the
-            round does not count and costs nothing, and every client is as it was before.
-        ValueError
             If the bitstreams of a client do not match its commitment. The round then aggregates
             nothing, but its privacy budget is spent, because the bitstreams have left the clients.
+
+        Notes
+        -----
+        A gradient that is not finite ends the round with a ``ValueError`` too, and an interrupt
+        may end it while the clients train. Nothing has left the clients then, so the round does
+        not count and costs nothing, and every client is as it was before.
         """
         # Client subsampling
         if self.sampling_rate < 1.0:
@@ -874,8 +876,9 @@ class FederatedRound:
             updates = [client.local_train(x, y) for client, x, y in zip(clients, data, labels)]
             if self.clip_norm > 0:
                 updates = [clip_gradients(update, self.clip_norm) for update in updates]
-        except Exception:
-            # The clients before the failing one have taken their step already.
+        except BaseException:
+            # The clients before the failing one have taken their step already. An interrupt from
+            # the keyboard is no Exception, and the clients have to come back then too.
             for client, (weights, state) in zip(clients, before):
                 client.local_weights, client.rng.bit_generator.state = weights, state
             raise
@@ -1189,9 +1192,9 @@ class AuditLog:
             Number of clients that took part.
         epsilon_consumed : float
             The ε that all rounds together have cost.
-        grad_norm : float or None
+        grad_norm : Optional[float]
             Length of the aggregated gradient; None for a round that aggregated nothing.
-        refused_clients : sequence of int
+        refused_clients : Sequence[int], default=()
             Numbers of the clients whose bitstreams did not match their commitments.
         """
         self.entries.append(

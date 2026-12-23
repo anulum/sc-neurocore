@@ -10,6 +10,9 @@
 
 from __future__ import annotations
 
+import signal
+import sys
+from types import FrameType
 from typing import Any
 
 import numpy as np
@@ -217,6 +220,38 @@ class TestFederatedRound:
             np.testing.assert_array_equal(client.local_weights, other.local_weights)
             assert client.rng.bit_generator.state == other.rng.bit_generator.state
         after, expected = refused.run(data, labels), undisturbed.run(data, labels)
+        assert expected is not None
+        np.testing.assert_array_equal(after, expected)
+
+    def test_an_interrupt_while_the_second_client_trains_leaves_no_trace(self) -> None:
+        """Whoever stops a round with the keyboard can run it again as if it had not begun."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        stopped, undisturbed = (self._make_round(clip_norm=1.0) for _ in range(2))
+        begun: list[object] = []
+
+        def interrupt_the_second(frame: FrameType, event: str, argument: object) -> None:
+            """Send this process the signal of Ctrl+C when a second client begins to train."""
+            if event == "call" and frame.f_code is FederatedClient.local_train.__code__:
+                begun.append(frame.f_locals["self"])
+                if len(begun) == 2:
+                    signal.raise_signal(signal.SIGINT)
+
+        former = signal.signal(signal.SIGINT, signal.default_int_handler)
+        sys.setprofile(interrupt_the_second)
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                stopped.run(data, labels)
+        finally:
+            sys.setprofile(None)
+            signal.signal(signal.SIGINT, former)
+        assert begun == stopped.clients[:2]
+        assert (stopped.round_number, stopped.accountant.rounds_consumed) == (0, 0)
+        for client, other in zip(stopped.clients, undisturbed.clients, strict=True):
+            np.testing.assert_array_equal(client.local_weights, other.local_weights)
+            assert client.rng.bit_generator.state == other.rng.bit_generator.state
+        after, expected = stopped.run(data, labels), undisturbed.run(data, labels)
         assert expected is not None
         np.testing.assert_array_equal(after, expected)
 
