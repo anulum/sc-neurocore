@@ -131,9 +131,9 @@ describe("drawTraceView", () => {
     expect(axisNames(drawing)).toEqual(["v", "drive"]);
     expect(labels(drawing).filter((label) => label === "v")).toHaveLength(2);
     expect(labels(drawing)).not.toContain("mV");
-    expect(labels(drawing)).toContain("ms");
+    expect(labels(drawing)).toContain("time (ms)");
     // The axis runs from -65 to -20 and 6 % of that further on each side.
-    const y = (v: number) => Number((8 + 228 * (1 - (v + 67.7) / 50.4)).toFixed(3));
+    const y = (v: number) => Number((8 + 212 * (1 - (v + 67.7) / 50.4)).toFixed(3));
     expect(linesIn(drawing, FIRST)).toEqual([[[52, y(-65)], [164, y(-60)], [276, y(-20)], [388, y(-64)]]]);
     expect(drawing.rects.filter(({ colour }) => colour === FIRST)).toMatchObject([{ x: 58, y: 12, width: 8, height: 2 }]);
   });
@@ -159,16 +159,16 @@ describe("drawTraceView", () => {
 
     expect(labels(drawing)).toContain(CURRENT_PANEL_LABEL);
     expect(labels(drawing)).not.toContain("nA");
-    // From 0 to 1 and a tenth more, in a panel 40 high that starts at 240.
-    const top = Number((240 + 40 * (1 - 1 / 1.1)).toFixed(3));
-    expect(linesIn(drawing, DRIVE)).toEqual([[[52, 280], [164, top], [276, top], [388, 280]]]);
+    // From 0 to 1 and a tenth more, in a panel 40 high that starts at 224.
+    const top = Number((224 + 40 * (1 - 1 / 1.1)).toFixed(3));
+    expect(linesIn(drawing, DRIVE)).toEqual([[[52, 264], [164, top], [276, top], [388, 264]]]);
   });
 
   it("draws a drive that never changes near the middle of its panel, not along its edge", () => {
     const [line] = linesIn(draw({ ...run(), current_trace: [5, 5, 5, 5] }), DRIVE);
 
     // From one below to one above, and a tenth more.
-    expect(new Set(line?.map(([, y]) => y))).toEqual(new Set([Number((280 - 40 / 2.2).toFixed(3))]));
+    expect(new Set(line?.map(([, y]) => y))).toEqual(new Set([Number((264 - 40 / 2.2).toFixed(3))]));
   });
 
   it("marks each spike in the trace and in a row of its own, and leaves the row out of a run without one", () => {
@@ -176,17 +176,22 @@ describe("drawTraceView", () => {
     const silent = draw(run([]));
 
     // Step 1 is sampled after 0.2 ms and step 2 after 0.3 ms, on an axis from 0.1 to 0.4 ms.
-    expect(linesIn(spiking, SPIKE)).toEqual([[[164, 264], [164, 282]], [[276, 264], [276, 282]]]);
-    expect(linesIn(spiking, SPIKE, 0.2)).toEqual([[[164, 8], [164, 214]], [[276, 8], [276, 214]]]);
-    expect(panels(spiking).map(({ y, height }) => [y, height])).toEqual([[8, 206], [218, 40], [262, 22]]);
+    expect(linesIn(spiking, SPIKE)).toEqual([[[164, 248], [164, 266]], [[276, 248], [276, 266]]]);
+    expect(linesIn(spiking, SPIKE, 0.2)).toEqual([[[164, 8], [164, 198]], [[276, 8], [276, 198]]]);
+    expect(panels(spiking).map(({ y, height }) => [y, height])).toEqual([[8, 190], [202, 40], [246, 22]]);
     expect(linesIn(silent, SPIKE)).toEqual([]);
     expect(linesIn(silent, SPIKE, 0.2)).toEqual([]);
-    expect(panels(silent).map(({ y, height }) => [y, height])).toEqual([[8, 228], [240, 40]]);
+    expect(panels(silent).map(({ y, height }) => [y, height])).toEqual([[8, 212], [224, 40]]);
   });
 
   it("says what it is zoomed to, and only when it is zoomed", () => {
-    expect(labels(draw(run(), { zoom: { xMax: 0.3, xMin: 0.1 } }))).toContain("zoom: 0.1–0.3 ms (dbl-click to reset)");
-    expect(labels(draw(run())).some((label) => label.startsWith("zoom:"))).toBe(false);
+    /** The name of the time axis: the last text, on the lowest row. */
+    const name = (drawing: Drawing) => drawing.texts.at(-1);
+    expect(name(draw(run(), { zoom: { xMax: 0.3, xMin: 0.1 } }))).toMatchObject({
+      text: "time (ms), zoomed to 0.1–0.3 (double-click to reset)", colour: "#4fc3f7", at: [expect.any(Number), 294],
+    });
+    expect(name(draw(run(), { zoom: { xMax: 20, xMin: 12.5 } }))?.text).toContain("zoomed to 12.5–20 ");
+    expect(name(draw(run()))).toMatchObject({ text: "time (ms)", colour: PLOT_AXIS, at: [expect.any(Number), 294] });
   });
 
   it("cuts everything outside a zoomed window at the panel it belongs to", () => {
@@ -218,7 +223,8 @@ describe("drawTraceView", () => {
     const { x, y, width, height } = extentOf(rule?.parts ?? []);
     expect(x + width / 2).toBeCloseTo(123, 2);
     expect(y).toBeCloseTo(8, 2);
-    expect(y + height).toBeCloseTo(290, 2);
+    // Down to the lowest panel, whose edge at 268 falls into a gap between two dashes.
+    expect(y + height).toBeCloseTo(266, 2);
     expect(draw(run()).shapes).toEqual([]);
   });
 
@@ -255,8 +261,8 @@ describe("drawTraceView", () => {
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
     expect(drawing.lines.length).toBeGreaterThan(0);
     // Its state axis goes from -1 to 1, so it still has numbers.
-    expect(labels(drawing)).toContain("-1.00");
-    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual([CURRENT_PANEL_LABEL, "drive", "ms"]);
+    expect(labels(drawing)).toContain("-1.0");
+    expect(labels(drawing).filter((label) => !/^-?[0-9.]+$/.test(label))).toEqual(["drive", CURRENT_PANEL_LABEL, "time (ms)"]);
   });
 
   it("draws nothing when the frame is too short for the stacked panels", () => {
@@ -345,12 +351,12 @@ it("draws a long negative drive inside its own panel without spreading the sampl
 
 it("distinguishes sub-millisecond ticks and terminates at adjacent representable times", () => {
   const fine = draw(run(), { zoom: { xMin: 0.11, xMax: 0.12 } });
-  const below = fine.texts.filter(({ at: [, y], colour }) => y === FRAME.height - 2 && colour === PLOT_AXIS).map(({ text }) => text);
+  const below = fine.texts.filter(({ at: [, y], colour }) => y === FRAME.height - 20 && colour === PLOT_AXIS).map(({ text }) => text);
   expect(below).toContain("0.112");
   expect(below).toContain("0.114");
-  expect(labels(fine)).toContain("zoom: 0.11–0.12 ms (dbl-click to reset)");
+  expect(labels(fine)).toContain("time (ms), zoomed to 0.11–0.12 (double-click to reset)");
 
   const adjacent = draw(run(), { zoom: { xMin: 1, xMax: 1 + Number.EPSILON } });
   expect(adjacent.texts.length).toBeLessThan(50);
-  expect(labels(adjacent)).toContain("ms");
+  expect(labels(adjacent).some((label) => label.startsWith("time (ms)"))).toBe(true);
 });

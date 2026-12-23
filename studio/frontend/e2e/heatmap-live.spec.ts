@@ -83,7 +83,7 @@ test("heatmap keeps the measured coordinate when a cell is selected", { tag: "@i
   if (region === null) throw new Error("The measured heatmap canvas is unavailable");
   const position = {
     x: 52 + ((i + 0.5) / result.x_values.length) * (region.width - 64),
-    y: 8 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 42),
+    y: 22 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 54),
   };
   const [run] = await Promise.all([
     page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/simulate"),
@@ -153,7 +153,7 @@ test("selecting a cell replays the seed that produced its fresh heatmap", async 
   const nextRun = page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/models/simulate");
   await canvas.click({ position: {
     x: 52 + ((i + 0.5) / result.x_values.length) * (region.width - 64),
-    y: 8 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 42),
+    y: 22 + ((result.y_values.length - j - 0.5) / result.y_values.length) * (region.height - 54),
   } });
   const replay = await nextRun;
   expect(replay.ok()).toBe(true);

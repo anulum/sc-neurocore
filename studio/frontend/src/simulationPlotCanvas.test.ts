@@ -13,7 +13,6 @@ import {
   displayIndices,
   drawAxes,
   drawLine,
-  niceStep,
   PLOT_AXIS,
   PLOT_BORDER,
   PLOT_GRID,
@@ -32,27 +31,12 @@ function onlyLine(drawing: Drawing): { colour: string; points: number[][]; clip:
   return { colour: line.colour, points: (line.parts[0] ?? []).map((point) => point.map((value) => Number(value.toFixed(3)))), clip: line.clip };
 }
 
-describe("niceStep", () => {
-  it("returns 1 for non-positive or non-finite ranges", () => {
-    expect(niceStep(0, 5)).toBe(1);
-    expect(niceStep(-10, 5)).toBe(1);
-    expect(niceStep(Number.NaN, 5)).toBe(1);
-    expect(niceStep(Number.POSITIVE_INFINITY, 5)).toBe(1);
-  });
-
-  it("snaps rough steps onto the 1–2–5 decade ladder", () => {
-    expect(niceStep(100, 5)).toBe(20);
-    expect(niceStep(10, 5)).toBe(2);
-    expect(niceStep(1, 5)).toBe(0.2);
-  });
-});
-
 describe("drawAxes", () => {
   it("finishes both axes when a tick cannot advance between adjacent samples", () => {
     const { ctx, drawn } = plotCanvas(400, 200);
     const next = 1 + Number.EPSILON;
 
-    drawAxes(ctx, 10, 20, 200, 100, 1, next, 1, next, "I (model units)");
+    drawAxes(ctx, 10, 20, 200, 100, 1, next, 1, next, { x: "I (model units)" });
 
     const { texts, lines } = drawn();
     expect(texts.map(({ text }) => text)).toEqual(["I (model units)"]);
@@ -71,7 +55,7 @@ describe("drawAxes", () => {
       { ...panel, colour: PLOT_BORDER, outline: true },
     ]);
     // The numbers at 0 and 5 would touch the edges of the panel, so the vertical axis leaves them out.
-    expect(texts.map(({ text }) => text)).toEqual(["1.00", "2.00", "3.00", "4.00", "0", "2", "4", "6", "8", "10"]);
+    expect(texts.map(({ text }) => text)).toEqual(["1", "2", "3", "4", "0", "2", "4", "6", "8", "10"]);
     expect(texts.every(({ colour }) => colour === PLOT_AXIS)).toBe(true);
     expect(lines.map(({ parts }) => parts)).toEqual([
       ...[100, 80, 60, 40].map((y) => [[[30, y], [230, y]]]),
@@ -86,17 +70,67 @@ describe("drawAxes", () => {
     });
   });
 
-  it("labels the horizontal axis with the unit it was given, or only with its lines", () => {
+  it("names the horizontal axis in the middle, on a row of its own below the numbers", () => {
     const { ctx, drawn } = plotCanvas(400, 200);
-    drawAxes(ctx, 10, 20, 200, 100, 0, 10, 0, 5, "t (ms)");
-    const label = drawn().texts.at(-1);
-    expect(label?.text).toBe("t (ms)");
-    expect((label?.at[0] ?? 0) + ctx.measureText("t (ms)").width).toBeCloseTo(210, 2);
+    drawAxes(ctx, 52, 20, 200, 100, 0, 10, 0, 5, { x: "t (ms)" });
 
-    drawAxes(ctx, 10, 20, 200, 100, 0, 10, 0, 5, undefined, false);
-    const { texts, lines } = drawn();
-    expect(texts.map(({ text }) => text)).toEqual(["1.00", "2.00", "3.00", "4.00"]);
-    expect(lines).toHaveLength(10);
+    const name = drawn().texts.at(-1);
+    expect(name).toMatchObject({ text: "t (ms)", colour: PLOT_AXIS, upwards: false });
+    expect((name?.at[0] ?? 0) + ctx.measureText("t (ms)").width / 2).toBeCloseTo(152, 2);
+    expect(name?.at[1]).toBe(146);
+
+    // A name longer than the axis is squeezed into its length.
+    const long = "a parameter with a name longer than its axis";
+    drawAxes(ctx, 52, 20, 200, 100, 0, 10, 0, 5, { x: long });
+    const squeezed = drawn().texts.at(-1);
+    expect(squeezed).toMatchObject({ text: long });
+    expect(squeezed?.at[0]).toBeCloseTo(52, 2);
+    expect(squeezed?.width).toBeCloseTo(200, 2);
+  });
+
+  it("names the vertical axis upwards beside its numbers, which then have less room", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
+    /** The numbers of an axis from 1000 to 1002, and its name when it has one. */
+    const vertical = (text: { y?: string }) => {
+      drawAxes(ctx, 52, 20, 200, 100, 0, 1, 1000.01, 1000.07, { ...text, numbered: false });
+      return drawn().texts;
+    };
+
+    const plain = vertical({});
+    expect(plain.map(({ text }) => text)).toEqual(["1000.02", "1000.04", "1000.06"]);
+    for (const { at: [x], width } of plain) {
+      expect(width).toBeCloseTo(ctx.measureText("1000.02").width, 2);
+      expect(x + width).toBeCloseTo(48, 2);
+    }
+
+    const named = vertical({ y: "u" });
+    const name = named.at(-1);
+    expect(name).toMatchObject({ text: "u", upwards: true, colour: PLOT_AXIS });
+    expect(name?.at[0]).toBeCloseTo(10, 2);
+    expect((name?.at[1] ?? 0) - (name?.width ?? 0) / 2).toBeCloseTo(70, 2);
+    // Squeezed between the name and the panel.
+    for (const { at: [x], width } of named.slice(0, -1)) {
+      expect(x).toBeCloseTo(14, 2);
+      expect(width).toBeCloseTo(34, 2);
+    }
+
+    const [long] = vertical({ y: "the names of many states on one axis" }).slice(-1);
+    expect(long?.width).toBeCloseTo(100, 2);
+    expect(long?.at[1]).toBeCloseTo(120, 2);
+  });
+
+  it("numbers a low panel with fewer lines, and the horizontal axis only where it is asked to", () => {
+    const { ctx, drawn } = plotCanvas(400, 200);
+    /** The numbers of a panel this high, and how many gridlines it has; six of them are upright. */
+    const numbers = (height: number) => {
+      drawAxes(ctx, 52, 20, 200, height, 0, 10, 0, 6, { numbered: false });
+      const { texts, lines } = drawn();
+      return [texts.map(({ text }) => text), lines.length];
+    };
+
+    expect(numbers(100)).toEqual([["2", "4"], 8]);
+    expect(numbers(40)).toEqual([["5"], 7]);
+    expect(numbers(17)).toEqual([["5"], 7]);
   });
 });
 
@@ -104,7 +138,7 @@ describe("drawLine", () => {
   it("keeps a flat trace on its baseline when all measured voltages agree", () => {
     const { ctx, drawn } = plotCanvas(400, 200);
     drawAxes(ctx, 10, 20, 200, 100, 0, 2, -65, -65);
-    expect(drawn().texts.map(({ text }) => text)).toEqual(["0.00", "0.50", "1.00", "1.50", "2.00"]);
+    expect(drawn().texts.map(({ text }) => text)).toEqual(["0.0", "0.5", "1.0", "1.5", "2.0"]);
 
     drawLine(ctx, 10, 20, 200, 100, [0, 1, 2], [-65, -65, -65], 0, 2, -65, -65, "#4fc3f7");
 

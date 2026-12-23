@@ -34,9 +34,11 @@ import {
   drawIsiHistogramView,
   drawSensitivityView,
   drawSpikeTriggeredAverageView,
+  heatmapArea,
 } from "./analysisViews";
 import { plotFrame, type PlotFrame } from "./plotFrame";
 import { completedRun, extentOf, plotCanvas, type Drawing, type DrawnRect } from "./plotTestSupport";
+import { PLOT_FONT } from "./plotText";
 
 const FRAME = plotFrame(400, 300);
 const BLUE = "#4fc3f7";
@@ -73,6 +75,13 @@ function draw<Result>(view: (ctx: CanvasRenderingContext2D, frame: PlotFrame, re
 /** The texts of a drawing, in the order they were drawn. */
 const labels = (drawing: Drawing): string[] => drawing.texts.map(({ text }) => text);
 
+/** How wide a text is in the type of the plots. */
+function widthOf(text: string): number {
+  const { ctx } = plotCanvas(10, 10);
+  ctx.font = PLOT_FONT;
+  return ctx.measureText(text).width;
+}
+
 /** The points of every line in one colour, rounded to a thousandth of a pixel. */
 const linesIn = (drawing: Drawing, colour: string): number[][][] => drawing.lines.filter((line) => line.colour === colour)
   .map(({ parts }) => parts.flat().map((point) => point.map((value) => Number(value.toFixed(3)))));
@@ -90,7 +99,7 @@ describe("drawFICurveView", () => {
     // From 0 to a tenth above the peak, in a panel 260 high.
     expect(linesIn(drawing, BLUE)).toEqual([[[52, 268], [220, Number((268 - 2600 / 22).toFixed(3))], [388, Number((268 - 5200 / 22).toFixed(3))]]]);
     const names = drawing.texts.filter(({ text }) => !/^[0-9.]+$/.test(text));
-    expect(names.map(({ text, colour }) => [text, colour])).toEqual([["f (Hz)", PLOT_AXIS], ["I (model units)", PLOT_AXIS]]);
+    expect(names.map(({ text, colour }) => [text, colour])).toEqual([["I (model units)", PLOT_AXIS], ["f (Hz)", PLOT_AXIS]]);
   });
 
   it("marks a single measured point at its current and rate", () => {
@@ -125,8 +134,8 @@ describe("drawIsiHistogramView", () => {
     const bars = filled(drawing, BLUE);
     expect(bars.map(({ x, width }) => [x, width])).toEqual([[52, 111], [164, 111], [276, 111]]);
     [2, 5, 1].forEach((count, i) => {
-      expect(bars[i]?.height).toBeCloseTo((count / 5.5) * 274, 3);
-      expect((bars[i]?.y ?? 0) + (bars[i]?.height ?? 0)).toBeCloseTo(282, 3);
+      expect(bars[i]?.height).toBeCloseTo((count / 5.5) * 260, 3);
+      expect((bars[i]?.y ?? 0) + (bars[i]?.height ?? 0)).toBeCloseTo(268, 3);
       expect(bars[i]?.opacity).toBeCloseTo(0.6, 5);
     });
     expect(labels(drawing)).toEqual(expect.arrayContaining(["ISI (ms)", "count"]));
@@ -153,10 +162,13 @@ describe("drawBifurcationView", () => {
     });
 
     // Two marks at the left edge, 5 % of the range from the bottom and the top, and one at the right in the middle.
-    const inset = 274 * (0.5 / 11);
-    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 282 - inset], [52, 8 + inset], [388, 145]].map((point) =>
+    const inset = 260 * (0.5 / 11);
+    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 268 - inset], [52, 8 + inset], [388, 138]].map((point) =>
       point.map((value) => Number(value.toFixed(2)))));
-    expect(filled(drawing, BLUE).every(({ width, height }) => width === 2 && height === 2)).toBe(true);
+    for (const { width, height } of filled(drawing, BLUE)) {
+      expect(width).toBeCloseTo(2, 3);
+      expect(height).toBeCloseTo(2, 3);
+    }
     expect(labels(drawing)).toEqual(expect.arrayContaining(["I", "V attractor"]));
   });
 
@@ -165,7 +177,7 @@ describe("drawBifurcationView", () => {
       analysis_metadata: METADATA, attractors: [[-60]], param_name: "I", param_values: [0, 1, 2],
     });
 
-    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 145]]);
+    expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138]]);
   });
 });
 
@@ -180,17 +192,21 @@ describe("drawHeatmapView", () => {
   it("fills one cell per grid position, the first row at the bottom, from blue to red", () => {
     const drawing = draw(drawHeatmapView, map);
 
-    // Half of a panel 336 wide and 258 high, and one pixel more so that no seam shows.
+    // Half of a map 336 wide and 246 high below the row for its range, and one pixel more so that no seam shows.
     expect(cells(drawing).map(({ colour, x, y, width, height }) => [colour, x, y, width, height])).toEqual([
-      ["#1400ff", 52, 137, 169, 130], ["#78199b", 220, 137, 169, 130], ["#aa2569", 52, 8, 169, 130], ["#dc3237", 220, 8, 169, 130],
+      ["#1400ff", 52, 145, 169, 124], ["#78199b", 220, 145, 169, 124], ["#aa2569", 52, 22, 169, 124], ["#dc3237", 220, 22, 169, 124],
     ]);
+    // A click on the map is read with the same rectangle.
+    expect(heatmapArea(FRAME)).toEqual({ left: 52, top: 22, width: 336, height: 246 });
+    // Both parameters are named along their axes, the vertical one upwards.
+    expect(drawing.texts.filter(({ text }) => text === "a" || text === "b").map(({ text, upwards }) => [text, upwards])).toEqual([["b", true], ["a", false]]);
   });
 
   it("distinguishes a missing row from measured silence and labels the measured range", () => {
     const drawing = draw(drawHeatmapView, { ...map, rates: [[0, 10]] });
 
-    expect(cells(drawing).map(({ colour, y }) => [colour, y])).toEqual([["#1400ff", 137], ["#dc3237", 137]]);
-    expect(labels(drawing)).toContain("b vs a  (0–10 Hz, 2 unavailable)");
+    expect(cells(drawing).map(({ colour, y }) => [colour, y])).toEqual([["#1400ff", 145], ["#dc3237", 145]]);
+    expect(labels(drawing)).toContain("firing rate 0–10 Hz, 2 unavailable");
   });
 
   it("labels empty maps and preserves sub-Hz constant measurements", () => {
@@ -198,10 +214,11 @@ describe("drawHeatmapView", () => {
 
     const empty = draw(drawHeatmapView, { ...quiet, x_values: [], rates: [] });
     expect(labels(empty)).toEqual(["No measured firing rates"]);
+    expect(empty.texts[0]?.width).toBeCloseTo(widthOf("No measured firing rates"), 2);
     expect({ ...empty, texts: [] }).toEqual(NOTHING);
 
     const steady = draw(drawHeatmapView, quiet);
-    expect(labels(steady)).toContain("b vs a  (0.25–0.25 Hz)");
+    expect(labels(steady)).toContain("firing rate 0.25–0.25 Hz");
     expect(cells(steady).map(({ colour }) => colour)).toEqual(["#1400ff", "#1400ff", "#1400ff", "#1400ff"]);
   });
 });
@@ -239,7 +256,10 @@ describe("drawSensitivityView", () => {
   it("draws at most fifteen parameters", () => {
     const drawing = draw(drawSensitivityView, result(Array.from({ length: 40 }, (_, i) => ({ param: `p${String(i)}`, sensitivity: 1 })), 1));
 
-    expect(filled(drawing, BLUE)).toHaveLength(15);
+    const bars = filled(drawing, BLUE);
+    expect(bars).toHaveLength(15);
+    // They end above the sentence about the base rate, which stands 8 over the lower edge.
+    expect(Math.max(...bars.map(({ y, height }) => y + height))).toBeCloseTo(300 - 40, 2);
     expect(labels(drawing)).toContain("p14");
     expect(labels(drawing)).not.toContain("p15");
   });
@@ -267,15 +287,27 @@ describe("drawFrequencyResponseView", () => {
     const drawing = draw(drawFrequencyResponseView, sweep, wide);
 
     // 1 to 100 Hz on 636 pixels: 10 Hz lies in the middle. The first frequency has no estimate.
-    expect(linesIn(drawing, BLUE)).toEqual([[[370, Number((8 + 151 * (1 - 8 / 8.8)).toFixed(3))], [688, Number((8 + 151 * (1 - 2 / 8.8)).toFixed(3))]]]);
-    expect(linesIn(drawing, VIOLET)).toEqual([[[370, Number((181 + 101 * (168 / 360)).toFixed(3))], [688, Number((181 + 101 * (105 / 360)).toFixed(3))]]]);
+    expect(linesIn(drawing, BLUE)).toEqual([[[370, Number((8 + 143 * (1 - 8 / 8.8)).toFixed(3))], [688, Number((8 + 143 * (1 - 2 / 8.8)).toFixed(3))]]]);
+    expect(linesIn(drawing, VIOLET)).toEqual([[[370, Number((173 + 95 * (168 / 360)).toFixed(3))], [688, Number((173 + 95 * (105 / 360)).toFixed(3))]]]);
     const texts = labels(drawing);
     expect(texts).toContain("gain (Hz per unit) · bias 10, depth 0.5: I = bias · (1 + depth · sin 2πft)");
     expect(texts).toContain("phase lag (°) · signed drive maximum");
-    expect(texts).toContain("freq (Hz, log)");
+    expect(texts).toContain("frequency (Hz, log)");
     // Decade labels, not log10 values.
-    const below = drawing.texts.filter(({ at: [, y] }) => y === 294).map(({ text }) => text);
+    const below = drawing.texts.filter(({ at: [, y] }) => y === 280).map(({ text }) => text);
     expect(below).toEqual(["1", "2", "5", "10", "20", "50", "100"]);
+    // Both panels have their gridlines at these frequencies and nowhere else.
+    const upright = linesIn(drawing, PLOT_GRID).filter(([a, b]) => a?.[0] === b?.[0]).map(([a]) => a?.[0]);
+    const places = [1, 2, 5, 10, 20, 50, 100].map((frequency) => Number((52 + 318 * Math.log10(frequency)).toFixed(3)));
+    expect(upright).toEqual([...places, ...places]);
+    // The upper one leaves its numbers to the lower one.
+    expect(texts.filter((text) => text === "20")).toHaveLength(1);
+  });
+
+  it("has no gridline outside the measured frequencies", () => {
+    const drawing = draw(drawFrequencyResponseView, { ...sweep, frequencies_hz: [2.1, 10, 30], gain: [1, 8, 2] }, wide);
+
+    expect(drawing.texts.filter(({ at: [, y] }) => y === 280).map(({ text }) => text)).toEqual(["5", "10", "20"]);
   });
 
   it("names the positive sine peak for a result stored before results named their phase reference", () => {
@@ -309,14 +341,14 @@ describe("drawSpikeTriggeredAverageView", () => {
   it("draws the average, rules the spike itself and names the sample size", () => {
     const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -60, -20, -60], n_spikes: 7, time_ms: [-10, -5, 0, 5] });
 
-    expect(labels(drawing)).toContain("STA (n=7 spikes)");
+    expect(labels(drawing)).toEqual(expect.arrayContaining(["STA (n=7 spikes)", "time from the spike (ms)"]));
     expect(linesIn(drawing, BLUE).map((points) => points.map(([x]) => x))).toEqual([[52, 164, 276, 388]]);
     const rules = drawing.shapes.filter(({ colour }) => colour === RED);
     expect(rules).toHaveLength(1);
     const rule = extentOf(rules[0]?.parts ?? []);
     expect(rule.x + rule.width / 2).toBeCloseTo(276, 2);
     expect(rule.y).toBeCloseTo(8, 2);
-    expect(rule.height).toBeGreaterThan(268);
+    expect(rule.height).toBeCloseTo(260, 0);
   });
 
   it("draws nothing for an empty average", () => {

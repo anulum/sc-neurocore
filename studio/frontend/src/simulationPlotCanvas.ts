@@ -14,6 +14,7 @@
  */
 
 import { at } from "./arrayAt";
+import { axisTicks, drawAxisNumbers, PLOT_FONT, type AxisTick } from "./plots/plotText";
 
 /** The series colours, in the order traces are assigned them. */
 export const PLOT_COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ce93d8", "#90a4ae"] as const;
@@ -39,20 +40,47 @@ export const PLOT_GRID = "#1a1f2a";
 export const PLOT_AXIS = "#727d8b";
 /** The rule around a plot panel. */
 export const PLOT_BORDER = "#21262d";
+/** The room left of a panel for the numbers of its vertical axis and its name, in CSS pixels. */
+export const VERTICAL_AXIS_WIDTH = 52;
+/** How far right of its panel the last number of an axis may reach, in CSS pixels. */
+const NUMBER_OVERHANG = 10;
+
+/** What a panel says along its axes. */
+export interface AxisText {
+  /** The name of the horizontal axis and its unit, on a row of its own below the numbers. */
+  x?: string;
+  /** The name of the vertical axis, turned, on the left of its numbers. */
+  y?: string;
+  /**
+   * Whether the horizontal gridlines are numbered. A panel stacked above
+   * another shares the time axis numbered once at the bottom; its own numbers
+   * fell into the gap and the last one stuck out beside the next panel.
+   */
+  numbered?: boolean;
+  /** The gridlines of a horizontal axis that is not linear; without them it has round numbers. */
+  ticks?: readonly AxisTick[];
+}
 
 /**
- * Choose a "nice" major tick step for a numeric range.
+ * Write the numbers of a horizontal axis and, on the row below them, its name.
  *
- * @param range - Span of the axis (max − min).
- * @param ticks - Approximate number of major ticks desired.
- * @returns Positive step size on a 1–2–5×10ⁿ ladder, or 1 for non-positive range.
+ * @param ctx - The canvas to draw on.
+ * @param x0 - The left end of the axis, in canvas pixels.
+ * @param y - Its height on the canvas.
+ * @param width - Its length.
+ * @param marks - The numbers and where their gridlines are, from left to right.
+ * @param name - What it measures; a name longer than the axis is squeezed into its length.
+ * @param colour - The colour of the name.
  */
-export function niceStep(range: number, ticks: number): number {
-  if (range <= 0 || !isFinite(range)) return 1;
-  const rough = range / ticks;
-  const mag = Math.pow(10, Math.floor(Math.log10(rough)));
-  const n = rough / mag;
-  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+export function drawHorizontalAxisText(
+  ctx: CanvasRenderingContext2D, x0: number, y: number, width: number,
+  marks: readonly { text: string; x: number }[], name?: string, colour: string = PLOT_AXIS,
+): void {
+  ctx.fillStyle = PLOT_AXIS;
+  drawAxisNumbers(ctx, marks, y + 12, x0 + width + NUMBER_OVERHANG);
+  if (name === undefined) return;
+  ctx.fillStyle = colour;
+  ctx.fillText(name, x0 + width / 2, y + 26, width);
 }
 
 /**
@@ -72,11 +100,7 @@ export function niceStep(range: number, ticks: number): number {
  * @param xMax - The highest value on the horizontal axis.
  * @param yMin - The lowest value on the vertical axis.
  * @param yMax - The highest value on the vertical axis.
- * @param xLabel - A unit or name to print at the right of the horizontal axis.
- * @param xTickLabels - Whether to number the horizontal gridlines. A panel
- *   stacked above another shares the time axis numbered once at the bottom;
- *   its own numbers fell into the gap and the last one stuck out beside the
- *   next panel.
+ * @param text - What the axes say besides the numbers of the vertical one.
  */
 export function drawAxes(
   ctx: CanvasRenderingContext2D,
@@ -88,8 +112,7 @@ export function drawAxes(
   xMax: number,
   yMin: number,
   yMax: number,
-  xLabel?: string,
-  xTickLabels = true,
+  text: AxisText = {},
 ): void {
   const xRange = xMax - xMin || 1;
   const yRange = yMax - yMin || 1;
@@ -102,43 +125,37 @@ export function drawAxes(
 
   ctx.strokeStyle = PLOT_GRID;
   ctx.lineWidth = 0.5;
-  ctx.font = "11px monospace";
+  ctx.font = PLOT_FONT;
   ctx.fillStyle = PLOT_AXIS;
   ctx.textAlign = "right";
-  const ys = niceStep(yRange, 4);
-  for (let v = Math.ceil(yMin / ys) * ys; v <= yMax; v += ys) {
-    // Adjacent representable samples may be closer than one proposed tick
-    // can advance at this magnitude. Never spin on the same grid line.
-    if (v + ys === v) break;
-    const y = y0 + ph - ((v - yMin) / yRange) * ph;
+  const room = VERTICAL_AXIS_WIDTH - 4 - (text.y === undefined ? 0 : 14);
+  // A low panel has room for fewer numbers above one another.
+  for (const tick of axisTicks(yMin, yMax, Math.min(4, Math.max(1, Math.floor(ph / 18))))) {
+    const y = y0 + ph - ((tick.value - yMin) / yRange) * ph;
     if (y < y0 + 2 || y > y0 + ph - 2) continue;
     ctx.beginPath();
     ctx.moveTo(x0, y);
     ctx.lineTo(x0 + pw, y);
     ctx.stroke();
-    const lbl = Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(3);
-    ctx.fillText(lbl, x0 - 4, y + 3);
+    ctx.fillText(tick.text, x0 - 4, y + 3, room);
+  }
+  if (text.y !== undefined) {
+    ctx.save();
+    ctx.translate(x0 - VERTICAL_AXIS_WIDTH + 10, y0 + ph / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.fillText(text.y, 0, 0, ph);
+    ctx.restore();
   }
 
-  ctx.textAlign = "center";
-  const xs = niceStep(xRange, 6);
-  for (let v = Math.ceil(xMin / xs) * xs; v <= xMax; v += xs) {
-    if (v + xs === v) break;
-    const x = x0 + ((v - xMin) / xRange) * pw;
+  const marks = (text.ticks ?? axisTicks(xMin, xMax, 6)).map((tick) => ({ text: tick.text, x: x0 + ((tick.value - xMin) / xRange) * pw }));
+  for (const { x } of marks) {
     ctx.beginPath();
-    ctx.strokeStyle = PLOT_GRID;
     ctx.moveTo(x, y0);
     ctx.lineTo(x, y0 + ph);
     ctx.stroke();
-    if (xTickLabels) {
-      ctx.fillStyle = PLOT_AXIS;
-      ctx.fillText(v.toFixed(xs < 1 ? 2 : 0), x, y0 + ph + 12);
-    }
   }
-  if (xLabel) {
-    ctx.textAlign = "right";
-    ctx.fillText(xLabel, x0 + pw, y0 + ph + 12);
-  }
+  drawHorizontalAxisText(ctx, x0, y0 + ph, pw, text.numbered === false ? [] : marks, text.x);
 }
 
 /**

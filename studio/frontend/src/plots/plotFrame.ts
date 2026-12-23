@@ -15,10 +15,10 @@
  * without mounting anything.
  */
 
-import { PLOT_BG } from "../simulationPlotCanvas";
+import { PLOT_BG, VERTICAL_AXIS_WIDTH } from "../simulationPlotCanvas";
 
 /** Inset from the left, leaving room for the y-axis labels. */
-export const PLOT_LEFT = 52;
+export const PLOT_LEFT = VERTICAL_AXIS_WIDTH;
 
 /** Inset from the right. */
 export const PLOT_RIGHT = 12;
@@ -26,8 +26,8 @@ export const PLOT_RIGHT = 12;
 /** Inset from the top. */
 export const PLOT_TOP = 8;
 
-/** Inset from the bottom, leaving room for the x-axis labels. */
-export const PLOT_BOTTOM = 18;
+/** Inset from the bottom, leaving a row for the numbers of the x-axis and one for its name. */
+export const PLOT_BOTTOM = 32;
 
 /** Below this, in CSS pixels, there is not enough room to draw anything. */
 export const PLOT_MIN_SIDE = 100;

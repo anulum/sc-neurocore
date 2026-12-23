@@ -623,7 +623,7 @@ for (const sample of [
         });
         await plot.click({ position: {
           x: 52 + (bounds.width - 64) / (2 * result.x_values.length),
-          y: 8 + (bounds.height - 42) * (1 - 0.5 / result.y_values.length),
+          y: 22 + (bounds.height - 54) * (1 - 0.5 / result.y_values.length),
         } });
         const run = parseStudioJson(await (await replayed).text()) as {
           experiment: { randomness: { seed: number } }; stats: { rate_hz: number };

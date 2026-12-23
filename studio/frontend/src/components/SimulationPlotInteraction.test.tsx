@@ -81,7 +81,7 @@ function crosshair(): number | null {
 
 /** The times the canvas names as the ends of its window, or `null` for the whole run. */
 function zoomed(): string | null {
-  return shown().texts.find(({ text }) => text.startsWith("zoom: "))?.text.replace(/^zoom: | ms.*$/g, "") ?? null;
+  return shown().texts.map(({ text }) => /zoomed to (\S+) /.exec(text)?.[1]).find((window) => window !== undefined) ?? null;
 }
 
 it("draws the crosshair under the pointer and the window a wheel, a drag and a double click ask for", () => {
@@ -106,7 +106,7 @@ it("draws the crosshair under the pointer and the window a wheel, a drag and a d
   expect(crosshair()).toBeNull();
   gesture("dblclick", 156);
   const whole = shown();
-  expect(whole.texts.some(({ text }) => text.startsWith("zoom"))).toBe(false);
+  expect(whole.texts.some(({ text }) => text.includes("zoomed"))).toBe(false);
   expect(whole.lines.filter(({ colour }) => colour === PLOT_COLORS[0])).toHaveLength(1);
 });
 

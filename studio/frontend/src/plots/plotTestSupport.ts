@@ -54,6 +54,8 @@ export interface DrawnText extends Mark {
   at: Point;
   /** Whether it reads from bottom to top. */
   upwards: boolean;
+  /** How far it reaches in the direction it reads, however it was squeezed. */
+  width: number;
 }
 
 /** A rectangle, filled or outlined. */
@@ -236,10 +238,12 @@ export function readDrawing(svg: string): Drawing {
       const text = withBlanks(content.replace(/&(\w+);/g, (written, name: string) => entities[name] ?? written), places);
       const blanks = (x - start - ruler.measureText(before?.text ?? "").width) / ruler.measureText(" ").width;
       const whole = Math.round(blanks);
+      const scale = Math.hypot(matrix[0], matrix[1]);
       if (before !== undefined && here === line && Math.abs(blanks - whole) < 0.02 && (whole === 0 || (blank && whole > 0))) {
         before.text += " ".repeat(whole) + text;
+        before.width = ruler.measureText(before.text).width * scale;
       } else {
-        drawing.texts.push({ ...mark, text, at: shown(matrix, x, y), upwards: matrix[1] < 0 });
+        drawing.texts.push({ ...mark, text, at: shown(matrix, x, y), upwards: matrix[1] < 0, width: ruler.measureText(text).width * scale });
         [line, start] = [here, x];
       }
       blank = false;

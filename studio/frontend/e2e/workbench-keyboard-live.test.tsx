@@ -593,7 +593,10 @@ it("keeps the plotted measurements and table aligned through sweeps and direct a
       expect(host.querySelector("caption")?.textContent).toBe("Firing rate (Hz): rows b, columns a");
       expect(host.querySelectorAll("tbody tr")).toHaveLength(15);
       const map = shown();
-      expect(map.texts.some(({ text }) => text.includes("b vs a"))).toBe(true);
+      // One parameter along each axis, and the range of the rates above the map.
+      expect(map.texts.map(({ text, upwards }) => [text, upwards])).toEqual(expect.arrayContaining([
+        ["a", false], ["b", true], [expect.stringMatching(/^firing rate [0-9.]+–[0-9.]+ Hz$/), false],
+      ]));
       const measured = get().heatmapResult?.rates.flat().length;
       expect(measured).toBe(225);
       // A cell for each measurement, on the ground of the plot and of its panel.

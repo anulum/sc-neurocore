@@ -28,6 +28,8 @@ describe("a canvas read back", () => {
     const { texts } = drawn();
 
     expect(texts.map(({ text }) => text)).toEqual([...written, "0.10", "0.20", "State Variable Ranges"]);
+    expect(texts.slice(0, -1).map(({ width }) => width)).toEqual(
+      [...written, "0.10", "0.20"].map((text) => { ctx.font = "11px monospace"; return ctx.measureText(text).width; }));
     expect(texts.map(({ at }) => at)).toEqual([[10, 12], [10, 24], [10, 36], [10, 48], [10, 60], [10, 72], [10, 90], [50, 90], [100, 90]]);
   });
 
@@ -76,6 +78,8 @@ describe("a canvas read back", () => {
       expect(texts[i]?.at[0]).toBeCloseTo(x, 2);
       expect(texts[i]?.at[1]).toBeCloseTo(y, 2);
     });
+    // The width of a text is the one it has on the canvas.
+    [width, width, width / 2].forEach((shown, i) => { expect(texts[i]?.width).toBeCloseTo(shown, 2); });
   });
 
   it("gives rectangles, lines and shapes with their colours, their cover and what they are cut to", () => {

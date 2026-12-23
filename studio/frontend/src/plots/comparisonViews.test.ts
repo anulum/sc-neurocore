@@ -84,7 +84,7 @@ describe("drawCompareView", () => {
 
     const [upper, lower] = panels(drawing);
     if (!upper || !lower) throw new Error("Expected two panels");
-    expect(lower.y).toBeCloseTo(upper.y + upper.height + 10, 3);
+    expect(lower.y).toBeCloseTo(upper.y + upper.height + 18, 3);
     expect(traces(drawing)).toEqual([
       [PLOT_COLORS[0], heights(a, upper).map((y, i) => [52 + 168 * i, y])],
       [PLOT_COLORS[1], heights(b, lower).map((y, i) => [52 + 168 * i, y])],
@@ -107,7 +107,7 @@ describe("drawCompareView", () => {
 
     expect(panels(drawing)).toHaveLength(2);
     expect(traces(drawing)).toEqual([]);
-    expect(labels(drawing).filter((label) => !/^[0-9.]+$/.test(label))).toEqual(["A: LIF (0 Hz)", "B: LIF (0 Hz)"]);
+    expect(labels(drawing).filter((label) => !/^[0-9.]+$/.test(label))).toEqual(["A: LIF (0 Hz)", "time (ms)", "B: LIF (0 Hz)"]);
   });
 });
 
@@ -128,6 +128,7 @@ describe("drawMultiModelView", () => {
       [PLOT_COLORS[1], both.slice(3).map((y, i) => [52 + 168 * i, y])],
     ]);
     expect(swatches(drawing).map(({ colour }) => colour)).toEqual(PLOT_COLORS.slice(0, 2));
+    expect(labels(drawing)).toContain("time (ms)");
   });
 
   it("names a run with no model name by its position, and the state drawn", () => {
@@ -234,6 +235,9 @@ describe("drawPrecisionView", () => {
 
     const [upper, lower] = panels(drawing);
     if (!upper || !lower) throw new Error("Expected two panels");
+    // Below the lower one is room for its numbers and the name of the axis, above it for the numbers of the upper one.
+    expect([lower.y - upper.y - upper.height, 300 - lower.y - lower.height]).toEqual([16, 32]);
+    expect(labels(drawing).filter((text) => text === "time (ms)")).toHaveLength(1);
     const both = heights([...float, ...fixed], upper);
     const below = error.map((value) => Number((lower.y + lower.height * (1 - value / (0.2 * 1.1))).toFixed(2)));
     expect(traces(drawing)).toEqual([

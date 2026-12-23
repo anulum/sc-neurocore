@@ -34,6 +34,7 @@ import {
   PLOT_AXIS as AXIS,
 } from "../simulationPlotCanvas";
 import type { PlotFrame } from "./plotFrame";
+import { PLOT_FONT, type AxisTick } from "./plotText";
 
 /** A spike-triggered average, as the store holds it. */
 export interface SpikeTriggeredAverage {
@@ -55,8 +56,7 @@ export interface SpikeTriggeredAverage {
  * @param fiResult - The measured curve.
  */
 export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame, fiResult: FICurveResponse): void {
-  // Leave a line under the numeric ticks for the unit label.
-  const ph = frame.height - frame.top - frame.bottom - 14;
+  const ph = frame.height - frame.top - frame.bottom;
   const domain = fiDomain(fiResult);
   if (typeof domain === "string") {
     ctx.fillStyle = AXIS;
@@ -69,7 +69,7 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const xMin = low - padding;
   const xMax = high + padding;
   const yMax = Math.max(at(fiResult.rates, peak), 1) * 1.1;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax);
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, yMax, { x: "I (model units)" });
   if (low === high) {
     // A path with only a moveTo paints nothing. Keep each measured rate visible.
     ctx.fillStyle = "#4fc3f7";
@@ -83,8 +83,6 @@ export function drawFICurveView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   ctx.font = "11px monospace";
   ctx.textAlign = "left";
   ctx.fillText("f (Hz)", frame.left + 4, frame.top + 12);
-  ctx.textAlign = "center";
-  ctx.fillText("I (model units)", frame.left + frame.plotWidth / 2, frame.height - 5);
 }
 
 /**
@@ -105,7 +103,7 @@ export function drawIsiHistogramView(ctx: CanvasRenderingContext2D, frame: PlotF
   const xMin = hist.edges[0] ?? 0;
   const xMax = hist.edges[hist.edges.length - 1] ?? xMin + 1;
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, maxCount * 1.1, "ISI (ms)");
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, 0, maxCount * 1.1, { x: "ISI (ms)" });
   ctx.fillStyle = "rgba(79, 195, 247, 0.6)";
   const xRange = xMax - xMin || 1;
   for (const [i, count] of hist.counts.entries()) {
@@ -139,7 +137,7 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
   if (!isFinite(yMin)) { yMin = -80; yMax = 40; }
   const yPad = (yMax - yMin) * 0.05 || 1;
   yMin -= yPad; yMax += yPad;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, bifResult.param_name);
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: bifResult.param_name });
   ctx.fillStyle = "rgba(79,195,247,0.5)";
   for (const [i, paramValue] of param_values.entries()) {
     const x = frame.left + ((paramValue - xMin) / (xMax - xMin || 1)) * frame.plotWidth;
@@ -153,6 +151,17 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
 }
 
 /**
+ * Say where on its frame the heatmap has its map: below a row for the range of the rates.
+ *
+ * @param frame - Where the view may draw.
+ * @returns The rectangle its cells fill, in CSS pixels.
+ */
+export function heatmapArea(frame: PlotFrame): { left: number; top: number; width: number; height: number } {
+  const top = frame.top + 14;
+  return { left: frame.left, top, width: frame.plotWidth, height: frame.height - top - frame.bottom };
+}
+
+/**
  * Draw the two-parameter rate heatmap.
  *
  * @param ctx - The context to draw into.
@@ -160,13 +169,14 @@ export function drawBifurcationView(ctx: CanvasRenderingContext2D, frame: PlotFr
  * @param heatmapResult - The grid to draw.
  */
 export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame, heatmapResult: HeatmapResponse): void {
-  const ph = frame.height - frame.top - frame.bottom - 16;
+  const { left, top, width, height } = heatmapArea(frame);
   const { x_values, y_values } = heatmapResult;
   const summary = heatmapMeasurements(heatmapResult);
   if (!summary) {
     ctx.fillStyle = AXIS;
+    ctx.font = PLOT_FONT;
     ctx.textAlign = "left";
-    ctx.fillText("No measured firing rates", frame.left + 4, frame.top + 12);
+    ctx.fillText("No measured firing rates", frame.left, frame.top + 10);
     return;
   }
   const xMin = at(x_values, 0);
@@ -175,9 +185,9 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const yMax = at(y_values, y_values.length - 1);
   const rRange = summary.peak.rate - summary.minimum || 1;
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, heatmapResult.param_x);
-  const cellW = frame.plotWidth / x_values.length;
-  const cellH = ph / y_values.length;
+  drawAxes(ctx, left, top, width, height, xMin, xMax, yMin, yMax, { x: heatmapResult.param_x, y: heatmapResult.param_y });
+  const cellW = width / x_values.length;
+  const cellH = height / y_values.length;
   for (let j = 0; j < y_values.length; j++) {
     for (let i = 0; i < x_values.length; i++) {
       const rate = heatmapRate(heatmapResult, i, j);
@@ -187,14 +197,14 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
       const g = Math.floor(norm * 50);
       const b = Math.floor((1 - norm) * 200 + 55);
       ctx.fillStyle = `rgb(${r},${g},${b})`;
-      const cx = frame.left + (i / x_values.length) * frame.plotWidth;
-      const cy = frame.top + ph - ((j + 1) / y_values.length) * ph;
+      const cx = left + (i / x_values.length) * width;
+      const cy = top + height - ((j + 1) / y_values.length) * height;
       ctx.fillRect(cx, cy, cellW + 1, cellH + 1);
     }
   }
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
   const range = `${formatReading(summary.minimum)}–${formatReading(summary.peak.rate)} Hz${summary.unavailable}`;
-  ctx.fillText(`${heatmapResult.param_y} vs ${heatmapResult.param_x}  (${range})`, frame.left + 4, frame.top + 12);
+  ctx.fillText(`firing rate ${range}`, left, frame.top + 10, width);
 }
 
 /**
@@ -208,7 +218,7 @@ export function drawHeatmapView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
  * @param sensResult - The elasticities to draw.
  */
 export function drawSensitivityView(ctx: CanvasRenderingContext2D, frame: PlotFrame, sensResult: SensitivityResponse): void {
-  const ph = frame.height - frame.top - frame.bottom - 20;
+  const ph = frame.height - frame.top - frame.bottom - 6;
   const sens = sensResult.sensitivities.slice(0, 15);
   if (sens.length === 0) return;
   const defined = sens.map((s) => s.sensitivity).filter((v): v is number => v !== null);
@@ -257,29 +267,23 @@ function measuredLogPoints(freqs: number[], values: (number | null)[]): { x: num
 }
 
 /**
- * Label a logarithmic frequency axis at 1, 2 and 5 times each power of ten.
+ * Give a logarithmic frequency axis its gridlines, at 1, 2 and 5 times each power of ten.
  *
- * @param ctx - The context to draw into.
- * @param frame - Where the view may draw.
- * @param y - Where the labels go.
  * @param logMin - log10 of the lowest frequency.
  * @param logMax - log10 of the highest frequency.
+ * @returns The gridlines, each at the log10 of its frequency and bearing the frequency.
  */
-function drawLogFrequencyTicks(
-  ctx: CanvasRenderingContext2D, frame: PlotFrame, y: number, logMin: number, logMax: number,
-): void {
-  const span = logMax - logMin || 1;
-  ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "center";
+function logFrequencyTicks(logMin: number, logMax: number): AxisTick[] {
+  const ticks: AxisTick[] = [];
   for (let decade = Math.floor(logMin); decade <= Math.ceil(logMax); decade += 1) {
     for (const mantissa of [1, 2, 5]) {
-      const value = mantissa * 10 ** decade;
-      const logValue = Math.log10(value);
-      if (logValue < logMin - 1e-9 || logValue > logMax + 1e-9) continue;
-      ctx.fillText(String(value), frame.left + ((logValue - logMin) / span) * frame.plotWidth, y);
+      const frequency = mantissa * 10 ** decade;
+      const value = Math.log10(frequency);
+      if (value < logMin - 1e-9 || value > logMax + 1e-9) continue;
+      ticks.push({ value, text: String(frequency) });
     }
   }
-  ctx.textAlign = "right";
-  ctx.fillText("freq (Hz, log)", frame.left + frame.plotWidth, y + 13);
+  return ticks;
 }
 
 /**
@@ -315,12 +319,12 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
   const phaseTop = frame.top + gainHeight + gap;
   const phaseHeight = total - gainHeight - gap;
   const gainMax = Math.max(...gain.y, 1e-9) * 1.1;
+  const ticks = logFrequencyTicks(logMin, logMax);
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, gainHeight, logMin, logMax, 0, gainMax, undefined, false);
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, gainHeight, logMin, logMax, 0, gainMax, { ticks, numbered: false });
   drawLine(ctx, frame.left, frame.top, frame.plotWidth, gainHeight, gain.x, gain.y, logMin, logMax, 0, gainMax, "#4fc3f7", 2);
-  drawAxes(ctx, frame.left, phaseTop, frame.plotWidth, phaseHeight, logMin, logMax, -180, 180, undefined, false);
+  drawAxes(ctx, frame.left, phaseTop, frame.plotWidth, phaseHeight, logMin, logMax, -180, 180, { ticks, x: "frequency (Hz, log)" });
   drawLine(ctx, frame.left, phaseTop, frame.plotWidth, phaseHeight, phase.x, phase.y, logMin, logMax, -180, 180, "#ce93d8", 2);
-  drawLogFrequencyTicks(ctx, frame, phaseTop + phaseHeight + 12, logMin, logMax);
 
   ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";
   ctx.fillText(`gain (Hz per unit) · ${header}`, frame.left + 4, frame.top + 12);
@@ -348,7 +352,7 @@ export function drawSpikeTriggeredAverageView(ctx: CanvasRenderingContext2D, fra
   let yMin = Math.min(...staResult.average), yMax = Math.max(...staResult.average);
   const yPad = (yMax - yMin) * 0.05 || 1;
   yMin -= yPad; yMax += yPad;
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, "ms (relative to spike)");
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: "time from the spike (ms)" });
   drawLine(ctx, frame.left, frame.top, frame.plotWidth, ph, staResult.time_ms, staResult.average, xMin, xMax, yMin, yMax, "#4fc3f7", 2);
   // Vertical line at t=0
   const x0 = frame.left + ((0 - xMin) / (xMax - xMin)) * frame.plotWidth;

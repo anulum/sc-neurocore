@@ -32,13 +32,14 @@ import {
   drawIsiHistogramView,
   drawSensitivityView,
   drawSpikeTriggeredAverageView,
+  heatmapArea,
 } from "../plots/analysisViews";
 import {
   drawCompareView,
   drawMultiModelView,
   drawPrecisionView,
 } from "../plots/comparisonViews";
-import { PLOT_LEFT, PLOT_RIGHT, preparePlotCanvas } from "../plots/plotFrame";
+import { PLOT_LEFT, PLOT_RIGHT, plotFrame, preparePlotCanvas } from "../plots/plotFrame";
 import {
   drawCharacterizeView,
   drawNetworkView,
@@ -164,18 +165,11 @@ export default function SimulationPlot() {
    */
   function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
     if (activeTab !== "heatmap" || !heatmapResult) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    const x = (e.clientX - rect.left) * dpr;
-    const y = (e.clientY - rect.top) * dpr;
-    const L = 52, T = 8, R = 12, B = 18;
-    const pw = canvas.width - L * dpr - R * dpr;
-    const ph = canvas.height - T * dpr - B * dpr - 16 * dpr;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const map = heatmapArea(plotFrame(rect.width, rect.height));
     const { x_values, y_values } = heatmapResult;
-    const xi = Math.floor(((x - L * dpr) / pw) * x_values.length);
-    const yi = y_values.length - 1 - Math.floor(((y - T * dpr) / ph) * y_values.length);
+    const xi = Math.floor(((e.clientX - rect.left - map.left) / map.width) * x_values.length);
+    const yi = y_values.length - 1 - Math.floor(((e.clientY - rect.top - map.top) / map.height) * y_values.length);
     if (xi >= 0 && xi < x_values.length && yi >= 0 && yi < y_values.length) {
       void selectStudioHeatmapPoint(heatmapResult, xi, yi,
         useStudioStore.getState, useStudioStore.setState);

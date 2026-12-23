@@ -517,10 +517,16 @@ The main view shows:
 - **Current injection** subplot showing the input protocol
 - **Spike raster** with red tick marks
 - **Zoom/pan**: mouse wheel zooms the time axis centred on cursor, drag to pan,
-  double-click to reset
+  double-click to reset; the name of the time axis says which part is shown
 - **Crosshair cursor** with tooltip showing exact time and voltage values
-- **Axis labels**: mV for voltage, nA for current, ms for time
+- **Axis labels**: time in ms, the states by name or by the unit a run declares
+  for them, the drive in the model's own units
 - **Imported data overlay**: paste CSV data to compare with simulation
+
+In every view the numbers of an axis have the decimal places its gridlines
+need, or a power of ten where that is shorter, and its name stands on a row of
+its own below them. A number that would touch its neighbour on a narrow plot is
+left out; its gridline stays.
 
 The canvas is pixels, so it names itself with a sentence a screen reader
 reads: the variables, the run's length and step, its spike count, and each

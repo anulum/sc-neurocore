@@ -107,7 +107,7 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   const yPad = (yMax - yMin) * 0.05 || 1;
   xMin -= xPad; xMax += xPad; yMin -= yPad; yMax += yPad;
 
-  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, vars[0]);
+  drawAxes(ctx, frame.left, frame.top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0) });
   // Draw trajectory with fading colour
   for (let i = 1; i < xData.length; i++) {
     const alpha = 0.15 + 0.85 * (i / xData.length);
@@ -206,13 +206,13 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
   }
 
   // f-I curve in right half
-  const fiX = col2, fiY = frame.top + 20, fiW = frame.plotWidth / 2 - 20, fiH = frame.height - frame.top - frame.bottom - 40;
+  const fiX = col2, fiY = frame.top + 20, fiW = frame.plotWidth / 2 - 20, fiH = frame.height - fiY - frame.bottom;
   const samples = characterisationSamples(charResult);
   const curs = charResult.fi_curve.currents;
   const rMax = Math.max(charResult.max_rate ?? 0, 1) * 1.1;
   const curMin = curs[0] ?? 0;
   const curMax = curs[curs.length - 1] ?? curMin + 1;
-  drawAxes(ctx, fiX, fiY, fiW, fiH, curMin, curMax, 0, rMax, `I (${characterisationCurrentUnit(charResult)})`);
+  drawAxes(ctx, fiX, fiY, fiW, fiH, curMin, curMax, 0, rMax, { x: `I (${characterisationCurrentUnit(charResult)})` });
   for (const segment of characterisationSegments(samples)) {
     drawLine(ctx, fiX, fiY, fiW, fiH, segment.map(([x]) => x), segment.map(([, rate]) => rate),
       curMin, curMax, 0, rMax, "#4fc3f7", 2);
@@ -278,7 +278,7 @@ export function drawNetworkView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     const rMax = Math.max(...networkResult.exc_rates, ...networkResult.inh_rates, 1);
     const rtMin = at(rt, 0);
     const rtMax = at(rt, rt.length - 1);
-    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, rtMin, rtMax, 0, rMax * 1.1, "ms");
+    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, rtMin, rtMax, 0, rMax * 1.1, { x: "time (ms)" });
     drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.exc_rates, rtMin, rtMax, 0, rMax * 1.1, "#4fc3f7", 1.5);
     drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.inh_rates, rtMin, rtMax, 0, rMax * 1.1, "#ff5252", 1.5);
     ctx.fillStyle = AXIS; ctx.font = "11px monospace"; ctx.textAlign = "left";

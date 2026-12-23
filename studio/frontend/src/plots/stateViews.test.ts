@@ -63,7 +63,7 @@ describe("drawPhasePortraitView", () => {
   const states = { v: [-65, -60, -20], w: [0, 1, 2] };
   /** Where a state of this orbit lies: 5 % of each range is left free at each edge. */
   const at = (v: number, w: number): number[] =>
-    [52 + 336 * ((v + 67.25) / 49.5), 282 - 274 * ((w + 0.1) / 2.2)].map((value) => Number(value.toFixed(2)));
+    [52 + 336 * ((v + 67.25) / 49.5), 268 - 260 * ((w + 0.1) / 2.2)].map((value) => Number(value.toFixed(2)));
 
   it("draws the orbit from faint to full, its start as a dot, and names both variables", () => {
     const drawing = portrait(states);
@@ -140,8 +140,10 @@ describe("drawCharacterizeView", () => {
     // being told what the model does, not which enum it matched.
     expect(labels(drawing)).toEqual(expect.arrayContaining([
       "f-I curve, rate (Hz) · 2 of 3 currents measured, 1 refused", "Sampled onset: Partial, (0, 2] model units",
-      "Pattern: regular firing", "Max recorded rate: 12 Hz", "Spikes: 9", "v: [-70, -20] mean=-55",
+      "Pattern: regular firing", "Max recorded rate: 12 Hz", "Spikes: 9", "v: [-70, -20] mean=-55", "I (model units)",
     ]));
+    // Below the panel of the curve is room for its numbers and the name of its axis.
+    expect(drawing.rects.filter(({ outline }) => outline).map(({ y, height }) => y + height)).toEqual([WIDE.height - 32]);
     expect(marks(drawing)).toEqual({ measured: [BLUE, BLUE], refused: ["#ffb74d"], failed: [], flat: [] });
     // The refused current between them parts the two measured rates: no line joins them.
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
@@ -197,9 +199,9 @@ describe("drawNetworkView", () => {
   const drawn = (result: NetworkResult) => draw((ctx, frame) => { drawNetworkView(ctx, frame, result); });
 
   it("draws each spike at its time and cell, excitatory and inhibitory in different colours", () => {
-    // The raster is 336 wide and 164 high.
+    // The raster is 336 wide and 156 high.
     expect(sized(drawn(network), 1.5, 1.5).map(({ colour, x, y }) => [colour, Number(x.toFixed(2)), Number(y.toFixed(2))])).toEqual([
-      [BLUE, 55.36, 8], [BLUE, 119.2, 122.8], [RED, 253.6, 139.2],
+      [BLUE, 55.36, 8], [BLUE, 119.2, 117.2], [RED, 253.6, 132.8],
     ]);
   });
 
@@ -209,9 +211,9 @@ describe("drawNetworkView", () => {
     expect(drawing.texts.slice(0, 3).map(({ text, colour }) => [text, colour])).toEqual([
       ["E (8)", BLUE], ["I (2)", RED], ["3 spikes", "#727d8b"],
     ]);
-    expect(labels(drawing)).toContain("E: 11Hz  I: 21Hz");
-    // From 0 to a tenth above the highest rate, in a panel 100 high that starts at 182.
-    const y = (rate: number) => Number((282 - (100 * rate) / 24.2).toFixed(2));
+    expect(labels(drawing)).toEqual(expect.arrayContaining(["E: 11Hz  I: 21Hz", "time (ms)"]));
+    // From 0 to a tenth above the highest rate, in a panel 94 high that starts at 174.
+    const y = (rate: number) => Number((268 - (94 * rate) / 24.2).toFixed(2));
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)
       .map(({ colour, parts }) => [colour, parts.flat().map((point) => point.map((value) => Number(value.toFixed(2))))])).toEqual([
       [BLUE, [[52, y(10)], [388, y(12)]]], [RED, [[52, y(20)], [388, y(22)]]],
@@ -234,7 +236,7 @@ describe("phase portrait data custody", () => {
     const [dot, ...others] = portrait({ v: [1], w: [-4] }).shapes;
     expect(others).toEqual([]);
     const { x, y, width, height } = extentOf(dot?.parts ?? []);
-    expect([x, y, width, height].map((value) => Number(value.toFixed(2)))).toEqual([216, 141, 8, 8]);
+    expect([x, y, width, height].map((value) => Number(value.toFixed(2)))).toEqual([216, 134, 8, 8]);
   });
 
   it("draws a long orbit without using the sample count as a call argument count", () => {
@@ -255,7 +257,7 @@ describe("phase portrait data custody", () => {
     expect(orbit.at(-1)?.parts[0]?.at(-1)?.[0]).toBeCloseTo(end, 2);
     // One stroke from each sample to the next, give or take the one on the cut.
     expect(Math.abs(orbit.length - ((end - 360) / length) * (x.length - 1))).toBeLessThan(2);
-    expect(extentOf(orbit.flatMap(({ parts }) => parts)).height).toBeCloseTo(274 / 1.1, 1);
+    expect(extentOf(orbit.flatMap(({ parts }) => parts)).height).toBeCloseTo(260 / 1.1, 1);
   }, 30_000);
 
   it.each(["partial", "empty", "complete"] as const)("uses the requested axes for a %s field", (status) => {
@@ -270,7 +272,7 @@ describe("phase portrait data custody", () => {
     expect(labels(drawing)).toEqual(expect.arrayContaining(["dw/dt=0", "dv/dt=0"]));
     // Every other point lies a few pixels past an edge of the panel, still on the canvas.
     expect(sized(drawing, 2, 2).map((dot) => [dot.colour, ...middle(dot)])).toEqual(status === "empty" ? [] : [
-      [RED, Number((52 + 836 / 22).toFixed(2)), Number((8 + 274 * (1 - 7.25 / 49.5)).toFixed(2))],
+      [RED, Number((52 + 836 / 22).toFixed(2)), Number((8 + 260 * (1 - 7.25 / 49.5)).toFixed(2))],
     ]);
     const warnings = labels(drawing).filter((label) => /invalid|undefined/.test(label));
     expect(warnings).toEqual({

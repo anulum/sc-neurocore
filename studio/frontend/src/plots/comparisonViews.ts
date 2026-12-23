@@ -51,7 +51,8 @@ export function stateDivergence(step: number | null | undefined): { label: strin
  * @param precResult - The comparison to draw.
  */
 export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFrame, precResult: PrecisionResponse): void {
-  const ph = (frame.height - frame.top - frame.bottom - 30) / 2;
+  // 16 between the panels, for the numbers of the upper one; the lower one is 8 less high.
+  const ph = (frame.height - frame.top - frame.bottom - 8) / 2;
   const variable = precResult.error.variable;
   const float_v = precResult.float_result.states[variable] ?? [];
   const fixed_v = precResult.fixed_result.states[variable] ?? [];
@@ -83,7 +84,7 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   const errH = ph - 8;
   const paramError = precResult.comparison?.parameter_quantisation.variables[variable];
   const errMax = Math.max(...errorSeries, paramError?.max_abs_error ?? 0, 0.001);
-  drawAxes(ctx, frame.left, errY, frame.plotWidth, errH, tMin, tMax, 0, errMax * 1.1, "ms");
+  drawAxes(ctx, frame.left, errY, frame.plotWidth, errH, tMin, tMax, 0, errMax * 1.1, { x: "time (ms)" });
   if (paramError?.display.length === time_f.length) {
     drawLine(ctx, frame.left, errY, frame.plotWidth, errH, time_f, paramError.display, tMin, tMax, 0, errMax * 1.1, "#b39ddb", 1.0);
   }
@@ -128,9 +129,11 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
  * @param compareResult - The two runs to draw.
  */
 export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame, compareResult: CompareResponse): void {
-  const ph = (frame.height - frame.top - frame.bottom - 10) / 2;
+  // Between the panels lie the numbers of the upper one: each run has its own time.
+  const gap = 18;
+  const ph = (frame.height - frame.top - frame.bottom - gap) / 2;
   for (const [idx, label, res] of [[0, "A", compareResult.a], [1, "B", compareResult.b]] as const) {
-    const yOff = frame.top + idx * (ph + 10);
+    const yOff = frame.top + idx * (ph + gap);
     const v0 = Object.keys(res.states)[0];
     const data = v0 === undefined ? [] : res.states[v0] ?? [];
     const tm = res.time;
@@ -140,7 +143,7 @@ export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
     const tStart = tm[0] ?? 0;
     const tEnd = tm[tm.length - 1] ?? tStart + 1;
     const colour = at(COLORS as readonly string[], idx);
-    drawAxes(ctx, frame.left, yOff, frame.plotWidth, ph, tStart, tEnd, yMin, yMax);
+    drawAxes(ctx, frame.left, yOff, frame.plotWidth, ph, tStart, tEnd, yMin, yMax, idx === 1 ? { x: "time (ms)" } : {});
     drawLine(ctx, frame.left, yOff, frame.plotWidth, ph, tm, data, tStart, tEnd, yMin, yMax, colour, 1.2);
     ctx.fillStyle = colour; ctx.font = "11px monospace"; ctx.textAlign = "left";
     // `||` and not `??`: a run with an empty model name is a custom system,
@@ -230,7 +233,7 @@ export function drawMultiModelView(ctx: CanvasRenderingContext2D, frame: PlotFra
   }
   const vPad = (vMax - vMin) * 0.06 || 1;
   vMin -= vPad; vMax += vPad;
-  drawAxes(ctx, frame.left, top, frame.plotWidth, ph, tMin, tMax, vMin, vMax, "ms");
+  drawAxes(ctx, frame.left, top, frame.plotWidth, ph, tMin, tMax, vMin, vMax, { x: "time (ms)" });
   multiResults.forEach((r, i) => {
     const v0 = Object.keys(r.states)[0];
     const trace = v0 === undefined ? [] : r.states[v0] ?? [];
