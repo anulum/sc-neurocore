@@ -370,6 +370,7 @@ def _tracked_records_that_parse(root: Path) -> int:
     This count is separate from the census's own walk: it asks Git for the list.
     A file Git ignores is not a record, as for the census, so an old local
     output on one host cannot make the two disagree.
+    ``ro-crate-metadata.json`` describes the folder and is no record.
 
     Parameters
     ----------
@@ -389,7 +390,7 @@ def _tracked_records_that_parse(root: Path) -> int:
     ).stdout.split(b"\0")
     parsed = 0
     for name in listed:
-        if not name.endswith(b".json"):
+        if not name.endswith(b".json") or name.endswith(b"/ro-crate-metadata.json"):
             continue
         try:
             json.loads((root / os.fsdecode(name)).read_text(encoding="utf-8"))

@@ -98,6 +98,7 @@ sys.path.insert(0, str(REPO_ROOT / "src"))
 sys.path.insert(0, str(REPO_ROOT))
 
 from sc_neurocore.neurons.models import _CLASS_TO_MODULE
+from tools.benchmark_evidence_crate import METADATA
 from tools.benchmark_evidence_gate import (
     _SOURCE_PATH_SUFFIXES,
     GateFailure,
@@ -196,10 +197,16 @@ def _evidence_files(repo_root: Path, directory: str, pattern: str) -> list[Path]
 
 
 def _parsed_records(repo_root: Path) -> dict[str, object]:
-    """Return every record under the results directory that parses, by its path below it."""
+    """Return every record under the results directory that parses, by its path below it.
+
+    The description of the folder (:mod:`tools.benchmark_evidence_crate`) repeats the names of
+    the records and is none itself.
+    """
     results = repo_root / RESULTS_DIR
     parsed: dict[str, object] = {}
     for path in _evidence_files(repo_root, RESULTS_DIR, "**/*.json"):
+        if path.name == METADATA:
+            continue
         try:
             parsed[path.relative_to(results).as_posix()] = json.loads(
                 path.read_text(encoding="utf-8")
@@ -240,12 +247,12 @@ def record_attributions(repo_root: Path = REPO_ROOT) -> dict[str, dict[str, obje
 
     Parameters
     ----------
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root; the results and script directories are resolved beneath it.
 
     Returns
     -------
-    dict
+    dict[str, dict[str, object]]
         Record path below the results directory to ``models`` (sorted names),
         ``attribution`` (one of :data:`ATTRIBUTIONS`) and, for a script
         attribution, ``script``.
@@ -276,12 +283,12 @@ def measured_models(repo_root: Path = REPO_ROOT) -> dict[str, list[str]]:
 
     Parameters
     ----------
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root; the results directory is resolved beneath it.
 
     Returns
     -------
-    dict
+    dict[str, list[str]]
         Model name to the sorted records attributed to it (see
         :func:`record_attributions`), each given by its path below the results
         directory. A model absent from the mapping has no committed benchmark
@@ -301,12 +308,12 @@ def manifest_source_paths(repo_root: Path = REPO_ROOT) -> dict[str, dict[str, st
 
     Parameters
     ----------
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root; the manifest is read at :data:`GATE_MANIFEST` beneath it.
 
     Returns
     -------
-    dict
+    dict[str, dict[str, str]]
         Record path below the results directory to its mapping of source path
         to the place of the digest inside the record. Empty when the manifest
         is absent or malformed.
@@ -342,7 +349,7 @@ def _other_path_keyed_digests(artefact: Path) -> dict[str, str]:
 
     Returns
     -------
-    dict
+    dict[str, str]
         Source path to the dotted place of its digest inside the record, for
         every key under :data:`OTHER_PATH_KEYED_FIELDS` that the evidence gate
         would take for a repository path. Empty when the record cannot be read
@@ -402,20 +409,20 @@ def _apply_reviews(
     ----------
     record : str
         The record, below the results directory.
-    changed : list of str
+    changed : list[str]
         The bound sources that changed, sorted.
     artefact : Path
         The record file.
-    places : mapping of str to str
+    places : Mapping[str, str]
         Source path to the place of its digest, where it is not ``source_hashes.<path>``.
     repo_root : Path
         The repository root.
-    reviews : mapping
+    reviews : Mapping[tuple[str, str], Review]
         Every review, keyed by ``(record, path)``.
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``reviewed`` when every changed source has an accepted review, else ``outdated`` with the sources left under
         ``changed``, and any accepted or rejected reviews listed.
     """
@@ -456,20 +463,20 @@ def record_currency(
     ----------
     record : str
         Path of the record below the results directory.
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root whose committed sources are compared.
-    source_paths : mapping of str to str, optional
+    source_paths : Mapping[str, str] | None, default=None
         Source path to the place of its digest inside the record, as the
         evidence gate's manifest names them. Used only when the record keys no
         digest by a path under ``source_hashes``; a named digest the record
         lacks counts as a changed source.
-    reviews : mapping, optional
+    reviews : Mapping[tuple[str, str], Review] | None, default=None
         Every source-change review, keyed by ``(record, path)``; read from the
         repository's reviews file when omitted.
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``name`` and ``currency`` (one of :data:`CURRENCIES`); an outdated
         record also lists the ``changed`` source paths, sorted, and a reviewed
         record the ``reviewed`` ones.
@@ -533,12 +540,12 @@ def apparatus_models(repo_root: Path = REPO_ROOT) -> dict[str, list[str]]:
 
     Parameters
     ----------
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root; the scripts directory is resolved beneath it.
 
     Returns
     -------
-    dict
+    dict[str, list[str]]
         Model name to the sorted script filenames naming it.
     """
     found: dict[str, set[str]] = {}
@@ -559,12 +566,12 @@ def build_census(repo_root: Path = REPO_ROOT) -> dict[str, object]:
 
     Parameters
     ----------
-    repo_root : Path
+    repo_root : Path, default=REPO_ROOT
         Repository root to read committed sources from.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The census payload: one row per model with its state and bindings,
         totals per state, totals of the cited records per currency word, the
         same totals over every record that parses, the records that bind
@@ -692,7 +699,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; ``sys.argv[1:]`` when omitted.
 
     Returns

@@ -140,6 +140,11 @@ of measured again; the census accepts the review only while the source has the
 reviewed bytes and its code equals the code the record measured, and any change
 of code needs a new measurement.
 
+A commit that adds or changes a file under `benchmarks/results` stages it and
+describes the folder again with
+`python tools/benchmark_evidence_crate.py --write`; the hook
+`benchmark-evidence-crate-drift` checks the description.
+
 Python coverage includes isolated worker processes through the configured
 `subprocess` patch and source directory, including scripts that run without
 importing the package. The `_exit` patch saves watchdog observations before an

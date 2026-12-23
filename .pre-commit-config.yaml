@@ -247,3 +247,9 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      - id: benchmark-evidence-crate-drift
+        name: benchmark evidence RO-Crate drift
+        entry: python tools/benchmark_evidence_crate.py --check
+        language: system
+        pass_filenames: false
+        files: '^(\.pre-commit-config\.yaml|CITATION\.cff|benchmarks/results/.*|tools/benchmark_evidence_(crate|gate)\.py)$'

@@ -17,6 +17,15 @@ optional runtime such as Julia, Go, Mojo, CUDA, MPI, or a hardware toolchain,
 absence of that runtime is an environment fact, not a failure of the base
 package.
 
+## The evidence as a research object
+
+`benchmarks/results/` is an [RO-Crate 1.2](https://w3id.org/ro/crate/1.2): its
+`ro-crate-metadata.json` names the author, the licence and every file with its
+size and SHA-256 digest, and for each record that binds a benchmark script the
+run that wrote it. Somebody who receives a copy of the folder can check it
+without the repository. The description repeats what the records state and adds
+no claim; `tools/benchmark_evidence_crate.py` writes it.
+
 ## Regression evidence gate
 
 Benchmark artefacts that back release claims are listed in
