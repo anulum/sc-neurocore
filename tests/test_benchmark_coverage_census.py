@@ -29,7 +29,6 @@ import json
 import os
 from pathlib import Path
 import re
-import runpy
 import subprocess
 import sys
 
@@ -1154,16 +1153,17 @@ class TestTheCommandLineIsTheDriftGate:
         assert "cited records:" in printed
         assert "Wrote" not in printed
 
-    def test_the_script_runs_as_a_program(
-        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-    ) -> None:
+    def test_the_script_runs_as_a_program(self) -> None:
         """Started as a program, the committed census passes its check."""
-        script = REPO_ROOT / "tools" / "benchmark_coverage_census.py"
-        monkeypatch.setattr(sys, "argv", [str(script), "--check"])
-        with pytest.raises(SystemExit) as stopped:
-            runpy.run_path(str(script), run_name="__main__")
-        assert stopped.value.code == 0
-        assert "is up to date" in capsys.readouterr().out
+        done = subprocess.run(
+            [sys.executable, "tools/benchmark_coverage_census.py", "--check"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert done.returncode == 0, done.stderr
+        assert "is up to date" in done.stdout
 
 
 #: The configured hook that keeps a commit from carrying a stale census.
