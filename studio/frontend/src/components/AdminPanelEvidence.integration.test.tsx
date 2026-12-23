@@ -309,7 +309,7 @@ describe("a bundle", () => {
     type("Evidence operator note", "for the review");
     button("Create evidence bundle").click();
     await shows(() => warnings().length > 0);
-    expect(warnings()).toEqual(["job_not_found"]);
+    expect(warnings()).toEqual(["The service has no such job."]);
     expect(exporting()).toBe("ready");
     expect([field("Evidence job IDs").value, field("Evidence operator note").value]).toEqual(["sj_0000000000000000", "for the review"]);
     expect(host.querySelectorAll(".admin-manifest-row, .admin-artifact-row")).toHaveLength(0);

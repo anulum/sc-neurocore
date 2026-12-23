@@ -303,8 +303,8 @@ describe("CandidatePanel", () => {
       try {
         writeFileSync(path, "{}");
         await press("Export review packet");
-        await until(() => status().includes("candidate_job_artifact_unavailable"));
-        expect(status()).not.toMatch(/Error: candidate_job_artifact_unavailable/);
+        await until(() => status().includes("The file of this job is gone from the service, or is not the one that the job recorded."));
+        expect(status()).not.toMatch(/Error: The file/);
       } finally { writeFileSync(path, original); }
       const before = status();
       dom.happyDOM.setURL("http://127.0.0.1:1");

@@ -1447,7 +1447,10 @@ for a 15-minute cooldown. Tune this deployment policy with
 `SC_NEUROCORE_STUDIO_BROWSER_LOGIN_COOLDOWN_SECONDS`. A successful login clears
 prior invalid-attempt state for that username and direct client. Unknown,
 disabled, expired and wrong-password logins share `401 invalid_browser_login`
-and the same throttle policy. Reservations bound concurrent verification;
+and the same throttle policy. The page says that the name or the password is
+wrong or the account is not active, which tells nobody the names that have an
+account, and after a lockout when to try again. Reservations bound concurrent
+verification;
 the registry has a default cap of 1024 username/client keys, with each
 direct client address bounded to 64 live buckets by default
 (`min(max_buckets, 64)`) so one flooding client cannot exhaust the global

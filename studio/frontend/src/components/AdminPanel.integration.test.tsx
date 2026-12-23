@@ -548,7 +548,9 @@ describe("the audit log", () => {
       await shows(() => warnings().length > 1);
       await settled();
       expect(figures("Audit")).toMatchObject({ Health: "unhealthy", Events: "unknown" });
-      expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual(["audit_append_failed", "AuditPathIsDirectory"]);
+      expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual([
+        "The service could not write to its audit log, so it does not confirm this request.", "AuditPathIsDirectory",
+      ]);
     });
   }, 60_000);
 });

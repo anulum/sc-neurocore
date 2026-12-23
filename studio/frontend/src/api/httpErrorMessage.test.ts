@@ -36,6 +36,7 @@ describe("server error sentences", () => {
     expect(errorMessage({ error: "workspace_busy", reason: "The project is being saved." }, 503)).toBe("The project is being saved.");
     expect(errorMessage({ reason: "invalid_fit", message: "" }, 422)).toBe("invalid_fit");
     expect(errorMessage("plain detail", 400)).toBe("plain detail");
+    expect(errorMessage({ error: "invalid_analysis_payload" }, 422)).toBe("The service cannot run this analysis with these settings.");
     expect(errorMessage(null, 503)).toBe("503");
   });
 

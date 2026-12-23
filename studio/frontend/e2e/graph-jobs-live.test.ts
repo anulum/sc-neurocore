@@ -89,12 +89,13 @@ it("prepares without allocation, submits exact captured bytes and recovers the s
   expect(result.populations[0]?.events.step).toHaveLength(result.n_spikes);
   await expect(downloadGraphJobArtifact({ ...completed, status: "running" })).rejects.toThrow("no complete result");
   await expect(downloadGraphJobArtifact({ ...completed, result: null })).rejects.toThrow("no complete result");
-  await expect(downloadGraphJobArtifact({ ...completed, job_id: "sj_0000000000000000" })).rejects.toThrow("graph_job_not_found");
+  await expect(downloadGraphJobArtifact({ ...completed, job_id: "sj_0000000000000000" })).rejects.toThrow("The service has no such job of yours.");
   const retried = await submitGraphJob(prepared, "local", "graph-client-exact-retry");
   expect(retried.job.job_id).toBe(completed.job_id);
   expect((await cancelGraphJob(completed.job_id, "local")).status).toBe("completed");
   const changed = await prepareGraphJob(graph(2, 21));
-  await expect(submitGraphJob(changed, "local", "graph-client-exact-retry")).rejects.toThrow("graph_job_idempotency_conflict");
+  await expect(submitGraphJob(changed, "local", "graph-client-exact-retry"))
+    .rejects.toThrow("This submission was already used for another network. Start the run again.");
   expect(await listGraphJobs("local")).toHaveLength(before.length + 1);
   await expect(listGraphJobs("another-actor")).rejects.toThrow("Invalid graph job record or actor");
 }, 90_000);
@@ -115,7 +116,7 @@ it("stops malformed, changed-input, aborted and switched-account submissions bef
   await expect(prepareGraphJob(graph(1, 2_000_001, 1))).rejects.toThrow();
   await expect(prepareGraphJob(graph(), abort.signal)).rejects.toThrow();
   await expect(getGraphJob("../outside", "local")).rejects.toThrow("Invalid graph job identifier");
-  await expect(getGraphJob("sj_0000000000000000", "local")).rejects.toThrow("graph_job_not_found");
+  await expect(getGraphJob("sj_0000000000000000", "local")).rejects.toThrow("The service has no such job of yours.");
   expect(await listGraphJobs("local")).toHaveLength(before.length);
 }, 90_000);
 

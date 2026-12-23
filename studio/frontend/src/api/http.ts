@@ -8,6 +8,7 @@
 // HTTP transport for Studio /api (auth token, JSON helpers).
 
 import { parseStudioJson, stringifyStudioJson } from "../studioJson";
+import { refusalText, tryAgainText } from "./refusalText";
 
 /** Prefix every Studio route shares. */
 const BASE = "/api";
@@ -107,6 +108,7 @@ function shapeFault(fault: unknown): string {
  * several reasons lists them under `errors`, and all of them are said. A
  * request of a refused shape arrives as a list with the place (`loc`) and the
  * rule (`msg`) of every fault, and each is said with the field it is about.
+ * A code that stands alone is said in words.
  *
  * @param detail - The `detail` field, of any shape.
  * @param status - The HTTP status, used when the detail says nothing usable.
@@ -114,7 +116,7 @@ function shapeFault(fault: unknown): string {
  */
 export function errorMessage(detail: unknown, status: number): string {
   if (typeof detail === "string" && detail.length > 0) {
-    return detail;
+    return refusalText(detail);
   }
   if (Array.isArray(detail)) {
     const faults = detail.map(shapeFault).filter((fault) => fault.length > 0);
@@ -134,7 +136,7 @@ export function errorMessage(detail: unknown, status: number): string {
     for (const key of ["message", "reason", "error"]) {
       const value = record[key];
       if (typeof value === "string" && value.length > 0) {
-        return value;
+        return refusalText(value);
       }
     }
     if (Array.isArray(record.errors)) {
@@ -149,7 +151,8 @@ export function errorMessage(detail: unknown, status: number): string {
  * Turn a failed response into the error the callers expect.
  *
  * A body that is not JSON at all falls back to the status text, so a proxy
- * error page does not become an unhandled parse failure.
+ * error page does not become an unhandled parse failure. When the service says
+ * how long to wait, the sentence says it too.
  *
  * @param r - The failed response.
  * @returns The error to throw.
@@ -158,7 +161,8 @@ async function requestError(r: Response): Promise<StudioRequestError> {
   const body: unknown = await r.text().then(parseStudioJson).catch(() => ({ detail: r.statusText }));
   const detail =
     typeof body === "object" && body !== null ? (body as { detail?: unknown }).detail : undefined;
-  return new StudioRequestError(errorMessage(detail, r.status), r.status, detail);
+  const sentence = errorMessage(detail, r.status), wait = Number(r.headers.get("Retry-After"));
+  return new StudioRequestError(wait > 0 ? `${sentence} ${tryAgainText(wait)}` : sentence, r.status, detail);
 }
 
 /**

@@ -150,7 +150,8 @@ it("saves nothing when the stored artefact changed after the bundle was sealed: 
   await writeFile(path, Buffer.from(bytes.toString("utf-8").replace("artefact", "ARTEFACT")));
   await useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
   expect(seen).toStrictEqual([]);
-  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("job_artifact_unavailable");
+  expect(useStudioStore.getState().projectEvidenceBundleError)
+    .toBe("The file of this job is gone from the service, or is not the one that the job recorded.");
 }, 120_000);
 
 it("refuses before saving a payload whose size or digest differs from its bundle entry", async () => {
@@ -242,10 +243,12 @@ it("does not let an older download's failure replace a newer download's diagnost
   const path = await storedArtefact(bundle.job_id, "evidence/project.json");
   await writeFile(path, Buffer.from((await readFile(path)).toString("utf-8").replace("artefact", "ARTEFACT")));
   await useStudioStore.getState().downloadEvidenceBundleArtifactForSurface("project", "evidence/project.json");
-  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("job_artifact_unavailable");
+  expect(useStudioStore.getState().projectEvidenceBundleError)
+    .toBe("The file of this job is gone from the service, or is not the one that the job recorded.");
   held.release();
   await older;
-  expect(useStudioStore.getState().projectEvidenceBundleError).toBe("job_artifact_unavailable");
+  expect(useStudioStore.getState().projectEvidenceBundleError)
+    .toBe("The file of this job is gone from the service, or is not the one that the job recorded.");
   expect(seen).toStrictEqual([]);
 }, 180_000);
 

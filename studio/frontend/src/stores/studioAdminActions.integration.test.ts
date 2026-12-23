@@ -361,7 +361,7 @@ describe("a reader without the right to administer", () => {
     expect(get().authSession).toMatchObject({ authenticated: true, principal_id: "bob" });
     signedInOnly();
     await act();
-    expect(get().auditError).toBe("missing_admin_role");
+    expect(get().auditError).toBe("Only an administrator of this service may do this.");
     expect(get()).toMatchObject({
       auditLoading: false, auditStatus: null, auditExport: null, auditArchive: null, auditArchiveRetention: null,
       auditArchiveValidation: null, auditArchiveRestore: null, auditArchivePurge: null, jobStatus: null,
