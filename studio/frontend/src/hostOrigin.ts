@@ -39,7 +39,7 @@ function firstAncestorOrigin(): string | undefined {
   const ancestors = Reflect.get(window.location, "ancestorOrigins") as
     | ArrayLike<string>
     | undefined;
-  return ancestors && ancestors.length > 0 ? ancestors[0] : undefined;
+  return ancestors?.[0];
 }
 
 /**

@@ -20,7 +20,8 @@ if (panelRoot === null || requests === null || !(allow instanceof HTMLButtonElem
 const panel = document.createElement("iframe");
 panel.title = "Opaque producer panel";
 panel.setAttribute("sandbox", "allow-scripts");
-panel.src = "./index.html";
+panel.src = parameters.get("panel") ?? "./index.html";
+if (parameters.has("unreferred")) panel.referrerPolicy = "no-referrer";
 panel.width = "100%";
 panel.height = "800";
 allow.disabled = !refuse;

@@ -8,10 +8,11 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { get } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
 /** One actual FastAPI server, with an exclusively owned durable job root. */
@@ -80,6 +81,31 @@ export async function jobReaches(read: () => Promise<JobReading>, wanted: string
     }
     await delay(250);
   }
+}
+
+/**
+ * End a server and the workers of its jobs as a loss of power would, and leave its files.
+ *
+ * The next server started on the files finds the jobs unfinished. One of them it finds as if
+ * another machine had worked on it, where it cannot look for the supervisor.
+ *
+ * @param server - The server, with jobs at work.
+ * @param elsewhere - The job that another machine worked on.
+ */
+export async function loseServer(server: CandidateTestServer, elsewhere: string): Promise<void> {
+  const threads = `/proc/${String(server.pid)}/task`;
+  const lists = await Promise.all((await readdir(threads))
+    .map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
+  const workers = lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
+  if (workers.length < 2) throw new Error("The server has no jobs at work.");
+  // The server goes first, so that it cannot record the loss of its workers.
+  for (const id of [server.pid, ...workers]) process.kill(id, "SIGKILL");
+  // A process that is still ending can hold the ledger for a moment.
+  const ledger = new DatabaseSync(join(server.root, "jobs", "job_ledger.sqlite3"), { timeout: 30_000 });
+  try {
+    const { changes } = ledger.prepare("UPDATE jobs SET lease_owner = 'another-machine' || substr(lease_owner, instr(lease_owner, ':')) WHERE job_id = ?").run(elsewhere);
+    if (Number(changes) !== 1) throw new Error(`The ledger has no job ${elsewhere}.`);
+  } finally { ledger.close(); }
 }
 
 /**

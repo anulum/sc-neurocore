@@ -9,9 +9,8 @@
 // @vitest-environment happy-dom
 
 import { createHash, randomUUID } from "node:crypto";
-import { appendFile, mkdir, readdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, rmdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 
 import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -20,7 +19,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { fetchStudioCapabilities, fetchStudioJobStatus, fetchStudioOperatorStatus, loginStudioBrowserUser, setStudioAuthToken } from "../api/client";
 import { loadRecordingCatalogue, recordingStatus, stageRecording, submitRecording } from "../api/recordingsApi";
 import type { StudioJobStatus } from "../api/types";
-import { jobReaches, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import AdminPanel from "./AdminPanel";
 
@@ -320,17 +319,7 @@ it("names the jobs that the end of the service left open, and asks for the more 
       return job_id;
     };
     const here = await start(), elsewhere = await start();
-    // The service goes first, so that it cannot record the loss of its workers.
-    const threads = `/proc/${String(lost.pid)}/task`;
-    const lists = await Promise.all((await readdir(threads)).map((id) => readFile(join(threads, id, "children"), "utf8").catch(() => "")));
-    const workers = lists.join(" ").split(" ").filter((id) => id.trim() !== "").map(Number);
-    expect(workers.length).toBeGreaterThan(1);
-    for (const id of [lost.pid, ...workers]) process.kill(id, "SIGKILL");
-    // The second job as a service finds it whose files were worked on by another machine: there it cannot look for the supervisor.
-    const ledger = new DatabaseSync(join(lost.root, "jobs", "job_ledger.sqlite3"));
-    const moved = ledger.prepare("UPDATE jobs SET lease_owner = 'another-machine' || substr(lease_owner, instr(lease_owner, ':')) WHERE job_id = ?").run(elsewhere);
-    ledger.close();
-    expect(Number(moved.changes)).toBe(1);
+    await loseServer(lost, elsewhere);
     next = await startCandidateTestServer(undefined, undefined, "host", undefined, undefined, lost.root);
     dom.happyDOM.setURL(next.origin);
 
