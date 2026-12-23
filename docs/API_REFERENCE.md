@@ -51991,6 +51991,29 @@ Build the co-simulation router over shared Studio runtime state.
 
 ---
 
+## Module `studio.api.decisions`
+
+### Class `RecordedDecisions`
+Ask the policy gateway without stopping the event loop.
+
+A decision that is recorded waits for the audit log, and another process may hold the log
+for seconds. On the event loop every other answer would wait with it. The threads are apart
+from those that run the routes, so that waiting decisions leave those free.
+
+Parameters
+----------
+gateway : PolicyGateway
+    Decides and records.
+threads : int, default=40
+    How many decisions may wait for the log at once.
+line_seconds : float, default=10.0
+    How long a decision may wait for one of these threads before the request is refused.
+    Requests would otherwise pile up while the log cannot be had.
+
+- **__init__**(gateway, \*, threads, line_seconds)
+
+---
+
 ## Module `studio.api.deploy`
 
 ### Function `build_deploy_router(context)`
@@ -52461,9 +52484,9 @@ Build and expose the collaborators used by Studio routers.
 
 Parameters
 ----------
-app:
+app : FastAPI
     FastAPI application receiving the collaborators in its state.
-runtime_settings:
+runtime_settings : StudioRuntimeSettings | None, default=None
     Optional validated settings override.
 
 Returns
@@ -52471,11 +52494,10 @@ Returns
 StudioApiContext
     Shared mutable runtime state.
 
-Raises
-------
-StudioProjectRootRefused
-    The process-wide project directory is unusable. Refuse before creating
-    runtime collaborators or persistent state.
+Notes
+-----
+An unusable process-wide project directory is refused with
+``StudioProjectRootRefused`` before any collaborator or persistent state exists.
 
 ---
 
@@ -52769,9 +52791,9 @@ Strip cleartext loopback WebSocket ``connect-src`` entries in production.
 
 Parameters
 ----------
-policy:
+policy : str
     Content-Security-Policy header string.
-deployment_profile:
+deployment_profile : str
     Active Studio deployment profile (``"development"`` or ``"production"``).
 
 Returns
@@ -52785,9 +52807,9 @@ Install request limits, policy checks, and response security headers.
 
 Parameters
 ----------
-app:
+app : FastAPI
     FastAPI application receiving the middleware.
-context:
+context : StudioApiContext
     Shared runtime state used for policy and identity decisions.
 
 ---
@@ -57721,6 +57743,77 @@ StudioApiLockUnavailable
 
 ---
 
+## Module `studio.platform.audit_log_lock`
+
+### Class `AuditLogBusy`
+Others kept the audit log for longer than the caller waits.
+
+
+### Class `AuditLogLockUnavailable`
+The lock beside the audit log cannot be opened, or not for writing.
+
+
+### Function `audit_lock_path(log)`
+Return the file that stands for the audit log while it is held.
+
+Parameters
+----------
+log : Path
+    The active audit log.
+
+Returns
+-------
+Path
+    The lock file, alone in a folder beside the log.
+
+### Function `writing_audit_log(log, timeout_seconds)`
+Hold the audit log alone, against writers and readers of every process.
+
+When others hold it for the whole time, the wait ends with ``AuditLogBusy``.
+
+Parameters
+----------
+log : Path
+    The active audit log; its directory has to exist.
+timeout_seconds : float
+    How long to wait for others.
+
+Yields
+------
+None
+    While the log is held.
+
+Raises
+------
+AuditLogLockUnavailable
+    When the lock cannot be created or written, or belongs to another account.
+
+### Function `reading_audit_log(log, timeout_seconds)`
+Hold the audit log against writers, together with other readers.
+
+Nothing is created. A log without a lock was never written under one, for example a copy
+in an archive, and is read as it is. When a writer holds the log for the whole time, the
+wait ends with ``AuditLogBusy``.
+
+Parameters
+----------
+log : Path
+    The active audit log.
+timeout_seconds : float
+    How long to wait for a writer.
+
+Yields
+------
+None
+    While no process writes.
+
+Raises
+------
+AuditLogLockUnavailable
+    When the lock is there but cannot be read, for example by another account.
+
+---
+
 ## Module `studio.platform.audit_quarantine_archive`
 
 ### Class `StudioAuditQuarantineArchiveResult`
@@ -60150,10 +60243,28 @@ Every event carries the hash of the one before it, and requests are answered in 
 threads. One lock therefore holds the reading of the last hash, the rotation and the append
 together: without it two events could name the same predecessor, and every later row counted
 as a break of the chain. Readers take the retained files under the same lock, so that no
-rotation happens between two of them.
+rotation happens between two of them. A lock beside the log does the same between processes
+that share one log. It would keep the threads apart too, but whoever waits for it looks
+again only now and then: with many threads at once, one of them would wait far longer than
+the writing of all events takes.
 
-- **__init__**(path, \*, rotation_bytes, retained_files)
-  - Configure an append-only audit log and bounded rotation policy.
+Parameters
+----------
+path : Path
+    The active audit log.
+rotation_bytes : int | None, default=None
+    Size at which the log is set aside and a new one begun; without it the log only grows.
+retained_files : int, default=5
+    How many rotated logs are kept.
+lock_timeout_seconds : float, default=10.0
+    How long an event or an export may wait for others, at most one day.
+
+Raises
+------
+ValueError
+    If a limit is not positive, or the wait is longer than a day.
+
+- **__init__**(path, \*, rotation_bytes, retained_files, lock_timeout_seconds)
 - **path**()
   - Return the configured JSONL audit log path.
 - **record**(event)

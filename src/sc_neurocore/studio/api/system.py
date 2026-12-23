@@ -29,7 +29,8 @@ def build_system_router(context: StudioApiContext) -> APIRouter:
     studio_route_policies = context.studio_route_policies
 
     @router.get("/api/health")
-    def health() -> dict[str, Any]:
+    async def health() -> dict[str, Any]:
+        # on the event loop: it needs no free worker thread, and there is nothing to wait for
         return {"status": "ok"}
 
     @router.get("/api/studio/capabilities")

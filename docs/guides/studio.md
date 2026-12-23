@@ -1284,13 +1284,23 @@ and `event_hash` fields. The audit status and export endpoints verify the
 retained hash chain and report `integrity_verified`, `integrity_error`, and the
 latest retained event hash without exposing filesystem paths or secret material.
 Requests that are answered at the same time are recorded one after another, so
-each row names the row before it. An event is refused, and with it the request,
-when the last row of the log cannot be read. The audit status and the log of the
-server then name `AuditLastRowUnreadable`.
-To set a log aside that is damaged or that ends in such a row, stop Studio, move
-the log together with its rotated files (`<log>.1` and so on) to another folder,
-and start Studio again. It begins a new log with the first event; the files that
-were moved stay as they are for the review.
+each row names the row before it. Processes that share one log do the same
+through a lock beside it, the folder `<log>.lock`. Studio must therefore be
+allowed to write to the folder that holds the log; a writable log in a read-only
+folder is refused. The folder of the lock is closed to other accounts, because
+whoever can open the lock can stop every writer. Run such processes under one
+account, let them name the log by the same path and not through a link, and keep
+it on a file system whose locks work between processes. The storage service runs
+under an account of its own and needs a log of its own. An event is refused, and
+with it the request, when the last row of the log cannot be read, when others
+hold the log for ten seconds, or when the lock cannot be written. The audit
+status and the log of the server then name `AuditLastRowUnreadable`,
+`AuditLogBusy` or `AuditLogLockUnavailable`. Requests that need no row, such as
+the health check, are answered meanwhile.
+To set a log aside that is damaged or that ends in a row that cannot be read,
+stop Studio, move the log together with its rotated files (`<log>.1` and so on)
+to another folder, and start Studio again. It begins a new log with the first
+event; the files that were moved stay as they are for the review.
 Legacy or unverifiable retained rows are not silently trusted: status and export
 payloads include `retained_event_count`, `quarantined_event_count`, and
 `quarantine_reason` so operators can separate verified evidence from rows that

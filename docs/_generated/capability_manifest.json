@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5820
+    "test_files": 5823
   },
   "documentation": {
     "public_pages": [
@@ -3753,6 +3753,7 @@
       "tests/studio_advanced_support.py",
       "tests/studio_analysis_support.py",
       "tests/studio_app_support.py",
+      "tests/studio_audit_lock_support.py",
       "tests/studio_audit_quarantine_support.py",
       "tests/studio_candidate_jobs_support.py",
       "tests/studio_candidate_support.py",
@@ -8095,6 +8096,7 @@
       "tests/test_studio_app_security_middleware.py",
       "tests/test_studio_app_simulate_endpoint.py",
       "tests/test_studio_app_templates_endpoints.py",
+      "tests/test_studio_audit_log_waiting.py",
       "tests/test_studio_audit_quarantine_restore.py",
       "tests/test_studio_audit_quarantine_retention.py",
       "tests/test_studio_audit_quarantine_routes.py",
@@ -8386,6 +8388,7 @@
       "tests/test_studio_policy_audit_export.py",
       "tests/test_studio_policy_audit_failures.py",
       "tests/test_studio_policy_audit_integrity.py",
+      "tests/test_studio_policy_audit_processes.py",
       "tests/test_studio_policy_audit_recording.py",
       "tests/test_studio_policy_audit_rotation.py",
       "tests/test_studio_policy_gateway.py",

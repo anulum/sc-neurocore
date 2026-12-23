@@ -58,9 +58,9 @@ def harden_studio_csp_for_profile(policy: str, *, deployment_profile: str) -> st
 
     Parameters
     ----------
-    policy:
+    policy : str
         Content-Security-Policy header string.
-    deployment_profile:
+    deployment_profile : str
         Active Studio deployment profile (``"development"`` or ``"production"``).
 
     Returns
@@ -333,14 +333,14 @@ def install_studio_security_middleware(
 
     Parameters
     ----------
-    app:
+    app : FastAPI
         FastAPI application receiving the middleware.
-    context:
+    context : StudioApiContext
         Shared runtime state used for policy and identity decisions.
     """
     settings = context.settings
     studio_browser_session_manager = context.studio_browser_session_manager
-    studio_policy_gateway = context.studio_policy_gateway
+    studio_decisions = context.studio_decisions
     studio_route_policies = context.studio_route_policies
     app.add_middleware(_studio_request_body_limit, max_bytes=settings.max_request_body_bytes)
 
@@ -391,7 +391,7 @@ def install_studio_security_middleware(
                     allow_header_principal=settings.allow_header_principal,
                 )
                 try:
-                    decision = studio_policy_gateway.authorize(
+                    decision = await studio_decisions.authorize(
                         policy,
                         principal=identity_result.principal,
                         route=path_template,

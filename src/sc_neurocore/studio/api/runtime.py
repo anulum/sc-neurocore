@@ -17,6 +17,7 @@ from typing import Any, NoReturn, cast
 from fastapi import FastAPI, HTTPException
 
 from sc_neurocore.studio.api.analysis_guards import _analysis_budget_from_settings
+from sc_neurocore.studio.api.decisions import RecordedDecisions
 from sc_neurocore.studio.platform import (
     AnalysisBudget,
     AuditSink,
@@ -67,6 +68,7 @@ class StudioApiContext:
     studio_browser_login_throttle: StudioBrowserLoginThrottle
     studio_job_manager: StudioJobService
     studio_policy_gateway: PolicyGateway
+    studio_decisions: RecordedDecisions
     eda_process_limits: EdaProcessLimits
 
     def run_studio_process_job_sync(
@@ -82,9 +84,15 @@ class StudioApiContext:
 
         Parameters
         ----------
-        kind, owner, task_path, payload:
-            Existing process admission and execution inputs.
-        include_job_receipt:
+        kind : str
+            The job kind the process is admitted as.
+        owner : str
+            Who the job belongs to in the ledger.
+        task_path : str
+            Import path of the task.
+        payload : StudioProcessJobPayload
+            The task's input.
+        include_job_receipt : bool, default=False
             Attach a path-free ``studio_job_receipt`` from the exact completed
             record. The default preserves existing caller response shapes.
 
@@ -122,7 +130,7 @@ def _job_receipt(completed: StudioJobRecord) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Schema version, job identity, kind, status, and the public digest of
         every artifact.
     """
@@ -191,7 +199,7 @@ def _build_identity(settings: StudioRuntimeSettings) -> StudioIdentityAuthentica
 
     Returns
     -------
-    StudioIdentityAuthenticator or None
+    StudioIdentityAuthenticator | None
         The authenticator over the loaded store, or ``None`` when no identity
         file is configured.
     """
@@ -215,7 +223,7 @@ def _build_browser_guards(
 
     Returns
     -------
-    tuple
+    tuple[StudioBrowserSessionManager, StudioBrowserLoginThrottle]
         The session manager and the login throttle.
     """
     sessions = StudioBrowserSessionManager(ttl_seconds=settings.browser_session_ttl_seconds)
@@ -247,7 +255,7 @@ def _build_job_manager(
     ----------
     settings : StudioRuntimeSettings
         The validated runtime settings.
-    isolated : tuple or None
+    isolated : tuple[StorageBoundaryConfiguration, LauncherClientSettings] | None
         The storage boundary and launcher settings the isolated preflight
         accepted, or ``None`` outside isolated mode.
 
@@ -289,7 +297,7 @@ def _assemble_context(
         The application the context belongs to.
     settings : StudioRuntimeSettings
         The validated runtime settings.
-    isolated : tuple or None
+    isolated : tuple[StorageBoundaryConfiguration, LauncherClientSettings] | None
         The accepted isolated preflight, or ``None`` outside isolated mode.
 
     Returns
@@ -303,6 +311,7 @@ def _assemble_context(
     audit_sink = _build_audit_sink(settings)
     identity = _build_identity(settings)
     sessions, throttle = _build_browser_guards(settings)
+    gateway = PolicyGateway(audit_sink=audit_sink)
     return StudioApiContext(
         app=app,
         settings=settings,
@@ -314,7 +323,8 @@ def _assemble_context(
         studio_browser_session_manager=sessions,
         studio_browser_login_throttle=throttle,
         studio_job_manager=_build_job_manager(settings, isolated),
-        studio_policy_gateway=PolicyGateway(audit_sink=audit_sink),
+        studio_policy_gateway=gateway,
+        studio_decisions=RecordedDecisions(gateway),
         eda_process_limits=EdaProcessLimits(
             cpu_seconds=settings.eda_process_cpu_seconds,
             address_space_bytes=settings.eda_process_memory_bytes,
@@ -351,9 +361,9 @@ def build_studio_api_context(
 
     Parameters
     ----------
-    app:
+    app : FastAPI
         FastAPI application receiving the collaborators in its state.
-    runtime_settings:
+    runtime_settings : StudioRuntimeSettings | None, default=None
         Optional validated settings override.
 
     Returns
@@ -361,11 +371,10 @@ def build_studio_api_context(
     StudioApiContext
         Shared mutable runtime state.
 
-    Raises
-    ------
-    StudioProjectRootRefused
-        The process-wide project directory is unusable. Refuse before creating
-        runtime collaborators or persistent state.
+    Notes
+    -----
+    An unusable process-wide project directory is refused with
+    ``StudioProjectRootRefused`` before any collaborator or persistent state exists.
     """
     require_worker_host()
     settings = runtime_settings or build_default_studio_runtime_settings()

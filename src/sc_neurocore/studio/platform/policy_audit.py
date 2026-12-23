@@ -13,8 +13,16 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from sc_neurocore.studio.platform.audit_log_lock import (
+    AuditLogBusy,
+    reading_audit_log,
+    writing_audit_log,
+)
 from sc_neurocore.studio.platform.policy_audit_integrity import _JsonlAuditIntegrityMixin
 from sc_neurocore.studio.platform.policy_models import (
     _AuditIntegrityReport,
@@ -26,6 +34,7 @@ from sc_neurocore.studio.platform.policy_models import (
 )
 
 _LOGGER = logging.getLogger("sc_neurocore.studio.audit")
+_LONGEST_LOCK_TIMEOUT_SECONDS = 86_400.0
 
 
 class JsonlAuditSink(_JsonlAuditIntegrityMixin):
@@ -35,7 +44,26 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
     threads. One lock therefore holds the reading of the last hash, the rotation and the append
     together: without it two events could name the same predecessor, and every later row counted
     as a break of the chain. Readers take the retained files under the same lock, so that no
-    rotation happens between two of them.
+    rotation happens between two of them. A lock beside the log does the same between processes
+    that share one log. It would keep the threads apart too, but whoever waits for it looks
+    again only now and then: with many threads at once, one of them would wait far longer than
+    the writing of all events takes.
+
+    Parameters
+    ----------
+    path : Path
+        The active audit log.
+    rotation_bytes : int | None, default=None
+        Size at which the log is set aside and a new one begun; without it the log only grows.
+    retained_files : int, default=5
+        How many rotated logs are kept.
+    lock_timeout_seconds : float, default=10.0
+        How long an event or an export may wait for others, at most one day.
+
+    Raises
+    ------
+    ValueError
+        If a limit is not positive, or the wait is longer than a day.
     """
 
     def __init__(
@@ -44,18 +72,21 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         *,
         rotation_bytes: int | None = None,
         retained_files: int = 5,
+        lock_timeout_seconds: float = 10.0,
     ) -> None:
-        """Configure an append-only audit log and bounded rotation policy."""
         if rotation_bytes is not None and rotation_bytes <= 0:
             raise ValueError("Studio audit rotation byte limit must be positive.")
         if retained_files <= 0:
             raise ValueError("Studio retained audit file count must be positive.")
+        if not 0 < lock_timeout_seconds <= _LONGEST_LOCK_TIMEOUT_SECONDS:
+            raise ValueError("Studio audit lock timeout must be positive and at most one day.")
         self._path = path
         self._rotation_bytes = rotation_bytes
         self._retained_files = retained_files
         self._last_error: str | None = None
         self._refused_event: str | None = None
         self._lock = threading.Lock()
+        self._lock_timeout_seconds = lock_timeout_seconds
 
     @property
     def path(self) -> Path:
@@ -73,33 +104,41 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         Raises
         ------
         AuditSinkError
-            If the log cannot be written, or if its last row cannot be read: an event that named
-            no predecessor would hide the break. Nothing is appended then.
+            If the log cannot be written, if others hold it for too long, or if its
+            last row cannot be read: an event that named no predecessor would hide the break.
+            Nothing is appended then.
         """
-        with self._lock:
-            try:
+        try:
+            with self._turn() as remaining_seconds:
                 preflight_error = self._preflight_error()
                 if preflight_error is not None:
                     self._note_refusal(preflight_error)
                     raise AuditSinkError("Studio audit append failed.")
                 self._path.parent.mkdir(parents=True, exist_ok=True)
-                previous_event_hash = self._previous_event_hash()
-                self._rotate_if_needed()
-                event_row = self._build_row(event, previous_event_hash)
-                row = json.dumps(
-                    event_row,
-                    separators=(",", ":"),
-                    sort_keys=True,
-                )
-                with self._path.open("a", encoding="utf-8") as audit_file:
-                    audit_file.write(f"{row}\n")
-            except OSError as exc:
-                self._note_refusal(type(exc).__name__)
-                raise AuditSinkError("Studio audit append failed.") from exc
-            except ValueError as exc:
-                self._note_refusal("AuditLastRowUnreadable")
-                raise AuditSinkError("Studio audit append failed.") from exc
-            self._last_error = self._refused_event = None
+                with writing_audit_log(self._path, remaining_seconds):
+                    self._append(event)
+                self._last_error = self._refused_event = None
+        except OSError as exc:
+            self._note_refusal(type(exc).__name__)
+            raise AuditSinkError("Studio audit append failed.") from exc
+        except ValueError as exc:
+            self._note_refusal("AuditLastRowUnreadable")
+            raise AuditSinkError("Studio audit append failed.") from exc
+
+    @contextmanager
+    def _turn(self) -> Iterator[float]:
+        """Hold the log against the other threads, and say how much of the wait is left.
+
+        One wait covers both the turn and the lock between processes. Otherwise events that
+        arrive together would wait one behind the other, each for the whole time.
+        """
+        deadline = time.monotonic() + self._lock_timeout_seconds
+        if not self._lock.acquire(timeout=self._lock_timeout_seconds):
+            raise AuditLogBusy("the audit log is in use")
+        try:
+            yield max(0.0, deadline - time.monotonic())
+        finally:
+            self._lock.release()
 
     def _note_refusal(self, reason: str) -> None:
         """Keep why an event was refused, and tell the server's log.
@@ -150,8 +189,10 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         Raises
         ------
         AuditSinkError
-            If the sink location is malformed or a stored row is not a JSON
-            object with scalar public values.
+            If the sink location is malformed, if others hold the log for too long, or if a
+            stored row is not a JSON object with scalar public values.
+        ValueError
+            If the limit is not positive.
         """
         if limit < 1:
             raise ValueError("Audit export limit must be positive.")
@@ -194,8 +235,10 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         Raises
         ------
         AuditSinkError
-            If the sink location is malformed or a stored row is not a JSON
-            object with scalar public values.
+            If the sink location is malformed, if others hold the log for too long, or if a
+            stored row is not a JSON object with scalar public values.
+        ValueError
+            If the limit is not positive.
         """
         if limit < 1:
             raise ValueError("Audit quarantine export limit must be positive.")
@@ -224,6 +267,18 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
         if self._path.parent.exists() and not self._path.parent.is_dir():
             return "AuditParentIsNotDirectory"
         return None
+
+    def _append(self, event: AuditEvent) -> None:
+        """Write the event behind the last row, in a new log when the active one is full."""
+        previous_event_hash = self._previous_event_hash()
+        self._rotate_if_needed()
+        row = json.dumps(
+            self._build_row(event, previous_event_hash),
+            separators=(",", ":"),
+            sort_keys=True,
+        )
+        with self._path.open("a", encoding="utf-8") as audit_file:
+            audit_file.write(f"{row}\n")
 
     def _build_row(
         self,
@@ -265,7 +320,7 @@ class JsonlAuditSink(_JsonlAuditIntegrityMixin):
 
     def _export_texts(self) -> list[str]:
         """Read the retained logs from oldest to newest while no event is appended."""
-        with self._lock:
+        with self._turn() as seconds, reading_audit_log(self._path, seconds):
             return [
                 path.read_text(encoding="utf-8") for path in self._export_paths() if path.exists()
             ]

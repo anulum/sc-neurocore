@@ -559,11 +559,12 @@ runtime features:
   and emits `studio.identity.browser_user.password.rotate` without password
   material. The Admin panel exposes this as a per-user secret-rotation control.
 - Policy decisions can be persisted to an append-only JSONL audit log by
-  setting `SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH` to a writable file path. Each
-  `studio.audit.v1` line records the UTC timestamp, policy action, route
-  template, principal identifier when present, request correlation ID when
-  available, allow/deny decision, decision reason, previous event hash, and a
-  SHA-256 event hash over the canonical row content.
+  setting `SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH` to a file path in a folder that
+  Studio may write to: the lock that keeps two processes apart lies beside the
+  log. Each `studio.audit.v1` line records the UTC timestamp, policy action,
+  route template, principal identifier when present, request correlation ID
+  when available, allow/deny decision, decision reason, previous event hash,
+  and a SHA-256 event hash over the canonical row content.
 - If a protected route cannot append its required audit event, Studio returns
   `503 audit_append_failed` instead of executing the operation without audit
   evidence. `/api/studio/audit/status` reports a path-free audit sink status

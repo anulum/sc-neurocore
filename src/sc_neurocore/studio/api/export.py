@@ -37,7 +37,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
     router = APIRouter()
     settings = context.settings
     studio_browser_session_manager = context.studio_browser_session_manager
-    studio_policy_gateway = context.studio_policy_gateway
+    studio_decisions = context.studio_decisions
     studio_route_policies = context.studio_route_policies
     progress_semaphore = threading.Semaphore(DEFAULT_WS_PROGRESS_MAX_CONCURRENT)
     context.app.state.studio_runtime_settings = settings
@@ -90,7 +90,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
                 allow_header_principal=settings.allow_header_principal,
             )
             try:
-                decision = studio_policy_gateway.authorize(
+                decision = await studio_decisions.authorize(
                     websocket_policy,
                     principal=identity_result.principal,
                     route="/ws/progress",
