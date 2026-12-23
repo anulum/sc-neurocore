@@ -131,6 +131,22 @@ class TestScheduler:
         slots = Scheduler(SchedulingPolicy.PRIORITY).generate_schedule(tenants, 10_000)
         assert [slot.duration_cycles for slot in slots] == cycles
 
+    @pytest.mark.parametrize(
+        ("window", "cycles"),
+        [(1, [1]), (3, [1, 1, 1]), (4, [2, 1, 1]), (5, [2, 1, 1, 1]), (8, [4, 1, 1, 1])],
+    )
+    def test_a_short_window_gives_one_cycle_to_whoever_still_fits(
+        self, window: int, cycles: list[int]
+    ) -> None:
+        """One realtime tenant and three others: below two cycles each, the last may get none."""
+        priorities = [TenantPriority.REALTIME] + [TenantPriority.NORMAL] * 3
+        tenants = [
+            _active_tenant(f"t{number}", priority=priority, region_id=number)
+            for number, priority in enumerate(priorities)
+        ]
+        slots = Scheduler(SchedulingPolicy.PRIORITY).generate_schedule(tenants, window)
+        assert [slot.duration_cycles for slot in slots] == cycles
+
     def test_slot_continuity(self) -> None:
         """Each slot starts on the cycle where the previous slot ends."""
         sched = Scheduler(SchedulingPolicy.ROUND_ROBIN)

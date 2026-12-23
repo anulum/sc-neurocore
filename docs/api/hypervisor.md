@@ -53,7 +53,7 @@ from sc_neurocore.hypervisor.hypervisor import (
   recording; enlarging it later cannot recover dropped samples.
 - Under the priority policy, the realtime tenants share one half of the cycles
   equally. The others get equal shares of the rest, in priority order, and no
-  more than the cycles divided by the number of tenants. With fewer cycles than
-  tenants, the last ones get none.
+  more than the cycles divided by the number of tenants. With fewer than two
+  cycles for each tenant, the last ones may get none.
 
 ::: sc_neurocore.hypervisor.hypervisor
