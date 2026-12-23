@@ -169,7 +169,7 @@ print(sum(neuron.step(source.step()) for _ in range(100)), "spikes")
 
 ### 5. Run a Network from the Model Zoo
 
-The zoo holds 10 networks and trained weights for three of them (`mnist`, `shd` and `dvs_gesture`):
+The zoo holds 10 networks and fixed initial weights for three of them (`mnist`, `shd` and `dvs_gesture`). None is trained:
 
 ```python
 from sc_neurocore.model_zoo import brunel_balanced_network, load_pretrained

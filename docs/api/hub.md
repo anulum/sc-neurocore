@@ -39,7 +39,7 @@ The output directory contains:
 | `docker-compose.yml` | Studio and benchmark-runner services |
 | `.env.example` | Offline/cache/model environment defaults |
 | `hub_manifest.json` | Deterministic service, storage, network, and hardening contract |
-| `model_zoo_index.json` | Built-in plugin, network-config, and pretrained-weight index |
+| `model_zoo_index.json` | Built-in plugin, network-configuration and weight-file index |
 | `benchmark_plan.json` | Opt-in benchmark-runner contract |
 | `README.md` | Local operator instructions |
 | `cache/` | Writable local cache mount |

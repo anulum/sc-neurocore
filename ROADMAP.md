@@ -157,7 +157,7 @@ New in this release:
   3 backends (Python, Rust NetworkRunner, MPI)
 - **Rust NetworkRunner**: 111-model fused loop (was 80), Rayon parallel, 100K+ neurons
 - **MPI distributed simulation**: billion-neuron scale via mpi4py
-- **Model zoo**: 10 configurations + 3 pre-trained weight sets (MNIST, SHD, DVS)
+- **Model zoo**: 10 configurations + 3 sets of initial weights (MNIST, SHD, DVS shapes; not trained)
 - **12 visualisation plots**, **13 advanced plasticity rules**, **6 topology generators**
 - **125 analysis functions** across 23 modules
 - **conda-forge recipe draft** prepared for staged-recipes submission; not yet
@@ -469,9 +469,9 @@ FMEA + traceability matrix in `docs/safety/`.
 
 Population-Projection-Network with Python, Rust, MPI backends. Moved to v3.12.
 
-### ~~Pre-trained model zoo~~ ✓
+### Pre-trained model zoo
 
-10 configurations + 3 pre-trained weight sets. Moved to v3.12.
+10 configurations + 3 sets of initial weights came with v3.12. Weights trained on the three data sets are still missing.
 
 ### ~~conda-forge recipe draft~~ ✓
 

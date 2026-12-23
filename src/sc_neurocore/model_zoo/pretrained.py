@@ -4,13 +4,13 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Pre-trained weight loading for model zoo architectures
+# SC-NeuroCore — Fixed initial weights for the classifiers of the model zoo
 
-"""Load pre-initialised weights into model zoo networks.
+"""Load fixed initial weights into three networks of the model zoo.
 
-Weights use Xavier/Glorot with spiking correction factor 0.5
-(Zenke & Ganguli 2018). Stored as ``.npz`` in the ``weights/``
-subdirectory.
+The ``.npz`` files in ``weights/`` hold random weights, drawn once from a uniform
+distribution within half the Glorot limit. No data set was used: the networks are
+not trained, although the names in this module say "pretrained".
 """
 
 from __future__ import annotations
@@ -153,13 +153,15 @@ def _load_weight_matrix(
 
 
 def load_pretrained(name: str) -> Network:
-    """Build a model-zoo network and load its shipped pretrained weights.
+    """Build a classifier of the model zoo and set its weights from the shipped file.
+
+    The weights are random initial weights, the same in every call. They are not
+    trained, so the network does not classify anything.
 
     Parameters
     ----------
-    name:
-        Registered pretrained model name. Supported values are ``"mnist"``,
-        ``"shd"``, and ``"dvs_gesture"``.
+    name : str
+        ``"mnist"``, ``"shd"`` or ``"dvs_gesture"``.
 
     Returns
     -------

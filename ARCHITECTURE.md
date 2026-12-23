@@ -77,7 +77,7 @@ sc-neurocore/
 │   ├── math/               SC arithmetic (add, mul, div, CORDIV)
 │   ├── solvers/            ODE solvers (RK4, Euler)
 │   ├── graphs/             Petri nets, graph algorithms
-│   ├── model_zoo/          Pre-built network configs + pretrained weights
+│   ├── model_zoo/          Ready network configurations + initial weights
 │   ├── pipeline/           Training/evaluation pipelines
 │   ├── datasets/           Dataset loaders (MNIST, SHD, DVS)
 │   ├── bio/                Biological circuits (gap junctions, tripartite, cortical column)
@@ -209,7 +209,7 @@ PYNQ-Z2 driver package (hdl/pynq/), not yet run on a board
 
 Source artefacts: `hdl/reports/vivado_util_xc7z020_100mhz.rpt` and
 `hdl/reports/vivado_timing_xc7z020_100mhz.rpt` (Vivado v2025.2,
-design `sc_shd_top`, design state Synthesized, out-of-context run —
+design `sc_shd_top`, design state Synthesised, out-of-context run —
 post-implementation counts are typically lower).
 `tests/test_hardware_number_provenance.py` keeps this table bound to
 those committed reports.

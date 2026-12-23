@@ -4,8 +4,8 @@
 
 SC-NeuroCore's network engine provides a Population-Projection-Network architecture
 with three backends (Python/NumPy, Rust NetworkRunner, MPI distributed). Build networks
-from the Python model catalogue or the 163-model Rust NetworkRunner dispatch
-list, connect them with configurable topologies, inject stimuli, record spikes,
+from the Python model catalogue or the models that the Rust NetworkRunner
+supports, connect them with configurable topologies, inject stimuli, record spikes,
 and run with automatic backend selection.
 
 ## Core Concepts
@@ -149,24 +149,21 @@ take. `backend="mpi"` distributes the populations; it needs `mpi4py` and a start
 | Backend | Scale | When to use |
 |---------|-------|-------------|
 | Python | < 1K neurons | Development, debugging, any neuron model |
-| Rust | 1K-100K neurons | Production, 111 supported models, near-linear scaling |
-| MPI | 100K+ neurons | Multi-node HPC, billion-neuron simulations |
+| Rust | 1K-100K neurons | Networks of models that the engine supports, without an input object |
+| MPI | more than one host holds | Populations spread over several hosts |
 
 ## 6. Using the Model Zoo
 
-Pre-built network configurations with optional pre-trained weights:
+The model zoo builds ten complete networks after published ones, with populations, connections, input and monitors:
 
 ```python
-from sc_neurocore.model_zoo.configs import brunel_balanced_network
-from sc_neurocore.model_zoo.pretrained import load_pretrained
+from sc_neurocore.model_zoo import brunel_balanced_network
 
-# Create a pre-built network configuration
 net = brunel_balanced_network(n_exc=800, n_inh=200)
 net.run(duration=1.0, dt=0.001)
-
-# Or load with pre-trained weights
-net = load_pretrained("mnist")
 ```
+
+The networks are not trained; [Tutorial 35](35_model_zoo.md) shows what each of them does.
 
 ## 7. Spike Analysis
 

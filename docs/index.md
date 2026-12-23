@@ -39,9 +39,9 @@ Start here if you need to understand what the software is for:
 - **Identity substrate** — persistent spiking network with checkpointing, trace encoding/decoding, L16 Director control
 - **Network simulation** — Population-Projection-Network with 3 backends (Python, Rust, MPI)
 - **MPI distributed** — simulation distributed across ranks with mpi4py
-- **Model zoo** — 10 pre-built configs, 3 pre-trained weight sets (MNIST, SHD, DVS)
+- **Model zoo** — 10 ready network configurations after published networks, untrained
 - **127-function analysis toolkit** — spike train stats, distance, correlation, causality, decoding (25 modules; source checkout only)
-- **12 visualization plot functions** — raster, voltage, ISI, PSD, cross-correlogram, and more (source checkout only)
+- **12 visualisation plot functions** — raster, voltage, ISI, PSD, cross-correlogram, and more (source checkout only)
 - **13 advanced plasticity rules** — pair/triplet/voltage STDP, BCM, BPTT, TBPTT, EWC, e-prop, R-STDP, MAML, homeostatic, STP, structural
 - **7 biological circuits** — gap junctions, tripartite synapse (astrocyte), Rall dendrite, cortical column, lateral inhibition, WTA, gamma oscillation
 - **Packed bitwise layers** — 64-bit vectorised AND/MUX/XNOR/NOT/CORDIV for high throughput
@@ -49,7 +49,7 @@ Start here if you need to understand what the software is for:
 - **GPU acceleration** — PyTorch CUDA + CuPy backend + JAX JIT training
 - **SNN training** — 6 surrogate gradients, 12 differentiable neuron cells/nets (`nn.Module`), SpikingNet + ConvSpikingNet, `to_sc_weights()` bridge to bitstreams
 - **SCPN layer stack** — 16-layer holonomic model (L1 Quantum → L16 Meta) with JAX acceleration
-- **Equation → Verilog compiler** — supported ODE models to synthesizable Q8.8 fixed-point RTL in one function call ([supported modes](api/equation-native-ir.md))
+- **Equation → Verilog compiler** — supported ODE models to synthesisable Q8.8 fixed-point RTL in one function call ([supported modes](api/equation-native-ir.md))
 - **Verilog RTL** — synthesis-oriented modules, formal-verification collateral, and targeted co-simulation/parity paths
 - **HDC/VSA** — Hyper-dimensional computing for symbolic AI workloads
 - **[NIR bridge](guides/nir_integration.md)** — FPGA backend for [NIR](https://neuroir.org/) (18/18 primitives, recurrent edges, multi-port subgraphs)
@@ -139,7 +139,7 @@ current optional-extra, source-checkout, and Rust workspace decisions.
 - **[Network To Torch Bridge](guides/network_to_torch_bridge.md)** — Explicit differentiable bridge from declarative `Network` graphs to torch execution
 - **[JAX Surrogate Execution Paths](guides/jax_surrogate_paths.md)** — Explicit `custom_vjp` vs legacy `stop_gradient` routes for JAX training
 - **[Equation Units](guides/equation_units.md)** — Opt-in strict dimensional validation for `EquationNeuron` and `from_equations(...)`
-- **[SCPN NeuroCore Bridge API](api/scpn_neurocore.md)** — Canonical `scpn_neurocore` bridge artifacts and datastream packets for cross-repository SCPN workflows
+- **[SCPN NeuroCore Bridge API](api/scpn_neurocore.md)** — Canonical `scpn_neurocore` bridge artefacts and datastream packets for cross-repository SCPN workflows
 - **[API Reference](api/API_REFERENCE.md)** — Python package API
 - **[Studio Federation API](api/federation.md)** — optional Hub manifest, evidence bundle, and verifiable-honesty seal surface
 - **[Rust Engine API](api/rust-engine.md)** — High-performance Rust engine docs

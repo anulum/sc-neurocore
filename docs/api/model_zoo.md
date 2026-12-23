@@ -1,7 +1,7 @@
 # Model Zoo
 
 **Module:** `sc_neurocore.model_zoo`
-**Sub-modules:** `configs` (10 architecture builders), `pretrained` (weight loader)
+**Sub-modules:** `configs` (10 architecture builders), `pretrained` (loader of fixed initial weights)
 **Family:** Pre-configured network-level SNN architectures
 **Purpose:** One-call construction of complete, runnable spiking neural networks
 
@@ -15,10 +15,10 @@ ready for `net.run(duration)`. Each architecture is parameterised from
 a published neuroscience reference and uses biologically plausible
 parameter values from the cited papers.
 
-No trained weight files are shipped with the architecture builders.
-Weights use random initialisation (Xavier/Glorot or uniform). The
-separate `load_pretrained()` function loads pre-initialised `.npz`
-weight files for three classifier architectures.
+No network of the zoo is trained. The builders use random initial
+weights (Xavier/Glorot or uniform). The separate function
+`load_pretrained()` loads fixed initial weights, also random, from
+`.npz` files for the three classifier architectures.
 
 ```python
 from sc_neurocore.model_zoo import brunel_balanced_network
@@ -378,17 +378,18 @@ orientation regardless of the bar's position within their receptive field.
 
 ---
 
-## Pretrained Weight Loading
+## Loading the Fixed Initial Weights
 
 **Module:** `sc_neurocore.model_zoo.pretrained`
 **Function:** `load_pretrained(name: str) → Network`
 
-Loads pre-initialised weights from `.npz` files in
-`sc_neurocore/model_zoo/weights/`. The architecture is built via the
+Despite its name, the function loads no trained weights. The `.npz` files in
+`sc_neurocore/model_zoo/weights/` hold random initial weights, drawn once; no
+data set was used, and the networks do not classify anything. The architecture is built via the
 corresponding builder function, then the Projection CSR data is overwritten
 with dense-to-sparse converted weight matrices.
 
-### Available pretrained models
+### Available weight files
 
 | Name | Builder | Weight file | Projections loaded |
 |------|---------|-------------|-------------------|
@@ -400,7 +401,7 @@ with dense-to-sparse converted weight matrices.
 Converted to CSR via `scipy.sparse.csr_matrix` for efficient sparse-matrix
 vector multiplication during projection propagation.
 
-Pretrained archives are loaded with numpy pickle support disabled. The
+The archives are loaded with NumPy's pickle support disabled. The
 loader rejects missing or unexpected archive members, non-2-D arrays,
 shape mismatches, complex or object arrays, and non-finite values before
 overwriting projection weights.
@@ -413,14 +414,12 @@ arrays are overwritten, so a stale builder or registry entry cannot partially
 mutate a network.
 
 The generated Julia and Mojo mirror files under `src/sc_neurocore/accel/` are
-not dispatched pretrained-weight loaders. The supported runtime boundary for
-pretrained archives is this Python API, backed by the committed `.npz` files
+not dispatched weight loaders. The supported runtime boundary for the
+archives is this Python API, backed by the committed `.npz` files
 and the contract tests documented here.
 
-**Spiking correction:** Weights use Xavier/Glorot with spiking correction
-factor 0.5 (Zenke & Ganguli 2018). This accounts for the fact that SNN
-gradients are noisier than ANN gradients due to the non-differentiable
-spike function.
+**Distribution:** Each matrix is uniform within ±0.5 · √(6 / (inputs + outputs)),
+half the limit of Glorot and Bengio (2010).
 
 ```python
 from sc_neurocore.model_zoo.pretrained import load_pretrained
@@ -569,7 +568,7 @@ PoissonInput generation happens in Python and cannot be dispatched to Rust.
 | Dynamics | 10 | Every config produces spikes under Poisson drive |
 | Scaling | 20 | Parameter sweeps (n_hidden, n_classes, n_layers, g, n_oscillators, n_per_pool, n_neurons, n_channels, n_orientation) |
 | Performance | 10 | Network throughput > threshold for all configs |
-| Pretrained | 8 | Load mnist/shd/dvs, weights differ from default, all produce spikes, unknown name raises ValueError |
+| Weight files | 8 | Load mnist/shd/dvs, weights differ from default, all produce spikes, unknown name raises ValueError |
 | Cross-cutting | 70 | All 10 configs × 7 properties: populations≥2, projections≥1, monitors≥1, stimuli≥1, seed determinism, spike_count analysis, per-neuron ISI |
 | **Total** | **201** | |
 
@@ -580,9 +579,11 @@ See `tests/test_model_zoo*.py`.
 ## Findings
 
 1. **All 10 configs produce spikes** under default Poisson drive within
-   100ms. No silent networks. This confirms that all parameter values
-   from the published references are within the spiking regime for the
-   implemented neuron models.
+   100 ms, but not at the rates of their sources. The outputs of the three
+   classifiers and the Brunel network fire in more than half of all steps,
+   and seven of the eight populations of `cortical_column` stay silent in
+   that time. Set the inputs yourself before you compare a network with
+   its source.
 
 2. **Seed determinism holds for all configs.** Two identical calls with
    seed=42 produce identical spike counts. This is critical for
@@ -610,9 +611,9 @@ See `tests/test_model_zoo*.py`.
 8. **CPG mutual inhibition verified.** Flexor→extensor and extensor→flexor
    both carry weight=−2.0, ensuring alternating burst dynamics.
 
-9. **Pretrained weights differ from default.** The loaded .npz weights
-   are not identical to the default Xavier initialisation, confirming
-   that the weight loading pipeline successfully overwrites the defaults.
+9. **The loaded weights differ from the default ones.** The loader replaces
+   the sparse initial weights of the builder by the dense ones of the file.
+   Both are random; neither is trained.
 
 10. **Rust backend unavailable for all configs.** Every config uses
     PoissonInput, which disables the Rust backend. This is a known

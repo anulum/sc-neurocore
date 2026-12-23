@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5821
+expected_file_count = 5823
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -27,6 +27,10 @@ rationale = "Closed-loop controller from the runtime's drift detection to a new 
 [[file]]
 path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
 rationale = "Show the photonic, DNA storage, swarm and commitment modules on small inputs."
+
+[[file]]
+path = "src/sc_neurocore/model_zoo/configs.py"
+rationale = "State which model configurations have trained weights and which start from random ones."
 
 [[file]]
 path = "src/sc_neurocore/privacy/dp_snn.py"
@@ -87,6 +91,10 @@ rationale = "Whatever rounds follow each other, the budget holds and every round
 [[file]]
 path = "tests/test_native_library_load_order.py"
 rationale = "HDF5 and Julia in one test process"
+
+[[file]]
+path = "tests/test_pretrained.py"
+rationale = "Check what the loader of pretrained models returns for each published name."
 
 [[file]]
 path = "tests/test_quantum_cognition_cli_memory_discipline.py"

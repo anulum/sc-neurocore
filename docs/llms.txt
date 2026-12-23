@@ -49,7 +49,7 @@
 - [Identity Substrate](https://anulum.github.io/sc-neurocore/tutorials/32_identity_substrate/): The identity substrate is a persistent spiking neural network that maintains state across sessions.
 - [Equation-to-Verilog Compiler](https://anulum.github.io/sc-neurocore/tutorials/33_equation_to_verilog/): SC-NeuroCore lowers validated EquationNeuron models to fixed-point Verilog.
 - [ArcaneNeuron](https://anulum.github.io/sc-neurocore/tutorials/34_arcane_neuron/): ArcaneNeuron is the primary AI-optimised neuron model in SC-NeuroCore.
-- [Model Zoo](https://anulum.github.io/sc-neurocore/tutorials/35_model_zoo/): SC-NeuroCore ships 10 pre-built network configurations and 3 pre-trained weight sets.
+- [Model Zoo](https://anulum.github.io/sc-neurocore/tutorials/35_model_zoo/): The model zoo holds ten ready networks.
 - [MPI Distributed Simulation](https://anulum.github.io/sc-neurocore/tutorials/36_mpi_distributed/): SC-NeuroCore supports billion-neuron simulations via MPI (Message Passing Interface).
 - [JAX Training](https://anulum.github.io/sc-neurocore/tutorials/37_jax_training/): SC-NeuroCore supports JAX for JIT-compiled, GPU-accelerated SNN training.
 - [ANN-to-SNN Conversion](https://anulum.github.io/sc-neurocore/tutorials/38_ann_to_snn_conversion/): SC-NeuroCore converts trained PyTorch ANNs to rate-coded spiking neural networks.

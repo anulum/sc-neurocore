@@ -205,7 +205,7 @@ standard exponential-decay LIF:
 The `mnist_classifier` zoo architecture uses StochasticLIFNeuron with
 Xavier weight scaling from Zenke & Ganguli 2018. The SuperSpikeNeuron
 provides the gradient computation that would be needed to *train* those
-weights — the zoo config ships pre-trained weights instead.
+weights. The zoo ships no trained weights for this network.
 
 ### SuperSpike vs E-prop
 

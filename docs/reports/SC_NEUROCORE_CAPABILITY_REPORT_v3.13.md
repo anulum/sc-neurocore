@@ -83,7 +83,7 @@ at the package level. Covers:
 - **Map-based** (6): Rulkov, Chialvo, Izhikevich, etc.
 - **Neural mass** (5): Wilson-Cowan, Jansen-Rit, WongWang, etc.
 - **Hardware emulators** (9): Loihi, Loihi2, TrueNorth, BrainScaleS, SpiNNaker, SpiNNaker2, Akida, NeuroGrid, DPI
-- **AI-optimized** (9): ArcaneNeuron, AttentionGated, PredictiveCoding, MetaPlastic, etc.
+- **AI-optimised** (9): ArcaneNeuron, AttentionGated, PredictiveCoding, MetaPlastic, etc.
 - **Other** (61): bursting, oscillatory, stochastic, population, rate models
 
 All models have Python dataclass implementations with a `step(current) → spike` interface.
@@ -149,7 +149,7 @@ Pure NumPy, zero external dependencies. Covers:
 
 - Statistics: CV, Fano factor, burst detection
 - Distance metrics: Victor-Purpura, van Rossum, SPIKE-distance
-- Synchrony: cross-correlation, STTC, event synchronization
+- Synchrony: cross-correlation, STTC, event synchronisation
 - Information theory: mutual information, transfer entropy
 - Causality: Granger causality, PDC
 - Dimensionality reduction: PCA, GPFA
@@ -174,8 +174,11 @@ Population-Projection-Network architecture with three backends:
 Six topology generators: random, small-world, scale-free, ring,
 grid, all-to-all.
 
-Model zoo: 10 pre-built configurations + 3 pre-trained weight sets
+Model zoo: 10 pre-built configurations + 3 weight sets
 (MNIST, SHD speech, DVS gesture).
+
+Correction of 22 December 2026: this report called the three weight sets
+pre-trained. They are random initial weights; no data set was used.
 
 ---
 
@@ -226,7 +229,7 @@ core production API. They are research prototypes with limited testing.
 | `hdc/base.py` | Hyperdimensional computing encoder and memory | Functional, tested |
 | `transformers/block.py` | Stochastic transformer block | Prototype |
 | `graphs/gnn.py` | Stochastic graph neural network layer | Prototype |
-| `solvers/ising.py` | Ising machine for combinatorial optimization | Prototype |
+| `solvers/ising.py` | Ising machine for combinatorial optimisation | Prototype |
 | `world_model/predictive_model.py` | Model-based planning | Prototype |
 | `interfaces/dvs_input.py` | DVS event camera input | Functional |
 | `interfaces/bci.py` | BCI signal encoder | Prototype |
@@ -252,7 +255,7 @@ identity continuity research:
 - Text-to-spike encoding (LSH), state decoding (PCA + attractor extraction)
 - Checkpoint save/restore (Lazarus protocol)
 - L16 Director controller for cybernetic self-regulation
-- 9 AI-optimized neuron models including ArcaneNeuron
+- 9 AI-optimised neuron models including ArcaneNeuron
 
 This is a research module, not a production inference tool.
 

@@ -47,9 +47,9 @@ numbers in the JOSS paper, README headline, or external outreach.
 | NetworkRunner (fused loop) | **160 models** | — | — | — | — |
 | Network simulation backends | **3** (Python, Rust, MPI) | PyTorch | PyTorch | Lava | C++ codegen |
 | MPI distributed simulation | **Yes** | — | — | — | — |
-| Pre-trained model zoo | **10 configs, 3 weights** | — | — | — | — |
+| Ready network configurations | **10**, untrained | — | — | — | — |
 | Spike train analysis | **127 functions** | — | — | — | — |
-| Visualization plots | **14** | — | — | — | — |
+| Visualisation plots | **14** | — | — | — | — |
 | Advanced plasticity rules | **13** | — | — | — | — |
 | STDP / R-STDP plasticity | Yes | — | Yes | Yes | Yes |
 | Quantum hybrid circuits | **Yes** | — | — | — | — |
@@ -60,7 +60,7 @@ numbers in the JOSS paper, README headline, or external outreach.
 | Connectome generators | Yes | — | — | — | Yes |
 | JAX JIT training | **Yes** | — | — | — | — |
 | CuPy sparse GPU | **Yes** | — | — | — | — |
-| AI-optimized neurons | **9 (ArcaneNeuron + 8)** | — | — | — | — |
+| AI-optimised neurons | **9 (ArcaneNeuron + 8)** | — | — | — | — |
 | Identity substrate | **Yes** (persistent SNN + checkpoint) | — | — | — | — |
 | Neural data compression | **6 codecs** (ISI, predictive, delta, streaming, AER, waveform) | — | — | — | — |
 | Trainable per-synapse delays | **Yes** (DelayLinear, differentiable) | — | — | — | — |
@@ -92,14 +92,14 @@ quadrantChart
 
 1. **Stochastic computing** — Includes bitstream-level
    simulation, packed AND+popcount operations, and Sobol LDS encoding
-2. **FPGA co-design** — IR compiler emits synthesizable SystemVerilog
+2. **FPGA co-design** — IR compiler emits synthesisable SystemVerilog
    and MLIR/CIRCT, with bit-exact Python↔Verilog co-simulation
 3. **Formal verification** — SymbiYosys jobs and formal statements;
    use the generated README inventory for current counts and scope
 4. **Rust SIMD engine** — Architecture-specific dispatch and model wrappers;
    use the generated README inventory for current counts
 5. **Network simulation** — 3 backends (Python, Rust, MPI), 6 topology
-   generators, 10 model zoo configs, 3 pre-trained weight sets
+   generators, 10 ready network configurations
 6. **Analysis toolkit** — Spike train analysis modules; inspect the
    exact release inventory before comparing counts with peer packages
 7. **ArcaneNeuron** — research model with five coupled subsystems
@@ -193,7 +193,7 @@ SC-NeuroCore MNIST classifier (Yosys synthesis, target: iCE40 UP5K):
 | `sc_dense_layer_core` | ~2,400 | ~800 | 2 |
 | 16→10 classifier | ~56K | ~18K | 16 |
 
-This repository includes a path from selected models to synthesizable RTL.
+This repository includes a path from selected models to synthesisable RTL.
 Compare generated modules and target-specific evidence before drawing a
 hardware capability conclusion across frameworks.
 
@@ -206,7 +206,7 @@ hardware capability conclusion across frameworks.
 | Method | Accuracy | Framework | Status |
 |--------|:--------:|-----------|--------|
 | Float baseline (sklearn) | 94.2% | SC-NeuroCore | Verified (stored artifact) |
-| Quantized Q8.8 | 94.2% | SC-NeuroCore | Verified (stored artifact) |
+| Quantised Q8.8 | 94.2% | SC-NeuroCore | Verified (stored artifact) |
 | Stochastic computing (L=1024) | 94.0% | SC-NeuroCore | Verified (stored artifact) |
 | ConvSpikingNet (learnable params) | **99.49%** | **SC-NeuroCore** | Committed 2026-03-26 run, `benchmarks/results/mnist_conv_accuracy_reproducibility.json` |
 | Surrogate gradient SNN | ~97% | snnTorch | Published |
@@ -248,7 +248,7 @@ measurement repeated for each release.
 **Honest assessment**: SC-NeuroCore has 4 GitHub stars and zero citations.
 The competitive advantage is purely technical (stochastic+FPGA). The
 adoption gap is the problem, not the engineering. A published paper
-(JOSS submission planned June 2026), clean MNIST artifact, and external
+(JOSS submission planned June 2026), clean MNIST artefact, and external
 validation are needed to translate engineering quality into credibility.
 
 ---

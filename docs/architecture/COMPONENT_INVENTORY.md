@@ -122,7 +122,7 @@ that are planned but not yet implemented in this repository.
     - Per-synapse delays, spike-gating, weight sparsity exploitation
     - 6 topology generators, 14 visualisation plots
 - **`model_zoo/`**
-    - 10 pre-built network configs, 3 pre-trained weight sets (MNIST, SHD, DVS)
+    - 10 ready network configurations, 3 sets of initial weights in the shapes of the MNIST, SHD and DVS networks
 - **`conversion/`**
     - `convert()`: ANN-to-SNN conversion (PyTorch → rate-coded SNN)
     - `QCFSActivation`: conversion-aware training activation

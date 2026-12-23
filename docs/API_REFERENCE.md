@@ -31360,13 +31360,15 @@ Generates markdown documentation from plugin metadata.
 ## Module `model_zoo.pretrained`
 
 ### Function `load_pretrained(name)`
-Build a model-zoo network and load its shipped pretrained weights.
+Build a classifier of the model zoo and set its weights from the shipped file.
+
+The weights are random initial weights, the same in every call. They are not
+trained, so the network does not classify anything.
 
 Parameters
 ----------
-name:
-    Registered pretrained model name. Supported values are ``"mnist"``,
-    ``"shd"``, and ``"dvs_gesture"``.
+name : str
+    ``"mnist"``, ``"shd"`` or ``"dvs_gesture"``.
 
 Returns
 -------

@@ -1,178 +1,139 @@
-<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SC-NeuroCore — Tutorial 35: ready networks of the model zoo
+-->
 
-# Tutorial 35: Model Zoo — Pre-Built Networks
+# Tutorial 35: Model Zoo
 
-SC-NeuroCore ships 10 pre-built network configurations and 3 pre-trained weight
-sets. Use them as starting points, baselines, or building blocks for larger systems.
+The model zoo holds ten ready networks. Each builder returns a `Network` with its populations, connections, Poisson
+input and spike monitors, so it runs at once. The builders follow the structure of a published network at a smaller size.
+None of them is trained, and none reproduces the results of its source.
 
-## Available Configurations
+| Builder | Neurons | Structure | After |
+|---|---:|---|---|
+| `mnist_classifier` | 922 | 784 → 128 → 10 | Zenke & Ganguli 2018 |
+| `shd_speech_classifier` | 976 | 700 → 256 (recurrent) → 20 | Cramer et al. 2022 |
+| `dvs_gesture_classifier` | 523 | 256 → 256 → 11 | Amir et al. 2017 |
+| `brunel_balanced_network` | 1000 | sparse excitation and inhibition, 4:1 | Brunel 2000 |
+| `cortical_column` | 250 | four layers, excitatory and inhibitory | Potjans & Diesmann 2014 |
+| `central_pattern_generator` | 40 | four pairs of half-centres in a ring | Ijspeert 2008 |
+| `decision_making_circuit` | 580 | two competing pools with shared inhibition | Wang 2002 |
+| `working_memory_circuit` | 500 | ring with slow excitation | the project's own |
+| `auditory_processing` | 80 | cochlea → onset → integration | Goodman & Brette 2010 |
+| `visual_cortex_v1` | 600 | eight orientations, simple → complex | Hubel & Wiesel 1962 |
 
-| Config | Neurons | Topology | Task |
-|--------|--------:|----------|------|
-| `mnist_classifier` | 922 | feedforward 784→128→10 | Digit classification |
-| `shd_speech_classifier` | 976 | feedforward 700→256→20 | Spoken digit recognition |
-| `dvs_gesture_classifier` | 523 | feedforward 256→256→11 | DVS gesture recognition |
-| `brunel_balanced_network` | 1000 | random E/I | Balanced asynchronous state |
-| `cortical_column` | 600 | laminar | 6-layer cortical microcircuit |
-| `central_pattern_generator` | 16 | ring (mutual inhibition) | Locomotion rhythm |
-| `decision_making_circuit` | 720 | competing pools | Evidence accumulation |
-| `working_memory_circuit` | 500 | recurrent excitatory | Persistent activity |
-| `auditory_processing` | 192 | tonotopic | Frequency decomposition |
-| `visual_cortex_v1` | 400 | orientation columns | Edge detection |
+The [Model Zoo API page](../api/model_zoo.md) lists the parameters and connections of each network.
 
-## 1. Load and Run a Configuration
-
-```python
-from sc_neurocore.model_zoo.configs import brunel_balanced_network
-
-# Create a Brunel balanced network
-net = brunel_balanced_network(n_exc=800, n_inh=200)
-
-# Run for 1 second
-net.run(duration=1.0, dt=0.001)
-
-# Access spike monitors (automatically attached)
-for mon in net.spike_monitors:
-    print(f"{mon.label}: {mon.count} spikes")
-```
-
-## 2. MNIST Classifier
-
-The MNIST config creates a 784→128→10 feedforward SNN:
+## 1. Run a Network
 
 ```python
-from sc_neurocore.model_zoo.configs import mnist_classifier
+from sc_neurocore.model_zoo import brunel_balanced_network
 
-net = mnist_classifier(n_hidden=128)
-# Input layer: 784 neurons (one per pixel)
-# Hidden layer: 128 LIF neurons
-# Output layer: 10 LIF neurons (one per digit)
+network = brunel_balanced_network(n_exc=80, n_inh=20)
+network.run(duration=0.1, dt=0.001)  # seconds
+
+for monitor in network.spike_monitors:
+    print(monitor.label, monitor.count)
 ```
 
-### With Pre-Trained Weights
+```text
+exc_spikes 7676
+inh_spikes 1951
+```
+
+Each builder sets the seed, so two runs of the same network give the same spikes. The default input is strong: these
+neurons fire in almost every step, and so do the outputs of the three classifiers, at about 980 spikes per second. In
+`cortical_column` the opposite holds: only one of its eight populations fires in the first tenth of a second. Set the
+inputs yourself before you compare a network with its source.
+
+## 2. Look Inside
 
 ```python
-from sc_neurocore.model_zoo.pretrained import load_pretrained
+from sc_neurocore.model_zoo import central_pattern_generator
 
-net = load_pretrained("mnist")
-# Weights trained with surrogate gradients (95.5% accuracy)
-# Ready to classify — feed pixel values as input currents
+network = central_pattern_generator(n_oscillators=2)
+print([(population.label, population.n) for population in network.populations])
+print(len(network.projections), "projections,", len(network.stimuli), "inputs")
 ```
 
-## 3. All Pre-Trained Weight Sets
+```text
+[('cpg0_flex', 5), ('cpg0_ext', 5), ('cpg1_flex', 5), ('cpg1_ext', 5)]
+6 projections, 4 inputs
+```
 
-| Name | Architecture | Accuracy | Training method |
-|------|-------------|----------|-----------------|
-| `mnist` | FC 784→128→10 | 95.5% | Surrogate gradient (ATan) |
-| `shd` | FC 700→256→20 | — | Surrogate gradient |
-| `dvs_gesture` | FC 256→256→11 | — | Surrogate gradient |
+## 3. Add a Monitor
+
+A returned network can be extended before it runs:
 
 ```python
-from sc_neurocore.model_zoo.pretrained import load_pretrained
+from sc_neurocore.model_zoo import dvs_gesture_classifier
+from sc_neurocore.network import SpikeMonitor
 
-# Load any pretrained network
-net = load_pretrained("shd")
-net = load_pretrained("dvs_gesture")
+network = dvs_gesture_classifier()
+hidden = SpikeMonitor(network.populations[1], label="hidden")
+network.add(hidden)
+network.run(duration=0.02, dt=0.001)
+print(hidden.count > 0)
 ```
 
-## 4. Central Pattern Generator (CPG)
+```text
+True
+```
 
-Generates rhythmic motor patterns for locomotion:
+## 4. The Shipped Weights Are Random, Not Trained
+
+`load_pretrained` builds one of the three classifiers and sets its weights from a file. Its name promises more than the
+files hold: they are initial weights, drawn once from a uniform distribution within half the limit of Glorot and
+Bengio, `0.5 * sqrt(6 / (inputs + outputs))`. No data set was used, and the networks do not classify anything.
 
 ```python
-from sc_neurocore.model_zoo.configs import central_pattern_generator
+import numpy as np
 
-cpg = central_pattern_generator(n_oscillators=4)
-cpg.run(duration=2.0, dt=0.001)
+from sc_neurocore.model_zoo import load_pretrained
 
-# 4 oscillators with mutual inhibition produce quadruped gait patterns
-# Phase-locked at ~90° intervals (walk), ~180° (trot), or ~0° (gallop)
+network = load_pretrained("mnist")
+for projection in network.projections:
+    limit = 0.5 * np.sqrt(6 / (projection.source.n + projection.target.n))
+    print(projection.source.n, projection.target.n, bool(np.abs(projection.data).max() <= limit))
 ```
 
-## 5. Decision-Making Circuit
+```text
+784 128 True
+128 10 True
+```
 
-Two competing neural pools accumulate evidence until one reaches threshold
-(Wang 2002 model):
+They serve as a fixed starting point, for example for a test that needs the same dense weights on every machine. The
+repository does hold a network trained on MNIST, the convolutional `weights/conv_spiking_net_mnist.pt` with 98.91 % on
+the test set. It is not in the installed package; `examples/12_load_pretrained_model.py` in a source checkout loads it.
+
+## 5. Which Backend
+
+All ten networks carry a `PoissonInput`, and the Rust network runner does not support an input inside the network. With
+`backend="rust"` they raise `NotImplementedError`; the default, `backend="auto"`, runs them in Python:
 
 ```python
-from sc_neurocore.model_zoo.configs import decision_making_circuit
+from sc_neurocore.model_zoo import mnist_classifier
 
-dm = decision_making_circuit(n_per_pool=240)
-# Pool A receives slightly stronger input → wins after ~300ms
-dm.run(duration=1.0, dt=0.001)
+try:
+    mnist_classifier().run(duration=0.01, dt=0.001, backend="rust")
+except NotImplementedError as error:
+    print(str(error).split(";")[0])
 ```
 
-## 6. Working Memory
-
-Persistent activity via recurrent excitation (Compte et al. 2000):
-
-```python
-from sc_neurocore.model_zoo.configs import working_memory_circuit
-
-wm = working_memory_circuit(n_neurons=500)
-# Brief input pulse → sustained firing for seconds after input ends
-wm.run(duration=5.0, dt=0.001)
+```text
+Rust backend does not support embedded stimuli (PoissonInput)
 ```
 
-## 7. Cortical Column
-
-6-layer cortical microcircuit (see Tutorial 24 for the 5-population version):
-
-```python
-from sc_neurocore.model_zoo.configs import cortical_column
-
-col = cortical_column(n_layers=6)
-col.run(duration=0.5, dt=0.001)
-```
-
-## 8. Sensory Processing
-
-```python
-from sc_neurocore.model_zoo.configs import auditory_processing, visual_cortex_v1
-
-# Tonotopic frequency decomposition
-aud = auditory_processing(n_channels=32)
-aud.run(duration=0.5, dt=0.001)
-
-# V1 orientation columns (8 orientations × 50 neurons)
-v1 = visual_cortex_v1(n_orientation=8, n_per_orientation=50)
-v1.run(duration=0.3, dt=0.001)
-```
-
-## 9. Customizing Configurations
-
-All configs return a `Network` object — modify before running:
-
-```python
-from sc_neurocore.model_zoo.configs import brunel_balanced_network
-
-net = brunel_balanced_network(n_exc=400, n_inh=100)
-
-# Add a stimulus
-from sc_neurocore.network.stimulus import PoissonInput
-stim = PoissonInput(n=400, rate_hz=20.0, weight=1.5, dt=0.001)
-net.add(stim)
-
-# Add more monitors
-from sc_neurocore.network.monitor import SpikeMonitor
-for pop in net.populations:
-    net.add(SpikeMonitor(pop))
-
-net.run(duration=1.0, dt=0.001)
-```
-
-## 10. Using with Rust Backend
-
-All 10 configs work with the Rust NetworkRunner for 10-100x speedup:
-
-```python
-net = brunel_balanced_network(n_exc=5000, n_inh=1250)
-net.run(duration=1.0, dt=0.001, backend="rust")
-# 6250 neurons, Rayon-parallel, near-linear scaling
-```
+A Hodgkin-Huxley or Wang-Buzsáki neuron needs about half a millisecond of computing time for each step, so a tenth of a
+second of `decision_making_circuit` takes about half a minute.
 
 ## Further Reading
 
-- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md) — Population/Projection/Network API
-- [Tutorial 06: Brunel Network Translation](06_brunel_network_translation.md) — Brian2 comparison
-- [Example 12: Load Pretrained Model](https://github.com/anulum/sc-neurocore/blob/main/examples/12_load_pretrained_model.py)
+- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md) — populations, projections and backends
+- [Tutorial 06: Brunel Network Translation](06_brunel_network_translation.md) — the same network in Brian2
+- [Tutorial 03: Surrogate Gradient Training](03_surrogate_gradient_training.md) — how to train a network

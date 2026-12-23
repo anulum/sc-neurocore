@@ -638,7 +638,6 @@
 "src/sc_neurocore/memristor/memristor_mapper.py" = { DOC105 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/meta_plasticity/meta_plasticity.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 11, DOC203 = 5, DOC601 = 2, DOC602 = 1, DOC603 = 3, DOC605 = 19 }
 "src/sc_neurocore/model_zoo/model_zoo.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC301 = 2 }
-"src/sc_neurocore/model_zoo/pretrained.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/models/zoo.py" = { DOC105 = 2, DOC301 = 2 }
 "src/sc_neurocore/nas/equiv.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/nas/search.py" = { DOC105 = 1 }
