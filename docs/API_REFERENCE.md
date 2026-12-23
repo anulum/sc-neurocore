@@ -1,5 +1,49 @@
 # SC-NeuroCore API Reference
 
+## Module `_hdf5`
+
+### Function `hdf5_dataset(parent, name)`
+Return the dataset stored under a name; a missing one stays the ``KeyError`` of h5py.
+
+Parameters
+----------
+parent : h5py.Group
+    Open file or group that holds the member.
+name : str
+    Name or path of the member, relative to ``parent``.
+
+Returns
+-------
+h5py.Dataset
+    The dataset; its values are not read yet.
+
+Raises
+------
+ValueError
+    If the member is not a dataset.
+
+### Function `hdf5_group(parent, name)`
+Return the group stored under a name; a missing one stays the ``KeyError`` of h5py.
+
+Parameters
+----------
+parent : h5py.Group
+    Open file or group that holds the member.
+name : str
+    Name or path of the member, relative to ``parent``.
+
+Returns
+-------
+h5py.Group
+    The group.
+
+Raises
+------
+ValueError
+    If the member is not a group.
+
+---
+
 ## Module `_host_identity`
 
 ### Function `cpu_model(cpuinfo)`
@@ -2365,14 +2409,14 @@ Read one auditory recording and its label through a selected real reader.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     Local HDF5 file; the caller verifies dataset-manifest identity.
 index : int
     Non-negative recording index, identical in all three datasets.
-maximum_bytes : int
+maximum_bytes : int, default=DEFAULT_SHD_EVENT_BYTES
     Event-result byte budget, default 64 MiB. Zero admits empty rows.
     HDF5 input vectors, IPC bytes and temporary copies are additional memory.
-backend : {"auto", "numpy", "rust", "go", "julia", "mojo"}
+backend : Literal&#91;'auto', 'numpy', 'rust', 'go', 'julia', 'mojo'&#93;, default='auto'
     Auto uses measured ``shd-recording`` order, otherwise Rust, Go, Julia, Mojo then NumPy.
     NumPy reads the recording after every unconfigured native reader is exhausted.
     Rust uses ``SC_NEUROCORE_SHD_RUST_LIBRARY`` or installed
@@ -2389,7 +2433,7 @@ backend : {"auto", "numpy", "rust", "go", "julia", "mojo"}
 
 Returns
 -------
-tuple
+tuple&#91;npt.NDArray&#91;np.float64&#93;, int&#93;
     Writable float64 ``(events, 4)`` x/y/polarity/millisecond array and label.
 
 Raises
@@ -3263,16 +3307,23 @@ Parsed SONATA network with nodes and edges.
 weight or no delay.
 
 - **n_nodes**()
+  - Number of nodes in all populations.
 - **n_edges**()
+  - Number of edges in all populations.
 - **connectivity_matrix**()
   - Build the dense connectivity matrix (n_nodes x n_nodes), rows = targets.
 
 ### Function `import_sonata_nodes(path)`
 Parse a SONATA nodes HDF5 file through libsonata.
 
+Parameters
+----------
+path : str | Path
+    The nodes file.
+
 Returns
 -------
-list of SONATANode
+list&#91;SONATANode&#93;
     Every node of every population, populations in name order.
 
 Raises
@@ -3284,23 +3335,26 @@ ValueError
 ### Function `import_sonata_edges(path)`
 Parse a SONATA edges HDF5 file through libsonata.
 
+A file that is not a SONATA file, or a population without ``edge_type_id``,
+raises ``ValueError``.
+
+Parameters
+----------
+path : str | Path
+    The edges file.
+
 Returns
 -------
-list of SONATAEdge
+list&#91;SONATAEdge&#93;
     Every edge of every population, populations in name order.
-
-Raises
-------
-ValueError
-    The file is not a SONATA file or a population lacks ``edge_type_id``.
 
 ### Function `import_sonata(nodes_path, edges_path)`
 Import a complete SONATA network from nodes + edges files.
 
 Parameters
 ----------
-nodes_path : path to nodes.h5
-edges_path : path to edges.h5 (optional)
+nodes_path : str | Path
+edges_path : str | Path | None, default=None
 
 Returns
 -------
@@ -21782,27 +21836,32 @@ Neuromorphic Datasets Using Saccades", Front. Neurosci. 2015.
 
 Parameters
 ----------
-root : path
+root : str | Path, default='data/nmnist'
     Directory containing the extracted dataset.
-train : bool
+train : bool, default=True
     Load training split if True, test split otherwise.
-dt_ms : float
-    Temporal resolution for synthetic fallback.
-T : int
-    Number of timesteps for synthetic fallback.
-synthetic : bool
-    Force synthetic data generation.
-n_samples : int
+dt_ms : float, default=1.0
+    Width of one step of the synthetic data in milliseconds.
+T : int, default=300
+    Number of steps of the synthetic data.
+synthetic : bool, default=False
+    Generate synthetic data instead of reading files.
+n_samples : int, default=100
     Number of synthetic samples to generate.
-seed : int
+seed : int, default=42
     RNG seed for reproducible synthetic data.
 
 Returns
 -------
-samples : list of ndarray, each shape (N_events, 4)
-    Real recordings use float64 columns &#91;x, y, polarity, timestamp_ms&#93;
-    to avoid float32 timestamp rounding before temporal binning.
-labels : ndarray of int
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    One event array per recording and the class label of each. Real
+    recordings use float64 columns &#91;x, y, polarity, timestamp_ms&#93; to avoid
+    float32 timestamp rounding before temporal binning.
+
+Raises
+------
+FileNotFoundError
+    The directory or the one of the split is missing.
 
 ### Function `load_shd(root, train, dt_ms, T, synthetic, n_samples, seed)`
 Load Spiking Heidelberg Digits (SHD) dataset.
@@ -21815,26 +21874,36 @@ Evaluation of Spiking Neural Networks", IEEE TNNLS 2022.
 
 Parameters
 ----------
-root : path
+root : str | Path, default='data/shd'
     Directory containing shd_train.h5 / shd_test.h5.
-train : bool
+train : bool, default=True
     Load training split if True, test split otherwise.
-dt_ms : float
-    Temporal resolution for binning spikes.
-T : int
-    Number of timesteps for synthetic fallback.
-synthetic : bool
-    Force synthetic data generation.
-n_samples : int
+dt_ms : float, default=1.0
+    Width of one step in milliseconds.
+T : int, default=1000
+    Largest number of steps of a raster; later spikes are dropped.
+synthetic : bool, default=False
+    Generate synthetic data instead of reading files.
+n_samples : int, default=100
     Number of synthetic samples to generate.
-seed : int
+seed : int, default=42
     RNG seed for reproducible synthetic data.
 
 Returns
 -------
-samples : list of ndarray, each shape (T, 700) dtype bool
-    Binned spike trains.
-labels : ndarray of int
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    One boolean raster (steps, channels) per recording and the class label
+    of each.
+
+Raises
+------
+FileNotFoundError
+    The directory or the file of the split is missing.
+
+Notes
+-----
+A member of the file that should be a dataset and is something else is refused with
+``ValueError``, which names the file and the member.
 
 ### Function `load_dvs_cifar10(root, train, dt_ms, T, synthetic, n_samples, seed)`
 Load DVS-CIFAR10 event-camera dataset.
@@ -21847,27 +21916,33 @@ Classification", Front. Neurosci. 2017.
 
 Parameters
 ----------
-root : path
+root : str | Path, default='data/dvs_cifar10'
     Directory containing the extracted dataset.
-train : bool
+train : bool, default=True
     Load training split if True, test split otherwise.
-dt_ms : float
-    Temporal resolution for synthetic fallback.
-T : int
-    Number of timesteps for synthetic fallback.
-synthetic : bool
-    Force synthetic data generation.
-n_samples : int
+dt_ms : float, default=1.0
+    Width of one step of the synthetic data in milliseconds.
+T : int, default=300
+    Number of steps of the synthetic data.
+synthetic : bool, default=False
+    Generate synthetic data instead of reading files.
+n_samples : int, default=100
     Number of synthetic samples to generate.
-seed : int
+seed : int, default=42
     RNG seed for reproducible synthetic data.
 
 Returns
 -------
-samples : list of ndarray, each shape (N_events, 4)
-    Real recordings use float64 columns &#91;x, y, polarity, timestamp_ms&#93;
-    to avoid float32 timestamp rounding before temporal binning.
-labels : ndarray of int
+tuple&#91;list&#91;np.ndarray&#91;Any, Any&#93;&#93;, np.ndarray&#91;Any, Any&#93;&#93;
+    One event array per recording and the class label of each. Real
+    recordings use float64 columns &#91;x, y, polarity, timestamp_ms&#93; to avoid
+    float32 timestamp rounding before temporal binning.
+
+Raises
+------
+FileNotFoundError
+    The directory or the one of the split is missing, or the split holds no
+    ``.npy`` recording.
 
 ---
 
@@ -21878,31 +21953,31 @@ What one supported event dataset is, as its publisher states it.
 
 Attributes
 ----------
-name:
+name : str
     Identifier used by the loaders and the manifest, e.g. ``"shd"``.
-title:
+title : str
     Published name.
-citation:
+citation : str
     The paper to cite.
-doi:
+doi : str
     DOI of that paper.
-url:
+url : str
     Where the publisher distributes the files.
-licence:
+licence : str
     SPDX identifier of the data licence.
-licence_url:
+licence_url : str
     Text of that licence.
-sensor:
+sensor : str
     ``"dvs"`` for an event camera, ``"cochlea"`` for an auditory model.
-geometry:
+geometry : tuple&#91;int, ...&#93;
     ``(width, height)`` of a camera, or ``(channels,)`` of a cochlea.
-polarities:
+polarities : int
     Number of event polarities; ``0`` when events carry none.
-classes:
+classes : int
     Number of labels.
-file_format:
+file_format : str
     The file format the loader reads, including the unit of its times.
-group_key:
+group_key : str
     What a group is, and why it is the leakage unit.
 
 - **to_dict**()
@@ -21921,13 +21996,13 @@ Every file and sample of one event dataset as it lies on disk.
 
 Attributes
 ----------
-dataset:
+dataset : DatasetDescription
     The dataset description.
-version:
+version : str
     The release of the data the user holds, as its publisher names it.
-files:
+files : tuple&#91;FileRecord, ...&#93;
     Every file read, sorted by path.
-samples:
+samples : tuple&#91;SampleRecord, ...&#93;
     Every sample, in loader order.
 
 - **to_dict**()
@@ -21942,11 +22017,11 @@ How the files on disk differ from a manifest.
 
 Attributes
 ----------
-missing:
+missing : tuple&#91;str, ...&#93;
     Files the manifest lists that are not on disk.
-changed:
+changed : tuple&#91;str, ...&#93;
     Files whose size or SHA-256 differs.
-unexpected:
+unexpected : tuple&#91;str, ...&#93;
     Files in the dataset layout that the manifest does not list.
 
 - **ok**()
@@ -21957,11 +22032,11 @@ Scan a dataset directory and record its files and samples.
 
 Parameters
 ----------
-name:
+name : str
     ``"nmnist"``, ``"shd"`` or ``"dvs_cifar10"``.
-root:
+root : str | Path
     Directory in the layout the matching loader reads.
-version:
+version : str
     The release the files come from, as the publisher names it; it is
     recorded, not inferred, because the files do not carry it.
 
@@ -21972,7 +22047,7 @@ EventDatasetManifest
 
 Raises
 ------
-ValueError
+DatasetRefusal
     On an unknown dataset, an empty version, a directory holding none of
     the dataset's files, or a label outside the dataset's classes.
 
@@ -21981,9 +22056,9 @@ Compare the files under ``root`` with a manifest, byte for byte.
 
 Parameters
 ----------
-manifest:
+manifest : EventDatasetManifest
     The manifest an experiment recorded.
-root:
+root : str | Path
     Directory holding the dataset now.
 
 Returns
@@ -21996,7 +22071,7 @@ Read a manifest's JSON form, refusing anything it does not define.
 
 Parameters
 ----------
-data:
+data : Mapping&#91;str, Any&#93;
     The parsed JSON.
 
 Returns
@@ -22006,7 +22081,7 @@ EventDatasetManifest
 
 Raises
 ------
-ValueError
+DatasetRefusal
     On another schema, a missing or unknown field, or a dataset
     description that differs from the one this version supports.
 
@@ -42345,13 +42420,13 @@ Validate measured hardware noise and prepare it for simulation replay.
 ### Class `InterchangeNote`
 One point where crossing the NIR boundary was not exact.
 
-Parameters
+Attributes
 ----------
-kind:
+kind : NoteKind
     ``assumed``, ``approximated`` or ``not-carried``.
-subject:
+subject : str
     The graph (``""``) or the dotted path of the node or edge concerned.
-detail:
+detail : str
     What happened, in words a user can check against the source graph.
 
 - **to_dict**()
@@ -42362,12 +42437,12 @@ Return the NIR version a ``.nir`` file records, if it records one.
 
 Parameters
 ----------
-path:
+path : str | Path
     The ``.nir`` (HDF5) file.
 
 Returns
 -------
-str or None
+str | None
     The version string, or ``None`` when the file stores no version.
 
 ### Function `import_notes(graph, network, *, dt, reset_mode)`
@@ -42375,18 +42450,18 @@ Record what importing ``graph`` as ``network`` assumed or approximated.
 
 Parameters
 ----------
-graph:
+graph : nir.NIRGraph
     The NIR graph that was imported.
-network:
+network : Any
     The parsed ``SCNetwork``, before any execution.
-dt:
+dt : float
     The timestep the importer used.
-reset_mode:
+reset_mode : str
     The reset rule the importer gave spiking nodes.
 
 Returns
 -------
-list of InterchangeNote
+list&#91;InterchangeNote&#93;
     Graph-level notes first, then per-node and per-edge notes in graph order.
 
 ### Function `export_notes(network)`
@@ -42394,12 +42469,12 @@ Record what exporting ``network`` to NIR does not carry.
 
 Parameters
 ----------
-network:
+network : Any
     The ``SCNetwork`` about to be exported.
 
 Returns
 -------
-list of InterchangeNote
+list&#91;InterchangeNote&#93;
     Graph-level notes first, then per-node notes.
 
 ---

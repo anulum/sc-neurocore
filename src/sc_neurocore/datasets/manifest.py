@@ -43,31 +43,31 @@ class DatasetDescription:
 
     Attributes
     ----------
-    name:
+    name : str
         Identifier used by the loaders and the manifest, e.g. ``"shd"``.
-    title:
+    title : str
         Published name.
-    citation:
+    citation : str
         The paper to cite.
-    doi:
+    doi : str
         DOI of that paper.
-    url:
+    url : str
         Where the publisher distributes the files.
-    licence:
+    licence : str
         SPDX identifier of the data licence.
-    licence_url:
+    licence_url : str
         Text of that licence.
-    sensor:
+    sensor : str
         ``"dvs"`` for an event camera, ``"cochlea"`` for an auditory model.
-    geometry:
+    geometry : tuple[int, ...]
         ``(width, height)`` of a camera, or ``(channels,)`` of a cochlea.
-    polarities:
+    polarities : int
         Number of event polarities; ``0`` when events carry none.
-    classes:
+    classes : int
         Number of labels.
-    file_format:
+    file_format : str
         The file format the loader reads, including the unit of its times.
-    group_key:
+    group_key : str
         What a group is, and why it is the leakage unit.
     """
 
@@ -205,13 +205,13 @@ class EventDatasetManifest:
 
     Attributes
     ----------
-    dataset:
+    dataset : DatasetDescription
         The dataset description.
-    version:
+    version : str
         The release of the data the user holds, as its publisher names it.
-    files:
+    files : tuple[FileRecord, ...]
         Every file read, sorted by path.
-    samples:
+    samples : tuple[SampleRecord, ...]
         Every sample, in loader order.
     """
 
@@ -259,11 +259,11 @@ class ManifestVerification:
 
     Attributes
     ----------
-    missing:
+    missing : tuple[str, ...]
         Files the manifest lists that are not on disk.
-    changed:
+    changed : tuple[str, ...]
         Files whose size or SHA-256 differs.
-    unexpected:
+    unexpected : tuple[str, ...]
         Files in the dataset layout that the manifest does not list.
     """
 
@@ -330,14 +330,16 @@ def _relative(root: Path, path: Path) -> str:
 def _shd_samples(root: Path) -> list[SampleRecord]:
     import h5py
 
+    from sc_neurocore._hdf5 import hdf5_dataset
+
     samples: list[SampleRecord] = []
     for split, file in _SHD_FILES.items():
         path = root / file
         if not path.is_file():
             continue
         with h5py.File(path, "r") as handle:
-            labels = handle["labels"][:]
-            speakers = handle["extra"]["speaker"][:]
+            labels = hdf5_dataset(handle, "labels")[:]
+            speakers = hdf5_dataset(handle, "extra/speaker")[:]
             if len(speakers) != len(labels):
                 raise DatasetRefusal(f"{file}: {len(labels)} labels but {len(speakers)} speakers")
             samples.extend(
@@ -358,11 +360,11 @@ def build_manifest(name: str, root: str | Path, *, version: str) -> EventDataset
 
     Parameters
     ----------
-    name:
+    name : str
         ``"nmnist"``, ``"shd"`` or ``"dvs_cifar10"``.
-    root:
+    root : str | Path
         Directory in the layout the matching loader reads.
-    version:
+    version : str
         The release the files come from, as the publisher names it; it is
         recorded, not inferred, because the files do not carry it.
 
@@ -373,7 +375,7 @@ def build_manifest(name: str, root: str | Path, *, version: str) -> EventDataset
 
     Raises
     ------
-    ValueError
+    DatasetRefusal
         On an unknown dataset, an empty version, a directory holding none of
         the dataset's files, or a label outside the dataset's classes.
     """
@@ -411,9 +413,9 @@ def verify_manifest(manifest: EventDatasetManifest, root: str | Path) -> Manifes
 
     Parameters
     ----------
-    manifest:
+    manifest : EventDatasetManifest
         The manifest an experiment recorded.
-    root:
+    root : str | Path
         Directory holding the dataset now.
 
     Returns
@@ -452,7 +454,7 @@ def manifest_from_dict(data: Mapping[str, Any]) -> EventDatasetManifest:
 
     Parameters
     ----------
-    data:
+    data : Mapping[str, Any]
         The parsed JSON.
 
     Returns
@@ -462,7 +464,7 @@ def manifest_from_dict(data: Mapping[str, Any]) -> EventDatasetManifest:
 
     Raises
     ------
-    ValueError
+    DatasetRefusal
         On another schema, a missing or unknown field, or a dataset
         description that differs from the one this version supports.
     """

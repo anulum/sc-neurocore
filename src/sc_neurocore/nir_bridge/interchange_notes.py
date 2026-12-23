@@ -61,13 +61,13 @@ _POOLING_NAMES = frozenset({"SCSumPool2dNode", "SCAvgPool2dNode"})
 class InterchangeNote:
     """One point where crossing the NIR boundary was not exact.
 
-    Parameters
+    Attributes
     ----------
-    kind:
+    kind : NoteKind
         ``assumed``, ``approximated`` or ``not-carried``.
-    subject:
+    subject : str
         The graph (``""``) or the dotted path of the node or edge concerned.
-    detail:
+    detail : str
         What happened, in words a user can check against the source graph.
     """
 
@@ -85,20 +85,22 @@ def read_nir_file_version(path: str | Path) -> str | None:
 
     Parameters
     ----------
-    path:
+    path : str | Path
         The ``.nir`` (HDF5) file.
 
     Returns
     -------
-    str or None
+    str | None
         The version string, or ``None`` when the file stores no version.
     """
     import h5py
 
+    from sc_neurocore._hdf5 import hdf5_dataset
+
     with h5py.File(str(path), "r") as handle:
         if "version" not in handle:
             return None
-        raw = handle["version"][()]
+        raw = hdf5_dataset(handle, "version")[()]
     return raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
 
 
@@ -122,18 +124,18 @@ def import_notes(
 
     Parameters
     ----------
-    graph:
+    graph : nir.NIRGraph
         The NIR graph that was imported.
-    network:
+    network : Any
         The parsed ``SCNetwork``, before any execution.
-    dt:
+    dt : float
         The timestep the importer used.
-    reset_mode:
+    reset_mode : str
         The reset rule the importer gave spiking nodes.
 
     Returns
     -------
-    list of InterchangeNote
+    list[InterchangeNote]
         Graph-level notes first, then per-node and per-edge notes in graph order.
     """
     notes = (
@@ -221,12 +223,12 @@ def export_notes(network: Any) -> list[InterchangeNote]:
 
     Parameters
     ----------
-    network:
+    network : Any
         The ``SCNetwork`` about to be exported.
 
     Returns
     -------
-    list of InterchangeNote
+    list[InterchangeNote]
         Graph-level notes first, then per-node notes.
     """
     classes = set(_node_class_names(network))

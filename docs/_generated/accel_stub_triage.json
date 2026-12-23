@@ -2482,7 +2482,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/loaders.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "117/164",
+          "verbatim_line_share": "114/164",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2491,7 +2491,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/datasets/loaders.jl",
           "rule": "header",
-          "verbatim_line_share": "62/117",
+          "verbatim_line_share": "59/117",
           "loaders": [],
           "named_by": [],
           "declared": null

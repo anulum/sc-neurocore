@@ -101,27 +101,32 @@ def load_nmnist(
 
     Parameters
     ----------
-    root : path
+    root : str | Path, default='data/nmnist'
         Directory containing the extracted dataset.
-    train : bool
+    train : bool, default=True
         Load training split if True, test split otherwise.
-    dt_ms : float
-        Temporal resolution for synthetic fallback.
-    T : int
-        Number of timesteps for synthetic fallback.
-    synthetic : bool
-        Force synthetic data generation.
-    n_samples : int
+    dt_ms : float, default=1.0
+        Width of one step of the synthetic data in milliseconds.
+    T : int, default=300
+        Number of steps of the synthetic data.
+    synthetic : bool, default=False
+        Generate synthetic data instead of reading files.
+    n_samples : int, default=100
         Number of synthetic samples to generate.
-    seed : int
+    seed : int, default=42
         RNG seed for reproducible synthetic data.
 
     Returns
     -------
-    samples : list of ndarray, each shape (N_events, 4)
-        Real recordings use float64 columns [x, y, polarity, timestamp_ms]
-        to avoid float32 timestamp rounding before temporal binning.
-    labels : ndarray of int
+    tuple[list[np.ndarray[Any, Any]], np.ndarray[Any, Any]]
+        One event array per recording and the class label of each. Real
+        recordings use float64 columns [x, y, polarity, timestamp_ms] to avoid
+        float32 timestamp rounding before temporal binning.
+
+    Raises
+    ------
+    FileNotFoundError
+        The directory or the one of the split is missing.
     """
     if synthetic:
         return _synthetic_event_dataset(
@@ -159,19 +164,20 @@ def _parse_nmnist_bin(path: Path) -> np.ndarray[Any, Any]:
     2015): byte 0 is the x address, byte 1 the y address, the top bit of
     byte 2 the polarity, and the remaining 23 bits the timestamp in
     microseconds, most significant first. The 34 x 34 sensor needs six
-    address bits per axis, so the addresses are whole bytes.
+    address bits per axis, so the addresses are whole bytes. A file that ends
+    with an incomplete event raises ``ValueError``.
+
+    Parameters
+    ----------
+    path : Path
+        The recording.
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         Columns ``[x, y, polarity, timestamp_ms]``; the timestamp is the
         recorded microseconds divided by 1000, retained in float64 so a
         float32 conversion cannot shift temporal bins or window boundaries.
-
-    Raises
-    ------
-    ValueError
-        The file ends with an incomplete 40-bit event.
     """
     from sc_neurocore.accel.event_recordings import decode_nmnist_recording
 
@@ -197,26 +203,36 @@ def load_shd(
 
     Parameters
     ----------
-    root : path
+    root : str | Path, default='data/shd'
         Directory containing shd_train.h5 / shd_test.h5.
-    train : bool
+    train : bool, default=True
         Load training split if True, test split otherwise.
-    dt_ms : float
-        Temporal resolution for binning spikes.
-    T : int
-        Number of timesteps for synthetic fallback.
-    synthetic : bool
-        Force synthetic data generation.
-    n_samples : int
+    dt_ms : float, default=1.0
+        Width of one step in milliseconds.
+    T : int, default=1000
+        Largest number of steps of a raster; later spikes are dropped.
+    synthetic : bool, default=False
+        Generate synthetic data instead of reading files.
+    n_samples : int, default=100
         Number of synthetic samples to generate.
-    seed : int
+    seed : int, default=42
         RNG seed for reproducible synthetic data.
 
     Returns
     -------
-    samples : list of ndarray, each shape (T, 700) dtype bool
-        Binned spike trains.
-    labels : ndarray of int
+    tuple[list[np.ndarray[Any, Any]], np.ndarray[Any, Any]]
+        One boolean raster (steps, channels) per recording and the class label
+        of each.
+
+    Raises
+    ------
+    FileNotFoundError
+        The directory or the file of the split is missing.
+
+    Notes
+    -----
+    A member of the file that should be a dataset and is something else is refused with
+    ``ValueError``, which names the file and the member.
     """
     if synthetic:
         return _synthetic_shd(n_samples, T, dt_ms, seed)
@@ -228,11 +244,13 @@ def load_shd(
         raise FileNotFoundError(f"{h5_path.resolve()} not found. Download from {_SHD_URL}")
     import h5py
 
+    from sc_neurocore._hdf5 import hdf5_dataset
+
     samples: list[np.ndarray[Any, Any]] = []
     with h5py.File(h5_path, "r") as f:
-        spike_times = f["spikes"]["times"]
-        spike_units = f["spikes"]["units"]
-        raw_labels = f["labels"][:]
+        spike_times = hdf5_dataset(f, "spikes/times")
+        spike_units = hdf5_dataset(f, "spikes/units")
+        raw_labels = hdf5_dataset(f, "labels")[:]
         for i in range(len(raw_labels)):
             times = np.asarray(spike_times[i], dtype=np.float64) * 1000.0
             units = np.asarray(spike_units[i])
@@ -293,27 +311,33 @@ def load_dvs_cifar10(
 
     Parameters
     ----------
-    root : path
+    root : str | Path, default='data/dvs_cifar10'
         Directory containing the extracted dataset.
-    train : bool
+    train : bool, default=True
         Load training split if True, test split otherwise.
-    dt_ms : float
-        Temporal resolution for synthetic fallback.
-    T : int
-        Number of timesteps for synthetic fallback.
-    synthetic : bool
-        Force synthetic data generation.
-    n_samples : int
+    dt_ms : float, default=1.0
+        Width of one step of the synthetic data in milliseconds.
+    T : int, default=300
+        Number of steps of the synthetic data.
+    synthetic : bool, default=False
+        Generate synthetic data instead of reading files.
+    n_samples : int, default=100
         Number of synthetic samples to generate.
-    seed : int
+    seed : int, default=42
         RNG seed for reproducible synthetic data.
 
     Returns
     -------
-    samples : list of ndarray, each shape (N_events, 4)
-        Real recordings use float64 columns [x, y, polarity, timestamp_ms]
-        to avoid float32 timestamp rounding before temporal binning.
-    labels : ndarray of int
+    tuple[list[np.ndarray[Any, Any]], np.ndarray[Any, Any]]
+        One event array per recording and the class label of each. Real
+        recordings use float64 columns [x, y, polarity, timestamp_ms] to avoid
+        float32 timestamp rounding before temporal binning.
+
+    Raises
+    ------
+    FileNotFoundError
+        The directory or the one of the split is missing, or the split holds no
+        ``.npy`` recording.
     """
     if synthetic:
         return _synthetic_event_dataset(
@@ -359,7 +383,7 @@ def _parse_dvs_npy(path: Path) -> np.ndarray[Any, Any]:
 
     Returns
     -------
-    numpy.ndarray
+    np.ndarray[Any, Any]
         An ``(N, 4)`` float64 array retaining the recorded millisecond times.
 
     Raises

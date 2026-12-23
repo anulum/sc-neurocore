@@ -443,8 +443,8 @@ layers = [
     quantum_cognition : recorders : solvers : sources : spike_train_statistics : synapses : utils""",
     # Foundations that import no other part.
     """\
-    _host_identity : _native : _source_checkout : _version : constants : exceptions : license : refusals : \
-    runtime_lanes""",
+    _hdf5 : _host_identity : _native : _source_checkout : _version : constants : exceptions : license : \
+    refusals : runtime_lanes""",
 ]
 ignored_imports = [
     "sc_neurocore.accel.mojo.sc_compte_wm_network -> sc_neurocore.network.sc_compte_wm",
@@ -488,6 +488,7 @@ id = "no-web-framework"
 name = "The models and the compiler never import the web framework"
 type = "forbidden"
 source_modules = [
+    "sc_neurocore._hdf5",
     "sc_neurocore._host_identity",
     "sc_neurocore._native",
     "sc_neurocore._source_checkout",

@@ -104,10 +104,12 @@ class SONATANetwork:
 
     @property
     def n_nodes(self) -> int:
+        """Number of nodes in all populations."""
         return len(self.nodes)
 
     @property
     def n_edges(self) -> int:
+        """Number of edges in all populations."""
         return len(self.edges)
 
     def connectivity_matrix(self) -> np.ndarray[Any, Any]:
@@ -115,6 +117,11 @@ class SONATANetwork:
 
         Nodes are ordered as in ``nodes``; parallel edges between the same pair
         add their weights.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Summed weights, zero where no edge runs.
 
         Raises
         ------
@@ -141,6 +148,18 @@ class SONATANetwork:
 def _require_sonata_file(path: str | Path, group: str) -> Any:
     """Check the SONATA magic and return the file's version.
 
+    Parameters
+    ----------
+    path : str | Path
+        The HDF5 file.
+    group : str
+        The root group it must hold, ``nodes`` or ``edges``.
+
+    Returns
+    -------
+    Any
+        The version as a list of integers, or None when the file states none.
+
     Raises
     ------
     ValueError
@@ -163,6 +182,20 @@ def _require_sonata_file(path: str | Path, group: str) -> Any:
 def _population_type_ids(path: str | Path, group: str, population: str) -> list[int]:
     """Check what libsonata needs of a population and return its type ids.
 
+    Parameters
+    ----------
+    path : str | Path
+        The HDF5 file.
+    group : str
+        ``nodes`` or ``edges``.
+    population : str
+        Name of the population.
+
+    Returns
+    -------
+    list[int]
+        The type id of each member, in file order.
+
     Raises
     ------
     ValueError
@@ -171,15 +204,18 @@ def _population_type_ids(path: str | Path, group: str, population: str) -> list[
     """
     import h5py
 
+    from sc_neurocore._hdf5 import hdf5_dataset, hdf5_group
+
     kind = group[:-1]  # "node" or "edge"
     dataset = f"{kind}_type_id"
     with h5py.File(path, "r") as handle:
-        members = handle[group][population]
+        members = hdf5_group(handle, f"{group}/{population}")
         if dataset not in members:
             raise ValueError(f"SONATA {group} population {population!r} has no {dataset} dataset")
-        values = members[dataset][:]
-        group_ids = members[f"{kind}_group_id"][:] if f"{kind}_group_id" in members else []
-        size = len(members["source_node_id"]) if kind == "edge" else len(values)
+        values = hdf5_dataset(members, dataset)[:]
+        group_id = f"{kind}_group_id"
+        group_ids = hdf5_dataset(members, group_id)[:] if group_id in members else []
+        size = len(hdf5_dataset(members, "source_node_id")) if kind == "edge" else len(values)
     if len(set(int(value) for value in group_ids)) > 1:
         raise ValueError(
             f"SONATA {group} population {population!r} spans several property groups; "
@@ -195,6 +231,18 @@ def _population_type_ids(path: str | Path, group: str, population: str) -> list[
 
 def _attribute_columns(population: Any, names: Iterable[str]) -> dict[str, list[Any]]:
     """Read every attribute for every member of a single-group population.
+
+    Parameters
+    ----------
+    population : Any
+        An open libsonata population.
+    names : Iterable[str]
+        The attributes to read.
+
+    Returns
+    -------
+    dict[str, list[Any]]
+        One column per attribute, in name order.
 
     Raises
     ------
@@ -223,9 +271,14 @@ def _plain(value: Any) -> Any:
 def import_sonata_nodes(path: str | Path) -> list[SONATANode]:
     """Parse a SONATA nodes HDF5 file through libsonata.
 
+    Parameters
+    ----------
+    path : str | Path
+        The nodes file.
+
     Returns
     -------
-    list of SONATANode
+    list[SONATANode]
         Every node of every population, populations in name order.
 
     Raises
@@ -272,15 +325,18 @@ def import_sonata_nodes(path: str | Path) -> list[SONATANode]:
 def import_sonata_edges(path: str | Path) -> list[SONATAEdge]:
     """Parse a SONATA edges HDF5 file through libsonata.
 
+    A file that is not a SONATA file, or a population without ``edge_type_id``,
+    raises ``ValueError``.
+
+    Parameters
+    ----------
+    path : str | Path
+        The edges file.
+
     Returns
     -------
-    list of SONATAEdge
+    list[SONATAEdge]
         Every edge of every population, populations in name order.
-
-    Raises
-    ------
-    ValueError
-        The file is not a SONATA file or a population lacks ``edge_type_id``.
     """
     import libsonata
 
@@ -327,8 +383,8 @@ def import_sonata(
 
     Parameters
     ----------
-    nodes_path : path to nodes.h5
-    edges_path : path to edges.h5 (optional)
+    nodes_path : str | Path
+    edges_path : str | Path | None, default=None
 
     Returns
     -------

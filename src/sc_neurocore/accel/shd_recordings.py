@@ -174,8 +174,12 @@ def _read_numpy(path: Path, index: int, maximum: int) -> tuple[npt.NDArray[np.fl
     """Read the same numeric variable-length row contract through h5py."""
     import h5py
 
+    from sc_neurocore._hdf5 import hdf5_dataset
+
     with h5py.File(path, "r") as handle:
-        times, units, labels = handle["spikes/times"], handle["spikes/units"], handle["labels"]
+        times = hdf5_dataset(handle, "spikes/times")
+        units = hdf5_dataset(handle, "spikes/units")
+        labels = hdf5_dataset(handle, "labels")
         if times.ndim != 1 or units.shape != times.shape or labels.shape != times.shape:
             raise ValueError("SHD datasets must have matching recording counts")
         if index >= len(labels):
@@ -212,14 +216,14 @@ def read_shd_recording(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Local HDF5 file; the caller verifies dataset-manifest identity.
     index : int
         Non-negative recording index, identical in all three datasets.
-    maximum_bytes : int
+    maximum_bytes : int, default=DEFAULT_SHD_EVENT_BYTES
         Event-result byte budget, default 64 MiB. Zero admits empty rows.
         HDF5 input vectors, IPC bytes and temporary copies are additional memory.
-    backend : {"auto", "numpy", "rust", "go", "julia", "mojo"}
+    backend : Literal['auto', 'numpy', 'rust', 'go', 'julia', 'mojo'], default='auto'
         Auto uses measured ``shd-recording`` order, otherwise Rust, Go, Julia, Mojo then NumPy.
         NumPy reads the recording after every unconfigured native reader is exhausted.
         Rust uses ``SC_NEUROCORE_SHD_RUST_LIBRARY`` or installed
@@ -236,7 +240,7 @@ def read_shd_recording(
 
     Returns
     -------
-    tuple
+    tuple[npt.NDArray[np.float64], int]
         Writable float64 ``(events, 4)`` x/y/polarity/millisecond array and label.
 
     Raises

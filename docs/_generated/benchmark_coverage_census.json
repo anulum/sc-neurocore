@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 29,
-    "outdated": 146,
+    "current": 27,
+    "outdated": 148,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2460,7 +2460,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "pyproject.toml",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/accel/shd_recordings.py"
       ],
       "currency": "outdated",
       "name": "address_event_backends.json"
@@ -2554,11 +2555,17 @@
       "name": "bench_nagumo_sato_and_sc_adaptive_map.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/interchange_notes.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_graph.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/nir_bridge/interchange_notes.py"
+      ],
+      "currency": "outdated",
       "name": "bench_nir_interop.json"
     },
     {
