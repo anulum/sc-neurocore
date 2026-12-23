@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestFederatedRound from former test_federated_sc.py
+# SC-NeuroCore — Complete rounds of federated learning
 
-"""Focused suite: TestFederatedRound from former test_federated_sc.py."""
+"""Complete federated rounds: result, refusal, clipping, privacy budget and audit log."""
 
 from __future__ import annotations
 
@@ -232,7 +232,28 @@ class TestFederatedRound:
             fr.run(data, labels)
         np.testing.assert_array_equal(fr.clients[0].local_weights, start)
         fr.clients[0].local_train(data[0], labels[0])
-        assert not np.array_equal(fr.clients[0].local_weights, start)
+        trained = fr.clients[0].local_weights
+        assert trained is not None
+        assert not np.array_equal(trained, start)
+
+    def test_a_clipped_update_is_shorter_and_keeps_its_direction(self) -> None:
+        """The round shortens the gradient (6, 4, 1) to length one and cuts no single value off."""
+        length = 65535
+        encoder = SCGradientEncoder(bitstream_length=length, dp=DPMechanism(epsilon=50.0))
+        training = FederatedRound(
+            [FederatedClient(0, encoder, local_weights=np.zeros(3))],
+            FederatedAggregator(num_clients=1, bitstream_length=length),
+            PrivacyAccountant(target_epsilon=1e9),
+            clip_norm=1.0,
+        )
+        gradient = np.array([6.0, 4.0, 1.0])
+        # With weights 0 and the identity as data, the gradient is -2 / 3 of the labels.
+        update = training.run([np.eye(3)], [-1.5 * gradient])
+        assert update is not None
+        # One bit of the stream stands for 2 / length of the range from -1 to 1.
+        np.testing.assert_allclose(
+            update, gradient / np.linalg.norm(gradient), rtol=0, atol=4 / length
+        )
 
     def test_audit_log_integration(self) -> None:
         """Two rounds are written to the audit log in order."""
