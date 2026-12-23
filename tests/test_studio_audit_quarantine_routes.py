@@ -185,7 +185,7 @@ def test_studio_audit_quarantine_archive_purge_route_removes_prune_candidates(
 
     purge_response = client.post(
         "/api/studio/audit/quarantine/archive/purge",
-        json={"retain_latest": 1},
+        json={"retain_latest": 1, "reviewed_job_ids": archive_job_ids[:1]},
         headers=headers,
     )
     body = purge_response.json()
@@ -325,7 +325,7 @@ def test_studio_audit_quarantine_archive_routes_require_admin(
     )
     purge_response = client.post(
         "/api/studio/audit/quarantine/archive/purge",
-        json={"retain_latest": 1},
+        json={"retain_latest": 1, "reviewed_job_ids": ["sj_absent"]},
         headers={"x-studio-principal": "operator-1", "x-studio-roles": "studio.viewer"},
     )
 

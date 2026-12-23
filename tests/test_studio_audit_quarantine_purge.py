@@ -89,13 +89,14 @@ def _plan(client: TestClient, retain_latest: int) -> dict[str, list[object]]:
     }
 
 
-def test_a_purge_without_a_review_removes_every_candidate(
+def test_a_purge_removes_every_reviewed_candidate(
     app: FastAPI, client: TestClient, tmp_path: Path
 ) -> None:
-    """A script that keeps the newest archives needs no review."""
+    """A script that keeps the newest archives sends the candidates of the plan it read."""
     first, second, newest = (_archive(_manager(app)) for _ in range(3))
 
-    body = client.post(PURGE, json={"retain_latest": 1}).json()
+    request = {"retain_latest": 1, "reviewed_job_ids": _plan(client, 1)["prune_candidate"]}
+    body = client.post(PURGE, json=request).json()
 
     assert body["schema_version"] == STUDIO_AUDIT_QUARANTINE_ARCHIVE_PURGE_SCHEMA_VERSION
     assert _ids(body["purged_entries"]) == [second, first]
@@ -164,17 +165,14 @@ def test_a_job_of_another_owner_is_no_archive(app: FastAPI, client: TestClient) 
     assert manager.record(other.job_id).status == "completed"
 
 
-@pytest.mark.parametrize("reviewed", [False, True])
 def test_a_refused_archive_does_not_end_the_purge(
-    app: FastAPI, client: TestClient, tmp_path: Path, reviewed: bool
+    app: FastAPI, client: TestClient, tmp_path: Path
 ) -> None:
     """The others go, and the answer says which one stays and why."""
     first, blocked, _newest = (_archive(_manager(app)) for _ in range(3))
     (tmp_path / "jobs" / f".purge-{blocked}").mkdir()
 
-    request: dict[str, object] = {"retain_latest": 1}
-    if reviewed:
-        request["reviewed_job_ids"] = [first, blocked]
+    request = {"retain_latest": 1, "reviewed_job_ids": [first, blocked]}
     response = client.post(PURGE, json=request)
 
     assert response.status_code == 200, response.text
@@ -209,14 +207,26 @@ def test_an_archive_that_disappears_during_the_purge_is_missing(app: FastAPI) ->
     ]
 
 
-@pytest.mark.parametrize("reviewed", [[], [""], ["x" * 129], ["sj"] * 1001, "sj"])
-def test_a_malformed_review_removes_nothing(
-    app: FastAPI, client: TestClient, reviewed: object
+@pytest.mark.parametrize(
+    "review",
+    [
+        {},
+        {"reviewed_job_ids": None},
+        {"reviewed_job_ids": []},
+        {"reviewed_job_ids": [""]},
+        {"reviewed_job_ids": ["x" * 129]},
+        {"reviewed_job_ids": ["sj"] * 1001},
+        {"reviewed_job_ids": "sj"},
+    ],
+    ids=["absent", "null", "empty", "empty-id", "long-id", "too-many", "text"],
+)
+def test_a_request_without_a_usable_review_removes_nothing(
+    app: FastAPI, client: TestClient, review: dict[str, object]
 ) -> None:
-    """A review that names nothing, or no ids, is refused before the plan is made."""
+    """A request that does not say what was reviewed is refused before the plan is made."""
     old, newest = _archive(_manager(app)), _archive(_manager(app))
 
-    response = client.post(PURGE, json={"retain_latest": 1, "reviewed_job_ids": reviewed})
+    response = client.post(PURGE, json={"retain_latest": 1, **review})
 
     assert response.status_code == 422
     assert {record.job_id for record in _manager(app).list_records()} == {old, newest}

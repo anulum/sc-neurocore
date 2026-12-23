@@ -4154,7 +4154,7 @@
         "type": "object"
       },
       "StudioAuditQuarantineArchivePurgeRequest": {
-        "description": "Request body for admin audit quarantine archive retention purges.\n\n``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed;\nwith it no other archive is removed.",
+        "description": "Request body for admin audit quarantine archive retention purges.\n\n``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed. It is\nrequired, and no other archive is removed, because a purge cannot be undone.",
         "properties": {
           "retain_latest": {
             "default": 10,
@@ -4164,24 +4164,20 @@
             "type": "integer"
           },
           "reviewed_job_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "maxLength": 128,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 1000,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reviewed Job Ids"
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Reviewed Job Ids",
+            "type": "array"
           }
         },
+        "required": [
+          "reviewed_job_ids"
+        ],
         "title": "StudioAuditQuarantineArchivePurgeRequest",
         "type": "object"
       },
@@ -9949,7 +9945,7 @@
     },
     "/api/studio/audit/quarantine/archive/purge": {
       "post": {
-        "description": "Purge the prune candidates, only the reviewed ones if the request names them.",
+        "description": "Purge the prune candidates that were reviewed, and no other archive.",
         "operationId": "api_studio_audit_quarantine_archive_purge_api_studio_audit_quarantine_archive_purge_post",
         "requestBody": {
           "content": {

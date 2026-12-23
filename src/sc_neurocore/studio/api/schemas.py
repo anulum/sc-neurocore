@@ -601,13 +601,13 @@ class StudioAuditQuarantineArchiveRestoreRequest(BaseModel):
 class StudioAuditQuarantineArchivePurgeRequest(BaseModel):
     """Request body for admin audit quarantine archive retention purges.
 
-    ``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed;
-    with it no other archive is removed.
+    ``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed. It is
+    required, and no other archive is removed, because a purge cannot be undone.
     """
 
     retain_latest: int = Field(default=10, ge=1, le=1000)
-    reviewed_job_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] | None = Field(
-        default=None, min_length=1, max_length=1000
+    reviewed_job_ids: list[Annotated[str, Field(min_length=1, max_length=128)]] = Field(
+        min_length=1, max_length=1000
     )
 
 

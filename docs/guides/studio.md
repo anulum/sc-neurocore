@@ -1345,9 +1345,13 @@ through `POST /api/studio/audit/quarantine/archive/purge` with
 the retention plan and removes only archive jobs marked as `prune_candidate`;
 retained archives and non-archive jobs are left untouched. `reviewed_job_ids`
 holds the job ids of the prune candidates that were reviewed, 1 to 1000 of them.
-With it, an archive that became a candidate since the review stays, listed in
-`retained_entries` with its disposition `prune_candidate`. Without it every
-candidate is removed, which suits a script that keeps the newest archives.
+It is required: a removed archive cannot be brought back, so a request that does
+not say what was reviewed is refused with HTTP 422 and removes nothing. An
+archive that became a candidate since the review stays, listed in
+`retained_entries` with its disposition `prune_candidate`. A script that keeps
+the newest archives reads the plan from
+`GET /api/studio/audit/quarantine/archive/retention` first and sends the ids of
+its candidates.
 `not_purged` names each archive that should have gone and did not, with a
 `message` and a `reason`: `retained` if it is among the newest now, `missing` if
 there is no such archive, `refused` if the job service would not remove it. One

@@ -53063,8 +53063,8 @@ Request body for admin audit quarantine archive restore materialization.
 ### Class `StudioAuditQuarantineArchivePurgeRequest`
 Request body for admin audit quarantine archive retention purges.
 
-``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed;
-with it no other archive is removed.
+``reviewed_job_ids`` holds the prune candidates of the plan that was reviewed. It is
+required, and no other archive is removed, because a purge cannot be undone.
 
 
 ### Class `StudioTrainingWeightRestoreRequest`
