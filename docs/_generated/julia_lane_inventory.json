@@ -848,7 +848,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/distance.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "181/319",
+      "verbatim_line_share": "177/319",
       "transcription_candidates": []
     },
     {
@@ -8025,7 +8025,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/utils/bitstreams.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "45/192",
+      "verbatim_line_share": "44/192",
       "transcription_candidates": []
     },
     {
@@ -8095,7 +8095,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/utils/lds_decorrelation.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "20/45",
+      "verbatim_line_share": "18/45",
       "transcription_candidates": []
     },
     {

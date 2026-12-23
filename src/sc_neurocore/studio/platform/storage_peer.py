@@ -98,7 +98,10 @@ def require_storage_supervisor_identity(channel: socket.socket, *, expected_uid:
     peer = require_storage_peer(channel, expected_uid=expected_uid)
     pidfd: int | None = None
     try:
-        pidfd = _PIDFD.unpack(channel.getsockopt(socket.SOL_SOCKET, _SO_PEERPIDFD, _PIDFD.size))[0]
+        received: int = _PIDFD.unpack(
+            channel.getsockopt(socket.SOL_SOCKET, _SO_PEERPIDFD, _PIDFD.size)
+        )[0]
+        pidfd = received
         # Named invariant (owner ruling 2026-12-18): the kernel answers this option with an open
         # descriptor or with an error, which getsockopt raises, never with a negative number.
         if pidfd < 0:  # pragma: no cover - named invariant

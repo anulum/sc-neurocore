@@ -11,6 +11,9 @@
 Tier: research.
 """
 
+from importlib import import_module
+from typing import Any
+
 __tier__ = "research"
 
 # Re-export the compiled Rust extension so downstream callers can spell
@@ -18,8 +21,9 @@ __tier__ = "research"
 # The extension may legitimately be absent (e.g. wheel-only install
 # without maturin build); absorb the ImportError so module import
 # never hard-fails, and callers gate runtime use on the attribute.
+stochastic_doctor_core: Any
 try:
-    from . import stochastic_doctor_core  # type: ignore[attr-defined]
+    stochastic_doctor_core = import_module(f"{__name__}.stochastic_doctor_core")
 except ImportError:  # pragma: no cover — .so not built
     stochastic_doctor_core = None
 

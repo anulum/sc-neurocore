@@ -74,11 +74,11 @@ def _inline_single_port_subgraphs(
     tuple[HierarchyInstanceSpec, ...],
 ]:
     """Inline parser-executable nested graphs for SC-NIR and FPGA lowering."""
-    nodes = dict(network.nodes)
-    edges = list(network.edges)
-    recurrent_map = dict(getattr(network, "_recurrent_map", {}))
-    boundary_inputs = set(getattr(network, "input_nodes", ()))
-    boundary_outputs = set(getattr(network, "output_nodes", ()))
+    nodes: dict[str, Any] = dict(network.nodes)
+    edges: list[tuple[str, str]] = list(network.edges)
+    recurrent_map: dict[str, str] = dict(getattr(network, "_recurrent_map", {}))
+    boundary_inputs: set[str] = set(getattr(network, "input_nodes", ()))
+    boundary_outputs: set[str] = set(getattr(network, "output_nodes", ()))
     hierarchy: list[HierarchyInstanceSpec] = []
 
     changed = True

@@ -55,6 +55,7 @@ class SCCompteWMBehaviorProtocol:
     response_current_pa: float = 500.0
 
     def __post_init__(self) -> None:
+        """Refuse a protocol whose times or angles do not fit together."""
         values = (
             self.cue_center_deg,
             self.distractor_center_deg,
@@ -349,7 +350,7 @@ def summarize_sc_compte_wm_behavior_ensemble(
     }
     if tuple(sorted(references)) != tuple(sorted(reference_seeds)):
         raise ValueError("behavior ensemble is missing a required reference seed")
-    represented = tuple(
+    represented: tuple[SCCompteWMBackend, ...] = tuple(
         backend
         for backend in required_backends
         if any(trial.backend == backend for trial in trials)

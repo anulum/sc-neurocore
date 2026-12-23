@@ -72,7 +72,7 @@ def is_quantity(value: Any) -> bool:
     bool
         True only if pint is installed and the value is one of its quantities.
     """
-    return HAS_PINT and isinstance(value, pint.Quantity)
+    return isinstance(value, getattr(pint, "Quantity", ()))
 
 
 def require_quantity(value: Any, label: str) -> Any:

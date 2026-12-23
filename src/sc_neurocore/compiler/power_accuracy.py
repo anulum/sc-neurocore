@@ -123,7 +123,7 @@ def _measure(data_width: int, fraction: int, literal: PowerExponent | None) -> P
         bases = [base for base in bases if base != 0]
     exponents = _axis(low, high, fraction, exhaustive) if literal is None else [0]
     worst, count = -1.0, 0
-    worst_inputs: tuple[float, ...] = ()
+    worst_base, worst_exponent = 0, 0
     with localcontext() as context:
         context.prec = 96
         logarithms = {base: (Decimal(abs(base)) / scale).ln() for base in bases if base}
@@ -161,10 +161,7 @@ def _measure(data_width: int, fraction: int, literal: PowerExponent | None) -> P
             )
             error = float(abs(Decimal(actual) - reference)) / scale
             if error > worst:
-                worst, worst_inputs = (
-                    error,
-                    (base / scale, exponent / scale) if literal is None else (base / scale,),
-                )
+                worst, worst_base, worst_exponent = error, base, exponent
             count += 1
     bound = _bound(data_width, fraction, literal)
     if worst > bound:
@@ -184,12 +181,14 @@ def _measure(data_width: int, fraction: int, literal: PowerExponent | None) -> P
         table_min=first / scale,
         table_max=high / scale,
         max_error=worst,
-        max_error_at=worst_inputs[0],
+        max_error_at=worst_base / scale,
         max_error_in_table=worst,
-        max_error_in_table_at=worst_inputs[0],
+        max_error_in_table_at=worst_base / scale,
         resolution=1 / scale,
         operand_ranges=ranges,
-        worst_inputs=worst_inputs,
+        worst_inputs=(worst_base / scale, worst_exponent / scale)
+        if literal is None
+        else (worst_base / scale,),
         declared_error_bound=bound,
         exponent=literal,
     )

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+from typing import cast
 
 import torch
 import torch.nn as nn
@@ -71,15 +72,20 @@ class SCMixedOp(nn.Module):
         # Apply Gumbel-Softmax for differentiable, discrete selection during forward
         weights = F.gumbel_softmax(self.alphas, tau=1.0, hard=False)
 
-        mixed: torch.Tensor = sum(w * op(conv_out) for w, op in zip(weights, self.ops))
+        mixed = torch.zeros_like(conv_out)
+        for weight, op in zip(weights, self.ops):
+            mixed = mixed + weight * op(conv_out)
         return mixed
 
     def expected_resource_cost(self) -> tuple[torch.Tensor, torch.Tensor]:
         """Return expected LUT and power costs from architecture weights."""
         # Expected LUT and Power costs based on current architecture weights
         weights = F.softmax(self.alphas, dim=0)
-        exp_luts = sum(w * op.lut_cost for w, op in zip(weights, self.ops))
-        exp_power = sum(w * op.power_cost for w, op in zip(weights, self.ops))
+        exp_luts = exp_power = weights.new_zeros(())
+        for weight, op in zip(weights, self.ops):
+            candidate = cast(BitstreamCandidate, op)
+            exp_luts = exp_luts + weight * candidate.lut_cost
+            exp_power = exp_power + weight * candidate.power_cost
         return exp_luts, exp_power
 
     def extract_optimal_config(self) -> int:

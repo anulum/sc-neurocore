@@ -287,10 +287,11 @@ def fit_parameters(
         if progress is not None:
             progress(event)
 
+    # SciPy still accepts seed, though its signature names only rng; rng gives other sequences.
+    seeded: dict[str, Any] = {"seed": problem.seed}
     outcome = differential_evolution(
         objective,
         [domain.internal_bounds() for domain in problem.domains],
-        seed=problem.seed,
         maxiter=generations,
         popsize=population,
         tol=1e-10,
@@ -299,6 +300,7 @@ def fit_parameters(
         callback=record,
         updating="immediate",
         workers=1,
+        **seeded,
     )
     optimum = np.asarray(outcome.x, dtype=np.float64)
     parameters = objective.parameters(optimum)

@@ -163,11 +163,12 @@ def auto_backend() -> str:
 
 def normalise_result(result: object, *, expected_length: int) -> McCullochPittsResult:
     """Reject malformed native output before returning the public binary trace."""
+    native = cast(Any, result)
     if isinstance(result, tuple) and len(result) == 2:
         events, event_count = result
     elif hasattr(result, "events") and hasattr(result, "event_count"):
-        events = result.events
-        event_count = result.event_count
+        events = native.events
+        event_count = native.event_count
     else:
         raise FloatingPointError("McCulloch-Pitts backend returned a malformed result.")
     try:

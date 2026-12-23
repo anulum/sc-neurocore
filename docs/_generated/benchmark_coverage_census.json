@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 148,
+    "current": 25,
+    "outdated": 150,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2486,7 +2486,10 @@
       "name": "bench_bertram_phantom.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/bioware/bioware_acquisition.py"
+      ],
+      "currency": "outdated",
       "name": "bench_bioware.json"
     },
     {
@@ -2511,10 +2514,13 @@
         "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/model_catalogue.py",
         "src/sc_neurocore/neurons/model_identity.py",
+        "src/sc_neurocore/neurons/receipt_execution.py",
         "src/sc_neurocore/neurons/reference_trace_io.py"
       ],
       "currency": "outdated",
@@ -2556,7 +2562,8 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/nir_bridge/interchange_notes.py"
+        "src/sc_neurocore/nir_bridge/interchange_notes.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_hierarchy.py"
       ],
       "currency": "outdated",
       "name": "bench_nir_graph.json"
@@ -2587,6 +2594,7 @@
       "changed": [
         "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
         "src/sc_neurocore/network/sc_compte_wm.py",
+        "src/sc_neurocore/network/sc_compte_wm_behavior.py",
         "src/sc_neurocore/network/sc_compte_wm_drive.py",
         "src/sc_neurocore/network/sc_compte_wm_network.py"
       ],
@@ -2647,7 +2655,10 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "currency": "current",
+      "changed": [
+        "src/sc_neurocore/neurons/_units.py"
+      ],
+      "currency": "outdated",
       "name": "bench_verilog_compiler.json"
     },
     {
@@ -3124,6 +3135,7 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/q_format.py",
@@ -3134,6 +3146,7 @@
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py",
         "src/sc_neurocore/neurons/equation_builder.py",
         "src/sc_neurocore/neurons/equation_random.py",
         "src/sc_neurocore/neurons/equation_safety.py",
@@ -3214,6 +3227,7 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/q_format.py",
@@ -3222,7 +3236,8 @@
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_equation_ir.json"
@@ -3298,6 +3313,7 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/proof_transforms.py",
         "src/sc_neurocore/compiler/q_format.py",
@@ -3306,7 +3322,8 @@
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-29_initial_state_equation_ir.json"
@@ -3375,13 +3392,15 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/q_format.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_call_domain_equation_ir.json"
@@ -3450,13 +3469,15 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/q_format.py",
         "src/sc_neurocore/compiler/synapse_planner.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-11-20_fpga_equation_ir.json"
@@ -3533,13 +3554,15 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/q_format.py",
         "src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_equation_ir_signed_division.json"
@@ -3562,8 +3585,10 @@
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/signed_literals.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_call_domain_equation_ir.json"
@@ -3628,13 +3653,15 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/q_format.py",
         "src/sc_neurocore/compiler/signed_literals.py",
         "src/sc_neurocore/compiler/testbench_gen.py",
         "src/sc_neurocore/compiler/validation.py",
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_graph_proof_equation_ir.json"
@@ -3657,8 +3684,10 @@
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
         "src/sc_neurocore/compiler/native_equation/functions.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/signed_literals.py",
-        "src/sc_neurocore/compiler/verilog_expr_emitter.py"
+        "src/sc_neurocore/compiler/verilog_expr_emitter.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_native_denominator_equation_ir.json"
@@ -3719,6 +3748,7 @@
         "src/sc_neurocore/compiler/overflow_proof.py",
         "src/sc_neurocore/compiler/pipeline.py",
         "src/sc_neurocore/compiler/platforms/registry.py",
+        "src/sc_neurocore/compiler/power_accuracy.py",
         "src/sc_neurocore/compiler/precision_config.py",
         "src/sc_neurocore/compiler/q_format.py",
         "src/sc_neurocore/compiler/signed_literals.py",
@@ -3727,7 +3757,8 @@
         "src/sc_neurocore/compiler/verilog_compiler_config.py",
         "src/sc_neurocore/compiler/verilog_expr_emitter.py",
         "src/sc_neurocore/compiler/wide_function_accuracy.py",
-        "src/sc_neurocore/compiler/wide_function_units.py"
+        "src/sc_neurocore/compiler/wide_function_units.py",
+        "src/sc_neurocore/neurons/_units.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-12-10_wide_function_equation_ir.json"

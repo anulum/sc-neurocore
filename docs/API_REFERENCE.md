@@ -29565,6 +29565,7 @@ evidence_root:
 Configuration for deterministic SC-NIR metadata export.
 
 - **__post_init__**()
+  - Refuse a setting outside the range the conversion supports.
 - **resolved_accumulator_bits**()
   - Accumulator width used by exported precision metadata.
 
@@ -32444,6 +32445,7 @@ before process launch.
 Frozen 2.5-second SC working-memory behavior protocol in milliseconds.
 
 - **__post_init__**()
+  - Refuse a protocol whose times or angles do not fit together.
 - **epoch_starts_ms**()
   - Return cue, distractor, and response start times.
 - **stimuli**()
@@ -68696,6 +68698,7 @@ clock_domains : list of ClockDomain
 Network topology analysis report.
 
 - **summary**()
+  - Return the measured properties as text.
 
 ### Class `TopologyAnalyzer`
 Analyse SNN connectivity structure.

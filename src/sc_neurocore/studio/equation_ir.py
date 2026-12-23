@@ -55,8 +55,8 @@ class EquationIRRefusal(ValueError):
     """
 
     def __init__(self, stage: IRStage, code: IRRefusalCode, message: str) -> None:
-        self.stage = stage
-        self.code = code
+        self.stage: IRStage = stage
+        self.code: IRRefusalCode = code
         self.message = message
         self.status_code = 503 if code == "dependency_unavailable" else 422
         super().__init__(message)

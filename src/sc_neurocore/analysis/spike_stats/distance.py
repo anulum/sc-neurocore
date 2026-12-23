@@ -359,11 +359,11 @@ def generalized_victor_purpura(
     cost_func(dt) returns the cost of shifting a spike by dt seconds.
     Default: linear cost q*|dt| with q=1000.
     """
-    if cost_func is None:
 
-        def cost_func(delta_t: float) -> float:
-            return 1000.0 * abs(delta_t)
+    def linear_cost(delta_t: float) -> float:
+        return 1000.0 * abs(delta_t)
 
+    cost = linear_cost if cost_func is None else cost_func
     na, nb = len(times_a), len(times_b)
     if na == 0:
         return float(nb)
@@ -376,7 +376,7 @@ def generalized_victor_purpura(
         d[0, j] = float(j)
     for i in range(1, na + 1):
         for j in range(1, nb + 1):
-            shift = cost_func(times_a[i - 1] - times_b[j - 1])
+            shift = cost(times_a[i - 1] - times_b[j - 1])
             d[i, j] = min(d[i - 1, j] + 1, d[i, j - 1] + 1, d[i - 1, j - 1] + shift)
     return float(d[na, nb])
 
@@ -391,13 +391,12 @@ def spike_distance_matrix(
 
     metric: 'spike_distance', 'spike_sync', 'victor_purpura'.
     """
-    _F = Callable[[np.ndarray[Any, Any], np.ndarray[Any, Any]], float]
-    funcs: dict[str, _F] = {
+    funcs: dict[str, Callable[[np.ndarray[Any, Any], np.ndarray[Any, Any]], float]] = {
         "spike_distance": lambda a, b: spike_distance(a, b, t_start, t_end),
         "spike_sync": lambda a, b: 1.0 - spike_sync(a, b, t_start, t_end),
         "victor_purpura": lambda a, b: victor_purpura_distance(a, b),
     }
-    f: _F = funcs.get(metric, funcs["spike_distance"])
+    f = funcs.get(metric, funcs["spike_distance"])
     n = len(spike_times_list)
     mat = np.zeros((n, n))
     for i in range(n):

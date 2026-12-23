@@ -66,11 +66,13 @@ def generate_decorrelated_bitstreams(
     if n_dims == 0:
         return np.zeros((*probs.shape, length), dtype=np.uint8)
 
+    # SciPy still accepts seed, though its signatures name only rng; rng gives other sequences.
+    seeded: dict[str, Any] = {"seed": seed}
     if method == "sobol":
-        sampler = qmc.Sobol(d=n_dims, seed=seed)
+        sampler = qmc.Sobol(d=n_dims, **seeded)
         samples = sampler.random(n=length)  # (length, n_dims)
     elif method == "halton":
-        sampler = qmc.Halton(d=n_dims, seed=seed)
+        sampler = qmc.Halton(d=n_dims, **seeded)
         samples = sampler.random(n=length)  # (length, n_dims)
     else:
         raise ValueError(f"Unknown method: {method}. Use 'sobol' or 'halton'.")

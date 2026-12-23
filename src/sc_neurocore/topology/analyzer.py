@@ -38,6 +38,7 @@ class TopologyReport:
     hub_neurons: list[int] = field(default_factory=list)
 
     def summary(self) -> str:
+        """Return the measured properties as text."""
         sw = "YES" if self.small_world_sigma > 1.0 else "NO"
         return (
             f"Topology: {self.n_nodes} nodes, {self.n_edges} edges, "
@@ -231,7 +232,7 @@ class TopologyAnalyzer:
             for nbr in np.where(A[node] > 0)[0]:
                 if dist[nbr] == -1:
                     dist[nbr] = dist[node] + 1
-                    queue.append(nbr)
+                    queue.append(int(nbr))
         dist[dist == -1] = 0
         return dist
 

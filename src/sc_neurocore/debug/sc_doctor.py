@@ -19,6 +19,9 @@ bit-exact pure-Python fallback is used so behaviour is identical.
 
 from __future__ import annotations
 
+from typing import Any
+
+_sdc: Any  # the optional native extension
 try:
     from sc_neurocore.stochastic_doctor import stochastic_doctor_core as _sdc
 

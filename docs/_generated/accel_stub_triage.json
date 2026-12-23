@@ -963,7 +963,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/distance.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "162/256",
+          "verbatim_line_share": "159/256",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -972,7 +972,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/distance.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "181/319",
+          "verbatim_line_share": "177/319",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10923,7 +10923,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/bitstreams.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "53/147",
+          "verbatim_line_share": "52/147",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -10932,7 +10932,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/utils/bitstreams.jl",
           "rule": "header",
-          "verbatim_line_share": "45/192",
+          "verbatim_line_share": "44/192",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -11090,7 +11090,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/lds_decorrelation.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "25/38",
+          "verbatim_line_share": "23/38",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -11099,7 +11099,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/utils/lds_decorrelation.jl",
           "rule": "header",
-          "verbatim_line_share": "20/45",
+          "verbatim_line_share": "18/45",
           "loaders": [],
           "named_by": [],
           "declared": null

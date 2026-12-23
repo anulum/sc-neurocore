@@ -103,7 +103,7 @@ class SpikeDetector:
                 if len(raw_wave) < target_len:
                     pad_before = max(0, half - idx)
                     pad_after = max(0, target_len - len(raw_wave) - pad_before)
-                    raw_wave = np.pad(raw_wave, (pad_before, pad_after), "constant")
+                    raw_wave = np.pad(raw_wave, (int(pad_before), int(pad_after)), "constant")
 
                 spikes.append(
                     DetectedSpike(

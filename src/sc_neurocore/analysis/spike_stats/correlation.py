@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import os as _os
+from importlib import import_module
 from typing import Any
 
 import numpy as np
@@ -19,13 +20,11 @@ import numpy as np
 from .basic import bin_spike_train, spike_times
 
 _HAS_RUST = False
-_ssc = None
+_ssc: Any = None  # the optional native extension
 
 if not _os.environ.get("SC_NEUROCORE_NO_RUST"):
     try:
-        from sc_neurocore.analysis.spike_stats import (  # type: ignore[attr-defined,no-redef]  # optional native PyO3 extension
-            spike_stats_core as _ssc,
-        )
+        _ssc = import_module("sc_neurocore.analysis.spike_stats.spike_stats_core")
 
         _HAS_RUST = True
     except ImportError:

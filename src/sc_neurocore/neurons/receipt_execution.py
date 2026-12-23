@@ -102,7 +102,9 @@ def junit_checks(xml: str) -> tuple[dict[str, int], tuple[str, ...]]:
         If the report is malformed, empty, declares a DTD or entities, or lacks
         testcase identities. External references are never resolved.
     """
-    counts = dict.fromkeys(("collected", "passed", "failed", "errors", "skipped"), 0)
+    counts: dict[str, int] = dict.fromkeys(
+        ("collected", "passed", "failed", "errors", "skipped"), 0
+    )
     nodes: list[str] = []
     for case in _report_root(xml).iter("testcase"):
         nodes.append(_case_identity(case))

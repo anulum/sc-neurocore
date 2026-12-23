@@ -36,7 +36,7 @@ class MPIDriver:
     """
 
     def __init__(self) -> None:
-        self.comm: Any | None
+        self.comm: Any
         if HAS_MPI and MPI is not None:  # pragma: no cover
             self.comm = MPI.COMM_WORLD
             self.rank = self.comm.Get_rank()

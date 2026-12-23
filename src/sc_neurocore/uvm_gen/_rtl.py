@@ -489,7 +489,7 @@ def _parse_param_items(
     *,
     overwrite: bool,
 ) -> None:
-    current_type: str | None = None
+    current_type = ""
     for item in _split_top_level_commas(raw_text):
         entry = item.strip().rstrip(";").strip()
         if not entry:
@@ -498,7 +498,7 @@ def _parse_param_items(
         if lead is not None:
             current_type = lead.group(1) or "int"
             p_name, p_val = lead.group(2), " ".join(lead.group(3).split())
-        elif current_type is not None and (cont := _PARAM_CONT_RE.match(entry)) is not None:
+        elif current_type and (cont := _PARAM_CONT_RE.match(entry)) is not None:
             if cont.group(1) is not None:
                 current_type = cont.group(1)
             p_name, p_val = cont.group(2), " ".join(cont.group(3).split())

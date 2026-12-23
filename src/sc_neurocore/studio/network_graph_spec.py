@@ -60,7 +60,7 @@ MAX_NEURON_STEPS = 1_000_000
 MAX_GRAPH_STEPS = MAX_STEPS
 
 NEURON_TYPES: tuple[str, ...] = ("excitatory", "inhibitory")
-CONNECTION_RULES: tuple[str, ...] = ("random", "all_to_all")
+CONNECTION_RULES: tuple[ConnectionRule, ...] = ("random", "all_to_all")
 DRIVE_KINDS: tuple[str, ...] = ("none", "constant", "poisson")
 
 NeuronType = Literal["excitatory", "inhibitory"]
@@ -839,13 +839,15 @@ def _validate_projections(
                     f"source population {source}; {source_type} sources need a {needed} weight",
                 )
                 ok = False
-        rule = raw.get("rule", "random")
-        if not isinstance(rule, str) or rule not in CONNECTION_RULES:
+        requested_rule = raw.get("rule", "random")
+        rule: ConnectionRule | None = next(
+            (known for known in CONNECTION_RULES if known == requested_rule), None
+        )
+        if rule is None:
             collector.add(
                 f"{field}.rule", f"Projection {label} rule must be one of {CONNECTION_RULES}"
             )
             ok = False
-            rule = None
         probability_raw = raw.get("probability")
         probability = _as_float(probability_raw)
         if rule == "all_to_all":

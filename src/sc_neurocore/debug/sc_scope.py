@@ -42,6 +42,7 @@ import numpy as np
 
 from sc_neurocore._native.array_guards import require_c_contiguous
 
+_sdc: Any  # the optional native extension
 try:
     from sc_neurocore.stochastic_doctor import stochastic_doctor_core as _sdc
 

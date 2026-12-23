@@ -606,7 +606,6 @@
 "src/sc_neurocore/interfaces/real_world.py" = { D100 = 1, D205 = 3, D401 = 1 }
 "src/sc_neurocore/interfaces/zenith_bci_loop.py" = { DOC605 = 2 }
 "src/sc_neurocore/ir/scnir_compatibility.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
-"src/sc_neurocore/ir/scnir_convert.py" = { D105 = 1, D202 = 6 }
 "src/sc_neurocore/ir/scnir_handoff_audit.py" = { DOC105 = 2 }
 "src/sc_neurocore/ir/scnir_schema.py" = { D202 = 7 }
 "src/sc_neurocore/layers/attention.py" = { D100 = 1, D105 = 1, DOC105 = 3, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
@@ -641,7 +640,6 @@
 "src/sc_neurocore/network/projection.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC301 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/network/quiescence.py" = { DOC203 = 1 }
 "src/sc_neurocore/network/rust_dispatch.py" = { DOC105 = 2, DOC203 = 7 }
-"src/sc_neurocore/network/sc_compte_wm_behavior.py" = { D105 = 1 }
 "src/sc_neurocore/network/spike_recording.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC503 = 1 }
 "src/sc_neurocore/network/spike_recording_descriptor.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
 "src/sc_neurocore/network/topology.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
@@ -1203,7 +1201,7 @@
 "src/sc_neurocore/synapses/tripartite.py" = { D102 = 1, D105 = 1, D401 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/triplet_stdp.py" = { D102 = 1, D105 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/temporal_hierarchy/multi_clock.py" = { D102 = 3, D205 = 1, DOC101 = 3, DOC103 = 3, DOC105 = 2, DOC203 = 3, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/topology/analyzer.py" = { D102 = 1, DOC105 = 2, DOC501 = 1, DOC503 = 1 }
+"src/sc_neurocore/topology/analyzer.py" = { DOC105 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/training/_sc_streams.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/training/_stochastic_product_hdl.py" = { DOC105 = 1, DOC605 = 1 }
 "src/sc_neurocore/training/delay_linear.py" = { DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }

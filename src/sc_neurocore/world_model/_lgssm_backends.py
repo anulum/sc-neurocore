@@ -13,7 +13,7 @@ from __future__ import annotations
 import ctypes
 import importlib
 import importlib.util
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Callable, Literal, Protocol, cast
 
@@ -37,7 +37,7 @@ _PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 
 
 class _CFunction(Protocol):
-    argtypes: list[object] | None
+    argtypes: Sequence[object] | None
     restype: object | None
 
     def __call__(self, *args: object) -> object: ...

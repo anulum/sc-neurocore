@@ -66,8 +66,6 @@ class SpikeDrivenAttention:
         self.W_v = rng.randn(self.embed_dim, self.embed_dim) * scale
         self.W_out = rng.randn(self.embed_dim, self.embed_dim) * scale
         # Membrane state for Q/K spike generation
-        self._v_q: np.ndarray[Any, Any] | None = None
-        self._v_k: np.ndarray[Any, Any] | None = None
 
     def _spike_fn(
         self, membrane: np.ndarray[Any, Any]
@@ -102,16 +100,16 @@ class SpikeDrivenAttention:
 
         # Accumulate over T timesteps with spike-driven attention
         output_acc = np.zeros_like(x)
-        self._v_q = np.zeros_like(Q_proj)
-        self._v_k = np.zeros_like(K_proj)
+        v_q = np.zeros_like(Q_proj)
+        v_k = np.zeros_like(K_proj)
 
         for t in range(self.T):
             # Rate-code input: spike with probability proportional to projection
-            self._v_q += np.clip(Q_proj, 0, None) / self.T
-            self._v_k += np.clip(K_proj, 0, None) / self.T
+            v_q += np.clip(Q_proj, 0, None) / self.T
+            v_k += np.clip(K_proj, 0, None) / self.T
 
-            Q_spikes, self._v_q = self._spike_fn(self._v_q)
-            K_spikes, self._v_k = self._spike_fn(self._v_k)
+            Q_spikes, v_q = self._spike_fn(v_q)
+            K_spikes, v_k = self._spike_fn(v_k)
 
             # SSA: spike AND instead of softmax
             # attn_weights[i,j] = Q_spikes[i] AND K_spikes[j] (dot product of binary)

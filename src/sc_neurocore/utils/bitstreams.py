@@ -124,7 +124,9 @@ def generate_sobol_bitstream(
 
     import scipy.stats.qmc as qmc
 
-    sampler = qmc.Sobol(d=1, seed=seed)
+    # SciPy still accepts seed, though its signatures name only rng; rng gives other sequences.
+    seeded: dict[str, Any] = {"seed": seed}
+    sampler = qmc.Sobol(d=1, **seeded)
     samples = sampler.random(n=n_bits).flatten()
     bits: np.ndarray[Any, Any] = (samples < p_val).astype(np.uint8)
     return bits

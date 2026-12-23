@@ -137,6 +137,8 @@ def decode_nmnist_recording(
             raise RuntimeError(f"{selected} event-recording decoder is unavailable")
     events = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 5).astype(np.uint32)
     time_us = ((events[:, 2] & 0x7F) << 16) | (events[:, 3] << 8) | events[:, 4]
-    return np.column_stack(
-        (events[:, 0], events[:, 1], events[:, 2] >> 7, time_us.astype(np.float64) / 1000.0)
+    return np.stack(
+        (events[:, 0], events[:, 1], events[:, 2] >> 7, time_us.astype(np.float64) / 1000.0),
+        axis=1,
+        dtype=np.float64,
     )

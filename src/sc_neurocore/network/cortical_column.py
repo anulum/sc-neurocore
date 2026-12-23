@@ -541,10 +541,12 @@ class CorticalColumn(_CorticalConnectivity):
                     else:
                         # Pure-scipy fallback: build a temp CSR view
                         # and use scipy dot.
-                        contrib_concat += sparse.csr_matrix(
-                            (data_b, indices_b, indptr_b),
-                            shape=(self.n_total, x_b.size),
-                        ).dot(x_b)
+                        contrib_concat += np.asarray(
+                            sparse.csr_matrix(
+                                (data_b, indices_b, indptr_b),
+                                shape=(self.n_total, x_b.size),
+                            ).dot(x_b)
+                        )
 
         # Slice back into per-target-pop chunks and add background.
         for target in POPULATIONS:

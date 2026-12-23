@@ -17,7 +17,7 @@ from hashlib import sha256
 from math import isfinite
 from pathlib import Path
 from statistics import fmean
-from typing import NotRequired, TypedDict
+from typing import NotRequired, TypedDict, cast
 
 from ._power_readback import ReadbackContract, VerifiedReadback
 from ._power_trace import CaptureLimits, WindowEnergy, integrate_busy_windows
@@ -323,7 +323,8 @@ def _reduce_power_captures(
         images = {} if campaign_images is None else campaign_images
         for runs in (binary_runs, stochastic_runs):
             first = runs[0]
-            image = first["readback"]["program_image_sha256"]
+            # Both designs of an instrument sweep are read back; a capture without it fails here.
+            image = cast(VerifiedReadback, first.get("readback"))["program_image_sha256"]
             rtl = first["rtl_sha256"]
             if images.setdefault(image, rtl) != rtl:
                 raise ValueError("A programming image cannot identify different RTL wrappers")

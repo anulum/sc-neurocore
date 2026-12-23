@@ -55,7 +55,6 @@ class SpikeGraphConv:
 
         rng = np.random.RandomState(seed)
         self.W = rng.randn(out_features, in_features) * np.sqrt(2.0 / in_features)
-        self._v: np.ndarray[Any, Any] | None = None
 
     def forward(
         self,
@@ -91,7 +90,7 @@ class SpikeGraphConv:
         projected = aggregated @ self.W.T
 
         # LIF integration over T timesteps
-        self._v = np.zeros((N, self.out_features))
+        v = np.zeros((N, self.out_features))
         spike_counts = np.zeros((N, self.out_features))
         alpha = np.exp(-1.0 / self.tau_mem)
 
@@ -100,9 +99,9 @@ class SpikeGraphConv:
             input_spikes = (rng.random(projected.shape) < np.clip(projected, 0, 1)).astype(
                 np.float64
             )
-            self._v = alpha * self._v + (1 - alpha) * input_spikes
-            spikes = (self._v >= self.threshold).astype(np.float64)
-            self._v -= spikes * self.threshold
+            v = alpha * v + (1 - alpha) * input_spikes
+            spikes = (v >= self.threshold).astype(np.float64)
+            v -= spikes * self.threshold
             spike_counts += spikes
 
         return spike_counts
