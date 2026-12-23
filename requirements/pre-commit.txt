@@ -171,9 +171,9 @@ pydoclint==0.12.0 \
     --hash=sha256:28f5763a865cb19b54883dfe68b05b01d2c2fc2e8d59dcf424cc345bc976a689 \
     --hash=sha256:ac061ae24381547e41d5a45044a1f88c87a54541b67ec959bd5160c69256482c
     # via -r requirements/pre-commit.in
-python-discovery==1.9.15 \
-    --hash=sha256:00d778df9a6305af0e7dbbe86a5c383f9e6e7480e847b4d7fa0b7675f4c4a63f \
-    --hash=sha256:8d15f34d9132be6d6c9aa3293f46a793341172c5f12aeefd591daa3adcc61d12
+python-discovery==1.9.16 \
+    --hash=sha256:9223903b3c5170eeeef83a545acdcb3ded286c1e6907a114b1d6d7d60b48156a \
+    --hash=sha256:e47994a5ee081f7e59bd697f239a786720db74728989c6c5c42ffa17d145712f
     # via virtualenv
 pyyaml==6.0.5 \
     --hash=sha256:00c1e74dbc5ce2b78be70ec547d311b31b7598f8eb5b0375a5925431f7e6e71b \
