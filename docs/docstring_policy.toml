@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5840
+expected_file_count = 5841
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -147,6 +147,10 @@ rationale = "The state-machine test of tenant isolation in the hypervisor is ful
 [[file]]
 path = "tests/test_native_library_load_order.py"
 rationale = "HDF5 and Julia in one test process"
+
+[[file]]
+path = "tests/test_nir_bridge/test_node_map_state_and_shapes.py"
+rationale = "Mapped NIR nodes keep a given state, spread only single values, read nothing past an edge and refuse bad geometry with the reason."
 
 [[file]]
 path = "tests/test_pretrained.py"
