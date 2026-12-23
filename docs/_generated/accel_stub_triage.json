@@ -5514,7 +5514,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/model_zoo.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "232/260",
+          "verbatim_line_share": "230/260",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5523,7 +5523,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/model_zoo/model_zoo.jl",
           "rule": "header",
-          "verbatim_line_share": "267/398",
+          "verbatim_line_share": "265/398",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
