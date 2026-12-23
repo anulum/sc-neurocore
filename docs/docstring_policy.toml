@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5829
+expected_file_count = 5830
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -91,6 +91,10 @@ rationale = "Run the demonstration of the experimental modules as a user does."
 [[file]]
 path = "tests/test_federated/test_federated_sc_round_sequences.py"
 rationale = "Whatever rounds follow each other, the budget holds and every round that ran is accounted for."
+
+[[file]]
+path = "tests/test_federation/test_manifest_source_version.py"
+rationale = "The federation manifest stamps the version constant of its own source tree and refuses an empty one."
 
 [[file]]
 path = "tests/test_generated_output_snapshots.py"
