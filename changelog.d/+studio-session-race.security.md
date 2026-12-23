@@ -8,6 +8,6 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-A Studio answers no request with an internal error because another one signs in, signs out or removes an expired
-session at the same moment. Such an error could also stop the end of the sessions of a person whose password was
-changed or whose access was withdrawn.
+Signing in, signing out and withdrawing access at the same moment no longer disturb each other's browser sessions in the
+Studio. A request could fail with an internal error, and such an error could also stop the end of the sessions of a
+person whose password was changed or whose access was withdrawn.
