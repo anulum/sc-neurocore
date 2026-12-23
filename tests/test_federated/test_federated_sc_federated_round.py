@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import numpy as np
 import pytest
 from sc_neurocore.federated.federated_sc import (
@@ -23,6 +25,21 @@ from sc_neurocore.federated.federated_sc import (
     SCGradientEncoder,
     poisson_subsample,
 )
+
+
+class _InPlaceClient(FederatedClient):
+    """A client that takes its step within the array of its weights."""
+
+    def local_train(
+        self, data: np.ndarray[Any, Any], labels: np.ndarray[Any, Any], lr: float = 0.01
+    ) -> np.ndarray[Any, Any]:
+        """Train as the library's client does and keep the array."""
+        weights = self.local_weights
+        assert weights is not None
+        gradients = super().local_train(data, labels, lr)
+        weights[:] = self.local_weights
+        self.local_weights = weights
+        return gradients
 
 
 class TestFederatedRound:
@@ -182,6 +199,40 @@ class TestFederatedRound:
         assert fr.accountant.current_epsilon() == 0.0
         assert fr.run(data, labels) is not None
         assert (fr.round_number, fr.accountant.rounds_consumed, log.total_rounds) == (1, 1, 1)
+
+    @pytest.mark.parametrize("trained_before", [0, 1])
+    def test_a_refused_round_leaves_no_trace_in_the_clients(self, trained_before: int) -> None:
+        """The clients before the broken one take their step back, and training goes on as without it."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        refused, undisturbed = (self._make_round(clip_norm=1.0) for _ in range(2))
+        for training in (refused, undisturbed):
+            for _ in range(trained_before):
+                assert training.run(data, labels) is not None
+        broken = [*data[:2], np.full((10, 3), np.nan)]
+        with pytest.raises(ValueError, match="the gradient of client 2 is not finite"):
+            refused.run(broken, labels)
+        for client, other in zip(refused.clients, undisturbed.clients, strict=True):
+            np.testing.assert_array_equal(client.local_weights, other.local_weights)
+            assert client.rng.bit_generator.state == other.rng.bit_generator.state
+        after, expected = refused.run(data, labels), undisturbed.run(data, labels)
+        assert expected is not None
+        np.testing.assert_array_equal(after, expected)
+
+    def test_a_refused_round_restores_a_client_that_trains_in_place(self) -> None:
+        """A client of one's own may write into its weights, and gets their old values back too."""
+        rng = np.random.default_rng(42)
+        fr = self._make_round(clip_norm=1.0)
+        start = np.array([0.5, -0.25, 0.125])
+        fr.clients[0] = _InPlaceClient(0, fr.clients[0].encoder, local_weights=start.copy())
+        data = [rng.standard_normal((10, 3)) for _ in range(2)] + [np.full((10, 3), np.nan)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        with pytest.raises(ValueError, match="the gradient of client 2 is not finite"):
+            fr.run(data, labels)
+        np.testing.assert_array_equal(fr.clients[0].local_weights, start)
+        fr.clients[0].local_train(data[0], labels[0])
+        assert not np.array_equal(fr.clients[0].local_weights, start)
 
     def test_audit_log_integration(self) -> None:
         """Two rounds are written to the audit log in order."""

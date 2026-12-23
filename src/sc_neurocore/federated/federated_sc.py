@@ -762,7 +762,7 @@ class FederatedRound:
         ------
         ValueError
             If the gradient of a client is not finite. Nothing has left the clients then, so the
-            round does not count and costs nothing.
+            round does not count and costs nothing, and every client is as it was before.
         ValueError
             If the bitstreams of a client do not match its commitment. The round then aggregates
             nothing, but its privacy budget is spent, because the bitstreams have left the clients.
@@ -788,12 +788,11 @@ class FederatedRound:
         all_commitments = []
         all_nonces = []
 
-        updates = []
-        for idx, client in zip(active_indices, active):
-            gradients = client.local_train(data_per_client[idx], labels_per_client[idx])
-            if self.clip_norm > 0:
-                gradients = clip_gradients(gradients, self.clip_norm)
-            updates.append(gradients)
+        updates = self._train(
+            active,
+            [data_per_client[idx] for idx in active_indices],
+            [labels_per_client[idx] for idx in active_indices],
+        )
         self.round_number += 1
 
         # A stream gives a position within a range, so all clients must encode over the same one.
@@ -854,6 +853,31 @@ class FederatedRound:
             )
 
         return aggregated_grads
+
+    def _train(
+        self,
+        clients: List[FederatedClient],
+        data: List[np.ndarray[Any, Any]],
+        labels: List[np.ndarray[Any, Any]],
+    ) -> List[np.ndarray[Any, Any]]:
+        """Return the clipped update of each client, or leave every client as it was and raise."""
+        before = [
+            (
+                None if client.local_weights is None else client.local_weights.copy(),
+                client.rng.bit_generator.state,
+            )
+            for client in clients
+        ]
+        try:
+            updates = [client.local_train(x, y) for client, x, y in zip(clients, data, labels)]
+            if self.clip_norm > 0:
+                updates = [clip_gradients(update, self.clip_norm) for update in updates]
+        except Exception:
+            # The clients before the failing one have taken their step already.
+            for client, (weights, state) in zip(clients, before):
+                client.local_weights, client.rng.bit_generator.state = weights, state
+            raise
+        return updates
 
     def _costliest(self, releases: List[Tuple[DPMechanism, int]]) -> Tuple[DPMechanism, int]:
         """Return the mechanism and the number of bits of the client with the largest cost."""

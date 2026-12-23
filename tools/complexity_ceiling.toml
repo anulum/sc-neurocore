@@ -125,7 +125,6 @@ max_complexity = 10
 "src/sc_neurocore/fault_injection/fault_injection.py::ResilienceReport.__post_init__" = 16
 "src/sc_neurocore/fault_injection/resilience_mode.py::ResilienceModeTrialReport.__post_init__" = 13
 "src/sc_neurocore/fault_injection/resilience_policy.py::SeededFaultObservation.__post_init__" = 12
-"src/sc_neurocore/federated/federated_sc.py::FederatedRound.run" = 11
 "src/sc_neurocore/fitting/cohort.py::ExperimentCohort.__post_init__" = 13
 "src/sc_neurocore/fitting/pareto.py::_frontier" = 18
 "src/sc_neurocore/fitting/problem.py::FitProblem.__post_init__" = 16

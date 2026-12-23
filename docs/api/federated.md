@@ -41,8 +41,8 @@ print(f"Within the target: {certificate.is_compliant}")
 ```
 
 `run` returns `None` before the first round that would pass the target. It raises `ValueError` with the number of the
-client when a gradient is not finite, as with data that are not a number. Nothing has been sent then, and the round
-does not count.
+client when a gradient is not finite, as with data that are not a number. Nothing has been sent then, the round
+does not count, and every client keeps the weights it had before.
 
 ## What the privacy cost covers
 
