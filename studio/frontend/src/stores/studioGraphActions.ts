@@ -132,15 +132,22 @@ export type StudioGraphActions = Pick<StudioStoreActions,
  * through the server, run through the hardware pipeline for the chosen synthesis
  * target, and written to and read from NIR and notebook files. The
  * history of edits lives in the store; the only state kept in this closure is
- * the chain that runs population adds one after another.
+ * the chain that runs population adds one after another, and the counts that
+ * tell which answer is awaited.
+ *
+ * An edit that waits for the server belongs to the network it was asked for.
+ * When another one has taken its place by then, nothing is sent any more, and
+ * neither the answer nor the refusal reaches the page.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
+ * @param versions - The per-store counters, of which `person` counts the sign-outs.
  * @returns The graph-editing actions.
  */
 export function createStudioGraphActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
+  versions: { person: number },
 ): StudioGraphActions {
   // The adds of populations still waiting for the server, run one after another.
   let populationAdds: Promise<void> = Promise.resolve();
@@ -148,24 +155,51 @@ export function createStudioGraphActions(
   let contractVersion = 0;
   // The check of the network asked for last. The answer to an earlier one is about a network edited since.
   let checkVersion = 0;
+  // The file asked for last, and how many files have replaced the network so far.
+  let importVersion = 0;
+  let imports = 0;
+
+  /**
+   * Remember the workspace something is asked for in.
+   *
+   * @returns Whether it is still open, with the same person at the page.
+   */
+  const workspaceAsked = (): (() => boolean) => {
+    const context = get().graphContextToken, { person } = versions;
+    return () => get().graphContextToken === context && versions.person === person;
+  };
+
+  /**
+   * Remember the network an edit is asked for.
+   *
+   * @returns Whether the editor still holds it, however it was edited since.
+   */
+  const networkAsked = (): (() => boolean) => {
+    const open = workspaceAsked(), file = imports;
+    return () => open() && imports === file;
+  };
 
   return {
   loadGraphModels: listLoad(set, "graphModelsError",
     async () => studioGraphModelsLoadedState(await apiFetchGraphModels())),
 
   addPopulation: (neuronType) => {
+    const awaited = networkAsked();
     // The label and position come from the population count, so an add reads
     // that count only after every earlier add has been answered and applied:
     // two adds made before the server answers would otherwise share both.
     const add = async () => {
+      if (!awaited()) return;
       try {
         const s = get();
         const pop = await apiCreatePop(studioDefaultPopulationRequest(neuronType, s.graphPopulations.length));
-        set((prev) => ({
-          ...studioPopulationAddedState(prev.graphPopulations, pop),
-          graphHistory: studioGraphEditRecordedFrom(prev),
-        }));
-      } catch (e) { set(studioGraphFailureState(e, "Population creation failed")); }
+        if (awaited()) {
+          set((prev) => ({
+            ...studioPopulationAddedState(prev.graphPopulations, pop),
+            graphHistory: studioGraphEditRecordedFrom(prev),
+          }));
+        }
+      } catch (e) { if (awaited()) set(studioGraphFailureState(e, "Population creation failed")); }
     };
     // `add` settles without rejecting, since everything it does before the
     // failure report is inside the `try`, so the chain never stops.
@@ -228,18 +262,27 @@ export function createStudioGraphActions(
   },
 
   addProjection: async (sourceId, targetId) => {
-    const source = get().graphPopulations.find((population) => population.id === sourceId);
-    if (!source) {
-      set(studioGraphFailureState(new Error(`Source population ${sourceId} not found`), "Projection creation failed"));
+    const awaited = networkAsked();
+    const populationOf = (id: string) => get().graphPopulations.find((population) => population.id === id);
+    const source = populationOf(sourceId);
+    if (!source || !populationOf(targetId)) {
+      const missing = source ? `Target population ${targetId}` : `Source population ${sourceId}`;
+      set(studioGraphFailureState(new Error(`${missing} not found`), "Projection creation failed"));
       return;
     }
     try {
       const proj = await apiCreateProj(studioDefaultProjectionRequest(sourceId, targetId, source.neuron_type, get().dt));
+      if (!awaited()) return;
+      if (!populationOf(sourceId) || !populationOf(targetId)) {
+        // An edit made while the server answered took an end away, and a projection without it cannot run.
+        set({ graphNotice: "The projection was not added: a population it was to join has left the network." });
+        return;
+      }
       set((prev) => ({
         ...studioProjectionAddedState(prev.graphProjections, proj),
         graphHistory: studioGraphEditRecordedFrom(prev),
       }));
-    } catch (e) { set(studioGraphFailureState(e, "Projection creation failed")); }
+    } catch (e) { if (awaited()) set(studioGraphFailureState(e, "Projection creation failed")); }
   },
 
   removeProjection: (id) => {
@@ -274,7 +317,7 @@ export function createStudioGraphActions(
   },
 
   duplicateSelection: async () => {
-    const s = get();
+    const s = get(), open = workspaceAsked();
     const plan = studioDuplicatePlan(s.graphPopulations, s.graphProjections, s.selectedPopulationIds);
     if (plan.populations.length === 0) {
       set({ graphNotice: null });
@@ -343,8 +386,8 @@ export function createStudioGraphActions(
     }
     // A response belongs to the graph and selection that requested the copy.
     // In particular, never replace an intervening edit's undo history.
+    if (!open()) return;
     const current = get();
-    if (current.graphContextToken !== s.graphContextToken || current.authSession !== s.authSession) return;
     if (current.graphPopulations !== s.graphPopulations || current.graphProjections !== s.graphProjections ||
         current.selectedPopulationIds !== s.selectedPopulationIds) {
       set({ graphNotice: "The network or selection changed. Select the populations again to duplicate them." });
@@ -460,10 +503,24 @@ export function createStudioGraphActions(
   },
 
   importGraphNIR: async (file) => {
+    const s = get(), open = workspaceAsked(), version = ++importVersion;
+    // Of two files the one chosen last is wanted, whichever the server has read first.
+    const awaited = () => open() && version === importVersion;
+    // A file that would take back edits made since it was chosen does not replace the network.
+    const wanted = () => {
+      if (!awaited()) return false;
+      if (!graphInputsChanged(s, get())) return true;
+      set({ graphNotice: "The file was not imported: the network was edited while it was read. Import it again to replace the network." });
+      return false;
+    };
     try {
-      const imported = await apiImportNIR(await networkNirImportRequest(file));
+      const request = await networkNirImportRequest(file);
+      if (!wanted()) return;
+      const imported = await apiImportNIR(request);
+      if (!wanted()) return;
+      imports += 1;
       set({ ...studioGraphImportedState(imported.graph), graphNotice: networkNirImportNotice(imported) });
-    } catch (e) { set(studioGraphFailureState(e, "Graph NIR import failed")); }
+    } catch (e) { if (awaited()) set(studioGraphFailureState(e, "Graph NIR import failed")); }
   },
 
   runPipelineAction: async () => {

@@ -90,7 +90,7 @@ export function createStudioStoreActions(
 
   ...createStudioProjectActions(set, get, runRestoredExperiment, versions),
 
-  ...createStudioGraphActions(set, get),
+  ...createStudioGraphActions(set, get, versions),
 
   ...training.actions,
 

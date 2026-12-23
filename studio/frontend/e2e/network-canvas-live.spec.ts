@@ -113,6 +113,41 @@ test("the canvas builds a graph the live server validates and runs", async ({ pa
   expect(body.spec?.graph_sha256).toMatch(/^[0-9a-f]{64}$/);
 });
 
+test("a population asked for just before another session is opened stays out of its network", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  await page.getByRole("button", { name: "Save session", exact: true }).click();
+  await page.getByRole("textbox", { name: "Session name", exact: true }).fill("two populations");
+  await page.getByRole("dialog", { name: "Save session" }).getByRole("button", { name: "Save", exact: true }).click();
+  const size = page.getByRole("status").filter({ hasText: / pop · / });
+  await expect(size).toHaveText("2 pop · 0 proj");
+
+  // The server answers at once; only the delivery of its answer waits, unchanged.
+  let deliver!: () => void;
+  const until = new Promise<void>((resolve) => { deliver = resolve; });
+  await page.route("**/api/graph/population", async (route) => {
+    const response = await route.fetch();
+    await until;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/graph/population" && response.ok());
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  await page.getByRole("button", { name: "Open session two populations", exact: true }).click();
+  await expect(page.locator(".react-flow__node")).toHaveCount(2);
+  deliver();
+  await (await answered).finished();
+
+  // The next edit is numbered after the two the session holds, and is the only one that joins them.
+  await page.getByRole("button", { name: "+ Inh", exact: true }).click();
+  await expect(size).toHaveText("3 pop · 0 proj");
+  await expect(page.locator(".react-flow__node").filter({ hasText: "Inh 2" })).toHaveCount(1);
+  // One step back is the network as it was opened: the late answer has left nothing to undo.
+  const undo = page.getByLabel("Undo the last graph edit");
+  await undo.click();
+  await expect(size).toHaveText("2 pop · 0 proj");
+  await expect(undo).toBeDisabled();
+});
+
 test("network history yields to the active dialogue and the native text editor", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

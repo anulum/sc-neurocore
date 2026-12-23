@@ -49,6 +49,15 @@ population or a projection are edits. **Moving a node is not** — a drag writes
 position on every frame, and recording those would bury the edits worth undoing
 under layout noise.
 
+The server creates each new population and projection, so an edit can still be
+on its way when you go on. It belongs to the network you asked for it in: after
+you open another session or project, import a file or sign out, it is dropped
+and the network on screen stays as it is. A projection whose source or target
+left the network meanwhile is not added, and the editor says so.
+Of two files you import one after the other, the last one stays. A file never
+replaces edits you made while it was read: it is not imported then, and the
+editor asks you to import it again.
+
 ### Keyboard shortcuts
 
 | Key | Where | What it does |
