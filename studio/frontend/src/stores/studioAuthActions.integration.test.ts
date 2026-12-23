@@ -345,9 +345,13 @@ describe("signing out", () => {
     await get().deleteServerProject("thrown-away");
     expect(get().serverProjects.map((project) => project.name)).toContain("kept");
     expect(get().deletedProjects.map((project) => project.name)).toContain("thrown-away");
-    useStudioStore.setState({ serverProjectsError: "The list is out of date.", deletedProjectsError: "So is this one." });
+    useStudioStore.setState({
+      serverProjectsError: "The list is out of date.", deletedProjectsError: "So is this one.", projectOpenNotice: 'The project "kept" was not opened.',
+    });
     await get().logoutBrowserUser();
-    expect(get()).toMatchObject({ serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null });
+    expect(get()).toMatchObject({
+      serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null,
+    });
   }, 60_000);
 
   it("lets neither a list of projects, nor a project, nor the refusal of one arrive after it", async () => {

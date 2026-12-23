@@ -595,7 +595,7 @@ export default function App() {
           </button>
         </div>
       )}
-      {(["projectSaveNotice", "error", "shareNotice"] as const).map(field => {
+      {(["projectSaveNotice", "projectOpenNotice", "error", "shareNotice"] as const).map(field => {
         const message = field === "projectSaveNotice" ? s.projectSaveNotice?.message : s[field];
         if (field === "error" && s.stageFailure !== null && s.stageFailure.message === message
           && studioStageFailureIsStale(s.stageFailure, s)) return null;

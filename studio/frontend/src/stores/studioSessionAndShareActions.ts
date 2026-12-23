@@ -15,6 +15,7 @@ import {
   writeStoredStudioSessions,
 } from "../studioSavedSessions";
 import { studioProjectFailureState } from "../studioProjectState";
+import { studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import {
   copyStudioShareUrlInRuntime,
   scheduleStudioShareStatusClear,
@@ -48,7 +49,7 @@ export function createStudioSessionAndShareActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
-  versions = { load: 0, opened: 0 },
+  versions = studioWorkspaceVersions(),
 ): StudioSessionAndShareActions {
   let copySequence = 0;
   return {

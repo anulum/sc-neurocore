@@ -123,10 +123,11 @@ export interface StudioProjectDeletedListedStatePatch {
   deletedProjects: DeletedProjectSummary[];
 }
 
-/** The person signed out: the lists of the stored workspaces, readable only when signed in, are gone. */
+/** The person signed out: the lists of the stored workspaces, readable only when signed in, are gone, and a notice that names one. */
 export interface StudioProjectSignedOutStatePatch {
   deletedProjects: [];
   deletedProjectsError: null;
+  projectOpenNotice: null;
   serverProjects: [];
   serverProjectsError: null;
 }
@@ -302,7 +303,7 @@ export function studioProjectDeletedListedState(
  * @returns The patch.
  */
 export function studioProjectSignedOutState(): StudioProjectSignedOutStatePatch {
-  return { deletedProjects: [], deletedProjectsError: null, serverProjects: [], serverProjectsError: null };
+  return { deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null, serverProjects: [], serverProjectsError: null };
 }
 
 /**

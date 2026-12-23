@@ -206,6 +206,12 @@ with every save. It does **not** adopt the revision a conflict reports —
 saving again with the state it still holds is exactly the lost update the
 conflict prevents. Keep the refused edit before reloading the page.
 
+Opening a project replaces the work on the page. If you edit the work, or choose
+another model, template, preset or source, while the project is still loading,
+the project is not opened: your work, its undo history and the project it belongs
+to stay as they are, and the page says so. Open the project again to replace the
+work.
+
 ## Keeping the edit that was refused
 
 When another writer saves first, **Keep refused edit** saves the exact workspace

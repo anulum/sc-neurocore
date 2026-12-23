@@ -13,6 +13,7 @@ import { failureText } from "../failureText";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { studioAnalysisFailureState } from "../studioAnalysisState";
 import { studioProjectFailureState } from "../studioProjectState";
+import type { StudioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState } from "../compilerStoreState";
 import {
   modelDetailLoadedState,
@@ -75,19 +76,21 @@ export interface StudioWorkspaceActionBinding {
  * switch of source and a restored experiment each outdate the model details still on their way; the counters that do
  * so live in this closure, which is why the restore step is returned with the actions.
  *
- * A preset or a project that is still loading gives way to what the reader chose after it. A choice made here retires a
- * pending project at once, through `versions.load`. A project retires a pending preset only when it has arrived: one
- * that cannot be loaded must not leave the preset half applied.
+ * A preset or a project that is still loading gives way to what the reader chose after it. A choice made here is counted
+ * in `versions.chosen`, by which a project that arrives after it knows that it must not replace it. A project retires a
+ * pending preset only when it has arrived: one that cannot be loaded must not leave the preset half applied. What a
+ * preset or a model's details fill in while a project is on its way is noted in `versions.asked`, so that it does not
+ * pass for an edit of the reader's.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
- * @param versions - Per-store counter of loads, shared with server projects and local sessions.
+ * @param versions - Per-store counters, shared with server projects and local sessions.
  * @returns The actions and the restore step.
  */
 export function createStudioWorkspaceActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
-  versions: { load: number },
+  versions: StudioWorkspaceVersions,
 ): StudioWorkspaceActionBinding {
   let modelSelectionVersion = 0;
   /**
@@ -120,12 +123,22 @@ export function createStudioWorkspaceActions(
   };
 
   /**
-   * Note that the reader chose something to experiment on, which retires a project that is still loading.
+   * Put on the page what a choice or a restored experiment brings with it, which is no edit of the reader's.
+   *
+   * @param patch - What it brings.
+   */
+  const fill = (patch: Partial<StudioState>): void => {
+    set(patch);
+    versions.asked = { ...versions.asked, ...patch };
+  };
+
+  /**
+   * Note that the reader chose something to experiment on, which a project that is still loading must not replace.
    *
    * @returns The number of the choice.
    */
   const chooseExperiment = (): number => {
-    versions.load += 1;
+    versions.chosen += 1;
     return ++experimentChoice;
   };
 
@@ -148,7 +161,7 @@ export function createStudioWorkspaceActions(
     }
     void fetchSelectedDetail(selectedModelName, version).then((detail) => {
       if (version !== modelSelectionVersion) return;
-      set({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });
+      fill({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });
       void get().runSimulation();
     }).catch((error: unknown) => {
       if (version === modelSelectionVersion) {
@@ -168,11 +181,11 @@ export function createStudioWorkspaceActions(
   const openModel = async (name: string, keepCurrent = false): Promise<void> => {
     const version = ++modelSelectionVersion;
     const edits = currentEdits;
-    set({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
+    fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
     const detail = await fetchSelectedDetail(name, version);
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return;
-    set({ ...modelDetailLoadedState(detail, keepCurrent || edits !== currentEdits), modelCompilerNotice: null });
+    fill({ ...modelDetailLoadedState(detail, keepCurrent || edits !== currentEdits), modelCompilerNotice: null });
     // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
     await get().runSimulation();
   };
@@ -343,11 +356,11 @@ export function createStudioWorkspaceActions(
             await openModel(step.modelName);
             break;
           case "apply-run-settings":
-            set(step.runtime);
+            fill(step.runtime);
             break;
           case "set-equations":
             modelSelectionVersion += 1;
-            set({ ...step.state, ...compilerConfigurationInvalidatedState() });
+            fill({ ...step.state, ...compilerConfigurationInvalidatedState() });
             break;
           case "run-fi-curve":
             void get().runFICurve();

@@ -303,6 +303,8 @@ export interface StudioState {
   stageFailure: StudioStageFailure | null;
   /** Feedback belonging to a specific server project save. */
   projectSaveNotice: { name: string; message: string } | null;
+  /** Why a project that was asked for was not opened, until it is dismissed or the next one is asked for. */
+  projectOpenNotice: string | null;
   /**
    * Where a refused edit diverged from, set only by a save conflict.
    * `null` means there is nothing waiting to be kept.

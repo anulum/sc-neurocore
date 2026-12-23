@@ -700,3 +700,74 @@ test("a connected canvas selection duplicates as one edit and survives reopening
   await expect(table.getByRole("button", { name: /^Edit projection Exc 0 copy to Inh 1 copy / })).toBeVisible();
   await expect(table.getByRole("button", { name: /^Edit projection Exc 0 to Inh 1 / })).toBeVisible();
 });
+
+test("work that changes while a project loads stays on the page, which says why the project was not opened", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const duration = page.getByRole("slider", { name: "T (ms)", exact: true });
+  const name = `late-${Date.now()}`;
+  await page.getByLabel("Save project", { exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill(name);
+  await page.getByRole("dialog", { name: "Save project" }).getByRole("button", { name: "Save" }).click();
+  const open = page.getByLabel(`Open project ${name} r1`, { exact: true });
+  await expect(open).toBeVisible();
+  await expect(duration).toHaveValue("100");
+
+  /**
+   * Open the project and do something before the service's answer reaches the page.
+   *
+   * @param act - What to do meanwhile.
+   */
+  const whileOpening = async (act: () => Promise<void>): Promise<void> => {
+    let answered: () => void = () => undefined, letGo: () => void = () => undefined;
+    const waiting = new Promise<void>((resolve) => { answered = resolve; });
+    const gate = new Promise<void>((resolve) => { letGo = resolve; });
+    await page.route(`**/api/project/load/${name}`, async (route) => {
+      const response = await route.fetch();
+      answered();
+      await gate;
+      await route.fulfill({ response });
+    }, { times: 1 });
+    await open.click();
+    await waiting;
+    await act();
+    letGo();
+  };
+  const notOpened = page.getByRole("alert").filter({
+    hasText: `The project "${name}" was not opened: the work on the page was changed while the project was loading.`,
+  });
+
+  const rerun = page.waitForResponse((response) => {
+    if (new URL(response.url()).pathname !== "/api/models/simulate" || !response.ok()) return false;
+    return (response.request().postDataJSON() as { duration?: number }).duration === 110;
+  });
+  await whileOpening(() => duration.fill("110"));
+  await expect(notOpened).toBeVisible();
+  // The run that follows the edit clears the error of the page, and leaves this.
+  await rerun;
+  await expect(notOpened).toBeVisible();
+  await expect(duration).toHaveValue("110");
+
+  // Asked for again, it replaces the work and takes the notice with it.
+  await open.click();
+  await expect(duration).toHaveValue("100");
+  await expect(notOpened).toHaveCount(0);
+
+  await whileOpening(async () => {
+    await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+    await expect(nodes).toHaveCount(3);
+  });
+  await expect(notOpened).toBeVisible();
+  await expect(nodes).toHaveCount(3);
+  await notOpened.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notOpened).toHaveCount(0);
+  await page.getByLabel("Undo the last graph edit").click();
+  await expect(nodes).toHaveCount(2);
+
+  // What was changed before the project was asked for does not hold it up.
+  await duration.fill("120");
+  await whileOpening(() => Promise.resolve());
+  await expect(duration).toHaveValue("100");
+  await expect(notOpened).toHaveCount(0);
+});

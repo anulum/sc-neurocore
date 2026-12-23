@@ -28,6 +28,7 @@ import {
   studioProjectSavedState,
   studioProjectStateFromLoadResponse,
 } from "../studioProjectState";
+import { studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { askedNow } from "../personAtPage";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
@@ -59,7 +60,9 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  * stale keeps the edit so that it can be branched. What a person asked for stands at the service even
  * when they sign out before the answer, but the answer changes nothing on the page any more, and a list or
  * a project does not arrive. Loading a project restores its state and shows the restored experiment through
- * runRestoredExperiment; a delete or a restore refreshes both the list and the trash.
+ * runRestoredExperiment. When the work it would replace was edited, or something else was chosen, while the project
+ * was on its way, the work stays and the page says that the project was not opened. A delete or a restore refreshes
+ * both the list and the trash.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
@@ -72,7 +75,7 @@ export function createStudioProjectActions(
   set: (partial: Partial<StudioState> | ((state: StudioState) => Partial<StudioState>)) => void,
   get: () => StudioState,
   runRestoredExperiment: (saved: SavedModelCompilerChoices) => void,
-  versions = { load: 0, opened: 0 },
+  versions = studioWorkspaceVersions(),
 ): StudioProjectActions {
   // Either list can be refreshed independently. A restore or delete supersedes
   // pending reads of both, regardless of the order their responses arrive in.
@@ -149,11 +152,18 @@ export function createStudioProjectActions(
 
   loadProjectFromServer: async (name, revision = null) => {
     const version = ++versions.load;
+    const { chosen } = versions;
+    versions.asked = get();
     const stillThere = askedNow();
     const awaited = (): boolean => version === versions.load && stillThere();
+    set({ projectOpenNotice: null });
     try {
       const data = await apiLoadProject(name, revision);
       if (!awaited()) return;
+      if (chosen !== versions.chosen || studioWorkEdited(versions.asked, get())) {
+        set({ projectOpenNotice: `The project "${name}" was not opened: the work on the page was changed while the project was loading. Open it again to replace the work.` });
+        return;
+      }
       const projectState = studioProjectStateFromLoadResponse(data, get().trainingConfig);
       versions.opened += 1;
       set({

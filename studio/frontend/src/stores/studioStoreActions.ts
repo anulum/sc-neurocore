@@ -30,6 +30,7 @@ import type {
   StudioStoreActions,
 } from "./studioTypes";
 import type { StudioEquationIrActions } from "./studioEquationIrActions";
+import { studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { studioStageOutcomeState } from "./studioStageFailure";
 
 /**
@@ -56,10 +57,11 @@ export function createStudioStoreActions(
   get: () => StudioState,
 ): Omit<StudioStoreActions, keyof StudioEquationIrActions> {
   const training = createStudioTrainingActions(set, get);
-  // A pending open, or a model, template, preset or source chosen meanwhile,
-  // supersedes earlier opens. Only a successful open retires the workspace
-  // that submitted a save.
-  const versions = { load: 0, opened: 0 };
+  // A later open supersedes the ones before it. An edit, or a model, template,
+  // preset or source chosen meanwhile, keeps a project that arrives after it
+  // off the page. Only a successful open retires the workspace that submitted
+  // a save.
+  const versions = studioWorkspaceVersions();
   const workspace = createStudioWorkspaceActions(set, get, versions);
   const { runRestoredExperiment } = workspace;
 
