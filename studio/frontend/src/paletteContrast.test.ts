@@ -266,31 +266,13 @@ describe("the Studio's declared colours", () => {
     expect(auditPalette(badgeRequirements(name, colours), TOKENS)).toEqual([]);
   });
 
-  it("holds every colour the plot canvas paints text with to AA", () => {
-    // The views live in `src/plots` since the plot panel was split; the scan
-    // follows them. It found nothing in `SimulationPlot.tsx` the moment they
-    // moved and failed rather than reporting the file clean, which is what the
-    // fail-closed check in `canvasTextColours` is for.
-    const scanned = canvasTextColours(
-      [
-        "components/SimulationPlot.tsx",
-        "plots/analysisViews.ts",
-        "plots/comparisonViews.ts",
-        "plots/stateViews.ts",
-        "plots/traceView.ts",
-      ]
-        .map((file) => source(file))
-        .join("\n"),
-    );
-    expect(scanned.literals.length).toBeGreaterThan(5);
-    // Two identifiers paint text: `AXIS` and `colour`, the latter always an
-    // entry of `PLOT_COLORS`. Both are in the requirements below, and a third
-    // name appearing here fails until someone says where its colour comes
-    // from — which is the point of naming identifiers rather than skipping
-    // them.
-    expect(scanned.symbols.sort()).toEqual(["AXIS", "colour"]);
+  it("holds the series colours, and the one text the plot panel paints itself, to AA", () => {
+    // The texts of the views are measured as they are drawn, in
+    // `plots/plotLayout.test.ts`. The panel paints only the line that asks for
+    // a model, and a second colour appearing here fails until someone says
+    // where it comes from.
+    expect(canvasTextColours(source("components/SimulationPlot.tsx"))).toEqual({ literals: [], symbols: ["AXIS"] });
     const requirements = [
-      ...plotTextRequirements(scanned.literals, "SimulationPlot"),
       ...plotTextRequirements([PLOT_AXIS], "PLOT_AXIS"),
       ...plotTextRequirements([...PLOT_COLORS], "PLOT_COLORS"),
     ];

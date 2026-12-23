@@ -11,11 +11,14 @@
  *
  * Every text must stay on the canvas and clear of the others. The results are
  * the ones that press them together: long names, long runs, narrow ranges.
+ * Each must also stand out from the ground of the plot, which no audit of the
+ * page can see.
  */
 
 import { describe, expect, it } from "vitest";
 
 import type { AnalysisResultMetadata, CharacterizeResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "../api/client";
+import { auditPalette, plotTextRequirements } from "../paletteContrast";
 import {
   drawBifurcationView,
   drawFICurveView,
@@ -74,6 +77,22 @@ function faults(draw: Draw, width: number, height: number): string[] {
     }
   });
   return found;
+}
+
+/**
+ * Look for texts too dim for the ground of a plot.
+ *
+ * @param draw - What draws them.
+ * @returns The colour and the contrast of each.
+ */
+function dim(draw: Draw): string[] {
+  const { ctx, drawn } = plotCanvas(640, 360);
+  draw(ctx, plotFrame(640, 360));
+  const { texts } = drawn();
+  // No text is let through to the ground, so its own colour is what is seen.
+  expect([texts.length > 0, texts.filter(({ opacity }) => opacity !== 1)]).toEqual([true, []]);
+  const colours = new Set(texts.map(({ colour }) => colour));
+  return auditPalette(plotTextRequirements([...colours], "The plot"), new Map()).map(({ label, ratio }) => `${label}: ${ratio.toFixed(2)}`);
 }
 
 const SAMPLES = 400;
@@ -201,6 +220,14 @@ describe("the text of a plot", () => {
   it.each(Object.entries(views))("stays on the canvas and clear of its neighbours: %s", (_, draw) => {
     expect([[320, 240], [400, 300], [640, 360], [960, 480]].flatMap(([width = 0, height = 0]) =>
       faults(draw, width, height).map((fault) => `${String(width)} × ${String(height)}: ${fault}`))).toEqual([]);
+  });
+
+  it.each(Object.entries(views))("stands out from the ground: %s", (_, draw) => {
+    expect(dim(draw)).toEqual([]);
+  });
+
+  it("is found where it is too dim for the ground", () => {
+    expect(dim((ctx) => { ctx.fillStyle = "#484f58"; ctx.fillText("dim", 40, 50); })).not.toEqual([]);
   });
 
   it("is found where it leaves the canvas or lies over another", () => {

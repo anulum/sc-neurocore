@@ -152,7 +152,7 @@ def test_vitest_writes_the_summary_the_checker_reads() -> None:
         '"**/*.d.{ts,mts,cts}"',
         '"src/candidateTestServer.ts"',
         '"src/equationIrTestSupport.ts"',
-        '"src/plots/mockPlotContext.ts"',
+        '"src/plots/plotTestSupport.ts"',
     ):
         assert fragment in scope, fragment
 

@@ -274,14 +274,16 @@ never reaches a page at all. Both were failing — every axis and tick label in
 every Studio plot sat at about **2.3:1** — and neither would ever have appeared
 in the browser run.
 
-`src/paletteContrast.test.ts` covers them by reading the sources that declare
-the colours: the stylesheet's own custom properties, the badge colour maps, the
-plot constants, and a scan of every colour `SimulationPlot` assigns to
-`fillStyle` immediately before painting text. It composites each translucent
-ground over the base the component actually places it on, and it uses
-`contrastAudit.ts`'s arithmetic rather than a second copy of it. A pair it
-cannot resolve throws instead of passing, and a scan that stops matching the
-source fails instead of reporting the file clean.
+`src/plots/plotLayout.test.ts` draws every view of the plots on a real canvas
+and measures the colour of each text that is on it.
+`src/paletteContrast.test.ts` covers the rest by reading the sources that
+declare the colours: the stylesheet's own custom properties, the badge colour
+maps, the plot constants, the fills of the SVG export, and the colour
+`SimulationPlot` assigns to `fillStyle` before it asks for a model. It
+composites each translucent ground over the base the component actually places
+it on. Both use `contrastAudit.ts`'s arithmetic rather than a second copy of
+it. A pair that cannot be resolved throws instead of passing, and a scan that
+stops matching the source fails instead of reporting the file clean.
 
 ### How the grey ramp is chosen
 
