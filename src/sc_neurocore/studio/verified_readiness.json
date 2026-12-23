@@ -497,9 +497,7 @@
      "status": "located"
     },
     {
-     "changed_subjects": [
-      "compiler:src/sc_neurocore/compiler"
-     ],
+     "changed_subjects": [],
      "declared": true,
      "evidence": [
       {
@@ -512,8 +510,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261220T101716Z__adaptive_threshold_if.json",
-     "status": "stale"
+     "receipt": "AdaptiveThresholdIFNeuron__cosim__20261223T075235Z__adaptive_threshold_if.json",
+     "status": "bound"
     },
     {
      "changed_subjects": [],
@@ -573,8 +571,8 @@
    "profile": "adaptive_threshold_if",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "none",
-   "silicon_tier": null
+   "silicon_label": "H1",
+   "silicon_tier": 1
   },
   "AdaptiveThresholdMoENeuron": {
    "facets": [
@@ -1569,9 +1567,7 @@
      "status": "located"
     },
     {
-     "changed_subjects": [
-      "compiler:src/sc_neurocore/compiler"
-     ],
+     "changed_subjects": [],
      "declared": true,
      "evidence": [
       {
@@ -1584,8 +1580,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "AmariNeuralField__cosim__20261220T101738Z__amari_field.json",
-     "status": "stale"
+     "receipt": "AmariNeuralField__cosim__20261223T075322Z__amari_field.json",
+     "status": "bound"
     },
     {
      "changed_subjects": [],
@@ -1645,8 +1641,8 @@
    "profile": "amari_field",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "none",
-   "silicon_tier": null
+   "silicon_label": "H1",
+   "silicon_tier": 1
   },
   "ArcaneNeuron": {
    "facets": [
@@ -3650,9 +3646,7 @@
      "status": "located"
     },
     {
-     "changed_subjects": [
-      "compiler:src/sc_neurocore/compiler"
-     ],
+     "changed_subjects": [],
      "declared": true,
      "evidence": [
       {
@@ -3665,8 +3659,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "BrunelWangNeuron__cosim__20261220T101756Z__brunel_wang.json",
-     "status": "stale"
+     "receipt": "BrunelWangNeuron__cosim__20261223T075436Z__brunel_wang.json",
+     "status": "bound"
     },
     {
      "changed_subjects": [],
@@ -3726,8 +3720,8 @@
    "profile": "brunel_wang",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "none",
-   "silicon_tier": null
+   "silicon_label": "H1",
+   "silicon_tier": 1
   },
   "ButeraRespiratoryNeuron": {
    "facets": [
@@ -14314,9 +14308,7 @@
      "status": "located"
     },
     {
-     "changed_subjects": [
-      "compiler:src/sc_neurocore/compiler"
-     ],
+     "changed_subjects": [],
      "declared": true,
      "evidence": [
       {
@@ -14329,8 +14321,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "LapicqueNeuron__cosim__20261220T101826Z__lapicque.json",
-     "status": "stale"
+     "receipt": "LapicqueNeuron__cosim__20261223T075548Z__lapicque.json",
+     "status": "bound"
     },
     {
      "changed_subjects": [],
@@ -14398,8 +14390,8 @@
    "profile": "lapicque",
    "science_label": "S5",
    "science_tier": 5,
-   "silicon_label": "none",
-   "silicon_tier": null
+   "silicon_label": "H1",
+   "silicon_tier": 1
   },
   "LarterBreakspearNeuron": {
    "facets": [
@@ -21524,9 +21516,7 @@
      "status": "located"
     },
     {
-     "changed_subjects": [
-      "compiler:src/sc_neurocore/compiler"
-     ],
+     "changed_subjects": [],
      "declared": true,
      "evidence": [
       {
@@ -21539,8 +21529,8 @@
      ],
      "facet": "cosim",
      "problems": [],
-     "receipt": "ResonateAndFireNeuron__cosim__20261220T101850Z__resonate_fire.json",
-     "status": "stale"
+     "receipt": "ResonateAndFireNeuron__cosim__20261223T075624Z__resonate_fire.json",
+     "status": "bound"
     },
     {
      "changed_subjects": [],
@@ -21600,8 +21590,8 @@
    "profile": "resonate_fire",
    "science_label": "S3",
    "science_tier": 3,
-   "silicon_label": "none",
-   "silicon_tier": null
+   "silicon_label": "H1",
+   "silicon_tier": 1
   },
   "RulkovMapNeuron": {
    "facets": [

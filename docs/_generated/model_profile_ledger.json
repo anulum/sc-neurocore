@@ -554,7 +554,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S3",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -672,8 +672,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "stale",
-          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261220T101716Z__adaptive_threshold_if.json",
+          "status": "bound",
+          "receipt": "AdaptiveThresholdIFNeuron__cosim__20261223T075235Z__adaptive_threshold_if.json",
           "validators": [
             {
               "facet": "cosim",
@@ -1354,7 +1354,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S3",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -1516,8 +1516,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "stale",
-          "receipt": "AmariNeuralField__cosim__20261220T101738Z__amari_field.json",
+          "status": "bound",
+          "receipt": "AmariNeuralField__cosim__20261223T075322Z__amari_field.json",
           "validators": [
             {
               "facet": "cosim",
@@ -2150,7 +2150,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S3",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -2312,8 +2312,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "stale",
-          "receipt": "BrunelWangNeuron__cosim__20261220T101756Z__brunel_wang.json",
+          "status": "bound",
+          "receipt": "BrunelWangNeuron__cosim__20261223T075436Z__brunel_wang.json",
           "validators": [
             {
               "facet": "cosim",
@@ -9255,7 +9255,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S5",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -9463,8 +9463,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "stale",
-          "receipt": "LapicqueNeuron__cosim__20261220T101826Z__lapicque.json",
+          "status": "bound",
+          "receipt": "LapicqueNeuron__cosim__20261223T075548Z__lapicque.json",
           "validators": [
             {
               "facet": "cosim",
@@ -13955,7 +13955,7 @@
       "profile_problems": [],
       "verified": {
         "science_label": "S3",
-        "silicon_label": "none"
+        "silicon_label": "H1"
       },
       "declared": {
         "science_label": "S5",
@@ -14073,8 +14073,8 @@
         {
           "facet": "cosim",
           "declared": true,
-          "status": "stale",
-          "receipt": "ResonateAndFireNeuron__cosim__20261220T101850Z__resonate_fire.json",
+          "status": "bound",
+          "receipt": "ResonateAndFireNeuron__cosim__20261223T075624Z__resonate_fire.json",
           "validators": [
             {
               "facet": "cosim",
