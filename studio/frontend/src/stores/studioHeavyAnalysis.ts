@@ -134,10 +134,17 @@ export async function runStoreHeavyAnalysis(
   // patches must not relabel a historical result as a newly completed analysis.
   const requestedKey = analysisKeyOrFailure(kind, s, set);
   if (requestedKey === null) return;
+  let title = "";
   await runStudioAnalysisJob(
     { simulation: simulationConfigInput(s), selection: selection.selection },
     {
+      // A service that does not answer, or cannot tell the state, is why a run seems to take so long.
+      onState: ({ phase }) => {
+        const busyWith = phase === "unknown" ? `${title} (state not known, asking again)` : title;
+        if (get().busyWith !== busyWith) set({ busyWith });
+      },
       applyPatch: (patch) => {
+        if ("busyWith" in patch) title = patch.busyWith;
         if (analysisKeyOrFailure(kind, get(), set) !== requestedKey) {
           if (!patch.isSimulating) set({ isSimulating: false });
           return;

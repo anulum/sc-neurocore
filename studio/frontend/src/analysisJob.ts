@@ -83,6 +83,7 @@ export type AnalysisJobEvent =
   | { type: "submit_succeeded"; receipt: AnalysisJobReceipt }
   | { type: "submit_failed"; message: string }
   | { type: "poll"; record: StudioJobRecord }
+  | { type: "poll_lost"; message: string }
   | { type: "poll_failed"; message: string };
 
 /** The phases in which a job is still going. */
@@ -260,6 +261,8 @@ export function reduceAnalysisJob(
         statusRoute: receipt.status_route,
       };
     }
+    case "poll_lost":
+      return { ...state, error: publicErrorMessage(event.message), phase: "unknown" };
     case "poll_failed":
       return {
         ...state,

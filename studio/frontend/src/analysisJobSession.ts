@@ -15,10 +15,11 @@
  * arrive. **Disposal**: the session can be thrown away mid-flight, and every
  * point after an `await` checks that before publishing anything.
  *
- * Polling stops as soon as the job stops. There is no maximum attempt count
- * and no backoff: the server's own timeout is what ends a job that never
- * finishes, and inventing a second, shorter deadline here would report a
- * running job as failed.
+ * Polling stops as soon as the job stops. There is no maximum attempt count:
+ * the server's own timeout is what ends a job that never finishes, and
+ * inventing a second, shorter deadline here would report a running job as
+ * failed. For the same reason a question that got no answer is asked again,
+ * less often each time (`jobPolling.ts`); only a refusal ends the watching.
  *
  * What to show is decided in `analysisJob.ts`; this module owns only timers,
  * generations and disposal.
@@ -37,6 +38,7 @@ import {
   type AnalysisJobEvent,
   type AnalysisJobViewState,
 } from "./analysisJob";
+import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
 
 /** The two routes a session needs: submit one job, then ask about it. */
 export interface AnalysisJobApi {
@@ -107,21 +109,23 @@ export function createAnalysisJobSession(
 
   // Both the first read and every scheduled read cross the same two boundaries.
   // Disposal advances the generation, including during a synchronous notification.
-  const poll = async (gen: number, route: string): Promise<void> => {
+  const poll = async (gen: number, route: string, lostBefore = 0): Promise<void> => {
     if (gen !== generation) return;
     let event: AnalysisJobEvent;
     try {
       event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      event = { type: "poll_failed", message: message(error, "analysis_poll_failed") };
+      const reason = message(error, "analysis_poll_failed");
+      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
     }
     if (gen !== generation) return;
     const next = apply(event);
     if (isAnalysisJobBusy(next.phase) && gen === generation) {
+      const lost = event.type === "poll_lost" ? lostBefore + 1 : 0;
       timer = setTimeoutFn(() => {
         timer = null;
-        void poll(gen, route);
-      }, pollIntervalMs);
+        void poll(gen, route, lost);
+      }, nextPollWait(pollIntervalMs, lost));
     }
   };
 

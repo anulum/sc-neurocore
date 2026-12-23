@@ -37,6 +37,7 @@ import {
   validateModelScanJobResult,
   validateModelScanPollRecord,
 } from "./modelScanJobValidation";
+import { lostPollText, nextPollWait, pollWasLost } from "./jobPolling";
 
 export { validateModelScanJobResult } from "./modelScanJobValidation";
 
@@ -74,6 +75,7 @@ export type ModelScanJobEvent =
   | { type: "submit_succeeded"; receipt: ModelScanJobReceipt }
   | { type: "submit_failed"; message: string }
   | { type: "poll"; record: StudioJobRecord }
+  | { type: "poll_lost"; message: string }
   | { type: "poll_failed"; message: string };
 
 /** The phases in which a scan is still going. */
@@ -268,6 +270,8 @@ export function reduceModelScanJob(
         statusRoute: receipt.status_route,
       };
     }
+    case "poll_lost":
+      return { ...state, error: publicErrorMessage(event.message), phase: "unknown" };
     case "poll_failed":
       return {
         ...state,
@@ -417,24 +421,22 @@ export function createModelScanJobSession(
     options.onChange?.(state);
   };
 
-  const poll = async (gen: number, route: string): Promise<void> => {
-    let record: StudioJobRecord;
+  const poll = async (gen: number, route: string, lostBefore = 0): Promise<void> => {
+    let event: ModelScanJobEvent;
     try {
-      record = await options.api.fetchJob(route);
+      event = { type: "poll", record: await options.api.fetchJob(route) };
     } catch (error: unknown) {
-      if (owns(gen)) {
-        const message = error instanceof Error ? error.message : "model_scan_poll_failed";
-        apply({ type: "poll_failed", message });
-      }
-      return;
+      const reason = error instanceof Error ? error.message : "model_scan_poll_failed";
+      event = pollWasLost(error) ? { type: "poll_lost", message: lostPollText(reason) } : { type: "poll_failed", message: reason };
     }
     if (!owns(gen)) return;
-    apply({ type: "poll", record });
+    apply(event);
     if (owns(gen) && isModelScanJobBusy(state.phase)) {
+      const lost = event.type === "poll_lost" ? lostBefore + 1 : 0;
       timer = setTimeoutFn(() => {
         timer = null;
-        if (owns(gen)) void poll(gen, route);
-      }, pollIntervalMs);
+        if (owns(gen)) void poll(gen, route, lost);
+      }, nextPollWait(pollIntervalMs, lost));
     }
   };
 

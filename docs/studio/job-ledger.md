@@ -255,6 +255,14 @@ without treating them as successful results. They keep polling an `unknown`
 record and block another submission from that control while its outcome remains
 unverified. An `interrupted` record stops the poll and retains no result.
 
+A question that gets no answer says nothing about the job: the connection was
+refused or cut, or a gateway or a busy service answered with `408`, `429`,
+`502`, `503` or `504`. The controls show the state as `unknown` then, name the
+reason, and ask again. The time between two questions doubles with every one
+that is lost, up to ten seconds, and returns to normal with the first answer.
+Any other refusal, such as `401` or `404`, ends the watching with its reason,
+and so does an answer that cannot be read.
+
 A job asked to cancel before its supervisor marks it running stays
 `cancelling`: it did start, and it is already winding down. A terminal record
 is never rewritten, so a late claim of success on an interrupted job is
