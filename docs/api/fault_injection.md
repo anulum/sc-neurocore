@@ -1,119 +1,87 @@
-# `sc_neurocore.fault_injection` — Radiation-grade fault injection
+# `sc_neurocore.fault_injection` — Fault injection for bitstreams
 
 ## 1. Scope
 
-The `sc_neurocore.fault_injection` package quantifies how a
-SC-NeuroCore deployment degrades under **single-event upsets
-(SEUs)** and related transient/persistent faults — the dominant
-hardware failure mode for systems exposed to ionising radiation.
+The package measures how the value of a stochastic bitstream changes under faults: flipped
+bits, bits stuck at 0 or 1, lost pulses and noise. It answers two questions:
 
-It exists to produce the **resilience evidence** that goes into a
-safety-certification package (consumed by
-`sc_neurocore.safety_cert.EvidenceBag`): given a target radiation
-profile (LEO, GEO, deep space, terrestrial), the package injects
-a stochastic fault stream into the network state and measures the
-resulting output drift, error count, and graceful-degradation
-slope.
+- How large is the error of the encoded probability at a given bit error rate (BER)?
+- Which reaction does the degradation policy recommend for a layer's bitstreams?
 
-Use cases:
-
-- **Radiation hardening** for satellite payloads (SC-NeuroCore as
-  on-board AI / control logic on LEO smallsats, GEO comm-sats,
-  interplanetary probes).
-- **Aerospace certification** evidence per IEC 61508 + DO-254
-  (FPGA / ASIC compliance for civil aviation).
-- **Automotive ASIL D** stress tests per ISO 26262-11
-  (semiconductor integrity tests).
-- **Medical implant** soft-error tolerance per IEC 60601-1
-  (pacemakers, neurostimulators that must survive cosmic-ray
-  background over 10-year deployment).
+It works on bitstreams, not on a running network, a netlist or a device. Its results are
+estimates from a random generator: they are no radiation test and no safety certificate.
 
 ## 2. Public API surface
 
-The package re-exports the injector, Monte-Carlo benchmark, seeded degradation
-policy, and resilience-mode orchestrator:
+The package re-exports the injector, the Monte-Carlo benchmark, the degradation
+policy and the resilience mode, among them:
 
 ```python
 from sc_neurocore.fault_injection import (
     FaultModel,             # enum: BIT_FLIP / STUCK_AT_0 / STUCK_AT_1 / GAUSSIAN_NOISE / DROPOUT
-    RadiationProfile,       # dataclass: name + BER stress preset + description
-    FaultInjectionResult,   # dataclass: per-injection outcome record
-    ResilienceReport,       # dataclass: aggregated benchmark output
-    FaultInjector,          # injector: applies one fault model to a tensor
-    ResilienceBenchmark,    # harness: runs N injections + computes drift curve
+    RadiationProfile,       # dataclass: name + BER preset + description
+    FaultInjectionResult,   # dataclass: counts of one injection
+    ResilienceReport,       # dataclass: error statistics of a run
+    FaultInjector,          # applies one fault model to a bitstream
+    ResilienceBenchmark,    # random bitstreams with faults, one BER or a sweep
     GracefulDegradationPolicy,
     FaultInjectionResilienceMode,
     ResilienceModeConfig,
 )
 ```
 
-`__tier__ = "industrial"` — appropriate for industrial-tier
-deployments.
+`sc_neurocore.fault_injection.__all__` lists the complete surface.
 
 ## 3. Fault models
 
-Five fault models are supported; each maps to a distinct
-underlying physical mechanism documented in the radiation-effects
-literature:
+| Enum value | Physical mechanism it stands for | What `inject` does |
+|---|---|---|
+| `BIT_FLIP` | an ion flips a memory cell | inverts each bit with probability `ber` |
+| `STUCK_AT_0` | a latch-up holds a cell at 0 | sets each bit to 0 with probability `ber` |
+| `STUCK_AT_1` | a latch-up holds a cell at 1 | sets each bit to 1 with probability `ber` |
+| `DROPOUT` | a pulse is lost | the same operation as `STUCK_AT_0` |
+| `GAUSSIAN_NOISE` | analogue noise before the threshold | adds normal noise with standard deviation `ber` and thresholds at 0.5 |
 
-| Enum value | Physical cause | Affected element | Persistence |
-|---|---|---|---|
-| `BIT_FLIP` | SEU (single ion → memory cell flip) | Single bit | Transient (one cycle) |
-| `STUCK_AT_0` | Latch-up after ionisation | Single bit | Persistent until reset |
-| `STUCK_AT_1` | Latch-up after ionisation | Single bit | Persistent until reset |
-| `GAUSSIAN_NOISE` | Aggregate analog noise | Tensor element | Transient |
-| `DROPOUT` | Erasure (bit zeroed) | Single element | Transient |
+`GAUSSIAN_NOISE` reads the argument `ber` as the standard deviation of the noise, not as a
+probability. With the BER of a radiation profile it changes nothing on a binary stream.
 
-`BIT_FLIP` and the stuck-at faults are bit-level (XOR with a
-random mask, or AND/OR clamp). `GAUSSIAN_NOISE` and `DROPOUT`
-operate on tensor elements (suitable for SC numerator/denominator
-representations where the per-element error is more meaningful
-than per-bit).
+## 4. Radiation profiles
 
-## 4. Radiation Profiles
+Four presets hold a BER each. The values are round numbers in the order of harshness, not
+rates measured or calculated for an orbit:
 
-Four engineering stress presets are available. They are ordered to represent
-increasingly harsh environments, but they are not a substitute for a
-mission-specific radiation transport analysis using the actual orbit,
-shielding, process node, memory macro, scrubbing cadence, and operating
-temperature.
-
-| Profile | BER (per bit per cycle) | Environment |
+| Profile | BER per injected bit | Environment it stands for |
 |---|---:|---|
-| `RadiationProfile.terrestrial()` | 1 × 10⁻¹⁰ | Sea level — thermal neutron background |
-| `RadiationProfile.leo()` | 1 × 10⁻⁷ | Low Earth Orbit — moderate Van Allen belt exposure |
-| `RadiationProfile.geo()` | 5 × 10⁻⁶ | Geostationary — prolonged Van Allen belt + solar storms |
-| `RadiationProfile.deep_space()` | 1 × 10⁻⁴ | Interplanetary — galactic cosmic rays |
+| `RadiationProfile.terrestrial()` | 1 × 10⁻¹⁰ | sea level |
+| `RadiationProfile.leo()` | 1 × 10⁻⁷ | low Earth orbit |
+| `RadiationProfile.geo()` | 5 × 10⁻⁶ | geostationary orbit |
+| `RadiationProfile.deep_space()` | 1 × 10⁻⁴ | interplanetary space |
 
-The presets are deliberately conservative stress points for software
-resilience testing. Flight, medical, automotive, or safety certification
-evidence must replace them with externally justified rates.
+For an assessment replace them with rates for your orbit, shielding, process and scrubbing
+interval.
 
 Custom profiles are constructed directly:
 
 ```python
 custom = RadiationProfile(
-    name="ISS interior",
-    ber=2e-8,                       # measured on-orbit cosmic ray + secondary background
-    description="ISS pressurised module, behind aluminium hull",
+    name="my-orbit",
+    ber=2e-8,                       # your own rate
+    description="rate from the mission's transport analysis",
 )
 ```
 
-## 5. Injection Mechanics
+## 5. Injection
 
-`FaultInjector(seed=...)` is the basic seeded injector. Its
-`inject(bitstream, model, ber)` method:
+`FaultInjector(seed=42).inject(bitstream, model, ber)` takes a one-dimensional array and
+returns a changed copy and the number of bits affected. The input stays as it was. For the
+stuck-at models and `DROPOUT` the count holds only the bits that really changed.
+`inject_at_positions(bitstream, positions)` flips the named bits.
 
-1. Samples per-bit Bernoulli trials at the supplied BER.
-2. Applies the fault model to each selected bit/element.
-3. Returns a corrupted copy plus the number of affected bits.
+An empty or two-dimensional array, a BER outside `[0, 1]` and, for the four discrete models,
+values other than 0 and 1 raise `ValueError`.
 
-Injection is **non-destructive**: the original tensor is preserved
-and a corrupted copy is returned, so the user can compare
-side-by-side without losing the ground truth.
-
-`ResilienceBenchmark` wraps `FaultInjector` for a BER sweep and produces a
-`ResilienceReport`:
+`ResilienceBenchmark` generates random bitstreams of one probability, injects faults and
+returns a `ResilienceReport`; `sweep_ber` repeats that for a list of BER values:
 
 ```python
 bench = ResilienceBenchmark(seed=42)
@@ -144,27 +112,11 @@ report = mode.run(bitstreams)  # shape: (neurons, bits), values 0/1
 print(report.recommended_action.value)
 ```
 
-## 6. Pipeline wiring
+## 6. Kernels in other languages
 
-`fault_injection` is **not** part of the simulation hot path; it
-is post-simulation analysis. The typical workflow:
-
-1. The user runs a baseline simulation (`Network.run(...)`),
-   captures golden output.
-2. The user constructs a `ResilienceBenchmark` over the same
-   network.
-3. The benchmark replays the simulation N_trials times with
-   injected faults at each radiation profile.
-4. The `ResilienceReport` is fed to
-   `sc_neurocore.safety_cert.EvidenceBag` for inclusion in the
-   certification package.
-
-Multi-language kernels are wired into the bench harness at
-`benchmarks/bench_fault_injection.py`. All 5 backends (Python,
-Rust via PyO3, Julia via `juliacall`, Go via `ctypes` + c-shared,
-Mojo via `ctypes` + `mojo build --emit shared-lib`) expose the
-same 5 fault-model entry points with the same in/out contract
-as the pure-Python `FaultInjector.inject`.
+The five fault models also exist as Rust, Julia, Go and Mojo kernels. `FaultInjector` always
+runs in Python; the kernels are called by `benchmarks/bench_fault_injection.py`, which
+compares them.
 
 Kernel sources:
 
@@ -176,27 +128,15 @@ Kernel sources:
 | Go | `inject_{model}_c` | `src/sc_neurocore/accel/go/fault_injection/fault.go` |
 | Mojo | `inject_{model}_c` | `src/sc_neurocore/accel/mojo/fault_injection/fault.mojo` |
 
-RNG parity is **statistical, not bitwise** — each backend uses
-a different PRNG (NumPy PCG64 / Rust Xoshiro256++ / Julia
-Xoshiro / Go ChaCha8 / Mojo SplitMix64-style LCG). The bench
-harness verifies that fault counts lie within 4σ of
-Binomial(n, ber) on a 1 Mbit stream.
+Each language has a generator of its own, so equal seeds do not give equal faults. The
+benchmark checks that the number of faults lies within 4σ of its binomial expectation on a
+stream of 1 Mbit; it does not check `GAUSSIAN_NOISE`.
 
-## 7. Multi-backend performance
+## 7. Speed of the kernels
 
-Reproducible via the committed benchmark:
-
-```bash
-python benchmarks/bench_fault_injection.py \
-    --json benchmarks/results/bench_fault_injection.json
-```
-
-Per-call wall time on a **1 Mbit boolean bitstream** at BER
-1e-3 (raised from LEO 1e-7 so the fault count per call is
-non-zero and stable; Gaussian σ=0.5). 5 repeats per cell,
-median reported. Hardware: Linux 6.17 x86_64, NumPy 2.2.6,
-Python 3.12.3. Captured run in
-`benchmarks/results/bench_fault_injection.json`.
+Median wall time of 5 calls on a stream of 1 Mbit, BER 1e-3, Gaussian σ = 0.5, with
+Python 3.12.3 and NumPy 2.2.6. The record is
+`benchmarks/results/bench_fault_injection.json`:
 
 | Fault model | Python | Rust | Julia | Go | Mojo | Fastest |
 |---|---:|---:|---:|---:|---:|:---|
@@ -206,120 +146,37 @@ Python 3.12.3. Captured run in
 | `DROPOUT` | 7.86 ms | 1.36 ms | 2.58 ms | 5.10 ms | **0.96 ms** | Mojo 8.2× |
 | `GAUSSIAN_NOISE` | 22.12 ms | 4.48 ms | **3.88 ms** | 11.94 ms | 19.54 ms | Julia 5.7× |
 
-Mojo wins 4/5 boolean kernels (2.7–8.2× over NumPy) — the LLVM
-backend behind `mojo build --emit shared-lib` produces tight
-per-byte loops that beat both Rust's `Xoshiro256++` and NumPy's
-batch path. Rust is consistently 2nd. Julia takes Gaussian
-because its `randn` is implemented via Ziggurat in optimised
-Julia, while the current Mojo kernel uses a naïve Box-Muller
-that allocates two uniforms per sample and computes
-`sqrt(log)`. Go trails on `math/rand/v2.ChaCha8` (the safety
-margin of ChaCha8 vs Xoshiro is the tradeoff).
+Repeat the measurement with:
 
-Backends (from JSON output, fastest-first ordering per the
-multi-language fallback rule):
+```bash
+PYTHONPATH=src python benchmarks/bench_fault_injection.py \
+    --json benchmarks/results/bench_fault_injection.json
+```
 
-| Backend | Status | Reason |
-|---|---|---|
-| mojo | USED — fastest on 4/5 boolean ops | via `mojo build --emit shared-lib` + ctypes; raw-Int-addr workaround for @export parametric restriction |
-| rust | USED | via PyO3 byte-level kernels; fastest on no individual op but never worse than 2nd |
-| julia | USED — fastest on Gaussian | via juliacall + Xoshiro; Ziggurat randn beats Mojo's naïve Box-Muller |
-| go | USED | via ctypes + ChaCha8 c-shared lib |
-| python | USED | baseline (NumPy PCG64); the floor of the chain |
+`ResilienceBenchmark.run()` is not measured.
 
-`GAUSSIAN_NOISE` is ~2–3× slower than boolean models across
-all backends because it runs a normal draw, a clamp, and a
-threshold instead of a single Bernoulli test.
-
-The actual API is `inject(bitstream, model, ber)` — a 1D
-boolean array, NOT a 2D tensor. Earlier drafts of this page
-incorrectly described per-bit vs per-element semantics; the
-implementation is uniformly per-element on a flat bitstream.
-
-`ResilienceBenchmark.run()` is **not yet benchmarked** —
-follow-up #61 tracks adding it.
-
-## 8. Test coverage
-
-These files cover this package:
+## 8. Tests
 
 | Files | What they cover |
 |---|---|
-| `tests/test_fault_injection/test_fault_injection_*.py` | Unittest-style classes covering baseline utility fault-injection behaviour |
-| `tests/test_fault_injection/test_fault_injection_public_api.py` | Package re-export identity, `__all__` membership, enum/preset surface contracts |
-| `tests/test_fault_injection_module*.py` | Production contracts for `RadiationProfile`, `FaultInjectionResult`, `ResilienceReport`, `FaultInjector.inject`, deterministic position injection, benchmark run/sweep guards, finite aggregate checks, and zero-BER no-op guarantees |
-| `tests/test_fault_injection/test_resilience_mode*.py` | Config/report/trial contracts, deterministic seeded behaviour, aggregate bound checks, and fail-closed input validation for resilience mode |
-| `tests/test_fault_injection/test_resilience_policy*.py` | Policy configuration/evaluate helper contracts, seeded observation/plan invariants, and bounded recommendation semantics |
+| `tests/test_fault_injection/test_fault_injection_*.py` | the fault models, the profiles, the benchmark, the public surface and refused arguments |
+| `tests/test_fault_injection_module_*.py` | the data classes, injection at positions, seeds and the sweep |
+| `tests/test_fault_injection/test_resilience_mode*.py` | configuration, reports and repeatability of the resilience mode |
+| `tests/test_fault_injection/test_resilience_policy*.py` | the thresholds of the policy and its recommended actions |
 
-## 9. Audit completeness — 7-point rule
+## 9. Known limits
 
-| # | Criterion | Status | Notes |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All 6 symbols re-exported via `__init__.py`; verified by `test_fault_injection_public_api.py` |
-| 2 | Multi-angle tests | ✅ PASS | Covers fault models × radiation profiles × benchmark sweep |
-| 3 | Acceleration path | ✅ PASS | All 5 backends wired (Python + Rust + Julia + Go + Mojo). Mojo fastest on 4/5 ops (closes #69 for fault_injection) |
-| 4 | Benchmarks | ✅ PASS | `benchmarks/bench_fault_injection.py` committed; JSON in `benchmarks/results/` |
-| 5 | Performance docs | ✅ PASS | §7 with measured numbers from the benchmark |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ✅ PASS | SPDX 2-line header on `__init__.py` and `fault_injection.py` (`__init__.py` fixed in this batch from 1-line piped form). British English in this doc; source uses standard scientific-Python identifiers (acceptable per docs-vs-code rule). |
+### 9.1 No correlated faults
 
-Net: **0 WARN, 0 FAIL.**
+Every bit fails on its own. One ion can upset several neighbouring cells; the injector
+has no model of such bursts.
 
-## 10. Known issues / follow-ups
+### 9.2 No persistence and no recovery
 
-### 10.1 No committed benchmark (WARN row 4)
+A stuck bit exists only in the array that `inject` returns. The package has no model of
+time: neither of a fault that stays until a reset nor of the recovery after it.
 
-Open follow-up: commit `benchmarks/bench_fault_injection.py`
-reproducing §7 numbers (5 fault models × 4 profiles × 3
-tensor sizes = 60 cells, median-of-5 protocol). Lower priority
-because `inject()` is sub-millisecond and the benchmark would
-mostly characterise NumPy + RNG performance.
-
-### 10.2 Custom-profile validation
-
-`RadiationProfile` now validates non-empty `name`, finite
-`ber` in `[0, 1]`, and string `description`. `FaultInjector.inject`,
-`ResilienceBenchmark.run`, and `ResilienceBenchmark.sweep_ber` now also
-fail closed on invalid BER/probability ranges and malformed inputs.
-
-### 10.3 No correlation modelling
-
-Real radiation environments produce **bursts** of correlated
-faults (a single ion can flip multiple adjacent bits, called a
-multi-bit upset / MBU). The current injector samples
-independent Bernoulli per bit. A future
-`MBURadiationProfile` should accept a burst-length distribution
-and inject correlated bit flips within a configurable
-neighbourhood.
-
-### 10.4 No latch-up recovery model
-
-`STUCK_AT_0` / `STUCK_AT_1` are persistent in the model but the
-injector does not simulate the operator's reset-and-recover
-cycle. A `RecoveryProfile(reset_after=...)` parameter would let
-the benchmark distinguish "system hangs forever" from "system
-recovers within N cycles".
-
-### 10.5 No bug found in this audit
-
-Audit found and addressed:
-
-- contract hardening now enforces finite/bounded dataclass fields for
-  `RadiationProfile`, `FaultInjectionResult`, and `ResilienceReport`;
-- `FaultInjector.inject` rejects malformed arrays, invalid enums, invalid BER,
-  and non-binary streams for discrete models;
-- benchmark run/sweep surfaces now fail closed on malformed inputs and
-  non-finite aggregate-state generation;
-- `ResilienceModeConfig`, `ResilienceModeTrialReport`, `ResilienceModeReport`,
-  `SeededFaultObservation`, `DegradationPlan`, and `GracefulDegradationPolicy`
-  now enforce strict contract bounds, finite metric checks, and deterministic
-  recommendation constraints.
-
-No semantic bugs (sign errors, wrong invariants, fabricated
-constants) found in `fault_injection.py`. The 22 Antigravity
-tests pass; the 7 new public-API tests pass.
-
-## 11. References
+## 10. References
 
 - IEC 61508-2 (Ed 2.0): Functional safety — Requirements for
   E/E/PE safety-related systems. Geneva: IEC.
@@ -332,11 +189,3 @@ tests pass; the 7 new public-API tests pass.
   devices. Arlington VA: JEDEC.
 - Petersen, E. (2011). *Single Event Effects in Aerospace*.
   IEEE Press.
-
-## 12. Audit batch identification
-
-This page was produced as part of the **Antigravity audit, batch
-B1, package 2** (per
-an internal inventory of 2026-04-17). Package 1
-was `safety_cert/`; package 3 (`chiplet/`) follows in subsequent
-batches.

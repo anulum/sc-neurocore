@@ -1,16 +1,7 @@
 # MPI Distributed Runner
 
 **Module:** `sc_neurocore.network.mpi_runner`
-**Source:** `src/sc_neurocore/network/mpi_runner.py` — 265 LOC
-**Status (v3.14.0):** code path complete; 12 mocked-mpi4py tests pass
-(2 fail-fast guards added by task #19, plus Rust dispatch regression);
-real
-multi-rank semantics with `mpirun -n 2` are not yet exercised (task #17).
-Spike gating and FIM feedback are now refused by the dispatcher with
-`NotImplementedError` (was: silently ignored). Per-rank Rust dispatch is
-available when the installed `sc_neurocore_engine.NetworkRunner` exposes
-`step_population` and supports every rank-local population model; otherwise
-the runner uses the Python stepping path.
+**Source:** `src/sc_neurocore/network/mpi_runner.py`
 
 `MPIRunner` provides distributed execution of a `Network` across MPI ranks.
 It partitions populations round-robin, identifies cross-rank projections,
@@ -24,23 +15,22 @@ with `Network.run(backend="mpi")`.
 
 Use the MPI backend when:
 
-- A single Network exceeds the memory budget of one process (≳ 10⁵ neurons
-  with dense connectivity).
-- Multiple compute nodes are available and connected by MPI (a workstation
-  cluster, an HPC partition, or a single host with many cores).
+- Stepping the neurons dominates the run and several cores or hosts connected
+  by MPI are available.
 - The workload is **not** a candidate for the Rust backend
-  (`Network._can_use_rust` returns `False`) — for example because there
-  are stimuli, plasticity, or non-supported neuron models.
+  (`Network._can_use_rust` returns `False`), for example because of neuron
+  models that the engine does not have, per-synapse delays or a
+  `weight_threshold`.
 
 Do **not** use MPI when:
 
 - The Rust backend is applicable — single-process Rust is far cheaper than
-  multi-process Python with cross-rank communication.
-- Spike gating or FIM feedback (`fim_lambda > 0`) is needed — neither is
-  implemented in `MPIRunner` today; `Network._run_mpi` raises
-  `NotImplementedError` rather than silently ignoring the flag.
-- Per-rank Rust acceleration is needed — `MPIRunner._step_local` always
-  calls `Population.step_all`, which is the Python loop.
+  several processes that exchange every spike.
+- The network does not fit into one process: every rank builds the whole
+  network and steps only its own populations.
+- Spike gating, FIM feedback (`fim_lambda > 0`), an embedded stimulus, a
+  `StateMonitor` or plasticity is needed. `Network.run(backend="mpi")` raises
+  `NotImplementedError` naming the feature (§12.1).
 
 ---
 
@@ -124,14 +114,14 @@ Three responsibilities sit inside the runner:
    themselves, unpack back into a per-population dict.
 
 Monitoring is centralised on rank 0 — only rank 0 calls
-`SpikeMonitor.record` and `RateMonitor.record`. `StateMonitor` is not
-currently driven by this runner.
+`SpikeMonitor.record` and `RateMonitor.record`. A network with a
+`StateMonitor` is refused.
 
 ---
 
 ## 4. Round-robin partitioning
 
-`MPIRunner._partition_populations` (`mpi_runner.py:71`) walks the
+`MPIRunner._partition_populations` walks the
 network's population list and assigns each population to rank
 `i % size`:
 
@@ -151,8 +141,7 @@ Properties of this scheme:
   is the partition order. Re-ordering changes the partition.
 - **Not load-balanced by neuron count** — a 5-rank job with one
   100k-neuron population and four 1k-neuron populations dumps the bulk
-  of the work onto whichever rank gets `i=0`. Future enhancement
-  candidate: weight by `pop.n` and use a balanced bin-packing assignment.
+  of the work onto whichever rank gets `i=0`.
 - **Not topology-aware** — a projection that crosses ranks pays the
   Allgatherv cost regardless of how heavy the source population is.
 
@@ -163,7 +152,7 @@ Beyond that, document the imbalance in your run script.
 
 ## 5. Projection routing
 
-`_identify_cross_rank_projections` (`mpi_runner.py:79`) walks every
+`_identify_cross_rank_projections` walks every
 `Projection` and tags it as **local** (source and target on the same
 rank, no MPI needed) or **cross-rank** (source spikes must arrive via
 the global allgather):
@@ -193,7 +182,7 @@ per-step inner loop walks each list once. There is no batching.
 
 ## 6. `_exchange_spikes` packing protocol
 
-The spike-exchange path (`_exchange_spikes`, `mpi_runner.py:93`) is the
+The spike exchange (`_exchange_spikes`) is the
 hot path of the runner — it executes once per timestep on every rank. The
 protocol packs heterogeneous spike vectors (one per local population) into
 a single `int8` blob, then uses two collectives to deliver every rank's
@@ -217,8 +206,8 @@ send_buf = concatenate(chunks)        # int8 blob
 The header is reinterpreted as 8 raw bytes via `.view(int8)` so the whole
 buffer can be a contiguous `int8` array — `MPI.BYTE` is the on-wire type.
 This sidesteps `mpi4py`'s typed-buffer machinery, at the cost of relying
-on system endianness (little-endian on the GOTM workstation; relevant if
-ever run cross-architecture).
+on the byte order of the hosts: all ranks must run on machines of the same
+byte order.
 
 ### 6.2 Two-stage collective
 
@@ -274,7 +263,7 @@ bandwidth (≥ 10 GB/s) but worth noting on slower interconnects.
 ## 7. Run loop (`run`)
 
 `MPIRunner.run(n_steps, dt=0.001)` is the per-rank simulation loop
-(`mpi_runner.py:146`). Pseudocode:
+(pseudocode):
 
 ```python
 np.random.seed(network.seed + rank)         # deterministic per-rank RNG
@@ -320,9 +309,10 @@ Key invariants:
   *previous* step's exchange (steps 5/6 happen after current-step
   propagation in step 3). This matches the Python backend's invariant:
   `last_spikes` from step `t-1` drive currents at step `t`.
-- **RNG independence** — each rank seeds its NumPy global RNG with
-  `network.seed + rank` so stochastic stimuli (Poisson) and weight
-  initialisation differ per rank in a deterministic way.
+- **Random draws** — each rank seeds the process-wide NumPy generator with
+  `network.seed + rank`, so a model that draws from it gets another,
+  repeatable sequence on each rank. The connectivity is built before the run
+  and is the same on every rank.
 - **Monitor centralisation** — only rank 0 records, so monitor data is
   available only on rank 0. Other ranks must broadcast or write per-rank
   files if their data matters.
@@ -351,9 +341,7 @@ This means:
 - The downstream `Network.run(backend="mpi")` path therefore fails fast
   at runner construction, not lazily during the first collective call.
 
-This pattern keeps imports cheap for users who never enable the MPI
-backend (most users), and it lets the test suite exercise the runner
-with a fully mocked `MPI` namespace (see §10).
+This keeps imports cheap for users who never enable the MPI backend.
 
 ---
 
@@ -361,142 +349,80 @@ with a fully mocked `MPI` namespace (see §10).
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `Network.run(backend="mpi")` | dispatches to `Network._run_mpi` (network.py:116) | `tests/test_mpi_runner.py::test_single_rank_matches_python` |
-| `Network._run_mpi` | constructs `MPIRunner(self)` and calls `.run(n_steps, dt)` | (transitive) |
-| `MPIRunner.__init__` | `_require_mpi`, then partition + projection routing | `test_partition_populations`, `test_cross_rank_projection_identification` |
-| `_require_mpi` | raises if `HAS_MPI is False` | `test_require_mpi_raises_without_mpi` |
-| `_exchange_spikes` | header pack + `Allgather` + `Allgatherv` + unpack | `test_exchange_spikes_mock` |
-| Monitor recording | rank 0 only, after each step | (covered indirectly by single-rank end-to-end test) |
+| `Network.run(backend="mpi")` | `Network._run_mpi` refuses what the runner cannot carry, then runs `MPIRunner(self).run(n_steps, dt, …)` | `tests/test_mpi_runner.py::test_single_rank_matches_python` |
+| `MPIRunner.__init__` | `_require_mpi`, partition, projection routing, per-rank Rust runner | `tests/test_mpi_runner_real.py` |
+| `_exchange_spikes` | header pack + `Allgather` + `Allgatherv` + unpack | `tests/test_mpi_runner_real.py`, `test_exchange_spikes_mock` |
+| Monitor recording | rank 0 only, after each step | `tests/test_mpi_runner_real.py` |
 
-There are no orphan helpers — every defined method is reachable from
-`MPIRunner.run`.
+The runner continues an earlier run of the same network: `start_step` and
+`carried_spikes` carry the elapsed steps and the last spikes.
 
 ---
 
 ## 10. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_mpi_runner.py -v
-# 8 passed in 0.85s (verified 2026-04-17)
+PYTHONPATH=src python3 -m pytest tests/test_mpi_runner_real.py tests/test_mpi_runner.py -v
 ```
 
-Test coverage:
+`tests/test_mpi_runner_real.py` starts `tests/_mpi_helpers/mpi_runner_worker.py`
+under `mpirun` with two ranks and with one. Every rank builds the same network of
+two populations and one projection, runs 50 steps and writes what it saw. The test
+checks the partition, that the projection crosses the ranks (or is local with one
+rank) and that every rank finishes. It skips where `mpirun` or `mpi4py` is
+missing; the hosted CI installs Open MPI and runs it.
 
-| Test | What it checks |
-|------|----------------|
-| `test_import_without_mpi` | `HAS_MPI` is a bool regardless of `mpi4py` presence |
-| `test_require_mpi_raises_without_mpi` | RuntimeError raised when patched to no-mpi |
-| `test_partition_populations` | round-robin assignment for size=2 |
-| `test_single_rank_matches_python` | end-to-end MPI run (size=1, mocked Allgather) produces same spike count as `backend="python"` |
-| `test_cross_rank_projection_identification` | projection from rank-0-owned A to rank-1-owned B is classified as cross-rank |
-| `test_exchange_spikes_mock` | header pack + unpack round-trip preserves both populations' spike vectors |
-| `test_run_mpi_raises_on_spike_gating` | `Network.run(backend="mpi", spike_gating=True)` raises NotImplementedError |
-| `test_run_mpi_raises_on_fim_lambda` | `Network.run(backend="mpi")` on a network with `fim_lambda > 0` raises NotImplementedError |
+`tests/test_mpi_runner.py` runs on one process with a stand-in for the
+communicator: the refusals of §12.1, the round-robin assignment, the packing and
+unpacking of spikes, the same spike count as the Python backend with one rank, and
+the per-rank Rust stepping.
 
-All eight tests **mock** `mpi4py` via `unittest.mock.MagicMock` and
-`patch("sc_neurocore.network.mpi_runner.MPI", ...)`. This validates the
-code paths but does not exercise:
-
-- Real `MPI.COMM_WORLD.Allgather` semantics (buffer ordering, datatype
-  matching across ranks).
-- Multi-rank correctness (`size > 1` with real ranks).
-- Latency / throughput behaviour on a real interconnect.
-- Failure modes (rank death, out-of-order delivery, flow control).
-
-A `pytest-mpi`-style real test invoked via `mpirun -n 2 pytest ...` is
-tracked as task #17.
+Not covered: agreement of the spike trains with the Python backend on more than
+one real rank, the loss of a rank and the speed of a real interconnect.
 
 ---
 
 ## 11. Performance — not measured
 
-This page does not include measured numbers because:
-
-- `mpi4py` is **not installed** in this environment (`pip show mpi4py`
-  reports no package).
-- A meaningful MPI benchmark requires at least two ranks; mocked tests
-  exercise code paths but not network performance.
-
-When `mpi4py` is added, repeat the §11 measurement protocol from
-`api/network.md` with `backend="mpi"` on one rank (sanity check), then
-two ranks, then four. Capture: per-step wall, Allgatherv bytes/step,
-load-balance ratio (slowest rank wall ÷ fastest rank wall).
+There are no measured numbers for this backend. The volume per step in §6.4 is a
+model, not a measurement. To measure, run the protocol of
+[`api/network.md`](network.md) §11 with `backend="mpi"` on one, two and four ranks
+and record the wall time per step, the bytes per step and the ratio of the slowest
+rank to the fastest.
 
 ---
 
-## 12. Audit (7-point checklist)
+## 12. Known limits
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | `Network._run_mpi` → `MPIRunner.run` complete; every public method reachable |
-| 2 | Multi-angle tests | ⚠️ WARN | 12 mocked-mpi4py tests pass, including fail-fast guards and per-rank Rust-dispatch regression; real multi-rank not exercised (task #17) |
-| 3 | Rust path | ✅ PASS | `_step_local` dispatches rank-local populations through `NetworkRunner.step_population` when the Rust engine is importable and model-compatible; Python fallback remains for CPU-only installs |
-| 4 | Benchmarks | ❌ FAIL | None — `mpi4py` absent in this env. Document as gap rather than fabricate numbers (§11) |
-| 5 | Performance docs | ⚠️ WARN | Bandwidth model documented (§6.4) but not validated empirically |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ✅ PASS | SPDX header ✅, no `# noqa`, no `# type: ignore` |
+### 12.1 Refused features
 
-Net: **2 WARN, 1 FAIL.** The remaining WARN/FAIL items resolve to the same
-root cause — no `mpi4py` in this environment. Adding `mpi4py` + a
-multi-rank test harness (task #17) closes WARN #2, WARN #5, FAIL #4 in one
-stroke.
+`Network._run_mpi` raises `NotImplementedError` before the runner is built when
+the network uses `spike_gating=True`, `fim_lambda > 0`, an embedded stimulus, a
+`StateMonitor` or plasticity. Use `backend="python"` for these.
 
----
+### 12.2 Per-rank Rust stepping
 
-## 13. Known issues & limitations
+`MPIRunner` creates a `NetworkRunner` for its own rank when the Rust engine is
+importable, exposes `step_population(pop_index, currents)`, supports every local
+model and would build exactly the local populations from their model names: a
+population with constructor parameters, derived seeds or moved state keeps the
+rank on the Python path. `_step_local` hands the current vector to Rust, checks
+the shapes of the returned spikes and voltages and writes the voltages back into
+the `Population`.
 
-### 13.1 spike_gating refused (was: silently ignored)
-
-`Network.run(spike_gating=True, backend="mpi")` now raises
-`NotImplementedError` (validated in `Network._run_mpi` before
-`MPIRunner` is constructed). Sparse-firing networks must use
-`backend="python"` to benefit from gating. The runner itself still
-calls `pop.step_all(currents)` without the flag — fail-fast at the
-dispatcher prevents silent wrong results.
-
-### 13.2 FIM feedback refused (was: silently ignored)
-
-`Network.run(backend="mpi")` on a network constructed with
-`fim_lambda > 0` raises `NotImplementedError`. `MPIRunner.run` does
-not call `Network._apply_fim`; refusing the run is preferred over
-silently dropping the synchronisation feedback. Use `backend="python"`.
-
-### 13.3 Per-rank Rust dispatch
-
-`MPIRunner` creates a rank-local `NetworkRunner` when the PyO3 engine is
-available, every local population model is supported, and the engine exposes
-`step_population(pop_index, currents)`. `_step_local` sends the current
-vector into Rust, receives spike and voltage vectors, validates their shapes,
-and synchronises voltages back into the Python `Population`. CPU-only
-environments keep the original `Population.step_all` fallback.
-
-### 13.4 Monitoring on rank 0 only
-
-`StateMonitor` is not driven from `MPIRunner` at all. `SpikeMonitor` and
-`RateMonitor` only see rank 0's view of `all_spikes`. Other ranks have
-no read-out mechanism.
-
-### 13.5 `MPI.BYTE` mocked as `int(0)` in tests
-
-The mocks set `mpi_mock.BYTE = 0`. This works only because `_exchange_spikes`
-treats it as an opaque token passed straight to `Allgatherv`. Real `mpi4py`
-uses the `MPI.Datatype` object — the contract holds, but tests would not
-catch a regression that started reading `MPI.BYTE.size` or similar.
-
-### 13.6 Round-robin partition is not load-balanced
+### 12.3 The round-robin partition is not load-balanced
 
 See §4. Affects performance, not correctness.
 
-### 13.7 `np.random.seed(network.seed + rank)` mutates global state
+### 12.4 `run` seeds the process-wide NumPy generator
 
-The runner sets the global NumPy RNG state at the start of `run`. Other
-code that relies on NumPy's global RNG before/after the MPI run will see
-non-deterministic behaviour. Prefer per-population `default_rng(seed)`
-patterns elsewhere; do not assume the global state is preserved.
+`run` calls `np.random.seed(network.seed + rank)` and does not restore the
+earlier state. Code that draws from NumPy's process-wide generator after the run
+continues from the runner's state; give it a generator of its own.
 
 ---
 
-## 14. References
+## 13. References
 
 - Message Passing Interface Forum. *MPI: A Message-Passing Interface
   Standard, Version 4.0* (2021). [mpi-forum.org/docs/](https://www.mpi-forum.org/docs/)
@@ -510,11 +436,11 @@ patterns elsewhere; do not assume the global state is preserved.
 Internal:
 
 - Network orchestrator: [`api/network.md`](network.md)
-- Population / Projection: [`api/network.md#3-network--orchestrator`](network.md)
+- Population / Projection: [`api/network.md`](network.md)
 
 ---
 
-## 15. Auto-rendered API
+## 14. Auto-rendered API
 
 ::: sc_neurocore.network.mpi_runner
     options:

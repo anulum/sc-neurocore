@@ -1,18 +1,17 @@
 # Photonic Network-on-Chip Bridge
 
 **Module:** `sc_neurocore.bridges.photonic_noc`
-**Source:** `src/sc_neurocore/bridges/photonic_noc.py` — 806 LOC
-**Status (v3.14.0):** 14 public exports; 198 bridges-suite tests pass
-(across all 3 bridges); pure-Python; `__tier__ = "research"`. The
-`gdstk` dependency for GDSII layout export is soft-imported (graceful
-fallback). Constants for silicon photonic loss/index match
-literature defaults; not measured against a specific tape-out.
+**Source:** `src/sc_neurocore/bridges/photonic_noc.py`
+
+A research-tier estimate in pure Python (`__tier__ = "research"`). The constants
+for silicon photonic loss and index are literature values, not measurements of a
+specific tape-out.
 
 This page covers one of three speculative hardware bridges. The
 sister bridges live at:
 
 - DNA strand displacement: [`api/bridges/dna_mapper.md`](dna_mapper.md)
-- D-Wave / Ising annealing: planned `api/bridges/quantum_annealing.md`
+- D-Wave / Ising annealing: [`api/bridges/quantum_annealing.md`](quantum_annealing.md)
 
 ---
 
@@ -23,14 +22,13 @@ photonic network-on-chip (NoC) specification:
 
 ```text
 SC Network adjacency  →  Waveguide Router  →  MZI Compiler  →  Power Budget
-       (NxN)               (Manhattan path)    (gate cascade)    (loss + OSNR)
-                                  ↓                  ↓                ↓
-                            Topology layout      WDM channels    Optical SNR check
+       (NxN)               (Manhattan path)    (gate cascade)    (loss + margin)
+                                  ↓                  ↓
+                            Topology layout      WDM channels
 ```
 
-The output is a `PhotonicCircuitDesign` POD struct that downstream
-photonic-design-automation (PDA) tools can consume — there is a
-JSON exporter and an optional GDSII writer (via `gdstk`).
+The output is a `PhotonicCircuitDesign` data class with a JSON exporter. There is
+no GDSII export (§8.2).
 
 This bridge does **not** simulate end-to-end SC bitstream computation
 in the optical domain. It produces a layout + power-budget analysis;
@@ -42,8 +40,7 @@ Ansys, Synopsys OptSim) or a tape-out.
 
 ## 2. Public surface
 
-`sc_neurocore.bridges.__init__` re-exports 14 symbols from
-`photonic_noc.py`:
+`sc_neurocore.bridges` re-exports from `photonic_noc.py`:
 
 | Symbol | Type | Role |
 |--------|------|------|
@@ -55,12 +52,12 @@ Ansys, Synopsys OptSim) or a tape-out.
 | `WaveguideRouter` | class | Manhattan-routing engine |
 | `MZICompiler` | class | SC operation → MZI cascade |
 | `WDMAssigner` | class | Per-signal wavelength assignment |
-| `PowerBudgetAnalyzer` | class | Insertion loss + OSNR check |
+| `PowerBudgetAnalyzer` | class | Loss and power margin of each path |
 | `SCToPhotonic` | class | Top-level orchestrator |
 | `ThermalPhaseShifter` | class | Thermo-optic phase model |
-| `CrosstalkAnalyzer` | class | Inter-channel crosstalk estimation |
+| `CrosstalkAnalyzer` | class | Crosstalk from the number of neighbouring channels |
 | `export_photonic_json` | function | Design → JSON file |
-| `visualize_photonic` | function | Design → ASCII / SVG-ish summary |
+| `visualize_photonic` | function | Design → text summary |
 
 Module-level constants (silicon photonic defaults at 1550 nm
 telecom band):
@@ -76,10 +73,10 @@ telecom band):
 | `_DETECTOR_SENSITIVITY_DBM` | `-20.0 dBm` | minimum detectable |
 | `_LASER_POWER_DBM` | `0.0 dBm` | on-chip source |
 
-These match published Si photonic silicon-on-insulator (SOI)
-process design kits at 1550 nm. They are not a specific PDK — for
-a real tape-out the constants must be replaced with the foundry's
-PDK-supplied values.
+They are not a specific process design kit: a real tape-out needs the
+foundry's values. The compiler uses the waveguide, crossing and MZI losses and
+the two power levels; `_C_VACUUM`, `_SI_REFRACTIVE_INDEX` and
+`_SPLITTER_LOSS_DB` enter no result.
 
 ---
 
@@ -98,7 +95,7 @@ class SCToPhotonic:
     ) -> PhotonicCircuitDesign: ...
 ```
 
-The compile pipeline (`photonic_noc.py:530-587`):
+The compile pipeline:
 
 1. Route waveguides via `WaveguideRouter.route(adjacency)`.
 2. Compile MZI gates via `MZICompiler` — one auto-generated MZI
@@ -109,100 +106,90 @@ The compile pipeline (`photonic_noc.py:530-587`):
    `grid = ceil(sqrt(N))`.
 
 Returns a `PhotonicCircuitDesign` with the routed waveguides, MZI
-list, WDM channel table, and area estimate. The routing table
-itself is not populated by `compile`; populate it explicitly with
-`WaveguideRouter.routing_table()` if needed downstream.
+list, WDM channel table, and area estimate. `routing_table` stays empty.
 
 ---
 
 ## 4. Component classes
 
-### 4.1 `WaveguideRouter` (lines 210-289)
+### 4.1 `WaveguideRouter`
 
-Manhattan-routing engine. Produces `WaveguideSegment` instances
-with computed `length_um` (Manhattan distance × `pitch_um`),
-`loss_db` (length × `loss_db_per_cm` × 1e-4) and `n_crossings`
-(estimated from intermediate-row count).
+Places node `i` at row `i // grid`, column `i % grid` of a square mesh and creates
+one `WaveguideSegment` for each pair of nodes that a weight connects in either
+direction:
 
-- `route(adjacency, node_labels=None) -> list[WaveguideSegment]`
-- `routing_table() -> dict[(src,tgt), list[hop_idx]]`
+- `length_um` — Manhattan distance × `pitch_um`
+- `n_crossings` — Manhattan distance − 1
+- `loss_db` — length × `loss_db_per_cm` plus 0.08 dB for each crossing
 
-### 4.2 `MZICompiler` (lines 290-383)
+`route(adjacency, node_labels=None) -> list[WaveguideSegment]` ignores the labels.
 
-Compiles SC computation primitives into MZI gate specifications.
-Supported `op` strings: `"MUL"`, `"NOT"`, `"ADD"`, `"SCALE"`. Each
-op maps to a phase-shift angle and arm count.
+### 4.2 `MZICompiler`
 
-- `compile_gate(op, inputs, output, name) -> MZIGate`
-- `compile_network(specs: list[dict]) -> list[MZIGate]`
+Maps an operation to a phase shift:
 
-### 4.3 `WDMAssigner` (lines 384-455)
+| Operation | Phase shift |
+|-----------|-------------|
+| `AND`, `MUL` | π/2 |
+| `OR`, `ADD` | π/4 |
+| `NOT` | π |
+| `THRESHOLD` | π/3 |
 
-DWDM-style wavelength assignment. Each signal name receives its
-own channel at `1550.0 + ch_id * channel_spacing_nm`. Default
-spacing is 0.8 nm (100 GHz DWDM).
+- `compile_gate(gate_type, input_ports, output_port, gate_id="") -> MZIGate`
+- `compile_network(gates) -> list[MZIGate]` — each entry has the keys `type`,
+  `inputs` and `output`
 
-The assigner now caps at `max_channels: int = 96` (default
-follows the ITU-T G.694.1 DWDM C-band grid at 50 GHz spacing).
-At the default 0.8 nm spacing the physical C-band only fits ~44
-channels, so the cap is conservative; pass `max_channels=0` to
-disable for multi-band (C+L+S) extensions, or a larger value for
-specific-foundry layouts. `assign()` raises `ValueError` when
-`len(signal_names) > max_channels` and the cap is non-zero.
-Closes task #47.
+Another operation name is not refused: it gets π/2.
 
-- `assign(signal_names: list[str], power_dbm: float = ...) -> list[WDMChannel]`
+### 4.3 `WDMAssigner`
 
-### 4.4 `PowerBudgetAnalyzer` (lines 440-509)
+Signal `i` gets the wavelength `1550.0 + i * channel_spacing_nm`; the default spacing is
+0.8 nm (100 GHz DWDM) and the bandwidth is half of it.
 
-Computes total insertion loss along each path and checks against
-the detector sensitivity floor.
+- `assign(signal_names, power_dbm=0.0) -> list[WDMChannel]`
 
-- `analyze(design: PhotonicCircuitDesign) -> dict` — returns:
-  `total_loss_db`, `worst_path_db`, `osnr_estimate_db`,
-  `is_feasible: bool`, `detector_floor_dbm`.
+`assign` raises `ValueError` for more signals than `max_channels`, 96 by default. That is
+the count of the ITU-T G.694.1 C-band grid at 50 GHz; at 0.8 nm the C-band holds only
+about 44 channels, so choose the cap for your band. `max_channels=0` removes it.
 
-The `analyze` method (US spelling) matches the source identifier;
-prose in this doc uses British English ("we analyse", "the
-analyser") while the symbol stays as written.
+### 4.4 `PowerBudgetAnalyzer`
 
-### 4.5 `ThermalPhaseShifter` (lines 595-664)
+`analyze(design, laser_power_dbm=0.0, detector_sensitivity_dbm=-20.0)` adds, for each
+waveguide, its own loss and the insertion loss of every gate that reads its source or
+drives its target. The result holds:
 
-Thermo-optic phase shift model. For a TiN heater on Si waveguide:
+- `paths` — for each waveguide the losses, `received_power_dbm`, `margin_db` and `passed`
+- `worst_margin_db`, `n_failed`, `n_paths` and the two power levels
 
-- `phase_per_mw_per_um` ≈ 0.025 rad/(mW·μm) (typical)
-- `time_constant_us` ≈ 5–10 μs (TiN heater thermal time)
+It computes no optical signal-to-noise ratio.
 
-Used by `MZIGate` to convert a phase-shift target into a heater
-power requirement.
+### 4.5 `ThermalPhaseShifter`
 
-### 4.6 `CrosstalkAnalyzer` (lines 665-722)
+`power_for_phase(phase_rad, wavelength_nm=1550.0)` returns the heater power in mW from the
+heater length (100 µm), the thermo-optic coefficient of silicon (1.86e-4 K⁻¹) and the
+thermal resistance (10 K/mW): 2.08 mW for π/2, 4.17 mW for π. `analyze_design(design)` sums it
+over the gates. The model has no thermal time constant.
 
-Estimates inter-channel crosstalk in the WDM grid based on
-Lorentzian filter shape and channel spacing. Returns a worst-case
-crosstalk-to-signal ratio in dB; flags channels that fail a
-configurable threshold (default −20 dB).
+### 4.6 `CrosstalkAnalyzer`
+
+`analyze(channels)` counts for each channel the neighbours closer than three bandwidths and
+returns `adjacent_xt_db + 10·log10(neighbours)` dB; `adjacent_xt_db` is −25 by default. The
+result holds `per_channel`, `worst_xt_db` and `n_channels`. No filter shape enters, and the
+caller compares the value with a limit.
 
 ---
 
-## 5. Performance — measured (this workstation)
+## 5. Performance
 
-Random Erdős–Rényi adjacency at p=0.1, undirected, default
-`SCToPhotonic` compile + `PowerBudgetAnalyzer.analyze`:
+Point measurements with one random undirected graph each at p = 0.1 (Intel i5-11600K):
 
-| N | density | `compile` wall | `analyze` wall | #waveguides | #MZI | area (mm²) |
-|---:|--------:|---------------:|---------------:|------------:|-----:|-----------:|
-| 10 | 0.100 | 0.32 ms | 0.05 ms | 9 | 5 | 1.000 |
-| 50 | 0.100 | 2.51 ms | 1.80 ms | 228 | 49 | 4.000 |
-| 100 | 0.100 | 7.63 ms | 14.14 ms | 923 | 100 | 6.250 |
+| N | `compile` | `PowerBudgetAnalyzer.analyze` | Waveguides | MZI | Area (mm²) |
+|---:|---------:|------------------------------:|-----------:|----:|-----------:|
+| 10 | 0.2 ms | 0.03 ms | 4 | 7 | 1.00 |
+| 50 | 1.9 ms | 1.0 ms | 124 | 50 | 4.00 |
+| 96 | 5.7 ms | 7.4 ms | 449 | 96 | 6.25 |
 
-Compile cost is roughly linear in `n_edges = N²·p`. The power-budget
-analysis is super-linear because it walks every waveguide segment's
-loss contribution; for N=100 with ~1000 segments it takes 14 ms.
-
-Both steps stay under 20 ms even at N=100, so this bridge is not
-the bottleneck for typical research-scale designs. For wafer-scale
-(N>10⁴) the routing would need a spatial-index acceleration.
+`compile` visits every pair of nodes; `analyze` visits every gate for every waveguide.
 
 ---
 
@@ -210,112 +197,59 @@ the bottleneck for typical research-scale designs. For wafer-scale
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.bridges.photonic_noc import SCToPhotonic, ...` | `bridges/__init__.py` re-exports all 14 symbols | `tests/test_bridges/test_photonic_noc*.py` |
-| `SCToPhotonic.compile` → `WaveguideRouter.route` → `MZICompiler.compile_network` → `WDMAssigner.assign` | direct method calls in `compile()` body | end-to-end test in the suite |
-| `PowerBudgetAnalyzer.analyze` reads `design.waveguides + design.mzi_gates` | direct field access | dedicated power-budget tests |
-| `gdstk` GDSII export | soft-imported; wrapped in `if _HAS_GDSTK` | exporter tests skip when gdstk absent |
+| `from sc_neurocore.bridges import SCToPhotonic, ...` | re-exports in `bridges/__init__.py` | `tests/test_bridges/test_photonic_noc_contracts.py` |
+| `SCToPhotonic.compile` → `WaveguideRouter.route` → `MZICompiler` → `WDMAssigner.assign` | direct method calls | `tests/test_bridges/test_photonic_noc_sc_to_photonic.py` |
+| `PowerBudgetAnalyzer.analyze` reads `design.waveguides` and `design.mzi_gates` | direct field access | `tests/test_bridges/test_photonic_noc_power_budget_analyzer.py` |
 
-`SCToPhotonic` is NOT integrated with `sc_neurocore.network.Network`
-— callers extract the connectivity matrix manually.
+`SCToPhotonic` does not read a `sc_neurocore.network.Network`: the caller passes the
+connectivity matrix.
 
 ---
 
 ## 7. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_bridges/test_photonic_noc*.py -q
-# (part of the 198-test bridges suite — verified 2026-04-17)
+PYTHONPATH=src python3 -m pytest tests/test_bridges/test_photonic_noc_*.py -q
 ```
 
-`tests/test_bridges/test_photonic_noc*.py` covers the
-construction of every dataclass, routing on small graphs, MZI
-compile of all 4 op strings, WDM assignment uniqueness, power-budget
-feasibility flag, crosstalk threshold check, and end-to-end
-`SCToPhotonic.compile`.
-
-What is NOT covered:
-
-- gdstk GDSII export round-trip (skips silently when gdstk absent
-  in the test env)
-- Wafer-scale (N>1000) routing
-- Real PDK constant overrides
-- Comparison against an external photonic simulator
+The files cover the data classes, routing on small graphs, the phase map, the channel cap,
+the power budget, the crosstalk count, the heater model, the JSON and text output and
+`SCToPhotonic.compile`. No test compares a result with a photonic simulator or with a
+measured circuit.
 
 ---
 
-## 8. Audit (7-point checklist)
+## 8. Known limits
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All 14 symbols re-exported and tested |
-| 2 | Multi-angle tests | ✅ PASS | 287-line dedicated test file, part of 198-test bridges suite |
-| 3 | Rust path | ❌ FAIL | Pure Python; routing + power budget are NumPy + Python loops. Acceptable at research scale (≤ N=100 in <20 ms); not viable at wafer scale (N≥10⁴). |
-| 4 | Benchmarks | ✅ PASS | §5 measured this session |
-| 5 | Performance docs | ✅ PASS | §5 |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ⚠️ WARN | SPDX header ✅. **Module-level constants are PDK-agnostic defaults**, not pinned to a specific foundry — anyone running a tape-out must replace them with their PDK's values (§2). **`gdstk` is the only soft-imported dependency**; the GDSII path is otherwise untested in CI. British English in this doc; source uses US spelling for symbols (`analyze`, `optimize`) which is acceptable per the docs-vs-code rule. |
+### 8.1 No process design kit
 
-Net: **1 WARN, 1 FAIL.** The WARN is a documented limitation; the
-FAIL is the absence of a Rust/native path that is tolerable at
-research scale.
+The module-level constants cannot be set through the API, except the waveguide loss
+(`WaveguideRouter`) and the power levels (`PowerBudgetAnalyzer`).
 
----
+### 8.2 No GDSII export
 
-## 9. Known issues
+The module imports `gdstk` when it is installed and never calls it. `export_photonic_json`
+is the only file output.
 
-### 9.1 PDK-agnostic constants (§2)
+### 8.3 No physical-layer simulation
 
-The 8 module-level constants (`_C_VACUUM` through `_LASER_POWER_DBM`)
-are literature averages for Si SOI at 1550 nm. They are NOT a
-specific foundry PDK. For tape-out, replace these with the
-foundry-supplied values (e.g. AIM Photonics, IMEC ePIXfab,
-Tower Semiconductor) — and ideally make them configurable via a
-`PDKConfig` dataclass rather than module globals. Tracked as
-task #44.
+The bridge does not check that the interferometers perform the intended SC computation in
+the optical domain. That would need an electromagnetic or eigenmode simulation of each
+interferometer, a comparison of the bit errors with the SC reference and an analysis of
+process variation.
 
-### 9.2 GDSII export untested in CI
+### 8.4 `WaveguideRouter` uses Manhattan distance only
 
-The `gdstk` dependency is soft-imported. Tests that exercise the
-GDSII exporter skip when `gdstk` is absent — including in CI on
-Python 3.12 where `gdstk` may not have a wheel. End-to-end GDSII
-generation has not been verified against a layout-vs-schematic
-(LVS) tool. Tracked as task #45.
+Routing assumes a 2-D mesh; there are no 3-D or via topologies.
 
-### 9.3 No physical-layer simulation
+### 8.5 At most 96 nodes
 
-The bridge produces a layout + a static power-budget number. It
-does NOT verify that the resulting MZI cascade implements the
-intended SC computation in the optical domain. A real validation
-loop would require:
-
-- FDTD or eigenmode simulation per MZI (Lumerical, Ansys, Tidy3D)
-- Bit-error-rate Monte Carlo against the SC reference
-- Process-variation sensitivity analysis
-
-Tracked as task #46.
-
-### 9.4 `WaveguideRouter` uses Manhattan distance only
-
-Routing assumes a 2-D mesh; no 3-D or photonic-via topology. For
-large designs that stack waveguides via grating couplers or
-through-substrate vias, the routing model needs extension. Not
-critical at the v3.14.0 scale.
-
-### 9.5 `WDMAssigner` cap (FIXED by task #47)
-
-`WDMAssigner.__init__` now accepts `max_channels: int = 96`
-(default follows ITU-T G.694.1 DWDM C-band grid at 50 GHz
-spacing). `assign()` raises `ValueError` when
-`len(signal_names) > max_channels` and the cap is non-zero.
-Pass `max_channels=0` to disable for multi-band (C+L+S) designs.
-Regression coverage:
-`tests/test_bridges/test_photonic_noc_wdm_assigner.py::TestWDMAssigner` — 5
-new cases (default cap=96, at-cap succeeds, above-cap raises,
-explicit smaller cap raises, cap=0 disables).
+`SCToPhotonic.compile` gives every node a channel of its own and uses the default cap of
+`WDMAssigner`, so a matrix with more than 96 nodes raises `ValueError`.
 
 ---
 
-## 10. References
+## 9. References
 
 Photonic NoC and SC computing in optics:
 
@@ -349,7 +283,7 @@ Internal:
 
 ---
 
-## 11. Auto-rendered API
+## 10. Auto-rendered API
 
 ::: sc_neurocore.bridges.photonic_noc
     options:

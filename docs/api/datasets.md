@@ -1,11 +1,11 @@
 # Neuromorphic Datasets
 
 **Module:** `sc_neurocore.datasets`
-**Source:** `src/sc_neurocore/datasets/` — 8 files, 1832 lines
-**Status (v3.16.0):** 18 package-level public symbols; 153 collected tests across the dataset and
-`dataset` CLI test files; NumPy and h5py I/O with optional native decoding of
-N-MNIST binary records through Go, Rust, Mojo or Julia, no synaptic kinetics. The "Poisson" encoder is actually
-Bernoulli (§3.1, same wording issue as `network/stimulus.PoissonInput`).
+**Source:** `src/sc_neurocore/datasets/`
+
+Loaders, encoders, manifests and splits for three event datasets, in NumPy and h5py. The
+N-MNIST and SHD readers can use native decoders. `poisson_encode` draws Bernoulli samples
+(§3.1).
 
 This page covers the two encoders (`poisson_encode`, `latency_encode`),
 the three event-camera / cochlear loaders (`load_nmnist`, `load_shd`,
@@ -19,7 +19,7 @@ enough to rebuild them (§3.3).
 
 ## 1. Public surface
 
-`sc_neurocore.datasets.__init__` re-exports 18 symbols:
+`sc_neurocore.datasets` re-exports:
 
 | Symbol | Source file | Role |
 |--------|-------------|------|
@@ -435,8 +435,7 @@ Linux with a 16-byte host C long-double ABI.
 All three loaders:
 
 - Raise `FileNotFoundError` with the dataset's download URL embedded
-  in the message when `root` does not exist (`_check_root`,
-  `loaders.py:73`).
+  in the message when `root` does not exist.
 - Raise `FileNotFoundError` when `root` exists but the train/test
   subdirectory is missing.
 - Accept `synthetic=True` to bypass disk reads entirely; the
@@ -501,7 +500,7 @@ also holds is what `group_overlap` reports for the files on disk.
 
 ## 3. Encoders
 
-### 3.1 `poisson_encode` (actually Bernoulli)
+### 3.1 `poisson_encode`
 
 ```python
 def poisson_encode(
@@ -512,22 +511,14 @@ def poisson_encode(
 ) -> np.ndarray:  # shape (T, N), bool
 ```
 
-Returns `(T, N)` boolean spike train: each cell is
-`rng.random() < min(rate * dt_ms, 1)`. The function name says
-"Poisson" but the per-step sample is **Bernoulli**, not a true
-Poisson draw. For low `rate * dt_ms` (< 0.1) the Bernoulli /
-Poisson distinction is < 5 % — the two distributions agree to
-first order. For high `rate * dt_ms` (> 0.5) Bernoulli under-counts
-because it cannot emit more than one spike per timestep; a true
-Poisson would.
+Returns a `(T, N)` boolean spike train: each cell is
+`rng.random() < min(rate * dt_ms, 1)`, a **Bernoulli** sample. A step holds at
+most one spike. Below `rate * dt_ms` of 0.1 the difference from a Poisson
+process is small; above 0.5 spikes are missing. Choose a smaller `dt_ms`
+for high rates. [`PoissonInput`](network.md#7-stimulus-sources) draws in the
+same way.
 
-Same wording issue as
-[`PoissonInput` in `network/stimulus.py`](network.md#7-stimulus-sources).
-Either rename to `bernoulli_encode` or replace the `< scaled` line
-with `rng.poisson(scaled, size)` and accept fractional spike counts.
-Tracked as task #26.
-
-### 3.2 `latency_encode` (first-spike-time, FIXED by task #27)
+### 3.2 `latency_encode` — first-spike time
 
 ```python
 def latency_encode(
@@ -542,15 +533,9 @@ Each value `v ∈ [0, 1]` produces exactly one spike at timestep
 `int(tau * (1 - v))`, clamped to `[0, T-1]`. Higher value → earlier
 spike.
 
-**Input range guard (`strict=True` default):** the function now
-raises `ValueError` when any element of `values` is outside
-`[0, 1]`. The error message reports the offending min/max and
-suggests `strict=False` for the legacy silent-clip behaviour.
-This closes the contract gap that the original docstring claimed
-but did not enforce.
-
-`strict=False` keeps the v3.14.0 behaviour: `values=1.5` clips to
-spike-time 0, `values=-0.5` clips toward T-1.
+A value outside `[0, 1]` raises `ValueError`, which names the smallest and the
+largest value. With `strict=False` such a value is clipped: 1.5 spikes at step
+0 and −0.5 as late as `T` allows.
 
 `tau = 5.0` (default) means the latest possible spike (for v=0) is
 at timestep 5. For larger `T`, most timesteps are silent.
@@ -578,9 +563,10 @@ rather than rebuilt approximately.
 
 ---
 
-## 4. Performance — measured (this workstation)
+## 4. Performance
 
-Hardware: Intel i5-11600K, 32 GB DDR4, Python 3.12.3, NumPy 2.2.6.
+§4.1 and §4.2 were measured on an Intel i5-11600K with 32 GB DDR4, Python 3.12.3 and
+NumPy 2.2.6.
 
 ### 4.1 Encoder throughput (mean of 20 calls)
 
@@ -619,9 +605,8 @@ The cost is split between `poisson_encode` and the per-event
 
 N-MNIST recording decoding has Rust, Mojo, Julia and Go implementations as
 specified above. Indexed SHD reads have Rust and Go implementations using
-separate native processes. Representative SHD timing comparisons have not yet
-been recorded; process startup and file I/O belong in that measurement. The
-historical encoder and synthetic tables above do not qualify SHD throughput.
+separate native processes. No SHD timings are recorded, and the
+tables above say nothing about SHD throughput.
 Event encoders and synthetic generation continue to use the
 NumPy implementations. Decoder-call measurements exclude file I/O and cannot
 be used to infer full loader, encoder or training performance.
@@ -652,122 +637,41 @@ label and cannot qualify publisher acceptance.
 
 ---
 
-## 5. Pipeline wiring
+## 5. Known limits
 
-| Surface | How it's wired | Verifier |
-|---------|---------------|----------|
-| `from sc_neurocore.datasets import load_nmnist, ...` | `__init__.py:8-9` re-export | `tests/test_datasets*.py` |
-| Synthetic fallback path | each loader checks `synthetic` first | `TestSyntheticLoaders` |
-| Real-data path | `_check_root` raises with download URL | `TestNMNISTRealLoader::test_load_nmnist_real_path`, etc. |
-| `_synthetic_event_dataset` calls `poisson_encode` | `loaders.py:56` | covered transitively |
-| H5 path imports `h5py` lazily | inside `load_shd` body | works without h5py if `synthetic=True` |
+### 5.1 `poisson_encode` draws Bernoulli samples
 
-No orphan helpers; `_parse_nmnist_bin` and `_check_root` are private
-but reachable from public loaders.
+See §3.1: at most one spike per step and channel.
 
----
+### 5.2 N-MNIST addresses are not checked by the reader
 
-## 6. Audit (7-point checklist)
+The reader takes coordinates from whole address bytes, 0 to 255, and the sensor has
+34 × 34 pixels. A corrupt file can yield an address beyond the sensor; `EventBinning`
+refuses such events.
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All 18 symbols wired; loaders → encoders → synthetic fallbacks; manifests → group splits; `sc-neurocore dataset` |
-| 2 | Multi-angle tests | ✅ PASS | 23 tests across 6 classes (TestCheckRoot, TestSyntheticLoaders, TestEncoding, TestNMNISTRealLoader, TestSHDRealLoader, TestDVSCIFAR10RealLoader); covers shape, reproducibility, file-not-found, real-data parse, encoder rate correlation |
-| 3 | Native recording decoding | N-MNIST and indexed SHD | N-MNIST: Rust/Mojo/Julia/Go; SHD: Rust/Go; encoders and synthetic paths remain NumPy |
-| 4 | Benchmarks | Historical encoder/synthetic baseline | §4.1 + §4.2 do not measure the indexed SHD process path |
-| 5 | Performance docs | Partial | SHD representative timing comparisons remain unmeasured |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ⚠️ WARN | SPDX header on every file ✅. **`poisson_encode` is misnamed** — it is Bernoulli, not Poisson (§3.1). **`latency_encode` has an unenforced `[0, 1]` input contract** (§3.2). British English consistent. |
+### 5.3 `load_dvs_cifar10` reads `.npy` files
 
-The encoder caveats below apply independently of native recording parity.
-The historical tables do not establish complete loader, SHD process, encoder
-or training performance.
+The loader reads recordings already converted to `.npy`, not the `.aedat` or `.mat` files of
+the publisher, and the package has no converter. A missing file raises an error that says so.
+
+### 5.4 Synthetic SHD is not speech
+
+`_synthetic_shd` draws a rate per channel and class and encodes it with `poisson_encode`.
+Shapes and labels are right, but the temporal structure of speech is missing: use it to test
+code, not to judge a model.
 
 ---
 
-## 7. Known issues
-
-### 7.1 `poisson_encode` is Bernoulli (task #26)
-
-For low rates this is fine; for high rates it under-counts. Either
-rename to `bernoulli_encode` (preferred — the function does not
-implement what the name claims) or replace the body with an actual
-Poisson draw and accept fractional spike counts (wider behaviour
-change).
-
-### 7.2 `latency_encode` silently clips out-of-range input (FIXED by task #27)
-
-The function now raises `ValueError` by default when any value is
-outside `[0, 1]`. Pass `strict=False` to keep the legacy silent-clip
-behaviour. Regression tests:
-`tests/test_datasets_latency_encode_strict.py::TestLatencyEncodeStrict`
-(above-1 raises, negative raises, strict=False keeps clip, boundary
-values 0.0 / 1.0 accepted, interior values correctly ordered).
-
-### 7.3 N-MNIST `_NMNIST_RES` constant is unused on the real path
-
-`loaders.py` declares `_NMNIST_RES = 34` but the real-data parser
-(`_parse_nmnist_bin`) decodes coordinates from whole address bytes
-(0–255) without referring to the constant, which is used only on the
-synthetic path. A corrupt file can therefore yield addresses beyond the
-sensor; `EventBinning` refuses such events rather than placing them.
-
-### 7.4 `load_dvs_cifar10` real path requires `.npy` not raw
-
-The docstring says "DVS-CIFAR10 event-camera dataset" but the loader
-expects pre-converted `.npy` files, not the raw `.aedat`/`.mat`
-released by Li et al. 2017. The error message at line 329-332 makes
-this clear, but the docstring at line 271-300 does not. Either
-add a one-line "Note: requires `.npy`-converted input" to the
-docstring, or ship a `convert_dvs_cifar10_to_npy` utility.
-
-### 7.5 Synthetic SHD differs from real SHD distributionally
-
-`_synthetic_shd` draws class templates from `U(0, 0.1)` independently
-per channel, then Poisson-encodes them. Real SHD has rich temporal
-structure (cochlear filter banks, formants). The synthetic data
-produces correct shapes and labels for unit testing but **trains a
-classifier to chance** if used for actual learning. Document this
-constraint in the loader docstring.
-
----
-
-## 8. Tests
+## 6. Tests
 
 ```bash
 PYTHONPATH=src python3 -m pytest tests/test_datasets*.py -q
-# 23 passed in 10.04s (verified 2026-04-17)
 ```
 
-Coverage breakdown:
-
-- **TestCheckRoot** (2): `_check_root` returns Path on existing dir,
-  raises `FileNotFoundError` with URL on missing dir.
-- **TestSyntheticLoaders** (7): synthetic-shape correctness for all 3
-  loaders, missing-root paths raise even with bad inputs,
-  reproducibility across two same-seed calls.
-- **TestEncoding** (6): `poisson_encode` shape + rate correlation +
-  zero/ones edge cases; `latency_encode` shape + monotonic
-  earlier-fire-for-higher-value.
-- **TestNMNISTRealLoader** (3): `_parse_nmnist_bin` decodes a
-  hand-crafted 5-byte event correctly; `load_nmnist` real path with
-  a synthesised directory tree; missing-split raises.
-- **TestSHDRealLoader** (2): real-path with synthesised H5 file;
-  missing-h5 raises.
-- **TestDVSCIFAR10RealLoader** (3): real-path with synthesised npy
-  tree; missing-split raises; empty-dir raises.
-
-Not covered:
-
-- **High-rate Poisson distinction** — no test asserts that
-  `poisson_encode(rates=1.5, T=10)` saturates at 1 spike/step (the
-  Bernoulli ceiling). A test would document the §3.1 issue.
-- **Latency input range** — no test asserts behaviour for `value > 1`
-  or `value < 0`.
-- **Published files** — the SHD tests write real HDF5 files in the
-  release layout with `h5py`, and the N-MNIST tests pack real 40-bit
-  records, but the published archives themselves are not downloaded in
-  CI.
+The loader tests write small files in the published formats: 40-bit N-MNIST records, SHD
+files in HDF5 and `.npy` recordings. The published archives are not downloaded in CI.
+`tests/test_datasets_latency_encode_strict.py` covers the input range of `latency_encode`.
+No test covers the ceiling of one spike per step in `poisson_encode`.
 
 Manifests, splits, declared encoders and the `dataset` command are held by
 `tests/test_datasets_manifest.py`, `tests/test_datasets_splits.py`,
@@ -776,7 +680,7 @@ written in the published formats by `tests/event_dataset_support.py`.
 
 ---
 
-## 9. References
+## 7. References
 
 Datasets (cited by source):
 
@@ -809,7 +713,7 @@ Internal:
 
 ---
 
-## 10. Auto-rendered API
+## 8. Auto-rendered API
 
 ::: sc_neurocore.datasets
     options:

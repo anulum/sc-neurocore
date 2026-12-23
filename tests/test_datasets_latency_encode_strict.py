@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestLatencyEncodeStrict from former test_datasets.py
+# SC-NeuroCore — Tests of the input range of latency_encode
 
-"""Focused suite: TestLatencyEncodeStrict from former test_datasets.py."""
+"""Tests of values outside the unit interval in ``latency_encode``."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from sc_neurocore.datasets.encoding import (
 
 
 class TestLatencyEncodeStrict:
-    """Input range guard added by task #27."""
+    """Values outside the unit interval are refused, or clipped on request."""
 
     def test_strict_default_raises_on_value_above_one(self) -> None:
         """By default a value above 1 is rejected."""

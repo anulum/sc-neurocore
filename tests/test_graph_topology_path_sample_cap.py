@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestPathSampleCap from former test_graph_topology.py
+# SC-NeuroCore — Tests of the path sample cap of TopologyAnalyzer
 
-"""Focused suite: TestPathSampleCap from former test_graph_topology.py."""
+"""Tests of the argument ``n_path_samples`` of ``TopologyAnalyzer``."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from sc_neurocore.topology import (
 
 
 class TestPathSampleCap:
-    """n_path_samples constructor parameter (closes task #41)."""
+    """The number of start nodes from which path lengths are measured."""
 
     def test_default_cap_is_100(self) -> None:
         """The default path sample cap is 100."""

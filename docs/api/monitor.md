@@ -1,12 +1,7 @@
 # Monitors & Stimulus Sources
 
 **Modules:** `sc_neurocore.network.monitor`, `sc_neurocore.network.stimulus`
-**Source:** `src/sc_neurocore/network/monitor.py` (173 LOC) +
-`src/sc_neurocore/network/stimulus.py` (68 LOC)
-**Status (v3.14.0):** all six classes (3 monitors + 3 stimuli) wired into
-`Network.run`; 21 dedicated monitor/stimulus tests pass. `SpikeMonitor`
-has a Rust event-ingestion boundary; `StateMonitor` and `RateMonitor` require
-the Python backend until Rust exports per-step traces.
+**Source:** `src/sc_neurocore/network/monitor.py`, `src/sc_neurocore/network/stimulus.py`
 
 This page covers the **recording side** (`SpikeMonitor`, `StateMonitor`,
 `RateMonitor`) and the **stimulus side** (`TimedArray`, `PoissonInput`,
@@ -17,7 +12,7 @@ drives them lives in [`api/network.md`](network.md).
 
 ## 1. Where these classes fit in the simulation loop
 
-Each timestep the network executes (`network.py:170`-onwards):
+Each timestep the network executes:
 
 ```text
 zero population currents
@@ -35,11 +30,10 @@ and forwards spikes/state to whichever monitors target each population.
 
 Monitors are **passive observers** — they never alter dynamics. Stimuli
 are **active sources** — they inject current. Both are accepted by
-`Network(*objects)` via `isinstance` dispatch (`network.py:63`).
+`Network(*objects)`.
 
 Each monitor and stimulus carries a `target: Population | None` attribute.
-For stimuli, `target=None` means "broadcast to `populations[0]`"
-(`network.py:201`). For monitors, the population is set in the constructor
+A stimulus with `target=None` drives the first population. For monitors, the population is set in the constructor
 and is required.
 
 ---
@@ -74,7 +68,7 @@ appends to numpy arrays are O(n).
 | `raster_data()` | `(times: ndarray, ids: ndarray)` | tuple ready for `plt.plot(times, ids, '.')` |
 | `firing_rates(n_steps, dt)` | `np.ndarray[n]` Hz | mean rate per neuron over `n_steps × dt` seconds |
 | `isi(neuron)` | `np.ndarray[int64]` | inter-spike intervals (timestep units) for one neuron |
-| `cross_correlation(i, j, max_lag)` | `(corr, lags)` | delegates to `sc_neurocore.analysis.spike_stats.cross_correlation` |
+| `cross_correlation(i, j, max_lag=50, n_steps=None)` | `(corr, lags)` | delegates to `sc_neurocore.analysis.spike_stats.cross_correlation` |
 
 `spike_trains` builds the dict each call (no caching) — for very long
 recordings cache the result.
@@ -86,10 +80,10 @@ quantity for short runs.
 `isi(neuron)` returns differences in **timestep units**, not seconds.
 Multiply by `dt` to convert.
 
-`cross_correlation(i, j)` builds binary spike vectors of length
-`max(spike_times)+1`, hands them to the analysis backend, and returns
-`(correlation, lags)` arrays of length `2 × max_lag + 1`. Empty trains for
-either neuron return zeros (no exception).
+`cross_correlation(i, j)` builds binary spike vectors over all steps the monitor
+observed, or over `n_steps`, hands them to the analysis backend, and returns
+`(correlation, lags)` arrays of length `2 × max_lag + 1`. An empty train of
+either neuron gives zeros. The analysis package ships only in a source checkout.
 
 ### 2.2 Example
 
@@ -176,7 +170,7 @@ mean firing rate (Hz averaged over the population).
 
 Internally each call to `record(spikes, t_step, dt)` accumulates
 `int(spikes.sum())` and increments a step counter. When the counter
-reaches `steps_per_bin = max(1, int(bin_ms / 1000.0 / dt))`, the bin is
+reaches the number of whole steps in `bin_ms`, at least one, the bin is
 flushed: the count is appended to `_spike_counts`, the timestep to
 `_bin_edges`, both internal counters reset.
 
@@ -184,7 +178,7 @@ flushed: the count is appended to `_spike_counts`, the timestep to
 
 | Property | Returns | Note |
 |----------|---------|------|
-| `rate` | `np.ndarray[float64]` Hz per bin | `count / (bin_seconds × population.n)` |
+| `rate` | `np.ndarray[float64]` Hz per bin | `count / (covered_seconds × population.n)` |
 | `t` | `np.ndarray[int64]` | timestep edges where each bin flushed |
 
 Empty `rate` is returned as `np.array([], dtype=float64)` if `n_steps` is
@@ -192,14 +186,11 @@ shorter than one bin.
 
 ### 4.2 Bin-edge discretisation
 
-`steps_per_bin = max(1, int(bin_ms / 1000.0 / dt))` truncates: at
-`dt = 0.001` and `bin_ms = 7`, `steps_per_bin` is 7 — matching the
-nominal bin. At `dt = 0.0005` and `bin_ms = 10`, `steps_per_bin` is 20
-(also matching). At `dt = 0.001` and `bin_ms = 0` (degenerate), the
-clamp gives `steps_per_bin = 1` — every step becomes a bin.
+A bin holds the whole number of steps nearest below `bin_ms`, and its rate divides by the
+time that these steps cover. At `dt = 0.003`, `bin_ms = 10` gives a bin of 9 ms; at
+`dt = 0.01`, `bin_ms = 1` gives a bin of one step, 10 ms.
 
-The flush check is `if self._steps_in_bin >= steps_per_bin`, so the last
-incomplete bin is **dropped** if the simulation ends mid-window.
+The last incomplete bin is **dropped** if the simulation ends mid-window.
 
 ---
 
@@ -247,9 +238,8 @@ stim = PoissonInput(n=100, rate_hz=80.0, weight=0.5, dt=0.001, seed=11)
 stim.target = pop
 ```
 
-For high `rate_hz × dt` (e.g. > 0.5) the Bernoulli model under-counts
-true Poisson — switch to a true Poisson draw (`rng.poisson(...)`) if
-biological accuracy at high rates matters.
+At most one spike per input and step is possible, so a high
+`rate_hz × dt` gives fewer spikes than a Poisson process (§9.2).
 
 ---
 
@@ -274,8 +264,8 @@ For sub-step or negative-amplitude shapes, build a `TimedArray` instead.
 
 ## 8. Performance — recording overhead
 
-Measured on this workstation (Intel i5-11600K, Python 3.12.3) with the
-network setup from `api/network.md` §11 (n=500 LapicqueNeuron,
+Measured on an Intel i5-11600K with Python 3.12.3 and the
+network from `api/network.md` §11 (n=500 LapicqueNeuron,
 recurrent random p=0.2, Poisson 500 Hz w=2.0, 200 steps @ dt=1 ms,
 3-run median).
 
@@ -299,132 +289,55 @@ Observations:
 - **`RateMonitor` cost is constant per step** — one `spikes.sum()` and a
   step counter increment. Bin size doesn't affect per-step cost,
   only the total number of flushes.
-- **All three together** is sub-additive because their internal work
-  doesn't pay full Python overhead three times — the network's
-  `_record` pass walks each monitor list once.
 
-These overheads are pure-Python. The Rust backend records `SpikeMonitor`
-events via `record_event` once per spike at the end of the run, but
-`StateMonitor` and `RateMonitor` disqualify Rust dispatch until the engine
-exports per-step trace data.
+### 8.1 Monitors and the Rust backend
 
-### 8.1 Rust boundary
-
-`monitor.py` and `stimulus.py` are intentionally pure-Python data
-containers. `SpikeMonitor.record_event` is the only monitor ingestion method
-called from Rust; it appends decoded `(neuron_id, timestep)` events after
-the Rust runner returns. `StateMonitor` and `RateMonitor` need per-step
-observations, so `backend="auto"` falls back to Python when either is
-attached and forced `backend="rust"` raises `NotImplementedError`.
-
-`PoissonInput.get_current` does call `rng.random(self.n)` per step.
-For very large `n` (>10 000) at high `rate_hz × dt`, the Bernoulli draw
-becomes measurable and could be vectorised in a Rust extension —
-currently not on the roadmap.
+The Rust runner returns its spikes at the end of the run, and the network hands
+each one to `SpikeMonitor.record_event`. `StateMonitor` and `RateMonitor` need
+every step: with one of them attached, `backend="auto"` runs in Python and
+`backend="rust"` raises `NotImplementedError`.
 
 ---
 
-## 9. Pipeline wiring
+## 9. Known limits
 
-| Surface | How it's wired | Verifier |
-|---------|---------------|----------|
-| `from sc_neurocore.network import SpikeMonitor, ...` | `network/__init__.py:13-25` | `tests/test_network_monitors_stimulus*.py` |
-| `Network(..., spike_monitor)` registration | `Network.add` `isinstance` chain (`network.py:65`) | `TestSpikeMonitor::test_record_*` |
-| Python backend invokes `mon.record(spikes, t)` | `Network._record` (`network.py:229`) | `test_records_voltage` |
-| Rust backend invokes `mon.record_event(nid, t)` | `Network._run_rust` decode loop | `test_run_rust_decodes_voltages_and_spike_events` |
-| Rust rejects per-step monitors | `Network._raise_for_rust_incompatibilities` | `test_forced_rust_rejects_state_monitors_until_step_traces_exist`, `test_forced_rust_rejects_rate_monitors_until_step_traces_exist` |
-| Stimulus targeting | `stim.target = pop` then `Network.add(stim)` | `apply_stimuli` (`network.py:199`) |
-| `cross_correlation` | imports `analysis.spike_stats.cross_correlation` lazily | `test_network_basic.py` indirectly |
+### 9.1 `TimedArray.dt` has no effect
 
-All six public symbols re-exported from `sc_neurocore.network` are wired
-into the simulation loop; none are orphan helpers.
+The network never resamples `values`: step `t` reads `values[t]` at every `dt`. An array
+built for `dt=0.0005` in a network at `dt=0.001` therefore plays at half its speed.
 
----
+### 9.2 `PoissonInput` draws Bernoulli samples
 
-## 10. Audit (7-point checklist)
+Each input spikes at most once per step, with probability `rate_hz × dt`. Below 0.1 the
+difference from a Poisson process is small; above 0.5 spikes are missing. Choose a smaller
+`dt` for high rates.
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All six classes wired via `Network.add` dispatch |
-| 2 | Multi-angle tests | ✅ PASS | 21 tests across 6 `Test*` classes covering construction, recording, edge cases (empty, off-window, clamp), label, default variables, bin accumulation, deterministic seeding |
-| 3 | Rust path | ⚠️ WARN | `SpikeMonitor.record_event` is covered through a fake Rust runner; `StateMonitor` and `RateMonitor` correctly reject forced Rust until native per-step traces exist. |
-| 4 | Benchmarks | ✅ PASS | §8 measured this session; 3-run median per config |
-| 5 | Performance docs | ✅ PASS | §8 + §8.1 |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ✅ PASS | SPDX headers ✅; no `# noqa`; no `# type: ignore`; British English in this doc |
+### 9.3 `RateMonitor` drops the last incomplete bin
 
-Net: **0 WARN, 0 FAIL.**
+The spikes after the last full bin are not reported. Run a multiple of `bin_ms` to keep
+all of them.
+
+### 9.4 No `StateMonitor` or `RateMonitor` in Rust
+
+The Rust runner exports spikes and final voltages, no trace of each step.
 
 ---
 
-## 11. Known issues
-
-### 11.1 `TimedArray.dt` is informational only
-
-The constructor accepts `dt` but the network never resamples the stored
-`values` array against its own `dt`. If the user builds a `TimedArray`
-with `dt=0.0005` and passes it to a network running at `dt=0.001`, the
-stimulus advances at half the intended rate (every other network step
-uses the same `values[t_step]`). Consider documenting the contract
-explicitly or auto-resampling.
-
-### 11.2 `PoissonInput` is Bernoulli, not Poisson
-
-For low `rate_hz × dt` (< 0.1) the difference is negligible. For high
-`rate_hz × dt` (> 0.5) the Bernoulli draw under-counts. If high-rate
-biological accuracy matters, replace with `rng.poisson(rate_hz × dt, n)`
-and accept fractional spike currents.
-
-### 11.3 `RateMonitor` drops the last incomplete bin
-
-Final bin is silently lost if the simulation ends mid-window. Either pad
-the run to a multiple of `bin_ms`, or accept that `len(rm.rate)` is
-`floor(n_steps / steps_per_bin)`.
-
-### 11.4 Rust has no per-step monitor trace export
-
-`SpikeMonitor.record_event` is exercised with a fake Rust runner, including
-decode of `u64 = nid<<32 | t` packed events and final-voltage sync. The real
-Rust wheel integration path is still environment-dependent. `StateMonitor`
-and `RateMonitor` remain Python-only until the Rust engine exposes per-step
-state and spike-bin trace data.
-
----
-
-## 12. Tests
+## 10. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_network_monitors_stimulus*.py -q
-# 21 passed (verified 2026-04-17, suite runs in ~2 s including imports)
+PYTHONPATH=src python3 -m pytest tests/test_network_monitors_stimulus_*.py \
+    tests/test_network_basic_monitors.py tests/test_network_monitor_edges.py -q
 ```
 
-Covered (per `Test*` class):
-
-- `TestSpikeMonitor` (5 tests): empty after init, single spike, multiple
-  spikes, `spike_trains` dict construction, label override
-- `TestStateMonitor` (3): no-spike empty trains, voltage recording,
-  default variable is `"v"`
-- `TestRateMonitor` (2): empty after init, bin accumulation
-- `TestTimedArray` (4): value-at-step, clamp past end, accepts numpy
-  array, single-value
-- `TestStepCurrent` (5): zero outside window, amplitude inside,
-  onset inclusive, offset exclusive, negative amplitude
-- `TestPoissonInput` (2): creation, rate stored
-
-Not covered:
-
-- Real Rust wheel integration for `record_event` — see §11.4
-- High-throughput stress (e.g. `n=10 000`, 60 Hz, 10 s) — would surface
-  the StateMonitor list-copy cost
-- Mixing multiple monitors of the same type on the same population —
-  the network supports it (each is in its own list) but it isn't
-  asserted
-- `cross_correlation` end-to-end output (only invocation path is tested
-  through `test_network_basic.py`)
+The files cover each monitor and stimulus on its own, with empty recordings, bounds and
+refused arguments. `tests/test_network_rust_dispatch_fidelity.py` compares the recordings of
+the Rust and Python backends, and `tests/test_cross_correlation_overlap_and_monitor_window.py`
+covers the correlation window.
 
 ---
 
-## 13. References
+## 11. References
 
 - Brian 2 monitor API (semantic ancestor): Stimberg M., Brette R., Goodman D. F. M.
   "Brian 2, an intuitive and efficient neural simulator." *eLife* 8:e47314 (2019).
@@ -441,7 +354,7 @@ Internal:
 
 ---
 
-## 14. Auto-rendered API
+## 12. Auto-rendered API
 
 ::: sc_neurocore.network.monitor
     options:

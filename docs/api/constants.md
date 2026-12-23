@@ -1,32 +1,19 @@
 # Named Physical and Model Constants
 
 **Module:** `sc_neurocore.constants`
-**Source:** `src/sc_neurocore/constants.py` — 103 LOC, 44 module-level
-constants
-**Status (v3.16.0):** module exists with 44 named constants. All 44 are
-imported by the 16 maintained Python source modules listed in §3 and guarded
-by `tests/test_constants.py`. Task #37 is closed for Python adoption honesty,
-dedicated tests, and the Izhikevich threshold comment. Rust parity automation
-remains a separate open follow-up (§7.3, task #38).
+**Source:** `src/sc_neurocore/constants.py`
 
 This page lists every constant, its provenance citation, and which
 ones are actually used.
 
 ---
 
-## 1. Purpose (per the module docstring)
+## 1. Purpose
 
-> This module is the citation ledger for 44 named constants that trace
-> to textbook references, hardware design choices, or documented
-> conventions. Current adoption is explicit and tested: 16 maintained
-> source modules import all 44 named constants from this ledger. See
-> `docs/api/constants.md` for the Python import boundary and the
-> separate Rust parity note.
-
-The purpose is a single auditable Python source for model defaults and
-hardware-facing constants. The current guarantee is deliberately scoped:
-Python source adoption is tested, while Rust-side values are still maintained
-manually and tracked separately as task #38.
+The module holds 44 named constants with their source: a textbook, a hardware design
+choice or a convention. Sixteen modules of the package import them (§3), and a test
+compares that list with the source. The Rust engine keeps its own copies of the values
+(§5.1).
 
 ---
 
@@ -154,12 +141,10 @@ manually and tracked separately as task #38.
 
 ---
 
-## 3. Honesty notice — current Python adoption boundary
+## 3. Which modules use them
 
-The earlier v3.14 audit reported one Python consumer and 36 unused constants.
-That is stale in the current tree. As of v3.16.0, `tests/test_constants.py`
-parses maintained source under `src/sc_neurocore`, excludes nested build/cache
-trees such as `.pixi`, and asserts this import boundary:
+`tests/test_constants.py` parses the source under `src/sc_neurocore` and compares its
+imports with this table:
 
 | Source file | Imported constants |
 |-------------|--------------------|
@@ -180,101 +165,41 @@ trees such as `.pixi`, and asserts this import boundary:
 | `src/sc_neurocore/synapses/sc_synapse.py` | `SYNAPSE_DEFAULT_LENGTH`, `SYNAPSE_DEFAULT_WEIGHT` |
 | `src/sc_neurocore/synapses/stochastic_stdp.py` | `STDP_LEARNING_RATE`, `STDP_LTD_RATIO`, `STDP_WINDOW_SIZE` |
 
-Together these consumers import all 44 names. The guarantee is a Python source
-guarantee only; Rust engine parity remains manual until task #38 adds an
-automated sync or parity gate.
+Together they import all 44 names.
 
 ---
 
-## 4. Recommended path forward
+## 4. Tests
 
-Task #37 is closed for the Python constants ledger:
+| Property | Test in `tests/test_constants.py` |
+|----------|-----------------------------------|
+| names, values and types of the 44 constants | `test_public_constant_ledger_matches_documented_values` |
+| physical ranges | `test_dimensionless_constants_remain_in_physical_ranges` |
+| the Q8.8 constants agree with each other | `test_fixed_point_q88_constants_are_self_consistent` |
+| the imports of §3 | `test_source_import_map_matches_current_adoption_boundary` |
 
-1. The module docstring now states the current 16-module / 44-constant
-   adoption boundary instead of a blanket codebase-wide claim.
-2. `tests/test_constants.py` guards exact values, scalar types, physical
-   ranges, Q8.8 self-consistency, the source import map, and the Izhikevich
-   spike-threshold comment.
-3. The scoped public docstring policy now includes `src/sc_neurocore/constants.py`.
-
-The next related task is #38: add an automated Python/Rust parity gate for
-constants mirrored in `engine/src/` before any future cross-language value
-change is accepted.
+```bash
+PYTHONPATH=src python3 -m pytest tests/test_constants.py -q
+```
 
 ---
 
-## 5. Pipeline wiring
+## 5. Known limits
 
-| Surface | How it's wired | Verifier |
-|---------|---------------|----------|
-| Python constants ledger | flat module export from `sc_neurocore.constants` | `tests/test_constants.py::test_public_constant_ledger_matches_documented_values` |
-| Python source adoption map | direct imports from 16 maintained modules | `tests/test_constants.py::test_source_import_map_matches_current_adoption_boundary` |
-| Physical range and Q8.8 invariants | value-level assertions | `tests/test_constants.py::test_dimensionless_constants_remain_in_physical_ranges`; `tests/test_constants.py::test_fixed_point_q88_constants_are_self_consistent` |
-| Rust engine parity | manual review only | task #38 |
+### 5.1 The Rust engine has its own copies
 
----
+The LIF neurons of the engine (`engine/src/neurons/`) contain their own copies of the
+defaults (`tau_mem = 20.0`, `v_threshold = 1.0` and others). No build step and no test
+compares the two lists: whoever changes a value here changes the Rust source too.
 
-## 6. Audit (7-point checklist)
+### 5.2 `IZH_SPIKE_THRESHOLD` is a spike peak
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | 16 maintained Python source modules import all 44 constants; the import map is tested. |
-| 2 | Multi-angle tests | ✅ PASS | `tests/test_constants.py` asserts exact values, scalar types, ranges, Q8.8 consistency, source import adoption, the module docstring boundary, and the Izhikevich threshold comment. |
-| 3 | Rust path | ⚠️ WARN | Plain Python data; the Rust engine has its own constants in `engine/src/`. The two need to be kept in sync manually — if `LIF_V_THRESHOLD` here changes, the defaults of the LIF neurons in the engine must change too. No automated check exists. |
-| 4 | Benchmarks | N/A | Constants do not run code |
-| 5 | Performance docs | N/A | Same |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ✅ PASS | SPDX header ✅. Module docstring is scoped to the tested Python adoption boundary. Citations are present. British English clean. No `# noqa`, no `# type: ignore`. |
-
-Net: **1 WARN, 0 FAIL.** The remaining WARN is the open Rust parity
-automation gap tracked as task #38.
+`IZH_SPIKE_THRESHOLD = 30.0` mV is the peak at which a spike is detected, not a membrane
+threshold that adapts.
 
 ---
 
-## 7. Known issues
-
-### 7.1 Adoption gap (task #37)
-
-Closed for maintained Python source. The current import map covers all 44
-constants across the 16 source consumers listed in §3.
-
-### 7.2 Dedicated constants tests
-
-Closed. `tests/test_constants.py` now provides direct tests for:
-
-- exact 44-value ledger contents and scalar types;
-- normalised ranges and positive physical parameters;
-- fixed-point Q8.8 self-consistency;
-- maintained-source import boundary;
-- module docstring honesty;
-- Izhikevich spike-detect threshold wording.
-
-### 7.3 Rust-side constants are not synchronised
-
-The LIF neurons of the engine (`engine/src/neurons/`) contain their own
-copies of the LIF defaults (`tau_mem = 20.0`, `v_threshold = 1.0`,
-etc.). If this Python file changes, the Rust file must change too —
-there is no build-time check that the two agree. A
-`build.rs`-style sync or a runtime parity test (Python value ==
-Rust value via PyO3) would close this.
-
-### 7.4 `IZH_SPIKE_THRESHOLD = 30.0` is the spike-detect peak, not an adaptive membrane threshold
-
-Closed. The source comment now identifies `30.0` mV as the spike-detect peak
-and explicitly says it is not an adaptive membrane threshold.
-
----
-
-## 8. Tests
-
-`tests/test_constants.py` is the dedicated regression suite for this module.
-It is intentionally source-aware: the adoption-boundary test parses maintained
-Python source instead of relying on a free-text grep, so nested build/cache
-trees do not pollute the evidence.
-
----
-
-## 9. References
+## 6. References
 
 All citations are inline in the source file and reproduced in §2 by
 group. The primary references:
@@ -290,13 +215,11 @@ group. The primary references:
 
 Internal:
 
-- Compiler Q8.8 hard-coding: [`api/cli.md`](cli.md), §9.1
-- Exception hierarchy (parallel "declared but unused" pattern):
-  [`api/exceptions.md`](exceptions.md), §4
+- Fixed-point formats of the compiler: [`api/compiler.md`](compiler.md)
 
 ---
 
-## 10. Auto-rendered API
+## 7. Auto-rendered API
 
 ::: sc_neurocore.constants
     options:

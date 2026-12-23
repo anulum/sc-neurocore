@@ -72,22 +72,18 @@ contract:
 - Mojo: `src/sc_neurocore/accel/mojo/kernels/adaptive_precision.mojo` runs the
   same layer and synapse validation smoke path.
 
-Local non-isolated benchmark and validation evidence is stored in
-`benchmarks/results/bench_adaptive_precision_rows.json`. On this workstation,
-the 2026-06-27 artifact records 10,000 Python `LayerPrecision` row
-constructor/serialization calls in 0.031964 s (312849.473 calls/s), 10,000
-`SynapsePrecision` row constructor/serialization calls in 0.10749 s
-(93031.712 calls/s), Rust compile status `pass`, Rust tests status `pass`,
-Julia validation status `pass`, and Mojo validation status `pass`. The artifact
-sets `production_benchmark_claim` to `false`; it is regression evidence, not a
-production performance claim.
+A benchmark on a machine with other load is recorded in
+`benchmarks/results/bench_adaptive_precision_rows.json`. The record of 2026-06-27 holds:
 
-The 2026-06-27 planner validation slice did not change numeric planner
-objectives or add a new backend benchmark. It added fail-closed validation and a
-dedicated coverage gate:
-`tests/.coveragerc_adaptive_precision_planners`, covering
-`length_planner.py`, `precision_search.py` and `synapse_planner.py` at 100% with the adaptive precision
-planner tests.
+- 10,000 Python `LayerPrecision` rows built and serialised in 0.032 s (312,849 per second)
+- 10,000 `SynapsePrecision` rows in 0.107 s (93,032 per second)
+- the Rust file compiled and tested, the Julia and Mojo files validated
+
+It sets `production_benchmark_claim` to `false`: it serves to notice a regression and says
+nothing about speed in production.
+
+The planners `length_planner.py`, `precision_search.py` and `synapse_planner.py` have
+a coverage gate of their own at 100 %, `tests/.coveragerc_adaptive_precision_planners`.
 
 ## 2026-04-30 per-synapse precision plan
 

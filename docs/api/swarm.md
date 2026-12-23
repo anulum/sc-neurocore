@@ -1,14 +1,13 @@
 # Neuromorphic Swarm Control
 
 **Module:** `sc_neurocore.swarm`
-**Source:** `src/sc_neurocore/swarm/` — 5 files, 1098 LOC
-**Status (v3.14.0):** all 9 public symbols wired; 87 tests pass across 4
-focused swarm files; pure-Python (no Rust path) — performance falls steeply
-beyond ~100 agents (§9). The agent's "soft-LIF" naming overstates the
-mechanism; see §3.2.
+**Source:** `src/sc_neurocore/swarm/`
+
+Pure Python with NumPy; a step slows down steeply beyond about 100 agents (§8). The
+agents are sigmoid rate units, not spiking cells (§3.2).
 
 This page covers the entire swarm subpackage:
-`SwarmAgent` (sigmoid-pseudo-spike SNN per agent), `SwarmEnvironment`
+`SwarmAgent` (a recurrent sigmoid network per agent), `SwarmEnvironment`
 (2-D arena with obstacles + targets), `CollectiveFields` (chemical /
 emotional / symbolic field layers), `SwarmFitness` (5 objectives plus a
 weighted composite), and `SwarmEvolver` (truncation-elite GA over flat
@@ -18,12 +17,12 @@ weight vectors).
 
 ## 1. Public surface
 
-`sc_neurocore.swarm.__init__` re-exports 9 symbols from the 5 modules:
+`sc_neurocore.swarm` re-exports:
 
 | Symbol | Source file | Role |
 |--------|-------------|------|
 | `AgentConfig` | `agent.py` | Hyper-parameters for one agent |
-| `SwarmAgent` | `agent.py` | Per-agent SNN + kinematic state |
+| `SwarmAgent` | `agent.py` | Per-agent network + kinematic state |
 | `EnvConfig` | `swarm_env.py` | Arena hyper-parameters |
 | `SwarmEnvironment` | `swarm_env.py` | 2-D continuous arena + step loop |
 | `FieldConfig` | `collective_fields.py` | Field-layer hyper-parameters |
@@ -31,9 +30,6 @@ weight vectors).
 | `SwarmFitness` | `fitness.py` | Static objective + composite scoring |
 | `EvolverConfig` | `neuroevolution_swarm.py` | GA hyper-parameters |
 | `SwarmEvolver` | `neuroevolution_swarm.py` | GA over flat weight vectors |
-
-All 9 are dataclass-style or stateful classes; none are utility
-functions. The package has no module-level globals.
 
 ---
 
@@ -128,29 +124,27 @@ The 20-channel sensory vector is filled by `SwarmEnvironment.step`:
 
 If `fields` is `None` at step time, channels 13..19 are zero.
 
-### 3.2 The "soft-LIF" naming overstates the mechanism
+### 3.2 The agent is a rate model
 
-`SwarmAgent` is documented as a "Spiking-neural-network agent with
-soft-LIF dynamics". The actual `think()` body does **not** implement
-an LIF cell. There is no
-hard threshold, no spike emission as a binary event, and no membrane
-reset. Instead:
+The docstrings call the agent a "soft-LIF" network. `think()` does **not**
+implement an LIF cell: there is no hard threshold, no binary spike and no
+reset to a fixed value.
 
 ```python
-# Membrane integration (LIF-shaped, fine so far)
+# Membrane integration
 self.membrane = (
     c.membrane_decay * self.membrane
     + self.W_in @ inp
     + self.W_rec @ self.firing_rate
 )
 
-# This is NOT a spike — it is a sigmoid pseudo-rate
+# A sigmoid of the membrane, not a spike
 spike_prob = 1.0 / (1.0 + np.exp(-(self.membrane - c.threshold)))
 
 # EMA over rate, not over spikes
 self.firing_rate = 0.8 * self.firing_rate + 0.2 * spike_prob
 
-# Soft "reset" — proportional, not the hard reset of LIF
+# Proportional reduction instead of a reset
 self.membrane *= 1.0 - spike_prob
 ```
 
@@ -159,15 +153,8 @@ non-linearity than to LIF. There is no spike vector at any point;
 `firing_rate` is a smoothed sigmoid output. The motor readout
 `W_out @ firing_rate` then runs through `tanh` and a linear scale.
 
-**Why it matters:** anyone expecting LIF dynamics — sparse binary
-spikes, hard threshold, integer spike counts — will not find them
-here. The fitness landscape under this surrogate may differ
-qualitatively from a true SNN. For a true LIF surrogate gradient,
-see `sc_neurocore.neurons.stochastic_lif` or the model registry.
-
-A more honest name would be `SoftSigmoidRecurrentNet` or
-`ReLU-ish-sigmoid SNN surrogate`. Tracked as task #25 (rename or
-implement).
+Do not expect sparse binary spikes or spike counts from it. For spiking
+neurons see [`api/neurons.md`](neurons.md).
 
 ### 3.3 `think` and `act`
 
@@ -238,8 +225,7 @@ the edges (wrap-around toroidal vs hard clamp).
 
 The per-step cost is **dominated by the per-agent neighbour query
 called inside the step loop**: `n × O(n log n)` = `O(n² log n)`. No
-KD-tree, no spatial hashing — see §9 for the resulting performance
-falloff.
+KD-tree and no spatial hashing (§8.1).
 
 ### 4.2 `step(dt, fields=None)`
 
@@ -305,10 +291,9 @@ Three coupled field layers on a `grid_size × grid_size` lattice:
 ∂C/∂t = D · ∇²C - λ · C
 ```
 
-Implemented as `_apply_laplacian` (`collective_fields.py:54`) — a
-manual 3×3 stencil convolution with zero-padded edges, written as a
-double Python loop over `(di, dj) ∈ {-1, 0, 1}²` (Rustification
-candidate, see §10). After the Laplacian, the field is multiplied by
+Implemented as `_apply_laplacian` — a manual 3×3 stencil convolution
+with zero-padded edges, a double Python loop over
+`(di, dj) ∈ {-1, 0, 1}²`. After the Laplacian, the field is multiplied by
 `(1 - decay_rate * dt)` and clipped at 0 (no negative concentrations).
 
 `get_chemical_gradient(x, y)` returns a unit-vector `(dx, dy)` of
@@ -349,7 +334,7 @@ composite. All inputs are NumPy arrays from `SwarmEnvironment`.
 | `target_score(positions, targets)` | inverse mean distance from each agent to its nearest target | `[0, 1]` (`1/(1+d/10)`) |
 | `obstacle_penalty(positions, obstacles)` | fraction of agents inside any obstacle | `[0, 1]` |
 
-The composite at `fitness.py:114-137`:
+`composite(env)` returns:
 
 ```python
 0.30 * coverage
@@ -359,10 +344,8 @@ The composite at `fitness.py:114-137`:
 - 0.10 * obstacle_penalty
 ```
 
-Weights are hard-coded; there is no `composite(env, weights=...)`
-overload. The score is unbounded below (because the obstacle penalty
-is subtracted) but bounded at `+1.0` above when all positive
-objectives saturate and no agent is inside an obstacle.
+The weights are fixed. Every term lies in `[0, 1]`, so the score lies in
+`[-0.1, 0.9]`.
 
 ---
 
@@ -411,13 +394,13 @@ same exact-size finite-vector contract as `SwarmAgent.weights`; a
 non-finite mutation result fails closed before replacing the population.
 
 The evolver re-seeds the environment per individual via
-`int(self.rng.integers(0, 2**31))`, so each evaluation sees a
-different obstacle/target layout — fitness becomes an average over
-seeds within a generation. There is no fixed test-set evaluation.
+`int(self.rng.integers(0, 2**31))` and runs it once, so a part of the
+difference between two individuals is the difference between their
+obstacle and target layouts (§10.3).
 
 ---
 
-## 8. Performance — measured (this workstation)
+## 8. Performance — measured
 
 Hardware: Intel i5-11600K, 32 GB DDR4, Python 3.12.3.
 
@@ -448,127 +431,58 @@ plus a fresh-environment construction overhead per individual. The
 "agent-step throughput" is consistent at ~270–340 agent-steps/s,
 matching §8.1.
 
-### 8.3 No Rust path
-
-`agent.py`, `swarm_env.py`, `collective_fields.py`, `fitness.py`, and
-`neuroevolution_swarm.py` are all pure Python / NumPy. The two
-hottest kernels — `_apply_laplacian` (Python double loop) and
-`get_pairwise_distances` (NumPy O(N²)) — are Rustification
-candidates. Tracked under task #13 (network/topology Rustification);
-the same effort would extend naturally to swarm.
-
----
-
 ## 9. Pipeline wiring
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.swarm import SwarmAgent, ...` | `swarm/__init__.py:23-27` | `tests/test_swarm.py` |
-| `SwarmEvolver` injects weights into every agent | `evaluate_individual` (`neuroevolution_swarm.py`) | `tests/test_swarm_control*.py::test_evolver_*` |
-| `SwarmEnvironment.step` builds sensory vector + calls agent.think + boundary | `swarm_env.py` | `tests/test_swarm.py` |
-| `CollectiveFields.update` runs diffusion + emotion sync + symbolic decay | `collective_fields.py` | `tests/test_swarm_fitness_contracts*.py` |
-| `SwarmFitness.composite` reads positions / headings / targets / obstacles | `fitness.py` | `tests/test_swarm_fitness_contracts*.py` |
-
-Every public symbol terminates in a tested call site; no orphan
-helpers.
+| `from sc_neurocore.swarm import SwarmAgent, ...` | re-exports in `swarm/__init__.py` | `tests/test_swarm_control_*.py` |
+| `SwarmEvolver` injects weights into every agent | `evaluate_individual` (`neuroevolution_swarm.py`) | `tests/test_swarm_control_swarm_evolver.py` |
+| `SwarmEnvironment.step` builds sensory vector + calls agent.think + boundary | `swarm_env.py` | `tests/test_swarm_control_swarm_environment.py`, `tests/test_swarm_fitness_contracts_swarm_environment.py` |
+| `CollectiveFields.update` runs diffusion + emotion sync + symbolic decay | `collective_fields.py` | `tests/test_swarm_fitness_contracts_collective_fields.py` |
+| `SwarmFitness.composite` reads positions / headings / targets / obstacles | `fitness.py` | `tests/test_swarm_fitness_contracts_swarm_fitness.py` |
 
 ---
 
-## 10. Audit (7-point checklist)
+## 10. Known limits
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All 9 symbols re-exported and used by the tests |
-| 2 | Multi-angle tests | ✅ PASS | 87 tests across 4 focused files, including strict public contract tests for agent/evolver validation |
-| 3 | Rust path | ❌ FAIL | Pure Python; `_apply_laplacian` and `get_pairwise_distances` dominate at n ≥ 100 (§8) |
-| 4 | Benchmarks | ✅ PASS | §8.1 + §8.2 measured this session |
-| 5 | Performance docs | ✅ PASS | §8 |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ⚠️ WARN | SPDX header on every file ✅. **"Soft-LIF" naming is misleading** (§3.2) — the implementation is a sigmoid pseudo-rate model, not LIF. The package passes strict type checking without an exception. British English mostly clean (`vectorise`/`synchronise` consistent in docstrings). |
+### 10.1 No spatial index
 
-Net: **1 WARN, 1 FAIL.** The FAIL is performance-driven, not
-correctness-driven; the WARN is honesty-driven (the naming claim
-overstates what the code does).
+`get_neighbor_distances` computes the distances to all agents for every agent,
+`O(n² log n)` per step. There is no spatial index and no Rust path.
 
----
+### 10.2 Fixed weights of the composite
 
-## 11. Known issues
+`SwarmFitness.composite` takes no weights. For another mix call the five scorers and
+combine their values.
 
-### 11.1 "Soft-LIF" naming overstates the mechanism
+### 10.3 No evaluation on common seeds
 
-See §3.2. Either rename `SwarmAgent` to something that describes the
-sigmoid-pseudo-rate model honestly (e.g. `SoftSigmoidRecurrentAgent`)
-or replace `think()` with a real LIF (hard threshold + binary spike +
-hard reset, with surrogate gradient if differentiability is needed).
-Tracked as task #25.
-
-### 11.2 No spatial index → O(n² log n) per step
-
-`get_neighbor_distances` and `get_obstacle_distances` recompute the
-full pair-distance vector for every query. Adding a KD-tree
-(`scipy.spatial.cKDTree`) or a uniform spatial hash would drop the
-per-step cost from `O(n² log n)` to `O(n × k)` for `k`-nearest
-queries. At n=500 this would be ~20× faster. Tracked as task #26.
-
-### 11.3 Composite fitness weights are hard-coded
-
-`SwarmFitness.composite` does not accept user weights; the 0.30 / 0.20
-/ 0.10 / 0.30 / -0.10 mix is in the source. Useful for ranking
-within a single experiment, less so for multi-objective sweeps.
-Adding `composite(env, weights: dict | None = None)` would close the
-gap.
-
-### 11.4 No fixed-seed evaluation in `SwarmEvolver`
-
-Per §7, each individual sees a different environment seed. Fitness
-is therefore an average over seeds, not a deterministic test. To
-compare two runs you must either pin the evolver seed AND the
-generation count, or add a fixed-seed evaluation pass at the end.
+Each individual is scored once, in an environment with a seed of its own. To compare
+two vectors, run both on the same `EnvConfig` seeds and average.
 
 ---
 
-## 12. Tests
+## 11. Tests
 
 ```bash
 PYTHONPATH=src python3 -m pytest \
-    tests/test_swarm.py \
-    tests/test_swarm_control*.py \
-    tests/test_swarm_fitness_contracts*.py \
+    tests/test_swarm_control_*.py \
+    tests/test_swarm_fitness_contracts_*.py \
     tests/test_swarm_agent_evolver_contracts.py -q
-# 87 passed in 5.58s (verified 2026-07-02)
 ```
 
-What the existing tests cover:
+- `test_swarm_control_*.py` — agents, environment, fields, fitness, the evolver and
+  runs of all together
+- `test_swarm_fitness_contracts_*.py` — each scorer with empty and single inputs, the
+  field operations, the boundary modes and the queries
+- `test_swarm_agent_evolver_contracts.py` — refused configurations, weights, sensory
+  vectors, motor commands and mutations, each without a change of state
 
-- **`test_swarm.py`** (3 test classes): basic agent construction,
-  weight setter / getter round-trip, env step shape, evolver one-gen
-  best-fitness > 0
-- **`test_swarm_control.py`** (291L, large): full GA loop, target
-  capture, boundary modes (wrap + clamp), field deposit / decay,
-  emotional sync, symbolic field, `evolve_generation` return type,
-  evolver `get_best_weights` correctness, fitness composite weights
-- **`test_swarm_fitness_contracts.py`** (184L): individual fitness scorer
-  edge cases (empty positions, single agent, all-same heading, etc.),
-  symbolic field deposit + decay, obstacle penalty for agent on
-  exact boundary
-- **`test_swarm_agent_evolver_contracts.py`**: public fail-closed
-  contracts for `AgentConfig`, `SwarmAgent.weights`, `think`, `act`,
-  `reset`, `EvolverConfig`, `evaluate_individual`, mutation, `run`, and
-  `get_best_weights`.
-
-What is NOT tested:
-
-- **Spatial-index correctness** — there is no spatial index to test;
-  task #26 would need new tests for `cKDTree` parity.
-- **Long-horizon evolver convergence** — every test uses ≤ 3
-  generations; nobody asserts that fitness improves over 100+ gens.
-- **Field stability under high deposit rate** — the chemical clip at
-  0 is tested, but not whether high-rate deposits ever overflow the
-  `float64` range. (Unlikely in practice, but undocumented.)
+Not covered: whether the evolver converges over many generations.
 
 ---
 
-## 13. References
+## 12. References
 
 The swarm code does not cite specific publications, so the references
 below are the standard literature for each component:
@@ -578,7 +492,7 @@ below are the standard literature for each component:
   Topologies." *Evolutionary Computation* 10(2):99-127 (2002). NEAT,
   the canonical reference; the implementation here is much simpler
   (fixed topology, truncation selection, uniform crossover).
-- **Sigmoid-pseudo-rate "soft-LIF"** — closer to Wong K.-F., Wang X.-J.
+- **Sigmoid rate units** — closer to Wong K.-F., Wang X.-J.
   "A Recurrent Network Mechanism of Time Integration in Perceptual
   Decisions." *J Neurosci* 26(4):1314-1328 (2006), or any
   rate-coded RNN. For true LIF surrogate gradients see Neftci E.,
@@ -598,7 +512,7 @@ Internal:
 
 ---
 
-## 14. Auto-rendered API
+## 13. Auto-rendered API
 
 ::: sc_neurocore.swarm
     options:

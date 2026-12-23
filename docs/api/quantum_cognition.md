@@ -697,7 +697,6 @@ assert "\n" not in event
 ```bash
 # Focused quantum cognition suite
 PYTHONPATH=src python -m pytest tests/test_quantum_cognition*.py -q
-# 43 passed  (verified 2026-07-02)
 ```
 
 | Test file | Test class | Tests | What's covered |

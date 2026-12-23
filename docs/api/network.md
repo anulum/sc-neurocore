@@ -1,17 +1,19 @@
 # Network Simulation Engine
 
 **Module:** `sc_neurocore.network` (re-exported from `sc_neurocore.network.__init__`)
-**Source:** `src/sc_neurocore/network/` — 12 files, 4065 LOC
-**Status (v3.14.0):** core orchestrator + Population/Projection/topology/monitors fully wired; Rust network dispatch and MPI per-rank Rust dispatch are implemented, with Python fallback when the engine wheel is absent; the local `sc_neurocore_engine==3.16.0` wheel was installed and verified for the 2026-07-07 WC-E1 audit closure; `MPIRunner` has 12 mocked-mpi4py tests; topology/projection compute paths are still pure-Python (no Rust path yet).
+**Source:** `src/sc_neurocore/network/`
 
 This page covers the **simulation engine** — the declarative `Network`
 container, populations of neurons, sparse `Projection` connectivity (with
 delays + STDP), connectivity generators, spike/state/rate monitors, stimulus
 sources, the multi-backend dispatcher (auto/python/rust/mpi), and the
-LIF-network Verilog exporter. Two specialised circuit models that ship in
-the same directory will be documented on their own pages once written
-(planned: `api/cortical_column.md`, `api/gamma_oscillation.md`); both are
-flagged in §14.1 below for fidelity violations.
+LIF-network Verilog exporter. Two circuit models in the same directory have
+pages of their own: [`CorticalColumn`](cortical_column.md) and
+[`PINGCircuit`](gamma_oscillation.md).
+
+The orchestrator runs on the Python, Rust and MPI backends. The topology
+generators, the projection products and the plasticity update run in Python
+only (§13.1).
 
 ---
 
@@ -49,8 +51,7 @@ falls back to `'python'`.
 
 ## 2. Public Surface
 
-The module re-exports 18 public symbols from
-`sc_neurocore.network.__init__`:
+`sc_neurocore.network` re-exports the simulation engine:
 
 | Symbol | Source file | Role |
 |--------|-------------|------|
@@ -73,8 +74,9 @@ The module re-exports 18 public symbols from
 | `MPIRunner` | `mpi_runner.py` | Distributed simulation runner |
 | `HAS_MPI` | `mpi_runner.py` | `bool` — was `mpi4py` importable? |
 
-The submodule `cortical_column` exports `CorticalColumn`; the submodule
-`gamma_oscillation` exports `PINGCircuit`. Both are documented separately.
+The package also re-exports `CorticalColumn`, `PINGCircuit` and the Compte
+working-memory network (`SCCompteWMNetwork` with its specifications, receipts
+and backends); each is documented separately.
 
 ---
 
@@ -91,7 +93,7 @@ positionally. Each is registered into the corresponding internal list by
 `isinstance` dispatch; unknown types raise `TypeError`.
 
 `fim_lambda` enables a **Fisher Information Metric self-observation
-feedback** (`_apply_fim`, `network.py:249`): each timestep the per-source
+feedback** (`_apply_fim`): each timestep the per-source
 weight is pulled toward the population mean of its source spike vector by
 `λ_fim · (activity_i − μ) / N`. The mechanism is derived from
 scpn-quantum-control NB26-28 (FIM alone synchronises at K=0, λ ≥ 8,
@@ -187,16 +189,20 @@ when you need deterministic dispatch.
 | Feature | Python | Rust | MPI |
 |---------|--------|------|-----|
 | Heterogeneous neuron models | ✅ any | ⚠️ only `supported_models()` | ✅ per-rank |
-| Stimuli | ✅ all | ❌ disqualifies Rust | ✅ rank 0 |
-| STDP / plasticity | ✅ | ❌ disqualifies Rust | ✅ |
+| Stimuli | ✅ all | ❌ disqualifies Rust | ❌ refused |
+| STDP / plasticity | ✅ | ❌ disqualifies Rust | ❌ refused |
 | Per-synapse delays | ✅ | ❌ disqualifies Rust (uniform delay only) | ✅ |
 | `weight_threshold` pruning | ✅ | ❌ disqualifies Rust | ✅ |
 | Models with state besides `v` | ✅ | ❌ disqualifies Rust (voltages only) | ✅ |
-| SpikeMonitor | ✅ per step | ✅ decoded events after run | ✅ rank-local |
-| StateMonitor / RateMonitor | ✅ per step | ❌ disqualifies Rust | ⚠️ partial |
-| Spike gating | ✅ | ❌ | ❌ |
-| FIM feedback (`fim_lambda > 0`) | ✅ | ❌ | ❌ |
+| SpikeMonitor | ✅ per step | ✅ decoded events after run | ✅ on rank 0 |
+| StateMonitor | ✅ per step | ❌ disqualifies Rust | ❌ refused |
+| RateMonitor | ✅ per step | ❌ disqualifies Rust | ✅ on rank 0 |
+| Spike gating | ✅ | ❌ disqualifies Rust | ❌ refused |
+| FIM feedback (`fim_lambda > 0`) | ✅ | ❌ disqualifies Rust | ❌ refused |
 | Multi-rank | ❌ | ❌ | ✅ |
+
+"Refused" means that `Network.run(backend="mpi")` raises `NotImplementedError`
+naming the feature before the first step.
 
 ---
 
@@ -209,8 +215,8 @@ Population(model: type | str, n: int,
 ```
 
 `model` may be a class or a string name resolved through
-`sc_neurocore.neurons.models` (lazy registry of 130 lazy-loaded classes —
-see `api/neurons.md`). The constructor instantiates `n` independent neuron
+`sc_neurocore.neurons.models` (a lazy registry of the model classes, see
+[`api/neurons.md`](neurons.md)). The constructor instantiates `n` independent neuron
 objects with identical parameters and exposes:
 
 - `population.neurons` — list of the `n` neuron objects
@@ -278,13 +284,12 @@ DelRec — learnable synaptic delays in spiking nets.
 
 When `weight_threshold > 0.0`, the matvec skips synapses with
 `|data[k]| ≤ weight_threshold`. Useful after sparse pruning to avoid wasted
-multiplications. The branch is in the inner Python loop (`projection.py:47`)
+multiplications. The branch is in the inner Python loop
 so the speed-up is real but linear in connection count.
 
 ### 5.2 STDP plasticity
 
-`plasticity="stdp"` activates trace-based STDP in `update_plasticity`
-(`projection.py:258`):
+`plasticity="stdp"` activates trace-based STDP in `update_plasticity`:
 
 - Pre/post traces decay with `tau` (default 20 timesteps), incremented on
   spike
@@ -329,7 +334,7 @@ they actually have in the graph built so far. `ring_topology(n, k, weight)`
 refuses a `k` above `(n - 1) // 2`, where the two sides would meet at the
 antipode twice or reach the node itself; a multigraph ring is not offered.
 
-### 6.1 Performance (this workstation, 2026-04-17)
+### 6.1 Performance (2026-04-17)
 
 Measured directly by calling each generator and timing with
 `time.perf_counter()`. All inputs are deterministic seeds.
@@ -350,8 +355,7 @@ Measured directly by calling each generator and timing with
 | `grid_topology` | 961 (31²) | `r=1` | <0.01 | 7 320 |
 
 `small_world` and `scale_free` use Python lists during construction; for
-n ≥ 10 000 they become noticeably slow and are candidates for the planned
-Rust path (task #13). `grid_topology` and `ring_topology` already vectorise
+n ≥ 10 000 they become noticeably slow. `grid_topology` and `ring_topology` already vectorise
 adequately for typical sizes.
 
 ---
@@ -493,29 +497,30 @@ each rank r:
     if r == 0: feed monitors with all_spikes
 ```
 
-`mpi_runner.py:79` (`_identify_cross_rank_projections`) walks every
-projection and tags it as **local** (source and target on the same rank) or
-**cross-rank**. The implementation works with both Python and Rust
-per-rank stepping, but currently dispatches via `Population.step_all`
-(Python loop) regardless of backend selection.
+Every projection is either **local** (source and target on the same rank) or
+**cross-rank**. A rank steps its populations through the Rust engine when the
+engine is importable, exposes `step_population` and supports every local model
+as the runner would build it; otherwise it steps them with
+`Population.step_all`.
 
-### 10.1 Status
+### 10.1 Tests and limits
 
-- 191 LOC, including a custom spike packing protocol
-  (`pop_index | n | spike_data` packed as `int8` blob) and `Allgather` +
-  `Allgatherv` choreography.
-- `tests/test_mpi_runner.py` (177 lines, 8 tests) covers MPIRunner via
-  mocked `mpi4py` — partition correctness, RuntimeError when mpi4py is
-  absent, single-rank end-to-end equivalence with the Python backend,
-  cross-rank vs local projection routing, spike-exchange round-trip.
-  **Real multi-rank semantics with `mpirun -n 2` are NOT exercised**;
-  task #17 tracks adding a `pytest-mpi`-style real test.
-- Does not implement spike gating, FIM feedback, or per-rank
-  Rust dispatch.
+The runner packs `pop_index | n | spikes` for its local populations into one
+`int8` buffer and exchanges the buffers with `Allgather` (sizes) and
+`Allgatherv` (contents). [`api/mpi_runner.md`](mpi_runner.md) describes the
+protocol.
+
+`tests/test_mpi_runner_real.py` starts the runner under `mpirun` with one and
+with two ranks and checks the partition, the projection routing and that rank 0
+holds the monitors; the hosted CI runs it with Open MPI. `tests/test_mpi_runner.py`
+checks the refusals, the packing and the per-rank Rust stepping on one process.
+
+The runner does not carry spike gating, FIM feedback, embedded stimuli, state
+monitors or plasticity; the dispatcher refuses them (§3.4).
 
 ---
 
-## 11. Performance — Python backend (this workstation)
+## 11. Performance — Python backend
 
 Measured via:
 
@@ -539,11 +544,10 @@ Python 3.12.3.
 | 1 000 | 200 283 | 854.8 ms | 234 | 7 464 |
 
 Scaling is roughly `O(n_synapses)` because the Python `_csr_matvec` inner
-loop dominates. `step_all` walks the population list one neuron at a time
-(line 78: `neuron.step(float(currents[i]))`) which adds ~5 µs of Python
-overhead per neuron per step. For dense recurrent networks at n ≥ 1000 the
+loop dominates. `step_all` walks the population list one neuron at a time,
+which adds ~5 µs of Python overhead per neuron per step. For dense recurrent networks at n ≥ 1000 the
 Python backend rapidly becomes the bottleneck — the Rust backend exists for
-exactly this case but requires the engine wheel installed (see §13).
+exactly this case but requires the engine wheel (see §3.3).
 
 ### 11.1 Delay-mode cost (n=200, p=0.2, 200 steps)
 
@@ -565,85 +569,27 @@ uniform delay when the biological detail tolerates it.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.network import Network, Population, ...` | `__init__.py` re-exports 18 symbols | `tests/test_network_basic*.py` |
+| `from sc_neurocore.network import Network, Population, ...` | re-exports in `__init__.py` | `tests/test_network_basic*.py` |
 | `Population(model="LapicqueNeuron", n=...)` | exact string selects the source profile; SC-only parameters preserve legacy compatibility; `SCLapicqueLIFNeuron` is explicit | `tests/test_model_lapicque_source_contract.py` |
-| `net.run(backend="rust")` | imports `sc_neurocore_engine.NetworkRunner` lazily | `_get_rust_engine` (network.py:25) |
-| `net.run(backend="mpi")` | imports `mpi4py.MPI` lazily, raises if absent | `_require_mpi` (mpi_runner.py:36) |
-| `Projection(plasticity="stdp")` | activates `update_plasticity` per timestep | tested in `test_network_basic.py` |
+| `net.run(backend="rust")` | imports `sc_neurocore_engine.NetworkRunner` lazily | `tests/test_rust_integration_network_runner.py` |
+| `net.run(backend="mpi")` | builds `MPIRunner`, raises `RuntimeError` without `mpi4py` | `tests/test_mpi_runner_real.py` |
+| `Projection(plasticity="stdp")` | activates `update_plasticity` per timestep | `tests/test_network_basic_projection.py` |
 | `export_verilog(net, dir)` | calls `_check_exportable` first | raises `SCHardwareError` for unsupported models and unrepresentable formats; `tests/test_network_verilog_export_fidelity.py` |
 
-Every public symbol terminates either in tested code or in an explicit
-runtime check. There are no orphan helpers.
+---
+
+## 13. Known limits
+
+### 13.1 Topology and projection products run in Python
+
+The topology generators, the projection products and STDP are Python loops. For
+n ≥ 1000 dense or any per-synapse-delay setup they are the dominant cost. The
+Rust engine has `NetworkRunner` for the network loop but no counterpart for the
+topology generators, and `add_projection` takes the CSR arrays built in Python.
 
 ---
 
-## 13. Audit (7-point checklist)
-
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | All 18 public symbols wired; backend dispatcher complete |
-| 2 | Multi-angle tests | ⚠️ WARN | Network tests cover the orchestrator, monitors, topology, cortical column, gamma circuit, and 12 mocked-mpi4py MPIRunner paths including per-rank Rust dispatch. Real multi-rank coverage is still missing (task #17). `export.py` is covered by `tests/test_network_basic_export.py` and `tests/test_network_verilog_export_fidelity.py` (Icarus simulation against the Python neurons, Yosys elaboration, refusals). |
-| 3 | Rust path | ✅ PASS | `Network._run_rust` and the installed `sc_neurocore_engine==3.16.0` wheel are covered by `tests/test_rust_integration*.py` plus the WC-E1 execution-path tests. Rust dispatch rejects `StateMonitor`, `RateMonitor`, `spike_gating`, and `fim_lambda` instead of silently skipping those Python-only semantics. `topology.py`, `_csr_matvec`/`_csr_delayed_matvec`, `update_plasticity` remain pure Python — task #13 tracks that separate Rustification gap. |
-| 4 | Benchmarks | ✅ PASS | §6.1, §11, §11.1 measured this session. `benchmarks/sc_network_benchmark.py` covers the SC pipeline (encode/MAC/decode); its current [per-repetition report contract](../benchmarks/BENCHMARKS.md#stochastic-network-cli-records) is separate from network orchestration — that gap is now filled by §11. |
-| 5 | Performance docs | ✅ PASS | §11 + §6.1 + §11.1 |
-| 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ⚠️ WARN | SPDX headers on every source file ✅. `gamma_oscillation.py:66-67` has `# type: ignore[arg-type]` without rationale (mirrors `cli.py:298`). British English in docstrings is mixed (`vectorized`, `synchronization` appear); see §14. |
-
-Net: **3 WARN, 0 FAIL.** Tracked follow-ups: tasks #10–#13.
-
----
-
-## 14. Known issues & follow-ups
-
-### 14.1 Two model fidelity violations (CRITICAL)
-
-`CorticalColumn` and `PINGCircuit` ship in this directory but **simplify
-their cited publications** in ways that break the no-simplifications rule:
-
-- `CorticalColumn` cites Douglas & Martin 2004 + Potjans & Diesmann 2014;
-  implements 5 of 8 populations (no L4i/L5i/L6i), 7 of 64 connections from
-  the Binzegger matrix, no PSP kernel, no Poisson background input.
-  Tracked: task #10.
-- `PINGCircuit` cites Whittington et al. 1995 + Börgers & Kopell 2003;
-  implements a mean-field rate approximation (population firing rate ×
-  scalar weight) instead of the spiking conductance-based PING with
-  α-function synapses. Tracked: task #11.
-
-Both will be documented in detail on their own pages once written
-(`api/cortical_column.md`, `api/gamma_oscillation.md`); the audit findings
-above are the canonical source until then.
-
-### 14.2 Rustification gap
-
-Topology generators and projection matvec / STDP are pure-Python loops.
-For n ≥ 1000 dense or any per-synapse-delay setup, this is the dominant
-cost. The Rust engine has `NetworkRunner` for the network loop but no
-counterpart for the topology generators, and the `add_projection` call
-takes a Python-side CSR tuple. Task #13 tracks closing this gap.
-
-### 14.3 MPIRunner real multi-rank coverage missing
-
-`tests/test_mpi_runner.py` covers 12 paths via mocked `mpi4py`, including
-the `NetworkRunner.step_population` per-rank Rust dispatch contract. The
-custom spike-packing protocol and `Allgatherv` choreography are not
-exercised against real mpi4py + `mpirun -n 2`; a regression in real-MPI
-buffer ordering or datatype matching would not be caught. Task #17
-tracks adding a `pytest-mpi`-style real test.
-
-### 14.4 American spellings in source docstrings
-
-Docstrings in `network.py`, `population.py`, `projection.py` use
-`vectorized`, `synchronization`, `optimize` etc. — should be British per
-SHARED_CONTEXT.md. Not blocking; future cleanup.
-
-### 14.5 `# type: ignore[arg-type]` without rationale
-
-`gamma_oscillation.py:66-67` (dataclass field defaults). Mirror of
-`cli.py:298`. Should either type-correctly or annotate the reason.
-
----
-
-## 15. Tests
+## 14. Tests
 
 ```bash
 PYTHONPATH=src python3 -m pytest \
@@ -654,11 +600,10 @@ PYTHONPATH=src python3 -m pytest \
     tests/test_network_verilog_export_fidelity.py \
     tests/test_cortical_column_*.py \
     tests/test_gamma_oscillation_*.py \
-    tests/test_topology_*.py -q
-# 428 passed, 29 skipped in 200.76s  (2026-10-19, this workstation; the skips
-# are Go, Julia and Mojo parity cases whose kernels are not built here, and an
-# unavailable-backend case that cannot run while the Go backend is built)
+    tests/test_topology_generators_*.py -q
 ```
+
+The Go, Julia and Mojo parity cases skip where their kernels are not built.
 
 What the existing tests cover:
 
@@ -672,22 +617,23 @@ What the existing tests cover:
   elaboration, format range checks and refusals that write nothing
 - `test_network_monitors_stimulus_*.py` — Spike/State/Rate monitor
   determinism, Poisson seed reproducibility, TimedArray clamping
-- `test_topology_*.py` — every generator's
-  output shape, symmetry where claimed, deterministic seeding
-- `test_cortical_column_*.py` — `CorticalColumn` dynamics smoke tests
-  (does NOT verify Potjans/Binzegger fidelity — see task #10)
-- `test_gamma_oscillation_*.py` — `PINGCircuit` smoke tests (does NOT verify
-  spectral peak in 30–80 Hz band — see task #11)
+- `test_topology_generators_*.py` — every generator's output shape, symmetry
+  where claimed, deterministic seeding
+- `test_cortical_column_*.py` — `CorticalColumn` dynamics, its published
+  parameters and the parity of its backends
+- `test_gamma_oscillation_*.py` — `PINGCircuit` dynamics, its spectral peak in
+  the 30–80 Hz band and the parity of its backends
 
 What the existing tests do **not** cover:
 
-- `MPIRunner` real multi-rank semantics — 12 mocked-mpi4py tests exist; real `mpirun -n 2` coverage missing (task #17)
+- `MPIRunner` with more than two ranks, and the agreement of its spike trains
+  with the Python backend under real MPI
 - Performance regressions — no `pytest-benchmark` cases for the network
   loop; §11 numbers are point measurements
 
 ---
 
-## 16. References
+## 15. References
 
 Network simulation engineering:
 
@@ -724,12 +670,13 @@ Internal:
 - CLI: [`api/cli.md`](cli.md)
 - Neuron registry: [`api/neurons.md`](neurons.md), [`api/neuron_models.md`](neuron_models.md)
 - Compiler: [`api/compiler.md`](compiler.md)
-- Cortical column model + audit: planned `api/cortical_column.md`
-- Gamma oscillation model + audit: planned `api/gamma_oscillation.md`
+- Distributed runner: [`api/mpi_runner.md`](mpi_runner.md)
+- Cortical column: [`api/cortical_column.md`](cortical_column.md)
+- Gamma oscillation: [`api/gamma_oscillation.md`](gamma_oscillation.md)
 
 ---
 
-## 17. Auto-rendered API
+## 16. Auto-rendered API
 
 ::: sc_neurocore.network
     options:

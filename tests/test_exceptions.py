@@ -52,10 +52,7 @@ def test_raise_and_catch() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Broad-exception mix-in contract (closes the test gap noted in
-# exceptions.md §6 audit row 2; also exercises task #36's
-# "reserved for future use" marker classes so they're at least
-# constructable + catchable).
+# The standard exceptions that callers may catch instead, and the reserved classes
 # ---------------------------------------------------------------------------
 
 
@@ -91,8 +88,6 @@ def test_runtime_error_mixin(exc_cls: ExceptionClass) -> None:
 @pytest.mark.parametrize(
     "exc_cls",
     [
-        # 6 leaf "reserved for future use" classes plus the 3 broad
-        # ones whose messages are not asserted above
         SCConfigError,
         SCWeightError,
         BitstreamOverflowError,
@@ -104,7 +99,7 @@ def test_runtime_error_mixin(exc_cls: ExceptionClass) -> None:
     ],
 )
 def test_reserved_classes_are_constructable_and_catchable(exc_cls: ExceptionClass) -> None:
-    """The 'reserved for future use' classes (task #36) at least work."""
+    """A class that nothing in the package raises can be raised and caught by a caller."""
     instance = exc_cls("probe")
     assert "probe" in str(instance)
     with pytest.raises(SCNeuroError):

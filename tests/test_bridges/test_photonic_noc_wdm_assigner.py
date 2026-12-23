@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - TestWDMAssigner from former test_photonic_noc.py
+# SC-NeuroCore — Tests of the wavelength assigner of the photonic bridge
 
-"""Focused suite: TestWDMAssigner from former test_photonic_noc.py."""
+"""Tests of ``WDMAssigner``: wavelengths, spacing and the channel cap."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ class TestWDMAssigner:
         assert channels[0].signal_name == "x"
         assert channels[1].signal_name == "y"
 
-    # --- max_channels cap (closes task #47) ---
+    # --- max_channels cap ---
 
     def test_default_max_channels_is_96(self) -> None:
         """The default channel cap is 96."""

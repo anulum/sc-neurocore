@@ -131,15 +131,15 @@
 - [Monitors &amp; Stimulus Sources](https://anulum.github.io/sc-neurocore/api/monitor/): This page covers the recording side (SpikeMonitor, StateMonitor, RateMonitor) and the stimulus side (TimedArray, PoissonInput, StepCurrent) of the network simulation engine.
 - [MPI Distributed Runner](https://anulum.github.io/sc-neurocore/api/mpi_runner/): MPIRunner provides distributed execution of a Network across MPI ranks.
 - [Cortical Column Microcircuit](https://anulum.github.io/sc-neurocore/api/cortical_column/): This page describes the published reference, the implementation choices, the public API surface and the empirical verification of the asynchronous-irregular state.
-- [Gamma Oscillation (PING)](https://anulum.github.io/sc-neurocore/api/gamma_oscillation/): PINGCircuit simulates a gamma rhythm that arises between pyramidal cells and inhibitory interneurons.
-- [Neuromorphic Swarm Control](https://anulum.github.io/sc-neurocore/api/swarm/): This page covers the entire swarm subpackage: SwarmAgent (sigmoid-pseudo-spike SNN per agent), SwarmEnvironment (2-D arena with obstacles + targets), CollectiveFields (chemical / emotional /…
-- [Neuromorphic Datasets](https://anulum.github.io/sc-neurocore/api/datasets/): This page covers the two encoders (poisson_encode, latency_encode), the three event-camera / cochlear loaders (load_nmnist, load_shd, load_dvs_cifar10), each of which can fall back to synthetic data…
-- [Hardware Drivers](https://anulum.github.io/sc-neurocore/api/drivers/): This page covers the three public symbols that drivers expose, what each one actually does, and what each one only claims to do.
-- [Framework Integrations (Lava/Loihi)](https://anulum.github.io/sc-neurocore/api/integrations/): This page covers the entire integrations subpackage: today that means the Lava bridge for deployment on Loihi 2 neuromorphic hardware (or the Lava CPU simulation).
-- [Exception Hierarchy](https://anulum.github.io/sc-neurocore/api/exceptions/): This page documents the full hierarchy, what each exception catches, which ones are actually used, and where in the codebase they fire.
+- [Gamma Oscillation (PING)](https://anulum.github.io/sc-neurocore/api/gamma_oscillation/): PINGCircuit simulates a gamma rhythm that arises between pyramidal cells and inhibitory interneurons: excitatory (E) and inhibitory (I) leaky integrate-and-fire cells with AMPA and GABA…
+- [Neuromorphic Swarm Control](https://anulum.github.io/sc-neurocore/api/swarm/): Pure Python with NumPy; a step slows down steeply beyond about 100 agents (§8).
+- [Neuromorphic Datasets](https://anulum.github.io/sc-neurocore/api/datasets/): Loaders, encoders, manifests and splits for three event datasets, in NumPy and h5py.
+- [Hardware Drivers](https://anulum.github.io/sc-neurocore/api/drivers/): A research-tier package (__tier__ = "research"): its interface may change.
+- [Framework Integrations (Lava/Loihi)](https://anulum.github.io/sc-neurocore/api/integrations/): The package holds one bridge, to Intel's Lava framework for Loihi 2 (or Lava's CPU simulation).
+- [Exception Hierarchy](https://anulum.github.io/sc-neurocore/api/exceptions/): Thirteen exception classes with SCNeuroError as their root.
 - [Named Constants](https://anulum.github.io/sc-neurocore/api/constants/): This page lists every constant, its provenance citation, and which ones are actually used.
 - [DNA Mapper](https://anulum.github.io/sc-neurocore/api/bridges/dna_mapper/): The dna_mapper compatibility façade is the primary molecular bridge in the SC-NeuroCore bridges package.
-- [Photonic NoC](https://anulum.github.io/sc-neurocore/api/bridges/photonic_noc/): This page covers one of three speculative hardware bridges.
+- [Photonic NoC](https://anulum.github.io/sc-neurocore/api/bridges/photonic_noc/): A research-tier estimate in pure Python (__tier__ = "research").
 - [Stochastic Photonic Co-Design](https://anulum.github.io/sc-neurocore/api/bridges/photonic_codesign/): The stochastic photonic co-design loop connects four existing SC-NeuroCore surfaces:
 - [Quantum Annealing](https://anulum.github.io/sc-neurocore/api/bridges/quantum_annealing/): The bridge compiles stochastic-computing (SC) network structures into validated Ising and QUBO models.
 - [Neuron Model Catalogue](https://anulum.github.io/sc-neurocore/api/neuron_models/): SC-NeuroCore currently exposes 183 lazy-loaded Python model classes across 176 Python model source modules in src/sc_neurocore/neurons/models/, plus 208 Rust PyO3 model wrappers in the optional…
@@ -212,7 +212,7 @@
 - [Contrastive SSL](https://anulum.github.io/sc-neurocore/api/contrastive/): Self-supervised learning for SNNs without labelled data.
 - [Transfer Learning](https://anulum.github.io/sc-neurocore/api/transfer/): The transfer package provides validated checkpoint serialisation plus layer freezing helpers for SNN transfer-learning workflows.
 - [Spiking Neural ODEs](https://anulum.github.io/sc-neurocore/api/spike_ode/): Continuous-depth SNN layer combining adaptive ODE solvers with event-driven spike detection.
-- [Graph Topology](https://anulum.github.io/sc-neurocore/api/graph_topology/): This page covers the post-hoc graph metrics for an SNN connectivity matrix: clustering coefficient, average path length, small-world sigma, degree statistics, hub identification, degree assortativity.
+- [Graph Topology](https://anulum.github.io/sc-neurocore/api/graph_topology/): This module is not sc_neurocore.network.topology, the connectivity generators documented in api/network.md §6.
 - [Meta-Learning](https://anulum.github.io/sc-neurocore/api/few_shot/): Learn from 1-5 examples using spike-timing plasticity instead of gradient descent.
 - [Neuromorphic Control](https://anulum.github.io/sc-neurocore/api/control/): PID control, state estimation and linear-quadratic regulation.
 - [Homeostasis](https://anulum.github.io/sc-neurocore/api/homeostasis/): Homeostatic regulation: self-stabilising SNN without manual tuning.
@@ -256,7 +256,7 @@
 - [Industrial Applications](https://anulum.github.io/sc-neurocore/api/industrial_applications/): Industrial application profiles map SC-NeuroCore modules to domain-specific hazards, standards, and evidence categories.
 - [Safety Certification](https://anulum.github.io/sc-neurocore/api/safety_cert/): The sc_neurocore.safety_cert package organises caller-supplied safety evidence.
 - [ASIC Flow](https://anulum.github.io/sc-neurocore/api/asic_flow/): The ASIC-flow package materialises deterministic Yosys, OpenROAD, OpenSTA, KLayout, Magic, and Netgen inputs for Sky130, GF180MCU, commercial-template, and custom process configurations.
-- [Fault Injection](https://anulum.github.io/sc-neurocore/api/fault_injection/): The sc_neurocore.fault_injection package quantifies how a SC-NeuroCore deployment degrades under single-event upsets (SEUs) and related transient/persistent faults — the dominant hardware failure…
+- [Fault Injection](https://anulum.github.io/sc-neurocore/api/fault_injection/): The package measures how the value of a stochastic bitstream changes under faults: flipped bits, bits stuck at 0 or 1, lost pulses and noise.
 - [UVM Generator](https://anulum.github.io/sc-neurocore/api/uvm_gen/): The UVM generator turns a supported Verilog/SystemVerilog module header into a deterministic bundle of transaction, sequence, driver, monitor, scoreboard, coverage, agent, environment, top-level…
 - [Spintronic Mapper](https://anulum.github.io/sc-neurocore/api/spintronic/): Maps SC networks onto magnetic tunnel junction (MTJ) arrays.
 - [Chiplet Generator](https://anulum.github.io/sc-neurocore/api/chiplet/): sc_neurocore.chiplet maps partitioned neuron networks onto multiple dies.

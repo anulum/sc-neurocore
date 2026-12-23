@@ -1,12 +1,10 @@
 # Network Topology Analysis
 
 **Module:** `sc_neurocore.topology`
-**Source:** `src/sc_neurocore/topology/analyzer.py` — 155 LOC
-**Status (v3.14.0):** 2 public symbols (`TopologyAnalyzer`,
-`TopologyReport`); 7 tests pass; pure-Python; **disjoint from**
-`sc_neurocore.network.topology` (the connectivity-generator module
-documented in [`api/network.md`](network.md) §6) — same word, different
-module.
+**Source:** `src/sc_neurocore/topology/analyzer.py`
+
+This module is **not** `sc_neurocore.network.topology`, the connectivity
+generators documented in [`api/network.md`](network.md) §6.
 
 This page covers the **post-hoc graph metrics** for an SNN
 connectivity matrix: clustering coefficient, average path length,
@@ -23,24 +21,23 @@ in a different module and is documented separately.
 
 | Symbol | Source | Role |
 |--------|--------|------|
-| `TopologyAnalyzer` | `analyzer.py:51` | Stateful analyser bound to one adjacency matrix |
-| `TopologyReport` | `analyzer.py:21` | Dataclass holding all computed metrics |
+| `TopologyAnalyzer` | `analyzer.py` | Stateful analyser bound to one adjacency matrix |
+| `TopologyReport` | `analyzer.py` | Dataclass holding all computed metrics |
 
 ### Naming caveat
 
 The two `topology` modules in sc-neurocore have nothing to do with
 each other beyond sharing a word:
 
-| Module | Purpose | LOC |
-|--------|---------|----:|
-| `sc_neurocore.topology` (this page) | Graph metrics on a given adjacency matrix | 155 |
-| `sc_neurocore.network.topology` | Connectivity generators (random, small-world, ring, grid, …) | 145 |
+| Module | Purpose |
+|--------|---------|
+| `sc_neurocore.topology` (this page) | Graph metrics on a given adjacency matrix |
+| `sc_neurocore.network.topology` | Connectivity generators (random, small-world, ring, grid, …) |
 
 If you want to **generate** connectivity, use
 `network.topology`. If you want to **measure** an existing
-connectivity matrix, use this module. A doc-level cross-reference
-clarifies the distinction; renaming either module would be a
-breaking change. Tracked as task #40.
+connectivity matrix, use this module. The docstrings of both modules
+name the other one.
 
 ---
 
@@ -69,10 +66,8 @@ A POD struct populated by `TopologyAnalyzer.analyze()`. The
 `summary()` method returns a 4-line human-readable banner that
 includes the small-world flag (sigma > 1 → "YES").
 
-**Note:** As of task #42, `modularity` is now populated by
-`TopologyAnalyzer.analyze()` via Newman's Q with a connected-
-components partition. See §6.1 for the formula and §3.1 for the
-algorithm row.
+`modularity` is Newman's Q for the partition into connected
+components, see §3.4.
 
 ---
 
@@ -80,10 +75,11 @@ algorithm row.
 
 ```python
 class TopologyAnalyzer:
-    def __init__(self, adjacency: np.ndarray, directed: bool = False):
+    def __init__(self, adjacency: np.ndarray, directed: bool = False, n_path_samples: int = 100):
         self.adj = (np.abs(adjacency) > 1e-10).astype(np.float64)
         np.fill_diagonal(self.adj, 0)
         self.directed = directed
+        self.n_path_samples = n_path_samples
         self.N = self.adj.shape[0]
 
     def analyze(self) -> TopologyReport: ...
@@ -103,7 +99,7 @@ analysis.
 | `n_edges` | `int(adj.sum()) // (1 if directed else 2)` | O(N²) |
 | `density` | `n_edges / max_edges` | O(1) after edge count |
 | `clustering_coefficient` | `_clustering()` — local Watts–Strogatz coefficient averaged over nodes | O(N · k³) |
-| `avg_path_length` | `_avg_path_length()` — BFS from up to 100 source nodes | O(min(100, N) · (N + E)) |
+| `avg_path_length` | `_avg_path_length()` — BFS from the first `S = min(n_path_samples, N)` nodes | O(S · (N + E)) |
 | `degree_mean` / `_std` / `_max` | `adj.sum(axis=1)` | O(N²) |
 | `hub_neurons` | top-5 by degree, the first five of `np.argsort(-degrees)` | O(N log N) |
 | `small_world_sigma` | `(C/C_rand) / (L/L_rand)` per Humphries & Gurney 2008 | O(1) after C and L |
@@ -119,7 +115,7 @@ with `k = max(degree_mean, 1)` and divide-by-zero guards for small
 graphs. Sigma > 1 indicates small-world structure (high clustering
 relative to random, with comparable path length).
 
-### 3.2 Sampled BFS for `avg_path_length` (CONFIGURABLE since task #41)
+### 3.2 Sampled BFS for `avg_path_length`
 
 `_avg_path_length` samples up to `self.n_path_samples` source
 nodes rather than running an all-pairs BFS:
@@ -147,9 +143,31 @@ projection** even for directed input — a deliberate simplification.
 Truly directed metrics (in/out degree, motif counts, weakly vs
 strongly connected components) are not provided.
 
+### 3.4 `modularity`
+
+`analyze()` scores the partition into connected components of the
+undirected projection: each component is its own community.
+
+```text
+Q = (1 / 2m) · Σ_ij [A_ij − (k_i · k_j) / 2m] · δ(c_i, c_j)
+```
+
+A connected graph therefore always scores 0; the value measures how the
+graph falls apart, not the best split of a connected one.
+
+`tests/test_graph_topology_modularity.py` checks:
+
+- single complete graph K₅ → Q = 0.0 (no community structure)
+- two disjoint K₅ cliques → Q = 0.5 (Newman 2006 example)
+- three equal disjoint cliques → Q = 2/3 (theoretical maximum 1 − 1/k)
+- empty graph → Q = 0.0
+
+The dense `(A − expected)` step costs O(N²): acceptable for
+N ≤ 10³, slow above.
+
 ---
 
-## 4. Performance — measured (this workstation)
+## 4. Performance — measured
 
 Hardware: Intel i5-11600K, 32 GB DDR4, Python 3.12.3, NumPy 2.2.6.
 Random Erdős–Rényi graph at p=0.1, undirected, single
@@ -163,7 +181,7 @@ Random Erdős–Rényi graph at p=0.1, undirected, single
 
 Scaling: roughly `O(N²·k)` where `k = N·p`, dominated by the
 `_clustering` per-node sub-graph extraction and the `_bfs` inner
-loop on the sampled source nodes. The cap at 100 BFS sources keeps
+loop on the sampled source nodes. The default cap at 100 BFS sources keeps
 path-length cost from blowing up but introduces sampling noise
 above N ≈ 100.
 
@@ -173,9 +191,9 @@ above N ≈ 100.
 
 | Surface | How it's wired | Verifier |
 |---------|---------------|----------|
-| `from sc_neurocore.topology import TopologyAnalyzer, TopologyReport` | `topology/__init__.py:10` | `tests/test_graph_topology*.py` |
-| `TopologyReport.summary()` 4-line banner | direct method call | covered transitively |
-| `TopologyAnalyzer.analyze()` populates 11 fields | direct method call | `test_analyze_*` battery |
+| `from sc_neurocore.topology import TopologyAnalyzer, TopologyReport` | re-exports in `topology/__init__.py` | `tests/test_graph_topology*.py` |
+| `TopologyReport.summary()` 4-line banner | direct method call | `test_summary` |
+| `TopologyAnalyzer.analyze()` fills the whole report | direct method call | `tests/test_graph_topology_topology_analyzer.py` |
 
 There is no integration with `sc_neurocore.network.Network` —
 callers must extract the connectivity matrix manually from
@@ -184,124 +202,48 @@ before constructing the analyser.
 
 ---
 
-## 6. Audit (7-point checklist)
+## 6. Known limits
 
-| # | Dimension | Status | Detail |
-|---|-----------|--------|--------|
-| 1 | Pipeline wiring | ✅ PASS | Both symbols re-exported and tested |
-| 2 | Multi-angle tests | ✅ PASS | 7 tests in `test_graph_topology.py` covering construction, density, clustering, path length, small-world flag, hubs, summary |
-| 3 | Rust path | ❌ FAIL | Pure Python; `_clustering` and `_bfs` are Python loops. For N ≥ 500 the analysis takes >1 s. Same Rustification scope as the network/topology generators (task #13). |
-| 4 | Benchmarks | ✅ PASS | §4 measured this session |
-| 5 | Performance docs | ✅ PASS | §4 |
-| 6 | Documentation page | ✅ PASS | This page (upgraded from a 21-line stub) |
-| 7 | Rules followed | ✅ PASS | SPDX header ✅. `modularity` field now populated by Newman 2006 Q with connected-components partition (closes task #42, see §6.1). `avg_path_length` sample cap is exposed via the `n_path_samples` constructor argument (closes task #41, see §3.2). British English clean. No `# noqa`, no `# type: ignore`. |
-
-Net: **0 WARN, 1 FAIL.** Tasks #41 and #42 both closed in this
-session; the remaining FAIL is the absence of a Rust path
-(rolled into the broader Rustification effort, task #13).
-
-### 6.1 `modularity` (FIXED by task #42)
-
-`TopologyAnalyzer.analyze()` now populates the field via Newman's Q:
-
-```text
-Q = (1 / 2m) · Σ_ij [A_ij − (k_i · k_j) / 2m] · δ(c_i, c_j)
-```
-
-By default the partition is the connected components of the
-(undirected projection of the) graph — each component is its own
-community. Users can pass an explicit per-node partition to
-`TopologyAnalyzer._modularity(communities=[...])` to score any
-candidate split. Reference:
-Newman M. E. J. "Modularity and community structure in networks."
-*PNAS* 103(23):8577-8582 (2006).
-
-Verified expected values on hand-crafted graphs:
-
-- single complete graph K₅ → Q = 0.0 (no community structure)
-- two disjoint K₅ cliques → Q = 0.5 (Newman 2006 example)
-- three equal disjoint cliques → Q = 2/3 (theoretical maximum 1 − 1/k)
-- empty graph → Q = 0.0
-- correct vs wrong vs singleton partitions on the same graph
-  ranked correct > wrong > singleton
-
-Algorithm cost is O(N²) for the dense `(A − expected)` step;
-acceptable for N ≤ 10³, slow above. The connected-components
-labeller is a Python BFS (also O(N²) worst case).
-
-Regression: `tests/test_graph_topology_modularity.py::TestModularity` (6
-tests).
-
----
-
-## 7. Known issues
-
-### 7.1 `modularity` (FIXED by task #42)
-
-See §6.1. Field now populated by Newman's Q with connected-
-components partition, with caller-overridable communities and 6
-regression tests.
-
-### 7.2 `avg_path_length` sample cap (FIXED by task #41)
-
-The cap is now exposed as a constructor argument
-(`n_path_samples: int = 100`). Pass `n_path_samples=0` for full
-all-pairs (expensive at N >> 100), or any other positive integer
-to override the default. See §3.2 and the regression class
-`tests/test_graph_topology_path_sample_cap.py::TestPathSampleCap`.
-
-### 7.3 Naming overlap with `sc_neurocore.network.topology` (FIXED by task #40)
-
-Both module docstrings now carry a prominent disambiguation block
-that names the other module, lists its role, and links to the
-relevant doc page. New users running `help(sc_neurocore.topology)`
-or `help(sc_neurocore.network.topology)` see the cross-reference
-before any other content. A rename was considered but rejected
-because both names are public API and renaming either would
-break callers.
-
-### 7.4 Directed-graph metrics use undirected projection
+### 6.1 Directed-graph metrics use undirected projection
 
 `_clustering` and `_avg_path_length` symmetrise via
 `np.maximum(adj, adj.T)` even when `directed=True`. The metrics
 for genuinely directed graphs (weakly/strongly connected
 components, directed clustering, in/out assortativity) are not
-provided. Consider documenting the limitation explicitly in the
-class docstring.
+provided.
 
-### 7.5 `hub_neurons` is hard-coded to top-5
+### 6.2 `hub_neurons` holds five nodes
 
-The `hub_neurons` field always contains exactly 5 entries (or
-fewer if N < 5). No parameter controls this. For larger networks
-where hubs span dozens of nodes, callers must compute their own
-ranking from the degree distribution.
+`hub_neurons` holds the five nodes of the highest degree, or fewer if
+N < 5. Where hubs span dozens of nodes, rank the degrees of the adjacency
+matrix yourself.
+
+### 6.3 Python loops
+
+`_clustering` and `_bfs` are Python loops; from N ≈ 500 one `analyze()`
+takes more than a second (§4). There is no Rust path.
 
 ---
 
-## 8. Tests
+## 7. Tests
 
 ```bash
-PYTHONPATH=src python3 -m pytest tests/test_graph_topology*.py -q
-# 7 passed in 0.83s (verified 2026-04-17)
+PYTHONPATH=src python3 -m pytest tests/test_graph_topology_*.py -q
 ```
 
-Coverage: 7 tests covering `TopologyAnalyzer` construction,
-`analyze()` end-to-end, density correctness on a known graph,
-clustering coefficient on a triangle, path length on a chain,
-small-world detection on a Watts-Strogatz example, hub
-identification.
+- `test_graph_topology_topology_analyzer.py` — a triangle, a chain, a
+  disconnected graph, a complete graph, a random graph, a weight matrix as
+  input and the summary text
+- `test_graph_topology_path_sample_cap.py` — the default, an explicit and a
+  disabled path-length cap
+- `test_graph_topology_modularity.py` — the values listed in §3.4
 
-Not covered:
-
-- The `modularity = 0.0` dead-field anti-pattern (§6.1)
-- The 100-BFS-source approximation behaviour at N > 100 (§7.2)
-- Directed-graph metrics on a genuinely directed input (§7.4)
-- Edge cases: empty graph, single-node graph, disconnected
-  components
+Not covered: metrics of a genuinely directed input (§6.1) and the
+sampling error of the path length above the cap.
 
 ---
 
-## 9. References
+## 8. References
 
 - Watts D. J., Strogatz S. H. "Collective dynamics of small-world
   networks." *Nature* 393:440-442 (1998). The clustering
@@ -310,23 +252,21 @@ Not covered:
   quantitative method for determining canonical network
   equivalence." *PLoS ONE* 3(4):e0002051 (2008). The
   small-world sigma definition.
+- Newman M. E. J. "Modularity and community structure in networks."
+  *PNAS* 103(23):8577-8582 (2006). The modularity definition.
 - Newman M. E. J. *Networks: An Introduction* (Oxford UP, 2010).
   General reference for assortativity, modularity, BFS path
   length.
-- Brandes U. "A faster algorithm for betweenness centrality."
-  *J Mathematical Sociology* 25(2):163-177 (2001). Better path
-  length algorithm if §7.2 is upgraded.
 
 Internal:
 
 - Connectivity generators (the *other* topology module):
   [`api/network.md`](network.md) §6
-- Tutorial 83: see `docs/tutorials/83_topology.md` (existing
-  reference from the previous stub version of this page)
+- [Tutorial 83](../tutorials/83_topology.md)
 
 ---
 
-## 10. Auto-rendered API
+## 9. Auto-rendered API
 
 ::: sc_neurocore.topology.analyzer
     options:

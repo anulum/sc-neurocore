@@ -36,26 +36,23 @@ class SCEncodingError(SCNeuroError, ValueError):
 class SCConfigError(SCNeuroError, ValueError):
     """Invalid configuration parameter (layer size, threshold, etc.).
 
-    Reserved for future use — v3.14.0 callers raise plain
-    ``ValueError`` for configuration errors. Migration tracked
-    under task #36.
+    Reserved: the package raises plain ``ValueError`` for configuration errors.
     """
 
 
 class SCWeightError(SCNeuroError, ValueError):
     """Weight value or shape mismatch.
 
-    Reserved for future use — v3.14.0 weight loaders raise plain
-    ``ValueError`` or ``KeyError`` for shape/value errors.
-    Migration tracked under task #36.
+    Reserved: the weight loaders raise plain ``ValueError`` or ``KeyError``.
     """
 
 
 class SCCompilerError(SCNeuroError, ValueError):
-    """Compiler pipeline configuration or target error.
+    """Compiler configuration, target or tool-output error.
 
-    Raised by ``sc_neurocore.compiler.pipeline`` for unknown FPGA
-    target, invalid output names, and path-escape detection.
+    Raised by ``sc_neurocore.compiler.pipeline`` and ``mlir_emitter`` for an unknown
+    target, an invalid output name, a path outside the work directory and a tool that
+    left no usable output.
     """
 
 
@@ -65,16 +62,17 @@ class SCCompilerError(SCNeuroError, ValueError):
 class SCDependencyError(SCNeuroError, RuntimeError):
     """Optional dependency (JAX, Torch, PennyLane, Qiskit) not installed.
 
-    Raised by JAX backend, quantum hardware bridge, learning
-    callbacks (W&B, TensorBoard) and similar feature-gated paths.
+    Raised where a function needs a package that is not a dependency of the base
+    installation, among them the JAX backend, the quantum hardware bridge and the
+    learning callbacks.
     """
 
 
 class SCHardwareError(SCNeuroError, RuntimeError):
     """FPGA/hardware driver or bitstream error.
 
-    Raised by the PYNQ driver (missing IP block) and by Verilog
-    export when the model is not in the LIF whitelist.
+    Raised by the PYNQ driver for a bitstream without the expected IP block and by the
+    network's Verilog export for a population or a number format it cannot represent.
     """
 
 
@@ -84,56 +82,41 @@ class SCHardwareError(SCNeuroError, RuntimeError):
 class BitstreamOverflowError(SCEncodingError):
     """Bitstream length exceeds the maximum supported width.
 
-    Reserved for future use — v3.14.0 bitstream encoders saturate
-    silently or raise plain ``ValueError`` for related issues
-    (e.g. the recent Q8.8 dt-underflow guard). Migration tracked
-    under task #36.
+    Reserved: nothing in the package raises it.
     """
 
 
 class SeedCollisionError(SCNeuroError):
     """Two encoders received the same LFSR seed, breaking decorrelation.
 
-    Reserved for future use — v3.14.0 the encoder API does not
-    detect seed collisions. Implementing this would require a
-    global seed registry across all encoders. Tracked under
-    task #36.
+    Reserved: the encoders do not detect two equal seeds, and nothing raises it.
     """
 
 
 class BitwidthMismatchError(SCNeuroError):
     """Operands have incompatible fixed-point widths.
 
-    Reserved for future use — v3.14.0 the compiler hard-codes
-    Q8.8 throughout, so multi-width layouts are not supported.
-    This exception will fire once the compiler accepts mixed
-    widths. Tracked under task #36.
+    Reserved: the compiler refuses unsupported formats with ``ValueError``.
     """
 
 
 class CoverageGateError(SCNeuroError):
     """Test coverage fell below the required threshold.
 
-    Reserved for future use — v3.14.0 coverage gating lives in
-    CI workflow YAML, not in Python code. The exception is here
-    so coverage-aware tooling has a stable raise target.
-    Tracked under task #36.
+    Reserved: the coverage gates are workflow steps, and nothing raises it.
     """
 
 
 class HardwareSimMismatchError(SCHardwareError):
     """Python golden model and Verilog RTL produced different results.
 
-    Reserved for future use — v3.14.0 the cosim suite raises
-    plain ``AssertionError`` from pytest assertions instead of
-    this typed exception. Migration tracked under task #36.
+    Reserved: the co-simulations report a mismatch in their results or as a failed
+    assertion.
     """
 
 
 class IRCompilationError(SCCompilerError):
     """IR graph failed verification or code generation.
 
-    Reserved for future use — v3.14.0 the compiler raises the
-    parent ``SCCompilerError`` (line 90 of pipeline.py)
-    rather than this leaf type. Migration tracked under task #36.
+    Reserved: the compiler raises the parent ``SCCompilerError``.
     """
