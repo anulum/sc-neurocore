@@ -453,6 +453,42 @@ test("nothing stands over the plot but the reading at the pointer, which stays o
   }
 });
 
+test("the plot fills its panel when a notice above the workspace comes and goes", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok());
+  await page.goto("./#model=PoissonNeuron");
+  await simulated;
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  const plot = page.getByRole("tabpanel").locator("canvas");
+  /** The heights of the drawing and of its panel, in whole pixels of the page. */
+  const heights = () => plot.evaluate((canvas) => {
+    const panel = canvas.parentElement;
+    if (panel === null) throw new Error("The plot has no panel");
+    return [Math.floor(canvas.getBoundingClientRect().height), Math.floor(panel.getBoundingClientRect().height)] as const;
+  });
+  const [, alone] = await heights();
+  expect(await heights()).toEqual([alone, alone]);
+
+  // The service refuses a seed the model does not take, and its reason stands above the workspace.
+  await page.getByRole("textbox", { name: "seed", exact: true }).fill("65536");
+  const refusal = page.getByRole("alert").filter({ hasText: "accepts a seed in [0, 65535]" });
+  await expect(refusal).toBeVisible();
+  // The trace is not that of the seed on the page any more, and what the page says about it takes its place first.
+  await expect(page.getByTestId("outdated-result")).toContainText("Computed with other settings");
+  const [, under] = await heights();
+  expect(under).toBeLessThan(alone);
+  await expect.poll(heights).toEqual([under, under]);
+
+  await refusal.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(refusal).not.toBeVisible();
+  const [, after] = await heights();
+  expect(after).toBeGreaterThan(under);
+  await expect.poll(heights).toEqual([after, after]);
+});
+
 test("a zoomed trace and its spikes end at the edges of their panels", async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");

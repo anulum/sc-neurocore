@@ -412,17 +412,28 @@ export default function SimulationPlot() {
     }
   }, [result, activeTab, emptyGuidance, fiResult, bifResult, sensResult, precResult, heatmapResult, compareResult, nullclineResult, freqResult, staResult, charResult, multiResults, importedTrace, networkResult]);
 
+  useEffect(draw, [draw]);
+
+  const resizedRef = useRef(draw);
   useEffect(() => {
-    draw();
-    const onResize = () => {
+    resizedRef.current = () => {
       clearInteraction();
       draw();
     };
+  }, [clearInteraction, draw]);
+
+  // The panel changes its size with the window, and with every notice that comes or goes above the workspace.
+  const watchPanel = useCallback((panel: HTMLDivElement) => {
+    containerRef.current = panel;
+    const onResize = () => { resizedRef.current(); };
+    const watch = new ResizeObserver(onResize);
+    watch.observe(panel);
     window.addEventListener("resize", onResize);
     return () => {
+      watch.disconnect();
       window.removeEventListener("resize", onResize);
     };
-  }, [clearInteraction, draw]);
+  }, []);
 
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -445,7 +456,7 @@ export default function SimulationPlot() {
           >Data table</button>
         </div>
       )}
-      <div ref={containerRef} style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
+      <div ref={watchPanel} style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
         {emptyGuidance !== null && (
           <div className="view-empty" role="status">
             <h3>{emptyGuidance.title}</h3>
