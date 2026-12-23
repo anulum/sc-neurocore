@@ -137,7 +137,7 @@ test("a full shared-noise cohort runs, exports, replays and recovers after reloa
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("cohort-result.json");
   await page.getByRole("button", { name: "Replay full cohort", exact: true }).click();
-  await expect(page.getByRole("status", { name: "Cohort status" })).toContainText("Cohort replay reproduced the full result.");
+  await expect(page.getByRole("status", { name: "Cohort result status" })).toContainText("Cohort replay reproduced the full result.");
   await page.reload();
   await page.getByRole("tab", { name: "Fitting" }).click();
   await expect(table).toBeVisible();
