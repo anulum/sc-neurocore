@@ -152,7 +152,7 @@ class Hypervisor:
 
         Returns
         -------
-        int or None
+        Optional[int]
             The region id. A tenant that already holds a region keeps it: its id is returned
             and no second region or firewall rule is taken. None for an unknown tenant or when
             no free region fits the tenant's QoS.
@@ -204,8 +204,12 @@ class Hypervisor:
         return True
 
     def remove_tenant(self, tenant_id: str) -> bool:
-        """Remove a tenant entirely."""
+        """Remove a tenant with its region, its firewall rule and the state saved for it.
+
+        A later tenant may use the same id; it must not find anything of the former one.
+        """
         self.deallocate(tenant_id)
+        self.preemption.forget(tenant_id)
         return self.tenants.pop(tenant_id, None) is not None
 
     def preempt(self, victim_id: str, preemptor_id: str, cycle: int) -> Optional[PreemptionEvent]:
@@ -214,17 +218,19 @@ class Hypervisor:
         Parameters
         ----------
         victim_id : str
-            Tenant that holds a region and loses it; its state is saved for a later restore.
+            Tenant that holds a region and loses it; its state is saved for a later restore. Its
+            QoS policy must allow this (``preemptible``).
         preemptor_id : str
-            Tenant that holds no region and receives the victim's.
+            Tenant that holds no region and receives the victim's, which must fit its QoS.
         cycle : int
             Cycle recorded with the event.
 
         Returns
         -------
-        PreemptionEvent or None
+        Optional[PreemptionEvent]
             The event. None, with nothing changed, when either tenant is unknown, the victim
-            holds no region or the preemptor already holds one.
+            holds no region or may not be preempted, the preemptor already holds a region, or
+            the victim's region is too small for it.
         """
         victim = self.tenants.get(victim_id)
         preemptor = self.tenants.get(preemptor_id)
@@ -233,7 +239,7 @@ class Hypervisor:
         if victim.region_id is None or preemptor.region_id is not None:
             return None
         region = self.regions.get(victim.region_id)
-        if region is None:
+        if region is None or not victim.qos.preemptible or not region.fits(preemptor.qos):
             return None
         firewall = self.firewall if self.config.enable_firewall else None
         return self.preemption.preempt(victim, preemptor, region, cycle, firewall=firewall)
@@ -254,7 +260,8 @@ class Hypervisor:
         if source is None or target is None:
             return MigrationResult(False, tenant_id, -1, target_region_id, reason="invalid_region")
 
-        return self.migration_engine.migrate(tenant, source, target, self.firewall)
+        firewall = self.firewall if self.config.enable_firewall else None
+        return self.migration_engine.migrate(tenant, source, target, firewall)
 
     def check_access(self, tenant_id: str, addr: int, is_write: bool = False) -> bool:
         """Check if a tenant can access an address (firewall)."""

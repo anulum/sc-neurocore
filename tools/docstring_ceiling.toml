@@ -601,9 +601,7 @@
 "src/sc_neurocore/homeostasis/regulator.py" = { DOC105 = 4, DOC203 = 2, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/hypervisor/accounting.py" = { D102 = 3 }
 "src/sc_neurocore/hypervisor/audit.py" = { D101 = 2, D102 = 4, D105 = 1 }
-"src/sc_neurocore/hypervisor/hypervisor.py" = { DOC203 = 2 }
 "src/sc_neurocore/hypervisor/isolation_regions.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/hypervisor/preemption.py" = { DOC101 = 1, DOC103 = 1 }
 "src/sc_neurocore/hypervisor/qos_monitor.py" = { DOC101 = 2, DOC103 = 2, DOC110 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/hypervisor/tenant.py" = { D101 = 1, D102 = 1 }
 "src/sc_neurocore/identity/decoder.py" = { DOC203 = 3, DOC301 = 1 }

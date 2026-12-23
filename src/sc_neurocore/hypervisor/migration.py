@@ -80,9 +80,27 @@ class MigrationEngine:
         tenant: Tenant,
         source: HWRegion,
         target: HWRegion,
-        firewall: BitstreamFirewall,
+        firewall: BitstreamFirewall | None,
     ) -> MigrationResult:
-        """Execute live migration."""
+        """Move a tenant to another region.
+
+        Parameters
+        ----------
+        tenant : Tenant
+            The tenant that moves with its state.
+        source : HWRegion
+            The region it leaves.
+        target : HWRegion
+            The free region that receives it.
+        firewall : BitstreamFirewall | None
+            The tenant's rules are replaced by one for the target. None when the fabric runs
+            without a firewall.
+
+        Returns
+        -------
+        MigrationResult
+            The result, also kept in the history. A refusal names its reason and changes nothing.
+        """
         start = time.time_ns()
 
         # Reject before mutating source, tenant checkpoint, or firewall.
@@ -119,14 +137,15 @@ class MigrationEngine:
         target.tenant_id = tenant.tenant_id
 
         # 4. Update firewall
-        firewall.remove_tenant_rules(tenant.tenant_id)
-        firewall.add_rule(
-            FirewallRule(
-                tenant.tenant_id,
-                target.axi_base_addr,
-                target.axi_size,
+        if firewall is not None:
+            firewall.remove_tenant_rules(tenant.tenant_id)
+            firewall.add_rule(
+                FirewallRule(
+                    tenant.tenant_id,
+                    target.axi_base_addr,
+                    target.axi_size,
+                )
             )
-        )
 
         # 5. Restore state
         success = self.restore(tenant, state)

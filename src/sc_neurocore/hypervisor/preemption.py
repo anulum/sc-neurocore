@@ -49,13 +49,15 @@ class PreemptionManager:
 
         Parameters
         ----------
-        victim, preemptor : Tenant
-            The tenant that loses the region and the one that receives it.
+        victim : Tenant
+            The tenant that loses the region.
+        preemptor : Tenant
+            The tenant that receives it.
         region : HWRegion
             The region handed over.
         cycle : int
             Cycle recorded with the event.
-        firewall : BitstreamFirewall, optional
+        firewall : Optional[BitstreamFirewall], default=None
             When given, every rule of the victim that shares any address with the region is
             removed whole, and the preemptor gets one rule for the region, so the access rights
             move with the region. A victim rule that reaches across the region's edge therefore
@@ -89,6 +91,10 @@ class PreemptionManager:
         evt = PreemptionEvent(victim.tenant_id, preemptor.tenant_id, cycle, state_saved)
         self.events.append(evt)
         return evt
+
+    def forget(self, tenant_id: str) -> None:
+        """Drop the state saved for a tenant, so that no later tenant of the same id receives it."""
+        self.saved_states.pop(tenant_id, None)
 
     def restore_preempted(self, tenant: Tenant) -> bool:
         """Restore a previously preempted tenant's state."""

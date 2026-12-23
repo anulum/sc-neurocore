@@ -28707,7 +28707,7 @@ firewall enforcement, and live migration.
 - **deallocate**(tenant_id)
   - Release a tenant's hardware region.
 - **remove_tenant**(tenant_id)
-  - Remove a tenant entirely.
+  - Remove a tenant with its region, its firewall rule and the state saved for it.
 - **preempt**(victim_id, preemptor_id, cycle)
   - Hand the victim's region to the preemptor, moving the firewall rule with it.
 - **schedule**(num_cycles)
@@ -28848,7 +28848,7 @@ Migration steps:
 - **restore**(tenant, state)
   - Restore a sealed checkpointed state to a tenant.
 - **migrate**(tenant, source, target, firewall)
-  - Execute live migration.
+  - Move a tenant to another region.
 
 ---
 
@@ -28864,6 +28864,8 @@ Handles preemption with state checkpoint/restore.
 - **__init__**()
 - **preempt**(victim, preemptor, region, cycle, \*, firewall)
   - Preempt victim and give region to preemptor.
+- **forget**(tenant_id)
+  - Drop the state saved for a tenant, so that no later tenant of the same id receives it.
 - **restore_preempted**(tenant)
   - Restore a previously preempted tenant's state.
 
