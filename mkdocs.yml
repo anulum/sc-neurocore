@@ -548,6 +548,7 @@ nav:
       - Development:
           - Audit Cadence: development/audit_cadence.md
           - Maintenance Tools: development/maintenance_tools.md
+          - Dead-Code Triage: development/dead_code_triage.md
           - CI/CD Workflows: development/ci_workflows.md
           - Coverage Debt: development/coverage_debt.md
           - Native Go MAT Statement Gate: development/native_go_coverage.md

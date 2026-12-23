@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5798
+expected_file_count = 5800
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -143,6 +143,10 @@ rationale = "Exercise the fragment check on real folders with right and wrong fr
 [[file]]
 path = "tests/test_tools/test_complexity_ratchet.py"
 rationale = "Tests of the complexity ratchet against real files, commits and Ruff."
+
+[[file]]
+path = "tests/test_tools/test_dead_code_report.py"
+rationale = "Tests of the dead-code report against real repositories and Vulture."
 
 [[file]]
 path = "tests/test_tools/test_docs_import_check.py"
@@ -443,6 +447,10 @@ rationale = "Hold every Python function to a recorded cyclomatic complexity."
 path = "tools/coverage_exclusion_ratchet.py"
 rationale = "Tier-0 ratchet that refuses any coverage exclusion a trusted base revision does not already record."
 
+
+[[file]]
+path = "tools/dead_code_report.py"
+rationale = "Report the package's names that no Python code of the repository uses."
 
 [[file]]
 path = "tools/docs_import_check.py"

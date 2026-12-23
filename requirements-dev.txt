@@ -23,3 +23,4 @@ pint>=0.23
 sympy>=1.12
 mojo==1.0.0; platform_system != "Windows"
 tomli-w>=1.0
+vulture==2.16

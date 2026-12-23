@@ -32,7 +32,7 @@ This text was part of the repository README until the README became a short land
 | **brunel-parity.yml** | Weekly rerun of the dense NumPy Brunel lane against Brian2; fails when mean rates differ by more than the published 5% |
 | **codeql.yml** | CodeQL security analysis (weekly + on push) |
 | **dependency-audit.yml** | Complete audit of every committed dependency lock, per ecosystem |
-| **change-review.yml** | Dependency review of each pushed or proposed change (known-vulnerable additions fail) and the Conventional Commits subject of every commit it adds |
+| **change-review.yml** | Dependency review of each pushed or proposed change (known-vulnerable additions fail) the Conventional Commits subject of every commit it adds, and the [dead-code report](dead_code_triage.md), which is kept for review and fails nothing |
 | **cflite.yml** | ClusterFuzzLite: builds every cargo-fuzz target with AddressSanitizer and fuzzes the targets an engine or fuzzing change affects (10 min), and every target weekly (1 h) |
 | **devcontainer.yml** | Builds `.devcontainer/Dockerfile` and checks the Python, Rust, Node and Go versions inside it against `tools/toolchain_manifest.toml` |
 | **hdc-reference.yml** | Hyperdimensional-computing reference comparison |

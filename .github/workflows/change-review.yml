@@ -71,3 +71,35 @@ jobs:
           base="$PUSH_BEFORE"
           if [ "$EVENT_NAME" = pull_request ]; then base="$PR_BASE"; fi
           python tools/commit_subject_check.py --base "$base" --head "$HEAD_SHA"
+
+  # The names of the package that no Python code uses, for a person to review. The count never
+  # fails the job; docs/development/dead_code_triage.md records what a review found.
+  dead-code-report:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+      - name: Install the hash-locked scanner
+        run: python -m pip install --require-hashes -r requirements/vulture.txt
+      - name: Write the report
+        run: |
+          python tools/dead_code_report.py "$RUNNER_TEMP/dead-code-report"
+          cat "$RUNNER_TEMP/dead-code-report/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dead-code-report
+          path: ${{ runner.temp }}/dead-code-report
+          if-no-files-found: error
+          retention-days: 30

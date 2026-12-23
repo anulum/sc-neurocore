@@ -419,6 +419,7 @@
 - [Pricing](https://anulum.github.io/sc-neurocore/pricing/): The public SC-NeuroCore package is available under AGPL-3.0-or-later.
 - [Audit Cadence](https://anulum.github.io/sc-neurocore/development/audit_cadence/): The Audit Cadence workflow runs on the first day of each month and can also be started manually from GitHub Actions.
 - [Maintenance Tools](https://anulum.github.io/sc-neurocore/development/maintenance_tools/): This page records repository maintenance tools that produce audit evidence but do not change runtime behaviour.
+- [Dead-Code Triage](https://anulum.github.io/sc-neurocore/development/dead_code_triage/): tools/dead_code_report.py lists every name of the package that no Python code in the repository uses.
 - [CI/CD Workflows](https://anulum.github.io/sc-neurocore/development/ci_workflows/): This text was part of the repository README until the README became a short landing page.
 - [Coverage Debt](https://anulum.github.io/sc-neurocore/development/coverage_debt/): This page registers the Python source of src/sc_neurocore that no real test reaches, with the reason.
 - [Native Go MAT Statement Gate](https://anulum.github.io/sc-neurocore/development/native_go_coverage/): tools/go_mat_coverage.py checks the complete maintained Go MAT family using Go's real atomic counters.

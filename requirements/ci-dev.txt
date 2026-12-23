@@ -924,3 +924,7 @@ typing-extensions==4.16.0 \
     #   mypy
     #   onnx
     #   pint
+vulture==2.16 \
+    --hash=sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee \
+    --hash=sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717
+    # via sc-neurocore (pyproject.toml)

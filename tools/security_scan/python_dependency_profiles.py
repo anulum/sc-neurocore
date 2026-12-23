@@ -45,6 +45,7 @@ REQUIRED_PROFILES = tuple(
         "sby",
         "security-scanners",
         "semgrep",
+        "vulture",
         "wheels-test",
         "workstation",
     )
