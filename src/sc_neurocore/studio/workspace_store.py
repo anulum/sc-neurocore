@@ -64,6 +64,7 @@ from sc_neurocore.studio.workspace_lock import (
     lock_path,
     workspace_lock,
 )
+from sc_neurocore.studio.workspace_portability import require_portable
 from sc_neurocore.studio.workspace_records import (
     read_revision,
     readable_revisions,
@@ -445,6 +446,7 @@ class WorkspaceStore:
         if revision is None:
             return False
         if not self._stored_numbers(name):
+            require_portable(revision)
             (self.workspace_dir(name) / REVISIONS_DIR).mkdir(parents=True, exist_ok=True)
             write_atomic(self._revision_path(name, 1), dump_canonical(revision) + "\n")
         write_atomic(
@@ -633,6 +635,7 @@ class WorkspaceStore:
             "version": PROJECT_PAYLOAD_VERSION,
             "state": dict(state),
         }
+        require_portable(document)
         directory = self.workspace_dir(name) / REVISIONS_DIR
         directory.mkdir(parents=True, exist_ok=True)
         write_atomic(self._revision_path(name, revision), dump_canonical(document) + "\n")
@@ -689,11 +692,15 @@ class WorkspaceStore:
             raise KeyError(name)
 
     def _read_revision(self, name: str, target: int) -> dict[str, Any]:
-        """Return one stored revision document."""
+        """Return one stored revision, with an unusable save time reported as none."""
         path = self._revision_path(name, target)
         if target < 1 or not path.is_file():
             raise KeyError(f"{name}@{target}")
-        return read_revision(path, name, target)
+        document = read_revision(path, name, target)
+        if recorded_time(document) is None:
+            document["saved_at"] = None
+        require_portable(document)
+        return document
 
     def revisions(
         self,

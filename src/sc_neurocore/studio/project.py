@@ -34,6 +34,10 @@ from sc_neurocore.studio.project_pipeline import (
 )
 from sc_neurocore.studio.workspace_lifecycle import validate_trash_token
 from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT, MAX_WORKSPACE_NAME_LENGTH
+from sc_neurocore.studio.workspace_portability import (
+    WorkspaceValueNotPortable,
+    require_portable,
+)
 from sc_neurocore.studio.workspace_schema import PROJECT_PAYLOAD_VERSION, WorkspaceSchemaError
 from sc_neurocore.studio.workspace_store import WorkspaceStore
 
@@ -198,6 +202,7 @@ def save_project(
     if not isinstance(state, dict):
         raise ValueError("Project state must be an object")
     payload_for_validation = {"name": name, "state": state}
+    require_portable(payload_for_validation)
     _validate_hdl_identifiers(payload_for_validation)
     store = _store()
     revision = store.save(
@@ -257,6 +262,8 @@ def load_project(
 
     Raises
     ------
+    WorkspaceValueNotPortable
+        The revision holds a value that would not arrive as it is.
     ValueError
         The name is unusable, the stored document is not a workspace this
         build reads, or it carries an unsafe HDL-facing identifier.
@@ -268,6 +275,8 @@ def load_project(
     except KeyError:
         target = "" if revision is None else f" revision {revision}"
         return {"error": f"Project '{name}'{target} not found"}
+    except WorkspaceValueNotPortable:
+        raise
     except WorkspaceSchemaError as exc:
         raise ValueError(f"Invalid project payload: {exc}") from exc
     _validate_hdl_identifiers(document)
@@ -532,6 +541,8 @@ def import_project(
     store = _store()
     try:
         created = store.import_document(name, document, owner=owner, actor=actor, is_admin=is_admin)
+    except WorkspaceValueNotPortable:
+        raise
     except WorkspaceSchemaError:
         logger.exception("Studio workspace import rejected for %s", name)
         return {"error": "Invalid workspace document"}

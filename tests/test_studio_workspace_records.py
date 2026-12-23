@@ -243,7 +243,7 @@ def test_a_file_beyond_the_limits_of_the_reader_hides_only_itself(
 def test_a_state_without_a_canonical_form_stays_in_the_history_without_a_digest(
     client: TestClient, root: Path
 ) -> None:
-    """Show a revision that can still be opened although no digest of its state exists."""
+    """Show a revision that is stored although no digest of its state exists."""
     _save(client, "demo", "first", None)
     _save(client, "demo", "second", 1)
     _record(root / "demo" / "revisions" / "1.json", "state", '{"gain": Infinity}')
@@ -253,7 +253,7 @@ def test_a_state_without_a_canonical_form_stays_in_the_history_without_a_digest(
         (1, None),
         (2, state_digest({"note": "second"})),
     ]
-    assert client.get("/api/project/load/demo?revision=1").status_code == 200
+    assert client.get("/api/project/load/demo").json()["state"] == {"note": "second"}
 
 
 def test_a_linked_directory_of_revisions_is_counted_as_it_is_read(

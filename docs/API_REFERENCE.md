@@ -65596,6 +65596,8 @@ dict&#91;str, Any&#93;
 
 Raises
 ------
+WorkspaceValueNotPortable
+    The revision holds a value that would not arrive as it is.
 ValueError
     The name is unusable, the stored document is not a workspace this
     build reads, or it carries an unsafe HDL-facing identifier.
@@ -68181,6 +68183,43 @@ WorkspaceLockTimeout
     Nothing was written.
 ValueError
     The name is not a single path segment.
+
+---
+
+## Module `studio.workspace_portability`
+
+### Class `WorkspaceValueNotPortable`
+Raised for a value that JSON or an answer cannot carry unchanged.
+
+Parameters
+----------
+field : str
+    Place of the value, such as ``state.parameters.gain``; shortened when it is long.
+fault : str
+    What the place holds, as the object of "holds".
+
+Attributes
+----------
+field : str
+    The place given at construction.
+
+- **__init__**(field, fault)
+- **to_public_detail**()
+  - Return the path-free public error detail.
+
+### Function `require_portable(document)`
+Check that every value of a revision arrives as it is.
+
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    The revision, or the part of it that is to be checked under its own field names.
+
+Raises
+------
+WorkspaceValueNotPortable
+    A number is not finite, a text or a field name is not Unicode, or a value lies more
+    than :data:`MAX_REVISION_LEVELS` levels deep.
 
 ---
 

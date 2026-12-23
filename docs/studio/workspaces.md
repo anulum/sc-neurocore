@@ -107,6 +107,29 @@ and so is the digest of a state that holds a number JSON cannot express. A
 pre-revision project without a usable save time gets the time at which it is
 first opened.
 
+## Values that JSON cannot carry
+
+JSON has no infinity. A number such as `1e400` in a stored revision would reach
+the editor as an empty field, and an export would hand on the empty field. Text
+that is not valid Unicode, and data nested more than 255 levels deep counted from
+the revision, cannot be answered at all. Studio refuses such a value on every way
+in and out: saving, importing, opening, exporting and forking. The answer is
+HTTP 422 and names the place of the value:
+
+```json
+{
+  "detail": {
+    "error": "workspace_value_not_portable",
+    "field": "state.gain",
+    "reason": "state.gain holds a number that JSON cannot express. It would not arrive unchanged, so nothing was opened, copied or saved."
+  }
+}
+```
+
+The stored revision stays as it is and in the history, and the revisions beside it
+can be opened. To use it again, repair the value in a copy of its file and import
+that copy as a new project.
+
 ## One writer at a time
 
 Refusing a stale save is only a refusal if reading the head and writing the

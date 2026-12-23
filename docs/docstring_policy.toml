@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5904
+expected_file_count = 5906
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -183,6 +183,10 @@ rationale = "Immutable contracts shared by Studio policy and audit components."
 [[file]]
 path = "src/sc_neurocore/studio/simulation_cache.py"
 rationale = "Keep the results of recent simulations for requests that ask for the same run."
+
+[[file]]
+path = "src/sc_neurocore/studio/workspace_portability.py"
+rationale = "Refuse a project value that would not arrive as it is."
 
 [[file]]
 path = "src/sc_neurocore/studio/workspace_records.py"
@@ -411,6 +415,10 @@ rationale = "The tests of the staged spool are fully documented."
 [[file]]
 path = "tests/test_studio_workspace_adoption.py"
 rationale = "Opening a project never writes a pre-revision file over a stored revision."
+
+[[file]]
+path = "tests/test_studio_workspace_portability.py"
+rationale = "A project value arrives as it is, or the request is refused and says where the value lies."
 
 [[file]]
 path = "tests/test_studio_workspace_records.py"

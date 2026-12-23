@@ -29,6 +29,7 @@ from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
+from sc_neurocore.studio.workspace_portability import WorkspaceValueNotPortable
 from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceRecoveryNeeded
 
 logger = logging.getLogger("sc_neurocore.studio.app")
@@ -49,6 +50,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
 
     A :class:`WorkspaceRecoveryNeeded` becomes HTTP 409 with the numbers of the stored
     revisions, so that a project whose head is lost can be opened by one of them.
+
+    A :class:`WorkspaceValueNotPortable` becomes HTTP 422 with the place of the value that a
+    project cannot carry, so that it can be found and repaired.
 
     A :class:`WorkspaceLockTimeout` becomes HTTP 503: another writer held the
     workspace for the whole bounded wait, nothing was written, and the same
@@ -77,11 +81,15 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
     except WorkspaceLockTimeout as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
-    except TrainingConfigError as exc:
-        raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
-    except (ReplayRejected, NIRDependencyUnavailable, PrecisionTargetUnreachable) as exc:
-        raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
-    except (ModelInputError, ModelSimulationFailure) as exc:
+    except (
+        WorkspaceValueNotPortable,
+        TrainingConfigError,
+        ReplayRejected,
+        NIRDependencyUnavailable,
+        PrecisionTargetUnreachable,
+        ModelInputError,
+        ModelSimulationFailure,
+    ) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
     except (ValueError, TypeError, KeyError):
         raise HTTPException(status_code=422, detail="Invalid input") from None
