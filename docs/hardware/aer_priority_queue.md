@@ -35,11 +35,12 @@ The queue guarantees:
 |------|-----------|---------|
 | `in_event_ready` | output | Upstream admission signal for sparse source events. |
 | `in_priority` | input | Priority copied to every fanout packet emitted for the source event. |
-| `out_event_ready` | input | Downstream backpressure signal. |
+| `out_event_ready` | input | Downstream backpressure signal. The word on the output stays unchanged until it is taken. |
 | `out_priority` | output | Priority associated with the emitted target packet. |
 | `queue_full` | output | Priority queue cannot accept another fanout packet without a drain. |
-| `dropped_event` | output | Sticky queue-overflow trap. |
-| `critical_deadline_violation` | output | Sticky priority-0 latency trap. |
+| `dropped_event` | output | Sticky queue-overflow trap. The fanout walker waits for a free place, so it stays low. |
+| `critical_deadline_violation` | output | Sticky priority-0 latency trap, for the head of the queue and for the word on the output. |
+| `busy` | output | High while a source event is being served or a packet has not been taken yet. |
 
 With `PRIORITY_ENABLED=0`, the router preserves the legacy serialized fanout
 path and treats an unconnected `out_event_ready` as ready for simulation
@@ -50,6 +51,16 @@ With `PRIORITY_ENABLED=1`, each fanout packet enters `sc_aer_priority_queue`.
 The fanout walker stalls when the queue deasserts `in_ready`; downstream
 consumers throttle through `out_event_ready`.
 
+A packet passes two places on its way out: the queue, then the output
+registers. The registers take the next packet from the queue only when they are
+empty or when the receiver takes their packet on the same clock edge, so every
+packet is handed over exactly once, whatever the pattern of `out_event_ready`.
+A packet that has reached the output is no longer overtaken: an urgent packet
+that arrives behind a stalled receiver leaves second. The deadline trap counts
+each place on its own, so a priority-0 packet can wait up to
+`MAX_LATENCY_CYCLES` clocks in the queue and as many again on the output before
+the trap latches.
+
 ## Verification surfaces
 
 The committed verification path is module-specific:
@@ -58,6 +69,7 @@ The committed verification path is module-specific:
 |---------|------|
 | Python reference model | `src/sc_neurocore/hdl/aer_priority_queue_reference.py` |
 | Behavioural tests and HDL simulation | `tests/test_aer_priority_queue.py` |
+| Router output under every stall pattern of eight clocks | `tests/test_aer_router_backpressure.py` |
 | Formal harness | `hdl/formal/sc_aer_priority_queue_formal.v` |
 | SymbiYosys job | `hdl/formal/sc_aer_priority_queue.sby` |
 | Benchmark evidence | `benchmarks/results/local_python_2026-06-04_aer_priority_queue.json` |
@@ -68,6 +80,10 @@ prove the NEU-C.4 edge cases: strict-priority overtaking, FIFO ties under equal
 priority, full backpressure, sticky drop traps, and priority-0 deadline traps.
 The separate NEU-C.2 timing-aware formal framework remains responsible for
 broader reusable induction and multi-engine timing proofs.
+
+The formal job covers the queue alone. The router's output registers are covered
+by simulation: three events with three targets each, five sets of priorities and
+all 256 patterns in which the receiver can refuse over eight clocks.
 
 ## Benchmark boundary
 
