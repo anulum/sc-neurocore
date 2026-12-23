@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from functools import lru_cache
 from importlib import import_module
 from pathlib import Path
@@ -37,30 +38,37 @@ class _Inspection(Protocol):
     """Integrity observations supplied by the installed reader."""
 
     @property
+    @abstractmethod
     def byte_length(self) -> int:
         """Return the length of the consumed raw stream."""
 
     @property
+    @abstractmethod
     def event_count(self) -> int:
         """Return the checked total of declared timed events."""
 
     @property
+    @abstractmethod
     def chunk_count(self) -> int:
         """Return the checked number of chunks."""
 
     @property
+    @abstractmethod
     def raw_digest(self) -> str:
         """Return the digest of the consumed raw stream."""
 
     @property
+    @abstractmethod
     def index_digest(self) -> str:
         """Return the computed index identity."""
 
     @property
+    @abstractmethod
     def chain_root(self) -> str:
         """Return the computed ordered chain root."""
 
     @property
+    @abstractmethod
     def header(self) -> bytes:
         """Return the original header as bounded canonical bytes."""
 
@@ -68,11 +76,13 @@ class _Inspection(Protocol):
 class _Reader(Protocol):
     """Call surface of the supported installed Spike Log wire reader."""
 
+    @abstractmethod
     def inspect_wire(
         self, path: Path, *, scratch: Path, limits: object, budget: object
     ) -> _Inspection:
         """Read and check the complete on-wire container."""
 
+    @abstractmethod
     def WireLimits(
         self,
         *,
@@ -90,6 +100,7 @@ class _Toolkit(Protocol):
 
     EmtError: type[Exception]
 
+    @abstractmethod
     def Limits(
         self,
         *,

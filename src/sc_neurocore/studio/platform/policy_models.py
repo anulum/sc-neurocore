@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio policy data contracts
+# SC-NeuroCore — Studio policy data contracts
 
 """Immutable contracts shared by Studio policy and audit components."""
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass, field
 from datetime import timezone
 from enum import Enum
@@ -43,7 +44,6 @@ class AuditSinkStatus:
 
     def to_public_dict(self) -> dict[str, bool | int | str | None]:
         """Return an operator-safe status dictionary without local paths."""
-
         return {
             "configured": self.configured,
             "healthy": self.healthy,
@@ -81,7 +81,6 @@ class AuditExport:
 
     def to_public_dict(self) -> dict[str, AuditExportValue]:
         """Return a path-free JSON export payload for admin operators."""
-
         return {
             "configured": self.configured,
             "event_count": self.event_count,
@@ -113,7 +112,6 @@ class AuditQuarantineExport:
 
     def to_public_dict(self) -> dict[str, AuditExportValue]:
         """Return path-free quarantined audit rows for incident handoff."""
-
         return {
             "configured": self.configured,
             "event_count": self.event_count,
@@ -152,7 +150,6 @@ class RoutePolicy:
 
     def __post_init__(self) -> None:
         """Validate fail-closed policy metadata."""
-
         if self.visibility is RouteVisibility.PUBLIC:
             return
         if self.audit_action is None or not self.audit_action.strip():
@@ -183,7 +180,6 @@ class AuditEvent:
 
     def to_json_dict(self) -> dict[str, str | None]:
         """Return a JSON-serializable representation of the audit event."""
-
         return {
             "action": self.action,
             "decision": self.decision,
@@ -199,9 +195,11 @@ class AuditEvent:
 class AuditSink(Protocol):
     """Append-only sink for Studio policy audit events."""
 
+    @abstractmethod
     def record(self, event: AuditEvent) -> None:
         """Record a Studio policy audit event."""
 
+    @abstractmethod
     def status(self) -> AuditSinkStatus:
         """Return operator-safe audit sink status."""
 
@@ -211,23 +209,19 @@ class InMemoryAuditSink:
 
     def __init__(self) -> None:
         """Create an empty process-local audit event buffer."""
-
         self._events: list[AuditEvent] = []
 
     @property
     def events(self) -> tuple[AuditEvent, ...]:
         """Return recorded audit events in insertion order."""
-
         return tuple(self._events)
 
     def record(self, event: AuditEvent) -> None:
         """Record a Studio policy audit event."""
-
         self._events.append(event)
 
     def status(self) -> AuditSinkStatus:
         """Return status for the non-persistent in-memory audit sink."""
-
         return AuditSinkStatus(
             configured=False,
             healthy=True,

@@ -8,6 +8,7 @@
 
 """Join an actor-owned recording job to the approved signature and project revision."""
 
+from abc import abstractmethod
 import os
 from importlib import import_module
 from pathlib import Path
@@ -39,6 +40,7 @@ class DatasetApprovalUnavailable(ValueError):
 class _CatalogueStage(Protocol):
     """Stage and verify the optional Bridge catalogue entry in private storage."""
 
+    @abstractmethod
     def __call__(
         self,
         root: Path,

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import json
 import re
 import shutil
@@ -48,18 +49,23 @@ class _RtlGraph(Protocol):
     """Describe the native graph operations used to capture an RTL bundle."""
 
     @property
+    @abstractmethod
     def name(self) -> str:
         """Return the top-level module name."""
 
+    @abstractmethod
     def verify(self) -> list[str] | None:
         """Return diagnostics or None for a verified graph."""
 
+    @abstractmethod
     def to_text(self) -> str:
         """Return the canonical graph representation."""
 
+    @abstractmethod
     def emit_sv(self) -> str:
         """Emit generic SystemVerilog."""
 
+    @abstractmethod
     def emit_sv_with_report(self, target: str, clock_mhz: int) -> tuple[str, Mapping[str, object]]:
         """Emit device-specific SystemVerilog and its resource estimate."""
 

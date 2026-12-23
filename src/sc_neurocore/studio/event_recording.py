@@ -8,6 +8,7 @@
 
 """Process original event recordings using the installed Spike Format Bridge library."""
 
+from abc import abstractmethod
 import os
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -50,6 +51,7 @@ from sc_neurocore.studio.recording_request import (
 
 
 class _Preview(Protocol):
+    @abstractmethod
     def __call__(
         self,
         source: Path,
@@ -62,6 +64,7 @@ class _Preview(Protocol):
 
 
 class _Import(Protocol):
+    @abstractmethod
     def __call__(
         self,
         source: Path,

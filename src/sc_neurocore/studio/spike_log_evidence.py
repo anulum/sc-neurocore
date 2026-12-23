@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import os
 from functools import lru_cache
 from importlib import import_module
@@ -31,6 +32,7 @@ from sc_neurocore.studio.recording_request import SourceDeclaration
 class _ReadBounds(Protocol):
     """Read one explicit Spike Log resource configuration."""
 
+    @abstractmethod
     def read(self, limits: Path, wire: Path, scratch: Path) -> object:
         """Load selected limits without changing the on-disk source."""
 
@@ -41,6 +43,7 @@ class _CommonVerifier(Protocol):
     Bounds: _ReadBounds
     Rejected: type[Exception]
 
+    @abstractmethod
     def SourceFiles(
         self,
         recording: Path,
@@ -54,6 +57,7 @@ class _CommonVerifier(Protocol):
     ) -> object:
         """Bind exact installed source inputs in their native type."""
 
+    @abstractmethod
     def verify_recording(
         self, source: object, bounds: object, *, current: bool
     ) -> dict[str, object]:
@@ -101,12 +105,12 @@ def verify_detached_recording(
         Worker-owned directory for a temporary copy of the selected closure.
     declaration : SourceDeclaration
         The admitted upload identity used to select and check the evidence.
-    toolkit_error : type of Exception
+    toolkit_error : type[Exception]
         The optional installed Toolkit's verification error class.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Unsigned reproduction scope and the verified manifest, registry and policy.
 
     Raises

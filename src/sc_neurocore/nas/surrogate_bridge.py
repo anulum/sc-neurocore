@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import copy
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
@@ -31,6 +32,7 @@ if TYPE_CHECKING:
 class SupportsSurrogateOptimise(Protocol):
     """Minimal optimiser interface required by SC-NAS integration."""
 
+    @abstractmethod
     def optimise(self, network: list[LayerProfile]) -> SurrogateOptimizerReport | None:
         """Return a surrogate report for NAS layer profiles."""
 

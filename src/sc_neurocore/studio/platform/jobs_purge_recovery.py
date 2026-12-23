@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import os
 import stat
 import threading
@@ -37,6 +38,7 @@ class PurgeCustody(Protocol):
     _cancel_events: dict[str, threading.Event]
     _unreaped_workers: set[str]
 
+    @abstractmethod
     def _job_work_dir(self, job_id: str) -> Path:
         """Return the custody directory of one job under the root."""
 

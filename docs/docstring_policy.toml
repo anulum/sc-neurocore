@@ -14,11 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5869
+expected_file_count = 5875
 
 [[file]]
 path = "scripts/validate_configs.py"
 rationale = "Validate the repository configuration files with the standard library's TOML reader."
+
+[[file]]
+path = "src/sc_neurocore/chiplet/hierarchical_backends.py"
+rationale = "Flat-buffer encoding and dispatch for maintained KL-refinement kernels."
 
 [[file]]
 path = "src/sc_neurocore/compiler/block_floating_quantization.py"
@@ -45,8 +49,16 @@ path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
 rationale = "Show the photonic, DNA storage, swarm and commitment modules on small inputs."
 
 [[file]]
+path = "src/sc_neurocore/interfaces/bci_closed_loop.py"
+rationale = "Deterministic closed-loop BCI template for HIL prototyping."
+
+[[file]]
 path = "src/sc_neurocore/model_zoo/configs.py"
 rationale = "State which model configurations have trained weights and which start from random ones."
+
+[[file]]
+path = "src/sc_neurocore/nas/surrogate_bridge.py"
+rationale = "Apply surrogate optimiser layer policies to SC-NAS candidates."
 
 [[file]]
 path = "src/sc_neurocore/network/sc_compte_wm.py"
@@ -109,12 +121,20 @@ path = "src/sc_neurocore/studio/platform/audit_log_lock.py"
 rationale = "Keep the processes that share one audit log apart."
 
 [[file]]
+path = "src/sc_neurocore/studio/platform/jobs_purge_recovery.py"
+rationale = "Restore interrupted purges or finish committed cleanup using exact directory custody."
+
+[[file]]
 path = "src/sc_neurocore/studio/platform/policy_audit.py"
 rationale = "Persistent tamper-evident audit sink for Studio policy decisions."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/policy_audit_integrity.py"
 rationale = "Integrity, quarantine, and export helpers for the Studio JSONL audit sink."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/policy_models.py"
+rationale = "Immutable contracts shared by Studio policy and audit components."
 
 [[file]]
 path = "src/sc_neurocore/swarm/swarm_env.py"
@@ -199,6 +219,10 @@ rationale = "Mapped NIR nodes keep a given state, spread only single values, rea
 [[file]]
 path = "tests/test_pretrained.py"
 rationale = "Check what the loader of pretrained models returns for each published name."
+
+[[file]]
+path = "tests/test_protocol_members_are_abstract.py"
+rationale = "Check that a class cannot inherit an empty protocol member as if it did something."
 
 [[file]]
 path = "tests/test_quantum_cognition_cli_memory_discipline.py"

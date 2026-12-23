@@ -8,6 +8,7 @@
 
 """Recheck actor custody and publish the exact verified event table with source approval."""
 
+from abc import abstractmethod
 import os
 import stat
 from hashlib import sha256
@@ -40,6 +41,7 @@ from sc_neurocore.studio.project_dataset_record import DatasetApproval, DatasetB
 
 
 class _ExportFactory(Protocol):
+    @abstractmethod
     def __call__(
         self,
         catalogue: Path,
@@ -53,6 +55,7 @@ class _ExportFactory(Protocol):
 
 
 class _ExportOperation(Protocol):
+    @abstractmethod
     def __call__(
         self,
         selected: object,

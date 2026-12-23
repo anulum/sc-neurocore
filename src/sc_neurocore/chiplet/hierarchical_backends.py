@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import ctypes
 from typing import Any, Protocol, TypeAlias
 
@@ -30,6 +31,7 @@ class RefinementOwner(Protocol):
     kl_iterations: int
     correlation_penalty: float
 
+    @abstractmethod
     def _refine(
         self,
         partitions: list[list[int]],

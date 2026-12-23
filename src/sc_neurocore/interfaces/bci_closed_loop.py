@@ -17,6 +17,7 @@ access to a physical implant.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -73,6 +74,7 @@ class ClosedLoopBCIResult:
 class SpikeDecoder(Protocol):
     """Decoder interface for closed-loop spike windows."""
 
+    @abstractmethod
     def decode(self, spike_raster: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Decode a binary spike raster into feedback control values."""
 
@@ -80,6 +82,7 @@ class SpikeDecoder(Protocol):
 class FeedbackSink(Protocol):
     """Feedback interface for an implant emulator or hardware adapter."""
 
+    @abstractmethod
     def apply_feedback(self, values: np.ndarray[Any, Any], timestamp_us: int) -> FeedbackFrame:
         """Apply decoded feedback values and return the emitted frame."""
 
@@ -91,6 +94,7 @@ class RateSpikeDecoder:
     sampling_rate_hz: int
 
     def decode(self, spike_raster: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
+        """Return the firing rate of each channel in hertz from a (samples, channels) raster."""
         raster = np.asarray(spike_raster, dtype=np.float32)
         if raster.ndim != 2:
             raise ValueError("spike_raster must have shape (samples, channels)")
@@ -109,6 +113,7 @@ class ImplantEmulator:
     frames: list[FeedbackFrame] = field(default_factory=list)
 
     def apply_feedback(self, values: np.ndarray[Any, Any], timestamp_us: int) -> FeedbackFrame:
+        """Scale and clip the values, then record them as one frame."""
         scaled = np.asarray(values, dtype=np.float32) * self.gain
         clipped = np.clip(scaled, -self.max_feedback, self.max_feedback)
         active = int(np.count_nonzero(np.abs(clipped) > self.active_threshold))
@@ -131,6 +136,7 @@ class ClosedLoopBCITemplate:
     telemetry: DeviceTelemetry = field(default_factory=DeviceTelemetry)
 
     def __post_init__(self) -> None:
+        """Build the waveform codec from the configuration."""
         self.waveform_codec = WaveformCodec(
             threshold_sigma=self.config.threshold_sigma,
             snippet_samples=self.config.snippet_samples,

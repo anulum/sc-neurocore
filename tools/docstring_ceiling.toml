@@ -604,7 +604,6 @@
 "src/sc_neurocore/identity/decoder.py" = { DOC203 = 3, DOC301 = 1 }
 "src/sc_neurocore/integrations/lava_bridge.py" = { D101 = 1, D102 = 1 }
 "src/sc_neurocore/interfaces/bci.py" = { D205 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/interfaces/bci_closed_loop.py" = { D102 = 2, D105 = 1 }
 "src/sc_neurocore/interfaces/bci_hil_manifest.py" = { D202 = 5 }
 "src/sc_neurocore/interfaces/ccw_bridge.py" = { D401 = 1, D406 = 7, D407 = 7 }
 "src/sc_neurocore/interfaces/dvs_input.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
@@ -1092,7 +1091,7 @@
 "src/sc_neurocore/studio/platform/nir_compile_process.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/operator.py" = { D202 = 7 }
 "src/sc_neurocore/studio/platform/policy_gateway.py" = { D202 = 12, DOC301 = 2 }
-"src/sc_neurocore/studio/platform/policy_models.py" = { D202 = 9, DOC301 = 1 }
+"src/sc_neurocore/studio/platform/policy_models.py" = { DOC301 = 1 }
 "src/sc_neurocore/studio/platform/preflight.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 2, DOC603 = 2 }
 "src/sc_neurocore/studio/platform/process_worker.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/platform/recording_uploads.py" = { DOC301 = 1 }
@@ -1172,7 +1171,7 @@
 "src/sc_neurocore/studio/runtime_state_packet.py" = { DOC105 = 1, DOC203 = 2, DOC605 = 2 }
 "src/sc_neurocore/studio/simulation.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/simulation_manifest.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/studio/spike_log_evidence.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/spike_log_evidence.py" = { DOC503 = 1 }
 "src/sc_neurocore/studio/state_layout.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 3, DOC603 = 3 }
 "src/sc_neurocore/studio/synthesis.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/synthesis_capacity.py" = { DOC105 = 1 }

@@ -44,6 +44,7 @@ restores, and refuses a model that moves, both the NumPy and the standard
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import copy
 import random
 from typing import Protocol, runtime_checkable
@@ -55,6 +56,7 @@ import numpy as np
 class Steppable(Protocol):
     """A neuron a population can drive one timestep with a scalar input."""
 
+    @abstractmethod
     def step(self, current: float) -> int:
         """Advance one timestep under *current* and return the spike flag."""
 

@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Studio job manager state protocol
+# SC-NeuroCore — Studio job manager state protocol
 
 """Structural state contract shared by Studio job manager helpers."""
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import threading
 from _thread import LockType
 from collections.abc import Callable, Mapping
@@ -52,6 +53,7 @@ class _StudioJobManagerState(Protocol):
     _done_events: dict[str, threading.Event]
     _cancel_events: dict[str, threading.Event]
 
+    @abstractmethod
     def _write_seed_inputs(
         self,
         work_dir: Path,
@@ -61,6 +63,7 @@ class _StudioJobManagerState(Protocol):
     ) -> None:
         """Write validated seed payloads into one reserved directory."""
 
+    @abstractmethod
     def _run_supervised(
         self,
         job_id: str,
@@ -72,6 +75,7 @@ class _StudioJobManagerState(Protocol):
     ) -> None:
         """Supervise one in-process thread job."""
 
+    @abstractmethod
     def _run_process_supervised(
         self,
         job_id: str,
@@ -85,6 +89,7 @@ class _StudioJobManagerState(Protocol):
     ) -> None:
         """Supervise one isolated process job."""
 
+    @abstractmethod
     def _update(
         self,
         job_id: str,
@@ -98,29 +103,36 @@ class _StudioJobManagerState(Protocol):
     ) -> None:
         """Replace one immutable job record under the manager lock."""
 
+    @abstractmethod
     def _note_unreaped_worker(self, job_id: str) -> None:
         """Record that one job's worker outlived its terminal state."""
 
     @property
+    @abstractmethod
     def unreaped_workers(self) -> tuple[str, ...]:
         """Return the jobs whose worker was still running when they ended."""
 
+    @abstractmethod
     def _timestamp_utc(self) -> str:
         """Return the manager clock as a stable UTC string."""
 
+    @abstractmethod
     def _job_work_dir(self, job_id: str) -> Path:
         """Resolve one generated job directory below the manager root."""
 
+    @abstractmethod
     def record(
         self, job_id: str, *, actor: str | None = None, workspace: str | None = None
     ) -> StudioJobRecord:
         """Return the latest durable job record, scoped when asked."""
 
+    @abstractmethod
     def list_records(
         self, *, actor: str | None = None, workspace: str | None = None
     ) -> tuple[StudioJobRecord, ...]:
         """Return all records in creation order, scoped when asked."""
 
     @property
+    @abstractmethod
     def last_reconciliation(self) -> tuple[StudioJobReconciliation, ...]:
         """Return the decisions of the most recent recovery pass."""

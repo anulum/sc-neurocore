@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import re
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
@@ -75,14 +76,18 @@ class StagedRecording:
 class RecordingStaging(Protocol):
     """Actor-scoped staged uploads provided by either Studio storage mode."""
 
+    @abstractmethod
     def open(self, actor: str, declaration: RecordingDeclaration) -> RecordingUpload:
         """Open an upload with an explicitly reserved length."""
 
+    @abstractmethod
     def append(self, actor: str, upload_id: str, offset: int, chunk: bytes) -> RecordingUpload:
         """Write or safely repeat an acknowledged range."""
 
+    @abstractmethod
     def seal(self, actor: str, upload_id: str) -> RecordingUpload:
         """Verify and make the source available for admission."""
 
+    @abstractmethod
     def discard(self, actor: str, upload_id: str) -> None:
         """Release staged bytes and their reservation."""

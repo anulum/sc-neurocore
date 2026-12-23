@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import importlib.util
 import queue
 import secrets
@@ -80,9 +81,11 @@ _GLOBAL_GENERATORS = threading.Lock()
 class _TrainingLoss(Protocol):
     """Typed operations used from an otherwise untyped Torch loss tensor."""
 
+    @abstractmethod
     def backward(self) -> None:
         """Back-propagate the scalar loss."""
 
+    @abstractmethod
     def item(self) -> float:
         """Return the scalar loss value."""
 

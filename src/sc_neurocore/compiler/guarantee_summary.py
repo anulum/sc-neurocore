@@ -45,6 +45,7 @@ integration.
 
 from __future__ import annotations
 
+from abc import abstractmethod
 import hashlib
 import json
 import re
@@ -341,12 +342,15 @@ class IrGraph(Protocol):
     """The part of an engine ``ScGraph`` the summary reads."""
 
     @property
+    @abstractmethod
     def name(self) -> str:
         """Graph name, also the emitted module name."""
 
+    @abstractmethod
     def to_text(self) -> str:
         """Return the graph's IR text."""
 
+    @abstractmethod
     def emit_sv(self) -> str:
         """Return the emitted SystemVerilog top level."""
 

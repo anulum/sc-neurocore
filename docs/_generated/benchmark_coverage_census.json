@@ -2507,6 +2507,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/signed_literals.py",
@@ -2528,7 +2529,8 @@
     },
     {
       "changed": [
-        "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py"
+        "src/sc_neurocore/chiplet/hierarchical_backend_runtime.py",
+        "src/sc_neurocore/chiplet/hierarchical_backends.py"
       ],
       "currency": "outdated",
       "name": "bench_kl_refine.json",
@@ -3508,6 +3510,7 @@
         "src/sc_neurocore/compiler/function_unit_ir.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
@@ -3547,6 +3550,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
@@ -3601,6 +3605,7 @@
         "src/sc_neurocore/compiler/function_unit_ir.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
         "src/sc_neurocore/compiler/function_units.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
@@ -3640,6 +3645,7 @@
         "src/sc_neurocore/compiler/equivalence_check.py",
         "src/sc_neurocore/compiler/expr_lut_tables.py",
         "src/sc_neurocore/compiler/fixed_expression_ranges.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",
         "src/sc_neurocore/compiler/native_equation/expressions.py",
@@ -3691,6 +3697,7 @@
         "src/sc_neurocore/compiler/fpga_wrapper.py",
         "src/sc_neurocore/compiler/function_unit_hardware.py",
         "src/sc_neurocore/compiler/function_unit_programs.py",
+        "src/sc_neurocore/compiler/guarantee_summary.py",
         "src/sc_neurocore/compiler/hardware_numeric_contract.py",
         "src/sc_neurocore/compiler/intelligence/bit_true_kernel.py",
         "src/sc_neurocore/compiler/ir_equivalence.py",

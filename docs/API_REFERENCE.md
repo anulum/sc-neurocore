@@ -29260,16 +29260,19 @@ Feedback interface for an implant emulator or hardware adapter.
 Decode spike rasters as per-channel firing rates.
 
 - **decode**(spike_raster)
+  - Return the firing rate of each channel in hertz from a (samples, channels) raster.
 
 ### Class `ImplantEmulator`
 Deterministic feedback sink used by the closed-loop template.
 
 - **apply_feedback**(values, timestamp_us)
+  - Scale and clip the values, then record them as one frame.
 
 ### Class `ClosedLoopBCITemplate`
 WaveformCodec + AER + telemetry closed-loop BCI scaffold.
 
 - **__post_init__**()
+  - Build the waveform codec from the configuration.
 - **process_window**(waveform, \*, window_start_us)
   - Process one raw electrode window through the closed-loop template.
 
@@ -66257,12 +66260,12 @@ scratch : Path
     Worker-owned directory for a temporary copy of the selected closure.
 declaration : SourceDeclaration
     The admitted upload identity used to select and check the evidence.
-toolkit_error : type of Exception
+toolkit_error : type&#91;Exception&#93;
     The optional installed Toolkit's verification error class.
 
 Returns
 -------
-dict of str to object
+dict&#91;str, object&#93;
     Unsigned reproduction scope and the verified manifest, registry and policy.
 
 Raises
