@@ -31,6 +31,8 @@ from collections.abc import Iterator
 from fnmatch import fnmatch
 from pathlib import Path
 
+from tests.shipped_modules_support import shipped_module_paths
+
 _ROOT = Path(__file__).resolve().parents[1]
 _MUTATORS = frozenset({"insert", "append", "extend", "remove", "pop", "clear", "__setitem__"})
 _LISTED_LEGACY_CHANGES = frozenset({"sc_neurocore.quantum_cognition.bridge_adapter"})
@@ -41,7 +43,7 @@ def _shipped_modules() -> Iterator[tuple[str, Path]]:
     config = tomllib.loads((_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     excluded = config["tool"]["setuptools"]["packages"]["find"]["exclude"]
     source = _ROOT / "src"
-    for path in sorted((source / "sc_neurocore").rglob("*.py")):
+    for path in shipped_module_paths(source):
         parts = path.relative_to(source).with_suffix("").parts
         name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
         package = ".".join(parts[:-1])

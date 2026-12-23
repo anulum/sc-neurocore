@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5827
+    "test_files": 5828
   },
   "documentation": {
     "public_pages": [
@@ -3733,6 +3733,7 @@
       "tests/sensors_dvs_support.py",
       "tests/serve_server_support.py",
       "tests/shd_process_lifecycle_support.py",
+      "tests/shipped_modules_support.py",
       "tests/sleep_optimizer_support.py",
       "tests/snn_optimizer_support.py",
       "tests/solvers_ode_support.py",

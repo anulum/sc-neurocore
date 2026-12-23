@@ -42,7 +42,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.benchmark_evidence_gate import tracked_files
+from tests.shipped_modules_support import shipped_module_paths
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC = REPO_ROOT / "src"
@@ -304,29 +304,6 @@ def scan_source(
 
     visit_block(tree.body, [], ())
     return found
-
-
-def shipped_module_paths(src: Path) -> list[Path]:
-    """Return the Python files of ``sc_neurocore`` under ``src`` that the repository ships.
-
-    In a Git work tree whose top is the parent of ``src``, these are the files Git tracks, so an
-    ignored environment inside the package (an installed Mojo toolchain with its own Python
-    library, say) is never read. Elsewhere, a packaged or temporary tree, every file is walked.
-
-    Parameters
-    ----------
-    src : Path
-        The source root that holds ``sc_neurocore``.
-
-    Returns
-    -------
-    list of Path
-        The modules, sorted.
-    """
-    tracked = tracked_files(src.parent, f"{src.name}/sc_neurocore")
-    if tracked is None:
-        return sorted((src / "sc_neurocore").rglob("*.py"))
-    return sorted(src.parent / name for name in tracked if name.endswith(".py"))
 
 
 def scan_shipped_modules(src: Path, excluded: tuple[str, ...]) -> dict[str, list[ExcludedImport]]:

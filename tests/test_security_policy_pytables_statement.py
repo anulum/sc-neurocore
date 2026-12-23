@@ -25,6 +25,8 @@ from typing import cast
 import pytest
 from packaging.requirements import Requirement
 
+from tests.shipped_modules_support import shipped_module_paths
+
 ROOT = Path(__file__).resolve().parents[1]
 ADVISORY = "https://osv.dev/vulnerability/GHSA-3r7g-mq96-7hhc"
 PAGES = ("SECURITY.md", "docs/guides/neuroml_import.md")
@@ -74,7 +76,7 @@ def test_the_installed_library_requires_pytables() -> None:
 
 def test_the_package_imports_neither_library() -> None:
     """No module of the package imports PyTables or libNeuroML, as both pages say."""
-    sources = sorted((ROOT / "src/sc_neurocore").rglob("*.py"))
+    sources = shipped_module_paths(ROOT / "src")
     assert sources
     using = [
         str(path.relative_to(ROOT))
