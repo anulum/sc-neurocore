@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# © Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — NIR node type → SC-NeuroCore primitive factories
@@ -111,11 +111,8 @@ class SCLIFNode:
         r = np.atleast_1d(node.r).flatten()
         v_leak = np.atleast_1d(node.v_leak).flatten()
         v_threshold = np.atleast_1d(node.v_threshold).flatten()
-        v_reset = (
-            np.atleast_1d(node.v_reset).flatten()
-            if getattr(node, "v_reset", None) is not None
-            else np.zeros_like(v_threshold)
-        )
+        reset = getattr(node, "v_reset", None)
+        v_reset = np.zeros_like(v_threshold) if reset is None else np.atleast_1d(reset).flatten()
         return cls(
             name=name,
             n_neurons=len(tau),
@@ -144,6 +141,7 @@ class SCLIFNode:
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Advance Euler voltage, detect spikes and apply the selected reset."""
+        assert self.v is not None
         x = np.atleast_1d(x).flatten()
         if self.n_neurons == 1 and len(x) > 1:
             self._broadcast_to(len(x))
@@ -194,11 +192,8 @@ class SCIFNode:
         """Copy IF resistance, threshold and reset voltage at the requested timestep."""
         r = np.atleast_1d(node.r).flatten()
         v_threshold = np.atleast_1d(node.v_threshold).flatten()
-        v_reset = (
-            np.atleast_1d(node.v_reset).flatten()
-            if getattr(node, "v_reset", None) is not None
-            else np.zeros_like(r)
-        )
+        reset = getattr(node, "v_reset", None)
+        v_reset = np.zeros_like(r) if reset is None else np.atleast_1d(reset).flatten()
         return cls(
             name=name,
             n_neurons=len(r),
@@ -543,11 +538,8 @@ class SCCubaLIFNode:
         r = np.atleast_1d(node.r).flatten()
         v_leak = np.atleast_1d(node.v_leak).flatten()
         v_threshold = np.atleast_1d(node.v_threshold).flatten()
-        v_reset = (
-            np.atleast_1d(node.v_reset).flatten()
-            if getattr(node, "v_reset", None) is not None
-            else np.zeros_like(v_threshold)
-        )
+        reset = getattr(node, "v_reset", None)
+        v_reset = np.zeros_like(v_threshold) if reset is None else np.atleast_1d(reset).flatten()
         w_in = np.atleast_1d(node.w_in).flatten()
         return cls(
             name=name,

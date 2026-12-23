@@ -7065,7 +7065,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/node_map.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "153/343",
+          "verbatim_line_share": "150/343",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -7074,7 +7074,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/nir_bridge/node_map.jl",
           "rule": "header",
-          "verbatim_line_share": "180/495",
+          "verbatim_line_share": "173/495",
           "loaders": [],
           "named_by": [],
           "declared": null
