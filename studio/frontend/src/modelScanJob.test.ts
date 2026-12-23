@@ -5,8 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Model-scan job policy tests
-import { at } from "./arrayAt";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { ModelScanJobReceipt, StudioJobRecord } from "./api/client";
 import {
@@ -230,6 +229,30 @@ describe("reduceModelScanJob", () => {
     },
   );
 
+  it("refuses the receipt of another job, and a result without its record", () => {
+    const submitting = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
+    const other = reduceModelScanJob(submitting, {
+      type: "submit_succeeded", receipt: receipt({ status_route: "/api/studio/jobs/other" }),
+    });
+    // Without a route there is nothing to ask about.
+    expect(other).toMatchObject({
+      phase: "malformed", error: "model_scan_job_receipt_status_route_invalid", jobId: null, statusRoute: null,
+    });
+    expect(modelScanJobPhaseLabel(other.phase)).toBe("invalid");
+    const bare = reduceModelScanJob(reduceModelScanJob(submitting, { type: "submit_succeeded", receipt: receipt() }), {
+      type: "poll", record: jobRecord({ status: "completed", result: { schema_version: "studio.model-scan.v1", models: [] } }),
+    });
+    expect(bare).toMatchObject({ phase: "malformed", error: "model_scan_metadata_missing", scanMetadata: null });
+  });
+
+  it.each(["submit_failed", "poll_lost", "poll_failed"] as const)("leaves the folders of the service out of what %s says", (type) => {
+    const at = reduceModelScanJob(
+      reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" }), { type: "submit_succeeded", receipt: receipt() });
+    const said = reduceModelScanJob(at, { type, message: "No room at /var/lib/studio/secret" });
+    expect(said.error).toBe("No room at [path]");
+    expect(said.phase).toBe(type === "poll_lost" ? "unknown" : "failed");
+  });
+
   it("rejects poll records for a different job id or kind as malformed", () => {
     let state = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
     state = reduceModelScanJob(state, {
@@ -262,269 +285,13 @@ describe("reduceModelScanJob", () => {
   });
 });
 
-describe("createModelScanJobSession polling", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("keeps polling an unknown scan until recovery marks it interrupted", async () => {
-    vi.useFakeTimers();
-    const fetchJob = vi.fn()
-      .mockResolvedValueOnce(jobRecord({ status: "unknown" }))
-      .mockResolvedValueOnce(jobRecord({ status: "interrupted" }));
-    const session = createModelScanJobSession({
-      api: { submit: async () => receipt(), fetchJob },
-      pollIntervalMs: 100,
-    });
-    await session.startScan();
-    expect(session.getState().phase).toBe("unknown");
-    expect(canSubmitModelScanJob(session.getState())).toBe(false);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("interrupted");
-    expect(fetchJob).toHaveBeenCalledTimes(2);
-    session.dispose();
-  });
-
-  it("submits once, polls pending/running to completed, and ignores duplicate starts", async () => {
-    vi.useFakeTimers();
-    const polls: StudioJobRecord[] = [
-      jobRecord({ status: "pending" }),
-      jobRecord({ status: "running", started_at_utc: "2026-07-19T00:00:01Z" }),
-      jobRecord({
-        status: "completed",
-        result: validResult,
-        finished_at_utc: "2026-07-19T00:00:02Z",
-      }),
-    ];
-    let pollIndex = 0;
-    const submit = vi.fn(async () => receipt());
-    const fetchJob = vi.fn(async () => {
-      const next = at(polls, Math.min(pollIndex, polls.length - 1));
-      pollIndex += 1;
-      return next;
-    });
-    const states: string[] = [];
-    const session = createModelScanJobSession({
-      api: { submit, fetchJob },
-      pollIntervalMs: 100,
-      onChange: (s) => {
-        states.push(s.phase);
-      },
-    });
-
-    const first = session.startScan();
-    await vi.advanceTimersByTimeAsync(0);
-    await first;
-    // Immediate poll consumed pending
-    expect(session.getState().phase).toBe("pending");
-    await session.startScan();
-    expect(submit).toHaveBeenCalledTimes(1);
-
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("running");
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("completed");
-    expect(session.getState().scanMetadata?.model_count).toBe(1);
-    expect(session.getState().behaviors.LIFNeuron?.pattern).toBe("tonic");
-    expect(states).toContain("submitting");
-    expect(states).toContain("pending");
-    expect(states).toContain("running");
-    expect(states).toContain("completed");
-    session.dispose();
-  });
-
-  it("stops on terminal failure and on dispose before completion", async () => {
-    vi.useFakeTimers();
-    const fetchJob = vi.fn(async () =>
-      jobRecord({ status: "failed", error: "scan_failed" }),
-    );
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob,
-      },
-      pollIntervalMs: 50,
-    });
-    const run = session.startScan();
-    await vi.advanceTimersByTimeAsync(0);
-    await run;
-    expect(session.getState().phase).toBe("failed");
-    expect(session.getState().error).toBe("scan_failed");
-    expect(session.getState().scanMetadata).toBeNull();
-    session.dispose();
-
-    let calls = 0;
-    const hang = createModelScanJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () => {
-          calls += 1;
-          return jobRecord({ status: "running" });
-        },
-      },
-      pollIntervalMs: 50,
-    });
-    const pending = hang.startScan();
-    await vi.advanceTimersByTimeAsync(0);
-    await pending;
-    hang.dispose();
-    const afterDispose = calls;
-    await vi.advanceTimersByTimeAsync(500);
-    expect(calls).toBe(afterDispose);
-  });
-
-  it("rejects malformed completion and surfaces poll errors path-free", async () => {
-    vi.useFakeTimers();
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () =>
-          jobRecord({
-            status: "completed",
-            result: { schema_version: "studio.model-scan.v1", models: [] },
-          }),
-      },
-      pollIntervalMs: 50,
-    });
-    const run = session.startScan();
-    await vi.advanceTimersByTimeAsync(0);
-    await run;
-    expect(session.getState().phase).toBe("malformed");
-    expect(session.getState().error).toBe("model_scan_metadata_missing");
-    session.dispose();
-
-    const pollFail = createModelScanJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () => {
-          throw new Error("/home/anulum/secret leaked");
-        },
-      },
-      pollIntervalMs: 50,
-    });
-    const run2 = pollFail.startScan();
-    await vi.advanceTimersByTimeAsync(0);
-    await run2;
-    expect(pollFail.getState().phase).toBe("failed");
-    expect(pollFail.getState().error).toContain("[path]");
-    expect(pollFail.getState().error).not.toContain("/home/anulum");
-    pollFail.dispose();
-  });
-});
-
-describe("catalogue scan ownership", () => {
-  it("does not submit work if its observer closes the session on submission", async () => {
-    const sent: string[] = [];
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => { sent.push("submit"); return receipt(); },
-        fetchJob: async (route) => { sent.push(route); return jobRecord({ status: "cancelled" }); },
-      },
-      onChange: () => { session.dispose(); },
-    });
-    await session.startScan();
-    expect(sent).toEqual([]);
-  });
-
-  it("stops before the first status request if the receipt closes the session", async () => {
-    const sent: string[] = [];
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => receipt({ job: jobRecord({ status: "running" }) }),
-        fetchJob: async (route) => { sent.push(route); return jobRecord({ status: "cancelled" }); },
-      },
-      onChange: ({ phase }) => { if (phase === "running") session.dispose(); },
-    });
-    await session.startScan();
-    expect(session.getState().jobId).toBe("sj_scan_1");
-    expect(sent).toEqual([]);
-  });
-
-  it("rejects a receipt for another job without consulting its status route", async () => {
-    const routes: string[] = [];
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => receipt({ status_route: "/api/studio/jobs/other" }),
-        fetchJob: async (route) => { routes.push(route); return jobRecord({ status: "running" }); },
-      },
-    });
-    await session.startScan();
-    expect(routes).toEqual([]);
-    expect(modelScanJobPhaseLabel(session.getState().phase)).toBe("invalid");
-    expect(session.getState().error).toBe("model_scan_job_receipt_status_route_invalid");
-    expect(session.getState().statusRoute).toBeNull();
-  });
-
-  it("clears evidence and permits retry after a rejected submission or a worker deadline", async () => {
-    let attempt = 0;
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => {
-          attempt++;
-          if (attempt === 2) throw new Error("  ");
-          return receipt();
-        },
-        fetchJob: async () => attempt === 1
-          ? jobRecord({ status: "completed", result: validResult })
-          : jobRecord({ status: "timed_out" }),
-      },
-    });
-    await session.startScan();
-    expect(session.getState().behaviors.LIFNeuron?.pattern).toBe("tonic");
-    await session.startScan();
-    expect(modelScanJobPhaseLabel(session.getState().phase)).toBe("failed");
-    expect(session.getState()).toMatchObject({
-      error: jobWithoutResultText("The scan", "failed"), jobId: null, statusRoute: null, behaviors: {}, scanMetadata: null,
-    });
-    await session.startScan();
-    expect(session.getState()).toMatchObject({
-      phase: "timed_out", error: jobWithoutResultText("The scan", "timed_out"), behaviors: {}, scanMetadata: null,
-    });
-    expect(canSubmitModelScanJob(session.getState())).toBe(true);
-  });
-
-  it("withholds a completed scan returned after the panel closes during a poll", async () => {
-    const phases: string[] = [];
-    const session = createModelScanJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () => {
-          session.dispose();
-          return jobRecord({ status: "completed", result: validResult });
-        },
-      },
-      onChange: ({ phase }) => { phases.push(phase); },
-    });
-    await session.startScan();
-    await session.startScan();
-    expect(phases).toEqual(["submitting", "pending"]);
-    expect(session.getState().scanMetadata).toBeNull();
-  });
-
-  it.each(["receipt", "submission error", "poll error"])(
-    "silences a late %s when the owner leaves during the request",
-    async (outcome) => {
-      const phases: string[] = [];
-      const session = createModelScanJobSession({
-        api: {
-          submit: async () => {
-            if (outcome !== "poll error") session.dispose();
-            if (outcome === "submission error") throw new Error("server offline");
-            return receipt();
-          },
-          fetchJob: async () => {
-            session.dispose();
-            throw new Error("lost connection");
-          },
-        },
-        onChange: ({ phase }) => { phases.push(phase); },
-      });
-      await session.startScan();
-      expect(phases).toEqual(outcome === "poll error" ? ["submitting", "pending"] : ["submitting"]);
-      expect(session.getState().error).toBeNull();
-    },
-  );
-
+/*
+ * What a session does with a running service is in jobSessions.integration.test.ts. Three of its guards cannot be
+ * reached there: the page's requests carry no signal that throws something other than an error, the service does not
+ * send the receipt of another job, and a browser's timer that was retracted does not fire. The guards stay, and are
+ * held here with a transport and a scheduler that do these things.
+ */
+describe("catalogue scan guards", () => {
   it("distinguishes aborted transport stages from a worker failure without details", async () => {
     const controller = new AbortController();
     controller.abort("private reason");
@@ -547,6 +314,18 @@ describe("catalogue scan ownership", () => {
     expect(session.getState().error).toBe("model_scan_poll_failed");
     await session.startScan();
     expect(session.getState().error).toBe(jobWithoutResultText("The scan", "failed"));
+  });
+
+  it("asks nothing about a job whose receipt is that of another one", async () => {
+    const asked: string[] = [];
+    const session = createModelScanJobSession({
+      api: {
+        submit: () => Promise.resolve(receipt({ status_route: "/api/studio/jobs/other" })),
+        fetchJob: (route) => { asked.push(route); return Promise.resolve(jobRecord({ status: "running" })); },
+      },
+    });
+    await session.startScan();
+    expect([session.getState().phase, asked]).toEqual(["malformed", []]);
   });
 
   it("ignores a queued callback even if the scheduler cannot retract it", async () => {

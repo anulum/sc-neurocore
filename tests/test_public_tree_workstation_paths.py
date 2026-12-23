@@ -50,16 +50,6 @@ ALLOWED: dict[str, tuple[tuple[str, str], ...]] = {
             "the redaction test asserts its absence",
         ),
     ),
-    "studio/frontend/src/modelScanJob.test.ts": (
-        (
-            'throw new Error("/' + 'home/anulum/secret leaked");',
-            "a redaction test feeds a host path to the redactor",
-        ),
-        (
-            'expect(pollFail.getState().error).not.toContain("/' + 'home/anulum");',
-            "the redaction test asserts its absence",
-        ),
-    ),
     "tests/test_quantum_cognition_cli_memory_discipline.py": (
         (
             'assert "/' + 'media/anulum" not in source, module.__name__',

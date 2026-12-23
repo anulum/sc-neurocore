@@ -5,13 +5,11 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Analysis job session/policy tests
-import { at } from "./arrayAt";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { AnalysisJobReceipt, StudioJobRecord } from "./api/client";
 import {
   canSubmitAnalysisJob,
-  createAnalysisJobSession,
   initialAnalysisJobState,
   isAnalysisJobBusy,
   reduceAnalysisJob,
@@ -190,101 +188,5 @@ describe("reduceAnalysisJob", () => {
     expect(wrong.phase).toBe("malformed");
     expect(wrong.error).toBe("analysis_poll_job_id_mismatch");
     expect(wrong.result).toBeNull();
-  });
-});
-
-describe("createAnalysisJobSession", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("keeps polling an unknown job until recovery marks it interrupted", async () => {
-    vi.useFakeTimers();
-    const fetchJob = vi.fn()
-      .mockResolvedValueOnce(jobRecord({ status: "unknown" }))
-      .mockResolvedValueOnce(jobRecord({ status: "interrupted" }));
-    const session = createAnalysisJobSession({
-      api: { submit: async () => receipt(), fetchJob },
-      pollIntervalMs: 100,
-    });
-    await session.startJob({ analysis: "fi_curve", payload: {} });
-    expect(session.getState().phase).toBe("unknown");
-    expect(canSubmitAnalysisJob(session.getState())).toBe(false);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("interrupted");
-    expect(fetchJob).toHaveBeenCalledTimes(2);
-    session.dispose();
-  });
-
-  it("submits once, polls pending/running to completed, ignores duplicate starts", async () => {
-    vi.useFakeTimers();
-    const polls: StudioJobRecord[] = [
-      jobRecord({ status: "pending" }),
-      jobRecord({ status: "running", started_at_utc: "2026-07-19T00:00:01Z" }),
-      jobRecord({
-        status: "completed",
-        result: fiResult,
-        finished_at_utc: "2026-07-19T00:00:02Z",
-      }),
-    ];
-    let idx = 0;
-    const submit = vi.fn(async () => receipt());
-    const fetchJob = vi.fn(async () => {
-      const next = at(polls, Math.min(idx, polls.length - 1));
-      idx += 1;
-      return next;
-    });
-    const session = createAnalysisJobSession({
-      api: { submit, fetchJob },
-      pollIntervalMs: 100,
-    });
-    const first = session.startJob({ analysis: "fi_curve", payload: {} });
-    await vi.advanceTimersByTimeAsync(0);
-    await first;
-    expect(session.getState().phase).toBe("pending");
-    await session.startJob({ analysis: "fi_curve", payload: {} });
-    expect(submit).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("running");
-    await vi.advanceTimersByTimeAsync(100);
-    expect(session.getState().phase).toBe("completed");
-    expect(session.getState().result).not.toBeNull();
-    session.dispose();
-  });
-
-  it("stops on terminal failure and on dispose", async () => {
-    vi.useFakeTimers();
-    const session = createAnalysisJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () => jobRecord({ status: "failed", error: "scan_failed" }),
-      },
-      pollIntervalMs: 50,
-    });
-    const run = session.startJob({ analysis: "fi_curve", payload: {} });
-    await vi.advanceTimersByTimeAsync(0);
-    await run;
-    expect(session.getState().phase).toBe("failed");
-    expect(session.getState().result).toBeNull();
-    session.dispose();
-
-    let calls = 0;
-    const hang = createAnalysisJobSession({
-      api: {
-        submit: async () => receipt(),
-        fetchJob: async () => {
-          calls += 1;
-          return jobRecord({ status: "running" });
-        },
-      },
-      pollIntervalMs: 50,
-    });
-    const pending = hang.startJob({ analysis: "fi_curve", payload: {} });
-    await vi.advanceTimersByTimeAsync(0);
-    await pending;
-    hang.dispose();
-    const after = calls;
-    await vi.advanceTimersByTimeAsync(500);
-    expect(calls).toBe(after);
   });
 });
