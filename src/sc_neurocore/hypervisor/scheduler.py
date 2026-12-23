@@ -42,9 +42,26 @@ class ScheduleSlot:
 
 
 class Scheduler:
-    """Multi-tenant temporal scheduler with preemption.
+    """Divide windows of cycles among tenants, one window after another.
 
-    Supports priority-based, round-robin, fair-share, and EDF scheduling.
+    The priority and the fair-share policy divide every window anew. Round robin and
+    earliest deadline first keep a queue: the first tenant runs for one time quantum and
+    goes to the end, and a turn that a window cuts short goes on in the next one. Between
+    two turns of a tenant every other one runs at most once, however short the windows
+    are. Who comes later joins at the end; those who come together line up as listed, or
+    by their latency limit under earliest deadline first.
+
+    Parameters
+    ----------
+    policy : SchedulingPolicy, default=SchedulingPolicy.PRIORITY
+        How the cycles of a window are divided.
+
+    Notes
+    -----
+    ``time_quantum_cycles`` is the longest turn of one tenant under round robin and
+    earliest deadline first. ``schedule`` holds the slots of the last window that had
+    any, and ``current_cycle`` the cycles of all windows so far, which is where the next
+    window begins.
     """
 
     def __init__(self, policy: SchedulingPolicy = SchedulingPolicy.PRIORITY) -> None:
@@ -52,9 +69,31 @@ class Scheduler:
         self.time_quantum_cycles: int = 10000
         self.schedule: List[ScheduleSlot] = []
         self.current_cycle: int = 0
+        self._queue: list[str] = []
+        self._turn_left: int = 0  # rest of the first tenant's turn; 0 for a turn not begun
 
     def generate_schedule(self, tenants: List[Tenant], num_cycles: int) -> List[ScheduleSlot]:
-        """Generate a schedule for the given tenants."""
+        """Divide the next window among the tenants that are active and hold a region.
+
+        Parameters
+        ----------
+        tenants : List[Tenant]
+            All tenants; the inactive ones and those without a region are passed over.
+        num_cycles : int
+            Length of the window.
+
+        Returns
+        -------
+        List[ScheduleSlot]
+            Slots without gaps, counted from the first cycle of this window. Empty when
+            nobody can run.
+
+        Raises
+        ------
+        ValueError
+            If round robin or earliest deadline first is asked for turns below one cycle.
+        """
+        self.current_cycle += max(num_cycles, 0)
         if not tenants:
             return []
         active = [t for t in tenants if t.active and t.region_id is not None]
@@ -71,16 +110,41 @@ class Scheduler:
             return self._edf(active, num_cycles)
         return []
 
+    def forget(self, tenant_id: str) -> None:
+        """Take a tenant that leaves out of the queue.
+
+        Parameters
+        ----------
+        tenant_id : str
+            Id that a later tenant may use again; that one joins at the end like any other.
+        """
+        if tenant_id in self._queue:
+            self._line_up([waiting for waiting in self._queue if waiting != tenant_id])
+
+    def _line_up(self, present: List[str]) -> None:
+        """Keep who waits and is still present, and let the others join at the end."""
+        first = self._queue[:1]
+        self._queue = [waiting for waiting in self._queue if waiting in present]
+        self._queue += [tenant for tenant in present if tenant not in self._queue]
+        if self._queue[:1] != first:
+            self._turn_left = 0
+
     def _round_robin(self, tenants: List[Tenant], total: int) -> List[ScheduleSlot]:
+        if self.time_quantum_cycles < 1:
+            raise ValueError("time_quantum_cycles must be at least 1")
+        by_id = {tenant.tenant_id: tenant for tenant in tenants}
+        self._line_up(list(by_id))
         slots = []
         cycle = 0
-        idx = 0
         while cycle < total:
-            t = tenants[idx % len(tenants)]
-            dur = min(self.time_quantum_cycles, total - cycle)
+            t = by_id[self._queue[0]]
+            turn = min(self._turn_left or self.time_quantum_cycles, self.time_quantum_cycles)
+            dur = min(turn, total - cycle)
             slots.append(ScheduleSlot(t.tenant_id, t.region_id or 0, cycle, dur))
             cycle += dur
-            idx += 1
+            self._turn_left = turn - dur
+            if not self._turn_left:
+                self._queue.append(self._queue.pop(0))
         self.schedule = slots
         return slots
 

@@ -335,3 +335,22 @@ def test_a_region_with_too_few_synapses_is_not_handed_over(
     assert (fabric.preempt("a", "b", cycle=1) is not None) is handed_over
     held = {name: tenant.region_id for name, tenant in fabric.tenants.items()}
     assert held == ({"a": None, "b": 0} if handed_over else {"a": 0, "b": None})
+
+
+def test_a_new_tenant_takes_no_turn_from_the_former_one_of_its_name() -> None:
+    """Removing a tenant also removes its place in the queue of the scheduler."""
+    fabric = Hypervisor(
+        HypervisorConfig(scheduling_policy=SchedulingPolicy.ROUND_ROBIN, time_quantum_cycles=10)
+    )
+    small = QoSPolicy(max_neurons=64, max_synapses=1024)
+    for number, name in enumerate("ab"):
+        fabric.add_region(HWRegion(number, 64, 1024, number * RANGE, RANGE))
+        assert fabric.register_tenant(Tenant(name, "first", qos=small))
+        assert fabric.allocate(name) == number
+    assert [slot.tenant_id for slot in fabric.schedule(4)] == ["a"]
+
+    assert fabric.remove_tenant("a")
+    assert fabric.register_tenant(Tenant("a", "second", qos=small))
+    assert fabric.allocate("a") == 0
+    slots = [(slot.tenant_id, slot.duration_cycles) for slot in fabric.schedule(20)]
+    assert slots == [("b", 10), ("a", 10)]

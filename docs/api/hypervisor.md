@@ -59,5 +59,12 @@ from sc_neurocore.hypervisor.hypervisor import (
   equally. The others get equal shares of the rest, in priority order, and no
   more than the cycles divided by the number of tenants. With fewer than two
   cycles for each tenant, the last ones may get none.
+- Round robin and earliest deadline first hand out turns of
+  `time_quantum_cycles` from a queue that goes on from window to window. A turn
+  that a window cuts short is finished in the next one. Tenants that come
+  together line up as registered, or by `QoSPolicy.max_latency_us` under
+  earliest deadline first; one that comes later joins at the end. Slots count
+  from the first cycle of their window, and `Scheduler.current_cycle` holds the
+  cycles of all windows so far.
 
 ::: sc_neurocore.hypervisor.hypervisor

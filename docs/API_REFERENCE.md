@@ -28718,7 +28718,7 @@ firewall enforcement, and live migration.
 - **deallocate**(tenant_id)
   - Release a tenant's hardware region.
 - **remove_tenant**(tenant_id)
-  - Remove a tenant with its region, its firewall rules and the state saved for it.
+  - Remove a tenant with its region, its firewall rules, its turn and its saved state.
 - **preempt**(victim_id, preemptor_id, cycle)
   - Hand the victim's region to the preemptor, moving the firewall rule with it.
 - **schedule**(num_cycles)
@@ -28969,13 +28969,32 @@ One time slot in the schedule.
   - Return the first cycle after the slot.
 
 ### Class `Scheduler`
-Multi-tenant temporal scheduler with preemption.
+Divide windows of cycles among tenants, one window after another.
 
-Supports priority-based, round-robin, fair-share, and EDF scheduling.
+The priority and the fair-share policy divide every window anew. Round robin and
+earliest deadline first keep a queue: the first tenant runs for one time quantum and
+goes to the end, and a turn that a window cuts short goes on in the next one. Between
+two turns of a tenant every other one runs at most once, however short the windows
+are. Who comes later joins at the end; those who come together line up as listed, or
+by their latency limit under earliest deadline first.
+
+Parameters
+----------
+policy : SchedulingPolicy, default=SchedulingPolicy.PRIORITY
+    How the cycles of a window are divided.
+
+Notes
+-----
+``time_quantum_cycles`` is the longest turn of one tenant under round robin and
+earliest deadline first. ``schedule`` holds the slots of the last window that had
+any, and ``current_cycle`` the cycles of all windows so far, which is where the next
+window begins.
 
 - **__init__**(policy)
 - **generate_schedule**(tenants, num_cycles)
-  - Generate a schedule for the given tenants.
+  - Divide the next window among the tenants that are active and hold a region.
+- **forget**(tenant_id)
+  - Take a tenant that leaves out of the queue.
 
 ---
 

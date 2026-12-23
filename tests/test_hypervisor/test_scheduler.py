@@ -156,6 +156,89 @@ class TestScheduler:
             assert slots[i].start_cycle == slots[i - 1].end_cycle
 
 
+TURNS = [SchedulingPolicy.ROUND_ROBIN, SchedulingPolicy.EDF]
+
+
+def _windows(scheduler: Scheduler, tenants: list[Tenant], *lengths: int) -> list[tuple[str, int]]:
+    """Return the slots of several windows as pairs of a tenant and its cycles."""
+    return [
+        (slot.tenant_id, slot.duration_cycles)
+        for length in lengths
+        for slot in scheduler.generate_schedule(tenants, length)
+    ]
+
+
+@pytest.mark.parametrize("policy", TURNS)
+def test_windows_of_one_quantum_reach_every_tenant(policy: SchedulingPolicy) -> None:
+    """The next window goes on where the last one ended, not with the first tenant again."""
+    scheduler = Scheduler(policy)
+    tenants = [_active_tenant(f"t{number}", region_id=number) for number in range(3)]
+    quantum = scheduler.time_quantum_cycles
+
+    turns = _windows(scheduler, tenants, *[quantum] * 5)
+    assert turns == [(name, quantum) for name in ("t0", "t1", "t2", "t0", "t1")]
+
+
+@pytest.mark.parametrize("policy", TURNS)
+def test_a_turn_that_a_window_cuts_goes_on_in_the_next_one(policy: SchedulingPolicy) -> None:
+    """Short windows change where a turn is cut, never who runs after whom."""
+    tenants = [_active_tenant("t0"), _active_tenant("t1", region_id=1)]
+    cut, whole = Scheduler(policy), Scheduler(policy)
+    cut.time_quantum_cycles = whole.time_quantum_cycles = 10
+
+    pieces = _windows(cut, tenants, 4, 4, 4, 0, 11, 7)
+    assert pieces == [("t0", 4), ("t0", 4), ("t0", 2), ("t1", 2), ("t1", 8), ("t0", 3), ("t0", 7)]
+    assert _windows(whole, tenants, 30) == [("t0", 10), ("t1", 10), ("t0", 10)]
+    assert cut.current_cycle == whole.current_cycle == 30
+
+
+def test_who_leaves_or_comes_changes_nobody_elses_place() -> None:
+    """The one that ran last waits longest, also when others come and go between windows."""
+    scheduler = Scheduler(SchedulingPolicy.ROUND_ROBIN)
+    scheduler.time_quantum_cycles = 10
+    first, second, third = (_active_tenant(name) for name in ("a", "b", "c"))
+
+    assert _windows(scheduler, [first, second], 14) == [("a", 10), ("b", 4)]
+    # b leaves in the middle of its turn; a goes on with a whole one, and c joins behind it.
+    assert _windows(scheduler, [first, third], 15) == [("a", 10), ("c", 5)]
+    # b comes back at the end, although it stands first in the list.
+    assert _windows(scheduler, [second, first, third], 25) == [("c", 5), ("a", 10), ("b", 10)]
+
+
+def test_the_tightest_latency_goes_first_among_those_who_come_together() -> None:
+    """Earliest deadline first orders by the latency limit, not by the list."""
+    scheduler = Scheduler(SchedulingPolicy.EDF)
+    scheduler.time_quantum_cycles = 10
+    tenants = [_active_tenant(name) for name in ("slow", "fast", "middle")]
+    for tenant, limit in zip(tenants, (900.0, 100.0, 500.0), strict=True):
+        tenant.qos.max_latency_us = limit
+
+    order = [name for name, _ in _windows(scheduler, tenants, 10, 10, 10, 10)]
+    assert order == ["fast", "middle", "slow", "fast"]
+
+
+def test_a_later_tenant_of_the_same_name_gets_no_turn_of_the_former_one() -> None:
+    """The scheduler forgets a tenant that leaves, its place and the rest of its turn."""
+    scheduler = Scheduler(SchedulingPolicy.ROUND_ROBIN)
+    scheduler.time_quantum_cycles = 10
+    tenants = [_active_tenant("a"), _active_tenant("b")]
+    assert _windows(scheduler, tenants, 4) == [("a", 4)]
+
+    scheduler.forget("a")
+    scheduler.forget("unknown")
+    assert _windows(scheduler, tenants, 20) == [("b", 10), ("a", 10)]
+
+
+@pytest.mark.parametrize("quantum", [0, -1])
+@pytest.mark.parametrize("policy", TURNS)
+def test_a_turn_below_one_cycle_is_refused(policy: SchedulingPolicy, quantum: int) -> None:
+    """Turns of no length would never fill the window."""
+    scheduler = Scheduler(policy)
+    scheduler.time_quantum_cycles = quantum
+    with pytest.raises(ValueError, match="^time_quantum_cycles must be at least 1$"):
+        scheduler.generate_schedule([_active_tenant("t0")], 100)
+
+
 def test_inactive_tenants_are_not_scheduled() -> None:
     """An inactive tenant receives no slot."""
     tenant = Tenant("inactive", "Inactive")
