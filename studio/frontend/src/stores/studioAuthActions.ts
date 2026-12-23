@@ -40,7 +40,7 @@ export type StudioAuthActions = Pick<StudioStoreActions,
  * The sign-in actions: the stored token's session check, signing in and signing out. Signing in
  * loads the operator status once the session is known. Signing out forgets the followed training
  * job through the training module's release hook, and clears the stored token even when the server
- * refuses.
+ * refuses. The page shows nothing of the work from the moment it begins.
  *
  * @param set - Writes a patch into the store.
  * @param get - Reads the store as it stands.
@@ -89,7 +89,7 @@ export function createStudioAuthActions(
     // From here on no answer changes the page any more, neither to what was asked before nor to what is asked meanwhile.
     training.releaseTrainingSession();
     signOutBegins();
-    set({ ...studioAuthLoadingState(), graphJobRecovery: null, graphSimResult: null });
+    set({ ...studioAuthLoadingState(), graphJobRecovery: null, graphSimResult: null, signedOut: true });
     try {
       await logoutStudioBrowserUser();
     } catch (error: unknown) {

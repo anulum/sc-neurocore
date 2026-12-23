@@ -29,12 +29,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * Sign in with the disposable account and wait for the session.
+ * Sign in with a disposable account and wait for the session.
  *
  * @param page - The built workbench.
+ * @param person - The account.
  */
-async function signIn(page: Page): Promise<void> {
-  await page.getByLabel("Studio username", { exact: true }).fill("alice");
+async function signIn(page: Page, person = "alice"): Promise<void> {
+  await page.getByLabel("Studio username", { exact: true }).fill(person);
   await page.getByLabel("Studio password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Login browser session" }).click();
   await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
@@ -137,6 +138,102 @@ function signal<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   const promise = new Promise<T>((keep) => { resolve = keep; });
   return { promise, resolve };
 }
+
+/**
+ * Count the points that an imported trace has on the plot. Nothing else there has its colour.
+ *
+ * @param page - The built workbench.
+ * @returns The number of points, over all canvases of the page.
+ */
+async function importedPoints(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    let points = 0;
+    for (const canvas of document.querySelectorAll("canvas")) {
+      const pixels = canvas.width * canvas.height === 0 ? undefined
+        : canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (let i = 0; pixels !== undefined && i < pixels.length; i += 4) {
+        if (pixels[i] === 255 && pixels[i + 1] === 152 && pixels[i + 2] === 0) points += 1;
+      }
+    }
+    return points;
+  });
+}
+
+/**
+ * Import a voltage trace with the control of the toolbar.
+ *
+ * @param page - The built workbench.
+ * @param samples - The trace.
+ */
+async function importTrace(page: Page, samples: readonly number[]): Promise<void> {
+  await page.getByRole("button", { name: "Import trace", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Import trace" });
+  await dialog.getByRole("textbox").fill(samples.join("\n"));
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
+
+test("an imported trace goes with its person, also one whose answer comes while they leave", async ({ page }) => {
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 60_000 });
+  expect(await importedPoints(page)).toBe(0);
+  await importTrace(page, Array.from({ length: 1000 }, (_, i) => 40 * Math.sin(i / 50) - 20));
+  await expect.poll(() => importedPoints(page)).toBeGreaterThan(100);
+
+  // Only the delivery waits, of the answers to a second import and to the sign-out; nothing in them is changed.
+  const imported = signal<undefined>(), answer = signal<undefined>(), asked = signal<undefined>(), confirm = signal<undefined>();
+  await page.route("**/api/import-trace", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    imported.resolve(undefined);
+    await answer.promise;
+    await route.fulfill({ response });
+  });
+  await page.route("**/api/studio/auth/logout", async (route) => {
+    const response = await route.fetch();
+    asked.resolve(undefined);
+    await confirm.promise;
+    await route.fulfill({ response });
+  });
+  await importTrace(page, Array.from({ length: 1000 }, (_, i) => 40 * Math.cos(i / 50) - 20));
+  await imported.promise;
+  await page.getByRole("button", { name: "Logout browser session" }).click();
+  await page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
+  await asked.promise;
+  const nothing = async () => {
+    await expect(page.locator("#root")).toHaveText("Signing out…");
+    expect(await page.locator("#root *").count()).toBe(1);
+  };
+  await nothing();
+  answer.resolve(undefined);
+  await page.setViewportSize({ width: 1100, height: 700 });
+  await nothing();
+  confirm.resolve(undefined);
+
+  // Nobody is signed in, so the fresh page can run nothing, and it has nothing of the work to draw in another size.
+  await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
+  expect(await importedPoints(page)).toBe(0);
+  await page.setViewportSize({ width: 1300, height: 800 });
+  expect(await importedPoints(page)).toBe(0);
+
+  // The next person sees their own run, also when it is drawn again.
+  await signIn(page, "bob");
+  await page.getByRole("group", { name: "Simulate" }).getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible({ timeout: 60_000 });
+  expect(await importedPoints(page)).toBe(0);
+  await page.getByRole("tab", { name: "f-I curve", exact: true }).click();
+  await page.getByRole("tab", { name: "Trace", exact: true }).click();
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+  await page.setViewportSize({ width: 1200, height: 760 });
+  expect(await importedPoints(page)).toBe(0);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"), page.getByRole("button", { name: "CSV", exact: true }).click(),
+  ]);
+  const rows = (await readFile(await download.path(), "utf-8")).split("\n");
+  // The file is that of the run on view, and has no column of an imported trace.
+  expect(rows[0]).toMatch(/^time,/);
+  expect(rows[0]).not.toMatch(/import/i);
+  expect(await page.evaluate(() => Object.keys(sessionStorage))).toEqual(["sc-neurocore-studio-auth-token"]);
+});
 
 test("staying keeps the work, and closing it leaves a fresh page to the next person", async ({ page }) => {
   const { before, after } = await work(page);

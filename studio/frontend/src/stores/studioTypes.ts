@@ -88,6 +88,8 @@ export interface StudioState {
   authSession: StudioAuthSession | null;
   authLoading: boolean;
   authError: string | null;
+  /** The person has signed out: this page shows nothing any more, and a fresh one is to take its place. */
+  signedOut: boolean;
   auditStatus: StudioAuditStatus | null;
   auditExport: StudioAuditExport | null;
   auditArchive: StudioAuditQuarantineArchiveResult | null;

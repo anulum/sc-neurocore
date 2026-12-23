@@ -100,8 +100,9 @@ keeps the model or the equations, the network, the candidates and the settings
 of runs, training and synthesis, but not the results: export those you need
 first.
 
-After a sign-out the browser loads the Studio afresh. Nothing of the work is
-left on the page or in the tab, and a share link is taken out of the address.
+The work leaves the screen at once, also while the service still has to answer.
+Then the browser loads the Studio afresh. Nothing of the work is left on the
+page or in the tab, and a share link is taken out of the address.
 When the service does not confirm the sign-out, the fresh page gives the reason.
 A file or a script that was not ready yet when you asked to sign out is not
 saved any more, so wait for an export before you leave.

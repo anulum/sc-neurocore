@@ -43,7 +43,7 @@ export const studioInitialData = {
   models: [], selectedModelName: "", modelDetail: null, modelParams: {},
   modelIntegrator: "", modelQFormat: "Q8.8", modelCompilerNotice: null,
   capabilities: [], capabilitiesLoading: false, capabilitiesError: null,
-  authSession: null, authLoading: false, authError: signOutNotice,
+  authSession: null, authLoading: false, authError: signOutNotice, signedOut: false,
   ...studioAdminSessionState,
   templates: [], presets: [],
   dt: 0.1, duration: 100, current: 10, protocol: "constant",

@@ -46,6 +46,7 @@ import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "..
 import { studioExperimentKey, studioPrecisionKey, studioResultIsCurrent } from "../studioExperimentKey";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
+import { askedNow } from "../personAtPage";
 
 /**
  * The pending auto-simulation, if one is scheduled.
@@ -158,14 +159,15 @@ export function createStudioRunActions(
 
   importCSV: async (csv) => {
     const generation = ++importGeneration;
+    const theirs = askedNow();
     try {
       const importedTrace = await importTrace(studioTraceImportRequest(csv, get().dt));
-      if (generation !== importGeneration) return;
+      if (generation !== importGeneration || !theirs()) return;
       const error = get().error;
       set({ ...studioImportedTraceState(importedTrace), error: error === importError ? null : error });
       importError = null;
     } catch (e) {
-      if (generation !== importGeneration) return;
+      if (generation !== importGeneration || !theirs()) return;
       // Worded as every other refused run is, so an error without a message still names itself.
       importError = studioAnalysisFailureState(e).error;
       set(studioAnalysisErrorState(importError));

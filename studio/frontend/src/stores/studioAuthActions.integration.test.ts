@@ -38,7 +38,7 @@ let held: { path: string; until: Promise<void> } | null = null;
 /** Keeps the page's next request for a path on its way to the service, once set, until released. */
 let onItsWay: { path: string; until: Promise<void> } | null = null;
 
-const LOGIN = "/api/studio/auth/login", LOGOUT = "/api/studio/auth/logout", SESSION = "/api/studio/auth/session";
+const IMPORT = "/api/import-trace", LOGIN = "/api/studio/auth/login", LOGOUT = "/api/studio/auth/logout", SESSION = "/api/studio/auth/session";
 
 beforeAll(async () => {
   const listener = createServer();
@@ -474,6 +474,40 @@ describe("signing out", () => {
         expect(get(), path).toBe(left);
         expectSignedOut();
       }
+    }, 120_000);
+
+    it.each([
+      ["a trace", Array.from({ length: 12 }, (_, i) => String(i - 60)).join("\n")],
+      ["the refusal of one", Array.from({ length: 12 }, (_, i) => i % 2 === 0 ? "1e308" : "-1e308").join("\n")],
+    ])("gives nobody %s whose import was running when they left, or begins while they leave", async (_, csv) => {
+      await get().loginBrowserUser("alice", password);
+      const release = holdAnswer(IMPORT);
+      const running = get().importCSV(csv);
+      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      const arrive = holdRequest(LOGOUT);
+      const signingOut = get().logoutBrowserUser();
+      await asked(`POST ${LOGOUT}`);
+      const leaving = get();
+      expect(leaving.signedOut).toBe(true);
+      release();
+      await running;
+      expect(get()).toBe(leaving);
+      const releaseSecond = holdAnswer(IMPORT);
+      const begun = get().importCSV(csv);
+      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      arrive();
+      await signingOut;
+      const left = get();
+      releaseSecond();
+      await begun;
+      expect(get()).toBe(left);
+      expect(get()).toMatchObject({ importedTrace: null, error: null, signedOut: true });
+
+      // The same import is answered, or refused, for the person who stays.
+      useStudioStore.setState(initial, true);
+      await get().loginBrowserUser("alice", password);
+      await get().importCSV(csv);
+      expect([get().importedTrace === null, get().error === null]).toEqual(csv.includes("e308") ? [true, false] : [false, true]);
     }, 120_000);
 
     it("lets no late answer bring them back, nor a late refusal", async () => {
