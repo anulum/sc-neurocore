@@ -27,6 +27,9 @@ endmodule
 
 
 // --- Gray-code counter for FIFO pointer CDC ---
+// Another clock may sample gray_out at any time. Each of its bits is therefore the output
+// of a register: a gate that forms the code after the register can glitch while the counter
+// steps, and the other clock can take a value that the counter never had.
 module sc_gray_counter #(
     parameter WIDTH = 4
 )(
@@ -36,17 +39,21 @@ module sc_gray_counter #(
     output wire [WIDTH-1:0] gray_out,
     output wire [WIDTH-1:0] binary_out
 );
-    reg [WIDTH-1:0] binary;
+    reg  [WIDTH-1:0] binary, gray;
+    wire [WIDTH-1:0] binary_next = binary + 1'b1;
 
     always @(posedge clk or posedge rst) begin
-        if (rst)
+        if (rst) begin
             binary <= {WIDTH{1'b0}};
-        else if (enable)
-            binary <= binary + 1;
+            gray   <= {WIDTH{1'b0}};
+        end else if (enable) begin
+            binary <= binary_next;
+            gray   <= binary_next ^ (binary_next >> 1);
+        end
     end
 
     assign binary_out = binary;
-    assign gray_out   = binary ^ (binary >> 1);
+    assign gray_out   = gray;
 endmodule
 
 

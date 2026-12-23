@@ -147,7 +147,11 @@ properties fail before solving.
   link latency in cycles of the destination clock, and its FIFO holds four
   times the link jitter in cycles of the faster of the two clocks; with both
   dies at 200 MHz these equal the link's `latency_cycles` and
-  `fifo_depth_log2`;
+  `fifo_depth_log2`. Only the FIFO's pointers and stored words cross between
+  the two clocks. The pointers cross as a Gray code, each bit straight from a
+  register. *Added 2026-12-23:* up to release 4.3.0 gates formed the code
+  behind the registers, see the
+  [hardware guide](../guides/SC_FOR_HARDWARE_ENGINEERS.md#crossing-between-clocks);
 - optional single-cycle primary-route lookup modules (`sc_chiplet_rtable_<d>`)
   sized by `die.n_neurons`, with `target_neuron` widened to the package AER
   width (`PKG_AER_W`) for heterogeneous dies and valid signed fixed-point

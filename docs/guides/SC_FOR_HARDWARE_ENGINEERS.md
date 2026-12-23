@@ -68,9 +68,45 @@ Not measured: `sc_bitstream_encoder.v` (its flip-flops with asynchronous set
 and reset are not legalised for iCE40), `sc_axil_cfg.v` (not parsed by Yosys
 0.33) and `sc_cdc_primitives.v` (no top module of that name).
 
+*Added 2026-12-23:* the asynchronous FIFO of `sc_cdc_primitives.v`, measured in the
+same way with `-top sc_async_fifo` (16 words of 64 bits), takes 753 / 1,062. Of its
+flip-flops, 1,024 hold the words.
+
 `sc_axis_interface.v` propagates the accepted slave-side `s_axis_tlast` marker
 to `m_axis_tlast` on the corresponding layer output word. This keeps frame
 boundaries explicit for DMA and host-side packet accounting.
+
+## Crossing between clocks
+
+`sc_cdc_primitives.v` holds the parts for a design with more than one clock. All other
+modules of the table have a single clock.
+
+| Module | Use |
+|--------|-----|
+| `sc_sync_2ff` | brings one bit into the clock `clk_dst` through two registers |
+| `sc_gray_counter` | counts in binary and in a Gray code that another clock may sample |
+| `sc_async_fifo` | hands words from `wr_clk` to `rd_clk` |
+
+Three rules make a crossing safe:
+
+- A signal that another clock samples comes straight from a register. A gate can glitch
+  while its inputs change, and the other clock can sample the glitch.
+- Bits that belong together cross only as a Gray code, of which one bit changes at a time,
+  or stay still while the other clock reads them. More synchroniser stages do not make
+  a changing word safe.
+- Both sides of a FIFO are reset together, and each reset is released in its own clock.
+
+The constraints of the design have to bound the crossing paths, for example with
+`set_max_delay -datapath_only` at the shorter of the two clock periods, as the generated
+chiplet package does.
+
+*Added 2026-12-23:* up to release 4.3.0 the FIFO broke the first rule. Gates formed the
+Gray code of its pointers behind the binary counter. A sampled glitch can stand for a
+pointer that the FIFO never had: a word can be lost, or one read that was not yet written.
+The structure was found by a check of the netlist, not by a failure on a device. A design
+that uses `sc_async_fifo` or a bridge from `ChipletGenerator` between two clocks should be
+built again with the repaired file. Vivado's `report_cdc` shows the old structure as
+CDC-10.
 
 ## Architecture: `sc_dense_layer_top.v`
 
