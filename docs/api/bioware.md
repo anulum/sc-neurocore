@@ -34,7 +34,7 @@ owned by focused modules:
 | --- | --- |
 | `bioware_contracts.py` | Stable MEA, spike, AER, pulse, and frame-result records |
 | `bioware_validation.py` | Shared finite-value, shape, integer, and bitstream guards |
-| `bioware_acquisition.py` | MAD noise estimation, threshold detection, sorting, artifact blanking |
+| `bioware_acquisition.py` | MAD noise estimation, threshold detection, sorting, artefact blanking |
 | `bioware_encoding.py` | MEA→AER, AER→SC, SC→opto, and rate decoding |
 | `bioware_plasticity.py` | Pair-STDP, BCM, and homeostatic Q8.8 adapters |
 | `bioware_analysis.py` | Culture heuristic, LFP bands, latency, and network bursts |
@@ -53,7 +53,7 @@ preserved. The facade contains no implementation definitions.
 Input must be a non-empty, finite numeric NumPy matrix with shape
 `(samples, channels)`. Its channel count must exactly match `MEAConfig`.
 
-For channel (c), the detector estimates a robust noise scale
+For channel (c), the detector estimates the noise scale from the median, which spikes barely move
 
 \[
 \hat\sigma_c = \frac{\operatorname{median}_t |V_{t,c}|}{0.6745}
@@ -181,7 +181,7 @@ coordination, but `process_frame` does **not** update plasticity implicitly.
 `BioHybridSession.process_frame` executes these stages synchronously:
 
 1. validate the frame, experiment time, AER epoch, and converter window;
-2. optionally blank stimulus artifacts;
+2. optionally blank stimulus artefacts;
 3. detect and optionally sort spikes;
 4. optionally apply the pharmacology rate prototype;
 5. transcode to AER and deterministic SC bitstreams;

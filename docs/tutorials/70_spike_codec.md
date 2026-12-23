@@ -81,7 +81,7 @@ data, result = codec.compress(spikes)
 print(result.summary())
 assert np.array_equal(codec.decompress(data, *spikes.shape), spikes)
 
-# Lossy mode: quantize timing
+# Lossy mode: quantise timing
 codec_lossy = SpikeCodec(mode="lossy", timing_precision=5)
 data_lossy, result_lossy = codec_lossy.compress(spikes)
 complete_bins = len(spikes) // 5
@@ -262,7 +262,7 @@ for mode in ("lossless", "lossless_rice"):
 
 ## Codec 7: Lossless waveform stream
 
-Feed windows in order to the same encoder and decode with the matching
+Feed the windows in sequence to the same encoder and decode with the matching
 channel count, ADC width and grouping. Keep the row count with each packet.
 Construct a fresh encoder and decoder for an independent recording.
 

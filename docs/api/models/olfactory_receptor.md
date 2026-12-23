@@ -35,7 +35,7 @@ The signal transduction in ORNs follows a well-characterised second-messenger ca
 
 ### Dual adaptation pathways
 
-ORNs exhibit robust adaptation across a wide dynamic range (spanning ~4 orders of
+ORNs adapt across a wide dynamic range (spanning ~4 orders of
 magnitude of odorant concentration). This is achieved through two mechanistically
 distinct negative feedback pathways:
 
@@ -573,7 +573,7 @@ println!("Spikes: {}, cAMP: {:.3}, PDE4: {:.3}, adapt: {:.3}",
 ## Findings
 
 1. **Dual adaptation.** Ca²⁺/CaM (fast, τ=500 ms) + PDE4 (slow, τ=300 ms) provide two
-   distinct adaptation timescales. The combination produces robust adaptation across a
+   distinct adaptation timescales. Together they produce adaptation across a
    wide concentration range. Verified.
 2. **PDE4 activates with sustained odorant.** PDE4 rises from 0 during prolonged exposure,
    tracking cAMP with ~300 ms delay. Verified.

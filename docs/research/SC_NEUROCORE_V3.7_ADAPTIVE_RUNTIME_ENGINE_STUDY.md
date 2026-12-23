@@ -1,4 +1,4 @@
-# SC-NeuroCore v3.7 "Adaptive Runtime Engine" -- Comprehensive Technical Study
+# SC-NeuroCore v3.7 "Adaptive Runtime Engine" -- Technical Study
 
 © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
 © Code 2020–2026 Miroslav Šotek. All rights reserved.
@@ -190,7 +190,7 @@ The three modules map to specific SCPN layers:
 |--------|------------|------|
 | HDC/VSA | **L7 (Symbolic/Vibrana)** | Symbolic binding, bundling, and similarity in the Vibrana frequency space |
 | Petri Net | **L2 (Protocellular)** | State-transition logic for protocellular automata and Fusion Core control |
-| Fault-Tolerant Logic | **L10 (Boundary)** | Robust boundary condition evaluation under noisy biophysical signals |
+| Fault-Tolerant Logic | **L10 (Boundary)** | Boundary condition evaluation under noisy biophysical signals |
 
 The HDC kernel is particularly significant for L7, where Vibrana glyphs
 (6-dimensional frequency vectors) can be encoded as bound HDC vectors, enabling
@@ -200,9 +200,9 @@ symbolic content layer.
 
 ### 3.3 Connection to SCPN-Fusion-Core
 
-The `PetriNetEngine` directly implements the artifact format defined in the
+The `PetriNetEngine` directly implements the artefact format defined in the
 SCPN-Fusion-Core Packet C specification. The Fusion Core's neuro-symbolic
-compiler produces `{w_in, w_out, thresholds}` artifact dictionaries; the
+compiler produces `{w_in, w_out, thresholds}` artefact dictionaries; the
 `PetriNetEngine` consumes them directly. This closes the loop:
 
 ```text
@@ -449,7 +449,7 @@ closer to a self-contained SCPN simulation engine.
 
 9 tests for `PetriNetEngine` covering:
 
-- Initialization, step dynamics, step count
+- Initialisation, step dynamics, step count
 - History recording, reset, shape validation
 - Marking non-negativity invariant, token conservation
 

@@ -4,7 +4,7 @@ author:
 - Miroslav Šotek
 date: "January 13, 2026"
 abstract: |
-  As the demand for computational power approaches the physical limits of Moore's Law, and as Artificial Intelligence transitions from narrow tasks to autonomous agency, a new paradigm is required. We present **SC-NeuroCore**, a comprehensive framework that unifies Stochastic Computing (SC), Neuromorphic Engineering, and Quantum-Probabilistic logic into a single, scalable substrate. By trading bit-precise determinism for massive parallelism and energy efficiency, SC-NeuroCore achieves theoretical throughputs exceeding **3.35 GBitOps/sec** (unaccelerated) with an energy footprint of **~5.10 fJ per operation** (45nm equivalent). This paper details the architecture, from the sub-Planckian spin networks to the "Galactic" scale of Dyson Swarm load balancing, demonstrating a path toward robust, self-replicating, and sapient digital entities.
+  As the demand for computational power approaches the physical limits of Moore's Law, and as Artificial Intelligence transitions from narrow tasks to autonomous agency, a new paradigm is required. We present **SC-NeuroCore**, a framework that unifies Stochastic Computing (SC), Neuromorphic Engineering, and Quantum-Probabilistic logic into a single, scalable substrate. By trading bit-precise determinism for massive parallelism and energy efficiency, SC-NeuroCore achieves theoretical throughputs exceeding **3.35 GBitOps/sec** (unaccelerated) with an energy footprint of **~5.10 fJ per operation** (45nm equivalent). This paper details the architecture, from the sub-Planckian spin networks to the "Galactic" scale of Dyson Swarm load balancing, demonstrating a path toward fault-tolerant, self-replicating, and sapient digital entities.
 keywords: [Stochastic Computing, Neuromorphic Engineering, AGI, Quantum Computing, Digital Immortality]
 geometry: margin=1in
 fontsize: 11pt
@@ -40,7 +40,7 @@ We introduce a library that moves beyond simple SC primitives to provide a **Ful
 
 ## 2. Architecture
 
-The framework is organized into 7 concentric domains of abstraction, designed to bridge the micro-scale of physics with the macro-scale of civilization management.
+The framework is organised into 7 concentric domains of abstraction, designed to bridge the micro-scale of physics with the macro-scale of civilization management.
 
 ### 2.1 Core Neuromorphic (The Soma)
 
@@ -79,9 +79,9 @@ Information $x \in [0, 1]$ is encoded as a Bernoulli sequence $S$ where $P(S_i =
 - **Multiplication:** $z = x \times y \rightarrow S_z = S_x \land S_y$.
 - **Addition:** $z = (x+y)/2 \rightarrow S_z = \text{MUX}(S_x, S_y, \text{Rand}(0.5))$.
 
-### 3.2 Vectorized Acceleration
+### 3.2 Vectorised Acceleration
 
-We utilize `numpy` broadcasting and `numba` JIT compilation to pack 64 time-steps into a single `uint64` integer. This allows standard CPUs to simulate 64 "cycles" per instruction, effectively emulating parallel hardware behavior on commodity silicon.
+We utilise `numpy` broadcasting and `numba` JIT compilation to pack 64 time-steps into a single `uint64` integer. This allows standard CPUs to simulate 64 "cycles" per instruction, effectively emulating parallel hardware behaviour on commodity silicon.
 
 ### 3.3 Formal Verification
 

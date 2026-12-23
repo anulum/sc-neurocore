@@ -359,7 +359,7 @@ The differential threshold (v_pos - v_neg ≥ θ) provides natural
 common-mode rejection: if both v_pos and v_neg increase equally
 (common-mode noise), the difference is unchanged and no spike is
 generated. Only differential signals (asymmetric E/I) produce spikes.
-This makes CLIF inherently more robust to global noise than standard
+Global noise therefore disturbs CLIF less than standard
 LIF.
 
 ### Comparison with other signed spiking models

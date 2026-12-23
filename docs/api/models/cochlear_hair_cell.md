@@ -207,7 +207,7 @@ IHCs differ fundamentally from neurons:
 Our model is a simplified version of the auditory periphery models by Zilany et al.:
 
 - **Zilany & Bruce (2006):** Power-law adaptation in auditory nerve responses
-- **Zilany et al. (2009):** Comprehensive IHC-AN model with level-dependent tuning
+- **Zilany et al. (2009):** IHC-AN model with level-dependent tuning
 - **Zilany et al. (2014):** Updated parameters from human temporal bone data
 
 We implement the MET transduction stage only, omitting the middle ear filter,
@@ -476,7 +476,7 @@ Decorated with `@dataclass`. Defined in
 
 1. **Meddis, R.** "Auditory-nerve first-spike latency and auditory absolute
    threshold: a computer model." JASA 119(1):406-417, 2006.
-   — Comprehensive IHC-AN model with MET transduction.
+   — IHC-AN model with MET transduction.
 
 2. **Zilany, M. S. A. et al.** "A phenomenological model of the synapse between
    the inner hair cell and auditory nerve." JASA 126(5):2390-2412, 2009.
@@ -492,7 +492,7 @@ Decorated with `@dataclass`. Defined in
 
 5. **Fettiplace, R. & Kim, K. X.** "The physiology of mechanoelectrical transduction
    channels in hearing." Physiological Reviews 94(3):951-986, 2014.
-   — Comprehensive review of MET channel biophysics.
+   — Review of MET channel biophysics.
 
 6. **Hudspeth, A. J.** "How the ear's works work." Nature 341:397-404, 1989.
    — Classic review of hair cell mechanotransduction.

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Words the house style replaces with a specific statement
+
+extends: existence
+level: error
+ignorecase: true
+message: "Replace '%s' with direct, specific wording."
+tokens:
+  - in order to
+  - "it['’]s important to note that"
+  - leveraging
+  - robust
+  - comprehensive

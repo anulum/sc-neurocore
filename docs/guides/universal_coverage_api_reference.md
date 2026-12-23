@@ -468,7 +468,7 @@ def generate_compilation_report(
 ) -> str
 ```
 
-**Purpose**: Generate a comprehensive one-click markdown compilation report.
+**Purpose**: Write the Markdown compilation report with one call.
 
 **Parameters**:
 

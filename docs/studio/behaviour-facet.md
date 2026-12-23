@@ -34,7 +34,7 @@ carries a firing-pattern tag.
 ## How the measurement is taken
 
 The probe (`sc_neurocore.studio.behavior_probe`) sweeps each model across a
-scale-robust ladder of constant currents:
+ladder of constant currents that suits models of any scale:
 
 ```text
 0.0, 1.0, 4.0, 16.0, 64.0, 256.0, 1024.0
@@ -57,8 +57,8 @@ plus the shape of the firing-rate curve.
 Every observation is taken **twice** from an identical seed. A firing-pattern
 tag is asserted only from an observation that reproduced exactly. A model whose
 spike train differs between the two runs — one with an internal, unseeded random
-source — is flagged `stochastic` and carries only the sign-robust excitability
-verdict; its fine pattern tags are withheld because they would flip from run to
+source — is flagged `stochastic` and carries only the excitability verdict,
+which does not depend on the random draw; its fine pattern tags are withheld because they would flip from run to
 run. The derived tags are therefore reproducible by construction.
 
 ### Models that cannot be driven

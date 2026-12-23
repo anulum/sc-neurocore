@@ -74,7 +74,7 @@ is from layer calibration not fully matching float distributions.
 ## SC-Aware Training Results (Fix 2, Kaggle 2026-03-28)
 
 SC-aware training injects bitstream noise during float training,
-making the model robust to SC variance.
+so the model tolerates SC variance.
 
 | Model | Float | SC L=256 | SC L=512 | SC L=1024 |
 |-------|:-----:|:--------:|:--------:|:---------:|

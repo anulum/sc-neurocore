@@ -67,7 +67,7 @@ These notebooks demonstrate capabilities unique to SC-NeuroCore — features not
 | 23 | `23_topological_observables` | Winding number, Ricci curvature, sheaf defect on coupling graphs | First topological observables on SNN |
 | 24 | `24_identity_lazarus` | Lazarus checkpoint save/load/merge, TraceEncoder, DirectorController | First persistent AI identity substrate |
 | 25 | `25_cortical_column_dynamics` | 5-population canonical microcircuit, feedforward latency | Biophysically grounded column model |
-| 26 | `26_spike_codec_benchmark` | 5 codecs (ISI/AER/predictive/delta/streaming), density curves | Comprehensive codec comparison |
+| 26 | `26_spike_codec_benchmark` | 5 codecs (ISI/AER/predictive/delta/streaming), density curves | Comparison of the five codecs |
 | 27 | `27_python_to_proven_silicon` | Complete ODE→sim→type check→Verilog→testbench→formal→resource | End-to-end verified hardware pipeline |
 | 28 | `28_domain_bridge` | TensorStream prob↔bitstream↔quantum, Born rule, cos²(θ/2) | Cross-domain probability bridge |
 
@@ -76,15 +76,15 @@ These notebooks demonstrate capabilities unique to SC-NeuroCore — features not
 | # | Notebook | What you learn | Evidence boundary |
 |---|----------|---------------|-------------------|
 | 29 | `29_golden_path_evidence` | Deterministic training -> Q8.8 -> SC simulation -> typed IR -> generated Verilog -> manifest | Local generated evidence only; no physical FPGA, timing, power, QPU, or external-data claim |
-| 30 | `30_shd_vertex_deployable_evidence` | Summarise downloaded SHD Vertex deployable-selector artifacts by seed | Available local artifacts only; no claim that all intended seeds are downloaded or externally accepted |
-| 31 | `31_balanced_resonate_and_fire_evidence` | Verify BRF Algorithm 1 update, deterministic traces, guardrails, and committed benchmark artifact | Scalar model and benchmark evidence only; no full BRF-RSNN training reproduction or hardware timing claim |
+| 30 | `30_shd_vertex_deployable_evidence` | Summarise downloaded SHD Vertex deployable-selector artefacts by seed | Available local artefacts only; no claim that all intended seeds are downloaded or externally accepted |
+| 31 | `31_balanced_resonate_and_fire_evidence` | Verify BRF Algorithm 1 update, deterministic traces, guardrails, and committed benchmark artefact | Scalar model and benchmark evidence only; no full BRF-RSNN training reproduction or hardware timing claim |
 | 32 | `32_posner_ibm_readiness_evidence` | Verify ORCA/IBM readiness gates, runtime JSON refusal paths, and minimum QPU shot budget | Readiness gates only; no ORCA-derived runtime parameter, IBM calibration, or QPU-result claim |
 | 33 | `33_hil_digital_twin_evidence` | Generate HIL protocol, drift controller, digital twin, SEU schedule, and telemetry drift manifest | Local generated protocols and synthetic telemetry only; no physical hardware calibration or certification claim |
 | 34 | `34_industrial_readiness_evidence` | Evaluate industrial application profiles, mandatory evidence categories, and fail-closed readiness arithmetic | Local readiness profile arithmetic only; no certification, target-hardware, or authority-accepted safety-case claim |
 | 35 | `35_bci_closed_loop_evidence` | Process synthetic waveform windows through BCI compression, AER, rate decoding, emulator feedback, telemetry, and HIL manifests | Synthetic waveform and implant-emulator evidence only; no clinical, stimulation, physical implant, or HIL timing claim |
 | 36 | `36_fault_resilience_evidence` | Run seeded fault-injection resilience mode, deterministic replay policy, radiation stress presets, and input guardrails | Local seeded fault-injection evidence only; no radiation qualification, mission acceptance, hardware SEU, or certified fault-tolerance claim |
 | 37 | `37_neuro_symbolic_self_verification_evidence` | Verify neuro-symbolic inference traces, stable digests, tamper detection, symbol-score ordering, trace-only evidence, and vector guardrails | Internal consistency evidence only; no external semantic-truth, clinical, physical, or deployment-validity claim |
-| 38 | `38_formal_snn_verification_standard_evidence` | Exercise the formal SNN verification profile, pass/fail/missing evidence accounting, wrong-kind rejection, optional safety-case evidence, and evidence guardrails | Local evidence-accounting behavior only; no external prover, model-checker, HDL proof, safety certification, or unbounded semantic-correctness claim |
+| 38 | `38_formal_snn_verification_standard_evidence` | Exercise the formal SNN verification profile, pass/fail/missing evidence accounting, wrong-kind rejection, optional safety-case evidence, and evidence guardrails | Local evidence-accounting behaviour only; no external prover, model-checker, HDL proof, safety certification, or unbounded semantic-correctness claim |
 | 39 | `39_self_hosted_hub_evidence` | Generate and validate offline-first hub manifests, model-zoo index, Compose hardening, opt-in benchmark plan, bundle files, and config guardrails | Local bundle generation only; no Docker start, image build, production exposure, network-isolation proof, or operational-security certification claim |
 
 ## High-fidelity demo notebooks (41–43)

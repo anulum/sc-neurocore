@@ -1,7 +1,7 @@
 # Tutorial 64: Spike Encoding Zoo + Auto-Optimiser
 
 7 spike encoding schemes convert continuous signals into spike trains.
-Each has different trade-offs: rate coding is robust but energy-hungry,
+Each has different trade-offs: rate coding tolerates noise but is energy-hungry,
 latency coding is efficient but fragile. The auto-optimiser recommends
 the best encoding for your specific data and task.
 
@@ -13,7 +13,7 @@ encoding wastes energy or loses information.
 
 | Encoding | Spikes/Value | Energy | Precision | Best For |
 |----------|:-----------:|:------:|:---------:|----------|
-| Rate | T (many) | High | High | General, robust |
+| Rate | T (many) | High | High | General, noisy input |
 | Latency | 1 | Very low | Medium | Classification, speed |
 | Delta | ~0.1T | Low | High (changes) | Temporal signals |
 | Phase | 1 | Low | Medium | Periodic signals |

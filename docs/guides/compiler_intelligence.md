@@ -303,9 +303,9 @@ print(f"Status: {t.pass_fail}")
 
 ---
 
-### §41. Network Topology Optimizer — `optimize_network_topology()`
+### §41. Network Topology Optimiser — `optimize_network_topology()`
 
-Minimizes inter-chip spike bandwidth in multi-chip SNN deployments using
+Minimises inter-chip spike bandwidth in multi-chip SNN deployments using
 graph partitioning.
 
 ```python
@@ -357,8 +357,8 @@ print(graph.equations)  # ODE equations ready for compilation
 
 ### §43. ODE Stability Verifier — `verify_ode_stability()`
 
-Verifies that the discretized ODE system is numerically stable using
-eigenvalue analysis of the linearized system. Prevents divergent hardware.
+Verifies that the discretised ODE system is numerically stable using
+eigenvalue analysis of the linearised system. Prevents divergent hardware.
 
 ```python
 from sc_neurocore.compiler.intelligence import verify_ode_stability
@@ -374,7 +374,7 @@ print(f"Max eigenvalue: {result.max_eigenvalue}")
 ```
 
 **Mathematical basis**: Forward Euler stability region |1 + λ·dt| < 1,
-where λ = -1/τ for each linearized ODE.
+where λ = -1/τ for each linearised ODE.
 
 ---
 
@@ -532,7 +532,7 @@ tb_uvm = generate_testbench("sc_lif", {"v": "expr"}, framework="uvm")
 
 ## Extensibility and Reporting (§52–§59)
 
-### §52. CDC Analyzer — `analyze_cdc()`
+### §52. CDC Analyser — `analyze_cdc()`
 
 Formal clock domain crossing analysis across neuron array boundaries.
 Identifies unsynchronized crossings and recommends synchroniser types.
@@ -695,7 +695,7 @@ print(f"Discovered: {discovered}")
 
 ### §59. Compilation Report — `generate_compilation_report()`
 
-One-click comprehensive markdown report consolidating target info, carbon
+One call writes a Markdown report with target info, carbon
 footprint, reliability prediction, and module specification.
 
 ```python
@@ -1116,7 +1116,7 @@ print(f"Thermo targets: {map_result.thermodynamic_variables}")
 
 ---
 
-### §78. Reversible Logic Synthesizer — `synthesize_reversible_logic()`
+### §78. Reversible Logic Synthesiser — `synthesize_reversible_logic()`
 
 Compiles state equations into Bennett-clocked reversible logic primitives (Toffoli and Fredkin gates), allowing deployment to adiabatic hardware architectures that operate at the Landauer limit of zero static energy dissipation.
 
@@ -1144,7 +1144,7 @@ print(f"Stimulation: {mea_plan.stimulation_freq_hz} Hz")
 
 ---
 
-### §80. Morphological Auto-Synthesizer — `synthesize_morphology()`
+### §80. Morphological Auto-Synthesiser — `synthesize_morphology()`
 
 Bypasses predefined ISAs entirely. Employs evolutionary simulation over equation interdependencies to co-design a completely new hardware routing topology physically structured to exactly match the SNN's dynamics (Zero-ISA Computing).
 
@@ -1160,7 +1160,7 @@ print(f"Required Bandwidth: {morph.bisection_bandwidth_gbps} Gbps")
 
 ### §81. Cognitive Bound Enforcer — `enforce_cognitive_bounds()`
 
-Analyzes equations for state-space criticality and automatically inserts hardware kill-switches into the generated RTL to prevent unconstrained dynamical divergence, ensuring safety for extreme-scale embodied architectures.
+Analyses equations for state-space criticality and automatically inserts hardware kill-switches into the generated RTL to prevent unconstrained dynamical divergence, ensuring safety for extreme-scale embodied architectures.
 
 ```python
 from sc_neurocore.compiler.intelligence import enforce_cognitive_bounds

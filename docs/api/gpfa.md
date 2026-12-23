@@ -76,7 +76,7 @@ the factor for free (`2 Σ log L_ii`).
 
 A note on the Toeplitz kernel: the squared-exponential `K_j` is symmetric
 Toeplitz, but for the smooth (highly ill-conditioned) kernel a Cholesky with
-jitter is more numerically robust than a Levinson-Durbin Toeplitz solver, and the
+jitter is numerically more stable than a Levinson-Durbin Toeplitz solver, and the
 `K_j` factorisation is not the bottleneck -- the `M` factorisation dominates -- so
 the precise choice is Cholesky throughout.
 

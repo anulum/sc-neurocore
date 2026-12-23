@@ -62,7 +62,7 @@ Key properties of I_f:
 
 ### The DiFrancesco–Noble Model
 
-DiFrancesco and Noble (1985) constructed a comprehensive ionic model
+DiFrancesco and Noble (1985) constructed an ionic model
 of the Purkinje fibre incorporating:
 
 - Experimental voltage-clamp data from cardiac tissue

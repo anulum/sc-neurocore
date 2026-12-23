@@ -227,7 +227,7 @@ next node in the chain:
 
 $$SF = \frac{I_{available}}{I_{threshold}}$$
 
-For normal myelination: SF ≈ 5–7 (robust propagation).
+For normal myelination: SF ≈ 5–7 (propagation is safe).
 In demyelination (reduced myelin, increased C_i and g_L,myelin):
 
 - Mild (C_i × 10): SF ≈ 2–3, slowed conduction

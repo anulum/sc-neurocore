@@ -23,7 +23,7 @@ deterministic bundled schema model. `escape_rate` and `poisson` are stochastic
 and therefore have separate exhaustive seeded references immediately after the
 table rather than deterministic feature rows. The generic corpus loader
 enumerates only `universal_dsl` scalar-feature traces; it deliberately leaves
-the two `hand_and_universal_dsl` statistical artifacts to their dedicated
+the two `hand_and_universal_dsl` statistical artefacts to their dedicated
 full-period validators instead of silently coercing their RNG, distribution,
 and event-hash fields into the deterministic trace schema.
 
@@ -73,7 +73,7 @@ and event-hash fields into the deterministic trace schema.
 
 The separate
 `reference_receipts/dpi_indiveri_stefanini_chicca_2010.json` binds the primary
-paper PDF, equations (2)-(3), maintained numerical specialization, 5,000-step
+paper PDF, equations (2)-(3), maintained numerical specialisation, 5,000-step
 constant-current input, all three post-step state traces, 13-event vector, and
 final state. Its dedicated test reproduces every sample by independently
 iterating the written equations and maintained event ordering before comparing
@@ -94,7 +94,7 @@ paper's full slow-oscillator-coupled bursting system and keeps the separate
 
 ## Seeded stochastic reference
 
-`escape_rate_lfsr16_statistical_v1.json` is a separate statistical artifact,
+`escape_rate_lfsr16_statistical_v1.json` is a separate statistical artefact,
 validated by `tests/test_reference_escape_rate.py`. Its independent recurrence
 does not import the production RNG helper: it re-evaluates the documented
 right-shift LFSR16 polynomial, performs eight primitive advances per logical
@@ -106,7 +106,7 @@ The full-period protocol holds the voltage and escape intensity constant with
 events, final state `0xACE1`, mean inter-event interval
 `4.520869265263884`, CV `0.8842846076062356`, and event SHA-256
 `6f118617f2ecb7a54c5a7ca68ee38a80a68dd15494e361c77aa228397614bfa8`.
-The same artifact pins 4,096-step event hashes, counts, and final RNG states for
+The same artefact pins 4,096-step event hashes, counts, and final RNG states for
 five seeds: `1`, `42`, `0xACE1`, `0xBEEF`, and `0xFFFF`.
 
 Gerstner (2000), Eqs. (2.13)–(2.15), supplies the conditional intensity,
@@ -114,7 +114,7 @@ survival function, and firing-time density; DOI
 `10.1162/089976600300015899` anchors that source. The exact RC step,
 piecewise-constant finite-step hazard transform, LFSR polynomial and
 decimation, comparator quantisation, and default seed are explicitly maintained
-SC-NeuroCore conventions. This seeded artifact extends the evidence corpus; it
+SC-NeuroCore conventions. This seeded artefact extends the evidence corpus; it
 is not presented as a deterministic `UniversalNeuron` feature trace.
 
 `poisson_lfsr16_statistical_v1.json` separately binds the homogeneous Poisson
@@ -122,7 +122,7 @@ source to the same hardware sampler. It independently computes
 `p=1-exp(-rate_hz*dt_ms/1000)`, then re-evaluates the LFSR and comparator over
 the complete period. At 250 Hz with 1 ms bins and seed `0xACE1`, it records the
 same exact 14,496-event vector and distribution features because the interval
-hazard is also 0.25. The artifact additionally pins the comparator threshold
+hazard is also 0.25. The artefact additionally pins the comparator threshold
 14,497, continuous and realised probabilities, first and last event indices,
 final RNG state, and the same five-seed corpus. Its test compares the independent
 result with the hand `PoissonNeuron`, paired TOML/JSON `UniversalNeuron`
@@ -132,7 +132,7 @@ Gerstner, Kistler, Naud, and Paninski (2014), Sections 7.2 and 7.7, supply the
 homogeneous process, exponential waiting-time law, and finite-interval event
 probability; DOI `10.1017/CBO9781107447615` anchors that source. Binary-bin
 collapse, polynomial, decimation, comparator quantisation, and replay seed are
-explicit SC-NeuroCore conventions. The artifact is statistical seeded evidence,
+explicit SC-NeuroCore conventions. The artefact is statistical seeded evidence,
 not a deterministic scalar-feature trace or an external-simulator claim.
 
 All entries record spike count, first spike step, and final/min/max/mean
@@ -205,7 +205,7 @@ The McKean entry re-derives the exact classical fourth-order Runge-Kutta recurre
 for its three-branch piecewise-linear membrane `f(v) = min(max(-v, v - a), 1 - v)` and
 linear recovery, with rising-edge `v >= v_peak` crossing detection and no reset; at the
 enrolled sustained-oscillation regime (`epsilon = 0.2`, `gamma = 0.5`, `I = 0.6`) it is a
-robust limit cycle whose sixteen upward crossings survive Q16.16 rounding, so the
+limit cycle whose sixteen upward crossings survive Q16.16 rounding, so the
 min/max branch selection lowers to fixed point without a look-up table.
 The Lapicque source entry independently evaluates
 `v(t)=V*rho/(R+rho)*(1-exp(-t/beta))` for its 200-sample constant-voltage
@@ -231,12 +231,12 @@ The Morris-Lecar entry re-derives the exact classical fourth-order Runge-Kutta
 recurrence for its calcium-potassium conductance oscillator — sigmoidal `tanh`
 calcium activation and `cosh`/`tanh` potassium gating, reusing the runner's numpy
 transcendentals — with rising-edge `v >= 0` crossing detection and no reset. At the
-enrolled depolarising regime (`I = 100`) it is a robust relaxation oscillator whose
+enrolled depolarising regime (`I = 100`) it is a relaxation oscillator whose
 seven upward crossings the Q16.16 cosh/tanh look-up datapath reproduces exactly;
 unlike the polynomial FitzHugh-Nagumo and piecewise-linear McKean oscillators the
 per-step state is not bit-identical to the hand model (numpy versus `math`
 transcendentals through distinct RK4 drivers), so the parity is at the spike-count
-level, robust across the whole `I in [90, 110]` band.
+level, unchanged across the whole `I in [90, 110]` band.
 The Connor-Stevens entry re-derives the exact **macro-step** RK4 recurrence for its
 six-state A-current oscillator: each 1 ms macro step advances 100 inner four-stage RK4
 sub-steps of `dt = 0.01`, and the rising-edge `v >= 0` crossing is taken only on the macro

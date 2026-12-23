@@ -234,7 +234,7 @@ in PFC.  It determines how quickly s saturates with increasing r_e.
 
 **tau_s (100 ms):** The NMDA time constant is the key parameter for
 working memory — it sets the timescale of persistent activity.
-Longer τ_s → more robust maintenance; shorter → faster forgetting.
+Longer τ_s → longer maintenance; shorter → faster forgetting.
 
 ### Coupling Matrix Interpretation
 

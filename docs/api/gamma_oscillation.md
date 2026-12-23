@@ -8,7 +8,7 @@
 `PINGCircuit` simulates a gamma rhythm that arises between pyramidal cells and inhibitory interneurons.
 This page compares it with the cited papers.
 
-> **Resolution notice.** The previous fidelity violations documented in [§4 Gap Analysis](#4-gap-analysis-of-legacy-codebase-vs-cited-papers-resolved) and the unphysiological firing rates in [§5 Empirical Dynamics](#5-empirical-dynamics-of-the-legacy-implementation-resolved) have been **resolved**. The circuit now reliably produces robust 41.2 Hz gamma oscillations explicitly paced by the `tau_gaba` time constant, accurately reflecting the mathematical ground truth. The historical breakdown of the v3.14.0 failure mode remains below for scientific accountability.
+> **Resolution notice.** The previous fidelity violations documented in [§4 Gap Analysis](#4-gap-analysis-of-legacy-codebase-vs-cited-papers-resolved) and the unphysiological firing rates in [§5 Empirical Dynamics](#5-empirical-dynamics-of-the-legacy-implementation-resolved) have been **resolved**. The circuit now reliably produces 41.2 Hz gamma oscillations explicitly paced by the `tau_gaba` time constant, accurately reflecting the mathematical ground truth. The historical breakdown of the v3.14.0 failure mode remains below for scientific accountability.
 
 ---
 
@@ -182,7 +182,7 @@ the rationale for the type ignore is undocumented; mirrors `cli.py:298`).
 | GABA time constant `τ_GABA` | sets the gamma period | sets the gamma period | not present | mechanism missing |
 | Drive | tonic depolarisation via mGluR | tonic input | scalar `drive` argument to `step` | qualitatively similar |
 | Frequency emergence | from `τ_GABA` and synaptic strength | from `τ_GABA`, K_E/I, drive | from `tau_e` / `tau_i` ratio + handweighted | wrong knob |
-| Robustness | gamma over 30–80 Hz physiological window | gamma robust over wide drive range | gamma exists in a narrow drive window only (§5.2) | fragile |
+| Robustness | gamma over 30–80 Hz physiological window | gamma persists over a wide drive range | gamma exists in a narrow drive window only (§5.2) | fragile |
 | RNG | per-simulation seeding | per-simulation seeding | per-instance `np.random.default_rng(seed)` (§6) | aligned (since task #22) |
 
 **Net:** The v3.14.0 implementation was a mean-field-rate model. **This has been fixed.** The new implementation is a full conductance-based model that explicitly integrates `tau_gaba` and properly reproduces the Börgers–Kopell synchronisation mechanics. The restoration tracked as task #11 is completely successfully deployed across 5 native language backends.
@@ -400,7 +400,7 @@ These were the issues this doc surfaced during v3.14.0. **All have been fixed.**
 1. **Cited-paper fidelity gap** — FIXED. The module is fully conductance-based.
 2. **Non-determinism bug** — FIXED by task #22.
 3. **Inhibitory population fires at unphysiological rates** — FIXED. Proper exponential decay integration and absolute refactory implementation `t_ref` has resolved all saturation abnormalities.
-4. **Frequency is not robust** — FIXED. The correct implementation relies securely on the `tau_gaba` pacing.
+4. **Frequency changes with the drive** — FIXED. The correct implementation relies securely on the `tau_gaba` pacing.
 5. **No `run(...)` convenience method** — Users build their own spike-recording loop by design internally, to give maximum flexibility to the execution block.
 
 ---

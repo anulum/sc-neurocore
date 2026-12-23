@@ -200,7 +200,7 @@ if the SNN performs no better than Poisson, it is not exploiting temporal struct
 
 ### 4. Stochastic input for robustness testing
 
-Test whether a network is robust to input spike timing variability by comparing
+Test whether a network tolerates input spike timing variability by comparing
 performance with deterministic vs Poisson inputs at the same mean rate.
 
 ---

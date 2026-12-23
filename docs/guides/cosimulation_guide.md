@@ -62,7 +62,7 @@ python -m pytest tests/test_cosimulation.py -k "Q1616" -v -s
 
 ## Test Structure
 
-The co-simulation suite is organized into four test classes:
+The co-simulation suite is organised into four test classes:
 
 ### TestCoSimulation — Q8.8 Baseline
 
@@ -171,7 +171,7 @@ oscillator: simultaneous classical RK4 over the cubic fast nullcline and
 `tanh`-gated recovery, rising-edge `v >= 1.5` detection, and no reset. Because
 the recovery equation is transcendental, raw state bit identity is not portable
 across math libraries or fixed-point look-up tables. The enrolled observable is
-therefore the robust crossing count. Over 8,000 steps the hand model, schema
+therefore the crossing count, which these differences leave unchanged. Over 8,000 steps the hand model, schema
 runner, and Q16.16 RTL agree exactly on the full silent/single/train set: zero
 crossings at `I=-1.0`, one at `I=0.0`, and three at `I=0.5`.
 
@@ -428,7 +428,7 @@ The two-state `wilson_hr` schema mirrors the maintained polynomial cortical
 model: source capacitance `C=0.8`, simultaneous classical RK4 over membrane `v`
 and recovery `r`, continuous state, and sampled upward `v=0` crossings without
 a reset. Over 5,000 constant-current steps the hand model, schema runner, and
-Q16.16 RTL agree exactly at the robust operating points: 0, 44, 46, 49, and 52
+Q16.16 RTL agree exactly at the operating points away from a rounding boundary: 0, 44, 46, 49, and 52
 crossings at `I=0`, `0.08`, `0.1`, `0.14`, and `0.2`. The nearby `I=0.07` and
 `I=0.075` points are explicit quantisation boundaries where binary64/schema
 counts of 42/43 become 43/44 in Q16.16.

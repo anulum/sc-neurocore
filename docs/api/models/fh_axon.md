@@ -27,7 +27,7 @@ membrane.
 
 ### Historical Significance
 
-The FH model was the first comprehensive quantitative description of
+The FH model was the first quantitative description of
 action potentials in myelinated nerve.  It established:
 
 1. **GHK current formulation** for biological membranes

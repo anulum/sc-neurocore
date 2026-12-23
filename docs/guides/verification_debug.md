@@ -36,7 +36,7 @@ security, and debug features** available in the compiler.
 ### ODE Stability Check (§43)
 
 **Run this FIRST** — before generating any RTL. Verifies that the
-discretized ODE system is numerically stable at the chosen timestep.
+discretised ODE system is numerically stable at the chosen timestep.
 
 ```python
 from sc_neurocore.compiler.intelligence import verify_ode_stability
@@ -297,7 +297,7 @@ for c in checks:
 
 ### Compilation Report (§59)
 
-Generate a comprehensive markdown report:
+Write a Markdown report of all results:
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_compilation_report

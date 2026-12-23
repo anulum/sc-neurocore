@@ -76,6 +76,19 @@ jobs:
           chmod +x "$RUNNER_TEMP/hadolint/hadolint"
           echo "$RUNNER_TEMP/hadolint" >> "$GITHUB_PATH"
 
+      # The official release archive, checked against its published SHA-256.
+      - name: Install the pinned vale binary
+        env:
+          VALE_VERSION: "3.30.0"
+          VALE_SHA256: "7405d6da97dc2484650a96fefad003f844ff968def2d7a816e6953f001ab4819"
+        run: |
+          mkdir -p "$RUNNER_TEMP/vale"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/vale/vale.tar.gz" \
+            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "${VALE_SHA256}  $RUNNER_TEMP/vale/vale.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/vale/vale.tar.gz" -C "$RUNNER_TEMP/vale" vale
+          echo "$RUNNER_TEMP/vale" >> "$GITHUB_PATH"
+
       - name: Install the pinned taplo binary
         # The release publishes no digest; this is the SHA-256 of the asset recorded at its first
         # download, the same binary the workstations run.

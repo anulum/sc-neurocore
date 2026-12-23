@@ -456,7 +456,7 @@ Fastest of all 11 gap models — no `math.exp()`, pure arithmetic.
 
 5. **Zucker, R. S. & Regehr, W. G.** "Short-term synaptic plasticity." Annual Review
    of Physiology 64:355-405, 2002.
-   — Comprehensive review of biological STP mechanisms.
+   — Review of biological STP mechanisms.
 
 6. **Dittman, J. S. et al.** "Interplay between facilitation, depression, and residual
    calcium at three presynaptic terminals." Journal of Neuroscience 20(4):1374-1385, 2000.

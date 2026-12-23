@@ -88,6 +88,20 @@ repos:
         entry: taplo fmt --check
         language: system
         types: [toml]
+      # vale 3.30.0, the release the pre-commit workflow installs after checking its published
+      # SHA-256; the rules are the house style in .vale/styles/House.
+      - id: vale
+        name: documentation prose (vale)
+        entry: vale --no-global --config=.vale.ini --output=line --
+        language: system
+        types: [markdown]
+        # Left out: past entries of the changelog, vendored crates, records of past runs, generated
+        # pages and the journal paper.
+        exclude: |
+          (?x)^(
+            bridge/vendor/.*|results/posner_external_data/.*|docs/API_REFERENCE\.md|
+            docs/_generated/.*|(docs/)?CHANGELOG\.md|paper/paper\.md
+          )$
       - id: docstring-policy-scope
         name: documentation policy scope
         entry: python -m tools.docstring_policy_guard

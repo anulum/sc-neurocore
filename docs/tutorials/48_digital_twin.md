@@ -20,7 +20,7 @@ FPGA hardware introduces errors that don't exist in simulation:
 
 Training without accounting for these produces models that work
 in simulation but fail on silicon. The digital twin injects these
-errors *during training* so the network learns to be robust.
+errors *during training* so the network learns to tolerate them.
 
 ## 1. Create Mismatch Model
 
@@ -70,7 +70,7 @@ print(f"Quantisation error: max={error.max():.6f}, mean={error.mean():.6f}")
 
 The key technique: apply mismatch in the forward pass, but update
 clean weights in the backward pass. The network learns weight values
-that are robust to perturbation:
+that tolerate perturbation:
 
 ```python
 # Training loop with mismatch injection

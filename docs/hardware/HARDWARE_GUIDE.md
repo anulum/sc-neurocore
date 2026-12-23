@@ -47,7 +47,7 @@ If you need width parameterization or custom layer types, extend the generator r
 
 ## 4. SPICE generation for memristive crossbars
 
-The SPICE generator outputs netlists for memristive crossbars. It maps weights in [0,1] to conductances between G_off and G_on. Use this to evaluate analog behavior or device variability.
+The SPICE generator outputs netlists for memristive crossbars. It maps weights in [0,1] to conductances between G_off and G_on. Use this to evaluate analog behaviour or device variability.
 
 Guidelines:
 
@@ -90,7 +90,7 @@ Two validation modes are recommended:
 1. Bit-true validation: compare bitstream outputs for short runs.
 2. Statistical validation: compare output mean and variance for long runs.
 
-Statistical validation is more robust for SC systems and is the preferred method for larger tests.
+Statistical validation tolerates the bit-level variation of SC systems and is the preferred method for larger tests.
 
 ---
 
@@ -108,7 +108,7 @@ Before deploying:
 
 ## 9. Common pitfalls
 
-- Saturation from unnormalized inputs.
+- Saturation from unnormalised inputs.
 - Correlated RNG streams causing biased multiplication.
 - Mismatched bitstream lengths between layers.
 - Forgetting to reset state between runs.
@@ -124,7 +124,7 @@ SNN execution:
 |--------|---------|
 | `sc_aer_encoder.v` | Captures a coalesced spike mask and emits each lowest-index pending address once, with its service-cycle timestamp. |
 | `sc_event_neuron.v` | Q8.8 LIF with membrane integration on input events and decay on periodic leak ticks. |
-| `sc_aer_router.v` | Distributes AER events to target neurons using BRAM connectivity lookup. Sparse fanout serialized. |
+| `sc_aer_router.v` | Distributes AER events to target neurons using BRAM connectivity lookup. Sparse fanout serialised. |
 | `sc_aer_priority_queue.v` | Strict-priority AER queue for downstream backpressure, FIFO ties within priority, sticky drop traps, and critical-event deadline traps. |
 
 The clocked encoder emits one address per clock while pending bits remain.

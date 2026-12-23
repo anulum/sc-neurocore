@@ -484,6 +484,17 @@ fails when a name does not exist, and it counts the examples that Python cannot 
 The second one runs the examples of the pages in its list `PAGES`, each in an empty folder, and compares the output with
 the `text` block under the example. Add a page to the list when all of its examples run.
 
+### Prose of the pages
+
+Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in
+`.vale/styles/House/PlainLanguage.yml` refuses words that praise without saying anything; the message names the word.
+Write the property that was meant: "the noise scale comes from the median" and not a word for being good. Text in
+quotation marks is left alone, so the title of a cited paper stays as printed.
+
+```bash
+vale --no-global --config=.vale.ini docs/api/federated.md
+```
+
 ### File names on the pages
 
 ```bash
