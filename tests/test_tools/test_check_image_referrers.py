@@ -450,6 +450,18 @@ def test_a_redirect_target_gets_no_token(served: tuple[Origin, str]) -> None:
     assert origin.authorisations_seen.count("Bearer granted") == 7
 
 
+def test_a_redirect_target_cannot_ask_for_the_credentials(served: tuple[Origin, str]) -> None:
+    """Only the registry names the token service; the challenge of another host is refused."""
+    origin, base = served
+    with _served() as (store, address):
+        origin.redirects[f"referrers/{IMAGE}"] = f"{address}/v2/{REPOSITORY}/referrers/{IMAGE}"
+        store.token, store.challenge = "granted", _challenge(address)
+        store.token_answer = _json({"token": "granted"})
+        with pytest.raises(ReferrerError, match="unsupported registry challenge"):
+            check(Registry(base, REPOSITORY, ("seat", "secret")), IMAGE, [])
+        assert (store.authorisations_seen, store.credentials_seen) == ([""], [])
+
+
 def test_a_redirect_to_an_address_without_protection_is_refused(
     served: tuple[Origin, str],
 ) -> None:
@@ -466,11 +478,12 @@ def _closed_port() -> int:
         return int(probe.getsockname()[1])
 
 
-def test_an_unreachable_registry_or_token_service_is_reported() -> None:
-    """A refused connection to the registry or to its token realm is reported, not raised raw."""
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "[::1]"])
+def test_an_unreachable_registry_on_the_loopback_interface_is_reported(host: str) -> None:
+    """Each name of the loopback interface is asked over ``http``; a refusal is reported."""
     port = _closed_port()
     with pytest.raises(ReferrerError, match="cannot reach"):
-        check(Registry(f"http://127.0.0.1:{port}", REPOSITORY), IMAGE, [])
+        check(Registry(f"http://{host}:{port}", REPOSITORY), IMAGE, [])
 
 
 def test_an_unreachable_token_realm_is_reported(served: tuple[Origin, str]) -> None:

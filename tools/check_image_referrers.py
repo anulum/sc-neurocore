@@ -28,7 +28,8 @@ the listing as JSON for the release evidence. It never verifies a signature itse
 Registry tokens are fetched the standard way (``WWW-Authenticate: Bearer``), with basic
 credentials from the environment variables named on the command line. Every address, also
 the one that a challenge or a redirect names, must be ``https``, or ``http`` on the loopback
-interface, and a redirect target never receives the token or the credentials.
+interface. A redirect target never receives the token or the credentials, and a challenge
+of its own is not answered.
 """
 
 from __future__ import annotations
@@ -129,14 +130,16 @@ class Registry:
         self.token: str | None = None
 
     def _send(self, url: str, accept: str) -> tuple[int, bytes, str]:
-        """Return the status, body and bearer challenge of one ``GET``, keeping error statuses."""
+        """Return the status, body and own challenge of one ``GET``, keeping error statuses."""
         request = _request(url, accept, None if self.token is None else f"Bearer {self.token}")
         try:
             with _OPENER.open(request, timeout=30) as response:
                 return response.status, response.read(MAX_DOCUMENT_BYTES + 1), ""
         except urllib.error.HTTPError as error:
             with error:
-                return error.code, b"", error.headers.get("WWW-Authenticate", "")
+                # a redirect target that asks for credentials is not the registry
+                asked = error.url == url
+                return error.code, b"", error.headers.get("WWW-Authenticate", "") if asked else ""
         except urllib.error.URLError as error:
             raise ReferrerError(f"cannot reach {url}: {error.reason}") from error
 
