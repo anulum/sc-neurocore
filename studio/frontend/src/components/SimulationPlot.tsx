@@ -7,7 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { selectStudioHeatmapPoint } from "../studioHeatmapSelection";
-import { useRef, useEffect, useCallback, useState } from "react";
+import { useRef, useEffect, useCallback, useState, type CSSProperties } from "react";
 import { useStudioStore } from "../stores/studio";
 import type {
   AnalysisResultMetadata,
@@ -79,6 +79,24 @@ function resultMetadata(result: AnalysisResult): AnalysisResultMetadata | null {
 }
 
 /**
+ * Place a reading beside the pointer, on the sides where the plot has more room.
+ *
+ * It then breaks into rows where it needs them and never leaves the plot.
+ *
+ * @param x - Where the pointer is, from the left edge of the plot.
+ * @param y - The same from its upper edge.
+ * @param width - The width of the plot.
+ * @param height - Its height.
+ * @returns The two edges the reading is held by.
+ */
+function besidePointer(x: number, y: number, width: number, height: number): CSSProperties {
+  return {
+    ...(x > width / 2 ? { right: width - x + 10 } : { left: x + 10 }),
+    ...(y > height / 2 ? { bottom: height - y + 10 } : { top: y + 10 }),
+  };
+}
+
+/**
  * The plot panel: one canvas, and whichever view the active tab calls for.
  *
  * The drawing lives in `../plots`; this owns the canvas, the interaction state
@@ -94,7 +112,7 @@ export default function SimulationPlot() {
   const containerRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef({ xMin: NaN, xMax: NaN, yMin: NaN, yMax: NaN });
   const dragRef = useRef<{ startX: number; origXMin: number; origXMax: number } | null>(null);
-  const [tooltip, setTooltip] = useState<{ x: number; y: number; text: string } | null>(null);
+  const [tooltip, setTooltip] = useState<{ place: CSSProperties; text: string } | null>(null);
   const [traceShown, setTraceShown] = useState(false);
   const [dataTableShown, setDataTableShown] = useState(false);
   const crosshairRef = useRef<number | null>(null);
@@ -261,8 +279,7 @@ export default function SimulationPlot() {
     ).join(" ");
     crosshairRef.current = e.clientX - rect.left;
     setTooltip({
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      place: besidePointer(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height),
       text: `t=${sampleTime.toFixed(1)} step=${step} ${vals}`,
     });
     draw();
@@ -408,96 +425,98 @@ export default function SimulationPlot() {
   }, [clearInteraction, draw]);
 
   return (
-    <div ref={containerRef} style={{
-      flex: 1, position: "relative", overflow: "hidden",
-    }}>
+    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
       <h2 className="visually-hidden">{panelTitle(activeTab)}</h2>
-      {emptyGuidance !== null && (
-        <div className="view-empty" role="status">
-          <h3>{emptyGuidance.title}</h3>
-          <p>{emptyGuidance.detail}</p>
-          {emptyGuidance.action !== null && emptyGuidance.actionLabel !== null && (
-            <button type="button" className="btn-simulate btn btn--primary"
-              disabled={store.isSimulating}
-              onClick={emptyActions[emptyGuidance.action]}>
-              {emptyGuidance.actionLabel}
-            </button>
-          )}
+      {emptyGuidance === null && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "4px 8px", borderBottom: "1px solid var(--border)" }}>
+          <EvidenceSummaryStrip variant="row" items={[
+            ...(analysisMetadata ? buildAnalysisEvidenceItems(analysisMetadata) : []),
+            ...(simulationMetadata ? buildSimulationEvidenceItems(simulationMetadata) : []),
+          ]} />
+          <button
+            type="button"
+            aria-pressed={dataTableShown}
+            onClick={() => { setDataTableShown((shown) => !shown); }}
+            style={{
+              fontSize: "var(--fs-body)", whiteSpace: "nowrap",
+              background: "var(--bg-secondary)", color: "var(--text-secondary)",
+              border: "1px solid var(--control-border)", borderRadius: 3, padding: "2px 8px", cursor: "pointer",
+            }}
+          >Data table</button>
         </div>
       )}
-      {outdated && <OutdatedResultNotice key={activeTab} />}
-      {tooltip && (
-        <div style={{
-          position: "absolute", left: tooltip.x + 10, top: tooltip.y - 24,
-          background: "rgba(22,27,34,0.95)", color: "#e6edf3",
-          padding: "2px 6px", borderRadius: 3, fontSize: "var(--fs-body)",
-          fontFamily: "var(--font-mono)", pointerEvents: "none",
-          border: "1px solid var(--border)", whiteSpace: "nowrap",
-        }}>{tooltip.text}</div>
-      )}
-      {analysisMetadata && (
-        <EvidenceSummaryStrip variant="overlay" items={buildAnalysisEvidenceItems(analysisMetadata)} />
-      )}
-      {simulationMetadata && (
-        <EvidenceSummaryStrip variant="overlay" items={buildSimulationEvidenceItems(simulationMetadata)} />
-      )}
-      {emptyGuidance === null && <button
-        type="button"
-        aria-pressed={dataTableShown}
-        onClick={() => { setDataTableShown((shown) => !shown); }}
-        style={{
-          position: "absolute", right: 8, bottom: 8, zIndex: 2, fontSize: "var(--fs-body)",
-          background: "var(--bg-secondary)", color: "var(--text-secondary)",
-          border: "1px solid var(--control-border)", borderRadius: 3, padding: "2px 8px", cursor: "pointer",
-        }}
-      >Data table</button>}
-      {emptyGuidance === null && dataTableShown && (
-        <div style={{
-          position: "absolute", right: 8, bottom: 36, zIndex: 2, maxHeight: "60%", overflow: "auto",
-          background: "var(--bg-secondary)", border: "1px solid var(--border)", padding: 6, fontSize: "var(--fs-body)",
-        }}>
-          {viewDescription === null ? (
-            <p style={{ margin: 0 }}>Nothing has run yet.</p>
-          ) : (
-            <table style={{ borderCollapse: "collapse" }}>
-              <caption style={{ captionSide: "top", textAlign: "left" }}>{viewDescription.table.caption}</caption>
-              <thead>
-                <tr>
-                  {viewDescription.table.columns.map((column) => (
-                    <th key={column} scope="col" style={{ textAlign: "left", padding: "1px 6px" }}>{column}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {viewDescription.table.rows.map((row, rowIndex) => (
-                  <tr key={rowIndex}>
-                    {row.map((value, columnIndex) => columnIndex === 0
-                      ? <th key={columnIndex} scope="row" style={{ textAlign: "left", padding: "1px 6px" }}>{value}</th>
-                      : <td key={columnIndex} style={{ padding: "1px 6px" }}>{value}</td>)}
+      <div ref={containerRef} style={{ flex: 1, minHeight: 0, position: "relative", overflow: "hidden" }}>
+        {emptyGuidance !== null && (
+          <div className="view-empty" role="status">
+            <h3>{emptyGuidance.title}</h3>
+            <p>{emptyGuidance.detail}</p>
+            {emptyGuidance.action !== null && emptyGuidance.actionLabel !== null && (
+              <button type="button" className="btn-simulate btn btn--primary"
+                disabled={store.isSimulating}
+                onClick={emptyActions[emptyGuidance.action]}>
+                {emptyGuidance.actionLabel}
+              </button>
+            )}
+          </div>
+        )}
+        {outdated && <OutdatedResultNotice key={activeTab} />}
+        {tooltip && (
+          <div style={{
+            position: "absolute", ...tooltip.place, zIndex: 1,
+            background: "rgba(22,27,34,0.95)", color: "#e6edf3",
+            padding: "2px 6px", borderRadius: 3, fontSize: "var(--fs-body)",
+            fontFamily: "var(--font-mono)", pointerEvents: "none",
+            border: "1px solid var(--border)",
+          }}>{tooltip.text}</div>
+        )}
+        {emptyGuidance === null && dataTableShown && (
+          <div style={{
+            position: "absolute", right: 8, top: 8, zIndex: 2, maxWidth: "calc(100% - 16px)", maxHeight: "60%", overflow: "auto",
+            background: "var(--bg-secondary)", border: "1px solid var(--border)", padding: 6, fontSize: "var(--fs-body)",
+          }}>
+            {viewDescription === null ? (
+              <p style={{ margin: 0 }}>Nothing has run yet.</p>
+            ) : (
+              <table style={{ borderCollapse: "collapse" }}>
+                <caption style={{ captionSide: "top", textAlign: "left" }}>{viewDescription.table.caption}</caption>
+                <thead>
+                  <tr>
+                    {viewDescription.table.columns.map((column) => (
+                      <th key={column} scope="col" style={{ textAlign: "left", padding: "1px 6px" }}>{column}</th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-      <canvas ref={canvasRef}
-        role="img"
-        aria-label={emptyGuidance !== null
-          ? emptyViewDescription(activeTab, emptyGuidance)
-          : plotDescription(panelTitle(activeTab), result, traceShown, viewDescription?.sentence ?? null)}
-        onClick={handleCanvasClick}
-        onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={clearInteractionAndDraw}
-        onDoubleClick={resetZoom}
-        style={{
-          position: "absolute", top: 0, left: 0, width: "100%", height: "100%",
-          cursor: activeTab === "heatmap" ? "crosshair" :
-                  activeTab === "trace" ? "grab" : "default",
-        }} />
+                </thead>
+                <tbody>
+                  {viewDescription.table.rows.map((row, rowIndex) => (
+                    <tr key={rowIndex}>
+                      {row.map((value, columnIndex) => columnIndex === 0
+                        ? <th key={columnIndex} scope="row" style={{ textAlign: "left", padding: "1px 6px" }}>{value}</th>
+                        : <td key={columnIndex} style={{ padding: "1px 6px" }}>{value}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        )}
+        <canvas ref={canvasRef}
+          role="img"
+          aria-label={emptyGuidance !== null
+            ? emptyViewDescription(activeTab, emptyGuidance)
+            : plotDescription(panelTitle(activeTab), result, traceShown, viewDescription?.sentence ?? null)}
+          onClick={handleCanvasClick}
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={clearInteractionAndDraw}
+          onDoubleClick={resetZoom}
+          style={{
+            position: "absolute", top: 0, left: 0, width: "100%", height: "100%",
+            cursor: activeTab === "heatmap" ? "crosshair" :
+                    activeTab === "trace" ? "grab" : "default",
+          }} />
+      </div>
     </div>
   );
 }

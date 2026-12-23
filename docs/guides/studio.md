@@ -534,9 +534,12 @@ would get too low for that, a view leaves out whole sentences and never half of
 one: the dashboard of a characterisation then points to the data table, and the
 elasticities say how many of the parameters have a bar.
 
+The class, the source and the digests of the result stand in a row above the
+plot. Only the reading beside the pointer and an open data table lie over it.
+
 The canvas is pixels, so it names itself with a sentence a screen reader
 reads: the variables, the run's length and step, its spike count, and each
-variable's range and final value. **Data table** (bottom right of the plot)
+variable's range and final value. **Data table** (above the plot, on the right)
 shows the same numbers as a table. Both are read from the display projection
 the server sends, whose bucket extrema keep every minimum and maximum and whose
 last sample is the run's last, so they are the run's own values. Other views

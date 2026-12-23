@@ -15,7 +15,7 @@ export interface EvidenceSummaryItem {
 }
 
 /** Where the strip is being shown, which decides how it is laid out. */
-export type EvidenceSummaryVariant = "banner" | "grid" | "overlay" | "panel";
+export type EvidenceSummaryVariant = "banner" | "grid" | "panel" | "row";
 
 /**
  * The container style for one placement.
@@ -45,24 +45,17 @@ function buildContainerStyle(variant: EvidenceSummaryVariant): CSSProperties {
       color: "var(--text-muted)",
     };
   }
-  if (variant === "overlay") {
+  if (variant === "row") {
     return {
-      position: "absolute",
-      top: 8,
-      right: 8,
-      zIndex: 2,
+      flex: 1,
+      minWidth: 0,
       display: "flex",
-      gap: 10,
+      columnGap: 10,
       flexWrap: "wrap",
-      maxWidth: "calc(100% - 16px)",
-      padding: "4px 8px",
-      border: "1px solid var(--border)",
-      borderRadius: 4,
-      background: "rgba(13,17,23,0.92)",
+      overflowWrap: "anywhere",
       color: "var(--text-secondary)",
       fontFamily: "var(--font-mono)",
       fontSize: "var(--fs-body)",
-      pointerEvents: "none",
     };
   }
   return {
@@ -92,7 +85,7 @@ function renderItem(item: EvidenceSummaryItem, variant: EvidenceSummaryVariant) 
       </div>
     );
   }
-  if (variant === "grid" || variant === "overlay") {
+  if (variant === "grid" || variant === "row") {
     return <span key={item.label}>{item.label} {item.value}</span>;
   }
   return <div key={item.label}>{item.label} {item.value}</div>;

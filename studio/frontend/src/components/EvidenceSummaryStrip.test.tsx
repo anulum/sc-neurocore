@@ -27,10 +27,10 @@ describe("EvidenceSummaryStrip", () => {
     expect(html).toContain("artifact pipeline/evidence.json");
   });
 
-  it("renders overlay evidence without changing label content", () => {
+  it("renders a row of evidence without changing label content", () => {
     const html = renderToStaticMarkup(
       <EvidenceSummaryStrip
-        variant="overlay"
+        variant="row"
         items={[
           { label: "class", value: "simulation" },
           { label: "out", value: "aaaaaaaaaa" },

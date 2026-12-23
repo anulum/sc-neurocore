@@ -19,7 +19,7 @@ import type { AnalysisResultMetadata, SimulationRunMetadata } from "./api/client
 import type { EvidenceSummaryItem } from "./components/EvidenceSummaryStrip";
 
 /**
- * Describe a simulation run for the strip under its plot.
+ * Describe a simulation run for the row above its plot.
  *
  * @param metadata - The run's metadata.
  * @returns The items to show, in reading order.
@@ -35,7 +35,7 @@ export function buildSimulationEvidenceItems(metadata: SimulationRunMetadata): E
 }
 
 /**
- * Describe an analysis result for the strip under its plot.
+ * Describe an analysis result for the row above its plot.
  *
  * @param metadata - The result's metadata.
  * @returns The items to show, in reading order.

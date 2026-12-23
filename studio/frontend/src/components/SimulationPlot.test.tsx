@@ -106,6 +106,18 @@ describe("SimulationPlot", () => {
     expect(host.querySelector("button")?.disabled).toBe(true);
   });
 
+  it("opens the table of the run and puts it away again, and its button says which it is", () => {
+    show();
+    const button = host.querySelector("button");
+    const table = () => [button?.getAttribute("aria-pressed"), host.querySelector("table")?.textContent.includes("0.1") ?? null];
+    expect(button?.textContent).toBe("Data table");
+    expect(table()).toEqual(["false", null]);
+    act(() => { button?.click(); });
+    expect(table()).toEqual(["true", true]);
+    act(() => { button?.click(); });
+    expect(table()).toEqual(["false", null]);
+  });
+
   it("keeps the trace view's table and heading", () => {
     show();
 

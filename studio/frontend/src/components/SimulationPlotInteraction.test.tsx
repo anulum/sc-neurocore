@@ -128,6 +128,24 @@ it("keeps the cursor sample anchored and converts a drag using only the time axi
   expect(host.textContent).toContain("step=250 ");
 });
 
+it("holds the reading by the edges with more room, so that it stays on the plot", () => {
+  /** Where the reading stands for a pointer at this place of the plot. */
+  const placed = (x: number, y: number) => {
+    act(() => { canvas.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX: 20 + x, clientY: 10 + y })); });
+    const reading = Array.from(host.querySelectorAll("div")).find((element) => element.children.length === 0 && element.textContent.startsWith("t="));
+    if (reading === undefined) throw new Error("The plot shows no reading");
+    const { left, right, top, bottom } = reading.style;
+    return { left, right, top, bottom };
+  };
+
+  expect(placed(100, 60)).toEqual({ left: "110px", right: "", top: "70px", bottom: "" });
+  expect(placed(300, 60)).toEqual({ left: "", right: "110px", top: "70px", bottom: "" });
+  expect(placed(300, 250)).toEqual({ left: "", right: "110px", top: "", bottom: "60px" });
+  expect(placed(100, 250)).toEqual({ left: "110px", right: "", top: "", bottom: "60px" });
+  // In the middle there is as much room on both sides.
+  expect(placed(200, 150)).toEqual({ left: "210px", right: "", top: "160px", bottom: "" });
+});
+
 it("discards a pending drag and previous readings on replacement or tab change", () => {
   gesture("wheel", 156, -1);
   gesture("mousedown", 156);

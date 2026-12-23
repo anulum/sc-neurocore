@@ -9,7 +9,7 @@
 /** Real catalogue data through display reduction, interaction and downloads. */
 
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { CompareResponse, SimulateResponse } from "../src/api/types";
 import { parseStudioJson } from "../src/studioJson";
 
@@ -417,6 +417,40 @@ test("A/B comparison replays the saved seed and applies the configured sine to b
   await expect(page.getByRole("img", { name: /^A\/B comparison\./ })).toBeVisible();
   await page.getByRole("button", { name: "Data table", exact: true }).click();
   await expect(page.getByRole("table", { name: "A/B comparison", exact: true })).toContainText("AdExNeuron");
+});
+
+test("nothing stands over the plot but the reading at the pointer, which stays on it", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const simulated = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok());
+  await page.goto("./");
+  await simulated;
+  const plot = page.getByRole("img", { name: /^Trace of / });
+  await expect(plot).toBeVisible();
+  /** The room an element takes on the page. */
+  const room = async (element: Locator) => {
+    const box = await element.boundingBox();
+    if (box === null) throw new Error("The element has no browser geometry");
+    return { left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
+  };
+
+  for (const width of [1280, 1000]) {
+    await page.setViewportSize({ width, height: 720 });
+    const canvas = await room(plot);
+    // The canvas is as large as its panel, and what says which run it is stands above it.
+    for (const beside of [page.getByText("class simulation", { exact: true }), page.getByRole("button", { name: "Data table", exact: true })]) {
+      await expect(beside).toBeVisible();
+      expect((await room(beside)).bottom).toBeLessThanOrEqual(canvas.top);
+    }
+    for (const [across, down] of [[0.02, 0.03], [0.98, 0.03], [0.98, 0.97], [0.02, 0.97], [0.5, 0.5]] as const) {
+      await page.mouse.move(canvas.left + 52 + (canvas.right - canvas.left - 64) * across, canvas.top + (canvas.bottom - canvas.top) * down);
+      const reading = await room(page.getByText(/^t=.* step=\d+ /));
+      expect([reading.left >= canvas.left, reading.right <= canvas.right, reading.top >= canvas.top, reading.bottom <= canvas.bottom])
+        .toEqual([true, true, true, true]);
+    }
+  }
 });
 
 test("a zoomed trace and its spikes end at the edges of their panels", async ({ page }) => {
