@@ -1,10 +1,13 @@
 # Neuromorphic Control
 
-Spike-domain control theory primitives. Gains are synaptic weights, integration is membrane dynamics.
+PID control, state estimation and linear-quadratic regulation.
 
-- `SpikingPID` — Population-coded PID controller. Error → rate-coded spike populations → P/I/D channels → control output. (Stagsted 2020, RSS)
-- `SpikingKalmanFilter` — State estimation with spike-compatible dynamics. Predict + update cycle, Kalman gain as weight matrix.
-- `SpikingLQR` — Linear Quadratic Regulator. Optimal gain computed via discrete algebraic Riccati equation. `u = -K @ x`. (SNN-LQR-EMSIF, Nature Scientific Reports 2025)
+- `SpikingPID`: PID controller. `step` returns the output as a number; `step_spike` returns the size of the P, I and D
+  parts as spikes of three neuron populations, without their signs.
+- `SpikingKalmanFilter`: linear Kalman filter, a prediction and an update in every step. It computes with ordinary
+  numbers.
+- `SpikingLQR`: linear-quadratic regulator, `u = -K @ x`, with the gain from the discrete Riccati recursion. It computes
+  with ordinary numbers.
 
 ```python
 from sc_neurocore.control import SpikingPID, SpikingKalmanFilter, SpikingLQR

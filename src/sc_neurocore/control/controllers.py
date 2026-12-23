@@ -6,18 +6,21 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Neuromorphic control theory primitives
 
-"""Spike-domain control: PID, Kalman filter, LQR.
+"""PID control, Kalman filter and linear-quadratic regulator.
 
-All controllers use population-coded spike representations.
-Gains are synaptic weights, integration is membrane dynamics.
-No SNN library provides control-theory primitives.
+The PID controller also gives its output as spikes of three neuron
+populations. The Kalman filter and the regulator compute with ordinary
+numbers. Their gains are matrices that a synaptic layer can take as weights;
+no neuron is simulated here.
 
-Reference: Stagsted et al. 2020 (RSS) — spiking PID on Loihi
-           SNN-LQR-EMSIF (Nature Scientific Reports 2025)
+References
+----------
+R. K. Stagsted et al., "Towards neuromorphic control: A spiking neural network
+based PID controller for UAV", Robotics: Science and Systems XVI, 2020,
+https://doi.org/10.15607/RSS.2020.XVI.074
 """
 
 from __future__ import annotations
-
 
 from typing import Any
 
@@ -25,19 +28,19 @@ import numpy as np
 
 
 class SpikingPID:
-    """Population-coded PID controller.
+    """PID controller with a number or three spike populations as its output.
 
-    Error → rate-coded spike populations → P/I/D populations →
-    output current. Gains are synaptic weights.
+    ``step`` returns the output as a number, ``step_spike`` the size of its
+    three parts as spikes. Both move the same state by one timestep.
 
     Parameters
     ----------
     Kp, Ki, Kd : float
-        PID gains (encoded as synaptic weights).
+        Gains of the proportional, integral and derivative part.
     n_neurons : int
-        Population size per channel.
+        Neurons in each of the three populations.
     dt : float
-        Timestep.
+        Timestep. The derivative part is zero unless it is positive.
     """
 
     def __init__(
@@ -56,6 +59,13 @@ class SpikingPID:
         self._integral = 0.0
         self._prev_error = 0.0
 
+    def _advance(self, error: float) -> tuple[float, float, float]:
+        """Move the state by one timestep and return the P, I and D parts."""
+        self._integral += error * self.dt
+        derivative = (error - self._prev_error) / self.dt if self.dt > 0 else 0.0
+        self._prev_error = error
+        return self.Kp * error, self.Ki * self._integral, self.Kd * derivative
+
     def step(self, error: float) -> float:
         """Compute PID output for one timestep.
 
@@ -66,35 +76,41 @@ class SpikingPID:
 
         Returns
         -------
-        float — control output
+        float
+            Control output, the sum of the P, I and D parts.
         """
-        self._integral += error * self.dt
-        derivative = (error - self._prev_error) / self.dt if self.dt > 0 else 0.0
-        self._prev_error = error
-        return self.Kp * error + self.Ki * self._integral + self.Kd * derivative
+        proportional, integral, derivative = self._advance(error)
+        return proportional + integral + derivative
 
     def step_spike(
         self, error: float, rng: np.random.RandomState | None = None
     ) -> np.ndarray[Any, Any]:
-        """Compute PID output as spike population.
+        """Compute the PID output for one timestep as spikes.
 
-        Returns binary spike vector of shape (3 * n_neurons,) representing
-        [P_population, I_population, D_population].
+        Every neuron of a population fires with the same probability, a tenth
+        of the absolute value of its part of the output and at most one. The
+        spikes therefore carry the size of a part, not its sign.
+
+        Parameters
+        ----------
+        error : float
+            Setpoint - measurement.
+        rng : np.random.RandomState | None, default=None
+            Source of the random numbers. None starts one from seed 0 in every
+            call, so that every call compares the rates with the same numbers.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            Zeros and ones of shape (3 * n_neurons,), first the P population,
+            then I, then D.
         """
         if rng is None:
             rng = np.random.RandomState(0)
-        output = self.step(error)
-
-        # Population-code each component
-        p_rate = np.clip(abs(self.Kp * error) / 10, 0, 1)
-        i_rate = np.clip(abs(self.Ki * self._integral) / 10, 0, 1)
-        d_rate = np.clip(abs(self.Kd * (error - self._prev_error)) / 10, 0, 1)
-
-        p_spikes = (rng.random(self.n_neurons) < p_rate).astype(np.int8)
-        i_spikes = (rng.random(self.n_neurons) < i_rate).astype(np.int8)
-        d_spikes = (rng.random(self.n_neurons) < d_rate).astype(np.int8)
-
-        return np.concatenate([p_spikes, i_spikes, d_spikes])
+        rates = [min(abs(part) / 10, 1.0) for part in self._advance(error)]
+        return np.concatenate(
+            [(rng.random(self.n_neurons) < rate).astype(np.int8) for rate in rates]
+        )
 
     def reset(self) -> None:
         """Forget the accumulated error and the last one; the gains stay."""
@@ -103,10 +119,10 @@ class SpikingPID:
 
 
 class SpikingKalmanFilter:
-    """Spike-domain Kalman filter for state estimation.
+    """Linear Kalman filter for state estimation.
 
-    State prediction and correction using LIF-based integration.
-    Kalman gain encoded as synaptic weight matrix.
+    The Kalman gain is computed anew in every update; it is a matrix that a
+    synaptic layer could take as weights.
 
     Parameters
     ----------
@@ -171,10 +187,10 @@ class SpikingKalmanFilter:
 
 
 class SpikingLQR:
-    """Spike-domain Linear Quadratic Regulator.
+    """Discrete-time linear-quadratic regulator.
 
-    Computes optimal gain K from system matrices (A, B, Q, R).
-    Control law: u = -K @ x. Weights derived analytically.
+    Computes the gain K from the system matrices (A, B, Q, R) once, by at most
+    200 rounds of the Riccati recursion. Control law: u = -K @ x.
 
     Parameters
     ----------

@@ -1,28 +1,17 @@
 # Tutorial 79: Neuromorphic Control
 
-Spike-domain control theory: PID controllers, Kalman filters, and LQR
-regulators implemented with population-coded spike representations.
-Every control signal is represented as a spike train. Hardware latency,
-power and deployment suitability require measurements on a specific
-device and control loop.
+A PID controller that can give its output as spikes, a Kalman filter and a
+linear-quadratic regulator. Only the PID controller has a spike output; the
+other two compute with ordinary numbers.
 
-## Why Spike-Based Control
-
-Traditional control: sensor → ADC → digital controller → DAC → actuator.
-Spike control: sensor → spike encoder → spike controller → actuator.
-
-| Property | Conventional digital PID | Spike-domain representation |
-|----------|--------------------------|-----------------------------|
-| Update | Sampled at a configured rate | Driven by encoded events |
-| Signal | Numeric control value | Population-coded spike train |
-
-This tutorial demonstrates the software representation. It does not
-establish a latency or energy advantage for robotics or other devices.
+This tutorial shows the software. It makes no statement about latency, power
+or suitability for a device; those need measurements on that device and in
+its control loop.
 
 ## Spiking PID Controller
 
-Population-coded PID with separate neural populations for P, I, and D
-channels:
+PID control with a separate neuron population for each of the P, I and D
+parts:
 
 ```python
 import numpy as np
@@ -32,7 +21,7 @@ pid = SpikingPID(
     Kp=1.0,         # proportional gain
     Ki=0.1,         # integral gain
     Kd=0.01,        # derivative gain
-    n_neurons=10,   # neurons per channel (30 total: P+I+D)
+    n_neurons=10,   # neurons per part (30 in all)
     dt=0.01,        # timestep (10 ms)
 )
 
@@ -41,43 +30,45 @@ setpoint = 1.0
 measurement = 0.0
 trajectory = []
 
-for step in range(200):
+for step in range(400):
     error = setpoint - measurement
     control = pid.step(error)
     measurement += control * 0.01  # simple plant: integrator
     trajectory.append(measurement)
 
 print(f"Final value: {trajectory[-1]:.4f}")
-print(f"Settling time: {next(i for i, v in enumerate(trajectory) if abs(v - 1.0) < 0.05) * 10} ms")
+settled = next(i for i, v in enumerate(trajectory) if abs(v - 1.0) < 0.05)
+print(f"Within 5 % of the setpoint after {(settled + 1) * 10} ms")
 
-# Spike-domain output: population-coded P/I/D channels
+# The same controller, one step further, with spikes as output
 rng = np.random.RandomState(42)
 spike_output = pid.step_spike(error=0.5, rng=rng)
 print(f"Spike output shape: {spike_output.shape}")  # (30,) = [P(10), I(10), D(10)]
-print(f"P channel rate: {spike_output[:10].mean():.2f}")
-print(f"I channel rate: {spike_output[10:20].mean():.2f}")
-print(f"D channel rate: {spike_output[20:30].mean():.2f}")
+print(f"P population: {spike_output[:10].mean():.2f}")
+print(f"I population: {spike_output[10:20].mean():.2f}")
+print(f"D population: {spike_output[20:30].mean():.2f}")
 ```
 
 ### Population Coding
 
-Each control channel (P, I, D) uses a population of neurons with
-different preferred values. The population spike rate encodes the
-control signal magnitude:
+All neurons of a population fire with the same probability in a step. It is a
+tenth of the absolute value of that part of the output, and at most one:
 
 ```text
-Control value 0.5 → population fires at ~50% of max rate
-Control value 1.0 → population fires at ~100% of max rate
-Control value 0.0 → population is silent
+Part of the output   0.0  → no neuron fires
+Part of the output   5.0  → each neuron fires with probability 0.5
+Part of the output -10.0  → every neuron fires
 ```
 
-This provides graceful degradation (losing a neuron reduces resolution,
-doesn't crash the controller) and natural noise filtering.
+The spikes carry the size of a part and not its sign. Scale the gains so that
+the parts stay below ten where their size matters. The derivative part jumps
+with the first error, as in `step`, because the controller starts from an
+error of zero.
 
 ## Spiking Kalman Filter
 
-State estimation from noisy measurements using spike-based
-predict-update cycles:
+State estimation from noisy measurements, a prediction and an update in
+every step:
 
 ```python
 from sc_neurocore.control import SpikingKalmanFilter
@@ -98,6 +89,7 @@ kf = SpikingKalmanFilter(
 )
 
 # Track a moving target with noisy measurements
+rng = np.random.RandomState(7)
 true_x, true_y = 0.0, 0.0
 vx, vy = 0.1, 0.05
 estimates = []
@@ -106,8 +98,8 @@ for t in range(100):
     true_x += vx
     true_y += vy
     # Noisy measurement
-    z = np.array([true_x + np.random.randn() * 0.1,
-                  true_y + np.random.randn() * 0.1])
+    z = np.array([true_x + rng.randn() * 0.1,
+                  true_y + rng.randn() * 0.1])
     state = kf.step(z)
     estimates.append(state[:2].copy())
 
@@ -122,7 +114,7 @@ Optimal control for linear systems with quadratic cost:
 ```python
 from sc_neurocore.control import SpikingLQR
 
-# Inverted pendulum: state = [angle, angular_velocity]
+# A rotating mass: state = [angle, angular_velocity]
 A = np.array([[1.0, 0.1],   # angle += omega * dt
               [0.0, 1.0]])  # omega += torque * dt
 B = np.array([[0.0],
@@ -144,31 +136,15 @@ print(f"Final angle:   {trajectory[-1][0]:.6f} rad")
 print(f"Converged: {abs(trajectory[-1][0]) < 0.001}")
 ```
 
-## FPGA Deployment
+The gain is computed once, when the regulator is made, by at most 200 rounds
+of the Riccati recursion.
 
-All controllers map to small FPGA designs:
+## Hardware
 
-| Controller | LUTs (est.) | Latency | Power |
-|-----------|-------------|---------|-------|
-| Spiking PID (30 neurons) | ~200 | 1 clock cycle | ~50 µW |
-| Spiking Kalman (4 states) | ~500 | 4 clock cycles | ~200 µW |
-| Spiking LQR (2 states) | ~300 | 2 clock cycles | ~100 µW |
-
-```python
-# Export controller for FPGA
-pid.export_fpga("pid_ice40.v", target="ice40")
-# Generates synthesisable SystemVerilog with fixed-point coefficients
-```
-
-## Applications
-
-| Application | Controller | Why Spike |
-|-------------|-----------|-----------|
-| Robotic arm | PID | Microsecond response, low power |
-| Drone stabilisation | LQR | Optimal control at microwatt power |
-| BCI cursor | Kalman | State estimation from neural spikes |
-| Prosthetic hand | PID + Kalman | Sensory feedback + motor control |
-| Autonomous vehicle | LQR + Kalman | Sensor fusion + path tracking |
+The package generates no hardware description for these three classes.
+`lqr.gain_matrix` returns the gain as an array that you can use as the weight
+matrix of a layer; the [deployment tutorial](14_network_export_deployment.md)
+shows how weights leave the package.
 
 ## References
 

@@ -19085,33 +19085,33 @@ Usage::
 ## Module `control.controllers`
 
 ### Class `SpikingPID`
-Population-coded PID controller.
+PID controller with a number or three spike populations as its output.
 
-Error → rate-coded spike populations → P/I/D populations →
-output current. Gains are synaptic weights.
+``step`` returns the output as a number, ``step_spike`` the size of its
+three parts as spikes. Both move the same state by one timestep.
 
 Parameters
 ----------
 Kp, Ki, Kd : float
-    PID gains (encoded as synaptic weights).
+    Gains of the proportional, integral and derivative part.
 n_neurons : int
-    Population size per channel.
+    Neurons in each of the three populations.
 dt : float
-    Timestep.
+    Timestep. The derivative part is zero unless it is positive.
 
 - **__init__**(Kp, Ki, Kd, n_neurons, dt)
 - **step**(error)
   - Compute PID output for one timestep.
 - **step_spike**(error, rng)
-  - Compute PID output as spike population.
+  - Compute the PID output for one timestep as spikes.
 - **reset**()
   - Forget the accumulated error and the last one; the gains stay.
 
 ### Class `SpikingKalmanFilter`
-Spike-domain Kalman filter for state estimation.
+Linear Kalman filter for state estimation.
 
-State prediction and correction using LIF-based integration.
-Kalman gain encoded as synaptic weight matrix.
+The Kalman gain is computed anew in every update; it is a matrix that a
+synaptic layer could take as weights.
 
 Parameters
 ----------
@@ -19139,10 +19139,10 @@ R : ndarray
   - Return to a zero state estimate with the identity as its covariance.
 
 ### Class `SpikingLQR`
-Spike-domain Linear Quadratic Regulator.
+Discrete-time linear-quadratic regulator.
 
-Computes optimal gain K from system matrices (A, B, Q, R).
-Control law: u = -K @ x. Weights derived analytically.
+Computes the gain K from the system matrices (A, B, Q, R) once, by at most
+200 rounds of the Riccati recursion. Control law: u = -K @ x.
 
 Parameters
 ----------

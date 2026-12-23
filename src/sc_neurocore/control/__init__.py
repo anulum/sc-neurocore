@@ -4,9 +4,9 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Neuromorphic control theory
+# SC-NeuroCore — Control and state estimation
 
-"""Spike-domain PID, Kalman filter, LQR for robotics and automation."""
+"""PID control with spike output, a Kalman filter and a linear-quadratic regulator."""
 
 from .controllers import SpikingPID, SpikingKalmanFilter, SpikingLQR
 
