@@ -284,7 +284,7 @@ const MODEL_ROW_NAME = {
     minWidth: 0,
 };
 
-/** A model's name, cut with an ellipsis rather than running under the badges. */
+/** A model's name, cut with an ellipsis only when it is longer than the list is wide. */
 const MODEL_ROW_NAME_TEXT = {
     overflow: "hidden",
     textOverflow: "ellipsis",
@@ -690,7 +690,7 @@ export function CatalogueResults({
                 />
             )}
 
-            <div style={{ maxHeight: 200, overflowY: "auto" }}>
+            <div style={{ maxHeight: 290, overflowY: "auto" }}>
                 {Object.entries(grouped)
                     .sort(([a], [b]) => a.localeCompare(b))
                     .map(([cat, ms]) => (
@@ -728,12 +728,9 @@ export function CatalogueResults({
                                             color: selected
                                                 ? "var(--accent)"
                                                 : "var(--text-secondary)",
-                                            display: "flex",
-                                            justifyContent: "space-between",
-                                            alignItems: "center",
                                         }}
                                     >
-                                        <div style={{ flex: 1, minWidth: 0 }}>
+                                        <div>
                                             <button
                                                 type="button"
                                                 className="model-row-select"
@@ -796,13 +793,13 @@ export function CatalogueResults({
                                                 </span>
                                             </label>
                                         </div>
+                                        {/* On a line of their own: beside the name they left it no room. */}
                                         <span
                                             style={{
                                                 display: "flex",
-                                                gap: 4,
+                                                flexWrap: "wrap",
+                                                columnGap: 4,
                                                 alignItems: "center",
-                                                flexShrink: 0,
-                                                marginLeft: 6,
                                             }}
                                         >
                                             <DualAxisBadge

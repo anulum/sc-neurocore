@@ -677,25 +677,28 @@ test("at twice the zoom the page does not scroll sideways", async ({ page }) => 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("no model name in the library runs under the badges beside it", async ({ page }) => {
-  await openWorkbench(page);
-  await expect(page.locator("button.model-row-select").first()).toBeVisible();
-  // Long names (ClosedFormContinuous, CompositionalBinding) used to run on
-  // under the tier badges; each name now ends in an ellipsis before them.
-  const overlapping = await page.evaluate(() => {
-    const found: string[] = [];
-    for (const button of document.querySelectorAll<HTMLElement>("button.model-row-select")) {
-      const name = button.firstElementChild;
-      const badges = button.parentElement?.nextElementSibling;
-      if (!name || !badges) continue;
-      const a = name.getBoundingClientRect();
-      const b = badges.getBoundingClientRect();
-      if (a.width > 0 && b.width > 0 && a.right > b.left + 0.5) found.push(name.textContent);
-    }
-    return found;
+for (const width of [1280, 640]) {
+  test(`every model in the library shows its whole name and its badges in a window of ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    await openWorkbench(page);
+    await expect(page.locator("button.model-row-select").first()).toBeVisible();
+    // Long names used to run on under the badges beside them, and then the badges left some names no room at all.
+    const rows = await page.locator("button.model-row-select").evaluateAll((buttons) => buttons.map((button) => {
+      const name = button.querySelector('[id$="-name"]'), badges = button.parentElement?.nextElementSibling;
+      const list = button.closest('[role="list"]');
+      if (!name || !badges || !list) throw new Error("A row has no name, no badges or no list.");
+      const [a, b, room] = [name, badges, list].map((element) => element.getBoundingClientRect()) as [DOMRect, DOMRect, DOMRect];
+      return {
+        model: name.textContent,
+        whole: name.clientWidth > 0 && name.scrollWidth <= name.clientWidth,
+        apart: a.right <= b.left || a.bottom <= b.top,
+        inside: b.width > 0 && b.left >= room.left && b.right <= room.right && badges.scrollWidth <= badges.clientWidth,
+      };
+    }));
+    expect(rows.length).toBeGreaterThan(100);
+    expect(rows.filter(({ whole, apart, inside }) => !whole || !apart || !inside)).toEqual([]);
   });
-  expect(overlapping).toEqual([]);
-});
+}
 
 test("native model steps agree across keyboard, simulation, export and project reopen", {
   tag: "@installed-journey:native-model-step",
