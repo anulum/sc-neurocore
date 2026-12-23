@@ -1279,7 +1279,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/analysis_spike_stats/sorting_quality.jl",
           "rule": "header_underscore_dir",
-          "verbatim_line_share": "67/149",
+          "verbatim_line_share": "65/149",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -2002,7 +2002,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/bio/transcriptomic.jl",
           "rule": "header",
-          "verbatim_line_share": "47/215",
+          "verbatim_line_share": "46/215",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2182,7 +2182,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/compression/quantization.jl",
           "rule": "header",
-          "verbatim_line_share": "13/36",
+          "verbatim_line_share": "12/36",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2456,7 +2456,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/datasets/encoding.jl",
           "rule": "header",
-          "verbatim_line_share": "16/35",
+          "verbatim_line_share": "15/35",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -2667,7 +2667,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/digital_twin/mismatch.jl",
           "rule": "header",
-          "verbatim_line_share": "9/48",
+          "verbatim_line_share": "8/48",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -4134,7 +4134,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/federated/federated_sc.jl",
           "rule": "header",
-          "verbatim_line_share": "144/485",
+          "verbatim_line_share": "143/485",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -7074,7 +7074,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/nir_bridge/node_map.jl",
           "rule": "header",
-          "verbatim_line_share": "181/495",
+          "verbatim_line_share": "180/495",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -10858,7 +10858,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/transformers/block.jl",
           "rule": "header",
-          "verbatim_line_share": "7/28",
+          "verbatim_line_share": "6/28",
           "loaders": [],
           "named_by": [],
           "declared": null

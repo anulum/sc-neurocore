@@ -974,7 +974,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/analysis/spike_stats/sorting_quality.py",
       "transcription_rule": "header_underscore_dir",
-      "verbatim_line_share": "67/149",
+      "verbatim_line_share": "65/149",
       "transcription_candidates": []
     },
     {
@@ -1268,7 +1268,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/bio/transcriptomic.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "47/215",
+      "verbatim_line_share": "46/215",
       "transcription_candidates": []
     },
     {
@@ -1369,7 +1369,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/compression/quantization.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "13/36",
+      "verbatim_line_share": "12/36",
       "transcription_candidates": []
     },
     {
@@ -1741,7 +1741,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/datasets/encoding.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "16/35",
+      "verbatim_line_share": "15/35",
       "transcription_candidates": []
     },
     {
@@ -1899,7 +1899,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/digital_twin/mismatch.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "9/48",
+      "verbatim_line_share": "8/48",
       "transcription_candidates": []
     },
     {
@@ -2603,7 +2603,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/federated/federated_sc.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "144/485",
+      "verbatim_line_share": "143/485",
       "transcription_candidates": []
     },
     {
@@ -6167,7 +6167,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nir_bridge/node_map.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "181/495",
+      "verbatim_line_share": "180/495",
       "transcription_candidates": []
     },
     {
@@ -7997,7 +7997,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/transformers/block.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "7/28",
+      "verbatim_line_share": "6/28",
       "transcription_candidates": []
     },
     {
