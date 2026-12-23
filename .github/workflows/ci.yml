@@ -2084,6 +2084,7 @@ jobs:
             tests/test_studio_evidence_bundle_routes.py::test_project_bundle_preserves_the_selected_save \
             tests/test_studio_workspace_route_refusals.py \
             tests/test_studio_workspace_revisions.py \
+            tests/test_studio_workspace_records.py \
             tests/test_studio_workspace_catalogue_recovery.py \
             tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
             tests/test_studio_workspace_security.py \

@@ -1144,7 +1144,7 @@
 "src/sc_neurocore/studio/platform/training_weights.py" = { DOC105 = 9, DOC109 = 9, DOC110 = 9, DOC503 = 6, DOC601 = 3, DOC603 = 3 }
 "src/sc_neurocore/studio/precision_compare.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/presets.py" = { DOC203 = 2 }
-"src/sc_neurocore/studio/project.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 3, DOC109 = 2, DOC110 = 2, DOC201 = 2, DOC203 = 3, DOC503 = 2 }
+"src/sc_neurocore/studio/project.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC201 = 2, DOC203 = 3, DOC503 = 2 }
 "src/sc_neurocore/studio/project_dataset_export.py" = { DOC105 = 3, DOC203 = 1 }
 "src/sc_neurocore/studio/project_manifest.py" = { D202 = 4, DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/project_paths.py" = { DOC105 = 1, DOC203 = 1 }
@@ -1172,8 +1172,8 @@
 "src/sc_neurocore/studio/workspace_lifecycle.py" = { DOC101 = 4, DOC103 = 4, DOC105 = 2, DOC201 = 3, DOC203 = 4, DOC503 = 1 }
 "src/sc_neurocore/studio/workspace_lock.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC503 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/workspace_review.py" = { DOC101 = 2, DOC103 = 2, DOC201 = 2, DOC203 = 2 }
-"src/sc_neurocore/studio/workspace_schema.py" = { DOC105 = 4, DOC203 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/workspace_store.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 4, DOC201 = 1, DOC203 = 1, DOC602 = 1, DOC603 = 1, DOC605 = 1 }
+"src/sc_neurocore/studio/workspace_schema.py" = { DOC105 = 3, DOC203 = 1, DOC503 = 1 }
+"src/sc_neurocore/studio/workspace_store.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 4, DOC201 = 1, DOC203 = 1, DOC602 = 1, DOC603 = 1 }
 "src/sc_neurocore/swarm/__init__.py" = { D205 = 1, D400 = 1 }
 "src/sc_neurocore/swarm/agent.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 2, DOC503 = 2 }
 "src/sc_neurocore/swarm/collective_fields.py" = { D100 = 1, DOC105 = 2, DOC203 = 1 }

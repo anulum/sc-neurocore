@@ -60,6 +60,11 @@ Browsers without exact integer JSON support refuse large seeds explicitly.
     <name>.legacy-retired prevents re-adoption of a deleted legacy workspace
 ```
 
+Only a file named as Studio writes it is a revision: a positive number without a
+leading zero, then `.json`. A copy with another name, such as `02.json`, is left
+alone. The list does not count it, the history does not show it and it takes no
+revision number.
+
 `os.replace` is atomic on POSIX: a reader sees the old bytes or the new ones,
 never half of either. The directory is `fsync`ed after the rename, so the
 rename itself survives a power loss.
@@ -86,8 +91,14 @@ revision by number.
 The list holds no workspace and writes nothing. It reads the head and the
 revisions as they are stored, so a project that another writer holds appears
 with its current revision, and the list does not wait for that writer. A file
-or directory whose name the API cannot address is left out. A save time that
-is not a finite number is reported as empty.
+or directory whose name the API cannot address is left out.
+
+The history of `GET /api/project/{name}/revisions` holds the revisions that the
+list counts. One that cannot be read is missing from both and hides no other
+revision. A save time that is not a finite number is reported as empty in both,
+and so is the digest of a state that holds a number JSON cannot express. A
+pre-revision project without a usable save time gets the time at which it is
+first opened.
 
 ## One writer at a time
 

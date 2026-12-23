@@ -65540,21 +65540,21 @@ Save full Studio state as a new immutable revision.
 
 Parameters
 ----------
-name:
+name : str
     Workspace name; one directory under the Studio project root.
-state:
+state : dict&#91;str, Any&#93;
     Complete Studio state to persist.
-expected_revision:
+expected_revision : int | None, default=None
     The revision the caller edited. ``None`` means the caller believes the
     workspace is new. A save from a revision that is no longer current is
     refused with :class:`~sc_neurocore.studio.workspace_store.WorkspaceConflict`
     rather than silently replacing the other editor's work.
-owner:
+owner : str, default="local"
     Principal recorded as the workspace owner when creating revision 1.
-actor:
+actor : str | None, default=None
     Authenticated principal requesting the save; checked against the
     workspace owner when ``is_admin`` is false.
-is_admin:
+is_admin : bool, default=True
     Whether the caller holds administrative privilege.
 
 Returns
@@ -68184,6 +68184,67 @@ ValueError
 
 ---
 
+## Module `studio.workspace_records`
+
+### Function `written_number(text)`
+Return the number that the store writes as ``text``.
+
+Parameters
+----------
+text : str
+    Part of a file or directory name.
+
+Returns
+-------
+int | None
+    The number, or None for a text that the store does not write: another spelling of a
+    number (``02``, ``+2``), a digit of another script, or no number at all.
+
+### Function `revision_numbers(directory)`
+Return the numbers of the stored revisions, lowest first.
+
+Parameters
+----------
+directory : int | Path
+    The directory of the revisions, or its open descriptor.
+
+Returns
+-------
+list&#91;int&#93;
+    Every positive number ``N`` with a file ``N.json``, whether it can be read or not.
+
+### Function `readable_revisions(directory, *, workspace)`
+Yield the number and the document of each revision that can be read, oldest first.
+
+Parameters
+----------
+directory : Path
+    The directory of the revisions.
+workspace : int | None, default=None
+    Descriptor of an open directory that ``directory`` is relative to.
+
+Yields
+------
+tuple&#91;int, dict&#91;str, Any&#93;&#93;
+    A revision number and its document at the current schema version. There is none when
+    the directory does not exist.
+
+### Function `recorded_time(document)`
+Return when a document was saved, or None when it records no usable time.
+
+Parameters
+----------
+document : Mapping&#91;str, Any&#93;
+    A parsed revision or a pre-revision payload.
+
+Returns
+-------
+float | None
+    The finite Unix timestamp. Text, a boolean, a number beyond the range of a float
+    and the non-finite numbers that a JSON reader accepts are not a time.
+
+---
+
 ## Module `studio.workspace_review`
 
 ### Class `WorkspaceReviewRefused`
@@ -68286,15 +68347,15 @@ Read and migrate one stored workspace document.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     File to read.
-directory : int, optional
+directory : int | None, default=None
     Descriptor of an open directory that ``path`` is relative to. The reader stays in
     that directory even when it is moved meanwhile.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The document at the current schema version.
 
 Raises
@@ -68352,11 +68413,13 @@ name : str
     Workspace name.
 revision : int
     Monotonic revision number, starting at 1.
-saved_at : float
-    Unix timestamp the revision was written.
-state_sha256 : str
-    Digest of the canonical state JSON.
-parent : int or None
+saved_at : float | None
+    Unix timestamp the revision was written, or None when the stored file records no
+    usable time. A save always records one.
+state_sha256 : str | None
+    Digest of the canonical state JSON, or None when the stored state holds a number
+    that is not finite, which that JSON cannot express. No save writes such a state.
+parent : int | None
     The revision this one was saved from.
 
 - **to_public_dict**()

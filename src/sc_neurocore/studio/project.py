@@ -20,7 +20,7 @@ import logging
 import os
 from pathlib import Path
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from sc_neurocore.hdl_gen import sanitize_ident
 from sc_neurocore.refusals import AuthoredRefusal
@@ -160,21 +160,21 @@ def save_project(
 
     Parameters
     ----------
-    name:
+    name : str
         Workspace name; one directory under the Studio project root.
-    state:
+    state : dict[str, Any]
         Complete Studio state to persist.
-    expected_revision:
+    expected_revision : int | None, default=None
         The revision the caller edited. ``None`` means the caller believes the
         workspace is new. A save from a revision that is no longer current is
         refused with :class:`~sc_neurocore.studio.workspace_store.WorkspaceConflict`
         rather than silently replacing the other editor's work.
-    owner:
+    owner : str, default="local"
         Principal recorded as the workspace owner when creating revision 1.
-    actor:
+    actor : str | None, default=None
         Authenticated principal requesting the save; checked against the
         workspace owner when ``is_admin`` is false.
-    is_admin:
+    is_admin : bool, default=True
         Whether the caller holds administrative privilege.
 
     Returns
@@ -208,14 +208,16 @@ def save_project(
         actor=actor,
         is_admin=is_admin,
     )
+    # A save records its time; only a revision read from the disk may lack one.
+    saved_at = cast(float, revision.saved_at)
     manifest = build_project_save_manifest(
         name=name,
-        saved_at=revision.saved_at,
+        saved_at=saved_at,
         version=_PROJECT_PAYLOAD_VERSION,
         state=state,
         project_payload={
             "name": name,
-            "saved_at": revision.saved_at,
+            "saved_at": saved_at,
             "version": _PROJECT_PAYLOAD_VERSION,
             "state": state,
         },

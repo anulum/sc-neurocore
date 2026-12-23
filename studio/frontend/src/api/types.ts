@@ -2660,9 +2660,11 @@ export interface ProjectRevision {
   name: string;
   parent: number | null;
   revision: number;
-  saved_at: number;
+  /** Null when the stored file records no usable time. */
+  saved_at: number | null;
   schema_version: string;
-  state_sha256: string;
+  /** Null when the stored state holds a number that JSON cannot express. */
+  state_sha256: string | null;
 }
 
 /** Every stored revision of one workspace. */

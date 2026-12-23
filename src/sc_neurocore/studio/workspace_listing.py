@@ -22,14 +22,12 @@ stored in one workspace never keeps the others off the list.
 
 from __future__ import annotations
 
-import math
 import os
 import stat
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
+from sc_neurocore.studio.workspace_records import readable_revisions, recorded_time
 from sc_neurocore.studio.workspace_schema import (
     WorkspaceSchemaError,
     head_revision,
@@ -47,64 +45,6 @@ from sc_neurocore.studio.workspace_store import (
 )
 
 _DIRECTORY = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
-
-
-def _recorded_time(document: Mapping[str, Any]) -> float | None:
-    """Return when a document was saved, or None when it records no usable time.
-
-    Parameters
-    ----------
-    document : Mapping[str, Any]
-        A parsed revision or a pre-revision payload.
-
-    Returns
-    -------
-    float | None
-        The finite Unix timestamp. Text, a boolean, a number beyond the range of a float
-        and the non-finite numbers that a JSON reader accepts are not a time.
-    """
-    value = document.get("saved_at")
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    try:
-        saved_at = float(value)
-    except OverflowError:
-        return None
-    return saved_at if math.isfinite(saved_at) else None
-
-
-def _count_readable_revisions(workspace: int, revisions_dir: str) -> int:
-    """Count the stored revisions that can be read.
-
-    Parameters
-    ----------
-    workspace : int
-        Descriptor of the open workspace directory.
-    revisions_dir : str
-        Name of the directory that holds the revisions.
-
-    Returns
-    -------
-    int
-        The number of readable revisions, and zero when there is no such directory.
-    """
-    try:
-        revisions = os.open(revisions_dir, _DIRECTORY, dir_fd=workspace)
-    except OSError:
-        return 0
-    try:
-        count = 0
-        for path in map(Path, os.listdir(revisions)):
-            if path.suffix != ".json" or not path.stem.isdigit():
-                continue
-            try:
-                read_document(path, directory=revisions)
-            except WorkspaceSchemaError:
-                continue
-            count += 1
-        return count
-    finally:
-        os.close(revisions)
 
 
 def _stored_entry(
@@ -147,7 +87,7 @@ def _stored_entry(
         if not _owner_allowed(_recorded_owner(head), actor=actor, is_admin=is_admin):
             return None
         try:
-            saved_at = _recorded_time(
+            saved_at = recorded_time(
                 read_document(Path(REVISIONS_DIR, f"{current}.json"), directory=workspace)
             )
             revision = current
@@ -157,7 +97,9 @@ def _stored_entry(
     return {
         "name": name,
         "revision": revision,
-        "revision_count": _count_readable_revisions(workspace, REVISIONS_DIR),
+        "revision_count": sum(
+            1 for _ in readable_revisions(Path(REVISIONS_DIR), workspace=workspace)
+        ),
         "saved_at": saved_at,
     }
 
@@ -199,7 +141,7 @@ def _entry(
             "name": name,
             "revision": 1,
             "revision_count": 1,
-            "saved_at": _recorded_time(document),
+            "saved_at": recorded_time(document),
         }
     try:
         workspace = os.open(store.workspace_dir(name), _DIRECTORY)

@@ -64,6 +64,11 @@ from sc_neurocore.studio.workspace_lock import (
     lock_path,
     workspace_lock,
 )
+from sc_neurocore.studio.workspace_records import (
+    readable_revisions,
+    recorded_time,
+    revision_numbers,
+)
 from sc_neurocore.studio.workspace_schema import (
     PROJECT_PAYLOAD_VERSION,
     SCHEMA_VERSION,
@@ -125,18 +130,20 @@ class WorkspaceRevision:
         Workspace name.
     revision : int
         Monotonic revision number, starting at 1.
-    saved_at : float
-        Unix timestamp the revision was written.
-    state_sha256 : str
-        Digest of the canonical state JSON.
-    parent : int or None
+    saved_at : float | None
+        Unix timestamp the revision was written, or None when the stored file records no
+        usable time. A save always records one.
+    state_sha256 : str | None
+        Digest of the canonical state JSON, or None when the stored state holds a number
+        that is not finite, which that JSON cannot express. No save writes such a state.
+    parent : int | None
         The revision this one was saved from.
     """
 
     name: str
     revision: int
-    saved_at: float
-    state_sha256: str
+    saved_at: float | None
+    state_sha256: str | None
     parent: int | None
 
     def to_public_dict(self) -> dict[str, object]:
@@ -185,6 +192,25 @@ def _owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
 def state_digest(state: Mapping[str, Any]) -> str:
     """Return the digest of one workspace state's canonical JSON."""
     return hashlib.sha256(dump_canonical(dict(state)).encode("utf-8")).hexdigest()
+
+
+def _stored_state_digest(state: Mapping[str, Any]) -> str | None:
+    """Return the digest of a stored state, or None when canonical JSON cannot express it.
+
+    Parameters
+    ----------
+    state : Mapping[str, Any]
+        The state of a revision as it was read.
+
+    Returns
+    -------
+    str | None
+        The digest, or None for a state that holds a number that is not finite.
+    """
+    try:
+        return state_digest(state)
+    except ValueError:
+        return None
 
 
 def _recorded_owner(head: Mapping[str, Any]) -> str:
@@ -312,7 +338,8 @@ class WorkspaceStore:
             # A file in the project root that is not a readable workspace is
             # left exactly where it is and adopted by nobody.
             return False
-        saved_at = float(document.get("saved_at") or self._clock())
+        recorded = recorded_time(document)
+        saved_at = float(self._clock()) if recorded is None else recorded
         revision = {
             "schema_version": WORKSPACE_SCHEMA_VERSION,
             "schema_number": SCHEMA_VERSION,
@@ -410,8 +437,7 @@ class WorkspaceStore:
         directory = self.workspace_dir(name) / REVISIONS_DIR
         if not directory.is_dir():
             return 0
-        numbers = [int(path.stem) for path in directory.glob("*.json") if path.stem.isdigit()]
-        return max(numbers, default=0)
+        return max(revision_numbers(directory), default=0)
 
     def save(
         self,
@@ -549,7 +575,7 @@ class WorkspaceStore:
     def _read_revision(self, name: str, target: int) -> dict[str, Any]:
         """Return one stored revision document."""
         path = self._revision_path(name, target)
-        if not path.is_file():
+        if target < 1 or not path.is_file():
             raise KeyError(f"{name}@{target}")
         return read_document(path)
 
@@ -577,28 +603,16 @@ class WorkspaceStore:
 
     def _revisions_held(self, name: str) -> tuple[WorkspaceRevision, ...]:
         """Return every stored revision with this workspace already held."""
-        directory = self.workspace_dir(name) / REVISIONS_DIR
-        if not directory.is_dir():
-            return ()
-        numbers = sorted(int(path.stem) for path in directory.glob("*.json") if path.stem.isdigit())
-        found: list[WorkspaceRevision] = []
-        for number in numbers:
-            try:
-                document = read_document(self._revision_path(name, number))
-            except WorkspaceSchemaError:
-                # A revision that cannot be read is reported by its absence
-                # from this list, never by pretending the workspace is empty.
-                continue
-            found.append(
-                WorkspaceRevision(
-                    name=name,
-                    revision=number,
-                    saved_at=float(document.get("saved_at") or 0.0),
-                    state_sha256=state_digest(document.get("state") or {}),
-                    parent=document.get("parent"),
-                )
+        return tuple(
+            WorkspaceRevision(
+                name=name,
+                revision=number,
+                saved_at=recorded_time(document),
+                state_sha256=_stored_state_digest(document["state"]),
+                parent=document.get("parent"),
             )
-        return tuple(found)
+            for number, document in readable_revisions(self.workspace_dir(name) / REVISIONS_DIR)
+        )
 
     def list_workspaces(
         self,

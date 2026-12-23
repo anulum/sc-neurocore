@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
-
+from sc_neurocore.studio.workspace_records import written_number
 from sc_neurocore.studio.workspace_schema import (
     WORKSPACE_STATE_BLOCKS,
     WorkspaceSchemaError,
@@ -292,10 +292,10 @@ def deleted_workspaces(
         if not _trash_owner_allowed(owner, actor=actor, is_admin=is_admin):
             continue
         name, _, stamp = directory.name.rpartition(".")
-        milliseconds = stamp.partition("-")[0]
+        milliseconds = written_number(stamp.partition("-")[0])
         entries.append(
             {
-                "deleted_at": int(milliseconds) / 1000 if milliseconds.isdigit() else None,
+                "deleted_at": None if milliseconds is None else milliseconds / 1000,
                 "name": name or directory.name,
                 "token": directory.name,
             }

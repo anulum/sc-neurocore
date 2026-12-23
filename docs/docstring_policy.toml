@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5900
+expected_file_count = 5902
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -183,6 +183,10 @@ rationale = "Immutable contracts shared by Studio policy and audit components."
 [[file]]
 path = "src/sc_neurocore/studio/simulation_cache.py"
 rationale = "Keep the results of recent simulations for requests that ask for the same run."
+
+[[file]]
+path = "src/sc_neurocore/studio/workspace_records.py"
+rationale = "Say what the stored files of a workspace record: which revisions, and when."
 
 [[file]]
 path = "src/sc_neurocore/swarm/swarm_env.py"
@@ -403,6 +407,10 @@ rationale = "The tests of the storage directories are fully documented."
 [[file]]
 path = "tests/test_studio_storage_spool_staging.py"
 rationale = "The tests of the staged spool are fully documented."
+
+[[file]]
+path = "tests/test_studio_workspace_records.py"
+rationale = "The project list, the history and the next save agree on what is stored."
 
 [[file]]
 path = "tests/test_tools/test_benchmark_evidence_crate.py"

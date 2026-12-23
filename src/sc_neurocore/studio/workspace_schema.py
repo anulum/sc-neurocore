@@ -181,15 +181,15 @@ def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         File to read.
-    directory : int, optional
+    directory : int | None, default=None
         Descriptor of an open directory that ``path`` is relative to. The reader stays in
         that directory even when it is moved meanwhile.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The document at the current schema version.
 
     Raises
@@ -211,6 +211,10 @@ def read_document(path: Path, *, directory: int | None = None) -> dict[str, Any]
         parsed = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise WorkspaceSchemaError(f"the workspace revision is not valid JSON ({exc.msg})") from exc
+    except (ValueError, RecursionError) as exc:
+        raise WorkspaceSchemaError(
+            "the workspace revision holds a number too long or data nested too deeply to read"
+        ) from exc
     return migrate_document(parsed)
 
 
