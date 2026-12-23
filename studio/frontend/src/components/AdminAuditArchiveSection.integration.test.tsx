@@ -8,9 +8,12 @@
 
 // @vitest-environment happy-dom
 
-import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
 
 import type { Window } from "happy-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -41,7 +44,8 @@ const REVIEW = "Review audit archive retention";
 const VALIDATE = "Validate audit archive restore payload";
 const RESTORE = "Materialize audit archive restore";
 const NO_PLAN = "unavailableNo archive retention inventory loadedreview retention before executing a purge";
-let server: CandidateTestServer;
+/** The service of these cases; none when it did not start, which then is the only error. */
+let server: CandidateTestServer | undefined;
 /** Every request as it leaves: its method, its path with the query, and the body it sends. */
 const requests: { call: string; body: unknown }[] = [];
 /** Holds the service's answer to the first request for a path, once set, until released. */
@@ -49,16 +53,35 @@ let held: { path: string; until: Promise<void> } | null = null;
 let root: Root;
 let host: HTMLDivElement;
 
+// Rows from before the log kept hashes: the service cannot verify them, so it holds them as quarantined.
+const legacy = ["1", "2", "3"].map((row) => JSON.stringify({
+  action: "studio.legacy", decision: "allow", principal_id: "operator", reason: "legacy row",
+  request_id: `req-legacy-${row}`, route: "/api/legacy", schema_version: "studio.audit.v1",
+  timestamp_utc: `2026-06-20T00:00:0${row}Z`,
+}));
+
+/**
+ * Sign the operator in at a service and open the panel there.
+ *
+ * @param origin - The address of the service.
+ */
+async function open(origin: string): Promise<void> {
+  dom.happyDOM.setURL(origin);
+  await get().loginBrowserUser("alice", password);
+  // Signing in reads the operator's view as well; leave the session alone, so that a case shows what its own action read.
+  useStudioStore.setState({ ...initial, authSession: get().authSession }, true);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<AdminPanel />);
+  await shows(() => host.querySelector(".admin-panel") !== null);
+  requests.length = 0;
+}
+
 beforeAll(async () => {
   server = await startCandidateTestServer(password, ["studio.admin"]);
-  // Rows from before the log kept hashes: the service cannot verify them, so it holds them as quarantined.
   const log = join(server.root, "audit.jsonl");
   const later = await readFile(log, "utf-8").catch(() => "");
-  const legacy = ["1", "2", "3"].map((row) => JSON.stringify({
-    action: "studio.legacy", decision: "allow", principal_id: "operator", reason: "legacy row",
-    request_id: `req-legacy-${row}`, route: "/api/legacy", schema_version: "studio.audit.v1",
-    timestamp_utc: `2026-06-20T00:00:0${row}Z`,
-  }));
   await writeFile(log, `${legacy.join("\n")}\n${later}`);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
@@ -78,16 +101,8 @@ beforeAll(async () => {
 }, 90_000);
 
 beforeEach(async () => {
-  dom.happyDOM.setURL(server.origin);
-  await get().loginBrowserUser("alice", password);
-  // Signing in reads the operator's view as well; leave the session alone, so that a case shows what its own action read.
-  useStudioStore.setState({ ...initial, authSession: get().authSession }, true);
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  root.render(<AdminPanel />);
-  await shows(() => host.querySelector(".admin-panel") !== null);
-  requests.length = 0;
+  if (server === undefined) throw new Error("The service did not start.");
+  await open(server.origin);
 }, 60_000);
 
 afterEach(() => {
@@ -102,7 +117,7 @@ afterEach(() => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  await server.stop();
+  await server?.stop();
 });
 
 /**
@@ -209,13 +224,48 @@ async function review(latest: string): Promise<void> {
 }
 
 /**
+ * Put archives into the files of a service before it starts.
+ *
+ * The service's own job manager and archive writer make them, a job for each; over its route, which starts a process
+ * for every archive, a thousand would take many minutes.
+ *
+ * @param files - The directory of the service.
+ * @param count - How many archives.
+ */
+async function fill(files: string, count: number): Promise<void> {
+  const code = [
+    "import sys",
+    "from pathlib import Path",
+    "from sc_neurocore.studio.app import create_app",
+    "from sc_neurocore.studio.platform import JsonlAuditSink, write_studio_audit_quarantine_archive",
+    "from sc_neurocore.studio.platform.settings import StudioRuntimeSettings",
+    "files, log = Path(sys.argv[1]), Path(sys.argv[1], 'audit.jsonl')",
+    "log.write_text(sys.argv[3])",
+    "manager = create_app(StudioRuntimeSettings(job_root_path=str(files / 'jobs'), audit_log_path=str(log))).state.studio_job_manager",
+    "rows = JsonlAuditSink(log).export_quarantine(limit=3).to_public_dict()",
+    "def write(context): return write_studio_audit_quarantine_archive(context, quarantine_export=rows).to_public_dict()",
+    "for _ in range(int(sys.argv[2])):",
+    "    job = manager.submit(kind='evidence', owner='studio-audit-quarantine', request_id=None, task=write)",
+    "    if manager.wait(job.job_id, 30.0).status != 'completed': raise RuntimeError('An archive was not written.')",
+    "manager.close()",
+  ].join("\n");
+  const repo = resolve(import.meta.dirname, "../../../..");
+  await promisify(execFile)(process.env.SC_NEUROCORE_STUDIO_CANDIDATE_PYTHON ?? "python", ["-c", code, files, String(count), `${legacy.join("\n")}\n`], {
+    cwd: repo, env: { ...process.env, PYTHONPATH: `${repo}/src:${repo}/bridge:${repo}`, PYTHONDONTWRITEBYTECODE: "1" },
+  }).catch(async (error: unknown) => {
+    await rm(files, { recursive: true });
+    throw error;
+  });
+}
+
+/**
  * The archive document of the newest archive as the service wrote it.
  *
  * @returns The text of the archive and of its manifest.
  */
 async function documents(): Promise<{ archive: string; manifest: string }> {
   const [newest] = await kept();
-  const jobs = join(server.root, "jobs");
+  const jobs = join(server?.root ?? "", "jobs");
   const files = await readdir(jobs, { recursive: true });
   const read = async (name: string) => {
     const file = files.find((entry) => entry.includes(newest?.job_id ?? "none") && entry.endsWith(`evidence/audit-quarantine/${name}`));
@@ -359,25 +409,37 @@ describe("a purge of archives", () => {
     expect(left).not.toContain(one?.job_id);
   }, 120_000);
 
-  it("takes a thousand archives at once at most, the oldest ones, and says so", async () => {
-    await archive(1);
-    await review("1");
-    const plan = get().auditArchiveRetention;
-    const newest = plan?.entries[0];
-    if (!plan || !newest) throw new Error("The service has no plan.");
-    // So many archives would take the service minutes to make. The plan is made longer here, with jobs the service
-    // does not know: it takes a request with a thousand names, no more, and answers for each one.
-    const ids = Array.from({ length: 1001 }, (_, index) => `sj_f${index.toString(16).padStart(15, "0")}`);
-    const candidates = ids.map((job_id) => ({ ...newest, archive_id: `saqa_${job_id}`, disposition: "prune_candidate" as const, job_id }));
-    useStudioStore.setState({ auditArchiveRetention: { ...plan, entries: [newest, ...candidates], prune_candidate_count: 1001 } });
-    await shows(() => figures()["Prune candidates"] === "1001");
-    expect(section().textContent).toContain("One purge takes the 1000 oldest of the 1001 candidates.");
-    requests.length = 0;
-    await press(PURGE);
-    expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: 1, reviewed_job_ids: ids.slice(1) } }]);
-    expect(figures()["Last purge"]).toMatch(/^0 purged \/ \d+ retained \/ 1000 not purged$/);
-    expect(section().textContent).not.toContain("One purge takes");
-  }, 120_000);
+  it("takes a thousand archives at once at most, the oldest ones, and leaves the rest to the next purge", async () => {
+    const files = await mkdtemp(join(tmpdir(), "candidate-ui-"));
+    await fill(files, 1002);
+    const full = await startCandidateTestServer(password, ["studio.admin"], "host", undefined, undefined, files);
+    try {
+      root.unmount();
+      await open(full.origin);
+      await review("1");
+      const entries = await kept();
+      const [newest, second, ...oldest] = entries;
+      expect(oldest).toHaveLength(1000);
+      expect(oldest.every((entry) => String(entry.finished_at_utc) <= String(second?.finished_at_utc))).toBe(true);
+      expect(named()).toEqual(entries.slice(1).map((entry) => entry.archive_id));
+      expect(section().textContent).toContain("One purge takes the 1000 oldest of the 1001 candidates.");
+
+      requests.length = 0;
+      await press(PURGE);
+
+      expect(sent()).toEqual([{ call: `POST ${ARCHIVE}/purge`, body: { retain_latest: 1, reviewed_job_ids: oldest.map((entry) => entry.job_id) } }]);
+      expect(warnings()).toEqual([]);
+      expect(figures()).toMatchObject({ "Last purge": "1000 purged / 2 retained", "Prune candidates": "1" });
+      expect((await kept()).map((entry) => entry.job_id)).toEqual([newest?.job_id, second?.job_id]);
+      expect((await readdir(join(files, "jobs"))).filter((name) => name.startsWith("sj_")).sort()).toEqual([newest?.job_id, second?.job_id].sort());
+      // The plan was read again and names the one that is left for the next purge.
+      expect(named()).toEqual([second?.archive_id]);
+      expect(section().textContent).not.toContain("One purge takes");
+      await press(PURGE);
+      expect(figures()).toMatchObject({ "Last purge": "1 purged / 1 retained", "Prune candidates": "0" });
+      expect((await kept()).map((entry) => entry.job_id)).toEqual([newest?.job_id]);
+    } finally { await full.stop(); }
+  }, 300_000);
 
   it("is open again when the plan's number is, and closed when the plan takes nothing", async () => {
     await archive(2);
