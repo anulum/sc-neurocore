@@ -452,6 +452,13 @@ describe("why a finished run did not reach the cart", () => {
     expect(decision.action === "skip" && decision.reason).toBe("simulation_result_identity_invalid");
   });
 
+  it.each([
+    undefined, null, [], 12, {}, { result_sha256: null }, { result_sha256: "" }, { result_sha256: "not-a-digest" },
+    { result_sha256: "a".repeat(63) }, { result_sha256: "g".repeat(64) }, { result_sha256: "A".repeat(64) },
+  ])("reads no digest from the metadata %j of a simulation result", (metadata) => {
+    expect(simulationResultIdentity({ ...simulateResult(), run_metadata: metadata })).toBeNull();
+  });
+
   it("carries the cart's own refusal of an entry as its detail under one reason", () => {
     const decision = decideSimulationEnqueue(emptyEvidenceCart(), {
       runSucceeded: true,
