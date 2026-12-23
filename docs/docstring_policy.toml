@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5878
+expected_file_count = 5879
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -191,6 +191,10 @@ rationale = "Run every Python example of the privacy pages, in the order a reade
 [[file]]
 path = "tests/test_docs_user_manual.py"
 rationale = "Hold the version and the commands that the user manual names to the package."
+
+[[file]]
+path = "tests/test_engine_type_stub.py"
+rationale = "Hold the engine's type stub to the names of the module that was built."
 
 [[file]]
 path = "tests/test_experiments_horizons_demo.py"

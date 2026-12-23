@@ -206,6 +206,51 @@ jobs:
       - name: mypy
         run: mypy --strict src/sc_neurocore/
 
+      - name: mypy on the engine's Python package
+        env:
+          MYPYPATH: src:bridge
+        run: mypy --strict --explicit-package-bases bridge/sc_neurocore_engine
+
+  # The second type checker. It sees the packages mypy sees in the lint job, and PyTorch besides;
+  # an optional package that is missing there is a warning.
+  pyright:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: tools/pyright/package-lock.json
+      - name: Install verified npm
+        uses: ./.github/actions/setup-npm
+      - name: Install the package's dependencies
+        run: |
+          pip install --require-hashes \
+            -r requirements/lint.txt \
+            -r requirements/runtime.txt \
+            -r requirements/hub.txt \
+            -r requirements/hdl.txt \
+            -r requirements/studio-desktop-linux-x86_64.txt
+          pip install --require-hashes -r requirements/ci-torch-cpu.txt
+      - name: Install pyright
+        run: npm ci --prefix tools/pyright --ignore-scripts --no-audit --no-fund
+      - name: pyright
+        run: tools/pyright/node_modules/.bin/pyright src
+
   rust-documentation:
     runs-on: ubuntu-24.04
     timeout-minutes: 360

@@ -164,7 +164,8 @@ the human-review gate for equations and biological interpretation.
 through two committed gates:
 
 - `mypy --strict src/sc_neurocore/` is configured in `pyproject.toml`, run in
-  CI, and included in `tools/preflight.py`.
+  CI, and included in `tools/preflight.py`. The same job checks the Python
+  package of the engine in `bridge/`, against the type stub of the compiled module.
 - `pytest tests/test_public_docstring_policy.py -q` validates the audited
   public Python files listed in `docs/docstring_policy.toml`.
 

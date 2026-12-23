@@ -41,20 +41,21 @@ def _next_seed() -> int:
 
 
 class HDCVector:
-    """Hyper-Dimensional Computing vector (default 10 000-bit)."""
+    """Hyper-Dimensional Computing vector (default 10 000-bit).
+
+    Creating one draws a native random binary hypervector.
+
+    Parameters
+    ----------
+    dimension : int, default=10_000
+        Positive logical number of bits.
+    seed : int | None, default=None
+        Replayable native seed; None allocates a process-local seed.
+    """
 
     __slots__ = ("_tensor",)
 
     def __init__(self, dimension: int = 10_000, *, seed: int | None = None) -> None:
-        """Construct a native random binary hypervector.
-
-        Parameters
-        ----------
-        dimension : int, optional
-            Positive logical number of bits, default 10000.
-        seed : int or None, optional
-            Replayable native seed; None allocates a process-local seed.
-        """
         self._tensor: _TensorType = _RustBitStreamTensor(
             dimension, seed if seed is not None else _next_seed()
         )
@@ -62,12 +63,12 @@ class HDCVector:
     # ── factories ─────────────────────────────────────────────────────
 
     @classmethod
-    def _from_rust(cls, tensor: _RustBitStreamTensor) -> HDCVector:
+    def _from_rust(cls, tensor: _TensorType) -> HDCVector:
         """Wrap an existing native tensor without copying its packed words.
 
         Parameters
         ----------
-        tensor : BitStreamTensor
+        tensor : _TensorType
             Actual native tensor returned by an HDC operation.
 
         Returns
@@ -85,7 +86,7 @@ class HDCVector:
 
         Parameters
         ----------
-        data : list of int
+        data : list[int]
             Packed words with zero unused high bits.
         length : int
             Positive logical bit count.
