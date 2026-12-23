@@ -44,7 +44,7 @@ def module_file(source: Path, module: str) -> Path | None:
 
     Returns
     -------
-    Path or None
+    Path | None
         The module's file, or the package's ``__init__.py``.
     """
     base = source.joinpath(*module.split("."))
@@ -66,7 +66,7 @@ def module_names(source: Path, module: str) -> set[str]:
 
     Returns
     -------
-    set of str
+    set[str]
         Names bound outside functions and classes, in any branch, with the names of a star import. A
         module with its own ``__getattr__`` may offer each of its string constants.
     """
@@ -109,7 +109,7 @@ def package_imports(tree: ast.Module) -> Iterator[tuple[int, str, str | None]]:
 
     Yields
     ------
-    tuple of int, str and str or None
+    tuple[int, str, str | None]
         Line in the example, module and imported name. An import below ``if`` or ``try`` is left out,
         since the example says itself that the name can be missing.
     """
@@ -135,7 +135,7 @@ def missing_imports(text: str, source: Path) -> tuple[list[tuple[int, str]], int
 
     Returns
     -------
-    tuple of list and int
+    tuple[list[tuple[int, str]], int]
         Line on the page and dotted name of each missing import, then how many examples Python could
         not parse.
     """
@@ -163,7 +163,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments without the program name.
 
     Returns

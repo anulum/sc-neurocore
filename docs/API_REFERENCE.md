@@ -47841,9 +47841,9 @@ Return the SHA-256 commitment to an array of numbers or truth values.
 
 Parameters
 ----------
-data : numpy.ndarray
+data : np.ndarray&#91;Any, Any&#93;
     The array. Its element type, its shape and its entries in C order are hashed.
-nonce : bytes, optional
+nonce : bytes, default=b''
     Random bytes that keep a short or guessable array from being found by trying all
     candidates. Whoever checks the opening needs them as well.
 
@@ -67434,14 +67434,14 @@ Parameters
 ----------
 store : WorkspaceStore
     Store being listed.
-actor : str or None, optional
+actor : str | None, default=None
     Authenticated principal requesting the listing.
 is_admin : bool, default=True
     Whether the caller holds administrative privilege.
 
 Returns
 -------
-tuple of dict
+tuple&#91;dict&#91;str, object&#93;, ...&#93;
     ``name``, ``revision``, ``revision_count`` and ``saved_at`` of each workspace.
     ``revision`` and ``saved_at`` are ``None`` when the current revision cannot be
     read. A pre-revision file is listed as the revision 1 that its first opening makes

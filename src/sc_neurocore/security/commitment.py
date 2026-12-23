@@ -30,9 +30,9 @@ def array_commitment(data: np.ndarray[Any, Any], nonce: bytes = b"") -> str:
 
     Parameters
     ----------
-    data : numpy.ndarray
+    data : np.ndarray[Any, Any]
         The array. Its element type, its shape and its entries in C order are hashed.
-    nonce : bytes, optional
+    nonce : bytes, default=b''
         Random bytes that keep a short or guessable array from being found by trying all
         candidates. Whoever checks the opening needs them as well.
 

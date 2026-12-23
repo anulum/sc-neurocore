@@ -89,7 +89,7 @@ def function_keys(source: str, path: str) -> dict[int, str]:
 
     Returns
     -------
-    dict of int to str
+    dict[int, str]
         Line of each ``def`` to its key, ``path::Class.method``. A name defined again in the same
         place, as a property's setter is, carries its number: ``path::Class.method#2``.
     """
@@ -137,7 +137,7 @@ def measure(root: Path) -> dict[str, int]:
 
     Returns
     -------
-    dict of str to int
+    dict[str, int]
         Key of each function above ``LIMIT`` to its complexity.
 
     Raises
@@ -186,7 +186,7 @@ def parse_ledger(text: str) -> dict[str, int]:
 
     Returns
     -------
-    dict of str to int
+    dict[str, int]
         Key of each function to its ceiling.
 
     Raises
@@ -212,7 +212,7 @@ def render_ledger(scores: Mapping[str, int]) -> str:
 
     Parameters
     ----------
-    scores : Mapping of str to int
+    scores : Mapping[str, int]
         Key of each function above the limit to its complexity.
 
     Returns
@@ -238,7 +238,7 @@ def text_at(root: Path, revision: str, path: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         Its content, or ``None`` when the commit has no such file.
 
     Raises
@@ -256,14 +256,14 @@ def raised_ceilings(ceilings: Mapping[str, int], earlier: Mapping[str, int]) -> 
 
     Parameters
     ----------
-    ceilings : Mapping of str to int
+    ceilings : Mapping[str, int]
         The ceilings now.
-    earlier : Mapping of str to int
+    earlier : Mapping[str, int]
         The ceilings of the earlier commit.
 
     Returns
     -------
-    list of str
+    list[str]
         One line for each ceiling that rose or is new. A new one that matches a function of the
         same name that left the ledger, with at least the same figure, is a move and not listed.
     """
@@ -291,14 +291,14 @@ def differences(ceilings: Mapping[str, int], scores: Mapping[str, int]) -> list[
 
     Parameters
     ----------
-    ceilings : Mapping of str to int
+    ceilings : Mapping[str, int]
         The recorded ceilings.
-    scores : Mapping of str to int
+    scores : Mapping[str, int]
         The measured complexities above the limit.
 
     Returns
     -------
-    list of str
+    list[str]
         One line for each function whose figure is not the recorded one.
     """
     problems = []
@@ -316,7 +316,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : Sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments; those of the process when omitted.
 
     Returns

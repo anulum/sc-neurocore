@@ -83,7 +83,7 @@ def parse(output: str) -> list[Candidate]:
 
     Returns
     -------
-    list of Candidate
+    list[Candidate]
         The findings in Vulture's order.
 
     Raises
@@ -112,7 +112,7 @@ def scan(root: Path) -> list[Candidate]:
 
     Returns
     -------
-    list of Candidate
+    list[Candidate]
         The findings under ``src``.
 
     Raises
@@ -135,7 +135,7 @@ def summary(candidates: Sequence[Candidate], revision: str) -> str:
 
     Parameters
     ----------
-    candidates : sequence of Candidate
+    candidates : Sequence[Candidate]
         The findings under ``src``.
     revision : str
         The commit the scan read.
@@ -200,7 +200,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         The command line without the program name.
 
     Returns

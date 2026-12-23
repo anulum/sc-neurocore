@@ -52,12 +52,12 @@ def missing_paths(page: str, text: str, held: frozenset[str]) -> list[tuple[int,
         Path of the page from the repository's root.
     text : str
         The page.
-    held : frozenset of str
+    held : frozenset[str]
         Every file that Git holds.
 
     Returns
     -------
-    list of tuple of int and str
+    list[tuple[int, str]]
         Line on the page and the name as it is written there.
     """
     places = (*PLACES, posixpath.dirname(page))
@@ -83,7 +83,7 @@ def accepted_names(source: Path) -> dict[str, str]:
 
     Returns
     -------
-    dict of str to str
+    dict[str, str]
         Reason of each name.
 
     Raises
@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str, optional
+    argv : Sequence[str] | None, default=None
         Command-line arguments without the program name.
 
     Returns

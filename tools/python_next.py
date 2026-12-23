@@ -198,9 +198,9 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
 
     Parameters
     ----------
-    argv : Sequence[str] or None
+    argv : Sequence[str] | None, default=None
         Command line without the program name; the process's own by default.
-    root : Path
+    root : Path, default=ROOT
         Checkout to read.
 
     Returns

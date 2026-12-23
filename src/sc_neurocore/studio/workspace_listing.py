@@ -54,12 +54,12 @@ def _recorded_time(document: Mapping[str, Any]) -> float | None:
 
     Parameters
     ----------
-    document : mapping
+    document : Mapping[str, Any]
         A parsed revision or a pre-revision payload.
 
     Returns
     -------
-    float or None
+    float | None
         The finite Unix timestamp. Text, a boolean, a number beyond the range of a float
         and the non-finite numbers that a JSON reader accepts are not a time.
     """
@@ -118,14 +118,14 @@ def _stored_entry(
         Workspace name.
     workspace : int
         Descriptor of the open workspace directory.
-    actor : str or None
+    actor : str | None
         Authenticated principal requesting the listing.
     is_admin : bool
         Whether the caller holds administrative privilege.
 
     Returns
     -------
-    dict or None
+    dict[str, object] | None
         The summary, or None when the directory holds no workspace or the caller may not
         see it. A head that cannot be read names no owner, so only a local caller or an
         administrator sees that entry.
@@ -173,14 +173,14 @@ def _entry(
         Store being listed.
     name : str
         Directory name, or the name of a pre-revision file without its suffix.
-    actor : str or None
+    actor : str | None
         Authenticated principal requesting the listing.
     is_admin : bool
         Whether the caller holds administrative privilege.
 
     Returns
     -------
-    dict or None
+    dict[str, object] | None
         The summary, or None when the name is not listed for this caller.
     """
     try:
@@ -221,14 +221,14 @@ def list_stored_workspaces(
     ----------
     store : WorkspaceStore
         Store being listed.
-    actor : str or None, optional
+    actor : str | None, default=None
         Authenticated principal requesting the listing.
     is_admin : bool, default=True
         Whether the caller holds administrative privilege.
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, object], ...]
         ``name``, ``revision``, ``revision_count`` and ``saved_at`` of each workspace.
         ``revision`` and ``saved_at`` are ``None`` when the current revision cannot be
         read. A pre-revision file is listed as the revision 1 that its first opening makes

@@ -106,6 +106,16 @@ class Entry:
 def load_config(path: Path) -> dict[str, Any]:
     """Read ``mkdocs.yml`` without resolving its Python name tags.
 
+    Parameters
+    ----------
+    path : Path
+        The configuration file.
+
+    Returns
+    -------
+    dict[str, Any]
+        Its content.
+
     Raises
     ------
     LlmsTxtError
@@ -126,6 +136,16 @@ def load_config(path: Path) -> dict[str, Any]:
 
 def nav_entries(nav: list[Any]) -> Iterator[Entry]:
     """Yield every page of ``nav`` with its section; external links are skipped.
+
+    Parameters
+    ----------
+    nav : list[Any]
+        The value of ``nav`` in ``mkdocs.yml``.
+
+    Yields
+    ------
+    Entry
+        Section, title and path of one page, in the order of the navigation.
 
     Raises
     ------
@@ -163,6 +183,18 @@ def page_url(site_url: str, page: str) -> str:
 
 def description(text: str, *, page: str) -> str:
     """Return the first sentence of the first prose paragraph after the H1.
+
+    Parameters
+    ----------
+    text : str
+        Content of the page.
+    page : str
+        Its path, for the messages.
+
+    Returns
+    -------
+    str
+        The sentence without markup, cut at a word when it is longer than ``MAX_DESCRIPTION``.
 
     Raises
     ------
@@ -234,6 +266,16 @@ def _first_sentence(text: str) -> str:
 
 def render(root: Path) -> str:
     """Return the ``llms.txt`` text for the documentation under ``root``.
+
+    Parameters
+    ----------
+    root : Path
+        Root of the repository.
+
+    Returns
+    -------
+    str
+        The index: a heading for each section, and one line for each page.
 
     Raises
     ------
