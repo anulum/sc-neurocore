@@ -2,299 +2,210 @@
 
 # Tutorial 24: Biological Circuit Primitives
 
-SC-NeuroCore includes 7 ready-to-use biological circuit primitives that
-go beyond basic LIF neurons. These circuits model real neural phenomena —
-electrical coupling, astrocyte modulation, dendritic computation, cortical
-architecture, competitive dynamics, and oscillatory rhythms.
+Seven classes model mechanisms that a plain network of leaky integrate-and-fire neurons and
+weights leaves out: electrical coupling, astrocytes, dendritic cables, a cortical microcircuit,
+two forms of competition and a gamma rhythm. Each has its own time step and can be used alone.
 
-## Why Biological Circuits Matter
+The examples build on one another; run them in order.
 
-Most SNN frameworks model neurons as isolated units connected by weighted
-edges. Real brains use fundamentally different connectivity mechanisms:
+## 1. Gap junctions
 
-- **Gap junctions** provide instantaneous electrical coupling (no synaptic delay)
-- **Astrocytes** modulate synaptic strength based on network activity
-- **Dendrites** perform nonlinear computation before signals reach the soma
-- **Cortical columns** organize neurons into functional microcircuits
-- **Lateral inhibition** sharpens population responses
-- **Gamma oscillations** synchronize distributed processing
+A gap junction is an electrical connection: the current is proportional to the difference of the
+two membrane voltages and flows without a synaptic delay,
 
-SC-NeuroCore ships all seven as composable primitives.
+$$I_{ij} = g \cdot (V_j - V_i), \qquad I_{ij} = -I_{ji}.$$
 
-## 1. Gap Junctions (Electrical Synapses)
-
-Gap junctions create bidirectional resistive coupling between neurons.
-Current flows proportional to the voltage difference — no neurotransmitter,
-no delay, no plasticity. They're used for synchronization and rapid signaling.
+`current_matrix` sums it over the neighbours of each neuron:
 
 ```python
 import numpy as np
 from sc_neurocore.synapses.gap_junction import GapJunction
 
-# Create a gap junction with conductance 0.1 nS
-gj = GapJunction(conductance=0.1)
-
-# Define connectivity: all-to-all (adjacency matrix)
-n = 5
-adjacency = np.ones((n, n)) - np.eye(n)  # connected to all except self
-
-# Given membrane voltages, compute coupling currents
+junction = GapJunction(conductance=0.1)
+all_to_all = np.ones((5, 5)) - np.eye(5)
 voltages = np.array([-65.0, -60.0, -70.0, -55.0, -68.0])
-currents = gj.current_matrix(voltages, adjacency)
-# Each neuron receives current from its coupled neighbors
-# Current flows from high voltage to low voltage
-print(f"Coupling currents: {currents}")
-# Neuron 3 (V=-55) pushes current outward
-# Neuron 2 (V=-70) pulls current inward
+print(junction.current_matrix(voltages, all_to_all).round(2))
 ```
 
-### How it works
+```text
+[ 0.7 -1.8  3.2 -4.3  2.2]
+```
 
-For neurons $i$ and $j$ coupled by conductance $g$:
+The neuron at -55 mV loses current to the others and the one at -70 mV gains most.
 
-$$I_{ij} = g \cdot (V_j - V_i)$$
+## 2. Tripartite synapse
 
-Total current into neuron $i$ is the sum over all coupled neighbors.
-Gap junctions are symmetric: $I_{ij} = -I_{ji}$.
-
-### When to use
-
-- Fast synchronization between nearby neurons
-- Coupled oscillator models (e.g., inferior olive)
-- Modeling interneuron networks where gap junctions dominate
-
-## 2. Tripartite Synapse (Astrocyte Coupling)
-
-The tripartite synapse adds an astrocyte to the classical pre/post pair.
-Pre-synaptic spikes trigger glutamate release, which drives astrocyte IP3
-production and Ca²⁺ oscillations. When Ca²⁺ exceeds a threshold, the
-astrocyte releases gliotransmitter that modulates synaptic weight.
+An astrocyte listens to the synapse. Spikes release glutamate, glutamate raises the IP3 of the
+astrocyte, IP3 releases calcium from its stores, and calcium above a threshold raises the weight:
 
 ```python
 from sc_neurocore.synapses.tripartite import TripartiteSynapse
 
-syn = TripartiteSynapse(
-    glut_per_spike=5.0,    # IP3 production rate per spike (µM/s)
-    ca_threshold=0.1,      # Ca²⁺ threshold for gliotransmitter release (µM)
-    facilitation=1.5,      # weight gain when astrocyte active
-    depression_rate=0.001, # weight depression rate below Ca²⁺ threshold
-)
-
-# Simulate 10 seconds with spikes every 50ms
-weights_over_time = []
-for t in range(10000):
-    pre_spike = (t % 50 == 0)
-    w = syn.step(pre_spike=pre_spike, post_spike=False, dt=0.001)
-    weights_over_time.append(w)
-    if t % 1000 == 0:
-        print(f"  t={t/1000:.0f}s: Ca²⁺={syn.ca:.4f} µM, "
-              f"IP3={syn.ip3:.4f}, Weight={w:.4f}")
-
-# The weight oscillates as Ca²⁺ crosses the threshold repeatedly
-# This is slow neuromodulation — timescale of seconds, not milliseconds
+synapse = TripartiteSynapse(glut_per_spike=0.2, ca_threshold=0.3)
+for step in range(8001):
+    weight = synapse.step(pre_spike=step % 200 == 0, post_spike=False, dt=0.001)
+    if step % 2000 == 0:
+        print(f"{step / 1000:.0f} s: IP3 {synapse.ip3:.2f} µM, Ca {synapse.ca:.2f} µM, weight {weight:.2f}")
 ```
-
-### The cascade
-
-1. Pre-synaptic spike → glutamate release
-2. Glutamate → astrocyte IP3 production
-3. IP3 → Ca²⁺ release from internal stores
-4. Ca²⁺ > threshold → gliotransmitter release
-5. Gliotransmitter → synaptic weight modulation
-
-Reference: Araque et al. 1999, "Tripartite synapses"
-
-## 3. Rall Branching Dendrite
-
-Dendrites are not passive cables — they perform computation. Rall's 3/2 power
-rule governs how current flows through branching dendritic trees. Distal inputs
-are attenuated more than proximal inputs, and the branch pattern determines
-which input combinations produce supralinear summation.
-
-```python
-import numpy as np
-from sc_neurocore.layers.rall_dendrite import RallDendrite
-
-# 4 dendritic branches, each with 5 compartments
-dendrite = RallDendrite(n_branches=4, branch_length=5, coupling=0.3)
-
-# Stimulate branch 0 and branch 2 simultaneously
-voltages = []
-for t in range(200):
-    inputs = [0.0, 0.0, 0.0, 0.0]
-    if 20 < t < 80:
-        inputs[0] = 3.0  # branch 0 active
-    if 50 < t < 120:
-        inputs[2] = 2.5  # branch 2 active (overlapping)
-    soma_v = dendrite.step(branch_inputs=inputs)
-    voltages.append(soma_v)
-
-# When both branches are active simultaneously, the soma voltage
-# exceeds the sum of individual branch contributions (supralinear)
-peak_overlap = max(voltages[50:80])
-print(f"Peak during overlap: {peak_overlap:.3f}")
-```
-
-### Rall's 3/2 power rule
-
-At a branch point with parent diameter $d_p$ and child diameters $d_1, d_2$:
-
-$$d_p^{3/2} = d_1^{3/2} + d_2^{3/2}$$
-
-This ensures impedance matching — no signal reflection at branch points.
-
-## 4. Canonical Cortical Microcircuit
-
-The 5-population cortical column implements the Douglas & Martin (2004) canonical
-microcircuit: L4 receives thalamic input, L2/3 performs recurrent processing,
-L5 generates output, L6 provides feedback.
-
-```python
-import numpy as np
-from sc_neurocore.network.cortical_column import CorticalColumn
-
-col = CorticalColumn(n_per_layer=20, seed=42)
-
-# Drive with thalamic input
-thalamic = np.ones(20) * 5.0
-results = col.run(thalamic_input=thalamic, steps=500)
-
-# Each layer has distinct firing patterns
-for layer_name in ['l23_exc', 'l23_inh', 'l4', 'l5', 'l6']:
-    spikes = results[layer_name]
-    rate = spikes.sum() / (500 * 0.001 * 20)  # Hz
-    print(f"  {layer_name}: {rate:.1f} Hz mean rate")
-
-# L5 is the output layer — its activity represents the column's response
-print(f"L5 total spikes: {results['l5'].sum()}")
-```
-
-### Information flow
 
 ```text
-Thalamus → L4 → L2/3 exc ←→ L2/3 inh
-                  ↓
-                 L5 → cortical output
-                  ↓
-                 L6 → thalamic feedback
+0 s: IP3 0.50 µM, Ca 0.05 µM, weight 0.50
+2 s: IP3 0.71 µM, Ca 1.09 µM, weight 1.00
+4 s: IP3 0.88 µM, Ca 1.04 µM, weight 1.00
+6 s: IP3 1.01 µM, Ca 0.84 µM, weight 1.00
+8 s: IP3 1.11 µM, Ca 0.70 µM, weight 1.00
 ```
 
-## 5. Lateral Inhibition
+The effect builds up over seconds. While the calcium stays above the threshold the weight rises
+until it reaches `w_max`; below the threshold it returns to `base_weight` at the slow rate
+`depression_rate`. The IP3 has no upper limit in this model, so choose `glut_per_spike` for the
+spike rate you use.
 
-Lateral inhibition sharpens population responses — the most active neuron
-suppresses its neighbors. This is the mechanism behind contrast enhancement
-in the retina and orientation selectivity in V1.
+Reference: Araque et al. 1999, "Tripartite synapses: glia, the unacknowledged partner".
+
+## 3. Dendrite with Rall's rule
+
+`RallDendrite` is a set of passive cables. An input enters at the far end of a branch, spreads from
+compartment to compartment and arrives at the soma smaller and later. Rall's rule relates the
+diameters at a branch point,
+
+$$d_p^{3/2} = d_1^{3/2} + d_2^{3/2},$$
+
+and gives each of n equal branches the share 1/n at the soma:
 
 ```python
-import numpy as np
+from sc_neurocore.layers.rall_dendrite import RallDendrite
+
+def peak(inputs):
+    """Highest voltage at the soma for a pulse of 60 steps on each branch."""
+    dendrite = RallDendrite(n_branches=4, branch_length=5, coupling=0.3)
+    silent = [0.0] * 4
+    return max(dendrite.step(branch_inputs=inputs if step < 60 else silent) for step in range(200))
+
+first, second = peak([3.0, 0.0, 0.0, 0.0]), peak([0.0, 0.0, 2.5, 0.0])
+print(f"alone: {first:.4f} and {second:.4f}, sum {first + second:.4f}")
+print(f"together: {peak([3.0, 0.0, 2.5, 0.0]):.4f}")
+```
+
+```text
+alone: 0.0897 and 0.0747, sum 0.1644
+together: 0.1644
+```
+
+The cables are linear, so inputs add up exactly, on one branch or on several. For a dendrite with
+a calcium plateau that amplifies strong input see the [Dendrify model](../api/models/dendrify.md).
+
+## 4. Cortical microcircuit
+
+`CorticalColumn` is the model of Potjans and Diesmann (2014): an excitatory and an inhibitory
+population in each of the layers 2/3, 4, 5 and 6, with the published connection probabilities and
+a Poisson background. `scale` reduces the number of neurons:
+
+```python
+from sc_neurocore.network.cortical_column import CorticalColumn
+
+column = CorticalColumn(scale=0.02, seed=42)
+rasters = column.simulate(duration_ms=300.0, dt=0.1)
+rates = column.population_rates(rasters, dt=0.1, burn_in_ms=100.0)
+for name, raster in rasters.items():
+    print(f"{name}: {raster.shape[1]} neurons, active: {rates[name] > 0}")
+```
+
+```text
+L23e: 414 neurons, active: True
+L23i: 117 neurons, active: True
+L4e: 438 neurons, active: True
+L4i: 110 neurons, active: True
+L5e: 97 neurons, active: True
+L5i: 21 neurons, active: True
+L6e: 288 neurons, active: True
+L6i: 59 neurons, active: True
+```
+
+The weights of the remaining connections are divided by `scale`, so that the mean drive of a cell
+stays the same. The rates of a column this small still differ from the published ones: use at
+least `scale=0.1`, the default, before you compare them. The [API page](../api/cortical_column.md) names the parameters and the compiled backends.
+
+## 5. Lateral inhibition
+
+Each neuron subtracts a part of the activity of its neighbours, weighted by a Gaussian of their
+distance. The neurons form a ring:
+
+```python
 from sc_neurocore.layers.circuit_primitives import LateralInhibition
 
-li = LateralInhibition(n_neurons=10, inhibition_strength=0.5, radius=2)
-
-# Input: broad activation with a peak at neuron 5
-activations = np.array([0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 0.7, 0.5, 0.3, 0.1])
-inhibited = li.apply(activations)
-
-print("Before:", np.round(activations, 2))
-print("After: ", np.round(inhibited, 2))
-# The peak at neuron 5 is preserved, neighbors are suppressed
-# Result is a sharper, more selective response
+activity = np.array([0.1, 0.2, 0.4, 0.6, 0.8, 1.0, 0.7, 0.5, 0.3, 0.1])
+inhibition = LateralInhibition(n_neurons=10, inhibition_strength=0.5, radius=2)
+print(inhibition.apply(activity).round(2))
 ```
 
-### Parameters
+```text
+[0.   0.   0.1  0.15 0.24 0.47 0.17 0.12 0.06 0.  ]
+```
 
-- `sigma`: spatial extent of inhibition (Gaussian falloff)
-- `strength`: inhibition amplitude (0 = no effect, 1 = strong suppression)
+The peak stays and its surroundings fall faster. `radius` is the reach in neurons and
+`inhibition_strength` the largest weight of a neighbour.
 
-## 6. Winner-Take-All (WTA)
+## 6. Winner-take-all
 
-WTA is the extreme case of lateral inhibition — only the top-k neurons
-survive, all others are silenced.
+Only the `k` strongest neurons keep their activity:
 
 ```python
-import numpy as np
 from sc_neurocore.layers.circuit_primitives import WinnerTakeAll
 
-wta = WinnerTakeAll(n_neurons=10, k=3)
-
-activations = np.array([0.1, 0.9, 0.4, 0.6, 0.8, 1.0, 0.7, 0.5, 0.3, 0.2])
-winners = wta.apply(activations)
-
-print("Input:  ", np.round(activations, 2))
-print("Winners:", np.round(winners, 2))
-# Only neurons 1, 4, 5 (top-3) retain their activation
+print(WinnerTakeAll(n_neurons=10, k=3).apply(activity))
 ```
 
-### Use cases
+```text
+[0.  0.  0.  0.  0.8 1.  0.7 0.  0.  0. ]
+```
 
-- Classification layers (the winning class is the prediction)
-- Competitive learning (only winners update their weights)
-- Sparse coding (enforce sparsity in representations)
+This gives a sparse code, or with `k=1` the decision of a classifier.
 
-## 7. PING Gamma Oscillation
+## 7. Gamma rhythm
 
-Pyramidal-Interneuron Network Gamma (PING) produces 30-80 Hz oscillations
-through the interaction of excitatory and inhibitory populations. Pyramidal
-cells fire, drive interneurons, interneurons inhibit pyramidal cells, inhibition
-decays, pyramidal cells fire again — the cycle repeats at gamma frequency.
+In a pyramidal-interneuron circuit the excitatory cells drive the inhibitory ones, which silence
+them until the inhibition decays; then the cycle starts again:
 
 ```python
-import numpy as np
 from sc_neurocore.network.gamma_oscillation import PINGCircuit
 
-ping = PINGCircuit(n_excitatory=80, n_inhibitory=20, seed=42)
+circuit = PINGCircuit(n_excitatory=80, n_inhibitory=20, seed=42)
 
 # 500 ms in steps of 0.1 ms, after 100 ms in which the rhythm sets in
 for _ in range(1000):
-    ping.step(dt=0.1)
-exc_log = [ping.step(dt=0.1)[0] for _ in range(5000)]
-
-print(f"Mean rate: {np.mean(ping.population_rate(exc_log, dt=0.1)):.1f} Hz")
-print(f"Strongest line: {ping.dominant_frequency(exc_log, dt=0.1):.1f} Hz")
+    circuit.step(dt=0.1)
+spikes = [circuit.step(dt=0.1)[0] for _ in range(5000)]
+print(f"Mean rate: {np.mean(circuit.population_rate(spikes, dt=0.1)):.1f} Hz")
+print(f"Strongest line: {circuit.dominant_frequency(spikes, dt=0.1):.1f} Hz")
 ```
 
-Both lines print 40.0 Hz. The frequency depends on the drive and on the decay of the
-inhibition: `i_drive_e_mean=3.0` gives a mean rate of about 83 Hz, `tau_gaba=18.0` one of
-about 26 Hz. In the second case `dominant_frequency` returns the first harmonic, 54 Hz, so
-compare it with the mean rate.
+```text
+Mean rate: 40.0 Hz
+Strongest line: 40.0 Hz
+```
 
-### Why gamma matters
+The frequency depends on the drive and on the decay of the inhibition: `i_drive_e_mean=3.0` gives a
+mean rate of about 83 Hz, `tau_gaba=18.0` one of about 26 Hz. In the second case
+`dominant_frequency` returns the first harmonic, 54 Hz, so compare it with the mean rate.
 
-Gamma oscillations are implicated in:
+## Combine them
 
-- **Attention**: attended stimuli produce stronger gamma
-- **Working memory**: items are held in gamma-frequency activity
-- **Binding**: features of an object oscillate in phase
-- **Communication**: cortical areas communicate via gamma coherence
-
-The PING mechanism is the simplest circuit that produces realistic gamma —
-it requires only excitatory-inhibitory feedback with appropriate time constants.
-
-## Combining Primitives
-
-These primitives compose. A cortical column with gap-coupled interneurons,
-astrocyte-modulated synapses, and dendritic computation:
+The classes do not know each other. Your own loop passes the output of one to the next, here a
+winner-take-all decision after lateral inhibition:
 
 ```python
-from sc_neurocore.network.cortical_column import CorticalColumn
-from sc_neurocore.synapses.gap_junction import GapJunction
-
-# Build a column
-col = CorticalColumn(n_per_layer=20, seed=42)
-
-# Add gap junctions between L2/3 inhibitory neurons
-gj = GapJunction(conductance=0.05)
-
-# Run with coupled dynamics
-results = col.run(thalamic_input=np.ones(20) * 5.0, steps=500)
+winner = WinnerTakeAll(n_neurons=10, k=1)
+print("winner:", winner.winners(inhibition.apply(activity)))
 ```
 
-## Further Reading
+```text
+winner: [5]
+```
 
-- [Tutorial 02: Building Your First SNN](02_building_your_first_snn.md) — basic neuron/synapse concepts
-- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md) — Population-Projection-Network
-- [API: Bio](../api/bio.md) — biological circuit API docs
+## Further reading
 
-## Interactive Notebook
-
-Run the hands-on notebook: [`notebooks/11_biological_circuits.ipynb`](https://github.com/anulum/sc-neurocore/blob/main/notebooks/11_biological_circuits.ipynb)
+- [Tutorial 02: Building Your First SNN](02_building_your_first_snn.md)
+- [Tutorial 31: Network Simulation Engine](31_network_simulation_engine.md)
+- [API: Bio](../api/bio.md)
+- Notebook: [`notebooks/11_biological_circuits.ipynb`](https://github.com/anulum/sc-neurocore/blob/main/notebooks/11_biological_circuits.ipynb)

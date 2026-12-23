@@ -12,9 +12,8 @@ Rall 1959: at a branch point, the parent dendrite diameter d_p relates
 to daughter diameters d_1, d_2 by: d_p^(3/2) = d_1^(3/2) + d_2^(3/2).
 
 This ensures impedance matching and uniform electrotonic propagation.
-The tree topology enables nonlinear dendritic computation — synaptic
-inputs on the same branch interact multiplicatively, while inputs on
-different branches sum linearly at the soma.
+The compartments are passive and linear: inputs add up at the soma,
+whether they arrive on the same branch or on different ones.
 
     from sc_neurocore.layers.rall_dendrite import RallDendrite
 
@@ -34,18 +33,18 @@ import numpy as np
 class RallDendrite:
     """Dendritic tree with Rall branching and compartmental dynamics.
 
-    Parameters
+    Attributes
     ----------
-    n_branches : int
+    n_branches : int, default=4
         Number of dendritic branches.
-    branch_length : int
+    branch_length : int, default=3
         Number of compartments per branch.
-    tau : float
+    tau : float, default=10.0
         Membrane time constant (ms).
-    coupling : float
-        Inter-compartment coupling strength (0 to 1).
-    dt : float
-        Timestep (ms).
+    coupling : float, default=0.5
+        Coupling between neighbouring compartments, from 0 to 1.
+    dt : float, default=1.0
+        Time step (ms).
     """
 
     n_branches: int = 4
@@ -90,6 +89,11 @@ class RallDendrite:
         -------
         float
             Somatic voltage.
+
+        Raises
+        ------
+        ValueError
+            If ``branch_inputs`` does not hold one finite value per branch.
         """
         branch_inputs = np.asarray(branch_inputs, dtype=np.float64)
         if branch_inputs.shape != (self.n_branches,):

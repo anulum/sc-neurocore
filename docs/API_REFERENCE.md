@@ -30028,18 +30028,18 @@ seed : int or None
 ### Class `RallDendrite`
 Dendritic tree with Rall branching and compartmental dynamics.
 
-Parameters
+Attributes
 ----------
-n_branches : int
+n_branches : int, default=4
     Number of dendritic branches.
-branch_length : int
+branch_length : int, default=3
     Number of compartments per branch.
-tau : float
+tau : float, default=10.0
     Membrane time constant (ms).
-coupling : float
-    Inter-compartment coupling strength (0 to 1).
-dt : float
-    Timestep (ms).
+coupling : float, default=0.5
+    Coupling between neighbouring compartments, from 0 to 1.
+dt : float, default=1.0
+    Time step (ms).
 
 - **__post_init__**()
   - Validate the dendrite geometry and initialise compartment state.
