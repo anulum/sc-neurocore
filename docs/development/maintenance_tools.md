@@ -534,6 +534,19 @@ python -m pip install --require-hashes -r requirements/cibuildwheel.txt
 python -m cibuildwheel --config-file tools/cibuildwheel.toml --output-dir dist bridge
 ```
 
+### Documentation of each release
+
+The site shows the documentation of `main`; `/releases/X.Y.Z/` keeps that of a release, with a menu of all versions, and
+`/releases/` leads to the newest one. `release.yml` starts `docs.yml` with the tag of each new release. One job builds
+the documentation from the tag with mike and cannot write. Another job, which installs nothing, checks the result with
+`tools/docs_release_archive.py` and adds it to the branch `gh-pages`: the step must add one release and leave every
+earlier one as it is. The same tool copies the archive into the site before each deployment.
+
+```bash
+python tools/docs_release_archive.py build v4.4.0 build/archive-step
+python tools/docs_release_archive.py export build/site
+```
+
 ### Prose of the pages
 
 Vale 3.30.0 reads every Markdown page at commit and in the `Pre-commit` workflow. The rule in

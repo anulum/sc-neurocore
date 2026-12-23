@@ -20,14 +20,108 @@ on:
       - "engine/Cargo.toml"
       - "src/sc_neurocore/**"
       - "pyproject.toml"
+      - "tools/docs_release_archive.py"
+      - "requirements/docs.txt"
+      - ".github/workflows/docs.yml"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Published release whose documentation is added under /releases/, for example v4.4.0"
+        required: false
+        default: ""
+        type: string
 
+# A later run waits: a run that writes the archive must not be cut off.
 concurrency:
   group: "pages"
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  # A release's documentation is built once, from its tag, and kept in the branch gh-pages. This job
+  # runs the documentation tools and cannot write; the next one writes and runs none of them.
+  build-archive:
+    if: inputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      made: ${{ steps.archive.outputs.made }}
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+
+      - name: Require a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = false
+
+      - name: Build the release's documentation as one step of the archive
+        id: archive
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          python -m pip install --require-hashes -r requirements/docs.txt
+          python tools/docs_release_archive.py build "$RELEASE_TAG" "$RUNNER_TEMP/archive-step" \
+            >> "$GITHUB_OUTPUT"
+
+      - name: Hand the step to the job that writes
+        if: steps.archive.outputs.made == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: archive-step
+          path: ${{ runner.temp }}/archive-step
+          if-no-files-found: error
+          retention-days: 7
+
+  write-archive:
+    needs: build-archive
+    if: needs.build-archive.outputs.made == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+
+      - name: Receive the step
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: archive-step
+          path: ${{ runner.temp }}/archive-step
+
+      - name: Check the step again and add it to the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python tools/docs_release_archive.py accept "$RUNNER_TEMP/archive-step"
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push origin refs/docs-archive/accepted:refs/heads/gh-pages
+
   build-docs:
+    needs: [build-archive, write-archive]
+    # Without a release tag both jobs above are skipped; when one of them fails, nothing is deployed.
+    if: ${{ !cancelled() && !contains(needs.*.result, 'failure') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -55,6 +149,9 @@ jobs:
 
       - name: Build MkDocs site
         run: mkdocs build --strict --site-dir _site
+
+      - name: Try the release archive with mike on a small site
+        run: python -m pytest --no-cov -q tests/test_tools/test_docs_release_archive.py
 
       # Every internal link and every anchor of the built site must resolve. Offline: only the site's own
       # files are read. The site is deployed below /sc-neurocore/, so absolute links to that path (404.html)
@@ -151,6 +248,10 @@ jobs:
         env:
           RUSTDOCFLAGS: "--enable-index-page -Zunstable-options"
 
+      # The archived releases were checked when they were built, so they join after the checks above.
+      - name: Add the archived releases
+        run: python tools/docs_release_archive.py export _site
+
       # --- Upload combined site ---
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -159,6 +260,7 @@ jobs:
 
   deploy:
     needs: build-docs
+    if: ${{ !cancelled() && needs.build-docs.result == 'success' }}
     runs-on: ubuntu-24.04
     permissions:
       pages: write

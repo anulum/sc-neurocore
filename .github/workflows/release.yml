@@ -115,3 +115,22 @@ jobs:
             ${{ steps.bundle.outputs.files }}
             release-evidence/sc_neurocore-reproducibility.json
             release-evidence/sc_neurocore-provenance.sigstore.json
+
+  # The documentation workflow adds this release's documentation under /releases/ of the site.
+  archive-documentation:
+    needs: [build-and-verify, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Start the documentation workflow for this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.build-and-verify.outputs.release_tag }}
+        run: gh workflow run docs.yml --ref main -f release_tag="$RELEASE_TAG"

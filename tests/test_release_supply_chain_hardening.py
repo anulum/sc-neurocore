@@ -96,7 +96,8 @@ def test_release_workflow_splits_read_only_build_from_privileged_publish() -> No
     workflow = _load_workflow("release.yml")
     assert workflow["permissions"] == {}
     jobs = workflow["jobs"]
-    assert set(jobs) == {"build-and-verify", "release"}
+    assert set(jobs) == {"build-and-verify", "release", "archive-documentation"}
+    assert jobs["archive-documentation"]["permissions"] == {"actions": "write"}
     assert jobs["build-and-verify"]["uses"] == "./.github/workflows/release-build.yml"
 
     build_workflow = _load_workflow("release-build.yml")

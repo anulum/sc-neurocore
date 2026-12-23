@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5819
+expected_file_count = 5821
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -167,6 +167,10 @@ rationale = "Tests of the check of the imports in the documentation examples: ev
 [[file]]
 path = "tests/test_tools/test_docs_path_check.py"
 rationale = "Tests of the check of file names in the documentation, against real repositories."
+
+[[file]]
+path = "tests/test_tools/test_docs_release_archive.py"
+rationale = "Tests of the documentation archive."
 
 [[file]]
 path = "tests/test_tools/test_docstring_ratchet.py"
@@ -511,6 +515,10 @@ rationale = "Check of the imports in the documentation examples: every definitio
 [[file]]
 path = "tools/docs_path_check.py"
 rationale = "Check that every repository file a documentation page names is held by Git."
+
+[[file]]
+path = "tools/docs_release_archive.py"
+rationale = "Documentation archive of each release."
 
 [[file]]
 path = "tools/docstring_ratchet.py"
