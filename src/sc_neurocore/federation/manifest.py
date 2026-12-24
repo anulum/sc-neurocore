@@ -62,7 +62,7 @@ def declared_surface(*, ui_module: UiModule = STUDIO_UI) -> dict[str, bytes]:
 
     Parameters
     ----------
-    ui_module
+    ui_module : UiModule, default=STUDIO_UI
         Producer-selected UI descriptor. Local entry paths and integrity pins
         are included in the declared digest, just like the published URL.
 
@@ -94,10 +94,11 @@ def build_manifest(
 
     Parameters
     ----------
-    studio_version
+    studio_version : str, default=STUDIO_VERSION
         The studio version to stamp; defaults to :data:`STUDIO_VERSION` (the
-        source ``sc-neurocore`` version).
-    ui_module
+        source ``sc-neurocore`` version). An empty version means a damaged package
+        and is refused with ``ValueError``; no other version takes its place.
+    ui_module : UiModule, default=STUDIO_UI
         Producer-selected UI descriptor. Defaults to the published remote;
         its full wire representation contributes to the content digest.
 

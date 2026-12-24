@@ -26963,7 +26963,7 @@ schema list and the UI module, keyed by a stable logical path. Hashing surface
 
 Parameters
 ----------
-ui_module
+ui_module : UiModule, default=STUDIO_UI
     Producer-selected UI descriptor. Local entry paths and integrity pins
     are included in the declared digest, just like the published URL.
 
@@ -26978,10 +26978,11 @@ Build the SC-NeuroCore studio's capability manifest.
 
 Parameters
 ----------
-studio_version
+studio_version : str, default=STUDIO_VERSION
     The studio version to stamp; defaults to :data:`STUDIO_VERSION` (the
-    source ``sc-neurocore`` version).
-ui_module
+    source ``sc-neurocore`` version). An empty version means a damaged package
+    and is refused with ``ValueError``; no other version takes its place.
+ui_module : UiModule, default=STUDIO_UI
     Producer-selected UI descriptor. Defaults to the published remote;
     its full wire representation contributes to the content digest.
 
