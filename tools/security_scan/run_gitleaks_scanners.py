@@ -107,6 +107,9 @@ def run_gitleaks_scanner(*, repo_root: Path, output_dir: Path) -> dict[str, Any]
 
     When the checkout holds ``.gitleaks.toml``, it is passed with ``--config``
     and its SHA-256 is recorded, so the evidence names the allowlist it ran with.
+    The option also outranks the variables ``GITLEAKS_CONFIG`` and
+    ``GITLEAKS_CONFIG_TOML``, which Gitleaks follows before the file of the
+    checkout. In a checkout without that file they still count.
 
     Parameters
     ----------

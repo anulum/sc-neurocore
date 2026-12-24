@@ -125,6 +125,36 @@ def test_a_planted_key_is_counted_and_does_not_reach_the_packet(tmp_path: Path) 
 
 
 @needs_gitleaks
+@pytest.mark.parametrize("variable", ["GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML"])
+def test_the_environment_does_not_replace_the_configuration_of_the_checkout(
+    tmp_path: Path, variable: str
+) -> None:
+    """A configuration that allows every file, named by the environment, hides no planted key."""
+    checkout = _checkout(tmp_path / "tree", f'api_key = "{_base62("planted under " + variable)}"\n')
+    shutil.copy(CONFIG_PATH, checkout / ".gitleaks.toml")
+    allows_all = "[extend]\nuseDefault = true\n[[allowlists]]\npaths = ['.*']\n"
+    (tmp_path / "allows_all.toml").write_text(allows_all, encoding="utf-8")
+    named = {
+        "GITLEAKS_CONFIG": str(tmp_path / "allows_all.toml"),
+        "GITLEAKS_CONFIG_TOML": allows_all,
+    }
+    command = [sys.executable, str(REPO_ROOT / "tools/security_scan/run_gitleaks_scanners.py")]
+    command += ["--repo-root", str(checkout), "--output-dir", str(tmp_path / "packet")]
+
+    ended = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        env=os.environ | {variable: named[variable]},
+        check=False,
+    )
+
+    summary = json.loads(ended.stdout)
+    assert (ended.returncode, summary["finding_count"], summary["scanned_commits"]) == (0, 1, 1)
+    assert summary["config_sha256"] == hashlib.sha256(CONFIG_PATH.read_bytes()).hexdigest()
+
+
+@needs_gitleaks
 def test_a_folder_without_history_is_no_clean_scan(tmp_path: Path) -> None:
     """Gitleaks finds no leaks in no commits; the command fails and gives no count."""
     folder = tmp_path / "tree"
