@@ -537,6 +537,7 @@ class HomeostaticPlasticity:
         self.dt = _require_positive_real(dt, "dt")
         self.rate = self.target_rate
         self._attached: tuple[Any, Any] | None = None
+        self._voltage_rate: float | None = None
 
     def attach(self, network: Any, population: Any) -> None:
         """Scale the network's projections onto a population after every step.
@@ -609,15 +610,36 @@ class HomeostaticPlasticity:
         """Scale the projections that a population names in ``_projections``, as in 4.3.0.
 
         No population of this package names any, so the call changes no weight of a network. It
-        takes voltages above 0.9 for spikes, although a neuron resets its voltage after one.
+        keeps the former rule and an average of its own. Voltages above 0.9 count as spikes,
+        although a neuron resets its voltage after one, and a call counts as a step of 1 ms. The
+        weights are multiplied by target over rate, at least by 0.9 and at most by 1.1. While the
+        average is zero, they stay.
 
         Parameters
         ----------
         population : Any
-            Object with ``voltages``.
+            Object with ``voltages`` of any shape. Without a voltage nothing changes. A projection
+            without ``data`` is left out.
+
+        Raises
+        ------
+        ValueError
+            If a voltage is not finite.
         """
-        voltages = _require_1d_finite(population.voltages, "population voltages")
-        self.scale(voltages > 0.9, getattr(population, "_projections", ()))
+        voltages = np.asarray(population.voltages, dtype=np.float64)
+        if voltages.size == 0:
+            return
+        if not np.all(np.isfinite(voltages)):
+            raise ValueError("population voltages must contain only finite values")
+        measured = float(np.mean(voltages > 0.9) * 1000.0)
+        former = measured if self._voltage_rate is None else self._voltage_rate
+        self._voltage_rate = former + (1.0 - math.exp(-1.0 / self.tau)) * (measured - former)
+        if self._voltage_rate <= 0.0:
+            return
+        factor = min(max(self.target_rate / self._voltage_rate, 0.9), 1.1)
+        for projection in getattr(population, "_projections", ()):
+            if hasattr(projection, "data"):
+                projection.data *= factor
 
 
 class ShortTermPlasticity:

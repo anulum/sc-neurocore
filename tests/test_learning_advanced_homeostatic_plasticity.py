@@ -86,24 +86,82 @@ def test_unusable_spikes_are_refused(spikes: list[float]) -> None:
     assert rule.rate == 10.0
 
 
-class _NamesItsProjections(Population):
-    """A population with the list that ``update`` of 4.3.0 looked for."""
+class _Weights:
+    """A projection of a caller's own, with the one attribute that ``update`` changes."""
 
-    _projections: list[Projection] = []
+    def __init__(self) -> None:
+        self.data = np.ones(3)
 
 
-def test_the_call_of_the_former_release_still_works() -> None:
-    """It warns, leaves a network alone and scales what a caller's own population names."""
-    source, target = (
-        Population(StochasticLIFNeuron, n=3),
-        _NamesItsProjections(StochasticLIFNeuron, n=4),
-    )
+class _OwnPopulation:
+    """A population of a caller's own, with the two attributes that ``update`` of 4.3.0 read."""
+
+    def __init__(self, voltages: object, *projections: object) -> None:
+        self.voltages = np.array(voltages, dtype=np.float64)
+        self._projections = projections
+
+
+def _called(rule: HomeostaticPlasticity, population: object, calls: int) -> None:
+    """Make the deprecated call a number of times and expect its warning each time."""
+    for _ in range(calls):
+        with pytest.warns(DeprecationWarning, match="attach"):
+            rule.update(population)
+
+
+def test_the_call_of_the_former_release_leaves_a_network_alone() -> None:
+    """No population of the package names its projections, so nothing is scaled."""
+    source, target = Population(StochasticLIFNeuron, n=3), Population(StochasticLIFNeuron, n=4)
     projection = Projection(source, target, weight=0.2, probability=1.0)
-    rule = HomeostaticPlasticity(target_rate=40.0, tau=100.0)
-    with pytest.warns(DeprecationWarning, match="attach"):
-        rule.update(source)
+    _called(HomeostaticPlasticity(target_rate=40.0, tau=100.0), target, 2)
     assert np.all(projection.data == 0.2)
-    target._projections.append(projection)
-    with pytest.warns(DeprecationWarning, match="attach"):
-        rule.update(target)
-    assert np.all(projection.data > 0.2)
+
+
+@pytest.mark.parametrize(
+    ("voltages", "weight"),
+    [
+        ([1.0, 1.0, 0.0, 0.0], 0.9**20),
+        ([[1.0, 0.0], [0.0, 1.0]], 0.9**20),
+        ([0.0, 0.0, 0.0, 0.9], 1.0),
+        ([], 1.0),
+    ],
+    ids=["half", "two-dimensional", "silent", "empty"],
+)
+def test_the_call_of_the_former_release_gives_its_numbers(voltages: object, weight: float) -> None:
+    """Twenty calls of 4.3.0 with a target of 10 Hz end at these weights.
+
+    Parameters
+    ----------
+    voltages : object
+        Voltages of the population in every call.
+    weight : float
+        Weight after the calls; it was one before.
+    """
+    weights = _Weights()
+    rule = HomeostaticPlasticity(target_rate=10.0, tau=1000.0)
+    _called(rule, _OwnPopulation(voltages, object(), weights), 20)
+    np.testing.assert_allclose(weights.data, weight, rtol=1e-12)
+    assert rule.rate == 10.0
+
+
+def test_the_former_rule_averages_over_its_calls_and_limits_the_factor() -> None:
+    """After a call at 500 Hz the average falls with ``tau``; the factor ends at 1.1."""
+    weights = _Weights()
+    rule = HomeostaticPlasticity(target_rate=10.0, tau=1.0)
+    _called(rule, _OwnPopulation([1.0, 0.0], weights), 1)
+    expected = 0.9
+    for call in range(1, 6):
+        _called(rule, _OwnPopulation([0.0, 0.0], weights), 1)
+        expected *= min(max(10.0 / (500.0 * math.exp(-call)), 0.9), 1.1)
+        np.testing.assert_allclose(weights.data, expected, rtol=1e-12)
+    assert 500.0 * math.exp(-5) < 10.0 / 1.1 < 500.0 * math.exp(-4)
+
+
+def test_the_former_call_refuses_a_voltage_that_is_not_finite() -> None:
+    """The weights stay as they are."""
+    weights = _Weights()
+    with (
+        pytest.raises(ValueError, match="population voltages must contain only finite values"),
+        pytest.warns(DeprecationWarning, match="attach"),
+    ):
+        HomeostaticPlasticity().update(_OwnPopulation([1.0, math.nan], weights))
+    assert np.all(weights.data == 1.0)

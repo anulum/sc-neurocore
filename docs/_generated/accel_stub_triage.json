@@ -5194,7 +5194,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 39,
+        "operators": 43,
         "basis": "a"
       },
       "stubs": [
