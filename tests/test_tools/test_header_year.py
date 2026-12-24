@@ -96,6 +96,14 @@ def test_an_unchanged_file_keeps_its_year_after_the_turn(tmp_path: Path) -> None
     assert path.stat().st_mtime_ns == written
 
 
+def test_the_given_moment_decides_which_year_is_valid(tmp_path: Path) -> None:
+    """A file of 2098 is right in 2099, whatever the clock of this machine says."""
+    path, later = tmp_path / "generated.md", datetime(2099, 1, 1, tzinfo=UTC)
+    path.write_text(_header(2098), encoding="utf-8")
+    assert settled_text(_header(2026), path, later) == _header(2098)
+    assert not write_settled(path, _header(2026), later)
+
+
 def test_a_changed_file_gets_the_year_of_the_change(tmp_path: Path) -> None:
     """Another count in January names 2027, and later runs of that year leave it alone."""
     path = tmp_path / "generated.md"

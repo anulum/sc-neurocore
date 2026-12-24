@@ -96,6 +96,22 @@ def test_a_sidecar_ends_in_the_year_in_which_its_file_changed(tmp_path: Path) ->
     assert sidecar_problems(report, "a report", NEW_YEAR) == []
 
 
+def test_a_writing_run_repairs_the_sidecar_beside_an_unchanged_report(tmp_path: Path) -> None:
+    """What the check calls drifted is right after the run, dated with the moment of the run."""
+    report, later = tmp_path / "report.json", datetime(2098, 6, 1, tzinfo=UTC)
+    write_with_sidecar(report, "{}\n", "a report", LAST_SECOND)
+    sidecar_path(report).write_text("# somebody else\n", encoding="utf-8")
+    assert sidecar_problems(report, "a report", later) == [
+        "the ownership sidecar report.json.license has drifted; run --write"
+    ]
+
+    assert not write_with_sidecar(report, "{}\n", "a report", later)
+    assert sidecar_path(report).read_text(encoding="utf-8") == dated_text(
+        sidecar_text("a report"), 2098
+    )
+    assert sidecar_problems(report, "a report", later) == []
+
+
 def test_a_sidecar_from_a_year_that_has_not_begun_is_refused(tmp_path: Path) -> None:
     """The clock of the comparison decides, so a wrong clock at the writer shows."""
     report = tmp_path / "report.json"
