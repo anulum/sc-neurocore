@@ -529,45 +529,28 @@ export interface StudioNodeMove {
 }
 
 /**
- * What a batch of canvas node changes means for the graph.
+ * Read which populations a batch of canvas node changes has moved.
  *
- * The canvas used to compute the new node array and then write back positions
- * only, so a delete was computed and discarded: the population and every
- * projection touching it stayed in the graph and reappeared on the next render.
- * Separating the two answers keeps layout out of scientific identity: a move
- * changes where a node is drawn and nothing else, and a node that is leaving
- * reports no position. The deletion itself reaches the store whole, with the
- * projections that go too, once the canvas has reported all of it.
- */
-export interface StudioNodeChangePlan {
-  moved: StudioNodeMove[];
-  removed: string[];
-}
-
-/**
- * Read a batch of canvas node changes as moves and removals.
- *
- * A position is reported only when it actually differs, so a render that
- * reasserts the same layout writes nothing.
+ * A move changes where a node is drawn and nothing else, which keeps layout
+ * out of scientific identity. A position is reported only when it actually
+ * differs, so a render that reasserts the same layout writes nothing, and a
+ * node that is leaving reports none. The deletion itself is not read here: the
+ * canvas reports it whole, with the projections that go too.
  *
  * @param changes - The change batch the canvas produced.
  * @param nextNodes - The nodes as the canvas library now holds them.
  * @param populations - The graph as it stands.
- * @returns Which populations moved where, and which were removed.
+ * @returns Which populations moved, and where to.
  */
-export function studioNodeChangePlan(
+export function studioNodeMoves(
   changes: readonly { type: string; id?: string }[],
   nextNodes: readonly { id: string; position: { x: number; y: number } }[],
   populations: readonly PopulationNode[],
-): StudioNodeChangePlan {
-  const removed = changes
-    .filter((change) => change.type === "remove")
-    .map((change) => change.id)
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
-  const removedSet = new Set(removed);
-  const moved: StudioNodeMove[] = [];
+): StudioNodeMove[] {
+  const leaving = new Set(changes.filter((change) => change.type === "remove").map((change) => change.id));
+  const moves: StudioNodeMove[] = [];
   for (const node of nextNodes) {
-    if (removedSet.has(node.id)) {
+    if (leaving.has(node.id)) {
       continue;
     }
     const population = populations.find((candidate) => candidate.id === node.id);
@@ -575,10 +558,10 @@ export function studioNodeChangePlan(
       population &&
       (population.position.x !== node.position.x || population.position.y !== node.position.y)
     ) {
-      moved.push({ id: node.id, position: node.position });
+      moves.push({ id: node.id, position: node.position });
     }
   }
-  return { moved, removed };
+  return moves;
 }
 
 /**

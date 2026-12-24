@@ -22,6 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
+import KeyboardHelp from "./KeyboardHelp";
 import NetworkCanvas from "./NetworkCanvas";
 
 const dom = window as unknown as Window;
@@ -102,7 +103,7 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root.render(<NetworkCanvas />); await Promise.resolve(); });
+  await act(async () => { root.render(<><NetworkCanvas /><KeyboardHelp /></>); await Promise.resolve(); });
   // The page asks for the list of models as it opens; no case is to end while that answer is still on its way.
   await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   expect(get().graphModels).not.toEqual([]);
@@ -152,6 +153,38 @@ describe("Backspace on the network canvas", () => {
     expect(network()).toEqual(before);
     await click("Redo the last undone graph edit");
     expect(left()).toEqual({ populations: [0], projections: [] });
+  }, 60_000);
+
+  it("takes nothing while a dialogue is open, and the choice once it is closed", async () => {
+    const before = network(), history = get().graphHistory;
+    await press(nodeOf(1), "Enter");
+    await press(nodeOf(1), "?");
+    const dialogue = host.querySelector("dialog");
+    if (!dialogue?.open) throw new Error("The help did not open.");
+    const close = dialogue.querySelector("button");
+    if (close === null) throw new Error("The help has no button.");
+    await press(close, "Backspace");
+    expect(network()).toEqual(before);
+    expect(get().graphHistory).toBe(history);
+    await act(async () => { close.click(); await Promise.resolve(); });
+    expect(dialogue.open).toBe(false);
+    await press(nodeOf(1), "Backspace");
+    expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
+  }, 60_000);
+
+  it("takes nothing while the table stands in for the canvas, and the choice once it is back", async () => {
+    const before = network(), history = get().graphHistory;
+    await press(nodeOf(1), "Enter");
+    const toggle = host.querySelector<HTMLButtonElement>("button[aria-pressed]");
+    if (toggle === null) throw new Error("The page has no button for the table.");
+    await act(async () => { toggle.click(); await Promise.resolve(); });
+    expect(host.querySelector("table")).not.toBeNull();
+    await press(toggle, "Backspace");
+    expect(network()).toEqual(before);
+    expect(get().graphHistory).toBe(history);
+    await act(async () => { toggle.click(); await Promise.resolve(); });
+    await press(nodeOf(1), "Backspace");
+    expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
   }, 60_000);
 
   it("leaves the network and its history as they are when nothing is chosen", async () => {

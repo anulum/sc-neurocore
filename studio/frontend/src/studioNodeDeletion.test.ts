@@ -17,9 +17,9 @@
  * frontend.
  *
  * These cases drive the real change batches through the canvas library's own
- * `applyNodeChanges`, then through the store's graph reducer, and finally
- * through the request the server would receive — so a deleted node cannot come
- * back and cannot be referenced by a run.
+ * `applyNodeChanges`, which move nodes and never delete one, and a deletion
+ * through the store action the canvas calls and the request the server would
+ * receive — so a deleted node cannot come back and cannot be referenced by a run.
  */
 
 import { applyNodeChanges, type NodeChange } from "@xyflow/react";
@@ -29,7 +29,7 @@ import type { PopulationNode, ProjectionEdge } from "./api/client";
 import {
   studioGraphRequest,
   studioGraphWithout,
-  studioNodeChangePlan,
+  studioNodeMoves,
 } from "./studioGraphRequests";
 import { useStudioStore } from "./stores/studio";
 
@@ -75,77 +75,68 @@ const NODES = POPULATIONS.map((p) => ({ id: p.id, position: p.position, data: {}
 /**
  * Run a change batch through the canvas library's own `applyNodeChanges`.
  *
- * The plan has to be derived from what the library actually produces, not from
- * a batch hand-written to look like it.
+ * The moves have to be derived from what the library actually produces, not
+ * from a batch hand-written to look like it.
  */
-function planFor(changes: NodeChange[]): ReturnType<typeof studioNodeChangePlan> {
-  return studioNodeChangePlan(changes, applyNodeChanges(changes, NODES), POPULATIONS);
+function movesFor(changes: NodeChange[]): ReturnType<typeof studioNodeMoves> {
+  return studioNodeMoves(changes, applyNodeChanges(changes, NODES), POPULATIONS);
 }
 
 describe("reading a canvas change batch", () => {
-  it("reports a removal that used to be computed and dropped", () => {
-    const plan = planFor([{ id: "p2", type: "remove" }]);
-
-    expect(plan.removed).toEqual(["p2"]);
-    expect(plan.moved).toEqual([]);
+  it("reads a removal as no move", () => {
+    expect(movesFor([{ id: "p2", type: "remove" }])).toEqual([]);
   });
 
-  it("reports a drag as a move and never as a removal", () => {
-    const plan = planFor([
+  it("reports a drag as a move", () => {
+    const moves = movesFor([
       { id: "p1", type: "position", position: { x: 10, y: 20 }, dragging: false },
     ]);
 
-    expect(plan.removed).toEqual([]);
-    expect(plan.moved).toEqual([{ id: "p1", position: { x: 10, y: 20 } }]);
+    expect(moves).toEqual([{ id: "p1", position: { x: 10, y: 20 } }]);
+  });
+
+  it.each([
+    ["across", { x: 10, y: 0 }],
+    ["down", { x: 0, y: 20 }],
+  ])("reports a drag straight %s as a move", (_direction, position) => {
+    expect(movesFor([{ id: "p1", type: "position", position, dragging: false }])).toEqual([{ id: "p1", position }]);
   });
 
   it("writes nothing when a render reasserts the same layout", () => {
-    const plan = planFor([
+    const moves = movesFor([
       { id: "p1", type: "position", position: { x: 0, y: 0 }, dragging: false },
     ]);
 
-    expect(plan).toEqual({ moved: [], removed: [] });
+    expect(moves).toEqual([]);
   });
 
   it("does not report a position for a node in the same batch that removes it", () => {
-    const plan = planFor([
+    const moves = movesFor([
       { id: "p3", type: "position", position: { x: 999, y: 999 }, dragging: false },
       { id: "p3", type: "remove" },
     ]);
 
-    expect(plan.removed).toEqual(["p3"]);
-    expect(plan.moved).toEqual([]);
+    expect(moves).toEqual([]);
   });
 
-  it("reads several removals in one batch", () => {
-    const plan = planFor([
-      { id: "p1", type: "remove" },
-      { id: "p3", type: "remove" },
-    ]);
+  it("reports no position for a leaving node that the list of nodes still holds", () => {
+    const stillHeld = NODES.map((node) => ({ ...node, position: { x: 999, y: 999 } }));
+    const moves = studioNodeMoves([{ id: "p1", type: "remove" }, { id: "p3", type: "remove" }], stillHeld, POPULATIONS);
 
-    expect(plan.removed).toEqual(["p1", "p3"]);
+    expect(moves).toEqual([{ id: "p2", position: { x: 999, y: 999 } }]);
   });
 
   it("ignores selection and dimension changes", () => {
-    const plan = planFor([
+    const moves = movesFor([
       { id: "p1", type: "select", selected: true },
       { id: "p2", type: "dimensions", dimensions: { width: 10, height: 10 } },
     ]);
 
-    expect(plan).toEqual({ moved: [], removed: [] });
+    expect(moves).toEqual([]);
   });
 });
 
 describe("what the graph looks like afterwards", () => {
-  it("drops the population and every projection that touched it", () => {
-    const plan = planFor([{ id: "p2", type: "remove" }]);
-
-    const graph = studioGraphWithout({ populations: POPULATIONS, projections: PROJECTIONS }, plan.removed, []);
-
-    expect(graph.populations.map((p) => p.id)).toEqual(["p1", "p3"]);
-    expect(graph.projections.map((e) => e.id)).toEqual(["e3"]);
-  });
-
   it("leaves no stale reference for a run to resolve", () => {
     const graph = studioGraphWithout({ populations: POPULATIONS, projections: PROJECTIONS }, ["p2"], []);
 
@@ -180,6 +171,19 @@ describe("the store action the canvas now calls", () => {
     useStudioStore.setState(pristine, true);
   });
 
+  it("drops everything a deletion on the canvas names, and every projection that touched it", () => {
+    useStudioStore.setState({
+      graphPopulations: POPULATIONS,
+      graphProjections: PROJECTIONS,
+    });
+
+    useStudioStore.getState().removeFromNetwork(["p2"], ["e1", "e2"]);
+
+    const state = useStudioStore.getState();
+    expect(state.graphPopulations.map((p) => p.id)).toEqual(["p1", "p3"]);
+    expect(state.graphProjections.map((e) => e.id)).toEqual(["e3"]);
+  });
+
   it("removes the population and its incident projections from the live store", () => {
     useStudioStore.setState({
       graphPopulations: POPULATIONS,
@@ -199,9 +203,7 @@ describe("the store action the canvas now calls", () => {
       graphProjections: PROJECTIONS,
     });
 
-    for (const id of planFor([{ id: "p1", type: "remove" }]).removed) {
-      useStudioStore.getState().removePopulation(id);
-    }
+    useStudioStore.getState().removeFromNetwork(["p1"], []);
 
     const request = studioGraphRequest(
       useStudioStore.getState().graphPopulations,

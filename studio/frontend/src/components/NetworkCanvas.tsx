@@ -13,6 +13,7 @@ import {
   Controls,
   type Node,
   type Edge,
+  type OnBeforeDelete,
   type OnNodesChange,
   type OnConnect,
   type OnDelete,
@@ -34,14 +35,14 @@ import {
 } from "../pipelineEvidence";
 import { CANVAS_TINTS } from "../paletteContrast";
 import {
-  studioNodeChangePlan,
+  studioNodeMoves,
   studioPopulationDriveLabel,
   studioProjectionLabel,
 } from "../studioGraphRequests";
 import type { GraphSimResult } from "../api/client";
 import { saturatedPopulations, saturationWarning } from "../networkSaturation";
 import { markRender } from "../renderTiming";
-import { consumeGraphHistoryShortcut } from "../workbenchKeyboard";
+import { consumeGraphHistoryShortcut, hasOpenModal } from "../workbenchKeyboard";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
 import NetworkGraphConnect from "./NetworkGraphConnect";
 import NetworkGraphTable from "./NetworkGraphTable";
@@ -276,11 +277,17 @@ export default function NetworkCanvas() {
     if (changes.some(change => change.type === "select")) {
       selectPopulations(next.filter(node => node.selected).map(node => node.id));
     }
-    const plan = studioNodeChangePlan(changes, next, graphPopulations);
-    for (const move of plan.moved) {
+    for (const move of studioNodeMoves(changes, next, graphPopulations)) {
       updatePopulation(move.id, { position: move.position });
     }
   }, [nodes, graphPopulations, updatePopulation, selectPopulations]);
+
+  // The library hears the delete key on the whole page. What it deletes is what
+  // the canvas shows as chosen, so a key pressed in a dialogue, or in the table,
+  // where no choice is shown, takes nothing out of the network behind it.
+  const onBeforeDelete: OnBeforeDelete = useCallback(
+    () => Promise.resolve(!tableView && !hasOpenModal(document)), [tableView],
+  );
 
   // One deletion reaches the canvas as a batch of edge changes, a batch of node
   // changes and, last, this report of everything that went. Only the report is
@@ -508,6 +515,7 @@ export default function NetworkCanvas() {
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
+            onBeforeDelete={onBeforeDelete}
             onDelete={onDelete}
             onConnect={onConnect}
             onEdgeClick={onEdgeClick}

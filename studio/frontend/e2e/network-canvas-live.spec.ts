@@ -757,6 +757,52 @@ test("a deletion on the canvas is one edit for undo, redo and a saved project", 
   await draws(3, 3);
 });
 
+test("the delete key leaves the network alone behind a dialogue and in the table view", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const edges = page.locator(".react-flow__edge");
+  const source = nodes.filter({ hasText: "Exc 0" });
+  const target = nodes.filter({ hasText: "Inh 1" });
+  await source.locator(".react-flow__handle.source").dragTo(target.locator(".react-flow__handle.target"));
+  await expect(edges).toHaveCount(1);
+  await target.press("Enter");
+  const caption = graphTable(page).locator("caption");
+  const ids = await nodes.evaluateAll((all) => all.map((one) => one.getAttribute("data-id") ?? ""));
+  expect(ids).toHaveLength(2);
+
+  // The project saved from the dialogue holds the network the reader sees behind it.
+  const name = `kept-${Date.now()}`;
+  await page.getByLabel("Save project", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save project" });
+  await dialog.getByLabel("Project name").fill(name);
+  await dialog.getByRole("button", { name: "Cancel" }).focus();
+  await page.keyboard.press("Backspace");
+  const sent = page.waitForRequest((request) => new URL(request.url()).pathname.startsWith("/api/project/save"));
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  const body = (await sent).postData() ?? "";
+  for (const id of ids) expect(body).toContain(id);
+  await expect(page.getByLabel(`Open project ${name} r1`, { exact: true })).toBeVisible();
+  await expect(nodes).toHaveCount(2);
+  await expect(edges).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Table view", exact: true }).press("Enter");
+  await expect(caption).toContainText("connected by 1 projection");
+  await page.keyboard.press("Backspace");
+  await page.getByRole("button", { name: "Table view", exact: true }).press("Enter");
+  await expect(nodes).toHaveCount(2);
+  await expect(edges).toHaveCount(1);
+
+  // The choice is still there, and on the canvas the key deletes it.
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await expect(nodes).toHaveCount(1);
+  await expect(edges).toHaveCount(0);
+  await page.getByLabel("Undo the last graph edit").click();
+  await expect(nodes).toHaveCount(2);
+  await expect(edges).toHaveCount(1);
+});
+
 test("work that changes while a project loads stays on the page, which says why the project was not opened", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

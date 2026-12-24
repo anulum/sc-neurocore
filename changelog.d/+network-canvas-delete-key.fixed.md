@@ -10,4 +10,5 @@ SC-NeuroCore — changelog fragment
 
 `Backspace` on the network canvas of the Studio deletes the chosen populations with their projections, as the page
 about the canvas says. In 4.3.0 the key deleted nothing: the canvas did not keep which populations were chosen. One
-deletion is one edit: one Undo returns all of it, and one Redo deletes it again.
+deletion is one edit: one Undo returns all of it, and one Redo deletes it again. The key leaves the network alone while
+a dialogue is open and in the table view.

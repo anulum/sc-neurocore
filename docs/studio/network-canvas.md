@@ -73,7 +73,7 @@ saved.
 |-----|-------|--------------|
 | `Ctrl+Z` / `Cmd+Z` | active canvas, outside a text editor or modal dialogue | undo the last graph edit |
 | `Ctrl+Shift+Z` / `Cmd+Shift+Z` | active canvas, outside a text editor or modal dialogue | redo the last undone edit |
-| `Backspace` | canvas, with one or more populations selected | delete them with their projections, as one edit; a single projection is deleted in the table view |
+| `Backspace` | canvas in view, with one or more populations selected, outside a text editor or modal dialogue | delete them with their projections, as one edit; a single projection is deleted in the table view |
 | `Tab`, `Enter` | toolbar, table view, editors | reach and activate every control; the table view is the keyboard path for connecting, editing and deleting |
 
 A focused text editor keeps its own keyboard history. An open modal

@@ -193,8 +193,8 @@ describe("Studio graph request builders", () => {
     expect(studioPopulationUpdatedState([population], population.id, { label: "Renamed" }))
       .toEqual({ graphPopulations: [replacement] });
     expect(studioProjectionAddedState([], projection)).toEqual({ graphProjections: [projection] });
-    expect(studioProjectionUpdatedState([projection], projection.id, { weight: 0.3 }))
-      .toEqual({ graphProjections: [updatedProjection] });
+    expect(studioProjectionUpdatedState([projection, retainedProjection], projection.id, { weight: 0.3 }))
+      .toEqual({ graphProjections: [updatedProjection, retainedProjection] });
     expect(studioGraphWithout({ populations: [population], projections: [projection, retainedProjection] }, [], [projection.id]))
       .toEqual({ populations: [population], projections: [retainedProjection] });
   });
