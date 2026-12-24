@@ -42,8 +42,10 @@ mV and current in the unit that the model uses.
 
 ## 2. Fit it
 
-`candidates` names the models to try. Without it, `fit` tries 13 models, which takes a while for a
-long recording. `dt` is the time step of the recording:
+`candidates` names the models to try. Without it, `fit` compares ten models, which takes a while for
+a long recording: `AdExNeuron`, `AlphaNeuron`, `ExpIFNeuron`, `FitzHughNagumoNeuron`,
+`HodgkinHuxleyNeuron`, `Izhikevich2007Neuron`, `LapicqueNeuron`, `MorrisLecarNeuron`,
+`QuadraticIFNeuron` and `StochasticLIFNeuron`. `dt` is the time step of the recording:
 
 ```python
 from sc_neurocore.autofit import fit

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5974
+expected_file_count = 5975
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -795,6 +795,10 @@ rationale = "Start the migration verifier on small checkpoints: an equal pair, a
 [[file]]
 path = "tests/test_tools/test_workflow_push_triggers.py"
 rationale = "Check that no workflow runs twice for the same commit of a pull request."
+
+[[file]]
+path = "tests/test_tutorial_names_released_models.py"
+rationale = "Hold the models that the autofit tutorial names against a real fit and the catalogue."
 
 [[file]]
 path = "tests/test_verilog_compiler_config.py"

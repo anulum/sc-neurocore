@@ -1,59 +1,45 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — The models that the autofit tutorial names are those that a fit compares
+
+"""Hold the models that the autofit tutorial names against a real fit and the catalogue."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-_AUTOFIT_TUTORIAL = REPO_ROOT / "docs" / "tutorials" / "47_autofit.md"
+import numpy as np
+
+from sc_neurocore.autofit import fit
+from sc_neurocore.neurons.model_registry import MODEL_MODULES
+
+TUTORIAL = Path(__file__).resolve().parents[1] / "docs/tutorials/47_autofit.md"
 
 
-def _documented_fittable_models() -> list[str]:
-    """Return the model identities the autofit tutorial's table lists."""
-    text = _AUTOFIT_TUTORIAL.read_text(encoding="utf-8")
-    table = text.split("## Fittable Models", 1)[1].split("\n##", 1)[0]
-    return [
-        name
-        for name in re.findall(r"^\|\s*([A-Za-z0-9]+)\s*\|", table, re.MULTILINE)
-        if name != "Model"
-    ]
+def _named_models() -> list[str]:
+    """Return the models that the tutorial names for a fit without candidates."""
+    text = TUTORIAL.read_text(encoding="utf-8")
+    paragraph = text.split("Without it, `fit` compares ten models", 1)[1].split("\n\n", 1)[0]
+    return re.findall(r"`([A-Za-z0-9]+Neuron)`", paragraph)
 
 
-def test_autofit_tutorial_lists_exactly_the_models_the_sweep_tries() -> None:
-    """The documented sweep and the shipped sweep must be the same set.
+def test_the_tutorial_names_the_models_that_a_fit_compares() -> None:
+    """A fit without candidates returns exactly the ten models that the tutorial names."""
+    current = np.zeros(24)
+    current[4:16] = 1.0
+    voltage = -65.0 + np.convolve(current, np.exp(-np.arange(24) / 5.0))[:24]
 
-    The table named `LIFNeuron` and `IzhikevichNeuron`, neither of which exists,
-    while the code's own list carried two different phantoms — so a reader was
-    told about models the sweep never tried, and the sweep skipped models the
-    reader was never told about. Both lists are now bound to the same
-    identities, and this test is what keeps them so.
+    results = fit(voltage, current, dt=0.5, top_k=100)
 
-    Deliberately narrow. A general rule that every capitalised name in the
-    tutorials must resolve is not true: the surrogate-gradient tutorial names
-    third-party `torch` classes, the NIR tutorial names `norse` primitives, and
-    the custom-model tutorial defines its own teaching classes. Those are all
-    correct, and a wider rule would call them defects.
-    """
-    from sc_neurocore.autofit.fitter import _FITTABLE_MODELS
-
-    # The set, not the order: the table is arranged by increasing complexity for
-    # a reader, the list by the order the sweep grew. Pinning the order would
-    # couple a presentational choice to an implementation one.
-    documented = _documented_fittable_models()
-    assert len(documented) == len(set(documented)), "the table repeats a model"
-    assert set(documented) == set(_FITTABLE_MODELS)
+    assert len(_named_models()) == 10
+    assert sorted(result.model_name for result in results) == _named_models()
 
 
-def test_every_documented_fittable_model_is_a_catalogue_identity() -> None:
-    """Each name in the table resolves in the released catalogue."""
-    from sc_neurocore.neurons.models import _CLASS_TO_MODULE
-
-    unknown = sorted(name for name in _documented_fittable_models() if name not in _CLASS_TO_MODULE)
-
-    assert unknown == [], f"tutorial names models absent from the catalogue: {unknown}"
+def test_every_named_model_is_in_the_catalogue() -> None:
+    """Each model that the tutorial names is one that the package releases."""
+    assert set(_named_models()) <= MODEL_MODULES.keys()
