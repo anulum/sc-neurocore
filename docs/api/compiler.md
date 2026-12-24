@@ -1649,41 +1649,41 @@ per case plus source/output hashes, affinity, governor, and load context.
 
 | Workload | Median compile time | Output lines |
 | --- | ---: | ---: |
-| Euler registered | 0.359228 ms | 50 |
-| Euler folded with parameter port | 0.363322 ms | 38 |
-| RK4 registered | 0.744434 ms | 92 |
-| Four-substep RK4 registered | 1.529853 ms | 136 |
-| Escape-rate registered | 5.461306 ms | 902 |
-| Square-root map registered | 0.286317 ms | 65 |
-| Negative half-LSB nearest map registered | 0.206035 ms | 45 |
-| Quadrant-aware angle map registered | 4.061996 ms | 1875 |
-| Softplus exponential Euler registered | 32.125885 ms | 11290 |
-| Ties-to-even round map registered | 0.291803 ms | 64 |
-| Heaviside map registered | 0.330262 ms | 62 |
-| Euclidean norm map registered | 0.689983 ms | 210 |
-| Reciprocal square-root map registered | 1.195911 ms | 410 |
-| Constant power map registered | 6.845027 ms | 1692 |
-| Dynamic power map registered | 6.709819 ms | 1698 |
-| Partial initial state with powers, registered | 19.112229 ms | 3356 |
-| Partial initial state with powers, folded | 20.723801 ms | 3342 |
-| Held-state RK4 registered | 1.283543 ms | 100 |
-| DPI Neuron Q32.32, Verilog | 14.843259 ms | 1730 |
-| DPI Neuron Q32.32, C | 20.259027 ms | 1671 |
-| DPI Neuron Q32.32, Rust | 15.545278 ms | 1656 |
-| Medvedev Map Q32.32, Verilog | 10.247423 ms | 918 |
-| Medvedev Map Q32.32, C | 9.702354 ms | 866 |
-| Medvedev Map Q32.32, Rust | 8.698696 ms | 851 |
-| Morris–Lecar Q32.32, Verilog | 31.650651 ms | 5689 |
-| Morris–Lecar Q32.32, C | 33.909047 ms | 5508 |
-| Morris–Lecar Q32.32, Rust | 37.864218 ms | 5493 |
-| Escape Rate Q32.32, Verilog | 8.344875 ms | 1873 |
-| Escape Rate Q32.32, C | 12.254599 ms | 1846 |
-| Escape Rate Q32.32, Rust | 15.611648 ms | 1831 |
-| Poisson Q32.32, Verilog | 3.867836 ms | 512 |
-| Poisson Q32.32, C | 2.491144 ms | 519 |
-| Poisson Q32.32, Rust | 5.449633 ms | 504 |
+| Euler registered | 0.297220 ms | 50 |
+| Euler folded with parameter port | 0.359756 ms | 38 |
+| RK4 registered | 0.691291 ms | 92 |
+| Four-substep RK4 registered | 1.454113 ms | 136 |
+| Escape-rate registered | 2.600564 ms | 902 |
+| Square-root map registered | 0.263673 ms | 65 |
+| Negative half-LSB nearest map registered | 0.187832 ms | 45 |
+| Quadrant-aware angle map registered | 2.495085 ms | 1875 |
+| Softplus exponential Euler registered | 12.110178 ms | 11290 |
+| Ties-to-even round map registered | 0.283543 ms | 64 |
+| Heaviside map registered | 0.310230 ms | 62 |
+| Euclidean norm map registered | 0.641848 ms | 210 |
+| Reciprocal square-root map registered | 1.132925 ms | 410 |
+| Constant power map registered | 4.129824 ms | 1692 |
+| Dynamic power map registered | 3.992748 ms | 1698 |
+| Partial initial state with powers, registered | 8.256928 ms | 3356 |
+| Partial initial state with powers, folded | 8.273021 ms | 3342 |
+| Held-state RK4 registered | 1.062708 ms | 100 |
+| DPI Neuron Q32.32, Verilog | 6.195536 ms | 1730 |
+| DPI Neuron Q32.32, C | 7.118943 ms | 1671 |
+| DPI Neuron Q32.32, Rust | 7.264299 ms | 1656 |
+| Medvedev Map Q32.32, Verilog | 4.724459 ms | 918 |
+| Medvedev Map Q32.32, C | 5.501590 ms | 866 |
+| Medvedev Map Q32.32, Rust | 5.397087 ms | 851 |
+| Morris–Lecar Q32.32, Verilog | 16.194380 ms | 5689 |
+| Morris–Lecar Q32.32, C | 19.559613 ms | 5508 |
+| Morris–Lecar Q32.32, Rust | 18.415362 ms | 5493 |
+| Escape Rate Q32.32, Verilog | 5.326275 ms | 1873 |
+| Escape Rate Q32.32, C | 6.286481 ms | 1846 |
+| Escape Rate Q32.32, Rust | 6.325754 ms | 1831 |
+| Poisson Q32.32, Verilog | 1.623070 ms | 512 |
+| Poisson Q32.32, C | 1.814735 ms | 519 |
+| Poisson Q32.32, Rust | 1.807459 ms | 504 |
 
-The run used Intel Xeon E5-2640 processors with 24 logical CPUs and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
+The run used an Intel Core i5-11600K processor with 12 logical CPUs and Python 3.14.11. The affinity mask allowed all 12 logical CPUs. The records capture the shared host's load before and after the run. These are local regression measurements.
 
 The [native equation IR measurement](https://github.com/anulum/sc-neurocore/blob/main/benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir.json)
 records eleven transactions after two warmups for each of 34 workloads.

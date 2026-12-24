@@ -231,3 +231,21 @@ def test_the_tutorial_quotes_the_reference_medians() -> None:
     assert rows
     for label, median, _ in rows:
         assert reference.get(label) == median, label
+
+
+def test_both_pages_name_the_host_of_the_record() -> None:
+    """The sentence below each table names the processor and Python that the record holds."""
+    host = _mapping(_payload()["host"])
+    family = re.search(r"i\d-\w+|E5-\w+", cast(str, host["cpu_model"]))
+    assert family is not None
+    for page, heading in (
+        (REFERENCE, "### 7.1 Loaded-host compiler timings"),
+        (TUTORIAL, "## 10. Measured local compiler timings"),
+    ):
+        section = page.read_text(encoding="utf-8").split(heading, 1)[1]
+        sentence = " ".join(
+            section.split("The run used ", 1)[1].split("The affinity", 1)[0].split()
+        )
+        assert family[0] in sentence, page
+        assert f"{host['logical_cpu_count']} logical CPUs" in sentence, page
+        assert f"Python {host['python']}." in sentence, page

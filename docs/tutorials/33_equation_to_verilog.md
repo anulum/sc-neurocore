@@ -603,28 +603,29 @@ governor, and host load.
 
 | Workload | Median compile time |
 | --- | ---: |
-| Euler registered | 0.359228 ms |
-| Euler folded with parameter port | 0.363322 ms |
-| RK4 registered | 0.744434 ms |
-| Four-substep RK4 registered | 1.529853 ms |
-| Escape-rate registered | 5.461306 ms |
-| Square-root map registered | 0.286317 ms |
-| Negative half-LSB nearest map registered | 0.206035 ms |
-| Quadrant-aware angle map registered | 4.061996 ms |
-| Softplus exponential Euler registered | 32.125885 ms |
-| DPI Neuron Q32.32, Verilog | 14.843259 ms |
-| Medvedev Map Q32.32, Verilog | 10.247423 ms |
-| Morris–Lecar Q32.32, Verilog | 31.650651 ms |
-| Escape Rate Q32.32, Verilog | 8.344875 ms |
-| Escape Rate Q32.32, C | 12.254599 ms |
-| Escape Rate Q32.32, Rust | 15.611648 ms |
-| Poisson Q32.32, Verilog | 3.867836 ms |
-| Poisson Q32.32, C | 2.491144 ms |
-| Poisson Q32.32, Rust | 5.449633 ms |
+| Euler registered | 0.297220 ms |
+| Euler folded with parameter port | 0.359756 ms |
+| RK4 registered | 0.691291 ms |
+| Four-substep RK4 registered | 1.454113 ms |
+| Escape-rate registered | 2.600564 ms |
+| Square-root map registered | 0.263673 ms |
+| Negative half-LSB nearest map registered | 0.187832 ms |
+| Quadrant-aware angle map registered | 2.495085 ms |
+| Softplus exponential Euler registered | 12.110178 ms |
+| DPI Neuron Q32.32, Verilog | 6.195536 ms |
+| Medvedev Map Q32.32, Verilog | 4.724459 ms |
+| Morris–Lecar Q32.32, Verilog | 16.194380 ms |
+| Escape Rate Q32.32, Verilog | 5.326275 ms |
+| Escape Rate Q32.32, C | 6.286481 ms |
+| Escape Rate Q32.32, Rust | 6.325754 ms |
+| Poisson Q32.32, Verilog | 1.623070 ms |
+| Poisson Q32.32, C | 1.814735 ms |
+| Poisson Q32.32, Rust | 1.807459 ms |
 
-The run used Intel Xeon E5-2640 processors with 24 logical CPUs, 251.85 GiB RAM
-and Python 3.12.16. The affinity mask allowed all 24 logical CPUs. The workload ran on the shared host. The artifact records
-the hardware, governor, frequency and host load before and after the run.
+The run used an Intel Core i5-11600K processor with 12 logical CPUs, 31.13 GiB RAM
+and Python 3.14.11. The affinity mask allowed all 12 logical CPUs. The workload
+ran on the shared host. The record holds the hardware, the governor, the
+frequency and the load of the host before and after the run.
 These measurements serve as local regression evidence.
 
 ## 11. CLI and hardware profiles

@@ -251,10 +251,10 @@ canonical bytes with SHA-256
 
 | Local diagnostic metric | Parent median | Modular candidate median | Delta |
 | --- | ---: | ---: | ---: |
-| Pipeline | 2.444 ms | 2.853 ms | +16.71% |
-| Import | 24.348 ms | 31.765 ms | +30.46% |
-| Subprocess wall | 433.496 ms | 476.552 ms | +9.93% |
-| Maximum RSS | 37,760 KiB | 38,112 KiB | +0.93% |
+| Pipeline | 2.214 ms | 2.508 ms | +13.28% |
+| Import | 15.699 ms | 23.056 ms | +46.87% |
+| Subprocess wall | 315.760 ms | 341.228 ms | +8.07% |
+| Maximum RSS | 38,312 KiB | 38,670 KiB | +0.93% |
 
 The capture used taskset affinity but no exclusive isolated core, the CPU
 governor was `powersave`, and host load was high. These numbers are local

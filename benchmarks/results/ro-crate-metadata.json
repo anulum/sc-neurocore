@@ -19,7 +19,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0009-3560-0851"
       },
-      "datePublished": "2026-12-20",
+      "datePublished": "2026-12-24",
       "isPartOf": {
         "@id": "https://github.com/anulum/sc-neurocore"
       },
@@ -2162,9 +2162,9 @@
       "@id": "bench_bioware.json",
       "@type": "File",
       "name": "bench_bioware.json",
-      "contentSize": "35329",
+      "contentSize": "35308",
       "encodingFormat": "application/json",
-      "sha256": "6421485240afc267ad8fe4442d473a2ee14b8d230a9be00404781eb5d38e4df9"
+      "sha256": "128d87aa2b084b23003802352f5ce29d43ad85885599ef948a789f9ec47948a8"
     },
     {
       "@id": "bench_brunel_wang.json",
@@ -2789,10 +2789,10 @@
       "@id": "bench_sc_compte_wm_behavior_ensemble.json",
       "@type": "File",
       "name": "bench_sc_compte_wm_behavior_ensemble.json",
-      "contentSize": "15068",
+      "contentSize": "15070",
       "encodingFormat": "application/json",
-      "sha256": "6aee17a000ecb7a912a4e11b5d351fea6cc020308d367c22caf748463cbdf8d5",
-      "dateCreated": "2026-10-12T19:28:24.459330+00:00"
+      "sha256": "158f29e43af6550052d6c433cca2f2ea544b90270eb3e3d319f6d59e09b04ad7",
+      "dateCreated": "2026-12-24T22:46:08.680596+00:00"
     },
     {
       "@id": "bench_sc_compte_wm_network.json",
@@ -3030,10 +3030,10 @@
       "@id": "bench_verilog_compiler.json",
       "@type": "File",
       "name": "bench_verilog_compiler.json",
-      "contentSize": "33303",
+      "contentSize": "33006",
       "encodingFormat": "application/json",
-      "sha256": "f6edb9c71748e9904fc85778a3983e061b143ac9e86cb7e8a8d607dbaad8fdcb",
-      "dateCreated": "2026-12-19T21:16:28.109816+00:00"
+      "sha256": "c5b30f78a9fbd586825ee8060d7def70ee791c7dfcfc14a1313df76a59a85853",
+      "dateCreated": "2026-12-24T22:56:46.477841+00:00"
     },
     {
       "@id": "bench_wang_buzsaki.json",
@@ -7629,7 +7629,7 @@
       "result": {
         "@id": "bench_sc_compte_wm_behavior_ensemble.json"
       },
-      "endTime": "2026-10-12T19:28:24.459330+00:00"
+      "endTime": "2026-12-24T22:46:08.680596+00:00"
     },
     {
       "@id": "#run-bench_sc_compte_wm_network.json",
@@ -7856,7 +7856,7 @@
         "@id": "bench_verilog_compiler.json"
       },
       "description": "python benchmarks/bench_verilog_compiler.py --samples 25 --warmup 5 --json benchmarks/results/bench_verilog_compiler.json --other-heavy-jobs-running yes --other-heavy-jobs-note 'Shared workstation with concurrent validation. No exclusive CPU reservation.'",
-      "endTime": "2026-12-19T21:16:28.109816+00:00"
+      "endTime": "2026-12-24T22:56:46.477841+00:00"
     },
     {
       "@id": "#run-bench_wang_buzsaki.json",

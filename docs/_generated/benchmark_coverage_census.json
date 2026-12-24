@@ -1,7 +1,7 @@
 {
   "all_record_currency_totals": {
-    "current": 27,
-    "outdated": 148,
+    "current": 30,
+    "outdated": 145,
     "reviewed": 0,
     "unbound": 175
   },
@@ -2498,10 +2498,7 @@
       "name": "bench_bertram_phantom.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/bioware/bioware_acquisition.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_bioware.json"
     },
     {
@@ -2598,14 +2595,7 @@
       "name": "bench_sc_chaotic_map.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/accel/mojo/sc_compte_wm_network/__init__.py",
-        "src/sc_neurocore/network/sc_compte_wm.py",
-        "src/sc_neurocore/network/sc_compte_wm_behavior.py",
-        "src/sc_neurocore/network/sc_compte_wm_drive.py",
-        "src/sc_neurocore/network/sc_compte_wm_network.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_sc_compte_wm_behavior_ensemble.json"
     },
     {
@@ -2662,11 +2652,7 @@
       "name": "bench_sc_stochastic_rate_adaptation.json"
     },
     {
-      "changed": [
-        "src/sc_neurocore/exceptions.py",
-        "src/sc_neurocore/neurons/_units.py"
-      ],
-      "currency": "outdated",
+      "currency": "current",
       "name": "bench_verilog_compiler.json"
     },
     {
