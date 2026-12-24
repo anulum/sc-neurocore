@@ -75,7 +75,9 @@ reports the adapters and complete processing times.
 ## Encode, verify and decode
 
 A numeric NPY input has time rows and channel columns. A one-dimensional
-array is a single channel. Raster codecs take binary values. For example,
+array is a single channel. Supply exactly one array per file. Conversion
+rejects trailing bytes, including a second concatenated array. Raster
+codecs take binary values. For example,
 encode an existing raster and decode it back to NPY:
 
 ```bash
@@ -145,7 +147,13 @@ A failed decode leaves an existing destination untouched even with
 
 Waveform codecs also accept uncompressed signed 16-bit PCM WAV. Use
 `--sample-rate` for NPY input to the spike-event codec. WAV supplies its
-own sample rate. Encode a continuous lossless recording or extract events
+own sample rate. Every PCM frame must contain one complete sample per
+channel. The reader checks the data size against both the file and the RIFF
+container before reporting the frame count. If the audio is incomplete,
+encoding fails and preserves any existing output. The batch example
+reports the error and continues with the next input.
+
+Encode a continuous lossless recording or extract events
 and band power:
 
 ```bash

@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 import runpy
 import sys
+import wave
 from typing import Any
 
 import numpy as np
@@ -151,3 +152,30 @@ def test_no_directory(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as error:
         main(["decode", "--output-dir", str(tmp_path / "absent"), "file"])
     assert error.value.code == 2
+
+
+def test_incomplete_pcm_in_batch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Keep both good recordings when a stereo input ends on one channel."""
+    paths = [tmp_path / f"sample{i}.wav" for i in range(3)]
+    for path, size in zip(paths, (16, 18, 20), strict=True):
+        with wave.open(str(path), "wb") as writer:
+            writer.setparams((2, 2, 8000, size // 4, "NONE", "uncompressed"))
+            writer.writeframes(bytes(size))
+    command = [
+        "encode",
+        "--output-dir",
+        str(tmp_path),
+        "--backend",
+        "python",
+        "--codec",
+        "lossless_stream",
+        "--variant",
+        "lossless",
+        *map(str, paths),
+    ]
+    assert main(command) == 1
+    rows = receipts(capsys)
+    assert [(r["index"], r["ok"]) for r in rows] == [(0, True), (1, False), (2, True)]
+    assert "18 data bytes" in rows[1]["error"] and "4 bytes per frame" in rows[1]["error"]
+    assert [Path(r["output"]).exists() for r in rows] == [True, False, True]
+    assert [rows[i]["file"]["rows"] for i in (0, 2)] == [4, 5]

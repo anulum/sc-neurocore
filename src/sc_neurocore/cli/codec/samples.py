@@ -44,11 +44,18 @@ def _npy_windows(array: Samples, sizes: Iterable[int]) -> Iterator[Samples]:
 
 
 def _pcm_windows(reader: wave.Wave_read, sizes: Iterable[int]) -> Iterator[Samples]:
+    """Read whole PCM frames and identify how many bytes arrived on truncation."""
     channels = reader.getnchannels()
+    frame_bytes = channels * 2
+    consumed = 0
     for rows in sizes:
         data = reader.readframes(rows)
-        if len(data) != rows * channels * 2:
-            raise ValueError("truncated PCM16 recording")
+        consumed += len(data)
+        if len(data) != rows * frame_bytes:
+            raise ValueError(
+                f"truncated PCM16 recording: {consumed} data bytes available, "
+                f"{reader.getnframes() * frame_bytes} declared, {frame_bytes} bytes per frame"
+            )
         yield np.frombuffer(data, dtype="<i2").reshape(rows, channels)
 
 
@@ -84,6 +91,45 @@ def _event_windows(
 
 
 @contextmanager
+def _open_pcm(path: Path, sample_rate_hz: int | None) -> Iterator[SampleInput]:
+    """Validate the WAV data chunk before exposing any complete frames."""
+    with path.open("rb") as stream, wave.open(stream, "rb") as reader:
+        if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
+            raise ValueError("WAV input must contain uncompressed signed 16-bit samples")
+        # wave stops at the first audio byte. Its frame count rounds down,
+        # so read the declared chunk size and restore the same position.
+        stream.seek(-4, 1)
+        data_bytes = int.from_bytes(stream.read(4), "little")
+        frame_bytes = reader.getnchannels() * 2
+        if data_bytes % frame_bytes:
+            raise ValueError(
+                f"incomplete PCM16 frame: {data_bytes} data bytes, {frame_bytes} bytes per frame"
+            )
+        # Inspection exposes geometry without reading a single sample. Both
+        # the outer RIFF chunk and the file must contain all declared frames.
+        start = stream.tell()
+        stream.seek(4)
+        riff_end = 8 + int.from_bytes(stream.read(4), "little")
+        file_end = stream.seek(0, 2)
+        stream.seek(start)
+        available = min(file_end, riff_end) - start
+        if available < data_bytes:
+            raise ValueError(
+                f"truncated PCM16 recording: {available} data bytes available, "
+                f"{data_bytes} declared, {frame_bytes} bytes per frame"
+            )
+        rate = reader.getframerate()
+        if sample_rate_hz is not None and rate != sample_rate_hz:
+            raise ValueError("specified sample rate disagrees with the WAV header")
+        yield SampleInput(
+            reader.getnframes(),
+            reader.getnchannels(),
+            rate,
+            lambda sizes: _pcm_windows(reader, sizes),
+        )
+
+
+@contextmanager
 def open_sample_input(
     path: Path,
     sample_rate_hz: int | None,
@@ -110,6 +156,9 @@ def open_sample_input(
         array = np.lib.format.open_memmap(path, mode="r", max_header_size=4096)
         if array.ndim not in (1, 2) or array.dtype.kind not in "biuf":
             raise ValueError("NPY input must be a one- or two-dimensional numeric array")
+        expected = array.offset + array.nbytes
+        if path.stat().st_size > expected:
+            raise ValueError("NPY input has trailing bytes after the sample array")
         shaped = array[:, None] if array.ndim == 1 else array
         yield SampleInput(
             shaped.shape[0],
@@ -118,18 +167,8 @@ def open_sample_input(
             lambda sizes: _npy_windows(shaped, sizes),
         )
     elif suffix == ".wav":
-        with wave.open(str(path), "rb") as reader:
-            if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
-                raise ValueError("WAV input must contain uncompressed signed 16-bit samples")
-            rate = reader.getframerate()
-            if sample_rate_hz is not None and rate != sample_rate_hz:
-                raise ValueError("specified sample rate disagrees with the WAV header")
-            yield SampleInput(
-                reader.getnframes(),
-                reader.getnchannels(),
-                rate,
-                lambda sizes: _pcm_windows(reader, sizes),
-            )
+        with _open_pcm(path, sample_rate_hz) as samples:
+            yield samples
     else:
         raise ValueError("sample input must be NPY, PCM16 WAV or event CSV")
 

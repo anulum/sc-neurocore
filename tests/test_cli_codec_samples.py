@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 
 from sc_neurocore.cli import main
+from sc_neurocore.cli.codec.recording import RecordingOptions, open_recording_source
 from sc_neurocore.cli.codec.samples import OutputField, Samples, write_decoded_samples
 from sc_neurocore.spike_codec import WaveformCodec
 from tools.installed_codec_cases import acquisition
@@ -85,7 +86,10 @@ def test_pcm_waveform_input_and_refusals(
     source.write_bytes(source.read_bytes()[:-3])
     previous = packet.read_bytes()
     assert main([*command, "--force"]) == 1
-    assert "truncated PCM16" in json.loads(capsys.readouterr().err)["error"]
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert "truncated PCM16" in error
+    assert f"{waveform.size * 2 - 3} data bytes available" in error
+    assert f"{waveform.shape[1] * 2} bytes per frame" in error
     assert packet.read_bytes() == previous
 
 
@@ -255,3 +259,134 @@ def test_archive_preserves_destination_after_final_checksum_failure(
     with np.load(output, allow_pickle=False) as saved:
         assert saved.files == ["raster"]
         np.testing.assert_array_equal(saved["raster"], raster)
+
+
+@pytest.mark.parametrize(("channels", "extra"), [(1, 1), (2, 1), (2, 2), (2, 3)])
+def test_partial_pcm_frame(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], channels: int, extra: int
+) -> None:
+    """Reject fractional frames, excluding padding and other RIFF chunks."""
+    source, packet = tmp_path / "pairs.wav", tmp_path / "recording"
+    command = [
+        "codec",
+        "encode",
+        str(source),
+        str(packet),
+        "--codec",
+        "lossless_stream",
+        "--backend",
+        "python",
+        "--frame-rows",
+        "2",
+    ]
+    with wave.open(str(source), "wb") as writer:
+        writer.setparams((channels, 2, 8000, 4, "NONE", "uncompressed"))
+        writer.writeframes(bytes(16))
+    original = source.read_bytes()
+    ancillary = b"JUNK" + (3).to_bytes(4, "little") + b"abc\x00"
+
+    def write_audio(size: int, available: int) -> None:
+        """Place an odd padded metadata chunk before the audio and a second one after."""
+        body = original[8:36] + ancillary + b"data" + size.to_bytes(4, "little") + bytes(available)
+        if available == size:
+            body += bytes(size % 2) + ancillary
+        source.write_bytes(b"RIFF" + len(body).to_bytes(4, "little") + body)
+
+    write_audio(16, 16)
+    assert main(command) == 0
+    capsys.readouterr()
+    previous = packet.read_bytes()
+    for available in (16 + extra, 16):
+        write_audio(16 + extra, available)
+        assert main([*command, "--force"]) == 1
+        message = json.loads(capsys.readouterr().err)["error"]
+        assert (
+            f"{16 + extra} data bytes" in message and f"{channels * 2} bytes per frame" in message
+        )
+        assert packet.read_bytes() == previous
+
+
+@pytest.mark.parametrize("tail", ["byte", "array", "short", "raw"])
+def test_incomplete_pcm_numeric_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], tail: str
+) -> None:
+    """Treat an NPY input as exactly one array, without silent tail loss."""
+    source, packet = tmp_path / "samples.npy", tmp_path / "packet"
+    np.save(source, np.arange(8, dtype="<i2").reshape(4, 2))
+    data = source.read_bytes()
+    if tail == "raw":
+        source = tmp_path / "samples.raw"
+    source.write_bytes(
+        {"byte": data + b"x", "array": data * 2, "short": data[:-1], "raw": bytes(17)}[tail]
+    )
+    assert (
+        main(
+            [
+                "codec",
+                "encode",
+                str(source),
+                str(packet),
+                "--codec",
+                "lossless_stream",
+                "--backend",
+                "python",
+            ]
+        )
+        == 1
+    )
+    message = json.loads(capsys.readouterr().err)["error"]
+    if tail in ("byte", "array"):
+        assert "trailing bytes" in message
+        assert (
+            main(
+                [
+                    "codec",
+                    "benchmark",
+                    str(source),
+                    "--codec",
+                    "lossless_stream",
+                    "--backend",
+                    "python",
+                ]
+            )
+            == 1
+        )
+        assert json.loads(capsys.readouterr().err)["error"] == message
+    assert not packet.exists()
+
+
+@pytest.mark.parametrize("outer", [False, True])
+def test_pcm_inspection_requires_available_frames(tmp_path: Path, outer: bool) -> None:
+    """Refuse dimensions that extend beyond the physical file or its RIFF container."""
+    source = tmp_path / "stereo.wav"
+    with wave.open(str(source), "wb") as writer:
+        writer.setparams((2, 2, 24000, 4, "NONE", "uncompressed"))
+        writer.writeframes(bytes(16))
+    wav = source.read_bytes()
+    if outer:
+        source.write_bytes(wav[:4] + (len(wav) - 12).to_bytes(4, "little") + wav[8:])
+    else:
+        source.write_bytes(wav[:-3])
+    options = RecordingOptions(codec="lossless_stream", variant="lossless")
+    available = 12 if outer else 13
+    reason = f"{available} data bytes available, 16 declared, 4 bytes per frame"
+    with (
+        pytest.raises(ValueError, match=reason),
+        open_recording_source(source, options),
+    ):
+        pass
+
+
+def test_pcm_shrink_after_inspection(tmp_path: Path) -> None:
+    """Keep detecting a recording that shrinks after its geometry was accepted."""
+    source = tmp_path / "changing.wav"
+    with wave.open(str(source), "wb") as writer:
+        writer.setparams((2, 2, 24000, 65536, "NONE", "uncompressed"))
+        writer.writeframes(bytes(65536 * 4))
+    options = RecordingOptions(codec="lossless_stream", variant="lossless")
+    with open_recording_source(source, options) as samples:
+        assert samples.rows == 65536
+        with source.open("r+b") as stream:
+            stream.truncate(source.stat().st_size - 1)
+        with pytest.raises(ValueError, match="truncated PCM16 recording"):
+            list(samples.windows([32768, 32768]))

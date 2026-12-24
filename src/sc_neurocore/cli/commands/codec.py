@@ -165,7 +165,15 @@ def _measure(args: argparse.Namespace, backend: str) -> dict[str, object]:
     }
 
 
+def _check_benchmark_input(path: Path, expected: str) -> None:
+    """Report a changed recording even if the change made a later read invalid."""
+    with path.open("rb") as source:
+        if hashlib.file_digest(source, "sha256").hexdigest() != expected:
+            raise ValueError("benchmark input changed during measurement")
+
+
 def _benchmark(args: argparse.Namespace) -> dict[str, object]:
+    """Measure repeated runs against a single unchanged recording."""
     if not 1 <= args.repetitions <= 100:
         raise ValueError("benchmark repetitions must be between 1 and 100")
     backends = ("python", "rust") if args.backend == "compare" else (args.backend,)
@@ -175,15 +183,17 @@ def _benchmark(args: argparse.Namespace) -> dict[str, object]:
     expected = None
     for index in range(args.repetitions):
         for backend in backends if index % 2 == 0 else reversed(backends):
-            result = _measure(args, backend)
+            try:
+                result = _measure(args, backend)
+            except ValueError:
+                _check_benchmark_input(args.input, input_hash)
+                raise
             hashes = (result["packet_sha256"], result["decoded_sha256"])
             if expected is not None and hashes != expected:
                 raise ValueError("benchmark backends or repetitions disagree on packets or output")
             expected = hashes
             runs.append(result)
-    with args.input.open("rb") as source:
-        if hashlib.file_digest(source, "sha256").hexdigest() != input_hash:
-            raise ValueError("benchmark input changed during measurement")
+    _check_benchmark_input(args.input, input_hash)
     return {"platform": platform.platform(), "input_sha256": input_hash, "runs": runs}
 
 
