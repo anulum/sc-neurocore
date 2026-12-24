@@ -1049,6 +1049,13 @@ both endpoints, so the example uses the final nanosecond before the
 exclusive end. Both bounds and every event must convert exactly. A tick
 of 700 at 3 MHz would require a fractional nanosecond and is rejected.
 
+When calling `event_window` or `observe` directly, pass integer dimensions,
+tick origin, ticks per sample and clock frequency. The adapter converts
+NumPy integers to Python integers before computing nanoseconds. For
+example, two rows starting at tick 4,294,967,294 with one tick per row
+end at exclusive tick 4,294,967,296. The last event still fits the 32-bit
+transport clock. Boolean flags and floating-point rates are rejected.
+
 ### Replay saved observations
 
 Save all three windows to a new directory. Move the whole directory to

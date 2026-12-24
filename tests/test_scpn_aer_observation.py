@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -144,3 +146,32 @@ def test_replay_rejects_duplicate_fields(tmp_path: Path, field: str) -> None:
     packet.write_bytes(data.replace(key, key + b"null," + key))
     with pytest.raises(ValueError, match="duplicate field"):
         replay_window(tmp_path, "full", "python")
+
+
+def test_numpy_clock_at_last_transport_tick() -> None:
+    """Keep an exclusive endpoint above uint32 and exact JSON integer timestamps."""
+    fields: Any = np.array([2, 1, 0, 1, 2**32 - 2, 1], dtype=np.uint32)
+    transfer = AERTransfer(*fields)
+    raster = np.array([[0], [1]], dtype=np.int8)
+    rate: Any = np.uint32(256)
+    with np.errstate(over="raise"):
+        window = event_window(raster, transfer, rate)
+    assert window == ((2**32 - 2) * 3906250, 2**32 * 3906250, [((2**32 - 1) * 3906250, 0)])
+    json.dumps(window)
+
+
+@pytest.mark.parametrize("rate", [True, 256.0, np.bool_(True)])
+def test_invalid_observation_frequency(rate: Any) -> None:
+    """A positive clock rate must be an integer count rather than a flag or float."""
+    raster = np.ones((2, 1), dtype=np.int8)
+    with pytest.raises(ValueError, match="integer"):
+        event_window(raster, AERTransfer(2, 1, 0, 1), rate)
+
+
+@pytest.mark.parametrize("field", [0, 1, 4, 5])
+def test_boolean_observation_geometry(field: int) -> None:
+    """Never turn a flag into a sample count, channel count or timestamp."""
+    fields = [1, 1, 0, 1, 1, 1]
+    fields[field] = True
+    with pytest.raises(ValueError, match="integer"):
+        event_window(np.ones((1, 1), dtype=np.int8), AERTransfer(*fields), 1)

@@ -107,19 +107,28 @@ def event_window(
     raster: NDArray[np.int8], transfer: AERTransfer, tick_hz: int
 ) -> tuple[int, int, list[tuple[int, int]]]:
     """Return absolute nanosecond bounds and ordered (time, channel) pairs."""
-    if tick_hz <= 0 or raster.shape != (transfer.rows, transfer.channels):
+
+    def integer(value: object) -> int:
+        """Widen acquisition counters before arithmetic or JSON serialization."""
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise ValueError("expected integer observation dimensions and clock values")
+        return int(value)
+
+    rate = integer(tick_hz)
+    rows, channels = integer(transfer.rows), integer(transfer.channels)
+    if rate <= 0 or raster.shape != (rows, channels):
         raise ValueError("expected a positive clock and matching raster dimensions")
 
     def nanoseconds(tick: int) -> int:
         """Reject fractional nanoseconds instead of altering event timing."""
-        value, remainder = divmod(tick * 1_000_000_000, tick_hz)
+        value, remainder = divmod(tick * 1_000_000_000, rate)
         if remainder:
             raise ValueError(f"tick {tick} is not an integer number of nanoseconds")
         return value
 
-    origin, stride = transfer.timestamp_origin, transfer.ticks_per_sample
+    origin, stride = integer(transfer.timestamp_origin), integer(transfer.ticks_per_sample)
     start = nanoseconds(origin)
-    stop = nanoseconds(origin + transfer.rows * stride)
+    stop = nanoseconds(origin + rows * stride)
     if stop - start < 2:
         raise ValueError("the inclusive observation needs at least two nanoseconds")
     events = [
