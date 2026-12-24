@@ -20,7 +20,7 @@ This text was part of the repository README until the README became a short land
 | **ci.yml** | Lint (ruff format + ruff check + bandit) + Test (Python 3.14 with the coverage gate, Python 3.15 without coverage) + Build |
 | **recorder-coverage.yml** | Native Linux/Windows recorder branch coverage, required artefacts, and portable gap enforcement |
 | **compiler-e2e.yml** | Compiler end-to-end lowering, simulation, and evidence gates |
-| **v3-engine.yml** | Rust engine tests and Clippy. Loom exercises pool ownership, stop requests and verifier publication in the supervisor. Two parallel jobs check all engine feature combinations with `cargo hack`, split by waveform compression so each runner builds bundled Z3 once. The smaller job also checks four standalone crates and runs TinySC host tests for each combination to catch assembly errors that type checking misses. Separate jobs check concurrent DVS decoding with AddressSanitizer and ThreadSanitizer, and the C conversion with UndefinedBehaviorSanitizer. AddressSanitizer also runs the four standalone Rust suites without default features. |
+| **v3-engine.yml** | Rust engine tests, Clippy, feature combinations and [runtime checks](#rust-runtime-checks) |
 | **v3-wheels.yml** | Engine wheels for Linux x86-64 and ARM64 (glibc 2.28 container), macOS and Windows, each for Python 3.14 and 3.15 |
 | **docker.yml** | Build & push Docker image to GHCR on release tags |
 | **docs.yml** | MkDocs → GitHub Pages, with the documentation of each release under `/releases/`; refuses a broken internal link or anchor (lychee, offline) and any WCAG 2.1 A/AA violation (axe-core over every page) |
@@ -64,3 +64,20 @@ change: a missing import is a warning, because many dependencies are optional.
 tracer of the PyTorch conversion, and the export of the NIR bridge. The coverage gate does
 not measure these files yet, and its ratchet refuses new lines in them. A file leaves the
 list when it enters the gate. `tests/test_tools/test_pyright_gate.py` refuses an addition.
+
+## Rust runtime checks
+
+Two parallel jobs run `cargo-careful` with extra checks in the Rust standard library.
+The engine job disables optional features and runs tests serially to isolate the 50 ms
+neuron timing check. The other job tests seven standalone crates,
+the Rust safety library, the IF and QCFS kernels and the DVS and N-MNIST readers.
+
+Loom exercises pool ownership, stop requests and verifier publication in the supervisor.
+Separate jobs check concurrent DVS decoding with AddressSanitizer and ThreadSanitizer
+and the C conversion with UndefinedBehaviorSanitizer. AddressSanitizer also runs four
+standalone Rust suites without default features.
+
+Two jobs check all engine feature combinations with `cargo hack`. Splitting by waveform
+compression lets each runner build bundled Z3 once. The smaller job also checks four
+standalone crates and runs TinySC host tests for each combination to catch assembly
+errors that type checking misses.

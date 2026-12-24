@@ -17,6 +17,9 @@
 //! All rules implement the [`PlasticityRule`] trait, enabling uniform
 //! dispatch from Python, Go, and C consumers via opaque pointers.
 
+// Checking the shared wgpu queue for Send and Sync traverses deeply nested backend types.
+#![recursion_limit = "256"]
+
 use rayon::prelude::*;
 
 mod state_codec;

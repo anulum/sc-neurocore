@@ -274,7 +274,7 @@ jobs:
 
       - name: Install RTL simulator on Linux
         if: runner.os == 'Linux'
-        run: |
+        run: &install-iverilog |
           sudo apt-get update
           sudo apt-get install -y iverilog=12.0-2build2
           iverilog -V
@@ -370,8 +370,63 @@ jobs:
           tests/test_scpn_l12_quantum_info.py
           -v
 
-  # Miri runs the core engine's tests, which drive its unsafe C-FFI surface (raw pointers,
-  # aliased outputs, owned buffers), and stops on undefined behaviour under strict provenance.
+  rust-careful:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [engine, standalone]
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target/careful
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly-2026-12-06
+        with:
+          toolchain: nightly-2026-12-06
+          components: rust-src
+      - name: Install cargo-careful
+        run: cargo +nightly-2026-12-06 install --locked --version '=0.4.10' cargo-careful
+      - name: Install the RTL simulator for engine integration tests
+        if: matrix.suite == 'engine'
+        run: *install-iverilog
+      - name: Check the engine without optional features
+        if: matrix.suite == 'engine'
+        run: |
+          set -euo pipefail
+          # Isolate the 50 ms neuron timing check from other tests in the same process.
+          export RUST_TEST_THREADS=1
+          cargo +nightly-2026-12-06 careful test --locked --manifest-path engine/Cargo.toml \
+            --no-default-features --lib --tests
+      - name: Check standalone Rust libraries and native readers
+        if: matrix.suite == 'standalone'
+        run: |
+          set -euo pipefail
+          for manifest in \
+            src/sc_neurocore/accel/rust/Cargo.toml \
+            src/sc_neurocore/accel/rust/safety/dvs_native/Cargo.toml \
+            src/sc_neurocore/accel/rust/safety/nmnist_native/Cargo.toml \
+            src/sc_neurocore/accel/rust/safety/if_native/Cargo.toml \
+            src/sc_neurocore/accel/rust/safety/qcfs_native/Cargo.toml \
+            crates/core_engine/Cargo.toml \
+            crates/neuro_symbolic/Cargo.toml \
+            crates/evo_substrate_core/Cargo.toml \
+            crates/spike_stats_core/Cargo.toml \
+            crates/stochastic_doctor_core/Cargo.toml \
+            crates/tinysc_riscv/Cargo.toml \
+            crates/autonomous_learning/Cargo.toml; do
+            echo "Testing $manifest"
+            cargo +nightly-2026-12-06 careful test --locked --manifest-path "$manifest" --lib --tests
+          done
+
   native-sanitizers:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -423,6 +478,8 @@ jobs:
             done
           fi
 
+  # Miri runs the core engine's tests, which drive its unsafe C-FFI surface (raw pointers,
+  # aliased outputs, owned buffers), and stops on undefined behaviour under strict provenance.
   miri:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
