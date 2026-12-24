@@ -4330,7 +4330,10 @@ jobs:
           python-version: "3.14.11"
           cache: pip
       - name: Install the package
-        run: python tools/ci_install_dev.py
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r requirements/ci-torch-cpu.txt
+          python tools/ci_install_dev.py
+          python -c "import torch; assert torch.__version__ == '2.16.0+cpu'; assert torch.version.cuda is None"
       - name: Measure the behaviour of every model and compare
         env:
           OPENBLAS_NUM_THREADS: "1"
