@@ -402,7 +402,7 @@ jobs:
         if: matrix.suite == 'engine'
         run: |
           set -euo pipefail
-          # Isolate the 50 ms neuron timing check from other tests in the same process.
+          # Run host calibration and neuron timing tests without competing engine tests.
           export RUST_TEST_THREADS=1
           cargo +nightly-2026-12-06 careful test --locked --manifest-path engine/Cargo.toml \
             --no-default-features --lib --tests

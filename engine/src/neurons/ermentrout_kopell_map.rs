@@ -228,15 +228,15 @@ mod tests {
 
     #[test]
     fn ek_performance_100k_steps() {
-        let start = std::time::Instant::now();
-        let mut n = ErmentroutKopellMapNeuron::new();
-        for _ in 0..100_000 {
-            std::hint::black_box(n.step(0.5));
-        }
-        let elapsed = start.elapsed();
-        assert!(
-            elapsed.as_millis() < 50,
-            "100k steps must complete in <50ms"
+        crate::neurons::host_budget::assert_within(
+            module_path!(),
+            "ek_performance_100k_steps",
+            || {
+                let mut n = ErmentroutKopellMapNeuron::new();
+                for _ in 0..100_000 {
+                    std::hint::black_box(n.step(0.5));
+                }
+            },
         );
     }
 }

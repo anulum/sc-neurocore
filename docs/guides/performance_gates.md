@@ -95,10 +95,12 @@ claims still require the benchmark-evidence rules described in
 
 ## Rust Engine Timing Tests
 
-The engine's timed Rust unit tests run in every `cargo test` and
-`cargo test --release`. Their limit is not a fixed number of milliseconds,
-which would hold on the machine it was written on and fail on a slower or
-busier one. A timed test passes when its work stays within
+The engine runs 40 timed neuron tests in both `cargo test` and
+`cargo test --release`. These include 10,000 steps each for AdEx and
+exponential integrate-and-fire, and 100,000 steps each for the
+Ermentrout–Kopell map, Brunel network, Montbrió mean field and TUM
+network. All use the same host calibration. A timed test passes when
+its work stays within
 
 ```text
 margin × ratio × calibration

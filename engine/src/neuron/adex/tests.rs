@@ -101,9 +101,14 @@ fn sustained_input_produces_many_spikes() {
 #[test]
 fn ten_thousand_steps_complete_within_smoke_limit() {
     let mut neuron = AdExNeuron::new();
-    let start = std::time::Instant::now();
-    for _ in 0..10_000 {
-        neuron.step(500.0);
-    }
-    assert!(start.elapsed().as_millis() < 50);
+    crate::neurons::host_budget::assert_within(
+        module_path!(),
+        "ten_thousand_steps_complete_within_smoke_limit",
+        || {
+            for _ in 0..10_000 {
+                std::hint::black_box(neuron.step(500.0));
+            }
+            std::hint::black_box(neuron);
+        },
+    );
 }

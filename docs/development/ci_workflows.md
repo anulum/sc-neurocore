@@ -68,8 +68,9 @@ list when it enters the gate. `tests/test_tools/test_pyright_gate.py` refuses an
 ## Rust runtime checks
 
 Two parallel jobs run `cargo-careful` with extra checks in the Rust standard library.
-The engine job disables optional features and runs tests serially to isolate the 50 ms
-neuron timing check. The other job tests seven standalone crates,
+The engine job disables optional features. It runs tests one at a time to reduce
+interference during host calibration and neuron timing tests.
+The other job tests seven standalone crates,
 the Rust safety library, the IF and QCFS kernels and the DVS and N-MNIST readers.
 
 Loom exercises pool ownership, stop requests and verifier publication in the supervisor.

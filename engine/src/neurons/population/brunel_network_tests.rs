@@ -119,14 +119,14 @@ fn brunel_reset_clears_state() {
 
 #[test]
 fn brunel_performance_100k_steps() {
-    let start = std::time::Instant::now();
-    let mut n = BrunelNetwork::new();
-    for _ in 0..100_000 {
-        std::hint::black_box(n.step(3.0));
-    }
-    let elapsed = start.elapsed();
-    assert!(
-        elapsed.as_millis() < 50,
-        "100k steps must complete in <50ms"
+    crate::neurons::host_budget::assert_within(
+        module_path!(),
+        "brunel_performance_100k_steps",
+        || {
+            let mut n = BrunelNetwork::new();
+            for _ in 0..100_000 {
+                std::hint::black_box(n.step(3.0));
+            }
+        },
     );
 }

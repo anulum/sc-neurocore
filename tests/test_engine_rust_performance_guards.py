@@ -10,8 +10,7 @@
 
 A timed test is held to a budget derived from the host that runs it (``engine/src/neurons/host_budget.rs``), with
 reference ratios kept in ``engine/test_host_profiles.toml``. These tests hold the profile file to the rule that
-produced it and every budgeted test to an entry in it. The literal millisecond limits not yet converted are listed,
-so a new one is refused.
+produced it and every budgeted test to an entry in it. Literal millisecond deadlines are refused.
 """
 
 from __future__ import annotations
@@ -43,17 +42,6 @@ _LITERAL_DEADLINE = re.compile(r"as_millis\(\)\s*<")
 _PATH_MODULE = re.compile(
     r'#\[path\s*=\s*"(?P<file>[^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?mod (?P<module>\w+);'
 )
-
-# Literal millisecond limits in modules whose documentation units were still open when the first modules were
-# converted. Each later unit converts a module's tests and removes its line here.
-_LITERAL_DEADLINES_LEFT = {
-    "engine/src/neuron/adex/tests.rs": 1,
-    "engine/src/neuron/exp_if_tests.rs": 1,
-    "engine/src/neurons/ermentrout_kopell_map.rs": 1,
-    "engine/src/neurons/population/brunel_network_tests.rs": 1,
-    "engine/src/neurons/population/montbrio_mean_field_tests.rs": 1,
-    "engine/src/neurons/population/tum_network_tests.rs": 1,
-}
 
 
 def _profiles() -> dict[str, object]:
@@ -148,9 +136,9 @@ def test_round_up_keeps_two_significant_figures_and_never_rounds_down() -> None:
     assert _round_up(Decimal("5")) == Decimal("5.0")
 
 
-def test_the_budgeted_tests_are_the_converted_ones() -> None:
-    """The modules converted so far hold 34 budgeted tests, the five motor tests among them; none is dropped."""
-    assert len(_budgeted_tests()) == 34
+def test_all_timed_engine_tests_keep_their_budgets() -> None:
+    """Keep all 40 measured workloads under the host budget."""
+    assert len(_budgeted_tests()) == 40
 
 
 def test_every_budget_is_named_after_its_test_function() -> None:
@@ -230,14 +218,14 @@ def test_every_reference_host_records_its_profile() -> None:
         assert host["rustc"].startswith("rustc 1.98.1 "), name
 
 
-def test_the_literal_millisecond_deadlines_left_are_the_known_ones() -> None:
-    """No new literal millisecond limit enters the engine; a converted module leaves this list."""
+def test_no_literal_millisecond_deadlines_remain() -> None:
+    """Reject a return to fixed millisecond limits anywhere in the engine sources."""
     found: dict[str, int] = {}
     for source in sorted(ENGINE_SOURCES.rglob("*.rs")):
         count = len(_LITERAL_DEADLINE.findall(source.read_text(encoding="utf-8")))
         if count:
             found[str(source.relative_to(REPO_ROOT))] = count
-    assert found == _LITERAL_DEADLINES_LEFT
+    assert not found, found
 
 
 def _write_engine(root: Path, files: dict[str, str]) -> Path:
@@ -424,7 +412,7 @@ def test_a_tests_file_declared_without_path_is_keyed_by_its_place(
 ) -> None:
     """``mod tests;`` in ``neuron/adex.rs`` loads ``neuron/adex/tests.rs``, whose module path ends in ``tests``.
 
-    The AdEx tests keep a literal deadline in such a file, so converting them needs the guard to read it.
+    The AdEx timing test lives in such a file and must resolve to its runtime key.
     """
     keys = _budget_keys(
         {

@@ -21,10 +21,13 @@
 # tests/test_engine_rust_performance_guards.py holds every ratio to that rule, every budgeted test to a ratio, and
 # the margin to its policy value.
 #
-# One reference host is measured so far, ML350. All 34 ratios come from one session there; the session waited 90
-# minutes for a quiet host and then recorded at a load of about 7.7, as other seats share it. The workstation
-# follows as a second host at a quiet hour: it was too loaded when the ratios were recorded. A second host can only
-# raise a ratio, never lower one.
+# The reference host metadata below describes the original 34 workloads.
+# The last six rows of each measurement table and of the ratio table were recorded
+# on the same CPU and kernel with rustc 1.100.1 (20ddd0171 2026-11-25), using
+# cargo test --no-default-features --lib -- --test-threads=1 and its --release variant.
+# Each build contributed seven runs per workload. Start times and load averages follow.
+# debug  Wed Dec 23 09:56:22 UTC 2026  56.44 68.12 73.75
+# release  Wed Dec 23 10:05:11 UTC 2026  66.90 61.81 67.71
 
 schema_version = 1
 
@@ -87,6 +90,12 @@ load_average_before = "7.75 7.94 8.92"
 "neurons::sensory::inner_hair_cell::tests::ihc_performance" = [18.25, 17.18, 17.68, 17.78, 17.56]
 "neurons::sensory::rod_photoreceptor::tests::rod_performance" = [21.26, 21.58, 21.73, 22.29, 21.82]
 "neurons::simple_spiking::brunel_wang::tests::brunel_wang_performance" = [4.616, 4.574, 4.841, 4.43, 4.56]
+"neuron::adex::tests::ten_thousand_steps_complete_within_smoke_limit" = [1.72, 1.875, 1.957, 1.801, 1.903, 2.044, 1.864]
+"neuron::exp_if::tests::ten_thousand_steps_complete_within_smoke_limit" = [3.726, 3.829, 3.774, 3.882, 3.83, 3.991, 3.845]
+"neurons::ermentrout_kopell_map::tests::ek_performance_100k_steps" = [13.5, 14.64, 14.39, 14.11, 15.05, 14.24, 14.16]
+"neurons::population::brunel_network::tests::brunel_performance_100k_steps" = [7.152, 7.296, 7.168, 6.95, 7.871, 7.219, 7.251]
+"neurons::population::montbrio_mean_field::tests::mpr_performance_100k_steps" = [7.35, 7.379, 6.718, 7.376, 7.397, 7.696, 7.605]
+"neurons::population::tum_network::tests::tum_performance_100k_steps" = [10.83, 10.92, 11.06, 10.74, 11.06, 10.87, 10.94]
 
 [measurement.ml350.release]
 "neurons::cerebellar::dcn::tests::dcn_performance_1k_steps" = [23.1, 26.32, 25.05, 22.09, 24.61]
@@ -135,6 +144,12 @@ load_average_before = "7.75 7.94 8.92"
 "neurons::sensory::inner_hair_cell::tests::ihc_performance" = [20.48, 18.93, 20.76, 17.05, 19.56]
 "neurons::sensory::rod_photoreceptor::tests::rod_performance" = [16.14, 16.27, 16.81, 16.17, 16.82]
 "neurons::simple_spiking::brunel_wang::tests::brunel_wang_performance" = [0.9496, 0.9602, 0.9717, 0.9823, 0.9646]
+"neuron::adex::tests::ten_thousand_steps_complete_within_smoke_limit" = [1.509, 1.491, 1.539, 1.412, 1.494, 1.508, 1.532]
+"neuron::exp_if::tests::ten_thousand_steps_complete_within_smoke_limit" = [3.962, 3.953, 3.946, 3.99, 3.963, 3.935, 4.062]
+"neurons::ermentrout_kopell_map::tests::ek_performance_100k_steps" = [11.17, 11.06, 11.07, 10.76, 10.89, 10.53, 11.19]
+"neurons::population::brunel_network::tests::brunel_performance_100k_steps" = [6.424, 6.301, 6.69, 6.364, 6.327, 6.306, 5.485]
+"neurons::population::montbrio_mean_field::tests::mpr_performance_100k_steps" = [2.634, 2.614, 2.473, 2.611, 2.644, 2.648, 2.657]
+"neurons::population::tum_network::tests::tum_performance_100k_steps" = [6.986, 7.383, 7.108, 6.991, 6.875, 6.948, 7.017]
 
 [ratio]
 "neurons::cerebellar::dcn::tests::dcn_performance_1k_steps" = { debug = 29, release = 25 }
@@ -171,3 +186,9 @@ load_average_before = "7.75 7.94 8.92"
 "neurons::sensory::inner_hair_cell::tests::ihc_performance" = { debug = 18, release = 20 }
 "neurons::sensory::rod_photoreceptor::tests::rod_performance" = { debug = 22, release = 17 }
 "neurons::simple_spiking::brunel_wang::tests::brunel_wang_performance" = { debug = 4.6, release = 0.97 }
+"neuron::adex::tests::ten_thousand_steps_complete_within_smoke_limit" = { debug = 1.9, release = 1.6 }
+"neuron::exp_if::tests::ten_thousand_steps_complete_within_smoke_limit" = { debug = 3.9, release = 4.0 }
+"neurons::ermentrout_kopell_map::tests::ek_performance_100k_steps" = { debug = 15, release = 12 }
+"neurons::population::brunel_network::tests::brunel_performance_100k_steps" = { debug = 7.3, release = 6.4 }
+"neurons::population::montbrio_mean_field::tests::mpr_performance_100k_steps" = { debug = 7.4, release = 2.7 }
+"neurons::population::tum_network::tests::tum_performance_100k_steps" = { debug = 11, release = 7.0 }
