@@ -2549,16 +2549,16 @@
     },
     {
       "artefact": "benchmarks/results/bench_evo_substrate.json",
-      "description": "Source-bound evolutionary-substrate Python workflow diagnostics on ML350.",
+      "description": "Source-bound evolutionary-substrate Python workflow diagnostics on a loaded workstation.",
       "expected_values": {
-        "measurement_context.concurrent_load_status": "non-exclusive server; resident Frontier infrastructure lock active; no other agent compute lock observed before run",
-        "measurement_context.timing_interpretation": "source-bound regression context on ML350 only, not a cross-host speed comparison or production throughput claim",
+        "measurement_context.concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
+        "measurement_context.timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
         "protocol.pythonhashseed": "0",
         "protocol.samples": 30,
         "protocol.warmups": 2,
         "schema_version": "sc-neurocore.evo-substrate-benchmark.v2",
         "source.source_file_count": 16,
-        "source.source_sha256": "0eff1c4d895ebba1b3778feb9c2d4306ee66b369f62c3424437dddb779f78576"
+        "source.source_sha256": "a7de89dc45198f6dcdffa22e3345506820aac4d109e4bf11273d0d7ea917b186"
       },
       "id": "evo-substrate-python-local-diagnostics",
       "required_numbers": [
@@ -2606,7 +2606,7 @@
         "protocol.warmups": 2,
         "schema_version": "sc-neurocore.evo-substrate-multilang-benchmark.v2",
         "source.source_file_count": 31,
-        "source.source_sha256": "9c9224a87c4422fcb6d9ead172e62adffa1d5a2ca7bf67b4f00b3b13270d0dff",
+        "source.source_sha256": "c93da340e727555338c632181c4076915ddb7668f2f43cad5c7e98e0432b8c3a",
         "unavailable": []
       },
       "id": "evo-substrate-five-language-local-diagnostics",

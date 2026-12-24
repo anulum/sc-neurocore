@@ -496,21 +496,21 @@ selection.
 
 ## 7. Verified diagnostic benchmarks
 
-The committed schema-v2 artefact was captured on 2026-07-12 with CPython
-3.12.3 and NumPy 2.2.6 on an Intel i5-11600K workstation. Each value below is
-the median of 30 samples after two warmups. The process was pinned to one CPU,
+The committed schema-v2 artefact was captured on 2026-12-24 with CPython
+3.14.11 and NumPy 2.5.5 on an Intel i5-11600K workstation. Each value below is
+the median of 30 samples after 2 warmups. The process was pinned to one CPU,
 but the host had no kernel-reserved isolated cores, used the `powersave`
-governor, and had load averages near 22. These timings are local regression
+governor, and had a load average of 32. These timings are local regression
 context only, not publishable throughput claims.
 
 | Operation                                                  | Median latency | Diagnostic rate |
 | ---------------------------------------------------------- | -------------: | --------------: |
-| `MutationEngine.mutate`                                    |      217.10 µs |     4 606 ops/s |
-| `CrossoverEngine.crossover`                                |      111.70 µs |     8 953 ops/s |
-| `genomic_distance` (19-D)                                  |       23.08 µs |    43 330 ops/s |
-| `FormalSafetyGuard.check`                                  |        2.00 µs |   500 541 ops/s |
-| `assign_species` (n=64, $\theta=0.3$)                       |        1.81 ms |       552 ops/s |
-| `ReplicationEngine.evolve_generation` (pop=32, industrial) |       16.28 ms |        61 gen/s |
+| `MutationEngine.mutate`                                    |      105.15 µs |     9 510 ops/s |
+| `CrossoverEngine.crossover`                                |       67.91 µs |    14 725 ops/s |
+| `genomic_distance` (19-D)                                  |       11.39 µs |    87 827 ops/s |
+| `FormalSafetyGuard.check`                                  |        1.25 µs |   797 624 ops/s |
+| `assign_species` (n=64, $\theta=0.3$)                       |      865.82 µs |     1 155 ops/s |
+| `ReplicationEngine.evolve_generation` (pop=32, industrial) |        6.63 ms |       151 gen/s |
 
 `benchmarks/bench_evo_substrate.py` records all raw samples, summary
 statistics, source-tree SHA-256, runtime versions, affinity, governor,
@@ -547,7 +547,7 @@ guards — 40+ classes) stays authoritative in Python; only
 `genomic_distance`, `crossover_uniform`, `point_mutation`, and
 `population_diversity` are mirrored elsewhere.
 
-The source-bound schema-v2 comparison was captured on 2026-11-20 via
+The source-bound schema-v2 comparison was captured on 2026-12-24 via
 `benchmarks/bench_evo_substrate_multilang.py`. It interleaves 30 samples per
 backend after two warmups; each sample executes 100 000 calls over 19-D
 Float64 vectors. All five required backends completed. The same non-exclusive,
@@ -555,9 +555,9 @@ loaded-host caveat applies, so the medians below are diagnostic only.
 
 | Kernel (ns/call, dim=19) |    Rust |  Julia |    Go |   Mojo |   Python |
 | ------------------------ | ------: | -----: | ----: | -----: | -------: |
-| `genomic_distance`       |   302.6 |   20.2 |  25.8 |   49.3 |  5 870.3 |
-| `crossover_uniform`      |   552.2 |  118.5 |  63.5 |  185.6 |  1 139.0 |
-| `point_mutation`         |   530.0 |   26.5 |  54.7 |  190.7 |  4 210.9 |
+| `genomic_distance`       |   510.9 |   32.3 |  63.3 |  118.3 | 13 363.2 |
+| `crossover_uniform`      | 1 083.4 |  249.4 | 113.8 |  425.5 |  2 437.2 |
+| `point_mutation`         | 1 071.1 |   44.8 | 110.6 |  403.4 |  8 555.4 |
 
 **How to read this.** Rust includes the PyO3 boundary. Julia, Go, and Mojo are
 standalone kernel processes and are parity references rather than Python-callable
@@ -568,7 +568,7 @@ empty `unavailable` set are committed in
 **From the Python orchestration's perspective**, Rust is the only directly
 accessible compiled kernel because Julia, Go, and Mojo require subprocess
 dispatch. In this loaded diagnostic run, the Rust distance median was about
-19.4 times lower than the Python reference median; this ratio is not a
+26.2 times lower than the Python reference median; this ratio is not a
 production claim.
 
 **Fallback order.** Python callers currently dispatch

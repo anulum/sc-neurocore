@@ -2337,17 +2337,17 @@
       "@id": "bench_evo_substrate.json",
       "@type": "File",
       "name": "bench_evo_substrate.json",
-      "contentSize": "7205",
+      "contentSize": "7291",
       "encodingFormat": "application/json",
-      "sha256": "4951f8d608e8c89db8813fd804ad9c1b47ba08e15d097bc8c3b8f95d94e11e68"
+      "sha256": "6172af2f02aeadbb347501aadc9966b5f8a9c8ce639c068b620a1448854feceb"
     },
     {
       "@id": "bench_evo_substrate_multilang.json",
       "@type": "File",
       "name": "bench_evo_substrate_multilang.json",
-      "contentSize": "16331",
+      "contentSize": "16474",
       "encodingFormat": "application/json",
-      "sha256": "92fba0e8c121632cc4fe9eb40a907be7c296f1f3be8084366a76feb310b2e89e"
+      "sha256": "f87cc84b2a1c2af8c16f0eac145a93b1f383ceebbf96986a6c2a51a6572480bf"
     },
     {
       "@id": "bench_expif.json",
