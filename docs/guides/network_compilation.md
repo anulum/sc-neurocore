@@ -205,7 +205,8 @@ a DSP (or LUT multiply on a DSP-less target) per shared multiplier, the weight-R
 spike-bus flip-flops, and `state_ram_bits` of BRAM — and converts `cycles_per_tick` into
 latency, time, and energy per tick. `compile-nir --interconnect folded` prints this estimate
 and records it under an `area_estimate` block in `folded_metrics.json` (skipped for the
-non-FPGA `web` target). It inherits the underlying primitives' ~20% accuracy.
+non-FPGA `web` target). The estimate compares variants of a circuit and does not replace a synthesis:
+[some blocks need many times the assumed look-up tables](../api/energy.md#what-the-block-costs-are-worth).
 
 ---
 
