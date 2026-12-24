@@ -9,7 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { startCandidateTestServer, type CandidateTestServer } from "../src/candidateTestServer";
 import { scanAccessibility } from "./accessibilityScan";
 
@@ -40,6 +40,15 @@ async function signIn(page: Page, person = "alice"): Promise<void> {
   await page.getByRole("button", { name: "Login browser session" }).click();
   await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
 }
+
+/**
+ * Say whether a text is shown whole, not cut at the end of its line or below its box.
+ *
+ * @param text - The element that holds the text.
+ * @returns Whether all of it can be read.
+ */
+const shownWhole = (text: Locator) => text.evaluate((element) =>
+  element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight);
 
 /**
  * The slider that sets how long a run lasts: a setting every project keeps.
@@ -280,6 +289,17 @@ test("a saved project waits for the person who signs in again", async ({ page })
   await expect(runLength(page)).toHaveValue(after);
 });
 
+test("a refused sign-in says all of its reason", async ({ page }) => {
+  await page.evaluate(() => { sessionStorage.clear(); });
+  await page.reload();
+  await page.getByLabel("Studio username", { exact: true }).fill("alice");
+  await page.getByLabel("Studio password", { exact: true }).fill("not the password");
+  await page.getByRole("button", { name: "Login browser session" }).click();
+  const reason = page.getByText("The user name or the password is wrong, or the account is not active.", { exact: true });
+  await expect(reason).toBeVisible();
+  expect(await shownWhole(reason)).toBe(true);
+});
+
 test("a tab whose storage has no room for the reason is left all the same", async ({ page }) => {
   const { before } = await work(page);
   await endSessionElsewhere(page);
@@ -344,6 +364,7 @@ test("a sign-out the service does not confirm still leaves a fresh page, which s
   await expectFreshPage(page, before);
   const notice = page.getByText("This page has signed out, but the service did not confirm it:");
   await expect(notice).toBeVisible();
+  expect(await shownWhole(notice)).toBe(true);
   await page.reload();
   await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
   await expect(notice).toHaveCount(0);

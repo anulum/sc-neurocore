@@ -289,6 +289,12 @@ body {
   color: var(--warning);
 }
 
+/* The message is a sentence, and nothing else says it: it takes as many lines as it needs. */
+.auth-control .auth-error {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .admin-panel {
   display: grid;
   grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
