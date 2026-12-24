@@ -21,11 +21,13 @@ from typing import Any
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name, parse_sdist_filename, parse_wheel_filename
 
+from tools.header_year import write_settled
 from tools.security_scan.python_dependency_profiles import (
     DependencyProfile,
     PinnedDependency,
     read_dependency_profile,
 )
+from tools.spdx_header_audit import direct_header_text
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = "requirements/runtime.txt"
@@ -79,6 +81,14 @@ def _header(project: dict[str, Any]) -> dict[str, str]:
         "created-by": CREATOR,
         "requires-python": project["requires-python"],
     }
+
+
+def render_export(packages: list[dict[str, Any]], project: dict[str, Any]) -> str:
+    """Write the lock as TOML below the ownership header that every tracked TOML file carries."""
+    import tomli_w
+
+    lock = tomli_w.dumps({**_header(project), "packages": packages})
+    return f"{direct_header_text(LOCK)}\n\n{lock}"
 
 
 def validate_export(raw: bytes, profile: DependencyProfile, project: dict[str, Any]) -> None:
@@ -159,15 +169,13 @@ def main() -> None:
     check_groups(ROOT, metadata, profile)
     target = ROOT / LOCK
     if args.write:
-        import tomli_w
-
         packages = [_release(pin) for pin in profile.dependencies]
-        raw = tomli_w.dumps({**_header(metadata["project"]), "packages": packages}).encode()
+        text = render_export(packages, metadata["project"])
     else:
-        raw = target.read_bytes()
-    validate_export(raw, profile, metadata["project"])
+        text = target.read_text(encoding="utf-8")
+    validate_export(text.encode(), profile, metadata["project"])
     if args.write:
-        target.write_bytes(raw)
+        write_settled(target, text)
     print(f"Verified {len(profile.dependencies)} runtime packages and both dependency groups")
 
 

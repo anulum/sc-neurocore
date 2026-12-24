@@ -18,7 +18,8 @@ import tomllib
 import pytest
 import tomli_w
 
-from tools.runtime_lock import LOCK, PROFILE, ROOT, check_groups, validate_export
+from tools.header_year import settled_text, year_problem
+from tools.runtime_lock import LOCK, PROFILE, ROOT, check_groups, render_export, validate_export
 from tools.security_scan.locked_dependency_inventory import inventory_locks
 from tools.security_scan.python_dependency_profiles import read_dependency_profile
 
@@ -31,6 +32,16 @@ def test_check_and_inventory_agree() -> None:
     lock = next(item for item in inventory_locks(ROOT) if item.path == LOCK)
     assert lock.ecosystem == "python"
     assert lock.sha256 == sha256((ROOT / LOCK).read_bytes()).hexdigest()
+
+
+def test_the_committed_lock_is_what_the_export_writes() -> None:
+    """Render the committed packages again and get the committed file with its header."""
+    committed = (ROOT / LOCK).read_text(encoding="utf-8")
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    rendered = render_export(tomllib.loads(committed)["packages"], project)
+    assert rendered.startswith("# SPDX-License-Identifier: AGPL-3.0-or-later\n")
+    assert year_problem(rendered) is None
+    assert settled_text(rendered, ROOT / LOCK) == committed
 
 
 @pytest.mark.parametrize("field", ["dev", "assurance", "dependencies"])
