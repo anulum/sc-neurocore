@@ -207,7 +207,8 @@ def _project(
     description = _object(json.loads(source, object_pairs_hook=_unique))
     window = _object(description["window"])
     bounds = _decimal(window["start_step"]), _decimal(window["stop_step"])
-    selected = bounds if steps is None else steps
+    start, stop = bounds if steps is None else steps
+    selected = _unsigned(start), _unsigned(stop)
     if saved is not None:
         for key, step in zip(("start_step", "stop_step"), selected, strict=True):
             if type(saved.get(key)) is not int or saved[key] != step:

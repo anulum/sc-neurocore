@@ -595,6 +595,11 @@ of the inputs. Matching unsigned hashes cannot authenticate a producer.
 The example accepts up to 1 MiB each for the receipt and plan, 8 MiB of
 event lines, 65,535 channels and 1,048,576 selected cells. For a smaller
 interval, use `--steps START STOP` on the original complete delivery.
+The Python functions `convert` and `verify_report` expect `steps=(start, stop)`
+with two built-in `int` values in the unsigned 64-bit range. The first step
+is included and the last bound is excluded. Both functions reject booleans,
+floats and NumPy scalars before publishing a recording or logical payload.
+Pass the same bounds to both calls, or omit them for the entire capture.
 
 ### Check a saved Spike Log recording against its source
 
