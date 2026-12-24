@@ -111,6 +111,35 @@ def validate_export(raw: bytes, profile: DependencyProfile, project: dict[str, A
         raise ValueError(f"Missing runtime packages {sorted(pins)}")
 
 
+def write_export(
+    target: Path,
+    packages: list[dict[str, Any]],
+    profile: DependencyProfile,
+    project: dict[str, Any],
+) -> bool:
+    """Write the lock once its packages agree with the audited profile.
+
+    Parameters
+    ----------
+    target : Path
+        The lock to write; its folder exists.
+    packages : list[dict[str, Any]]
+        One entry for each package: name, version, source archive and wheels.
+    profile : DependencyProfile
+        The audited pins with their digests.
+    project : dict[str, Any]
+        The project table that names the supported Python versions.
+
+    Returns
+    -------
+    bool
+        Whether the lock is new or changed. A refused export writes nothing.
+    """
+    text = render_export(packages, project)
+    validate_export(text.encode(), profile, project)
+    return write_settled(target, text)
+
+
 def _release(pin: PinnedDependency) -> dict[str, Any]:
     """Locate only pre-approved files using the version-specific PyPI index."""
     connection = HTTPSConnection("pypi.org", timeout=30)
@@ -170,12 +199,9 @@ def main() -> None:
     target = ROOT / LOCK
     if args.write:
         packages = [_release(pin) for pin in profile.dependencies]
-        text = render_export(packages, metadata["project"])
+        write_export(target, packages, profile, metadata["project"])
     else:
-        text = target.read_text(encoding="utf-8")
-    validate_export(text.encode(), profile, metadata["project"])
-    if args.write:
-        write_settled(target, text)
+        validate_export(target.read_bytes(), profile, metadata["project"])
     print(f"Verified {len(profile.dependencies)} runtime packages and both dependency groups")
 
 

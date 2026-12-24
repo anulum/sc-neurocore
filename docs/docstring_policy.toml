@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5957
+expected_file_count = 5958
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -615,6 +615,10 @@ rationale = "Exercise the llms.txt generator on small sites and on the site of t
 [[file]]
 path = "tests/test_tools/test_generated_record_comparisons.py"
 rationale = "A committed record that a script writes is compared with its inputs on every push."
+
+[[file]]
+path = "tests/test_tools/test_generator_writing_runs.py"
+rationale = "A writing run renews a stale file with the present year and leaves a current one alone."
 
 [[file]]
 path = "tests/test_tools/test_header_year.py"
