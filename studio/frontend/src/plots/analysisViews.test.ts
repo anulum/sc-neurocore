@@ -185,6 +185,19 @@ describe("drawBifurcationView", () => {
 
     expect(filled(drawing, BLUE).map(middle)).toEqual([[52, 138]]);
   });
+
+  it("keeps axes that can be read when every run of the sweep was too short for an attractor", () => {
+    const drawing = draw(drawBifurcationView, {
+      analysis_metadata: METADATA, attractors: [[], []], param_name: "I", param_values: [0, 1],
+    });
+
+    expect(filled(drawing, BLUE)).toEqual([]);
+    expect(namesOf(drawing)).toEqual([["V attractor", true], ["I", false]]);
+    // Without a value to go by, the axis spans the usual range of a membrane.
+    const ticks = drawing.texts.filter(({ text, upwards }) => !upwards && text !== "I").map(({ text }) => Number(text));
+    expect(ticks.every(Number.isFinite)).toBe(true);
+    expect(ticks).toEqual(expect.arrayContaining([-50, 0]));
+  });
 });
 
 describe("drawHeatmapView", () => {

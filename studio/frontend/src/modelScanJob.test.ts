@@ -229,6 +229,15 @@ describe("reduceModelScanJob", () => {
     },
   );
 
+  it.each(["pending", "running"] as const)("takes the state of a scan from its receipt: %s", (status) => {
+    const submitting = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
+    const state = reduceModelScanJob(submitting, {
+      type: "submit_succeeded", receipt: receipt({ job: jobRecord({ status }) }),
+    });
+    expect(state).toMatchObject({ phase: status, error: null, jobId: "sj_scan_1", statusRoute: "/api/studio/jobs/sj_scan_1" });
+    expect(canSubmitModelScanJob(state)).toBe(false);
+  });
+
   it("refuses the receipt of another job, and a result without its record", () => {
     const submitting = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
     const other = reduceModelScanJob(submitting, {

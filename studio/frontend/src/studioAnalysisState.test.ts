@@ -233,6 +233,10 @@ describe("studio analysis state helpers", () => {
       spikes: [3, 10, 20],
       states: { v: [0, 1] },
     }))).toBeNull();
+    // A state that is named without any samples.
+    const states: Record<string, number[]> = {};
+    Reflect.set(states, "v", undefined);
+    expect(studioSTAResultState(simulationResult({ spikes: [3, 10, 20], states }))).toBeNull();
   });
 });
 
