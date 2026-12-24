@@ -384,7 +384,9 @@ def import_sonata(
     Parameters
     ----------
     nodes_path : str | Path
+        The nodes file, for example ``nodes.h5``.
     edges_path : str | Path | None, default=None
+        The edges file. Without it the network has no edges.
 
     Returns
     -------
