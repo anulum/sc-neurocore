@@ -31,6 +31,9 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 import h5py
+import h5py.h5i
+import h5py.h5l
+import h5py.h5o
 import numpy as np
 
 from sc_neurocore._host_memory import host_memory_share
@@ -119,14 +122,16 @@ def admit_nir_file(
     limit = min(host_memory_share(), sys.maxsize if max_bytes is None else max_bytes)
     with h5py.File(str(path), "r") as handle, Path(path).open("rb") as raw:
         datasets = list(_datasets(handle, members))
-        needed = sum(_stated_bytes(dataset) for dataset in datasets)
+        needed = sum(_stated_bytes(dataset, shape) for dataset, shape in datasets)
         if needed > limit:
             raise NirRefusal(_too_large(needed, limit))
         room = _Room(handle.id.get_filesize())
-        for dataset in datasets:
-            plain = dataset.chunks is None
+        for dataset, shape in datasets:
+            chunks = dataset.chunks
             for block in (
-                _plain_blocks(dataset, raw) if plain else _Chunks(dataset, room).contents()
+                _plain_blocks(dataset, shape, raw)
+                if chunks is None
+                else _Chunks(dataset, shape, chunks, room).contents()
             ):
                 if _is_text(dataset.dtype):
                     references = np.frombuffer(block, np.uint8).reshape(-1, _item_bytes(dataset))
@@ -146,8 +151,12 @@ def _about(member: Any, reason: str) -> str:
     return f"{member.name!r} in this NIR file {reason}"
 
 
-def _datasets(handle: h5py.File, members: Sequence[str]) -> Iterator[h5py.Dataset]:
-    """Yield the datasets below the members, each of them an own part of this file.
+def _datasets(
+    handle: h5py.File, members: Sequence[str]
+) -> Iterator[tuple[h5py.Dataset, tuple[int, ...]]]:
+    """Yield the datasets below the members with their shapes, each an own part of this file.
+
+    A dataset that states no shape holds no value and is left out.
 
     The link of a member tells its place in the file. HDF5 would also tell it about the
     member itself, but then measures the indexes of the member, and does not return from
@@ -155,7 +164,9 @@ def _datasets(handle: h5py.File, members: Sequence[str]) -> Iterator[h5py.Datase
     """
     reached: set[int] = set()
     names = [name.encode() for name in members]
-    pending = [(handle, name) for name in names if handle.id.links.exists(name)]
+    pending: list[tuple[h5py.Group, bytes]] = [
+        (handle, name) for name in names if handle.id.links.exists(name)
+    ]
     while pending:
         parent, name = pending.pop()
         link = parent.id.links.get_info(name)
@@ -184,8 +195,9 @@ def _datasets(handle: h5py.File, members: Sequence[str]) -> Iterator[h5py.Datase
                 raise NirRefusal(
                     _about(dataset, "lies in another file; a graph has to hold its own values")
                 )
-            if dataset.shape is not None:
-                yield dataset
+            shape: tuple[int, ...] | None = dataset.shape
+            if shape is not None:
+                yield dataset, shape
 
 
 def _member_names(group: h5py.Group) -> list[bytes]:
@@ -220,11 +232,9 @@ def _is_text(dtype: np.dtype[Any]) -> bool:
     return kind is not None and kind.length is None
 
 
-def _cells(dataset: h5py.Dataset) -> int:
+def _cells(shape: tuple[int, ...], chunks: tuple[int, ...]) -> int:
     """Return how many chunks the shape of a chunked dataset has room for."""
-    return math.prod(
-        -(-length // step) for length, step in zip(dataset.shape, dataset.chunks, strict=True)
-    )
+    return math.prod(-(-length // step) for length, step in zip(shape, chunks, strict=True))
 
 
 def _item_bytes(dataset: h5py.Dataset) -> int:
@@ -236,7 +246,7 @@ def _item_bytes(dataset: h5py.Dataset) -> int:
     return size
 
 
-def _stated_bytes(dataset: h5py.Dataset) -> int:
+def _stated_bytes(dataset: h5py.Dataset, shape: tuple[int, ...]) -> int:
     """Return the memory that reading a dataset takes, by what the file states about it."""
     text = _is_text(dataset.dtype)
     if dataset.dtype.hasobject and not text:
@@ -244,14 +254,15 @@ def _stated_bytes(dataset: h5py.Dataset) -> int:
             _about(dataset, "holds values of no fixed size; a graph holds numbers and texts")
         )
     each = _BYTES_PER_TEXT if text else max(_item_bytes(dataset), _BYTES_PER_NUMBER)
-    if dataset.chunks is None:
-        return math.prod(dataset.shape) * each
-    return _cells(dataset) * (math.prod(dataset.chunks) * each + _BYTES_PER_CHUNK)
+    chunks: tuple[int, ...] | None = dataset.chunks
+    if chunks is None:
+        return math.prod(shape) * each
+    return _cells(shape, chunks) * (math.prod(chunks) * each + _BYTES_PER_CHUNK)
 
 
-def _plain_blocks(dataset: h5py.Dataset, raw: BinaryIO) -> Iterator[bytes]:
+def _plain_blocks(dataset: h5py.Dataset, shape: tuple[int, ...], raw: BinaryIO) -> Iterator[bytes]:
     """Yield the references of texts without chunks; HDF5 itself reads plain numbers in full."""
-    expected = math.prod(dataset.shape) * _item_bytes(dataset)
+    expected = math.prod(shape) * _item_bytes(dataset)
     if dataset.id.get_storage_size() < expected:  # HDF5 reads the rest as zeros.
         raise NirRefusal(_about(dataset, "is not stored in full"))
     if not _is_text(dataset.dtype):
@@ -343,6 +354,10 @@ class _Chunks:
     ----------
     dataset : h5py.Dataset
         A dataset that is stored in chunks.
+    shape : tuple[int, ...]
+        Shape of the dataset.
+    chunks : tuple[int, ...]
+        Shape of each of its chunks.
     room : _Room
         Memory for the blocks of the file.
 
@@ -352,9 +367,15 @@ class _Chunks:
         If the dataset has another filter than the checked ones.
     """
 
-    def __init__(self, dataset: h5py.Dataset, room: _Room) -> None:
-        self._dataset, self._room = dataset, room
-        self._expected = math.prod(dataset.chunks) * _item_bytes(dataset)
+    def __init__(
+        self,
+        dataset: h5py.Dataset,
+        shape: tuple[int, ...],
+        chunks: tuple[int, ...],
+        room: _Room,
+    ) -> None:
+        self._dataset, self._shape, self._chunks, self._room = dataset, shape, chunks, room
+        self._expected = math.prod(chunks) * _item_bytes(dataset)
         self._plan = dataset.id.get_create_plist()
         self._filters = [self._plan.get_filter(i)[0] for i in range(self._plan.get_nfilters())]
         known = _TEXT_FILTERS if _is_text(dataset.dtype) else _NUMBER_FILTERS
@@ -366,7 +387,7 @@ class _Chunks:
     def contents(self) -> Iterator[Any]:
         """Yield every block with its filters undone, or refuse one that is not full."""
         cut_blocks_are_filtered = self._cut_blocks_are_filtered()
-        sides = zip(self._dataset.shape, self._dataset.chunks, strict=True)
+        sides = zip(self._shape, self._chunks, strict=True)
         for corner in itertools.product(*(range(0, length, step) for length, step in sides)):
             if not self._filters:
                 block = self._room.plain(self._dataset, corner, self._expected)
@@ -394,9 +415,7 @@ class _Chunks:
         """Return whether a chunk reaches beyond the shape of the dataset."""
         return any(
             place + step > length
-            for place, step, length in zip(
-                corner, self._dataset.chunks, self._dataset.shape, strict=True
-            )
+            for place, step, length in zip(corner, self._chunks, self._shape, strict=True)
         )
 
     def _cut_blocks_are_filtered(self) -> bool:
@@ -405,7 +424,7 @@ class _Chunks:
         A file can turn that off, and h5py does not tell. HDF5 is therefore asked to store
         zeros in memory by the same plan: without a filter they stay zeros.
         """
-        shape, steps = self._dataset.shape, self._dataset.chunks
+        shape, steps = self._shape, self._chunks
         last = tuple((length - 1) // step * step for length, step in zip(shape, steps, strict=True))
         if not self._filters or 0 in shape or not self._is_cut(last):
             return True

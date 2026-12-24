@@ -480,7 +480,7 @@ class SCDelayNode:
     def __post_init__(self) -> None:
         """Start without history; a channel gets room for it with its first value."""
         if self._buffers is None:
-            self._buffers = [None] * len(self.delay_steps)
+            self._buffers = [None for _ in self.delay_steps]
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Return each channel from its declared historical timestep."""
@@ -502,7 +502,7 @@ class SCDelayNode:
 
     def reset(self) -> None:
         """Forget every value that a channel still had to return."""
-        self._buffers = [None] * len(self.delay_steps)
+        self._buffers = [None for _ in self.delay_steps]
 
 
 @dataclass
