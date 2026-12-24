@@ -84,14 +84,15 @@ impl LayerState {
         }
     }
 
-    /// Run one timestep: encode input, feed to neurons, collect spikes.
+    /// Encode the input with per-neuron offsets modulo 2^16 and collect the spikes.
     pub fn tick(&mut self, input_popcount: u32) {
         let words = self.config.words_per_bs();
         let mut bs_buf = [0u32; MAX_BS_WORDS];
         self.spike_mask = 0;
 
         for i in 0..self.num_neurons {
-            let threshold_q16 = (input_popcount.min(65535) as u16).wrapping_add(i as u16 * 7919);
+            let threshold_q16 =
+                (input_popcount.min(65535) as u16).wrapping_add((i as u16).wrapping_mul(7919));
             self.lfsr.encode_into(
                 threshold_q16,
                 self.config.bitstream_length as usize,
@@ -240,6 +241,32 @@ mod tests {
                 .is_some());
         }
         assert!(net.add_layer(test_config()).is_none());
+    }
+
+    /// Compare all 64 outputs against a wider reference calculation across a reset.
+    #[test]
+    fn full_layer_uses_modular_threshold_offsets() {
+        let mut net = NetworkRunner::new();
+        net.add_layer(LayerConfig::new(MAX_NEURONS_PER_LAYER, 64, 32, 0, 0xACE1));
+        let mut rng = Lfsr16::new(0xACE1);
+        let mut expected = 0u64;
+        for i in 0..MAX_NEURONS_PER_LAYER {
+            let threshold = ((65535 + i * 7919) % 65536) as u16;
+            let mut ones = 0;
+            for _ in 0..64 {
+                ones += u32::from(rng.reg < threshold);
+                rng.step();
+            }
+            if ones >= 32 {
+                expected |= 1u64 << i;
+            }
+        }
+        for _ in 0..2 {
+            assert_eq!(net.tick(65535), expected);
+            assert_eq!(net.total_spikes(), expected.count_ones());
+            net.reset();
+            assert_eq!(net.total_spikes(), 0);
+        }
     }
 
     #[test]
