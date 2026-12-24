@@ -7182,7 +7182,7 @@
         "result.final_test_accuracy_percent"
       ],
       "source_hashes": {
-        "examples/mnist_conv_train/results/conv_spiking_net_best.pt": "checkpoint.sha256",
+        "examples/mnist_conv_train/results/conv_spiking_net_best.safetensors": "checkpoint.sha256",
         "examples/mnist_conv_train/results/mnist_training.log": "training_log.sha256"
       }
     }

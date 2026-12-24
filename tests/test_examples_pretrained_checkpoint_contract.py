@@ -27,10 +27,11 @@ import pytest
 pytest.importorskip("torch")
 
 import torch
+from safetensors.torch import load_file
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MODULE_PATH = REPO_ROOT / "examples" / "12_load_pretrained_model.py"
-SHIPPED = REPO_ROOT / "weights" / "conv_spiking_net_mnist.pt"
+SHIPPED = REPO_ROOT / "weights" / "conv_spiking_net_mnist.safetensors"
 
 
 @pytest.fixture(scope="module")
@@ -50,16 +51,17 @@ def _digest(path: Path) -> str:
 
 def test_the_shipped_checkpoint_loads_without_pickled_objects(example: ModuleType) -> None:
     """The file holds tensors only, and its exported weights are those of its network."""
-    content = torch.load(SHIPPED, map_location="cpu", weights_only=True)
+    content = load_file(SHIPPED)
 
     model, checkpoint = example.load_pretrained(checkpoint_sha256=_digest(SHIPPED))
 
     assert not model.training
     assert checkpoint["n_params"] == sum(p.numel() for p in model.parameters())
-    assert content["best_accuracy"] == checkpoint["best_accuracy"]
+    assert checkpoint["best_accuracy"] == 0.9891
     exported = [layer["weight"] for layer in model.to_sc_weights()]
-    assert len(content["sc_weights"]) == len(exported) == 4
-    for stored, weight in zip(content["sc_weights"], exported, strict=True):
+    assert len(checkpoint["sc_weights"]) == len(exported) == 4
+    for index, (stored, weight) in enumerate(zip(checkpoint["sc_weights"], exported, strict=True)):
+        assert torch.equal(content[f"sc_weights.{index}"], stored)
         assert torch.equal(stored, weight)
 
 
@@ -101,14 +103,11 @@ _VALID: dict[str, Any] = {
     ],
 )
 def test_a_checkpoint_with_other_content_is_refused(
-    example: ModuleType, tmp_path: Path, payload: object, message: str
+    example: ModuleType, payload: object, message: str
 ) -> None:
     """Each entry that the example reads is checked before a network is built."""
-    path = tmp_path / "conv_spiking_net_mnist.pt"
-    torch.save(payload, path)
-
     with pytest.raises(ValueError, match=message):
-        example.load_pretrained(tmp_path, checkpoint_sha256=_digest(path))
+        example.model_from_checkpoint(payload)
 
 
 def test_the_command_line_requires_the_digest(tmp_path: Path) -> None:

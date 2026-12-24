@@ -80,6 +80,37 @@ python examples/mnist_conv_train.py --epochs 30 --batch-size 128 \
   --lr 0.005 --timesteps 25 --beta 0.95 --device cuda
 ```
 
+### Verify the released weights
+
+The 99.49% run used 184,594 parameters. Its saved state is now
+`examples/mnist_conv_train/results/conv_spiking_net_best.safetensors`.
+The example under `weights/` uses a separate 184,586-parameter model trained
+on 11 March. Its recorded accuracy is 98.91%. The conversion preserved both
+runs and the six Vertex DCLS checkpoints.
+
+Install the training extra to read these files. Pass the SHA-256 digest
+from a trusted copy of the release record to `safe_load_checkpoint`.
+The loader verifies the bytes before decoding them. The Safetensors header
+stores the ordered state, module versions, scalar results and references to
+the exported matrices under `sc_neurocore.checkpoint.v1`. Plain Safetensors
+state dictionaries also load without this descriptor.
+Both the standard and legacy readers reject duplicate field names and
+non-finite numbers in this descriptor, including numbers that overflow
+when converted to floating point. This check applies only to metadata.
+
+The original and converted digests are in `security/model_weight_migration.json`.
+To verify equality, set `source` to an empty scratch directory and run the
+following commands from a checkout with the recorded Git history.
+
+```bash
+git archive f3dda6576ae71575444245597f7fb7b97269bc15 -- weights \
+  examples/mnist_conv_train/results results/vertex/director_ai_tim_20260506 | tar -x -C "${source:?}"
+python -m tools.verify_weight_migration "$source"
+```
+
+The verifier compares the dtype, shape and bytes of all 90 tensors, the order
+of the layer names, and the stored training metadata. It does not retrain the networks.
+
 ### Comparison with other frameworks
 
 | Framework | Architecture | MNIST Accuracy | Source |

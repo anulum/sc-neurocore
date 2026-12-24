@@ -14,11 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5938
+expected_file_count = 5945
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
 rationale = "Runs the Mojo SIMD kernel suite and compares against pure-Python equivalents."
+
+[[file]]
+path = "examples/mnist_conv_train.py"
+rationale = "Train ConvSpikingNet on MNIST — targeting 99%+ accuracy."
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -171,6 +175,10 @@ rationale = "Liquid state machine that is tuned to its critical weight by a mean
 [[file]]
 path = "src/sc_neurocore/security/commitment.py"
 rationale = "Commit to an array so that nothing else can be opened in its place."
+
+[[file]]
+path = "src/sc_neurocore/security/tensor_archive.py"
+rationale = "Store model state, scalar training results and ordered SC exports in Safetensors."
 
 [[file]]
 path = "src/sc_neurocore/security/zkp.py"
@@ -545,6 +553,10 @@ path = "tests/test_studio_workspace_revision_identity.py"
 rationale = "A revision file is taken only for the project and the number that it states itself."
 
 [[file]]
+path = "tests/test_tensor_archive.py"
+rationale = "Read the released weights, verify migration and exercise malformed archives."
+
+[[file]]
 path = "tests/test_tools/test_benchmark_evidence_crate.py"
 rationale = "The tests of the description of the benchmark evidence are fully documented."
 
@@ -611,6 +623,10 @@ rationale = "Tests of the import contracts against the package, the commit hook 
 [[file]]
 path = "tests/test_tools/test_minimum_dependencies.py"
 rationale = "Hold pyproject.toml, the lock of the oldest versions, its CI job and the guide to each other."
+
+[[file]]
+path = "tests/test_tools/test_mnist_reproducibility_manifest.py"
+rationale = ""
 
 [[file]]
 path = "tests/test_tools/test_populate_behavior_tags.py"
@@ -1000,6 +1016,10 @@ rationale = "Verify installed stateful waveform and event codecs at independent 
 [[file]]
 path = "tools/installed_codec_wire.py"
 rationale = "Replay the released packet corpus outside the checkout and verify every decoded field."
+
+[[file]]
+path = "tools/mnist_reproducibility_manifest.py"
+rationale = "Generate or verify the committed ConvSpikingNet MNIST evidence manifest."
 
 [[file]]
 path = "tools/populate_behavior_tags.py"
@@ -7699,6 +7719,14 @@ rationale = "Measured JUnit durations and complete deterministic module assignme
 [[file]]
 path = "tools/ci_install_common.py"
 rationale = "Same-run engine wheel admission and the existing local build and checkout extension alignment."
+
+[[file]]
+path = "tools/validate_mnist_sc_checkpoint.py"
+rationale = "Validate a real MNIST checkpoint against a bipolar SC readout bridge."
+
+[[file]]
+path = "tools/verify_weight_migration.py"
+rationale = "Compare the eight trusted source checkpoints with their Safetensors replacements."
 
 [[file]]
 path = "tools/version_surface_audit.py"

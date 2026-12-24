@@ -48,13 +48,13 @@ The project does not defend against an attacker who already runs code as the use
 
 | Threat | Control |
 |---|---|
-| T, E: a checkpoint that executes code when loaded | `src/sc_neurocore/security/checkpoint_loading.py` loads with `torch.load(..., weights_only=True)` after the file's digest is validated. The legacy metadata path that still needs `weights_only=False` is reachable only for digests on an allow-list. |
+| T, E: a checkpoint that executes code when loaded | `src/sc_neurocore/security/checkpoint_loading.py` validates the file's digest first. It then reads a Safetensors file, which holds no code, or loads an older PyTorch file with `torch.load(..., weights_only=True)`. The legacy metadata path that still needs `weights_only=False` is reachable only for digests on an allow-list. |
 | T, D: a malformed IR text, model or bitstream | The engine's parsers are fuzzed: `engine/fuzz/` holds the `parse_ir`, `roundtrip_ir`, `bitstream` and `csr_matrix` targets, run weekly by `.github/workflows/fuzz.yml` and on every engine change by `.github/workflows/cflite.yml`. |
 | T: XML configuration and NeuroML input | `defusedxml` is a base dependency (`pyproject.toml`), used instead of the standard XML parsers. |
 | D: pathological numeric input | Public entry points validate shapes, dtypes and finiteness; property-based tests (`hypothesis`) exercise them. |
 
-**Residual risk:** the legacy checkpoint path still unpickles allow-listed files; retiring it
-(weights-only state dicts or safetensors) is planned.
+**Residual risk:** the legacy checkpoint path still unpickles allow-listed files of the older
+format. No weight file of this repository needs it; retiring it is planned.
 
 ### 2. Studio's HTTP and WebSocket server
 

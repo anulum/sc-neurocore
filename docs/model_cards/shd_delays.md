@@ -15,15 +15,18 @@ runs that differ only in the seed.
 
 | File | SHA-256 |
 |---|---|
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best.pth` | `2652d319139419c71d9dffcc405ef9854f811f7cd3b0daadc2c838cc93355fbc` |
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best_rounded.pth` | `b4e5637839a27cdb4522a6861bdfc9364ff6a189b7cbdcdf766d15cbc0c1d008` |
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/last.pth` | `a68d6076a290856633dd6704b24815e8de14137b9ebcbd55d2c13d80f5b9d134` |
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best.pth` | `ebf313df1db49b59803769fca50c5cd2720ee71517a289d43e83c2311dc0323b` |
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best_rounded.pth` | `5cff50cbc7aae3afce880f96ef8c5565e32a658c61370b18d73fa3ef3197cb8d` |
-| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/last.pth` | `150f45d75f35379d2ccbb2a7f1de852196aa821de41988805b950d9e82f36a65` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best.safetensors` | `0e0c74b1ca2650e4a1d5fbd383ff71305b7fc3b55cb32a8635f76d5ed3c40d34` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best_rounded.safetensors` | `419abe0a87d54fa815f0d2c63453795b407efa453fb4fbdf85b8095e3f44fdf2` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/last.safetensors` | `39a4d99c9c8bd1c79751563ed8583c467e1648232a3bf75053ec29c2934f7942` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best.safetensors` | `9759abc32a6a9b7b0e73d6f1ce6d51bc63e486c3c9d70e6631219f2eba96fe58` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best_rounded.safetensors` | `0b8d1cf05e0aef31ac23bbe14eea5250950315634f7d5aa61a1e39f5ba92dcf5` |
+| `results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/last.safetensors` | `a8c241cb4be70bec6342f288ba42cf03b665978df924db35b14dd1294c997b44` |
 
-`best.pth` is the epoch with the best validation accuracy when the delays are rounded to whole steps. `best_rounded.pth`
-holds the same state with rounded delays, as hardware needs them. `last.pth` is the last epoch.
+`best.safetensors` is the epoch with the best validation accuracy when the delays are rounded to whole steps. `best_rounded.safetensors`
+holds the same state with rounded delays, as hardware needs them. `last.safetensors` is the last epoch.
+
+The files are in the Safetensors format, which holds no code. Up to version 4.3.0 they were PyTorch files; the
+[training page](../benchmarks/training.md#verify-the-released-weights) shows how to compare both.
 
 ## Model
 
@@ -43,9 +46,9 @@ be repeated from the repository alone.
 
 | | Seed 2 | Seed 4 |
 |---|---:|---:|
-| Validation accuracy of `best_rounded.pth` | 78.67 % | 83.43 % |
-| Test accuracy of `best_rounded.pth` | 75.01 % | 78.75 % |
-| Test accuracy of `last.pth` | 74.49 % | 76.46 % |
+| Validation accuracy of `best_rounded.safetensors` | 78.67 % | 83.43 % |
+| Test accuracy of `best_rounded.safetensors` | 75.01 % | 78.75 % |
+| Test accuracy of `last.safetensors` | 74.49 % | 76.46 % |
 
 The states were chosen on the validation data, not on the test data. Two seeds differ by almost four percentage points,
 so a single run says little about the method.

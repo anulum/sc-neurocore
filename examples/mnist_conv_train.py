@@ -30,11 +30,13 @@ import torch.nn as nn
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 
+from sc_neurocore.security.tensor_archive import save_tensor_checkpoint
 from sc_neurocore.training import ConvSpikingNet
 from sc_neurocore.training.surrogate import fast_sigmoid
 
 
-def main():
+def main() -> None:
+    """Train ConvSpikingNet and save the best test epoch in Safetensors format."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=128)
@@ -132,7 +134,7 @@ def main():
 
         if test_acc > best_acc:
             best_acc = test_acc
-            torch.save(model.state_dict(), "conv_spiking_net_best.pt")
+            save_tensor_checkpoint(model.state_dict(), "conv_spiking_net_best.safetensors")
 
         lr = optimizer.param_groups[0]["lr"]
         print(
@@ -143,7 +145,7 @@ def main():
         )
 
     print(f"\nBest test accuracy: {best_acc:.2f}%")
-    print("Model saved to conv_spiking_net_best.pt")
+    print("Model saved to conv_spiking_net_best.safetensors")
 
 
 if __name__ == "__main__":

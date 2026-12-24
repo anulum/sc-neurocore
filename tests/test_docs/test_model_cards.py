@@ -89,9 +89,9 @@ def test_the_speech_card_states_the_recorded_results() -> None:
     ]
     card = _text("shd_delays.md")
     for label, field in (
-        ("Validation accuracy of `best_rounded.pth`", "best_val_acc"),
-        ("Test accuracy of `best_rounded.pth`", "best_fpga_deployable_after_round"),
-        ("Test accuracy of `last.pth`", "last_test_at_sig_final_after_round"),
+        ("Validation accuracy of `best_rounded.safetensors`", "best_val_acc"),
+        ("Test accuracy of `best_rounded.safetensors`", "best_fpga_deployable_after_round"),
+        ("Test accuracy of `last.safetensors`", "last_test_at_sig_final_after_round"),
     ):
         first, second = (record[field] for record in records)
         assert f"| {label} | {first:.2f} % | {second:.2f} % |" in card

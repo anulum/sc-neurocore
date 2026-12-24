@@ -40,7 +40,7 @@ def test_mnist_reproducibility_manifest_is_committed_and_claim_safe() -> None:
     assert payload["result"]["claim_boundary"] == "committed_training_log_and_checkpoint"
     assert (
         payload["checkpoint"]["path"]
-        == "examples/mnist_conv_train/results/conv_spiking_net_best.pt"
+        == "examples/mnist_conv_train/results/conv_spiking_net_best.safetensors"
     )
     assert len(payload["checkpoint"]["sha256"]) == 64
     assert payload["training_log"]["path"] == "examples/mnist_conv_train/results/mnist_training.log"

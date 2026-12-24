@@ -13,6 +13,7 @@
 *.npy binary
 *.onnx binary
 *.pt binary
+*.safetensors binary
 *.pkl binary
 *.png binary
 *.jpg binary

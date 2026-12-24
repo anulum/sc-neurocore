@@ -66,6 +66,7 @@ class ValidationResult:
 
 
 def _read_idx_images(path: Path, limit: int) -> np.ndarray[Any, np.dtype[np.float32]]:
+    """Read and normalise local MNIST images in the model’s float32 input format."""
     raw = path.read_bytes()
     if len(raw) < 16:
         raise ValueError(f"MNIST image file is truncated: {path}")
@@ -77,7 +78,8 @@ def _read_idx_images(path: Path, limit: int) -> np.ndarray[Any, np.dtype[np.floa
     if len(raw) < expected:
         raise ValueError(f"MNIST image file has incomplete payload: {path}")
     images = np.frombuffer(raw, dtype=np.uint8, offset=16, count=n_items * rows * cols)
-    return (images.reshape(n_items, rows, cols).astype(np.float32) / 255.0 - 0.1307) / 0.3081
+    normalised = (images.reshape(n_items, rows, cols).astype(np.float32) / 255.0 - 0.1307) / 0.3081
+    return np.asarray(normalised, dtype=np.float32)
 
 
 def _read_idx_labels(path: Path, limit: int) -> np.ndarray[Any, np.dtype[np.int64]]:
@@ -294,7 +296,9 @@ def validate_checkpoint(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--checkpoint", type=Path, default=Path("conv_spiking_net_best.pt"))
+    parser.add_argument(
+        "--checkpoint", type=Path, default=Path("conv_spiking_net_best.safetensors")
+    )
     parser.add_argument("--data-dir", type=Path, default=Path("data"))
     parser.add_argument("--samples", type=int, default=100)
     parser.add_argument("--timesteps", type=int, default=25)

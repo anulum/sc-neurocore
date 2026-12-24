@@ -48438,7 +48438,7 @@ Raised when a checkpoint is not present in the trusted digest set.
 Load a tensor/state-dict checkpoint only after SHA-256 verification.
 
 The trust map accepts either the file name or the resolved full path as key.
-PyTorch is always invoked with ``weights_only=True`` after digest validation.
+Safetensors uses the verified bytes directly. Older PyTorch files use ``weights_only=True``.
 
 ### Function `safe_load_legacy_checkpoint(path, *, trusted_sha256, map_location, max_bytes)`
 Load a metadata checkpoint through pickle only after SHA-256 verification.
@@ -48558,6 +48558,24 @@ Compute per-stream switching activity for rows of binary bitstreams.
 
 ### Function `compute_class_activity_proxy(bitstreams_by_sample, labels)`
 Summarise class-conditioned switching activity for simulated samples.
+
+---
+
+## Module `security.tensor_archive`
+
+### Function `save_tensor_checkpoint(payload, path)`
+Write a Safetensors checkpoint without serialising executable Python objects.
+
+The original layer names, order and PyTorch module versions are recorded
+alongside the weights. Exported matrices can share storage with a layer,
+so each entry is copied to an independent contiguous CPU tensor.
+
+### Function `decode_tensor_checkpoint(data, device)`
+Read verified bytes once and account for each tensor exactly once.
+
+Safetensors validates the header and tensor bounds before we inspect
+the embedded JSON. Reading the same bytes avoids reopening the path
+after the digest check. Plain state dictionaries need no descriptor.
 
 ---
 

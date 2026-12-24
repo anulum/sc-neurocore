@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5864
+    "test_files": 5865
   },
   "documentation": {
     "public_pages": [
@@ -8697,6 +8697,7 @@
       "tests/test_temporal_properties_mutual_exclusion.py",
       "tests/test_temporal_properties_rate_bound.py",
       "tests/test_temporal_properties_refractory_guarantee.py",
+      "tests/test_tensor_archive.py",
       "tests/test_tensor_stream_bitstream_to_prob.py",
       "tests/test_tensor_stream_domain_passthrough.py",
       "tests/test_tensor_stream_from_prob.py",

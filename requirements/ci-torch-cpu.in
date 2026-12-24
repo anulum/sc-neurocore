@@ -6,5 +6,6 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — CPU PyTorch CI dependency profile
 
+safetensors==0.8.0
 torch==2.16.0+cpu
 setuptools==84.2.1

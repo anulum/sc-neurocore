@@ -9,7 +9,7 @@
 """Train ConvSpikingNet on MNIST and save pretrained weights.
 
 Usage:
-    python tools/train_pretrained_mnist.py [--epochs 5] [--output weights/conv_spiking_net_mnist.pt]
+    python tools/train_pretrained_mnist.py [--epochs 5] [--output weights/conv_spiking_net_mnist.safetensors]
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ import torch
 from torch.utils.data import DataLoader
 from torchvision import datasets, transforms
 
+from sc_neurocore.security.tensor_archive import save_tensor_checkpoint
 from sc_neurocore.training.snn_modules import ConvSpikingNet
 from sc_neurocore.training.losses import spike_count_loss
 
@@ -125,7 +126,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--timesteps", type=int, default=25)
-    parser.add_argument("--output", default="weights/conv_spiking_net_mnist.pt")
+    parser.add_argument("--output", default="weights/conv_spiking_net_mnist.safetensors")
     args = parser.parse_args(argv)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -164,7 +165,7 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
+    save_tensor_checkpoint(
         {
             "model_state_dict": model.state_dict(),
             "sc_weights": [layer["weight"].cpu() for layer in sc_weights],

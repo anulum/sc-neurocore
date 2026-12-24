@@ -1,9 +1,9 @@
 {
   "benchmark_id": "mnist_conv_spiking_net_99_49_2026_03_26",
   "checkpoint": {
-    "format": "PyTorch state_dict",
-    "path": "examples/mnist_conv_train/results/conv_spiking_net_best.pt",
-    "sha256": "c95d74630399a695ce785ffbc977eb9a4aa02f3fa2868f96cf7b6ebc56aaa7d9"
+    "format": "Safetensors state_dict",
+    "path": "examples/mnist_conv_train/results/conv_spiking_net_best.safetensors",
+    "sha256": "1aac96abe53ced61c3e918ee99d86982f73681df1cdf3a5a0f1067a754a41d76"
   },
   "claim": "ConvSpikingNet reached 99.49% MNIST test accuracy in the committed training run.",
   "dataset": {

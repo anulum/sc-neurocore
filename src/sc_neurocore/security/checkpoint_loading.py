@@ -132,9 +132,13 @@ def safe_load_checkpoint(
     """Load a tensor/state-dict checkpoint only after SHA-256 verification.
 
     The trust map accepts either the file name or the resolved full path as key.
-    PyTorch is always invoked with ``weights_only=True`` after digest validation.
+    Safetensors uses the verified bytes directly. Older PyTorch files use ``weights_only=True``.
     """
     data = _load_verified_bytes(path, trusted_sha256=trusted_sha256, max_bytes=max_bytes)
+    if Path(path).suffix == ".safetensors":
+        from .tensor_archive import decode_tensor_checkpoint
+
+        return decode_tensor_checkpoint(data, map_location)
     return torch.load(io.BytesIO(data), map_location=map_location, weights_only=True)
 
 
@@ -151,6 +155,10 @@ def safe_load_legacy_checkpoint(
     non-state-dict metadata and cannot yet be represented by ``weights_only``.
     """
     data = _load_verified_bytes(path, trusted_sha256=trusted_sha256, max_bytes=max_bytes)
+    if Path(path).suffix == ".safetensors":
+        from .tensor_archive import decode_tensor_checkpoint
+
+        return decode_tensor_checkpoint(data, map_location)
     # Legacy metadata checkpoints require pickle; SHA-256 is verified above.
     return torch.load(  # nosec B614
         io.BytesIO(data), map_location=map_location, weights_only=False

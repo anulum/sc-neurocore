@@ -84,7 +84,7 @@ checkpoint plus metadata:
 pip install "sc-neurocore[training]" torchvision
 python tools/train_pretrained_mnist.py \
   --epochs 1 \
-  --output build/mnist/conv_spiking_net_mnist.pt
+  --output build/mnist/conv_spiking_net_mnist.safetensors
 ```
 
 That checkpoint holds a convolutional spiking network, which `deploy` does not

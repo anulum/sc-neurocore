@@ -23,10 +23,10 @@
       "entry_id": "model_weights/conv-spiking-net-mnist",
       "entry_type": "model_weights",
       "license_identifier": "AGPL-3.0-or-later",
-      "source_uri": "https://github.com/anulum/sc-neurocore/blob/main/weights/conv_spiking_net_mnist.pt",
+      "source_uri": "https://github.com/anulum/sc-neurocore/blob/main/weights/conv_spiking_net_mnist.safetensors",
       "provenance": {
-        "source": "repository-artifacts/weights/conv_spiking_net_mnist.pt",
-        "sha256": "51588b055f7666c16dca178aaa93b8ed5cb48912285b70973e5ce4ce168e8e25",
+        "source": "repository-artifacts/weights/conv_spiking_net_mnist.safetensors",
+        "sha256": "4b5790eadf54dba28fa565cebb60a082e8046be55914a706149a386505f583a0",
         "hash_type": "artifact-sha256"
       },
       "redistribution_status": "restricted",
@@ -41,7 +41,7 @@
       "entry_id": "pretrained/mnist-convspikingnet",
       "entry_type": "pretrained_model",
       "license_identifier": "AGPL-3.0-or-later",
-      "source_uri": "https://github.com/anulum/sc-neurocore/blob/main/weights/conv_spiking_net_mnist.pt",
+      "source_uri": "https://github.com/anulum/sc-neurocore/blob/main/weights/conv_spiking_net_mnist.safetensors",
       "provenance": {
         "source": "project-owned-pretrained-category",
         "sha256": "ab059808ec58e10bf1b64f89b1ef66cd21fbb3a28cd8955bea2417a42b8b20de",

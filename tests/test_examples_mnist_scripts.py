@@ -26,7 +26,7 @@ import pytest
 
 pytest.importorskip("torch")
 pytest.importorskip("torchvision")
-import torch
+from safetensors.torch import load_file
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -70,7 +70,7 @@ def _run(folder: Path, script: str, *arguments: str) -> str:
 
 def test_the_example_reads_what_the_training_tool_saved(workplace: Path) -> None:
     """A checkpoint of the tool passes the checks of the example and classifies images."""
-    output = workplace / "weights" / "conv_spiking_net_mnist.pt"
+    output = workplace / "weights" / "conv_spiking_net_mnist.safetensors"
     printed = _run(
         workplace,
         "tools/train_pretrained_mnist.py",
@@ -78,9 +78,9 @@ def test_the_example_reads_what_the_training_tool_saved(workplace: Path) -> None
     )
     assert "SC export: 4 weight matrices" in printed
 
-    saved = torch.load(output, map_location="cpu", weights_only=True)
+    saved = load_file(output)
     shapes = [(32, 25), (64, 800), (128, 1024), (10, 128)]
-    assert [tuple(weight.shape) for weight in saved["sc_weights"]] == shapes
+    assert [tuple(saved[f"sc_weights.{i}"].shape) for i in range(4)] == shapes
 
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
     printed = _run(

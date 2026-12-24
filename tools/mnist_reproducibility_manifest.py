@@ -22,7 +22,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LOG = Path("examples/mnist_conv_train/results/mnist_training.log")
-DEFAULT_CHECKPOINT = Path("examples/mnist_conv_train/results/conv_spiking_net_best.pt")
+DEFAULT_CHECKPOINT = Path("examples/mnist_conv_train/results/conv_spiking_net_best.safetensors")
 DEFAULT_OUTPUT = Path("benchmarks/results/mnist_conv_accuracy_reproducibility.json")
 EPOCH_RE = re.compile(
     r"Epoch\s+(?P<epoch>\d+)/(?P<epochs>\d+).*?"
@@ -144,7 +144,9 @@ def build_manifest(*, training_log: Path, checkpoint: Path) -> dict[str, Any]:
         "checkpoint": {
             "path": _repo_relative(checkpoint_path),
             "sha256": _sha256(checkpoint_path),
-            "format": "PyTorch state_dict",
+            "format": "Safetensors state_dict"
+            if checkpoint_path.suffix == ".safetensors"
+            else "PyTorch state_dict",
         },
         "reproduction": {
             "training_command": (

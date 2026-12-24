@@ -1,0 +1,61 @@
+{
+  "source_commit": "f3dda6576ae71575444245597f7fb7b97269bc15",
+  "models": [
+    {
+      "path": "examples/mnist_conv_train/results/conv_spiking_net_best.safetensors",
+      "sha256": "1aac96abe53ced61c3e918ee99d86982f73681df1cdf3a5a0f1067a754a41d76",
+      "tensors": 16,
+      "original_sha256": "c95d74630399a695ce785ffbc977eb9a4aa02f3fa2868f96cf7b6ebc56aaa7d9",
+      "original_path": "examples/mnist_conv_train/results/conv_spiking_net_best.pt"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best.safetensors",
+      "sha256": "0e0c74b1ca2650e4a1d5fbd383ff71305b7fc3b55cb32a8635f76d5ed3c40d34",
+      "tensors": 9,
+      "original_sha256": "2652d319139419c71d9dffcc405ef9854f811f7cd3b0daadc2c838cc93355fbc",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best.pth"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best_rounded.safetensors",
+      "sha256": "419abe0a87d54fa815f0d2c63453795b407efa453fb4fbdf85b8095e3f44fdf2",
+      "tensors": 9,
+      "original_sha256": "b4e5637839a27cdb4522a6861bdfc9364ff6a189b7cbdcdf766d15cbc0c1d008",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/best_rounded.pth"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/last.safetensors",
+      "sha256": "39a4d99c9c8bd1c79751563ed8583c467e1648232a3bf75053ec29c2934f7942",
+      "tensors": 9,
+      "original_sha256": "a68d6076a290856633dd6704b24815e8de14137b9ebcbd55d2c13d80f5b9d134",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed2/last.pth"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best.safetensors",
+      "sha256": "9759abc32a6a9b7b0e73d6f1ce6d51bc63e486c3c9d70e6631219f2eba96fe58",
+      "tensors": 9,
+      "original_sha256": "ebf313df1db49b59803769fca50c5cd2720ee71517a289d43e83c2311dc0323b",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best.pth"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best_rounded.safetensors",
+      "sha256": "0b8d1cf05e0aef31ac23bbe14eea5250950315634f7d5aa61a1e39f5ba92dcf5",
+      "tensors": 9,
+      "original_sha256": "5cff50cbc7aae3afce880f96ef8c5565e32a658c61370b18d73fa3ef3197cb8d",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/best_rounded.pth"
+    },
+    {
+      "path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/last.safetensors",
+      "sha256": "a8c241cb4be70bec6342f288ba42cf03b665978df924db35b14dd1294c997b44",
+      "tensors": 9,
+      "original_sha256": "150f45d75f35379d2ccbb2a7f1de852196aa821de41988805b950d9e82f36a65",
+      "original_path": "results/vertex/director_ai_tim_20260506/dcls_max_standard_lif_seed4/last.pth"
+    },
+    {
+      "path": "weights/conv_spiking_net_mnist.safetensors",
+      "sha256": "4b5790eadf54dba28fa565cebb60a082e8046be55914a706149a386505f583a0",
+      "tensors": 20,
+      "original_sha256": "51588b055f7666c16dca178aaa93b8ed5cb48912285b70973e5ce4ce168e8e25",
+      "original_path": "weights/conv_spiking_net_mnist.pt"
+    }
+  ]
+}

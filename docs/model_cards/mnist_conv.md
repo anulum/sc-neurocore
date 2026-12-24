@@ -14,8 +14,11 @@ Two trained states of one small convolutional spiking network that recognises ha
 
 | File | SHA-256 |
 |---|---|
-| `weights/conv_spiking_net_mnist.pt` | `51588b055f7666c16dca178aaa93b8ed5cb48912285b70973e5ce4ce168e8e25` |
-| `examples/mnist_conv_train/results/conv_spiking_net_best.pt` | `c95d74630399a695ce785ffbc977eb9a4aa02f3fa2868f96cf7b6ebc56aaa7d9` |
+| `weights/conv_spiking_net_mnist.safetensors` | `4b5790eadf54dba28fa565cebb60a082e8046be55914a706149a386505f583a0` |
+| `examples/mnist_conv_train/results/conv_spiking_net_best.safetensors` | `1aac96abe53ced61c3e918ee99d86982f73681df1cdf3a5a0f1067a754a41d76` |
+
+The files are in the Safetensors format, which holds no code. Up to version 4.3.0 they were PyTorch files; the
+[training page](../benchmarks/training.md#verify-the-released-weights) shows how to compare both.
 
 ## Model
 
@@ -23,7 +26,7 @@ Two trained states of one small convolutional spiking network that recognises ha
 pooling after each, a dense layer with 128 neurons and the output layer. Every layer is followed by leaky
 integrate-and-fire neurons. The input image is repeated in each of 25 time steps.
 
-| | `conv_spiking_net_mnist.pt` | `conv_spiking_net_best.pt` |
+| | `conv_spiking_net_mnist.safetensors` | `conv_spiking_net_best.safetensors` |
 |---|---|---|
 | Date | 11 March 2026 | 15 March 2026 |
 | Trainable parameters | 184,586 | 184,594 (also leak and threshold of each layer) |
@@ -31,7 +34,7 @@ integrate-and-fire neurons. The input image is repeated in each of 25 time steps
 
 ## Training
 
-| | `conv_spiking_net_mnist.pt` | `conv_spiking_net_best.pt` |
+| | `conv_spiking_net_mnist.safetensors` | `conv_spiking_net_best.safetensors` |
 |---|---|---|
 | Script | `tools/train_pretrained_mnist.py` | `examples/mnist_conv_train.py` |
 | Epochs, batch size | 5, 128 | 30, 128 |
@@ -43,7 +46,7 @@ weights.
 
 ## Measured Results
 
-| | `conv_spiking_net_mnist.pt` | `conv_spiking_net_best.pt` |
+| | `conv_spiking_net_mnist.safetensors` | `conv_spiking_net_best.safetensors` |
 |---|---|---|
 | Accuracy stated at training | 98.91 % | 99.49 % |
 | Measured again on 22 December 2026 | 98.92 % | 99.49 % |
@@ -63,7 +66,7 @@ separate validation part was set aside.
 
 ```bash
 python examples/12_load_pretrained_model.py \
-  --checkpoint-sha256 51588b055f7666c16dca178aaa93b8ed5cb48912285b70973e5ce4ce168e8e25
+  --checkpoint-sha256 4b5790eadf54dba28fa565cebb60a082e8046be55914a706149a386505f583a0
 ```
 
 ## Licence and Data

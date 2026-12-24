@@ -4918,9 +4918,9 @@
       "@id": "mnist_conv_accuracy_reproducibility.json",
       "@type": "File",
       "name": "mnist_conv_accuracy_reproducibility.json",
-      "contentSize": "2354",
+      "contentSize": "2367",
       "encodingFormat": "application/json",
-      "sha256": "2b5cd9191a99586339560e28c10b7eac37529426a9b0ddfe6f28076975d12fdf"
+      "sha256": "ae180a0f601e0cf3e71bca6898337c3324d0d77c8c542d8f211cd6d53ab2d51c"
     },
     {
       "@id": "mnist_conv_training_2026-03-26.log",

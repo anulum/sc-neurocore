@@ -13,7 +13,7 @@ Demonstrates:
 2. Running inference with surrogate-gradient-trained SNN
 3. Extracting SC-normalized weights for bitstream deployment
 
-Requires: torch, torchvision
+Requires: torch, torchvision, safetensors
 
 Usage:
     python examples/12_load_pretrained_model.py --checkpoint-sha256 SHA256
@@ -27,15 +27,10 @@ from __future__ import annotations
 import argparse
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-try:
-    import torch
-except ImportError:
-    raise SystemExit("pip install torch")
-
-from sc_neurocore.security.checkpoint_loading import safe_load_checkpoint
-from sc_neurocore.training.snn_modules import ConvSpikingNet
+if TYPE_CHECKING:
+    from sc_neurocore.training.snn_modules import ConvSpikingNet
 
 _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
@@ -47,6 +42,8 @@ def _require_valid_checkpoint_sha256(digest: str) -> str:
 
 
 def _require_checkpoint_schema(payload: object) -> dict[str, Any]:
+    import torch
+
     if not isinstance(payload, dict):
         raise ValueError("checkpoint payload must be a dictionary")
     state = payload.get("model_state_dict")
@@ -81,7 +78,7 @@ def load_pretrained(
     Parameters
     ----------
     weights_dir : Path, optional
-        Directory of ``conv_spiking_net_mnist.pt``; ``weights`` of the repository if not
+        Directory of ``conv_spiking_net_mnist.safetensors``; ``weights`` of the repository if not
         given.
     checkpoint_sha256 : str
         Expected SHA-256 of the file.
@@ -93,18 +90,27 @@ def load_pretrained(
     """
     if weights_dir is None:
         weights_dir = Path(__file__).resolve().parent.parent / "weights"
-    ckpt_path = weights_dir / "conv_spiking_net_mnist.pt"
+    ckpt_path = weights_dir / "conv_spiking_net_mnist.safetensors"
     if not ckpt_path.exists():
         raise FileNotFoundError(
             f"{ckpt_path} not found. Run: python tools/train_pretrained_mnist.py"
         )
     trusted_digest = _require_valid_checkpoint_sha256(checkpoint_sha256)
+    from sc_neurocore.security.checkpoint_loading import safe_load_checkpoint
+
     checkpoint = safe_load_checkpoint(
         ckpt_path,
         trusted_sha256={ckpt_path.name: trusted_digest},
         map_location="cpu",
     )
-    checkpoint = _require_checkpoint_schema(checkpoint)
+    return model_from_checkpoint(checkpoint)
+
+
+def model_from_checkpoint(payload: object) -> tuple[ConvSpikingNet, dict[str, Any]]:
+    """Check the decoded training record before building the evaluation model."""
+    checkpoint = _require_checkpoint_schema(payload)
+    from sc_neurocore.training.snn_modules import ConvSpikingNet
+
     model = ConvSpikingNet(n_output=10)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
@@ -124,19 +130,20 @@ def main(argv: list[str] | None = None) -> None:
         "--weights-dir",
         type=Path,
         default=None,
-        help="Directory containing conv_spiking_net_mnist.pt",
+        help="Directory containing conv_spiking_net_mnist.safetensors",
     )
     parser.add_argument(
         "--checkpoint-sha256",
         required=True,
-        help="Expected SHA-256 digest for conv_spiking_net_mnist.pt",
+        help="Expected SHA-256 digest for conv_spiking_net_mnist.safetensors",
     )
     args = parser.parse_args(argv)
 
     try:
+        import torch
         from torchvision import datasets, transforms
     except ImportError:
-        raise SystemExit("pip install torchvision")
+        raise SystemExit("pip install sc-neurocore[training] torchvision")
     model, ckpt = load_pretrained(args.weights_dir, checkpoint_sha256=args.checkpoint_sha256)
     print(f"Loaded ConvSpikingNet (test accuracy: {ckpt['best_accuracy']:.1%})")
     print(f"  Parameters: {ckpt['n_params']:,}")
