@@ -442,6 +442,7 @@ describe("the project names at sign-out", () => {
       ]),
       serverProjectsError: "The projects could not be listed.",
       deletedProjectsError: "The deleted projects could not be listed.",
+      projectOpenNotice: 'The project "demo" was not opened.',
     };
 
     expect({ ...signedIn, ...studioProjectSignedOutState() }).toEqual({
@@ -450,6 +451,7 @@ describe("the project names at sign-out", () => {
       deletedProjects: [],
       serverProjectsError: null,
       deletedProjectsError: null,
+      projectOpenNotice: null,
     });
   });
 });

@@ -182,14 +182,13 @@ describe("audit", () => {
     expect(get()).toMatchObject({ auditLoading: false, auditError: null });
   }, 60_000);
 
-  it("restores nothing from an archive that was changed, and gives the service's reasons", async () => {
+  it("restores nothing from an archive that was changed, and says the service's reason in words", async () => {
     const { archive, manifest } = await archiveQuarantine();
     const changed = { ...archive, archive_id: "another" };
     await get().validateAuditQuarantineArchive(changed, manifest);
-    const reasons = get().auditArchiveValidation?.errors ?? [];
-    expect(reasons.length).toBeGreaterThan(0);
+    expect(get().auditArchiveValidation?.errors).toStrictEqual(["manifest_archive_id_mismatch"]);
     await get().restoreAuditQuarantineArchive(changed, manifest);
-    expect(get().auditError).toBe(reasons.join("; "));
+    expect(get().auditError).toBe("The manifest belongs to another archive.");
     expect(get()).toMatchObject({ auditLoading: false, auditArchiveRestore: null });
   }, 60_000);
 

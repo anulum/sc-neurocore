@@ -45,6 +45,8 @@ interface Workbench {
   host: HTMLElement;
   /** `METHOD path status`, in the order the responses arrived. */
   requests: string[];
+  /** `METHOD path` of every request as it leaves, answered or not. */
+  asked: string[];
   /** Hold back the `nth` response (counted from 1) whose method and path match. */
   hold: (method: string, path: RegExp, nth: number) => HeldResponse;
   settle: () => Promise<void>;
@@ -80,6 +82,7 @@ async function openWorkbench(): Promise<Workbench> {
   document.body.append(host);
   const root = createRoot(host);
   const requests: string[] = [];
+  const asked: string[] = [];
   const holds: { method: string; path: RegExp; nth: number; seen: number; arrive: () => void; release: () => void; gate: Promise<void> }[] = [];
   let mounted = true;
   let serviceRunning = true;
@@ -93,6 +96,11 @@ async function openWorkbench(): Promise<Workbench> {
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
     headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
+    // The request is only noted; it leaves as it is.
+    beforeAsyncRequest: ({ request }) => {
+      asked.push(`${request.method} ${new URL(request.url).pathname}`);
+      return Promise.resolve();
+    },
     afterAsyncResponse: async ({ request, response }) => {
       const path = new URL(request.url).pathname;
       requests.push(`${request.method} ${path} ${String(response.status)}`);
@@ -127,7 +135,7 @@ async function openWorkbench(): Promise<Workbench> {
   act(() => { heading.dispatchEvent(new KeyboardEvent("keydown", { key: "3", bubbles: true, cancelable: true })); });
   expect(host.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe("studio-view-tab-fi-curve");
   return {
-    server, root, host, requests, settle, stopService,
+    server, root, host, requests, asked, settle, stopService,
     hold: (method, path, nth) => {
       const reached = signal();
       const gate = signal();
@@ -168,6 +176,28 @@ async function openWorkbench(): Promise<Workbench> {
 /** The status reads the page made. */
 function polls(requests: readonly string[]): string[] {
   return requests.filter((row) => row.startsWith("GET ") && pollPath.test(row.split(" ")[1] ?? ""));
+}
+
+/**
+ * Wait until the page has asked twice more about a job whose service is gone, and hold it to what it says.
+ *
+ * @param bench - The workbench, whose service has stopped.
+ */
+async function expectStillWatched(bench: Workbench): Promise<void> {
+  const strip = (part: string) => bench.host.querySelector(`[data-testid="analysis-job-control-${part}"]`);
+  // The page keeps a timer for its next question, so it never comes to rest here.
+  const wait = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
+  await expect.poll(async () => { await wait(); return strip("phase")?.getAttribute("data-phase"); }, { timeout: 15_000, interval: 100 })
+    .toBe("unknown");
+  const before = polls(bench.asked).length;
+  await expect.poll(async () => { await wait(); return polls(bench.asked).length; }, { timeout: 30_000, interval: 100 })
+    .toBeGreaterThanOrEqual(before + 2);
+  expect(strip("phase")?.getAttribute("data-phase")).toBe("unknown");
+  expect(strip("error")?.textContent)
+    .toMatch(/^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/);
+  // The job is still being watched, so another cannot be started, and nothing passes for its result.
+  expect(bench.submit().disabled).toBe(true);
+  expect(get().fiResult).toBeNull();
 }
 
 /**
@@ -257,7 +287,7 @@ it("stops reading a job's status once the workbench closes during a later read",
   }
 }, 110_000);
 
-it("reports a status read that fails when the service goes away and reads no further", async () => {
+it("keeps asking about a job whose service goes away between two reads, and says so", async () => {
   const bench = await openWorkbench();
   try {
     // Hold the first read, which still finds the job unfinished, while the
@@ -267,17 +297,8 @@ it("reports a status read that fails when the service goes away and reads no fur
     await firstRead.reached;
     await bench.stopService();
     firstRead.release();
-    const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
-    await expect.poll(async () => {
-      await bench.settle();
-      return error()?.getAttribute("data-error-code") ?? null;
-    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
-    const reads = polls(bench.requests).length;
-    await idle(1_500);
-    expect(polls(bench.requests)).toHaveLength(reads);
-    expect(error()?.textContent).not.toBe("");
-    expect(bench.submit().disabled).toBe(false);
-    expect(get().fiResult).toBeNull();
+    await expectStillWatched(bench);
+    expect(polls(bench.requests)).toHaveLength(1);
   } finally {
     await bench.close();
   }
@@ -321,7 +342,7 @@ it("reports a submission that the stopped service never answers and reads no sta
   }
 }, 110_000);
 
-it("reports a first status read that the stopped service never answers", async () => {
+it("keeps asking about a job whose service goes away before the first read, and says so", async () => {
   const bench = await openWorkbench();
   try {
     // The receipt arrives, then the service goes away before the first read.
@@ -330,15 +351,8 @@ it("reports a first status read that the stopped service never answers", async (
     await submission.reached;
     await bench.stopService();
     submission.release();
-    const error = () => bench.host.querySelector('[data-testid="analysis-job-control-error"]');
-    await expect.poll(async () => {
-      await bench.settle();
-      return error()?.getAttribute("data-error-code") ?? null;
-    }, { timeout: 15_000, interval: 100 }).not.toBeNull();
-    await idle(1_500);
+    await expectStillWatched(bench);
     expect(polls(bench.requests)).toEqual([]);
-    expect(bench.submit().disabled).toBe(false);
-    expect(get().fiResult).toBeNull();
   } finally {
     await bench.close();
   }
