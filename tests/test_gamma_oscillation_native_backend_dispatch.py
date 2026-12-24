@@ -22,6 +22,7 @@ import pytest
 from sc_neurocore.network.gamma_oscillation import PINGCircuit
 from tests.engine_requirement import require_engine
 from tests.studio_linked_installation import linked_installation, run_in_installation
+from tests.studio_reduced_interpreter import reduced_interpreter
 
 LIBRARIES = {
     "go": "accel/go/gamma_oscillation/libgamma_oscillation.so",
@@ -34,9 +35,6 @@ import json
 import logging
 import sys
 
-if "without-engine" in sys.argv:
-    # The import system's own mark of a package that is not there.
-    sys.modules["sc_neurocore_engine"] = None
 log = io.StringIO()
 logging.basicConfig(stream=log, level=logging.DEBUG)
 
@@ -109,18 +107,24 @@ def test_a_damaged_library_is_refused_and_logged(installation: Path, backend: st
     assert f"{backend.capitalize()} PING accel unavailable" in answer["log"]
 
 
-def test_without_the_engine_rust_is_refused_and_auto_takes_python(installation: Path) -> None:
+def test_without_the_engine_rust_is_refused_and_auto_takes_python(
+    installation: Path, tmp_path: Path
+) -> None:
     """The automatic choice falls back to NumPy, the named Rust kernel does not.
 
     Parameters
     ----------
     installation : Path
         The package without both libraries.
+    tmp_path : Path
+        Folder of the test, for an interpreter in which the engine is not installed.
     """
-    named = run_in_installation(installation, BUILD, "rust", "without-engine")
+    python = reduced_interpreter(tmp_path / "plain", withheld=["sc-neurocore-engine"])
+    named = run_in_installation(installation, BUILD, "rust", interpreter=python)
     assert "`sc_neurocore_engine.py_ping_step` is not available" in named["refusal"]
-    automatic = run_in_installation(installation, BUILD, "auto", "without-engine")
+    automatic = run_in_installation(installation, BUILD, "auto", interpreter=python)
     assert automatic["refusal"] == ""
+    assert named["engine"] is automatic["engine"] is None
     assert automatic["spikes"] > 0
 
 

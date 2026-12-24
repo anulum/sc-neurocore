@@ -86,6 +86,7 @@ def run_in_installation(
     script: str,
     *arguments: str,
     environment: Mapping[str, str] | None = None,
+    interpreter: Path | None = None,
 ) -> dict[str, Any]:
     """Run ``script`` in a ``-B`` child that imports ``source`` and return its last JSON line.
 
@@ -100,6 +101,9 @@ def run_in_installation(
     environment : mapping of str to str, optional
         Variables set for the child only, for example Studio's storage
         locations; this process's own environment is left as it is.
+    interpreter : pathlib.Path, optional
+        The interpreter of the child, for example a reduced one in which a
+        distribution is not installed. Without it the running one is used.
 
     Returns
     -------
@@ -107,7 +111,7 @@ def run_in_installation(
         The decoded JSON object.
     """
     child = subprocess.run(
-        [sys.executable, "-B", "-c", script, *arguments],
+        [str(interpreter or sys.executable), "-B", "-c", script, *arguments],
         capture_output=True,
         text=True,
         env={**os.environ, **(environment or {}), "PYTHONPATH": str(source)},

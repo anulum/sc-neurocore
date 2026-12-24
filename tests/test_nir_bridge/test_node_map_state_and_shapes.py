@@ -10,9 +10,6 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -34,8 +31,18 @@ from sc_neurocore.nir_bridge.node_map import (
     SCLINode,
     map_node,
 )
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+WITHOUT_NIR = """
+import importlib.util, json
+try:
+    import sc_neurocore.nir_bridge.node_map
+except ImportError as error:
+    reason = str(error)
+else:
+    reason = "imported"
+print(json.dumps({"installed": importlib.util.find_spec("nir") is not None, "reason": reason}))
+"""
 
 
 def _two(value: float) -> np.ndarray[Any, Any]:
@@ -291,17 +298,8 @@ def test_a_node_kind_without_a_mapping_is_named() -> None:
         map_node("inner", inner)
 
 
-def test_the_module_names_the_missing_package() -> None:
-    """Without NIR the module says what to install; a fresh interpreter shows it."""
-    script = "import sys; sys.modules['nir'] = None; import sc_neurocore.nir_bridge.node_map"
-    finished = subprocess.run(
-        [sys.executable, "-P", "-c", script],
-        cwd=REPO_ROOT,
-        env={**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")},
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=120,
-    )
-    assert finished.returncode == 1
-    assert finished.stderr.rstrip().splitlines()[-1] == "ImportError: pip install nir"
+def test_the_module_names_the_missing_package(tmp_path: Path) -> None:
+    """An interpreter in which NIR was never installed is told what to install."""
+    python = reduced_interpreter(tmp_path / "plain", withheld=["nir"])
+    answer = run_in_reduced_interpreter(python, WITHOUT_NIR)
+    assert answer == {"installed": False, "reason": "pip install nir"}
