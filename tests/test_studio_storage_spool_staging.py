@@ -44,7 +44,7 @@ SEEDS = {"inputs/deep/data.bin": b"\x00\x01", "top.txt": b"top", "empty.bin": b"
 
 
 def _group() -> int:
-    """A supplementary group other than the primary one, when the account has one."""
+    """Return a supplementary group other than the primary one, when the account has one."""
     others = [group for group in os.getgroups() if group != os.getegid()]
     return others[0] if others else os.getegid()
 
