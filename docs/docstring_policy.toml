@@ -14,7 +14,11 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5924
+expected_file_count = 5926
+
+[[file]]
+path = "benchmarks/bench_mojo_vs_rust.py"
+rationale = "Runs the Mojo SIMD kernel suite and compares against pure-Python equivalents."
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -239,6 +243,10 @@ rationale = "Name the modules of the package without what a local toolchain put 
 [[file]]
 path = "tests/studio_audit_lock_support.py"
 rationale = "Hold a Studio audit log from outside, and one event to record on it."
+
+[[file]]
+path = "tests/test_accel/mojo_bundle_parity.py"
+rationale = "Run explicitly in the accelerator build job with the pinned Mojo executable."
 
 [[file]]
 path = "tests/test_aer_router_backpressure.py"

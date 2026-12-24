@@ -27,6 +27,7 @@ import logging
 import os
 import re
 import subprocess
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -91,7 +92,7 @@ class MojoKernelRunner:
         raise FileNotFoundError("kernels.mojo not found. Run: pixi install && pixi run mojo build")
 
     def build(self) -> bool:
-        """Build ``kernels.mojo`` through pixi.
+        """Check the build in a temporary directory to avoid the kernels/ source tree.
 
         Returns
         -------
@@ -101,11 +102,13 @@ class MojoKernelRunner:
             error.
         """
         try:
-            subprocess.run(
-                pin_isa([self._pixi_bin, "run", "mojo", "build", "kernels.mojo"]),
-                cwd=str(self._mojo_dir),
-                check=True,
-            )
+            with tempfile.TemporaryDirectory() as work:
+                output = str(Path(work) / "kernels")
+                subprocess.run(
+                    pin_isa([self._pixi_bin, "run", "mojo", "build", "kernels.mojo", "-o", output]),
+                    cwd=str(self._mojo_dir),
+                    check=True,
+                )
             return True
         except Exception as e:
             _LOG.error("Mojo kernel build failed: %s", e)

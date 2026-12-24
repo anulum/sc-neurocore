@@ -3,14 +3,14 @@
   "counts": {
     "originals": 338,
     "compute": 335,
-    "compute_stubs": 605,
+    "compute_stubs": 604,
     "application": 0,
     "application_stubs": 0,
     "unclear": 3,
     "unclear_stubs": 4,
     "decided_by_reading": 20,
     "ambiguous_stubs_resolved": 3,
-    "stubs_mojo": 309,
+    "stubs_mojo": 308,
     "stubs_julia": 280,
     "stubs_julia_parseable_unloaded": 20,
     "unmapped_mojo": 0,
@@ -10166,15 +10166,6 @@
       },
       "stubs": [
         {
-          "lane": "mojo",
-          "path": "src/sc_neurocore/accel/mojo/kernels/bcm.mojo",
-          "rule": "header_stem",
-          "verbatim_line_share": "2/7",
-          "loaders": [],
-          "named_by": [],
-          "declared": "mirror"
-        },
-        {
           "lane": "julia_parseable_unloaded",
           "path": "src/sc_neurocore/accel/julia/synapses/bcm.jl",
           "rule": "header",
@@ -11695,7 +11686,6 @@
     "src/sc_neurocore/neurons/homeostatic_lif.py",
     "src/sc_neurocore/optimizer/sc_optimizer.py",
     "src/sc_neurocore/studio/svg_export.py",
-    "src/sc_neurocore/synapses/bcm.py",
     "src/sc_neurocore/synapses/clopath_stdp.py",
     "src/sc_neurocore/synapses/tripartite.py",
     "src/sc_neurocore/synapses/triplet_stdp.py",
@@ -11718,6 +11708,7 @@
     "src/sc_neurocore/neurons/models/stellate_cell.py",
     "src/sc_neurocore/neurons/models/superspike_neuron.py",
     "src/sc_neurocore/neurons/models/traub_miles.py",
+    "src/sc_neurocore/synapses/bcm.py",
     "src/sc_neurocore/synapses/dopamine_stdp.py",
     "src/sc_neurocore/synapses/short_term_plasticity.py",
     "src/sc_neurocore/adapters/holonomic/l10_fire.py",

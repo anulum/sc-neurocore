@@ -1,7 +1,7 @@
 # Mojo SIMD Kernels
 
 Optional Mojo acceleration layer for stochastic-computing hot paths.
-A pure-Mojo kernel bundle (``kernels.mojo``, 1 747 LOC) provides
+A pure-Mojo kernel bundle (``kernels.mojo``) provides
 vector-lane SC primitives; a Python façade
 (:class:`MojoKernelRunner`) launches the build and whole-suite benchmark
 through the pixi-managed Mojo toolchain as a subprocess. Scalar helper
@@ -69,29 +69,14 @@ estimator $\hat p = \|b\|_1 / N$ is the maximum-likelihood estimate of
 the underlying Bernoulli parameter $p$, with variance $p(1-p)/N \le
 1/(4N)$ (Cramér-Rao bound for Bernoulli).
 
-Popcount uses the folded-add trick (Hamming-weight in $O(\log_2 W)$
-for word width $W$); Mojo's current implementation lowers to LLVM's
-``llvm.ctpop.i32`` intrinsic, which on x86-64 with SSE4.2+ compiles to
-the single-cycle ``POPCNT`` instruction.
+Popcount uses folded addition on each 32-bit word.
 
 ### 1.3 Stochastic cross-correlation numerator
 
-``scc_numerator(a, b)`` returns
-
-$$
-N_\text{scc}(a, b) = \sum_i (2 a_i - 1)(2 b_i - 1)
-= 4 \|a \wedge b\|_1 - 2(\|a\|_1 + \|b\|_1) + N,
-$$
-
-which is the unnormalised SC correlation used by the stochastic
-doctor. With corresponding denominator
-
-$$
-D_\text{scc} = \sqrt{(2\|a\|_1 - N)(2\|b\|_1 - N)},
-$$
-
-the SCC is $N_\text{scc} / \min(|2\|a\|_1 - N|, |2\|b\|_1 - N|)$,
-normalised to $[-1, +1]$ (Alaghi & Hayes 2013).
+For equal-length packed inputs let N be 32 times the number of words,
+A and B the respective set-bit counts, and C the set-bit count of their
+bitwise AND. `scc_numerator(a, b)` returns **N × C − A × B**.
+It counts every bit, including padding. The result is signed and unnormalised.
 
 ### 1.4 Vector MAC
 
@@ -107,13 +92,18 @@ $W_{j,i} \in \mathbb{N}$ is the integer weight. The inner sum uses
 ``popcount_slice`` + multiplication; Mojo lanes parallelise across
 outputs $j$.
 
-### 1.5 STDP, R-STDP, eligibility trace
+### 1.5 Mask-based plasticity
 
-``stdp_update``, ``eligibility_trace_update``,
-``reward_modulated_stdp`` implement the same exponential pair-STDP
-rule documented in :doc:`bioware` §1.5 + the reward-modulated
-variant of Izhikevich 2007, quantised to Q8.8 fixed-point on the
-Mojo side so the output bit-matches the Rust path to within 1 ulp.
+`stdp_update` sets bits selected by the coincidence and potentiation
+masks. It clears bits selected by the pre-only and depression masks.
+`eligibility_trace_update` shifts and masks the trace before adding spikes
+with OR. `reward_modulated_stdp` sets eligible bits selected by the reward
+mask. These operations act on packed bits.
+
+The separate `kernels/bcm.mojo` module defines `BCMSynapse`. A step updates
+the Float64 weight using the current threshold, clips it to the configured
+bounds and advances the threshold towards the squared postsynaptic rate.
+Reset restores the initial threshold and retains the learned weight.
 
 ### 1.6 HDC bind
 
@@ -141,30 +131,11 @@ gets the same throughput via `std::simd`, but Mojo's syntax stays
 inside Python's type system, so closing the performance gap without
 leaving the Python dev loop is possible.
 
-**Why subprocess, not FFI.** The Mojo ABI (2026-04) is not yet stable
-enough to safely `ctypes.CDLL` a Mojo-produced shared library from
-CPython across Mojo versions. The maintained subprocess interface is
-therefore limited to build and whole-suite benchmark execution:
-``pixi run mojo build kernels.mojo`` and
-``pixi run mojo run kernels.mojo``. Scalar helper methods such as
-``popcount`` and ``lfsr_encode`` deliberately stay on the Python
-reference path; ``MOJO_HELPER_IPC_AVAILABLE`` is ``False`` and
-``MOJO_HELPER_BACKEND`` is ``"python-fallback"``. See §7 for measured
-numbers from the amortised benchmark suite.
-
-**Design parallels.** The kernel bundle structure mirrors the Rust
-engine's SIMD module (`engine/src/simd/`): each SC primitive has a
-scalar, packed, and vectorised variant. The Mojo and Rust
-implementations share the same Q8.8 quantisation for all numerical
-paths, so cross-validation between the two produces bit-identical
-outputs — the ``benchmarks/bench_mojo_vs_rust.py`` harness
-enforces this.
-
-**Roadmap hook.** When Mojo's ABI stabilises and CPython ↔ Mojo FFI
-is safe (Modular roadmap target: 2026 Q3), the subprocess boundary
-will be replaced by a direct ctypes / CFFI call without any
-functional change to the kernel surface. The Python façade's method
-signatures are already wire-format-compatible with that future FFI.
+**Execution paths.** `MojoKernelRunner` runs the bundle through pixi.
+Its scalar helpers use the Python edge routines. Separate backends such as
+`mixed_dense` load native shared libraries through `ctypes.CDLL`.
+The timing harness compares the bundle with Python. Section 8d describes
+the independent checks against NumPy.
 
 ---
 
@@ -217,11 +188,11 @@ Mojo-level SC primitives.
 | Popcount (`popcount_u32`, `popcount_slice`)        | Folded-add over `UInt32`; lowers to `llvm.ctpop.i32`                    |
 | SC metric (`scc_numerator`)                        | Unnormalised SC cross-correlation; used by stochastic doctor            |
 | Vector MAC (`vec_mac`)                             | Matrix × packed-bitstream input; returns integer accumulators            |
-| STDP / R-STDP / eligibility trace kernels          | Q8.8 pair rule, reward-modulated variant                                |
+| STDP / R-STDP / eligibility trace kernels          | Packed bit masks for coincidence, depression and reward                                |
 | HDC primitive (`hdc_bind`)                         | Packed XOR binding                                                      |
 | Toolchain manifest (``pixi.toml`` + ``pixi.lock``) | Reproducible Mojo install via pixi                                      |
 | Graceful degradation (`_HAS_MOJO`)                 | Import never raises when Mojo/pixi missing                              |
-| Benchmark harness (``bench_mojo_vs_rust.py``)      | Mojo vs Rust parity + timing, pure-text output                         |
+| Benchmark harness (``bench_mojo_vs_rust.py``)      | Mojo and pure Python timing                         |
 | Build helper (`build()`)                           | Thin `pixi run mojo build kernels.mojo` wrapper                         |
 | Helper capability flags                            | `MOJO_HELPER_BACKEND="python-fallback"` and `MOJO_HELPER_IPC_AVAILABLE=False` |
 
@@ -284,7 +255,7 @@ class MojoKernelRunner:
 | Method                                              | Semantic                                                                                       |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `__post_init__`                                     | Locates `kernels.mojo` (source-tree first, then installed package). Raises on neither present. |
-| `build() -> bool`                                   | `pixi run mojo build kernels.mojo` in the kernel directory. Returns `False` on launch or build failure. |
+| `build() -> bool`                                   | Builds to a temporary path and removes the executable on exit. Returns `False` on launch or build failure. |
 | `run_benchmark(timeout_sec=60) -> dict[str, float]` | Runs the full kernel benchmark once and parses stdout. Returns `{}` on failure, timeout, or missing toolchain. |
 | `popcount(data) -> int`                             | Returns the total Hamming weight through the maintained Python fallback; no Mojo IPC is attempted. |
 | `lfsr_encode(seed, threshold, bits) -> list[int]`   | Generates an LFSR-encoded 16-bit stream through the maintained Python fallback; no Mojo IPC is attempted. |
@@ -295,10 +266,8 @@ callers still gate default runtime dispatch on ``_HAS_MOJO``.
 
 ### 6.2 Kernel inventory (`kernels.mojo`)
 
-The Mojo file groups kernels by stage. Each kernel takes and returns
-``List[UInt32]`` packed-bit representations so the FFI surface stays
-trivial. Top-level function table (line numbers refer to the current
-``kernels.mojo``):
+Selected entry points operate on individual words and packed lists.
+Line numbers refer to `kernels.mojo`.
 
 ```text
 popcount_u32             (L19)   scalar
@@ -313,7 +282,7 @@ scc_numerator            (L80)   SC metric
 pack_bits                (L125)  conversion
 unpack_bits              (L135)  conversion
 vec_mac                  (L180)  matrix × packed bits
-stdp_update              (L219)  pair STDP
+stdp_update              (L219)  mask-based STDP
 eligibility_trace_update (L243)  trace decay
 reward_modulated_stdp    (L255)  R-STDP full rule
 hdc_bind                 (L271)  HDC XOR bind
@@ -347,81 +316,37 @@ points.
 
 ## 7. Performance benchmarks
 
-All numbers measured 2026-04-20 on Linux x86-64 (Intel i5-11600K,
-CPython 3.12.3, Mojo 0.26.2 from Modular's pixi channel). Figures
-come from a run of ``benchmarks/bench_mojo_vs_rust.py``.
+One run on 2026-12-23 used Linux x86-64, an Intel i5-11600K, CPython
+3.12.16 and Mojo 1.0.0 targeting x86-64-v3. These are elapsed nanoseconds
+per inner call under shared host load. The timing excludes compiler startup.
+The loops run different iteration counts and some discard their results,
+so optimiser behaviour can affect the measurements. Use the table for
+reproduction, not as a throughput guarantee.
 
-### 7.1 Kernel-suite benchmark (amortised subprocess startup)
+| Workload | Mojo (ns) | Python (ns) |
+| --- | ---: | ---: |
+| `attention_256w` | 585.9 | — |
+| `dna_hamming_256w` | 2010.7 | — |
+| `dvs_pack_4k` | 7760.0 | — |
+| `hdc_similarity_256w` | 1814.4 | — |
+| `histogram_1024w` | 1506.2 | — |
+| `lfsr_encode_1024bit` | 3756.5 | 533996.3 |
+| `lif_batch_64` | 443.0 | — |
+| `popcount_1024w` | 3130.8 | 531763.7 |
+| `ring_topo_64` | 24079.3 | — |
+| `scc_numerator_256w` | 1325.1 | 451204.7 |
+| `sobol_1024bit` | 2325.7 | — |
+| `spike_bin_10k` | 35089.9 | — |
+| `stdp_update_1024w` | 5696.0 | — |
 
-``benchmarks/bench_mojo_vs_rust.py`` runs ``kernels.mojo`` once inside
-``pixi run mojo run kernels.mojo``, parses the printed per-kernel
-timings, and normalises them to **ns per inner call** so the Mojo
-loop count (100 k–1 M) and the Python loop count (1 k) are directly
-comparable. The canonical output:
-
-| Benchmark                    | Mojo (ns/call) | Python (ns/call) | Speedup |
-| ---------------------------- | --------------:| ----------------:| -------:|
-| ``popcount_1024w``           |          415.2 |        279 644.8 |   **673×** |
-| ``scc_numerator_256w``       |          185.0 |        197 093.5 |  **1 065×** |
-| ``lfsr_encode_1024bit``      |        2 085.8 |        275 451.4 |   **132×** |
-
-Additional Mojo-only timings produced by the same run (no Python
-reference kernel in this module — these are first-in-class Mojo
-primitives):
-
-| Benchmark                    | Mojo (ns/call) |
-| ---------------------------- | --------------:|
-| ``hdc_bind_256w``            |          424.2 |
-| ``dna_hamming_256w``         |          457.6 |
-| ``histogram_1024w``          |          563.0 |
-| ``lif_batch_64``             |          172.8 |
-| ``stdp_update_1024w``        |        1 787.5 |
-| ``sobol_1024bit``            |        1 419.2 |
-| ``spike_bin_10k``            |       20 003.4 |
-| ``dvs_pack_4k``              |        3 993.4 |
-| ``ring_topo_64``             |       13 056.6 |
-
-Honest caveat — three kernels (``attention_256w``, plus earlier
-versions of ``popcount`` and ``scc`` before the DCE fix) were
-dead-code-eliminated by Mojo's optimiser because the result was
-discarded with ``_ = kernel(...)``. The fix is the XOR-accumulator
-pattern (``sink ^= kernel(...)``) which forces the result to be
-observed — the popcount / SCC numbers above reflect this fix. The
-``attention_256w`` kernel still shows 0.0 ns / call; it needs the
-same accumulator treatment and is a known follow-up.
-
-### 7.2 Single-call subprocess overhead
-
-Every ``pixi run mojo`` invocation incurs ~2 s of interpreter
-bring-up on the reference host. For small one-shot calls this
-dominates the total wall clock. The kernel-suite run in §7.1 takes
-~4 s total wall clock (2 s startup + ~2 s of 1 M-iteration
-benchmarks) — the per-inner-call ns/call numbers are only meaningful
-because the bench suite amortises the startup over ~10 M kernel
-invocations.
-
-The Python façade's ``popcount`` / ``lfsr_encode`` methods are
-currently **not** wired to the Mojo path. They do not launch a Mojo
-subprocess, do not hide an unimplemented IPC stub, and return through
-the pure-Python references in ``sc_neurocore.edge.bitstream`` and
-``sc_neurocore.edge.lfsr``. Expect that roadmap item to require an
-explicit capability change when the Mojo ABI stabilises; until then
-the way to exercise Mojo kernels is through the bench harness above,
-not the scalar helper API.
-
-### 7.3 Reproducer
+The HDC timing measures similarity. The numerical check exercises binding.
+The Python helpers `popcount` and `lfsr_encode` do not invoke Mojo.
 
 ```bash
-# Full kernel suite (bench_mojo_vs_rust.py — ~8 s wall clock total).
 PYTHONPATH=src python benchmarks/bench_mojo_vs_rust.py
-
-# Raw Mojo kernel output (no Python baseline, 16 kernel groups printed).
-cd src/sc_neurocore/accel/mojo && pixi run mojo run kernels.mojo
+cd src/sc_neurocore/accel/mojo
+pixi run mojo run --target-cpu x86-64-v3 kernels.mojo
 ```
-
-Both must print non-zero milliseconds for the kernels in the table
-above; a ``0.0 ms`` or ``N/A`` entry indicates a regressed DCE case
-that needs the accumulator pattern restored.
 
 ---
 
@@ -450,11 +375,8 @@ that needs the accumulator pattern restored.
 
 ## 8b. Full kernel-group inventory
 
-The ``kernels.mojo`` file is organised into 45 numbered sections
-grouping 108 public Mojo functions. Sections invoked by the
-benchmark harness above are starred (★); remaining sections are
-library utilities called internally or reserved for upcoming
-integrations.
+Stars identify the benchmark groups. The separate BCM implementation
+lives in `kernels/bcm.mojo` and is exercised by the native test in §8d.
 
 | §    | Group                             | Representative function            |
 | ---- | --------------------------------- | ---------------------------------- |
@@ -464,13 +386,13 @@ integrations.
 | §4   | SC binary ops (scalar)           | ``sc_and``, ``sc_or``, ``sc_xor``  |
 | §5   | SC binary ops (packed)            | ``and_packed``, ``or_packed``      |
 | §6   | Pack / unpack bits                | ``pack_bits``, ``unpack_bits``     |
-| ★§7  | STDP pair rule                    | ``stdp_update``                    |
-| ★§8  | HDC similarity                    | ``hdc_bind``                       |
+| ★§7  | Mask-based STDP                    | ``stdp_update``                    |
+| ★§8  | HDC similarity                    | ``hdc_similarity``                       |
 | §9   | Evo fitness scorer                | ``evo_fitness_score``              |
 | §10  | Vector MAC                        | ``vec_mac``                        |
 | §11  | Eligibility trace update          | ``eligibility_trace_update``       |
 | §12  | Reward-modulated STDP             | ``reward_modulated_stdp``          |
-| §13  | BCM metaplasticity                | ``bcm_update``                     |
+| §13  | Learning-rate masks               | ``meta_plasticity_update``                     |
 | ★§14 | Attention scores                  | ``attention_score``                |
 | §15  | Softmax (SIMD-laned)              | ``softmax_simd``                   |
 | §16  | Layer norm                        | ``layernorm``                      |
@@ -523,8 +445,7 @@ cd src/sc_neurocore/accel/mojo
 pixi install
 
 # 3. Smoke-test: run the full kernel suite.
-pixi run mojo run kernels.mojo
-#   → prints 16 kernel timings + "45 kernel groups, 108 functions total"
+pixi run mojo run --target-cpu x86-64-v3 kernels.mojo
 
 # 4. Bench harness from the repo root.
 cd ../../../..
@@ -537,34 +458,31 @@ so both the Modular Mojo build and conda-forge standard libraries
 are resolvable. The ``pixi.lock`` file pins exact versions for
 reproducibility across machines.
 
-## 8d. Cross-validation with the Rust path
+## 8d. Cross-validation against NumPy
 
-Where a given SC primitive exists in both Mojo and Rust (popcount,
-SCC numerator, LFSR, STDP, BCM, HDC bind), the two paths are
-expected to produce bit-identical output when fed identical inputs.
-The invariants the Mojo kernels honour:
+The accelerator job runs `tests/test_accel/mojo_bundle_parity.py` explicitly
+with its pinned Mojo compiler. The driver imports the actual kernel modules.
+A missing toolchain or incomplete trace fails the check. From the repository
+root with the pixi environment active, run
 
-- Q8.8 fixed-point arithmetic for every plasticity weight.
-- Round-half-to-even on any rational → integer reduction.
-- `UInt32`-packed bitstreams with LSB-first bit ordering inside a word
-  (matches ``sc_neurocore.edge.bitstream.pack_bits``).
-- LFSR state stored as little-endian `UInt16`.
+```bash
+python -m pytest -q --no-cov tests/test_accel/mojo_bundle_parity.py
+```
 
-The bench harness checks **timing**, not correctness. The Mojo kernels that
-the package dispatches to have a parity test of their own, for example
-``tests/test_dcls_tent_kernel_parity.py`` and
-``tests/test_mixed_dense_kernel_parity.py``. The kernels of this section have
-none, so equality of the output is a requirement and not a measured result.
+Popcounts, signed SCC numerators, HDC XOR binding and STDP masks must match
+exactly. The LFSR test compares both the state and LSB-first packed words
+across consecutive requests for 0, 1, 31, 32, 33 and 65 bits, including a
+zero seed. The BCM trace checks a Python synapse and native Mojo against
+NumPy, including both clipping bounds and reset. Float64 comparisons use
+relative tolerance 1e-13 and absolute tolerance 1e-15 to allow rounding in
+successive multiply-adds and values near zero. These tests do not establish
+Rust equivalence.
 
 ## 9. Limitations
 
-- **Subprocess model.** ``build`` and ``run_benchmark`` pay a
-  Mojo-interpreter start-up cost (~18 ms on reference host). Batch
-  benchmark work rather than invoking the toolchain repeatedly in tight loops.
-- **No ctypes FFI yet.** The Mojo ABI (as of 2026-04) is not yet
-  stable across versions. When Modular releases a stable ABI (tracker
-  milestone 2026 Q3), the subprocess façade will be replaced with a
-  direct ``ctypes.CDLL`` call using the same Python method signatures.
+- **Startup.** The runner launches pixi for each build or benchmark.
+- **Native libraries.** The ctypes loaders are specific to individual
+  backends. The bundled runner uses a subprocess.
 - **Platform.** The pinned Mojo 1.0.0 toolchain is Linux x86-64 first-class. macOS support
   tracks upstream Modular; Windows support is not on the near-term
   roadmap.
@@ -581,7 +499,7 @@ none, so equality of the output is a requirement and not a measured result.
 ## Reference
 
 - Source: `src/sc_neurocore/accel/mojo/runner.py` (~115 lines),
-  `src/sc_neurocore/accel/mojo/kernels.mojo` (1 747 lines).
+  `src/sc_neurocore/accel/mojo/kernels.mojo`.
 - Manifest: `src/sc_neurocore/accel/mojo/pixi.toml` + `pixi.lock`.
 - Benchmark: `benchmarks/bench_mojo_vs_rust.py`.
 - Package entry: `src/sc_neurocore/accel/mojo/__init__.py` (exports

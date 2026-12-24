@@ -132,7 +132,7 @@ def test_build_success_invokes_pixi(tmp_path: Path, caplog: pytest.LogCaptureFix
     with caplog.at_level(logging.ERROR, logger=mojo_runner_module.__name__):
         assert runner.build() is True
     call = (tmp_path / "call.txt").read_text(encoding="utf-8").splitlines()
-    assert call == [
+    assert call[:-1] == [
         str(tmp_path),
         "run",
         "mojo",
@@ -140,7 +140,12 @@ def test_build_success_invokes_pixi(tmp_path: Path, caplog: pytest.LogCaptureFix
         "--target-cpu",
         "x86-64-v3",
         "kernels.mojo",
+        "-o",
     ]
+    output = Path(call[-1])
+    assert output.name == "kernels"
+    assert output.parent != tmp_path
+    assert not output.parent.exists()
     assert _errors(caplog) == []
 
 

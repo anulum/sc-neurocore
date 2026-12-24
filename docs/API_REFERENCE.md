@@ -1867,7 +1867,7 @@ _pixi_bin:
 - **__post_init__**()
   - Validate the configured Mojo kernel directory.
 - **build**()
-  - Build ``kernels.mojo`` through pixi.
+  - Check the build in a temporary directory to avoid the kernels/ source tree.
 - **run_benchmark**(timeout_sec)
   - Run the kernel benchmark suite and parse millisecond timings.
 - **popcount**(data)

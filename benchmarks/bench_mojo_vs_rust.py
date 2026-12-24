@@ -18,7 +18,7 @@ import sys
 import time
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "..", "..", "src"))
+sys.path.insert(0, os.path.join(SCRIPT_DIR, "..", "src"))
 
 
 # Mojo-side label → (normalised label, Mojo loop count).
@@ -30,7 +30,7 @@ MOJO_LABEL_MAP = {
     "§2  SCC 256w × 1M": ("scc_numerator_256w", 1_000_000),
     "§3  LFSR 1024-bit × 100k": ("lfsr_encode_1024bit", 100_000),
     "§7  STDP 1024w × 100k": ("stdp_update_1024w", 100_000),
-    "§8  HDC similarity 256w × 1M": ("hdc_bind_256w", 1_000_000),
+    "§8  HDC similarity 256w × 1M": ("hdc_similarity_256w", 1_000_000),
     "§14 Attention score 256w × 1M": ("attention_256w", 1_000_000),
     "§18 Histogram 1024w/32 × 10k": ("histogram_1024w", 10_000),
     "§19 LIF batch 64 × 100k": ("lif_batch_64", 100_000),
@@ -42,7 +42,7 @@ MOJO_LABEL_MAP = {
 }
 
 
-def run_mojo_bench():
+def run_mojo_bench() -> dict[str, float]:
     """Execute kernels.mojo via pixi and return {canonical_label: ns_per_call}."""
     from sc_neurocore.accel.mojo import MojoKernelRunner
 
@@ -58,7 +58,7 @@ def run_mojo_bench():
     return normalised
 
 
-def run_python_bench():
+def run_python_bench() -> dict[str, float]:
     """Pure-Python equivalents, reported as ns per single call."""
     from sc_neurocore.edge.bitstream import popcount_slice, popcount32
     from sc_neurocore.edge.lfsr import Lfsr16
@@ -88,18 +88,18 @@ def run_python_bench():
     results["scc_numerator_256w"] = (t1 - t0) * 1e9 / iters
 
     # lfsr_encode_1024bit
-    lfsr = Lfsr16(0xACE1)
     iters = 1_000
     t0 = time.perf_counter()
     for _ in range(iters):
-        _ = lfsr.encode(32768, 1024)
+        _ = Lfsr16(0xACE1).encode(32768, 1024)
     t1 = time.perf_counter()
     results["lfsr_encode_1024bit"] = (t1 - t0) * 1e9 / iters
 
     return results
 
 
-def main():
+def main() -> None:
+    """Print per-call timings for the native suite and Python references."""
     print("=" * 80)
     print("SC-NeuroCore: Mojo SIMD vs Pure Python Benchmark (normalised ns/call)")
     print("=" * 80)

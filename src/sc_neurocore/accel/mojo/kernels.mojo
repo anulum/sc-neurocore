@@ -8,7 +8,7 @@
 
 from std.time import perf_counter
 from std.collections import List
-from std.algorithm import parallelize, vectorize
+
 
 comptime SIMD_WIDTH = 8
 
@@ -16,7 +16,7 @@ comptime SIMD_WIDTH = 8
 # §1  CORE BITSTREAM PRIMITIVES
 # ============================================================
 
-fn popcount_u32(val: UInt32) -> UInt32:
+def popcount_u32(val: UInt32) -> UInt32:
     var x = val
     x = x - ((x >> 1) & UInt32(0x5555_5555))
     x = (x & UInt32(0x3333_3333)) + ((x >> 2) & UInt32(0x3333_3333))
@@ -24,50 +24,50 @@ fn popcount_u32(val: UInt32) -> UInt32:
     x = x * UInt32(0x0101_0101)
     return x >> UInt32(24)
 
-fn popcount_slice(data: List[UInt32]) -> Int:
+def popcount_slice(data: List[UInt32]) -> Int:
     var total = Int(0)
     for i in range(len(data)):
         total += Int(popcount_u32(data[i]))
     return total
 
-fn sc_and(a: UInt32, b: UInt32) -> UInt32:
+def sc_and(a: UInt32, b: UInt32) -> UInt32:
     return a & b
 
-fn sc_or(a: UInt32, b: UInt32) -> UInt32:
+def sc_or(a: UInt32, b: UInt32) -> UInt32:
     return a | b
 
-fn sc_xor(a: UInt32, b: UInt32) -> UInt32:
+def sc_xor(a: UInt32, b: UInt32) -> UInt32:
     return a ^ b
 
-fn sc_mux(a: UInt32, b: UInt32, sel: UInt32) -> UInt32:
+def sc_mux(a: UInt32, b: UInt32, sel: UInt32) -> UInt32:
     return (a & sel) | (b & ~sel)
 
-fn sc_sub(a: UInt32, b: UInt32) -> UInt32:
+def sc_sub(a: UInt32, b: UInt32) -> UInt32:
     return a & ~b
 
-fn sc_not(a: UInt32) -> UInt32:
+def sc_not(a: UInt32) -> UInt32:
     return ~a
 
 # Packed slice operations
-fn and_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def and_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     var out = List[UInt32]()
     for i in range(len(a)):
         out.append(a[i] & b[i])
     return out^
 
-fn or_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def or_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     var out = List[UInt32]()
     for i in range(len(a)):
         out.append(a[i] | b[i])
     return out^
 
-fn xor_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def xor_packed(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     var out = List[UInt32]()
     for i in range(len(a)):
         out.append(a[i] ^ b[i])
     return out^
 
-fn mux_packed(a: List[UInt32], b: List[UInt32], sel: List[UInt32]) -> List[UInt32]:
+def mux_packed(a: List[UInt32], b: List[UInt32], sel: List[UInt32]) -> List[UInt32]:
     var out = List[UInt32]()
     for i in range(len(a)):
         out.append((a[i] & sel[i]) | (b[i] & ~sel[i]))
@@ -77,7 +77,7 @@ fn mux_packed(a: List[UInt32], b: List[UInt32], sel: List[UInt32]) -> List[UInt3
 # §2  SCC — Stochastic Correlation Coefficient
 # ============================================================
 
-fn scc_numerator(a: List[UInt32], b: List[UInt32]) -> Int:
+def scc_numerator(a: List[UInt32], b: List[UInt32]) -> Int:
     var n = len(a)
     var pa = Int(0)
     var pb = Int(0)
@@ -95,19 +95,19 @@ fn scc_numerator(a: List[UInt32], b: List[UInt32]) -> Int:
 struct Lfsr16:
     var reg: UInt16
 
-    fn __init__(out self, seed: UInt16 = 0xACE1):
+    def __init__(out self, seed: UInt16 = 0xACE1):
         if seed == 0:
             self.reg = 0xACE1
         else:
             self.reg = seed
 
-    fn step(mut self) -> UInt16:
+    def step(mut self) -> UInt16:
         var bit = ((self.reg >> 0) ^ (self.reg >> 2) ^
                    (self.reg >> 3) ^ (self.reg >> 5)) & 1
         self.reg = (self.reg >> 1) | (bit << 15)
         return self.reg
 
-    fn encode_into(mut self, threshold: UInt16, n_bits: Int) -> List[UInt32]:
+    def encode_into(mut self, threshold: UInt16, n_bits: Int) -> List[UInt32]:
         var n_words = (n_bits + 31) // 32
         var result = List[UInt32]()
         for _ in range(n_words):
@@ -122,7 +122,7 @@ struct Lfsr16:
 # §4  PACK / UNPACK BITSTREAM
 # ============================================================
 
-fn pack_bits(bits: List[UInt32], n_bits: Int) -> List[UInt32]:
+def pack_bits(bits: List[UInt32], n_bits: Int) -> List[UInt32]:
     var n_words = (n_bits + 31) // 32
     var out = List[UInt32]()
     for _ in range(n_words):
@@ -132,7 +132,7 @@ fn pack_bits(bits: List[UInt32], n_bits: Int) -> List[UInt32]:
             out[i // 32] = out[i // 32] | (UInt32(1) << UInt32(i % 32))
     return out^
 
-fn unpack_bits(packed: List[UInt32], n_bits: Int) -> List[UInt32]:
+def unpack_bits(packed: List[UInt32], n_bits: Int) -> List[UInt32]:
     var out = List[UInt32]()
     for i in range(n_bits):
         var w = i // 32
@@ -153,7 +153,7 @@ struct SparseSpikeLayer:
     var n_neurons: Int
     var n_input_words: Int
 
-    fn __init__(out self, n_neurons: Int, n_input_words: Int):
+    def __init__(out self, n_neurons: Int, n_input_words: Int):
         self.n_neurons = n_neurons
         self.n_input_words = n_input_words
         self.weights = List[List[UInt32]]()
@@ -165,7 +165,7 @@ struct SparseSpikeLayer:
             self.weights.append(row^)
             self.thresholds.append(UInt32(256))
 
-    fn forward(self, input_stream: List[UInt32]) -> List[UInt32]:
+    def forward(self, input_stream: List[UInt32]) -> List[UInt32]:
         var output = List[UInt32]()
         for i in range(self.n_neurons):
             var acc = UInt32(0)
@@ -177,7 +177,7 @@ struct SparseSpikeLayer:
                 output.append(UInt32(0))
         return output^
 
-fn vec_mac(weights: List[List[UInt32]], inputs: List[UInt32], n_neurons: Int, n_words: Int) -> List[Int]:
+def vec_mac(weights: List[List[UInt32]], inputs: List[UInt32], n_neurons: Int, n_words: Int) -> List[Int]:
     """SC multiply-accumulate: popcount(w[i] AND input) for each neuron."""
     var result = List[Int]()
     for i in range(n_neurons):
@@ -197,13 +197,13 @@ struct LifNeuron:
     var leak_shift: UInt32
     var spike_count: Int
 
-    fn __init__(out self, threshold: UInt32 = 512, leak_shift: UInt32 = 3):
+    def __init__(out self, threshold: UInt32 = 512, leak_shift: UInt32 = 3):
         self.membrane = 0
         self.threshold = threshold
         self.leak_shift = leak_shift
         self.spike_count = 0
 
-    fn tick(mut self, excitation: UInt32) -> Bool:
+    def tick(mut self, excitation: UInt32) -> Bool:
         self.membrane = self.membrane + excitation
         self.membrane = self.membrane - (self.membrane >> self.leak_shift)
         if self.membrane >= self.threshold:
@@ -216,7 +216,7 @@ struct LifNeuron:
 # §7  STDP / LEARNING RULES
 # ============================================================
 
-fn stdp_update(
+def stdp_update(
     weights: List[UInt32],
     pre_spikes: List[UInt32],
     post_spikes: List[UInt32],
@@ -240,7 +240,7 @@ fn stdp_update(
         out.append(w)
     return out^
 
-fn eligibility_trace_update(
+def eligibility_trace_update(
     trace: List[UInt32],
     spikes: List[UInt32],
     decay_mask: UInt32,
@@ -252,7 +252,7 @@ fn eligibility_trace_update(
         out.append(decayed | spikes[i])
     return out^
 
-fn reward_modulated_stdp(
+def reward_modulated_stdp(
     weights: List[UInt32],
     eligibility: List[UInt32],
     reward_signal: UInt32,
@@ -268,11 +268,11 @@ fn reward_modulated_stdp(
 # §8  HYPERDIMENSIONAL COMPUTING (HDC)
 # ============================================================
 
-fn hdc_bind(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def hdc_bind(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     """HDC bind operation (component-wise XOR)."""
     return xor_packed(a, b)
 
-fn hdc_bundle_majority(vectors: List[List[UInt32]], n_words: Int) -> List[UInt32]:
+def hdc_bundle_majority(vectors: List[List[UInt32]], n_words: Int) -> List[UInt32]:
     """HDC bundle via majority vote (same as federated aggregate)."""
     var n_vecs = len(vectors)
     var half = n_vecs // 2
@@ -290,13 +290,13 @@ fn hdc_bundle_majority(vectors: List[List[UInt32]], n_words: Int) -> List[UInt32
         out.append(result)
     return out^
 
-fn hdc_similarity(a: List[UInt32], b: List[UInt32], n_bits: Int) -> Int:
+def hdc_similarity(a: List[UInt32], b: List[UInt32], n_bits: Int) -> Int:
     """HDC cosine similarity via Hamming distance: n_bits - 2*popcount(a XOR b)."""
     var xored = xor_packed(a, b)
     var hamming = popcount_slice(xored)
     return n_bits - 2 * hamming
 
-fn hdc_permute(v: List[UInt32], shift: Int) -> List[UInt32]:
+def hdc_permute(v: List[UInt32], shift: Int) -> List[UInt32]:
     """HDC permute: circular bit-shift across the entire hypervector."""
     var n = len(v)
     var total_bits = n * 32
@@ -318,7 +318,7 @@ fn hdc_permute(v: List[UInt32], shift: Int) -> List[UInt32]:
 # §9  EVOLUTIONARY SUBSTRATE
 # ============================================================
 
-fn evo_fitness_bitstream(
+def evo_fitness_bitstream(
     individual: List[UInt32],
     target: List[UInt32],
 ) -> Int:
@@ -329,7 +329,7 @@ fn evo_fitness_bitstream(
         score += Int(popcount_u32(~(individual[i] ^ target[i])))
     return score
 
-fn evo_crossover_uniform(
+def evo_crossover_uniform(
     parent_a: List[UInt32],
     parent_b: List[UInt32],
     crossover_mask: List[UInt32],
@@ -337,14 +337,14 @@ fn evo_crossover_uniform(
     """Uniform crossover: select bits from parent_a or parent_b via mask."""
     return mux_packed(parent_a, parent_b, crossover_mask)
 
-fn evo_mutate(
+def evo_mutate(
     individual: List[UInt32],
     mutation_mask: List[UInt32],
 ) -> List[UInt32]:
     """Flip bits at positions indicated by mutation_mask."""
     return xor_packed(individual, mutation_mask)
 
-fn evo_tournament_selection(
+def evo_tournament_selection(
     fitnesses: List[Int],
     tournament_size: Int,
     pop_size: Int,
@@ -366,7 +366,7 @@ fn evo_tournament_selection(
 # §10  SENSOR FUSION
 # ============================================================
 
-fn fusion_weighted_mux(
+def fusion_weighted_mux(
     streams: List[List[UInt32]],
     confidence_masks: List[List[UInt32]],
     n_words: Int,
@@ -385,7 +385,7 @@ fn fusion_weighted_mux(
             out[w] = out[w] | (streams[s][w] & confidence_masks[s][w])
     return out^
 
-fn fusion_conflict_detect(
+def fusion_conflict_detect(
     stream_a: List[UInt32],
     stream_b: List[UInt32],
     n_bits: Int,
@@ -398,7 +398,7 @@ fn fusion_conflict_detect(
 # §11  FAULT INJECTION
 # ============================================================
 
-fn fault_inject_sweep(stream: List[UInt32]) -> List[Int]:
+def fault_inject_sweep(stream: List[UInt32]) -> List[Int]:
     """Single-bit fault sweep: measure popcount delta at each position."""
     var n_words = len(stream)
     var n_bits = n_words * 32
@@ -417,7 +417,7 @@ fn fault_inject_sweep(stream: List[UInt32]) -> List[Int]:
         deltas.append(popcount_slice(corrupted) - baseline)
     return deltas^
 
-fn fault_inject_burst(
+def fault_inject_burst(
     stream: List[UInt32],
     start_bit: Int,
     burst_len: Int,
@@ -438,7 +438,7 @@ fn fault_inject_burst(
 # §12  EXPLAINABILITY (SALIENCY)
 # ============================================================
 
-fn saliency_perturbation_scan(
+def saliency_perturbation_scan(
     input_stream: List[UInt32],
     weights: List[List[UInt32]],
     threshold: Int,
@@ -475,7 +475,7 @@ fn saliency_perturbation_scan(
 # §13  META-PLASTICITY
 # ============================================================
 
-fn meta_plasticity_update(
+def meta_plasticity_update(
     learning_rates: List[UInt32],
     weight_change_history: List[UInt32],
     stability_mask: UInt32,
@@ -494,7 +494,7 @@ fn meta_plasticity_update(
         out.append(lr)
     return out^
 
-fn homeostatic_threshold_adjust(
+def homeostatic_threshold_adjust(
     thresholds: List[UInt32],
     spike_counts: List[UInt32],
     target_rate: UInt32,
@@ -519,7 +519,7 @@ fn homeostatic_threshold_adjust(
 # §14  ATTENTION (SC DOMAIN)
 # ============================================================
 
-fn sc_attention_score(
+def sc_attention_score(
     query: List[UInt32],
     key: List[UInt32],
     n_bits: Int,
@@ -530,14 +530,14 @@ fn sc_attention_score(
         score += Int(popcount_u32(query[i] & key[i]))
     return score
 
-fn sc_attention_weighted_value(
+def sc_attention_weighted_value(
     value: List[UInt32],
     score_mask: List[UInt32],
 ) -> List[UInt32]:
     """Apply attention score as a MUX mask on value bitstream."""
     return and_packed(value, score_mask)
 
-fn sc_multi_head_attention(
+def sc_multi_head_attention(
     queries: List[List[UInt32]],
     keys: List[List[UInt32]],
     values: List[List[UInt32]],
@@ -563,7 +563,7 @@ fn sc_multi_head_attention(
 # §15  MEMRISTOR CROSSBAR MAPPING
 # ============================================================
 
-fn crossbar_mac(
+def crossbar_mac(
     conductances: List[List[UInt32]],
     input_voltages: List[UInt32],
     n_rows: Int,
@@ -578,7 +578,7 @@ fn crossbar_mac(
         output.append(acc)
     return output^
 
-fn conductance_update(
+def conductance_update(
     conductances: List[UInt32],
     target: List[UInt32],
     write_mask: UInt32,
@@ -595,7 +595,7 @@ fn conductance_update(
 # §16  FEDERATED LEARNING
 # ============================================================
 
-fn federated_majority_vote(streams: List[List[UInt32]], n_words: Int) -> List[UInt32]:
+def federated_majority_vote(streams: List[List[UInt32]], n_words: Int) -> List[UInt32]:
     """Bitwise majority vote across N client bitstreams (SC FedAvg)."""
     var n_clients = len(streams)
     var half = n_clients // 2
@@ -613,7 +613,7 @@ fn federated_majority_vote(streams: List[List[UInt32]], n_words: Int) -> List[UI
         out.append(result)
     return out^
 
-fn federated_differential_privacy(
+def federated_differential_privacy(
     stream: List[UInt32],
     noise_mask: List[UInt32],
 ) -> List[UInt32]:
@@ -624,7 +624,7 @@ fn federated_differential_privacy(
 # §17  TOPOLOGY / GRAPH OPS
 # ============================================================
 
-fn adjacency_spike_propagate(
+def adjacency_spike_propagate(
     adj_matrix: List[List[UInt32]],
     spikes: List[UInt32],
     n_neurons: Int,
@@ -643,7 +643,7 @@ fn adjacency_spike_propagate(
 # §18  DIAGNOSTICS / SCOPE
 # ============================================================
 
-fn bitstream_histogram(stream: List[UInt32], window_size: Int) -> List[Int]:
+def bitstream_histogram(stream: List[UInt32], window_size: Int) -> List[Int]:
     """Compute popcount histogram over sliding windows of the bitstream."""
     var n_words = len(stream)
     var n_windows = n_words // window_size
@@ -655,7 +655,7 @@ fn bitstream_histogram(stream: List[UInt32], window_size: Int) -> List[Int]:
         hist.append(pc)
     return hist^
 
-fn correlation_matrix(
+def correlation_matrix(
     streams: List[List[UInt32]],
     n_streams: Int,
     n_words: Int,
@@ -676,7 +676,7 @@ fn correlation_matrix(
 # BENCHMARK
 # ============================================================
 
-fn main():
+def main():
     print("SC-NeuroCore Mojo Kernel Suite v3 — Full Benchmark")
     print("=" * 55)
 
@@ -774,10 +774,9 @@ fn main():
     print("§20 Sparsity 1024w × 100k:        ", Float64(t1-t0)*1e3, "ms")
 
     # §23 Sobol
-    var sob = Sobol32()
     t0 = perf_counter()
     for _ in range(100_000):
-        sob = Sobol32()
+        var sob = Sobol32()
         _ = sob.encode(32768, 1024)
     t1 = perf_counter()
     print("§23 Sobol 1024-bit × 100k:        ", Float64(t1-t0)*1e3, "ms")
@@ -830,7 +829,7 @@ fn main():
     print("§37 DNA hamming 256w × 1M:        ", Float64(t1-t0)*1e3, "ms")
 
     print("=" * 55)
-    print("45 kernel groups, 107 functions total")
+    print("Kernel benchmark complete")
 
 
 
@@ -846,7 +845,7 @@ struct LifBatch:
     var spike_counts: List[Int]
     var n: Int
 
-    fn __init__(out self, n: Int, threshold: UInt32 = 512, leak_shift: UInt32 = 3):
+    def __init__(out self, n: Int, threshold: UInt32 = 512, leak_shift: UInt32 = 3):
         self.n = n
         self.threshold = threshold
         self.leak_shift = leak_shift
@@ -856,7 +855,7 @@ struct LifBatch:
             self.membranes.append(UInt32(0))
             self.spike_counts.append(Int(0))
 
-    fn tick_all(mut self, excitations: List[UInt32]) -> List[UInt32]:
+    def tick_all(mut self, excitations: List[UInt32]) -> List[UInt32]:
         var spikes = List[UInt32]()
         for i in range(self.n):
             self.membranes[i] = self.membranes[i] + excitations[i]
@@ -873,7 +872,7 @@ struct LifBatch:
 # §20  PRUNING / SPARSITY
 # ============================================================
 
-fn prune_below_threshold(weights: List[UInt32], threshold: UInt32) -> List[UInt32]:
+def prune_below_threshold(weights: List[UInt32], threshold: UInt32) -> List[UInt32]:
     """Zero out weights with popcount below threshold."""
     var out = List[UInt32]()
     for i in range(len(weights)):
@@ -883,7 +882,7 @@ fn prune_below_threshold(weights: List[UInt32], threshold: UInt32) -> List[UInt3
             out.append(weights[i])
     return out^
 
-fn sparsity_ratio(weights: List[UInt32]) -> Int:
+def sparsity_ratio(weights: List[UInt32]) -> Int:
     """Count number of zero words (fully pruned neurons)."""
     var zeros = Int(0)
     for i in range(len(weights)):
@@ -891,7 +890,7 @@ fn sparsity_ratio(weights: List[UInt32]) -> Int:
             zeros += 1
     return zeros
 
-fn generate_prune_mask(weights: List[UInt32], keep_top_n: Int) -> List[UInt32]:
+def generate_prune_mask(weights: List[UInt32], keep_top_n: Int) -> List[UInt32]:
     """Generate binary mask: 1 for top-N densest words, 0 for rest."""
     var out = List[UInt32]()
     for i in range(len(weights)):
@@ -905,20 +904,20 @@ fn generate_prune_mask(weights: List[UInt32], keep_top_n: Int) -> List[UInt32]:
 # §21  SPIKE LOGIC EVALUATION
 # ============================================================
 
-fn spike_and_gate(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def spike_and_gate(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     return and_packed(a, b)
 
-fn spike_or_gate(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
+def spike_or_gate(a: List[UInt32], b: List[UInt32]) -> List[UInt32]:
     return or_packed(a, b)
 
-fn spike_inhibit(excitatory: List[UInt32], inhibitory: List[UInt32]) -> List[UInt32]:
+def spike_inhibit(excitatory: List[UInt32], inhibitory: List[UInt32]) -> List[UInt32]:
     """Inhibitory gating: pass excitatory only where NOT inhibitory."""
     var out = List[UInt32]()
     for i in range(len(excitatory)):
         out.append(excitatory[i] & ~inhibitory[i])
     return out^
 
-fn spike_threshold_gate(stream: List[UInt32], window: Int, threshold: Int) -> List[UInt32]:
+def spike_threshold_gate(stream: List[UInt32], window: Int, threshold: Int) -> List[UInt32]:
     """Temporal threshold: output 1 only if popcount in window >= threshold."""
     var n_words = len(stream)
     var n_windows = n_words // window
@@ -937,11 +936,11 @@ fn spike_threshold_gate(stream: List[UInt32], window: Int, threshold: Int) -> Li
 # §22  PREDICTIVE CODING
 # ============================================================
 
-fn prediction_error(predicted: List[UInt32], actual: List[UInt32]) -> List[UInt32]:
+def prediction_error(predicted: List[UInt32], actual: List[UInt32]) -> List[UInt32]:
     """Prediction error = XOR(predicted, actual)."""
     return xor_packed(predicted, actual)
 
-fn prediction_update(
+def prediction_update(
     model: List[UInt32],
     error: List[UInt32],
     learning_mask: UInt32,
@@ -961,11 +960,11 @@ struct Sobol32:
     var index: UInt32
     var state: UInt32
 
-    fn __init__(out self):
+    def __init__(out self):
         self.index = UInt32(0)
         self.state = UInt32(0)
 
-    fn next(mut self) -> UInt32:
+    def next(mut self) -> UInt32:
         self.index = self.index + UInt32(1)
         var c = UInt32(0)
         var v = self.index
@@ -976,7 +975,7 @@ struct Sobol32:
         self.state = self.state ^ direction
         return self.state
 
-    fn encode(mut self, threshold: UInt32, n_bits: Int) -> List[UInt32]:
+    def encode(mut self, threshold: UInt32, n_bits: Int) -> List[UInt32]:
         var n_words = (n_bits + 31) // 32
         var out = List[UInt32]()
         for _ in range(n_words):
@@ -990,7 +989,7 @@ struct Sobol32:
 # §24  WAVEFORM CODEC
 # ============================================================
 
-fn delta_encode(stream: List[UInt32]) -> List[UInt32]:
+def delta_encode(stream: List[UInt32]) -> List[UInt32]:
     """Delta encode: output[i] = stream[i] XOR stream[i-1]."""
     var out = List[UInt32]()
     out.append(stream[0])
@@ -998,7 +997,7 @@ fn delta_encode(stream: List[UInt32]) -> List[UInt32]:
         out.append(stream[i] ^ stream[i-1])
     return out^
 
-fn delta_decode(encoded: List[UInt32]) -> List[UInt32]:
+def delta_decode(encoded: List[UInt32]) -> List[UInt32]:
     """Delta decode: stream[i] = XOR of all encoded[0..i]."""
     var out = List[UInt32]()
     out.append(encoded[0])
@@ -1006,7 +1005,7 @@ fn delta_decode(encoded: List[UInt32]) -> List[UInt32]:
         out.append(out[i-1] ^ encoded[i])
     return out^
 
-fn run_length_count(stream: List[UInt32]) -> Int:
+def run_length_count(stream: List[UInt32]) -> Int:
     """Count number of run transitions (0→1 or 1→0) across words."""
     var transitions = Int(0)
     for i in range(1, len(stream)):
@@ -1017,7 +1016,7 @@ fn run_length_count(stream: List[UInt32]) -> Int:
 # §25  WEIGHT TRANSFER / FINE-TUNING
 # ============================================================
 
-fn selective_weight_transfer(
+def selective_weight_transfer(
     source: List[UInt32],
     target: List[UInt32],
     transfer_mask: List[UInt32],
@@ -1025,12 +1024,12 @@ fn selective_weight_transfer(
     """Transfer weights from source to target where mask=1."""
     return mux_packed(source, target, transfer_mask)
 
-fn weight_distance(a: List[UInt32], b: List[UInt32]) -> Int:
+def weight_distance(a: List[UInt32], b: List[UInt32]) -> Int:
     """Hamming distance between two weight sets."""
     var xored = xor_packed(a, b)
     return popcount_slice(xored)
 
-fn freeze_mask(weights: List[UInt32], importance: List[UInt32], threshold: UInt32) -> List[UInt32]:
+def freeze_mask(weights: List[UInt32], importance: List[UInt32], threshold: UInt32) -> List[UInt32]:
     """Generate freeze mask: 1 where weight is important (above threshold)."""
     var out = List[UInt32]()
     for i in range(len(weights)):
@@ -1044,7 +1043,7 @@ fn freeze_mask(weights: List[UInt32], importance: List[UInt32], threshold: UInt3
 # §26  HAMMING ECC
 # ============================================================
 
-fn hamming_encode_7_4(data: UInt32) -> UInt32:
+def hamming_encode_7_4(data: UInt32) -> UInt32:
     """Hamming(7,4) encode: 4 data bits → 7 coded bits."""
     var d = data & UInt32(0xF)
     var p1 = ((d >> 0) ^ (d >> 1) ^ (d >> 3)) & UInt32(1)
@@ -1052,7 +1051,7 @@ fn hamming_encode_7_4(data: UInt32) -> UInt32:
     var p3 = ((d >> 1) ^ (d >> 2) ^ (d >> 3)) & UInt32(1)
     return (p1) | (p2 << UInt32(1)) | ((d & UInt32(1)) << UInt32(2)) | (p3 << UInt32(3)) | (((d >> 1) & UInt32(1)) << UInt32(4)) | (((d >> 2) & UInt32(1)) << UInt32(5)) | (((d >> 3) & UInt32(1)) << UInt32(6))
 
-fn hamming_decode_7_4(code: UInt32) -> UInt32:
+def hamming_decode_7_4(code: UInt32) -> UInt32:
     """Hamming(7,4) decode with single-bit error correction."""
     var c = code & UInt32(0x7F)
     var s1 = ((c >> 0) ^ (c >> 2) ^ (c >> 4) ^ (c >> 6)) & UInt32(1)
@@ -1064,7 +1063,7 @@ fn hamming_decode_7_4(code: UInt32) -> UInt32:
         corrected = c ^ (UInt32(1) << (syndrome - UInt32(1)))
     return ((corrected >> 2) & UInt32(1)) | (((corrected >> 4) & UInt32(1)) << UInt32(1)) | (((corrected >> 5) & UInt32(1)) << UInt32(2)) | (((corrected >> 6) & UInt32(1)) << UInt32(3))
 
-fn ecc_protect_stream(stream: List[UInt32]) -> List[UInt32]:
+def ecc_protect_stream(stream: List[UInt32]) -> List[UInt32]:
     """Apply Hamming(7,4) protection to each nibble in the stream."""
     var out = List[UInt32]()
     for i in range(len(stream)):
@@ -1078,7 +1077,7 @@ fn ecc_protect_stream(stream: List[UInt32]) -> List[UInt32]:
 # §27  TOPOLOGY — GRAPH OPS
 # ============================================================
 
-fn degree_vector(adj: List[List[UInt32]], n: Int) -> List[Int]:
+def degree_vector(adj: List[List[UInt32]], n: Int) -> List[Int]:
     """Compute degree of each node from adjacency bitstream matrix."""
     var degrees = List[Int]()
     for i in range(n):
@@ -1089,7 +1088,7 @@ fn degree_vector(adj: List[List[UInt32]], n: Int) -> List[Int]:
         degrees.append(deg)
     return degrees^
 
-fn graph_density(adj: List[List[UInt32]], n: Int) -> Int:
+def graph_density(adj: List[List[UInt32]], n: Int) -> Int:
     """Count total edges in adjacency matrix."""
     var edges = Int(0)
     for i in range(n):
@@ -1102,7 +1101,7 @@ fn graph_density(adj: List[List[UInt32]], n: Int) -> Int:
 # §28  SLEEP / HOMEOSTASIS
 # ============================================================
 
-fn sleep_consolidation(
+def sleep_consolidation(
     weights: List[UInt32],
     activity_trace: List[UInt32],
     consolidation_mask: UInt32,
@@ -1121,7 +1120,7 @@ fn sleep_consolidation(
 # §29  NAS — ARCHITECTURE SEARCH
 # ============================================================
 
-fn nas_evaluate_architecture(
+def nas_evaluate_architecture(
     arch_encoding: List[UInt32],
     validation_target: List[UInt32],
     n_words: Int,
@@ -1129,7 +1128,7 @@ fn nas_evaluate_architecture(
     """Evaluate NAS candidate: fitness = XNOR match against target."""
     return evo_fitness_bitstream(arch_encoding, validation_target)
 
-fn nas_mutate_architecture(
+def nas_mutate_architecture(
     arch: List[UInt32],
     mutation_rate_mask: List[UInt32],
 ) -> List[UInt32]:
@@ -1150,7 +1149,7 @@ struct IzhikevichBatch:
     var n: Int
     var spike_counts: List[Int]
 
-    fn __init__(out self, n: Int, a: Int = 1311, b: Int = 13107, c: Int = -4259840, d: Int = 524288):
+    def __init__(out self, n: Int, a: Int = 1311, b: Int = 13107, c: Int = -4259840, d: Int = 524288):
         self.n = n
         self.a = a
         self.b = b
@@ -1164,7 +1163,7 @@ struct IzhikevichBatch:
             self.u.append(0)
             self.spike_counts.append(0)
 
-    fn tick_all(mut self, currents: List[Int]) -> List[UInt32]:
+    def tick_all(mut self, currents: List[Int]) -> List[UInt32]:
         var spikes = List[UInt32]()
         for i in range(self.n):
             var v2 = (self.v[i] * self.v[i]) >> 16
@@ -1183,7 +1182,7 @@ struct IzhikevichBatch:
 # §31  SPIKE BINNING / DECODER
 # ============================================================
 
-fn bin_spike_train(spike_times: List[Int], bin_width: Int, max_time: Int) -> List[UInt32]:
+def bin_spike_train(spike_times: List[Int], bin_width: Int, max_time: Int) -> List[UInt32]:
     """Bin spike times into a packed bitstream histogram."""
     var n_bins = (max_time + bin_width - 1) // bin_width
     var out = List[UInt32]()
@@ -1195,7 +1194,7 @@ fn bin_spike_train(spike_times: List[Int], bin_width: Int, max_time: Int) -> Lis
             out[b] = out[b] + UInt32(1)
     return out^
 
-fn spike_count_in_window(binned: List[UInt32], start: Int, end: Int) -> Int:
+def spike_count_in_window(binned: List[UInt32], start: Int, end: Int) -> Int:
     """Sum spike counts in a time window."""
     var total = Int(0)
     for i in range(start, end):
@@ -1203,7 +1202,7 @@ fn spike_count_in_window(binned: List[UInt32], start: Int, end: Int) -> Int:
             total += Int(binned[i])
     return total
 
-fn population_vector_decode(
+def population_vector_decode(
     spike_counts: List[List[UInt32]],
     preferred_dirs: List[Int],
     n_neurons: Int,
@@ -1228,23 +1227,23 @@ fn population_vector_decode(
 # §32  GENE-BITSTREAM TRANSCRIPTOMICS
 # ============================================================
 
-fn gene_to_bitstream(expression_level: UInt32, max_level: UInt32, n_bits: Int) -> List[UInt32]:
+def gene_to_bitstream(expression_level: UInt32, max_level: UInt32, n_bits: Int) -> List[UInt32]:
     """Encode gene expression level as a unipolar bitstream."""
     var threshold = expression_level * UInt32(65535) // max_level
     var lfsr = Lfsr16(UInt16(expression_level | UInt32(1)))
     return lfsr.encode_into(UInt16(threshold), n_bits)
 
-fn bitstream_to_gene(stream: List[UInt32], n_bits: Int, max_level: UInt32) -> UInt32:
+def bitstream_to_gene(stream: List[UInt32], n_bits: Int, max_level: UInt32) -> UInt32:
     """Decode bitstream back to gene expression level."""
     var pc = popcount_slice(stream)
     return UInt32(pc) * max_level // UInt32(n_bits)
 
-fn gene_coexpression(gene_a: List[UInt32], gene_b: List[UInt32]) -> Int:
+def gene_coexpression(gene_a: List[UInt32], gene_b: List[UInt32]) -> Int:
     """Co-expression = popcount(a AND b) — correlation in SC domain."""
     var out = and_packed(gene_a, gene_b)
     return popcount_slice(out)
 
-fn masked_gene_prediction(
+def masked_gene_prediction(
     known_genes: List[List[UInt32]],
     mask_index: Int,
     n_genes: Int,
@@ -1261,7 +1260,7 @@ fn masked_gene_prediction(
 # §33  DVS EVENT PACKING
 # ============================================================
 
-fn dvs_pack_events(events: List[UInt32], width: Int, height: Int) -> List[UInt32]:
+def dvs_pack_events(events: List[UInt32], width: Int, height: Int) -> List[UInt32]:
     """Pack DVS events (x,y encoded as uint32) into spatial bitstream frame.
 
     Each event encodes: bits[15:8]=y, bits[7:0]=x. Output is a
@@ -1280,12 +1279,12 @@ fn dvs_pack_events(events: List[UInt32], width: Int, height: Int) -> List[UInt32
             frame[pixel // 32] = frame[pixel // 32] | (UInt32(1) << UInt32(pixel % 32))
     return frame^
 
-fn dvs_frame_diff(frame_a: List[UInt32], frame_b: List[UInt32]) -> Int:
+def dvs_frame_diff(frame_a: List[UInt32], frame_b: List[UInt32]) -> Int:
     """Count changed pixels between two DVS frames."""
     var xored = xor_packed(frame_a, frame_b)
     return popcount_slice(xored)
 
-fn dvs_temporal_filter(frames: List[List[UInt32]], n_words: Int, min_activations: Int) -> List[UInt32]:
+def dvs_temporal_filter(frames: List[List[UInt32]], n_words: Int, min_activations: Int) -> List[UInt32]:
     """Temporal noise filter: keep pixels active in >= min_activations frames."""
     var n_frames = len(frames)
     var out = List[UInt32]()
@@ -1306,7 +1305,7 @@ fn dvs_temporal_filter(frames: List[List[UInt32]], n_words: Int, min_activations
 # §34  BITSTREAM-TO-VOXEL
 # ============================================================
 
-fn bitstream_to_voxel_grid(
+def bitstream_to_voxel_grid(
     stream: List[UInt32],
     dim_x: Int, dim_y: Int, dim_z: Int,
 ) -> List[UInt32]:
@@ -1325,7 +1324,7 @@ fn bitstream_to_voxel_grid(
             out.append(UInt32(0))
     return out^
 
-fn voxel_surface_area(grid: List[UInt32], dim_x: Int, dim_y: Int, dim_z: Int) -> Int:
+def voxel_surface_area(grid: List[UInt32], dim_x: Int, dim_y: Int, dim_z: Int) -> Int:
     """Count surface voxels (voxels with at least one empty neighbor)."""
     var total = dim_x * dim_y * dim_z
     var surface = Int(0)
@@ -1350,7 +1349,7 @@ fn voxel_surface_area(grid: List[UInt32], dim_x: Int, dim_y: Int, dim_z: Int) ->
 # §35  GRAPH GENERATORS
 # ============================================================
 
-fn generate_ring_topology(n: Int) -> List[List[UInt32]]:
+def generate_ring_topology(n: Int) -> List[List[UInt32]]:
     """Generate ring topology adjacency matrix."""
     var adj = List[List[UInt32]]()
     for i in range(n):
@@ -1363,7 +1362,7 @@ fn generate_ring_topology(n: Int) -> List[List[UInt32]]:
         adj.append(row^)
     return adj^
 
-fn generate_grid_topology(rows: Int, cols: Int) -> List[List[UInt32]]:
+def generate_grid_topology(rows: Int, cols: Int) -> List[List[UInt32]]:
     """Generate 2D grid topology adjacency matrix."""
     var n = rows * cols
     var adj = List[List[UInt32]]()
@@ -1385,7 +1384,7 @@ fn generate_grid_topology(rows: Int, cols: Int) -> List[List[UInt32]]:
         adj.append(row^)
     return adj^
 
-fn graph_clustering_coefficient(adj: List[List[UInt32]], n: Int) -> Int:
+def graph_clustering_coefficient(adj: List[List[UInt32]], n: Int) -> Int:
     """Count triangles in adjacency graph (proxy for clustering)."""
     var triangles = Int(0)
     for i in range(n):
@@ -1401,7 +1400,7 @@ fn graph_clustering_coefficient(adj: List[List[UInt32]], n: Int) -> Int:
 # §36  ADAPTIVE PRECISION
 # ============================================================
 
-fn bitstream_quality_metric(stream: List[UInt32], target_prob: UInt32, n_bits: Int) -> Int:
+def bitstream_quality_metric(stream: List[UInt32], target_prob: UInt32, n_bits: Int) -> Int:
     """Measure encoding quality: |popcount/n_bits * 65536 - target_prob|."""
     var pc = popcount_slice(stream)
     var actual = Int(pc) * 65536 // n_bits
@@ -1410,7 +1409,7 @@ fn bitstream_quality_metric(stream: List[UInt32], target_prob: UInt32, n_bits: I
         diff = -diff
     return diff
 
-fn optimal_bitstream_length(target_prob: UInt32, max_error: Int) -> Int:
+def optimal_bitstream_length(target_prob: UInt32, max_error: Int) -> Int:
     """Find minimum bitstream length to achieve given precision."""
     var length = 32
     while length < 65536:
@@ -1420,7 +1419,7 @@ fn optimal_bitstream_length(target_prob: UInt32, max_error: Int) -> Int:
         length = length * 2
     return length
 
-fn truncate_bitstream(stream: List[UInt32], new_length: Int) -> List[UInt32]:
+def truncate_bitstream(stream: List[UInt32], new_length: Int) -> List[UInt32]:
     """Truncate a bitstream to a shorter length, zeroing excess bits."""
     var n_words = (new_length + 31) // 32
     var out = List[UInt32]()
@@ -1440,23 +1439,23 @@ fn truncate_bitstream(stream: List[UInt32], new_length: Int) -> List[UInt32]:
 # §37  DNA MAPPER BITOPS
 # ============================================================
 
-fn dna_hamming_distance(code_a: List[UInt32], code_b: List[UInt32]) -> Int:
+def dna_hamming_distance(code_a: List[UInt32], code_b: List[UInt32]) -> Int:
     """Hamming distance between two DNA-encoded bitstreams."""
     var xored = xor_packed(code_a, code_b)
     return popcount_slice(xored)
 
-fn dna_gc_content(sequence: List[UInt32], n_bits: Int) -> Int:
+def dna_gc_content(sequence: List[UInt32], n_bits: Int) -> Int:
     """Count GC content (set bits in GC mask bitstream)."""
     return popcount_slice(sequence)
 
-fn dna_complement(sequence: List[UInt32]) -> List[UInt32]:
+def dna_complement(sequence: List[UInt32]) -> List[UInt32]:
     """Bitwise complement of DNA encoding."""
     var out = List[UInt32]()
     for i in range(len(sequence)):
         out.append(~sequence[i])
     return out^
 
-fn dna_alignment_score(query: List[UInt32], reference: List[UInt32]) -> Int:
+def dna_alignment_score(query: List[UInt32], reference: List[UInt32]) -> Int:
     """Simple alignment score: popcount(query XNOR reference)."""
     return evo_fitness_bitstream(query, reference)
 
@@ -1464,7 +1463,7 @@ fn dna_alignment_score(query: List[UInt32], reference: List[UInt32]) -> Int:
 # §38  QUANTUM ANNEALING ENERGY
 # ============================================================
 
-fn ising_energy(spins: List[UInt32], couplings: List[List[UInt32]], n: Int) -> Int:
+def ising_energy(spins: List[UInt32], couplings: List[List[UInt32]], n: Int) -> Int:
     """Compute Ising model energy: E = -sum(J[i][j] * s[i] * s[j]).
 
     Spins encoded as bits (0=down, 1=up). Couplings as bitstreams.
@@ -1479,7 +1478,7 @@ fn ising_energy(spins: List[UInt32], couplings: List[List[UInt32]], n: Int) -> I
             energy -= Int(popcount_u32(same & couplings[i][j]))
     return energy
 
-fn simulated_annealing_step(
+def simulated_annealing_step(
     spins: List[UInt32],
     flip_mask: List[UInt32],
     accept_mask: List[UInt32],
@@ -1488,7 +1487,7 @@ fn simulated_annealing_step(
     var proposed = xor_packed(spins, flip_mask)
     return mux_packed(proposed, spins, accept_mask)
 
-fn quantum_tunneling_operator(
+def quantum_tunneling_operator(
     state: List[UInt32],
     barrier_mask: List[UInt32],
     tunnel_prob_mask: List[UInt32],
@@ -1504,7 +1503,7 @@ fn quantum_tunneling_operator(
 # §39  SNN BACKWARD PASS / SURROGATE GRADIENT
 # ============================================================
 
-fn surrogate_gradient_fast_sigmoid(membrane: List[UInt32], threshold: UInt32, slope: UInt32) -> List[UInt32]:
+def surrogate_gradient_fast_sigmoid(membrane: List[UInt32], threshold: UInt32, slope: UInt32) -> List[UInt32]:
     """Surrogate gradient: 1 where |membrane - threshold| < slope, else 0."""
     var out = List[UInt32]()
     for i in range(len(membrane)):
@@ -1519,7 +1518,7 @@ fn surrogate_gradient_fast_sigmoid(membrane: List[UInt32], threshold: UInt32, sl
             out.append(UInt32(0))
     return out^
 
-fn backward_weight_update(
+def backward_weight_update(
     pre_spikes: List[UInt32],
     surrogate: List[UInt32],
     error_signal: List[UInt32],
@@ -1532,7 +1531,7 @@ fn backward_weight_update(
         out.append(delta)
     return out^
 
-fn accumulate_gradients(gradients: List[List[UInt32]], n_words: Int) -> List[UInt32]:
+def accumulate_gradients(gradients: List[List[UInt32]], n_words: Int) -> List[UInt32]:
     """Sum gradients via majority vote across batch."""
     return hdc_bundle_majority(gradients, n_words)
 
@@ -1540,7 +1539,7 @@ fn accumulate_gradients(gradients: List[List[UInt32]], n_words: Int) -> List[UIn
 # §40  BATCH NORMALIZATION (BITSTREAM)
 # ============================================================
 
-fn bitstream_normalize(
+def bitstream_normalize(
     stream: List[UInt32],
     target_density: UInt32,
     n_bits: Int,
@@ -1563,7 +1562,7 @@ fn bitstream_normalize(
             out.append(stream[i] | set_mask)
     return out^
 
-fn running_mean_update(running_mean: UInt32, batch_mean: UInt32, momentum: UInt32) -> UInt32:
+def running_mean_update(running_mean: UInt32, batch_mean: UInt32, momentum: UInt32) -> UInt32:
     """EMA update: running = momentum * running + (1-momentum) * batch."""
     return ((running_mean * momentum) >> UInt32(8)) + ((batch_mean * (UInt32(256) - momentum)) >> UInt32(8))
 
@@ -1571,7 +1570,7 @@ fn running_mean_update(running_mean: UInt32, batch_mean: UInt32, momentum: UInt3
 # §41  SC CONVOLUTION
 # ============================================================
 
-fn sc_conv_1d(
+def sc_conv_1d(
     input_stream: List[UInt32],
     kernel_weights: List[UInt32],
     kernel_size: Int,
@@ -1588,7 +1587,7 @@ fn sc_conv_1d(
         out.append(acc)
     return out^
 
-fn sc_conv_2d_single(
+def sc_conv_2d_single(
     input_frame: List[UInt32],
     kernel: List[UInt32],
     in_w: Int, in_h: Int,
@@ -1610,7 +1609,7 @@ fn sc_conv_2d_single(
             out.append(acc)
     return out^
 
-fn sc_maxpool_2d(
+def sc_maxpool_2d(
     input_frame: List[UInt32],
     in_w: Int, in_h: Int,
     pool_size: Int,
@@ -1634,7 +1633,7 @@ fn sc_maxpool_2d(
 # §42  HARDWARE-AWARE LAYER
 # ============================================================
 
-fn quantize_weights_to_bitwidth(weights: List[UInt32], bitwidth: Int) -> List[UInt32]:
+def quantize_weights_to_bitwidth(weights: List[UInt32], bitwidth: Int) -> List[UInt32]:
     """Quantize weights to N-bit precision."""
     var mask = UInt32(0)
     for i in range(bitwidth):
@@ -1644,14 +1643,14 @@ fn quantize_weights_to_bitwidth(weights: List[UInt32], bitwidth: Int) -> List[UI
         out.append(weights[i] & mask)
     return out^
 
-fn power_estimation(weights: List[UInt32], activations: List[UInt32]) -> Int:
+def power_estimation(weights: List[UInt32], activations: List[UInt32]) -> Int:
     """Estimate switching power: popcount(weights XOR activations)."""
     var switching = Int(0)
     for i in range(min(len(weights), len(activations))):
         switching += Int(popcount_u32(weights[i] ^ activations[i]))
     return switching
 
-fn latency_estimation(n_layers: Int, bits_per_layer: Int) -> Int:
+def latency_estimation(n_layers: Int, bits_per_layer: Int) -> Int:
     """Estimate pipeline latency in clock cycles."""
     return n_layers + bits_per_layer - 1
 
@@ -1659,7 +1658,7 @@ fn latency_estimation(n_layers: Int, bits_per_layer: Int) -> Int:
 # §43  COMPILER IR PATTERN MATCHING
 # ============================================================
 
-fn match_constant_pattern(ir_words: List[UInt32], pattern: UInt32) -> List[Int]:
+def match_constant_pattern(ir_words: List[UInt32], pattern: UInt32) -> List[Int]:
     """Find all positions where IR word matches a constant pattern."""
     var matches = List[Int]()
     for i in range(len(ir_words)):
@@ -1667,7 +1666,7 @@ fn match_constant_pattern(ir_words: List[UInt32], pattern: UInt32) -> List[Int]:
             matches.append(i)
     return matches^
 
-fn fold_constants(ir_words: List[UInt32]) -> List[UInt32]:
+def fold_constants(ir_words: List[UInt32]) -> List[UInt32]:
     """Constant folding: replace consecutive identical words with single."""
     if len(ir_words) == 0:
         return ir_words.copy()
@@ -1678,7 +1677,7 @@ fn fold_constants(ir_words: List[UInt32]) -> List[UInt32]:
             out.append(ir_words[i])
     return out^
 
-fn dead_code_elimination(ir_words: List[UInt32], live_mask: List[UInt32]) -> List[UInt32]:
+def dead_code_elimination(ir_words: List[UInt32], live_mask: List[UInt32]) -> List[UInt32]:
     """Eliminate dead code: zero out words where live_mask=0."""
     return and_packed(ir_words, live_mask)
 
@@ -1686,26 +1685,26 @@ fn dead_code_elimination(ir_words: List[UInt32], live_mask: List[UInt32]) -> Lis
 # §44  QUANTUM VARIATIONAL CIRCUIT
 # ============================================================
 
-fn pauli_x_bitstream(state: List[UInt32]) -> List[UInt32]:
+def pauli_x_bitstream(state: List[UInt32]) -> List[UInt32]:
     """Pauli-X gate: bitwise NOT (bit flip)."""
     var out = List[UInt32]()
     for i in range(len(state)):
         out.append(~state[i])
     return out^
 
-fn pauli_z_bitstream(state: List[UInt32], phase_mask: List[UInt32]) -> List[UInt32]:
+def pauli_z_bitstream(state: List[UInt32], phase_mask: List[UInt32]) -> List[UInt32]:
     """Pauli-Z gate: flip phase via XOR with phase mask."""
     return xor_packed(state, phase_mask)
 
-fn cnot_bitstream(control: List[UInt32], target: List[UInt32]) -> List[UInt32]:
+def cnot_bitstream(control: List[UInt32], target: List[UInt32]) -> List[UInt32]:
     """CNOT gate: XOR target where control=1."""
     return xor_packed(target, control)
 
-fn measure_bitstream(state: List[UInt32]) -> Int:
+def measure_bitstream(state: List[UInt32]) -> Int:
     """Measurement: popcount gives expectation value."""
     return popcount_slice(state)
 
-fn variational_layer(
+def variational_layer(
     state: List[UInt32],
     rotation_mask: List[UInt32],
     entangle_mask: List[UInt32],
@@ -1724,7 +1723,7 @@ fn variational_layer(
 # §45  DOPAMINE MODULATED SYNAPSE
 # ============================================================
 
-fn dopamine_stdp_update(
+def dopamine_stdp_update(
     weights: List[UInt32],
     eligibility: List[UInt32],
     dopamine_signal: UInt32,
@@ -1739,7 +1738,7 @@ fn dopamine_stdp_update(
         out.append((weights[i] | pot) & ~dep)
     return out^
 
-fn eligibility_decay(trace: List[UInt32], decay_mask: UInt32) -> List[UInt32]:
+def eligibility_decay(trace: List[UInt32], decay_mask: UInt32) -> List[UInt32]:
     """Decay eligibility trace: shift right through decay mask."""
     var out = List[UInt32]()
     for i in range(len(trace)):
