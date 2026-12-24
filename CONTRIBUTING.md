@@ -46,6 +46,26 @@ python -m pip install -e '.[studio,training,research]'
 python -m pip install --require-hashes --only-binary :all: --no-deps -r requirements/ci-studio-mnist.txt
 ```
 
+### Reproduce the Python runtime
+
+In an empty environment with pip support for PEP 751, run
+`python -m pip install --require-hashes --only-binary=:all: -r pylock.toml`.
+Alternatively run `uv pip sync --require-hashes --only-binary=:all: pylock.toml`
+in a disposable environment. Sync removes unrelated packages. Both commands
+install dependencies only. Install the checkout separately with
+`python -m pip install --no-deps -e .` when developing locally.
+
+For development, `python -m pip install --group dev --group assurance`
+resolves the dev extra and the lint and security scanner inputs. These groups
+allow version ranges. Use the hash-pinned requirements profiles for CI.
+
+After updating `requirements/runtime.txt`, run `python -m tools.runtime_lock --write`
+from the repository root with packaging and tomli-w installed. This contacts
+PyPI for distribution URLs and accepts only hashes from the maintained profile.
+Review the diff and run `python -m tools.runtime_lock --check` offline. The check
+compares names, versions, distribution hashes, the Python requirement and both
+groups. Refresh the export if a wheel is withdrawn or the profile changes.
+
 ## Preflight Gate
 
 Every push is guarded by `tools/preflight.py`. The push hook runs it with `--light`: the light gates that

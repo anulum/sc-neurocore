@@ -33,6 +33,8 @@ on:
       - "tools/**"
       - "deploy/**"
       - "pyproject.toml"
+      - "pylock.toml"
+      - "tools/runtime_lock.py"
       - "Cargo.toml"
       - "Cargo.lock"
       - "tools/security_scanner_manifest.py"
@@ -66,6 +68,8 @@ on:
       - "tools/**"
       - "deploy/**"
       - "pyproject.toml"
+      - "pylock.toml"
+      - "tools/runtime_lock.py"
       - "Cargo.toml"
       - "Cargo.lock"
       - "tools/security_scan/**"
@@ -130,6 +134,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq shellcheck=0.9.0-1
           python -m pip install --require-hashes -r requirements/security-scanners.txt
+          python -m tools.runtime_lock --check
           # semgrep-overrides.txt deliberately replaces two vulnerable upstream
           # constraints; the lock contains the complete dependency set.
           python -m pip install --no-deps --require-hashes -r requirements/semgrep.txt

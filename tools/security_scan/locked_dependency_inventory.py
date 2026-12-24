@@ -20,6 +20,7 @@ import yaml
 
 import tomllib
 
+from tools.runtime_lock import LOCK, PROFILE, validate_export
 from tools.security_scan.python_dependency_profiles import discover_dependency_profiles
 
 LOCK_KINDS = {
@@ -68,6 +69,8 @@ def inventory_locks(repo_root: Path) -> tuple[LockInput, ...]:
     python_paths = {profile.path for profile in profiles}
     if not python_paths.issubset(paths):
         raise ValueError("Python audit profiles must be committed inputs.")
+    if LOCK in paths:
+        python_paths.add(LOCK)
     locks: list[LockInput] = []
     for path in sorted(paths):
         name = Path(path).name
@@ -81,7 +84,12 @@ def inventory_locks(repo_root: Path) -> tuple[LockInput, ...]:
             raise ValueError(f"Dependency lock must be a regular file: {path}")
         if kind == "go-sum" and str(Path(path).with_name("go.mod")) not in paths:
             raise ValueError("Go checksum input has no committed module manifest.")
-        locks.append(LockInput(path, kind, hashlib.sha256(absolute.read_bytes()).hexdigest()))
+        raw = absolute.read_bytes()
+        if path == LOCK:
+            runtime = next(profile for profile in profiles if profile.path == PROFILE)
+            project = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+            validate_export(raw, runtime, project.get("project", {}))
+        locks.append(LockInput(path, kind, hashlib.sha256(raw).hexdigest()))
     return tuple(locks)
 
 

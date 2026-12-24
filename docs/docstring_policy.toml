@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5945
+expected_file_count = 5947
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -665,6 +665,10 @@ path = "tests/test_tools/test_run_semgrep_scanners.py"
 rationale = "The Semgrep lane passes on a judged scan alone, never on an absent or unreadable report."
 
 [[file]]
+path = "tests/test_tools/test_runtime_lock.py"
+rationale = "Check the exported runtime against real tracked requirements and distribution files."
+
+[[file]]
 path = "tests/test_tools/test_rust_coverage.py"
 rationale = "Check Rust coverage manifests and exercise regression refusals through the CLI."
 
@@ -1052,6 +1056,10 @@ rationale = "Writer of the VEX document of a release."
 [[file]]
 path = "tools/run_notebooks.py"
 rationale = "Runner that executes every tracked notebook from a fresh kernel."
+
+[[file]]
+path = "tools/runtime_lock.py"
+rationale = "Export the audited runtime profile to PEP 751 and check it offline."
 
 [[file]]
 path = "tools/rust_coverage.py"
