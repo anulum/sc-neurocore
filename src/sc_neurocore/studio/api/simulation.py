@@ -80,7 +80,10 @@ from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
 from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
-from sc_neurocore.studio.simulation_cache import SimulationCache
+from sc_neurocore.studio.simulation_cache import (
+    CACHE_RAW_ELEMENT_LIMIT as CACHE_RAW_ELEMENT_LIMIT,
+    SimulationCache,
+)
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_trace
 

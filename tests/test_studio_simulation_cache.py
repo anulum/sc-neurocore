@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+from sc_neurocore.studio.api import simulation
 from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experiment
 from sc_neurocore.studio.simulation_cache import CACHE_RAW_ELEMENT_LIMIT, SimulationCache
 
@@ -92,3 +93,8 @@ def test_a_result_with_a_large_recording_is_not_kept() -> None:
     cache.put("large", result)
     assert cache.get("large") is None
     assert cache.statistics() == {"hits": 0, "misses": 1, "size": 0}
+
+
+def test_the_limit_can_still_be_read_from_the_routes() -> None:
+    """The routes held the constant in 4.3.0, and a caller may import it from there."""
+    assert simulation.CACHE_RAW_ELEMENT_LIMIT == CACHE_RAW_ELEMENT_LIMIT

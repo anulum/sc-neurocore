@@ -10,5 +10,5 @@ SC-NeuroCore — changelog fragment
 
 `RewardModulatedLearner` and `HomeostaticPlasticity` change the weights of a running network. They
 had read spikes from the membrane voltage, which is reset after one, and never did anything.
-`HomeostaticPlasticity.attach(network, population)` names what to scale, and `update` takes the
-spikes and the projections instead of a population.
+`HomeostaticPlasticity.attach(network, population)` names what to scale; `scale` takes the spikes
+and the projections of a single step. `update(population)` never scaled a network and is deprecated.

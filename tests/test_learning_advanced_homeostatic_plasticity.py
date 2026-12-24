@@ -61,7 +61,7 @@ def test_a_step_follows_the_equation(spikes: list[int]) -> None:
     source, target = Population(StochasticLIFNeuron, n=3), Population(StochasticLIFNeuron, n=4)
     projections = [Projection(source, target, weight=w, probability=1.0) for w in (0.2, -0.4)]
     rule = HomeostaticPlasticity(target_rate=40.0, tau=100.0, dt=2.0)
-    factor = rule.update(np.array(spikes), projections)
+    factor = rule.scale(np.array(spikes), projections)
     measured = 1000.0 * sum(spikes) / 4 / 2.0
     rate = measured + (40.0 - measured) * math.exp(-2.0 / 10.0)
     expected = math.exp(2.0 / 100.0 * (40.0 - rate) / max(40.0, rate))
@@ -82,5 +82,28 @@ def test_unusable_spikes_are_refused(spikes: list[float]) -> None:
     """
     rule = HomeostaticPlasticity(target_rate=10.0)
     with pytest.raises(ValueError, match="spikes"):
-        rule.update(np.array(spikes), [])
+        rule.scale(np.array(spikes), [])
     assert rule.rate == 10.0
+
+
+class _NamesItsProjections(Population):
+    """A population with the list that ``update`` of 4.3.0 looked for."""
+
+    _projections: list[Projection] = []
+
+
+def test_the_call_of_the_former_release_still_works() -> None:
+    """It warns, leaves a network alone and scales what a caller's own population names."""
+    source, target = (
+        Population(StochasticLIFNeuron, n=3),
+        _NamesItsProjections(StochasticLIFNeuron, n=4),
+    )
+    projection = Projection(source, target, weight=0.2, probability=1.0)
+    rule = HomeostaticPlasticity(target_rate=40.0, tau=100.0)
+    with pytest.warns(DeprecationWarning, match="attach"):
+        rule.update(source)
+    assert np.all(projection.data == 0.2)
+    target._projections.append(projection)
+    with pytest.warns(DeprecationWarning, match="attach"):
+        rule.update(target)
+    assert np.all(projection.data > 0.2)

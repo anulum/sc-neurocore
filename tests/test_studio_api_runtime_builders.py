@@ -12,13 +12,14 @@ from __future__ import annotations
 
 import ast
 from collections.abc import Iterator
-from dataclasses import replace
+from dataclasses import fields, replace
 from pathlib import Path
 
 import pytest
 from fastapi import FastAPI, HTTPException
 
 from sc_neurocore.studio.api import runtime
+from sc_neurocore.studio.api.decisions import RecordedDecisions
 from sc_neurocore.studio.api.runtime import StudioApiContext, build_studio_api_context
 from sc_neurocore.studio.platform import (
     InMemoryAuditSink,
@@ -94,6 +95,23 @@ def test_runtime_module_preserves_builder_and_runner_responsibility_split() -> N
     """Context assembly and process-job execution stay separated by responsibility."""
     defined = _top_level_functions(Path(runtime.__file__))
     assert EXPECTED_RUNTIME_HELPERS.issubset(defined)
+
+
+def test_a_context_is_made_from_the_parts_of_the_former_release(
+    configured_context: StudioApiContext,
+) -> None:
+    """The recorded decisions come from the gateway, so no caller has to pass them.
+
+    Parameters
+    ----------
+    configured_context : StudioApiContext
+        The context whose parts are used again.
+    """
+    names = [part.name for part in fields(StudioApiContext) if part.init]
+    assert names[-2:] == ["studio_policy_gateway", "eda_process_limits"]
+    again = StudioApiContext(*(getattr(configured_context, name) for name in names))
+    assert again.eda_process_limits == configured_context.eda_process_limits
+    assert isinstance(again.studio_decisions, RecordedDecisions)
 
 
 def test_a_configured_audit_log_path_gives_the_jsonl_sink(tmp_path: Path) -> None:

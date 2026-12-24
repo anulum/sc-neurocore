@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn, cast
 
@@ -68,8 +68,12 @@ class StudioApiContext:
     studio_browser_login_throttle: StudioBrowserLoginThrottle
     studio_job_manager: StudioJobService
     studio_policy_gateway: PolicyGateway
-    studio_decisions: RecordedDecisions
     eda_process_limits: EdaProcessLimits
+    studio_decisions: RecordedDecisions = field(init=False)
+
+    def __post_init__(self) -> None:
+        """Put the recorded decisions in front of the gateway."""
+        self.studio_decisions = RecordedDecisions(self.studio_policy_gateway)
 
     def run_studio_process_job_sync(
         self,
@@ -311,7 +315,6 @@ def _assemble_context(
     audit_sink = _build_audit_sink(settings)
     identity = _build_identity(settings)
     sessions, throttle = _build_browser_guards(settings)
-    gateway = PolicyGateway(audit_sink=audit_sink)
     return StudioApiContext(
         app=app,
         settings=settings,
@@ -323,8 +326,7 @@ def _assemble_context(
         studio_browser_session_manager=sessions,
         studio_browser_login_throttle=throttle,
         studio_job_manager=_build_job_manager(settings, isolated),
-        studio_policy_gateway=gateway,
-        studio_decisions=RecordedDecisions(gateway),
+        studio_policy_gateway=PolicyGateway(audit_sink=audit_sink),
         eda_process_limits=EdaProcessLimits(
             cpu_seconds=settings.eda_process_cpu_seconds,
             address_space_bytes=settings.eda_process_memory_bytes,

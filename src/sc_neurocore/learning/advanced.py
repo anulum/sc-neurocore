@@ -21,6 +21,8 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.utils.deprecation import deprecated
+
 # --- Surrogate gradient for BPTT ---
 
 SURROGATE_BETA = 25.0  # steepness of fast-sigmoid surrogate
@@ -576,9 +578,9 @@ class HomeostaticPlasticity:
             raise RuntimeError("attach a population first")
         network, population = self._attached
         incoming = [p for p in network.projections if p.target is population]
-        self.update(spikes[population], incoming)
+        self.scale(spikes[population], incoming)
 
-    def update(self, spikes: np.ndarray[Any, Any], projections: Iterable[Any]) -> float:
+    def scale(self, spikes: np.ndarray[Any, Any], projections: Iterable[Any]) -> float:
         """Take the spikes of one step and scale the weights of the given projections.
 
         Parameters
@@ -601,6 +603,21 @@ class HomeostaticPlasticity:
         for projection in projections:
             projection.data *= scale
         return scale
+
+    @deprecated(since="4.4.0", removal="5.0.0", alternative="HomeostaticPlasticity.attach")
+    def update(self, population: Any) -> None:
+        """Scale the projections that a population names in ``_projections``, as in 4.3.0.
+
+        No population of this package names any, so the call changes no weight of a network. It
+        takes voltages above 0.9 for spikes, although a neuron resets its voltage after one.
+
+        Parameters
+        ----------
+        population : Any
+            Object with ``voltages``.
+        """
+        voltages = _require_1d_finite(population.voltages, "population voltages")
+        self.scale(voltages > 0.9, getattr(population, "_projections", ()))
 
 
 class ShortTermPlasticity:

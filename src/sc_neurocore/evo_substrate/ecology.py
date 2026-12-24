@@ -130,6 +130,9 @@ class ExtinctionDetector:
 # ── Co-Evolution (Predator-Prey) ────────────────────────────
 
 
+# Compared by fields the roles would be equal, for they have none. The decorator itself stays
+# because 4.3.0 offered the __init__ that it writes.
+@dataclass(eq=False, repr=False)
 class CoevoRole(Enum):
     """Identify an organism's role in a co-evolutionary interaction."""
 

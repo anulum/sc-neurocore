@@ -30370,8 +30370,10 @@ The weights onto a population that stays silent grow without a bound.
   - Scale the network's projections onto a population after every step.
 - **observe_step**(spikes)
   - Scale the attached projections; the network calls this after each step.
-- **update**(spikes, projections)
+- **scale**(spikes, projections)
   - Take the spikes of one step and scale the weights of the given projections.
+- **update**(population)
+  - Scale the projections that a population names in ``_projections``, as in 4.3.0.
 
 ### Class `ShortTermPlasticity`
 Tsodyks-Markram short-term plasticity (STP).
@@ -53033,6 +53035,8 @@ Build standalone recording routes over the configured job and storage authority.
 ### Class `StudioApiContext`
 Hold the collaborators shared across Studio route responsibilities.
 
+- **__post_init__**()
+  - Put the recorded decisions in front of the gateway.
 - **run_studio_process_job_sync**(\*, kind, owner, task_path, payload, include_job_receipt)
   - Run one importable task through the bounded process worker.
 
