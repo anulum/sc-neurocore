@@ -36,41 +36,26 @@ impl<const N: usize> RingBuffer<N> {
         }
     }
 
+    /// Integer mean of the retained samples, or zero when empty.
     #[inline]
     pub fn mean(&self) -> u32 {
         if self.count == 0 {
             return 0;
         }
-        let mut sum: u64 = 0;
-        for i in 0..self.count {
-            sum += self.buf[i] as u64;
-        }
+        let sum: u64 = self.buf[..self.count].iter().copied().map(u64::from).sum();
         (sum / self.count as u64) as u32
     }
 
+    /// Largest retained sample, or zero when empty.
     #[inline]
     pub fn max(&self) -> u32 {
-        let mut m: u32 = 0;
-        for i in 0..self.count {
-            if self.buf[i] > m {
-                m = self.buf[i];
-            }
-        }
-        m
+        self.buf[..self.count].iter().copied().max().unwrap_or(0)
     }
 
+    /// Smallest retained sample, or zero when empty.
     #[inline]
     pub fn min(&self) -> u32 {
-        if self.count == 0 {
-            return 0;
-        }
-        let mut m: u32 = u32::MAX;
-        for i in 0..self.count {
-            if self.buf[i] < m {
-                m = self.buf[i];
-            }
-        }
-        m
+        self.buf[..self.count].iter().copied().min().unwrap_or(0)
     }
 
     pub const fn len(&self) -> usize {
@@ -236,6 +221,15 @@ mod tests {
         }
         assert_eq!(rb.len(), 4);
         assert_eq!(rb.last(), Some(7));
+        assert_eq!((rb.min(), rb.mean(), rb.max()), (4, 5, 7));
+        rb.clear();
+        assert_eq!((rb.min(), rb.mean(), rb.max()), (0, 0, 0));
+        rb.push(u32::MAX);
+        rb.push(u32::MAX);
+        assert_eq!(
+            (rb.min(), rb.mean(), rb.max()),
+            (u32::MAX, u32::MAX, u32::MAX)
+        );
     }
 
     #[test]

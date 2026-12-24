@@ -153,11 +153,9 @@ impl NetworkRunner {
     /// Returns the output spike mask of the final layer.
     pub fn tick(&mut self, input_popcount: u32) -> u64 {
         let mut current_input = input_popcount;
-        for i in 0..self.num_layers {
-            if let Some(ref mut layer) = self.layers[i] {
-                layer.tick(current_input);
-                current_input = layer.output_popcount();
-            }
+        for layer in self.layers[..self.num_layers].iter_mut().flatten() {
+            layer.tick(current_input);
+            current_input = layer.output_popcount();
         }
         self.total_ticks += 1;
         self.layers[self.num_layers.saturating_sub(1)]
@@ -167,23 +165,19 @@ impl NetworkRunner {
 
     /// Reset the entire network.
     pub fn reset(&mut self) {
-        for i in 0..self.num_layers {
-            if let Some(ref mut layer) = self.layers[i] {
-                layer.reset();
-            }
+        for layer in self.layers[..self.num_layers].iter_mut().flatten() {
+            layer.reset();
         }
         self.total_ticks = 0;
     }
 
     /// Get total spike count across all layers for the last tick.
     pub fn total_spikes(&self) -> u32 {
-        let mut total = 0u32;
-        for i in 0..self.num_layers {
-            if let Some(ref layer) = self.layers[i] {
-                total += layer.output_popcount();
-            }
-        }
-        total
+        self.layers[..self.num_layers]
+            .iter()
+            .flatten()
+            .map(LayerState::output_popcount)
+            .sum()
     }
 }
 
