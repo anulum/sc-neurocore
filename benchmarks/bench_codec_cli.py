@@ -30,6 +30,32 @@ from typing import NotRequired, TypedDict, cast
 from zipfile import ZipFile
 
 
+CLI_SOURCES = (
+    "benchmarks/bench_codec_cli.py",
+    "benchmarks/bench_isi_codec.py",
+    "benchmarks/bench_predictive_codec.py",
+    "benchmarks/bench_simulation_spike_recording.py",
+    "benchmarks/isi_codec_timing.py",
+    "src/sc_neurocore/bci_studio/bci_studio.py",
+    "src/sc_neurocore/cli/codec/__init__.py",
+    "src/sc_neurocore/cli/codec/file.py",
+    "src/sc_neurocore/cli/codec/legacy_rle.py",
+    "src/sc_neurocore/cli/codec/recording.py",
+    "src/sc_neurocore/cli/codec/routes.py",
+    "src/sc_neurocore/cli/codec/samples.py",
+    "src/sc_neurocore/cli/commands/codec.py",
+    "src/sc_neurocore/cli/parser.py",
+    "src/sc_neurocore/network/_spike_capture.py",
+    "src/sc_neurocore/network/monitor.py",
+    "src/sc_neurocore/network/network.py",
+    "src/sc_neurocore/network/population.py",
+    "src/sc_neurocore/network/spike_recording.py",
+    "src/sc_neurocore/network/spike_recording_descriptor.py",
+    "src/sc_neurocore/network/stimulus.py",
+    "src/sc_neurocore/neurons/equation_builder.py",
+)
+
+
 class Recording(TypedDict):
     """Configuration passed to the recorded CLI benchmark."""
 
@@ -243,7 +269,12 @@ def main() -> None:
 
     # Use the shared corpus generator and verify files against the supplied wheels.
     sys.path.insert(0, str(checkout / "tools"))
-    from installed_codec_acceptance import _benchmark, _installation, _optional_version, _origin
+    from installed_codec_acceptance import (
+        _installation,
+        _optional_version,
+        _origin,
+        codec_source_hashes,
+    )
 
     distribution = importlib.metadata.distribution("sc-neurocore")
     installed = _installation(checkout, args.base_wheel, args.engine_wheel, "native")
@@ -289,16 +320,7 @@ def main() -> None:
     report = {
         "schema": 1,
         "recorded_at_utc": datetime.now(UTC).isoformat(),
-        "source_sha256": {
-            **cast(dict[str, str], _benchmark(checkout, args.processor)["source_hashes"]),
-            "benchmarks/bench_codec_cli.py": _sha(Path(__file__)),
-            "benchmarks/bench_simulation_spike_recording.py": _sha(
-                benchmarks / "bench_simulation_spike_recording.py"
-            ),
-            "src/sc_neurocore/cli/commands/codec.py": _sha(
-                checkout / "src/sc_neurocore/cli/commands/codec.py"
-            ),
-        },
+        "source_sha256": codec_source_hashes(checkout, CLI_SOURCES),
         "runner_sha256": _sha(Path(__file__)),
         "reference_sha256": _sha(baseline),
         "repetitions": repetitions,

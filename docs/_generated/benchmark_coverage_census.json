@@ -2681,6 +2681,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_codec_cli.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
@@ -2694,7 +2695,8 @@
         "src/sc_neurocore/network/network.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2702,13 +2704,15 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_codec_cli.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_windows.json"
@@ -2716,6 +2720,8 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_codec_cli.py",
+        "benchmarks/bench_codec_file_workflows.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
@@ -2723,7 +2729,8 @@
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows.json"
@@ -2731,6 +2738,8 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_codec_cli.py",
+        "benchmarks/bench_codec_file_workflows.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
@@ -2738,7 +2747,8 @@
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows_windows.json"
@@ -2869,7 +2879,8 @@
         "requirements/wheels-test.txt",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
@@ -2882,7 +2893,8 @@
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "tools/installed_codec_acceptance.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_windows.json"

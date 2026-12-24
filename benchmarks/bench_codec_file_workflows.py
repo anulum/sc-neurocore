@@ -30,22 +30,11 @@ if TYPE_CHECKING:
     from bench_codec_cli import Comparison
     from codec_file_workflow import Artifacts
 
-_SOURCES = (
-    "benchmarks/bench_codec_cli.py",
+FILE_SOURCES = (
     "benchmarks/bench_codec_file_workflows.py",
     "benchmarks/codec_file_workflow.py",
     "benchmarks/fixtures/codec_cli_pcm16.wav",
     "benchmarks/results/codec_cli_backends.json",
-    "tools/installed_codec_acceptance.py",
-    "tools/installed_codec_cases.py",
-    "src/sc_neurocore/cli/commands/codec.py",
-    "src/sc_neurocore/cli/codec/file.py",
-    "src/sc_neurocore/cli/codec/recording.py",
-    "src/sc_neurocore/cli/codec/routes.py",
-    "src/sc_neurocore/cli/codec/samples.py",
-    "src/sc_neurocore/cli/codec/legacy_rle.py",
-    "engine/Cargo.toml",
-    "Cargo.lock",
 )
 
 
@@ -158,8 +147,13 @@ def main() -> None:
         parser.error("choose a new output file")
     sys.path.insert(0, str(benchmarks))
     sys.path.insert(0, str(checkout / "tools"))
-    from bench_codec_cli import Reference, _make_inputs, _run, _sha
-    from installed_codec_acceptance import _benchmark, _installation, _optional_version, _origin
+    from bench_codec_cli import CLI_SOURCES, Reference, _make_inputs, _run, _sha
+    from installed_codec_acceptance import (
+        _installation,
+        _optional_version,
+        _origin,
+        codec_source_hashes,
+    )
 
     installed = _installation(checkout, args.base_wheel, args.engine_wheel, "native")
     with ZipFile(args.base_wheel) as wheel:
@@ -206,8 +200,6 @@ def main() -> None:
             )
             for row in entries
         ]
-    source_hashes = cast(dict[str, str], _benchmark(checkout, args.processor)["source_hashes"])
-    source_hashes.update({name: _sha(checkout / name) for name in _SOURCES})
     report = {
         "schema": 1,
         "started_utc": started.isoformat(),
@@ -235,7 +227,7 @@ def main() -> None:
                 for package in ("numpy", "scipy", "zstandard", "PyWavelets")
             },
         },
-        "source_sha256": source_hashes,
+        "source_sha256": codec_source_hashes(checkout, CLI_SOURCES + FILE_SOURCES),
         "installation": installed,
         "console_sha256": _sha(console),
         "cli_module": cli_module,

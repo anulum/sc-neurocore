@@ -10,12 +10,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
 
 import pytest
-from benchmarks.bench_codec_cli import Reference, expected_payload
+from benchmarks.bench_codec_cli import CLI_SOURCES, Reference, expected_payload
+from benchmarks.bench_codec_file_workflows import FILE_SOURCES
+from tools.installed_codec_acceptance import codec_source_hashes
 
 from sc_neurocore.cli import main
 from sc_neurocore.spike_codec.waveform_compression import section_method
@@ -68,3 +71,31 @@ def test_waveform_packet_reference(variant: str, capsys: pytest.CaptureFixture[s
         )
     assert (sample["packet_sha256"], sample["payload_bytes"]) == packet
     assert sample["decoded_sha256"] == decoded
+
+
+def test_recording_sources() -> None:
+    """Check both platforms against current checkout bytes for each recording runner."""
+    root = Path(__file__).resolve().parents[1]
+    installed = codec_source_hashes(root)
+    console = codec_source_hashes(root, CLI_SOURCES)
+    files = codec_source_hashes(root, CLI_SOURCES + FILE_SOURCES)
+    assert installed.items() < console.items() < files.items()
+    for stem, field, sources in (
+        ("installed_codec_backends", "source_hashes", installed),
+        ("codec_cli_backends", "source_sha256", console),
+        ("codec_file_workflows", "source_sha256", files),
+    ):
+        for name in (stem, stem.removesuffix("_backends") + "_windows"):
+            report = root / "benchmarks" / "results" / f"{name}.json"
+            assert json.loads(report.read_bytes())[field].keys() <= sources.keys()
+        assert list(sources) == sorted(sources)
+    for name, digest in files.items():
+        assert name == Path(name).as_posix()
+        assert hashlib.sha256((root / name).read_bytes()).hexdigest() == digest
+
+
+def test_missing_recording_source() -> None:
+    """Refuse to publish an incomplete inventory if a runner input disappears."""
+    root = Path(__file__).resolve().parents[1]
+    with pytest.raises(FileNotFoundError, match="missing-runner"):
+        codec_source_hashes(root, ("benchmarks/missing-runner.py",))

@@ -215,14 +215,34 @@ def _accept(case: Case, profile: str, repetitions: int) -> dict[str, object]:
     }
 
 
-def _benchmark(checkout: Path, processor: str) -> dict[str, object]:
-    """Record the measured host, thread limits, and source inputs beside raw times."""
-    from numpy import __version__ as numpy_version
-    from scipy import __version__ as scipy_version
+def codec_source_hashes(checkout: Path, extra: tuple[str, ...] = ()) -> dict[str, str]:
+    """Hash the installed comparison sources and any additional runner inputs.
 
+    Parameters
+    ----------
+    checkout : Path
+        Root of the checkout used to build the measured wheels.
+    extra : tuple[str, ...], default=()
+        Additional paths relative to that root for console or file measurements.
+
+    Returns
+    -------
+    dict[str, str]
+        SHA-256 digests keyed by portable paths, sorted independently of the host.
+    """
     files = [
         checkout / name
         for name in (
+            *extra,
+            "bridge/.cargo/config.toml",
+            "engine/rust-toolchain.toml",
+            "requirements/build.txt",
+            "requirements/hub.txt",
+            "requirements/maturin.txt",
+            "requirements/runtime.txt",
+            "requirements/wheels-test.txt",
+            "src/sc_neurocore/__init__.py",
+            "src/sc_neurocore/neurons/stochastic_lif.py",
             "Cargo.lock",
             "Cargo.toml",
             "pyproject.toml",
@@ -252,6 +272,15 @@ def _benchmark(checkout: Path, processor: str) -> dict[str, object]:
         ("engine/src/bindings", "waveform*.rs"),
     ):
         files.extend((checkout / directory).rglob(pattern))
+    names = {path.relative_to(checkout).as_posix() for path in files}
+    return {name: _hash((checkout / name).read_bytes()) for name in sorted(names)}
+
+
+def _benchmark(checkout: Path, processor: str) -> dict[str, object]:
+    """Record the measured host, thread limits, and source inputs beside raw times."""
+    from numpy import __version__ as numpy_version
+    from scipy import __version__ as scipy_version
+
     return {
         "recorded_at_utc": datetime.now(UTC).isoformat(),
         "processor": processor,
@@ -273,10 +302,7 @@ def _benchmark(checkout: Path, processor: str) -> dict[str, object]:
         "scipy": scipy_version,
         "zstandard": _optional_version("zstandard"),
         "pywavelets": _optional_version("PyWavelets"),
-        "source_hashes": {
-            path.relative_to(checkout).as_posix(): _hash(path.read_bytes())
-            for path in sorted(set(files))
-        },
+        "source_hashes": codec_source_hashes(checkout),
     }
 
 

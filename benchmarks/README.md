@@ -99,6 +99,23 @@ gate, so the comparison cannot run before the commit.
 
 ### Recording codec command line
 
+The installed API, console and file runners hash their source files directly
+from the checkout on Linux and Windows. Each runner includes the build inputs
+and codec implementations. The console runner adds the command and simulation
+sources. The file runner also hashes its fixture, scripts and reference report.
+Use the same revision and compare the path lists before comparing times.
+Keep the original digests with each run. Older reports can list fewer inputs.
+
+Before building and after measuring, compare each source file byte for byte
+with its blob in the recorded Git commit. Reject the run if a file is missing
+or differs. For example, compare `git hash-object --no-filters <path>` with
+`git rev-parse <commit>:<path>` from the root of the checkout. On Windows,
+Git can normalise CRLF to LF and hide a change in the bytes that the runner
+reads. For an exported source tree, compare the raw SHA-256 digests with
+those of the committed blobs. Record the revision and both checks with the
+measurement. For the file workflows, check the generated CLI reference
+against the final report from the same campaign.
+
 Install the base wheel and its matching engine in a clean environment
 with the pinned `requirements/wheels-test.txt` dependencies. Run from
 outside the checkout in an existing output directory. Choose an available
