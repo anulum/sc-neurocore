@@ -415,6 +415,18 @@ jobs:
           test -r "${drivers[0]}"
           echo "VK_DRIVER_FILES=${drivers[0]}" >> "$GITHUB_ENV"
           echo "XDG_RUNTIME_DIR=$(mktemp -d)" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: matrix.suite == 'engine'
+        with:
+          python-version: "3.14.11"
+      - name: Test the coverage check on a small Rust crate
+        if: matrix.suite == 'engine'
+        env:
+          SC_NEUROCORE_REQUIRE_RUST_COVERAGE: "1"
+        run: |
+          python -m venv "$RUNNER_TEMP/coverage-tests"
+          "$RUNNER_TEMP/coverage-tests/bin/python" -m pip install --require-hashes -r requirements/wheels-test.txt
+          "$RUNNER_TEMP/coverage-tests/bin/python" -m pytest -q -o addopts= tests/test_tools/test_rust_coverage.py
       - name: Measure Rust line coverage against the recorded and base revision counts
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

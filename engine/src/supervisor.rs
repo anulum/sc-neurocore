@@ -563,26 +563,10 @@ mod tests {
         true
     }
 
-    #[test]
-    fn a_verifier_that_ends_without_a_verdict_is_reported_not_counted_as_safe() {
-        let outcome = run_supervisor_steps_with_flags(
-            4,
-            7,
-            1,
-            0,
-            0,
-            0,
-            50,
-            &RunFlags::new(),
-            panicking_verifier,
-        );
-        assert_eq!(outcome, Err(SupervisorExecutionError::VerifierEnded));
-    }
-
-    #[test]
-    fn a_forced_shutdown_is_reported_as_such_and_trips_no_safety_flag() {
+    /// Derive a deadline from a complete run on this host.
+    fn supervisor_patience() -> Duration {
         // A run of one step starts and ends both threads: what this host needs for that sets
-        // how long the forced run may take to end. It has a thread of its own, because a run
+        // how long a stopped run may take to end. It has a thread of its own, because a run
         // binds its thread to a processor.
         let begun = Instant::now();
         let single = thread::spawn(|| {
@@ -599,9 +583,62 @@ mod tests {
             )
         });
         assert_eq!(single.join().expect("the single step returns"), Ok(1));
-        let patience =
-            (begun.elapsed() * 1000).clamp(Duration::from_secs(30), Duration::from_secs(600));
+        (begun.elapsed() * 1000).clamp(Duration::from_secs(30), Duration::from_secs(600))
+    }
 
+    /// Fail a lost stop promptly even for a control loop with no step limit.
+    fn await_stop(
+        run: thread::JoinHandle<Result<u64, SupervisorExecutionError>>,
+        patience: Duration,
+    ) -> Result<u64, SupervisorExecutionError> {
+        let waiting = Instant::now();
+        loop {
+            assert!(waiting.elapsed() < patience, "the supervisor did not stop");
+            thread::sleep(Duration::from_millis(1));
+            if run.is_finished() {
+                return run.join().expect("the run thread returns");
+            }
+        }
+    }
+
+    /// Only the verifier can stop this run, by closing the channel or refusing a snapshot.
+    fn run_until_verdict(
+        verify: fn(&PetriNetSnapshot, usize) -> bool,
+    ) -> Result<u64, SupervisorExecutionError> {
+        let patience = supervisor_patience();
+        let run = thread::spawn(move || {
+            run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 0, &RunFlags::new(), verify)
+        });
+        await_stop(run, patience)
+    }
+
+    #[test]
+    fn a_verifier_that_ends_without_a_verdict_is_reported_not_counted_as_safe() {
+        assert_eq!(
+            run_until_verdict(panicking_verifier),
+            Err(SupervisorExecutionError::VerifierEnded)
+        );
+    }
+
+    #[test]
+    fn a_full_channel_drops_a_snapshot_but_not_the_run() {
+        use std::sync::atomic::AtomicU64;
+
+        // With one offer per step a gap proves that the producer filled the channel
+        // and continued until the verifier could receive a later snapshot.
+        static LAST_STEP: AtomicU64 = AtomicU64::new(0);
+        LAST_STEP.store(0, Ordering::Relaxed);
+        let outcome = run_until_verdict(|snapshot, _| {
+            thread::sleep(Duration::from_millis(1));
+            let previous = LAST_STEP.swap(snapshot.step_index, Ordering::Relaxed);
+            snapshot.step_index == previous + 1
+        });
+        assert_eq!(outcome, Err(SupervisorExecutionError::SafetyViolation));
+    }
+
+    #[test]
+    fn a_forced_shutdown_is_reported_as_such_and_trips_no_safety_flag() {
+        let patience = supervisor_patience();
         // Claim the run before starting its worker, just as Python does before detaching.
         // One stop must suffice even if the worker has not taken its first step.
         let flags = Arc::new(RunFlags::new());
@@ -611,15 +648,7 @@ mod tests {
             run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 0, &worker, accepting_verifier)
         });
         assert!(flags.force_shutdown());
-        let waiting = Instant::now();
-        while !run.is_finished() {
-            assert!(
-                waiting.elapsed() < patience,
-                "a forced shutdown did not end the run"
-            );
-            thread::sleep(Duration::from_millis(1));
-        }
-        let outcome = run.join().expect("the run thread returns");
+        let outcome = await_stop(run, patience);
         assert_eq!(outcome, Err(SupervisorExecutionError::ForcedShutdown));
         assert!(active.finish());
         assert!(!flags.tripped());

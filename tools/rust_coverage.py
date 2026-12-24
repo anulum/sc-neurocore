@@ -14,11 +14,62 @@ import argparse
 from fractions import Fraction
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import tomllib
 
 FLOORS = Path("tools/rust_coverage.toml")
+ENGINE_KEYS = ("engine:avx2", "engine:avx512")
+
+
+def engine_key(cpuinfo: str) -> str:
+    """Select the measured dispatch profile shared by all Linux processors.
+
+    Parameters
+    ----------
+    cpuinfo : str
+        Linux processor blocks with model names and flags.
+
+    Returns
+    -------
+    str
+        Engine record name for the supported dispatch paths.
+
+    Raises
+    ------
+    ValueError
+        When the common flags are insufficient or dispatch could vary by core.
+    """
+    blocks = re.split(r"\n(?:[ \t]*\n)+|\n(?=processor[ \t]*:)", cpuinfo.strip())
+    models = set()
+    flags: list[set[str]] = []
+    for block in blocks:
+        model = "unknown processor"
+        features = []
+        for line in block.splitlines():
+            key, _, value = line.partition(":")
+            if key.strip() == "model name":
+                model = value.strip()
+            elif key.strip() == "flags":
+                features.append(set(value.split()))
+        models.add(model)
+        if len(features) > 1:
+            raise ValueError(f"Ambiguous flags for {model}")
+        flags.append(features[0] if features else set())
+
+    common = set.intersection(*flags)
+    wide = {"avx512f", "avx512bw", "avx512_vpopcntdq"}
+    required = {"avx2", "fma", "popcnt"}
+    if any(wide & features for features in flags):
+        required.update(wide)
+    missing = required - common
+    if missing:
+        raise ValueError(
+            f"Unsupported engine CPU {', '.join(sorted(models))}: "
+            f"missing common flags {', '.join(sorted(missing))}"
+        )
+    return "engine:avx512" if wide <= common else "engine:avx2"
 
 
 def floors(text: str) -> dict[str, Fraction]:
@@ -54,7 +105,7 @@ def floors(text: str) -> dict[str, Fraction]:
     return result
 
 
-def measure(key: str) -> Fraction:
+def measure(key: str) -> tuple[int, int]:
     """Run one locked test cohort in a clean coverage profile.
 
     Parameters
@@ -64,8 +115,8 @@ def measure(key: str) -> Fraction:
 
     Returns
     -------
-    Fraction
-        Measured source line ratio from a freshly generated LLVM report.
+    tuple[int, int]
+        Covered and total source lines from a freshly generated LLVM report.
 
     Raises
     ------
@@ -108,7 +159,65 @@ def measure(key: str) -> Fraction:
         if counts["covered"] < counts["count"]:
             path = Path(source["filename"]).resolve().relative_to(Path.cwd())
             print(f"{path}: {counts['count'] - counts['covered']} uncovered lines")
-    return Fraction(covered, total)
+    return covered, total
+
+
+def valid_ledger(
+    current: dict[str, Fraction], recorded: dict[str, list[int]], base: Path | None
+) -> bool:
+    """Check both engine profiles and every floor before selecting a suite.
+
+    Parameters
+    ----------
+    current : dict[str, Fraction]
+        Exact fractions in the current ledger.
+    recorded : dict[str, list[int]]
+        Original counts before fraction reduction.
+    base : Path | None
+        Previous ledger for regression checks, when available.
+
+    Returns
+    -------
+    bool
+        Whether the ledger keeps every floor and counts the same engine lines.
+    """
+    if base:
+        previous = floors(base.read_text(encoding="utf-8"))
+        for key, minimum in previous.items():
+            if key not in current or current[key] < minimum:
+                print(f"Removed or reduced Rust coverage floor for {key}")
+                return False
+    engine = {key for key in current if key.partition(":")[0] == "engine"}
+    if engine != set(ENGINE_KEYS):
+        print(f"Expected exactly {', '.join(ENGINE_KEYS)} for engine coverage")
+        return False
+    if len({recorded[key][1] for key in engine}) != 1:
+        print("Both engine profiles must count the same total source lines")
+        return False
+    return True
+
+
+def parse_args() -> argparse.Namespace:
+    """Read the suite and restrict processor inspection to the engine.
+
+    Returns
+    -------
+    argparse.Namespace
+        Validated command line arguments.
+    """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("suite", choices=("engine", "standalone"))
+    parser.add_argument("--base", type=Path)
+    parser.add_argument(
+        "--inspect-cpuinfo",
+        type=Path,
+        metavar="FILE",
+        help="Validate the ledger and show the engine record for FILE without running Cargo.",
+    )
+    args = parser.parse_args()
+    if args.inspect_cpuinfo and args.suite != "engine":
+        parser.error("--inspect-cpuinfo requires engine")
+    return args
 
 
 def main() -> int:
@@ -119,29 +228,37 @@ def main() -> int:
     int
         Zero on success, one for a dropped floor or an unrecorded measurement.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("suite", choices=("engine", "standalone"))
-    parser.add_argument("--base", type=Path)
-    args = parser.parse_args()
-    current = floors(FLOORS.read_text(encoding="utf-8"))
-    if args.base:
-        previous = floors(args.base.read_text(encoding="utf-8"))
-        for key, minimum in previous.items():
-            if key not in current or current[key] < minimum:
-                print(f"Removed or reduced Rust coverage floor for {key}")
-                return 1
-    selected = [
-        key for key in current if (key.partition(":")[0] == "engine") == (args.suite == "engine")
-    ]
+    args = parse_args()
+    text = FLOORS.read_text(encoding="utf-8")
+    current = floors(text)
+    recorded = tomllib.loads(text)
+    if not valid_ledger(current, recorded, args.base):
+        return 1
+    selected = [key for key in current if key not in ENGINE_KEYS]
+    if args.suite == "engine":
+        source = args.inspect_cpuinfo or Path("/proc/cpuinfo")
+        try:
+            profile = engine_key(source.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            print(error)
+            return 1
+        print(f"Rust coverage profile: {profile}", flush=True)
+        if args.inspect_cpuinfo:
+            return 0
+        selected = [profile]
     if not selected:
         print(f"No Rust coverage targets for {args.suite}")
         return 1
     failed = False
     for key in selected:
-        actual = measure(key)
+        counts = measure("engine" if key in ENGINE_KEYS else key)
+        actual = Fraction(*counts)
         if actual < current[key]:
             print(f"{key} fell below {current[key]}")
             failed = True
+        elif key in ENGINE_KEYS and list(counts) != recorded[key]:
+            failed = True
+            print(f"{key} counts changed. Verify and record the new counts in {FLOORS}.")
         elif actual > current[key]:
             failed = True
             print(f"{key} improved. Record the higher counts in {FLOORS}.")

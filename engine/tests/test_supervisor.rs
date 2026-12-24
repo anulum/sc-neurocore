@@ -77,6 +77,14 @@ fn bounded_supervisor_run_returns_exact_step_count() {
 }
 
 #[test]
+fn a_missing_verifier_core_preserves_the_bounded_step_count() {
+    let executed = run_supervisor_steps(8, 7, 1, 0, 0, usize::MAX, 2)
+        .expect("a missing core should leave the verifier free to run");
+
+    assert_eq!(executed, 2);
+}
+
+#[test]
 fn supervisor_rejects_zero_neuron_execution_request() {
     let err = run_supervisor_steps(0, 7, 1, 0, 0, 1, 2)
         .expect_err("zero-neuron execution must fail closed");

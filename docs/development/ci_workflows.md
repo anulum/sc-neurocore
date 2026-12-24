@@ -99,7 +99,28 @@ instrumentation in the two builds.
 Run `python3 tools/rust_coverage.py engine` or `python3 tools/rust_coverage.py standalone`
 from the repository root with the Linux dependencies and Rust versions in
 `v3-engine.yml`. Set `RUST_TEST_THREADS=1` to match CI. Each run lists files with
-uncovered lines. Record higher covered and total line counts in
-`tools/rust_coverage.toml` in the same change. The check compares exact fractions,
-rejects regressions and requires recording improvements. Pull requests and
-pushes to main also check that prior thresholds survive the change.
+uncovered lines. Pull requests and pushes to main compare every recorded
+fraction with its base revision, including the engine profile the runner
+cannot execute.
+
+The engine selects SIMD kernels at runtime. Measure the same revision on
+both Linux processor classes before updating `tools/rust_coverage.toml`:
+
+1. On a host with AVX2, FMA and POPCNT and none of the three AVX-512 flags
+   below, run `python3 tools/rust_coverage.py engine` for `engine:avx2`.
+2. On a host with those base features plus `avx512f`, `avx512bw` and
+   `avx512_vpopcntdq`, run the same command for `engine:avx512`.
+3. Compare the printed covered and total counts. Both profiles must have
+   the same total. Record the exact pair for each in the same change and
+   rerun on both hosts. Investigate regressions before updating the file.
+   The standalone command keeps its own per-crate thresholds.
+
+The check reads every processor block in `/proc/cpuinfo` before starting
+Cargo. Incomplete or mixed feature sets are refused. If a hosted runner
+lacks the required CPU features, rerun the job on another runner. Keep
+the recorded counts unchanged. The engine job first checks the coverage
+tool on a small Rust crate with the pinned nightly and cargo-llvm-cov.
+To diagnose a saved processor listing, run
+`python3 tools/rust_coverage.py engine --inspect-cpuinfo FILE`.
+This prints the selected record or the missing flags without measuring
+coverage. A saved listing cannot override runtime dispatch.
