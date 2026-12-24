@@ -206,6 +206,23 @@ describe("buildAnalysisJobRequest fail-closed conditions", () => {
   });
 });
 
+it.each([
+  ["ode", "", ["dv/dt = 1", "dw/dT = -w"], false],
+  ["ode", "lif", [], false],
+  ["model", "", ["words"], false],
+  ["model", "lif", ["words"], true],
+] as const)("with the source %s and the model %j, equations %j are asked about: %s", (sourceMode, selectedModelName, equations, ok) => {
+  const built = buildAnalysisJobRequest({ ...modelInput, sourceMode, selectedModelName, equations: [...equations] }, { analysis: "fi_curve" });
+  expect(built).toMatchObject(ok ? { ok } : { ok, error: "analysis_request_equations_unreadable" });
+});
+
+it.each(["threshold", "reset"] as const)("a %s over two lines is asked about only with its equations", (rule) => {
+  const input = { ...modelInput, equations: ["dv/dt = 1"], [rule]: "v = 0\n+ 1" };
+  expect(buildAnalysisJobRequest({ ...input, sourceMode: "ode" }, { analysis: "fi_curve" }))
+    .toEqual({ ok: false, error: "analysis_request_equations_unreadable" });
+  expect(buildAnalysisJobRequest({ ...input, sourceMode: "model", selectedModelName: "lif" }, { analysis: "fi_curve" })).toMatchObject({ ok: true });
+});
+
 it("keeps a legacy integer model seed finite without converting it to Number", () => {
   const input = { ...modelInput, modelParams: { ...modelInput.modelParams, seed: 9223372036854775807n } };
   expect(validateStudioSimulationCoreNumerics(input)).toBeNull();

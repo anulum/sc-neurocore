@@ -23,6 +23,7 @@ import type { ModelParameters } from "./modelInputs";
  */
 
 import type { AnalysisJobKind, AnalysisJobRequestBody } from "./api/client";
+import { equationProblem } from "./studioEquationText";
 import {
   studioBifurcationRequest,
   studioFICurveRequest,
@@ -179,6 +180,11 @@ export function buildAnalysisJobRequest(
   const coreError = validateStudioSimulationCoreNumerics(input);
   if (coreError !== null) {
     return { ok: false, error: coreError };
+  }
+
+  // The page builds this request while it is drawn, so equations that a person is still writing are no exception here.
+  if ((input.sourceMode === "ode" || input.selectedModelName === "") && equationProblem(input) !== null) {
+    return { ok: false, error: "analysis_request_equations_unreadable" };
   }
 
   const base = studioSimulationConfig(input);

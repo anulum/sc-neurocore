@@ -12,6 +12,7 @@ import { readEquationIrConfiguration, type EquationIrConfiguration } from "./equ
 import { parseStudioJson, stringifyStudioJson } from "./studioJson";
 import { saveStudioGraphWorkspace, restoreStudioGraphWorkspace, type StudioGraphWorkspaceInput, type StudioGraphWorkspaceRestoreState } from "./studioGraphWorkspace";
 import { failureText } from "./failureText";
+import { requireStudioEquations, storedEquations } from "./studioEquationText";
 
 /**
  * Keeping named experiment snapshots in the browser, and reading them back.
@@ -277,7 +278,7 @@ export function studioSavedSessionRestoreState(
     ...(state.graphPopulations === undefined && state.graphProjections === undefined
       ? {} : restoreStudioGraphWorkspace(state)),
     sourceMode: sourceModeValue(state.sourceMode),
-    equations: stringArrayValue(state.equations),
+    equations: storedEquations(stringArrayValue(state.equations)),
     threshold: stringValue(state.threshold, ""),
     reset: stringValue(state.reset, ""),
     odeParams: numberRecordValue(state.odeParams),
@@ -489,7 +490,7 @@ export function captureAndStoreStudioSession(
   storage: StudioSavedSessionStorage | null = browserSavedSessionStorage(),
 ): StudioSessionSavedState {
   let state: Record<string, unknown>;
-  try { state = studioSavedSessionState(input); }
+  try { requireStudioEquations(input); state = studioSavedSessionState(input); }
   catch (failure) {
     return { savedSessions: [...sessions], sessionWriteResult: {
       status: "failed", message: `The current workspace could not be captured: ${failureText(failure)}`,

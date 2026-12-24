@@ -4,237 +4,330 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — the custom-ODE editor and the text it writes back to the store
+// SC-NeuroCore — the custom-ODE editor as it is installed, the text it writes to the store, its note, and the run that follows
 // @vitest-environment happy-dom
 
-import { act } from "react";
+import { loader } from "@monaco-editor/react";
+import type { Window } from "happy-dom";
+import type * as Monaco from "monaco-editor";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { ODE_LANGUAGE_ID, registerODELanguage } from "../ode-language";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { ODE_LANGUAGE_ID } from "../ode-language";
+import { useStudioStore } from "../stores/studio";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import EquationEditor from "./EquationEditor";
 
-/** What the editor wrapper was handed on its last render. */
-interface EditorProps {
-  height: string;
-  defaultLanguage: string;
-  value: string;
-  theme: string;
-  options: Record<string, unknown>;
-  onChange: (value: string | undefined) => void;
-  beforeMount: (monaco: unknown) => void;
-}
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const headers = settings.requestHeaders;
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+let monaco: typeof Monaco;
+/** The overview ruler as Monaco sets it by itself. */
+let lanes = 0;
+let host: HTMLElement;
+let root: Root;
+let editor: Monaco.editor.IStandaloneCodeEditor;
 
-const editor = vi.hoisted(() => ({ props: null as EditorProps | null }));
+beforeAll(async () => {
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  // Monaco asks the browser's clipboard for leave when it is loaded, which this DOM does not have.
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  monaco = await import("monaco-editor");
+  // The overview ruler is drawn on a canvas, and this DOM has none.
+  lanes = monaco.editor.EditorOptions.overviewRulerLanes.defaultValue;
+  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
+  // The page loads the installed editor from its own address; here it comes from the same package.
+  loader.config({ monaco });
+}, 90_000);
 
-const store = vi.hoisted(() => ({
-  equations: ["dv/dt = -v / tau"],
-  threshold: "v > 1",
-  reset: "v = 0",
-  setEquations: vi.fn(),
-  setThreshold: vi.fn(),
-  setReset: vi.fn(),
-}));
-
-vi.mock("@monaco-editor/react", () => ({
-  default: (props: EditorProps) => {
-    editor.props = props;
-    return <div className="editor-stand-in" />;
-  },
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => store,
-}));
-
-vi.mock("../ode-language", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../ode-language")>();
-  return { ...actual, registerODELanguage: vi.fn() };
-});
-
-let root: Root | undefined;
-let container: HTMLDivElement;
-
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  editor.props = null;
-  store.equations = ["dv/dt = -v / tau"];
-  store.threshold = "v > 1";
-  store.reset = "v = 0";
-  store.setEquations.mockClear();
-  store.setThreshold.mockClear();
-  store.setReset.mockClear();
-  vi.mocked(registerODELanguage).mockClear();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
+beforeEach(async () => {
+  useStudioStore.setState({ sourceMode: "ode", equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0", duration: 5 });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  root.render(<EquationEditor />);
+  await expect.poll(() => monaco.editor.getEditors().length, { timeout: 20_000 }).toBe(1);
+  const [mounted] = monaco.editor.getEditors();
+  if (mounted === undefined) throw new Error("The page has no editor.");
+  editor = mounted as Monaco.editor.IStandaloneCodeEditor;
+  // The page listens to the editor only once it has taken its own "Loading..." away.
+  await expect.poll(() => host.textContent.includes("Loading...")).toBe(false);
+  await drawn();
+}, 30_000);
 
 afterEach(async () => {
-  await act(async () => { root?.unmount(); await Promise.resolve(); });
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
+  root.unmount();
+  await expect.poll(() => monaco.editor.getEditors().length).toBe(0);
+  host.remove();
+  // An edit asks for a run a moment later. It must not begin in the case after this one.
+  await new Promise((settle) => { setTimeout(settle, STUDIO_AUTO_SIMULATE_DELAY_MS); });
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 20_000 }).toBe(false);
+  await dom.happyDOM.waitUntilComplete();
+  useStudioStore.setState(initial, true);
+}, 30_000);
+
+afterAll(async () => {
+  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
+  Reflect.deleteProperty(navigator, "clipboard");
+  settings.requestHeaders = headers;
+  await server?.stop();
 });
 
-/**
- * Mount the editor and return what its wrapper was handed.
- *
- * @returns The wrapper's props.
- */
-async function mount(): Promise<EditorProps> {
-  await act(async () => { root?.render(<EquationEditor />); await Promise.resolve(); });
-  if (editor.props === null) throw new Error("the editor wrapper was not rendered");
-  return editor.props;
+/** What the store holds of the editor's text. */
+const held = () => ({ equations: get().equations, threshold: get().threshold, reset: get().reset });
+
+/** The sentences of the note below the editor, as they are announced. */
+const said = () => [...host.querySelectorAll('.equation-note [role="status"] p')].map((sentence) => sentence.textContent);
+
+/** The line that the note quotes, or null when it quotes none. */
+const quoted = () => host.querySelector(".equation-note code")?.textContent ?? null;
+
+/** Let React draw what the store holds now. */
+const drawn = () => new Promise((settle) => { setTimeout(settle, 20); });
+
+/** Select the whole text, as a person does before writing something else. */
+function selectAll(): void {
+  editor.setSelection(editor.getModel()?.getFullModelRange() ?? new monaco.Range(1, 1, 1, 1));
 }
 
-describe("EquationEditor", () => {
-  it("writes the equations, then the threshold and reset as comment lines", async () => {
-    store.equations = ["dv/dt = -v / tau", "dw/dt = -w"];
-    const props = await mount();
-    expect(props.value).toBe("dv/dt = -v / tau\ndw/dt = -w\n\n# threshold: v > 1\n# reset: v = 0");
-    expect(container.querySelector(".monaco-wrapper .editor-stand-in")).not.toBeNull();
+/**
+ * Put a text in place of the whole one, as a person pastes it.
+ *
+ * @param text - The new text.
+ */
+async function paste(text: string): Promise<void> {
+  selectAll();
+  editor.trigger("keyboard", "paste", { text });
+  await drawn();
+}
+
+/**
+ * Type a text key by key, and look at the editor after each.
+ *
+ * @param text - What is typed.
+ */
+async function type(text: string): Promise<void> {
+  for (const key of text) {
+    editor.trigger("keyboard", "type", { text: key });
+    await drawn();
+  }
+}
+
+/** The text before the caret. */
+function beforeCaret(): string {
+  const caret = editor.getPosition();
+  if (caret === null) throw new Error("The editor has no caret.");
+  return editor.getModel()?.getValueInRange(new monaco.Range(1, 1, caret.lineNumber, caret.column)) ?? "";
+}
+
+describe("the equation editor", () => {
+  it("shows the equations, then the threshold and the reset as comment lines, and says when there is none", async () => {
+    expect(editor.getValue()).toBe("dv/dt = -v / 10\n\n# threshold: v > 1\n# reset: v = 0");
+    useStudioStore.setState({ equations: ["dv/dt = -v / 10", "dw/dt = -w"], threshold: "", reset: "" });
+    await drawn();
+    expect(editor.getValue()).toBe("dv/dt = -v / 10\ndw/dt = -w\n\n# threshold: (none)\n# reset: (none)");
   });
 
-  it("marks a missing threshold and reset as none", async () => {
-    store.threshold = "";
-    store.reset = "";
-    const props = await mount();
-    expect(props.value).toBe("dv/dt = -v / tau\n\n# threshold: (none)\n# reset: (none)");
+  it("knows the Studio's language and theme, and shows nothing but the text", async () => {
+    expect(editor.getModel()?.getLanguageId()).toBe(ODE_LANGUAGE_ID);
+    // The line as the reader sees it: a derivative, blanks, an operator and so on, each of its own kind.
+    expect(monaco.editor.tokenize("dv/dt = 2 # leak", ODE_LANGUAGE_ID)[0]?.map(({ type: kind }) => kind))
+      .toEqual(["keyword.derivative.ode", "white.ode", "operator.ode", "white.ode", "number.ode", "white.ode", "comment.ode"]);
+    expect(editor.getContainerDomNode().closest(".monaco-wrapper")).not.toBeNull();
+    // The Studio's dark ground instead of Monaco's own.
+    await expect.poll(() => /--vscode-editor-background: (#\w+)/.exec(document.querySelector(".monaco-colors")?.textContent ?? "")?.[1]).toBe("#0d1117");
+    const { EditorOption } = monaco.editor;
+    expect(editor.getOption(EditorOption.minimap).enabled).toBe(false);
+    expect(editor.getOption(EditorOption.lineNumbers).renderType).toBe(monaco.editor.RenderLineNumbersType.Off);
+    expect(editor.getOption(EditorOption.wordWrap)).toBe("on");
+    expect(host.querySelector<HTMLElement>(".monaco-wrapper section")?.style.height).toBe("180px");
   });
 
-  it("opens in the Studio's own language and theme, with the chrome turned down", async () => {
-    const props = await mount();
-    expect(props.defaultLanguage).toBe(ODE_LANGUAGE_ID);
-    expect(props.theme).toBe("sc-ode-dark");
-    expect(props.height).toBe("180px");
-    expect(props.options).toMatchObject({ minimap: { enabled: false }, lineNumbers: "off", wordWrap: "on" });
+  it("lets Tab and Shift+Tab leave it, and is named after its visible heading", () => {
+    // WCAG 2.1.2, measured in Chromium: Monaco kept Tab, Shift+Tab and Escape then Tab, and only its own
+    // Ctrl+M let Tab leave; its default name, "Editor content", did not say so. Equations need no tab
+    // characters, so Tab moves the focus as it does everywhere else.
+    const before = editor.getValue();
+    const input = host.querySelector("textarea");
+    expect(input?.getAttribute("aria-label")).toMatch(/^Equations/);
+    editor.focus();
+    for (const shiftKey of [false, true]) {
+      const tab = new KeyboardEvent("keydown", { key: "Tab", code: "Tab", keyCode: 9, shiftKey, bubbles: true, cancelable: true });
+      input?.dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(false);
+    }
+    expect(editor.getValue()).toBe(before);
   });
 
-  it("lets Tab and Shift+Tab leave the editor, and names it after its visible heading", async () => {
-    // WCAG 2.1.2, measured in Chromium: Monaco kept Tab, Shift+Tab and
-    // Escape then Tab, and only its own Ctrl+M toggle let Tab leave; its
-    // default name, "Editor content", did not say so. Equations need no
-    // tab characters, so Tab moves focus as it does everywhere else.
-    const props = await mount();
-    expect(props.options).toMatchObject({ tabFocusMode: true, ariaLabel: "Equations" });
+  it("carries changed equations, threshold and reset to the store, and the next run uses them", async () => {
+    await paste("  dv/dt = 1  \n# a note\n# threshold: v > 200\n# reset: v = -1");
+    expect(held()).toEqual({ equations: ["dv/dt = 1"], threshold: "v > 200", reset: "v = -1" });
+    // One unit of voltage per millisecond, over the five of the run.
+    await expect.poll(() => {
+      const voltage = get().result?.states.v ?? [];
+      return (voltage.at(-1) ?? 0) - (voltage[0] ?? 0);
+    }, { timeout: 30_000 }).toBeCloseTo(5, 0);
+    expect(get().error).toBeNull();
+  }, 60_000);
+
+  it("clears a threshold and a reset marked as none", async () => {
+    await paste("dv/dt = -v\n# threshold: (none)\n# reset: (none)");
+    expect(held()).toEqual({ equations: ["dv/dt = -v"], threshold: "", reset: "" });
   });
 
-  it("registers the language before the editor mounts", async () => {
-    const props = await mount();
-    const monaco = { languages: {} };
-    props.beforeMount(monaco);
-    expect(registerODELanguage).toHaveBeenCalledWith(monaco);
+  it("hands over each line that is no remark, and names the first that is no equation", async () => {
+    await paste("dv/dt = 1\n# a note\nv = v + 1\ndw/dT = -w\n# threshold: v > 1\n# reset: v = 0");
+    expect(held()).toEqual({ equations: ["dv/dt = 1", "v = v + 1", "dw/dT = -w"], threshold: "v > 1", reset: "v = 0" });
+    expect(said()).toEqual(["2 lines are not equations, the first is line 3. Nothing is run or saved until every line is written as dv/dt = … or begins with # as a remark."]);
+    expect(quoted()).toBe("v = v + 1");
+    await paste("dv/dt = 1\ndw/dT = -w\n# threshold: v > 1\n# reset: v = 0");
+    expect(said()).toEqual(["Line 2 is not an equation. Nothing is run or saved until every line is written as dv/dt = … or begins with # as a remark."]);
+    expect(quoted()).toBe("dw/dT = -w");
+    await paste("dv/dt = 1\ndw/dt = -w\n# threshold: v > 1\n# reset: v = 0");
+    expect([said(), quoted()]).toEqual([[], null]);
   });
 
-  it("carries edited equations, threshold and reset back to the store", async () => {
-    const props = await mount();
-    props.onChange("  dv/dt = (I - v) / tau  \n# a note\nv = v + 1\ndelta = 2\n# threshold: v > 2\n# reset: v = -1");
-    expect(store.setEquations).toHaveBeenCalledWith(["dv/dt = (I - v) / tau"]);
-    expect(store.setThreshold).toHaveBeenCalledWith("v > 2");
-    expect(store.setReset).toHaveBeenCalledWith("v = -1");
+  it.each(["", "# only a note"])("holds no equation, and says so, once its text is %j", async (text) => {
+    const before = get().result;
+    if (text === "") {
+      selectAll();
+      editor.trigger("keyboard", "deleteLeft", null);
+      await drawn();
+    } else await paste(text);
+    expect(editor.getValue()).toBe(text);
+    expect(held()).toEqual({ equations: [], threshold: "v > 1", reset: "v = 0" });
+    expect([said(), quoted()]).toEqual([[
+      "There is no equation. Nothing is run or saved until there is one, written as dv/dt = …",
+      "The text does not state the threshold. The one before still applies: v > 1. To remove it, write # threshold: (none)",
+      "The text does not state the reset. The one before still applies: v = 0. To remove it, write # reset: (none)",
+    ], null]);
+    // Nothing runs by itself, neither these equations nor the ones before.
+    await new Promise((settle) => { setTimeout(settle, 2 * STUDIO_AUTO_SIMULATE_DELAY_MS); });
+    expect(get()).toMatchObject({ isSimulating: false, error: null });
+    expect(get().result).toBe(before);
   });
 
-  it("clears a threshold or reset marked as none", async () => {
-    const props = await mount();
-    props.onChange("dv/dt = -v\n# threshold: (none)\n# reset: (none)");
-    expect(store.setThreshold).toHaveBeenCalledWith("");
-    expect(store.setReset).toHaveBeenCalledWith("");
+  it("names each rule that still applies without standing in the text, and none that does not", async () => {
+    await paste("dv/dt = -v\n# reset: v = 0");
+    expect(said()).toEqual(["The text does not state the threshold. The one before still applies: v > 1. To remove it, write # threshold: (none)"]);
+    await paste("dv/dt = -v\n# threshold: (none)");
+    expect(said()).toEqual(["The text does not state the reset. The one before still applies: v = 0. To remove it, write # reset: (none)"]);
+    await paste("dv/dt = -v\n# reset: (none)");
+    expect([said(), held()]).toEqual([[], { equations: ["dv/dt = -v"], threshold: "", reset: "" }]);
   });
 
-  it("keeps the equations, threshold and reset that an edit leaves out", async () => {
-    const props = await mount();
-    props.onChange("# only a note");
-    expect(store.setEquations).not.toHaveBeenCalled();
-    expect(store.setThreshold).toHaveBeenCalledWith("v > 1");
-    expect(store.setReset).toHaveBeenCalledWith("v = 0");
+  it.each([
+    ["dv/dt, dw/dt", "dv/dt = 1\ndw/dt = 0\ndv/dt = 2\ndw/dt = 1\n# threshold: v > 1\n# reset: v = 0", ["dv/dt = 1", "dw/dt = 0", "dv/dt = 2", "dw/dt = 1"]],
+    ["the threshold", "dv/dt = 1\n# threshold: v > 1\n# threshold: v > 200\n# reset: v = 0", ["dv/dt = 1", "# threshold: v > 200"]],
+    ["the reset", "dv/dt = 1\n# threshold: v > 1\n# reset: v = 0\n# reset: v = 0", ["dv/dt = 1", "# reset: v = 0"]],
+  ])("runs nothing while there is more than one line for %s, and names it", async (what, text, equations) => {
+    const before = get().result;
+    await paste(text);
+    expect(said()).toEqual([`There is more than one line for ${what}. Nothing is run or saved until each has one.`]);
+    expect(quoted()).toBeNull();
+    expect(held()).toEqual({ equations, threshold: "v > 1", reset: "v = 0" });
+    await new Promise((settle) => { setTimeout(settle, 2 * STUDIO_AUTO_SIMULATE_DELAY_MS); });
+    expect(get()).toMatchObject({ isSimulating: false, error: null });
+    expect(get().result).toBe(before);
   });
 
-  it("ignores the empty value the editor reports while it loads", async () => {
-    const props = await mount();
-    props.onChange(undefined);
-    props.onChange("");
-    expect(store.setEquations).not.toHaveBeenCalled();
-    expect(store.setThreshold).not.toHaveBeenCalled();
-    expect(store.setReset).not.toHaveBeenCalled();
+  it.each([
+    ["two equations", { equations: ["dv/dt = 1\r\ndw/dt = 2"], threshold: "v > 1", reset: "v = 0" }, "dv/dt = 1\r\ndw/dt = 2",
+      { equations: ["dv/dt = 1", "dw/dt = 2"], threshold: "v > 1", reset: "v = 0" }],
+    ["a reset and an equation", { equations: ["dv/dt = 1"], threshold: "v > 1", reset: "v = 0\ndw/dt = 2" }, "v = 0\ndw/dt = 2",
+      { equations: ["dv/dt = 1", "dw/dt = 2"], threshold: "v > 1", reset: "v = 0" }],
+  ])("leaves a stored text of %s as it is, and says so until it is edited", async (_, stored, broken, edited) => {
+    useStudioStore.setState(stored);
+    await drawn();
+    // Its lines read well one by one, so nothing but this sentence says that it is no such text.
+    expect([said(), quoted()]).toEqual([[`"${broken}" is stored as one text with a line break, and earlier versions may have used only its first line. `
+      + "Nothing is run or saved until you edit the text; each line then counts by itself."], null]);
+    expect(held()).toEqual(stored);
+    editor.setPosition({ lineNumber: 1, column: 1 });
+    await type(" ");
+    expect(held()).toEqual(edited);
+    expect(said()).toEqual([]);
+  });
+
+  it("names a mistyped line of a stored text like any other", async () => {
+    useStudioStore.setState({ threshold: "(v >\n1)" });
+    await drawn();
+    expect(said()).toEqual(["Line 4 is not an equation. Nothing is run or saved until every line is written as dv/dt = … or begins with # as a remark."]);
+    expect(quoted()).toBe("1)");
+  });
+
+  it("writes nothing to the store while it is loaded", () => {
+    expect(held()).toEqual({ equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0" });
+    expect(said()).toEqual([]);
   });
 });
 
-/**
- * Hand the editor's text to its change handler, as a key press does, and
- * re-render with the store the handler wrote to.
- *
- * @param text - The whole text the editor holds after the key.
- * @returns What the wrapper was handed next.
- */
-async function type(text: string): Promise<EditorProps> {
-  const before = editor.props;
-  if (before === null) throw new Error("the editor wrapper was not rendered");
-  await act(async () => {
-    before.onChange(text);
-    root?.render(<EquationEditor />);
-    await Promise.resolve();
-  });
-  if (editor.props === null) throw new Error("the editor wrapper was not rendered");
-  return editor.props;
-}
-
-describe("EquationEditor while a person types", () => {
-  beforeEach(() => {
-    // The stand-in store takes what the editor writes, as the Studio's does.
-    store.setEquations.mockImplementation((equations: string[]) => { store.equations = equations; });
-    store.setThreshold.mockImplementation((threshold: string) => { store.threshold = threshold; });
-    store.setReset.mockImplementation((reset: string) => { store.reset = reset; });
-  });
-
-  afterEach(() => {
-    store.setEquations.mockReset();
-    store.setThreshold.mockReset();
-    store.setReset.mockReset();
-  });
-
-  it("hands the typed text back unchanged, also once it reads as an equation", async () => {
-    await mount();
-    // Select all, then type: each prefix is the editor's whole text after one more key.
+describe("while a person types", () => {
+  it("leaves the text and the caret alone, also once it reads as an equation", async () => {
+    selectAll();
+    // The editor closes a bracket by itself, and types over it when the person does.
     const typed = "dv/dt = (-v + 1) / 10";
     for (let end = 1; end <= typed.length; end += 1) {
-      expect((await type(typed.slice(0, end))).value).toBe(typed.slice(0, end));
+      await type(typed.charAt(end - 1));
+      expect(beforeCaret()).toBe(typed.slice(0, end));
     }
-    expect(store.equations).toEqual([typed]);
-    expect(store.threshold).toBe("v > 1");
-    expect(store.reset).toBe("v = 0");
+    expect(editor.getValue()).toBe(typed);
+    expect(held()).toEqual({ equations: [typed], threshold: "v > 1", reset: "v = 0" });
   });
 
-  it("keeps a typed line's own spacing and a threshold typed below it", async () => {
-    await mount();
-    const typed = "  dv/dt = -v / 2  \n# threshold: v > 2";
-    expect((await type(typed)).value).toBe(typed);
-    expect(store.equations).toEqual(["dv/dt = -v / 2"]);
-    expect(store.threshold).toBe("v > 2");
+  it("keeps a line's own spacing and a threshold typed below it", async () => {
+    selectAll();
+    await type("  dv/dt = -v / 2  ");
+    await paste(`${editor.getValue()}\n# threshold: v > 2`);
+    expect(editor.getValue()).toBe("  dv/dt = -v / 2  \n# threshold: v > 2");
+    expect(held()).toMatchObject({ equations: ["dv/dt = -v / 2"], threshold: "v > 2" });
   });
 
-  it("still shows a change made elsewhere, such as a chosen template, over what was typed", async () => {
-    await mount();
-    await type("dv/dt = (-v + 1) / 10");
-    store.equations = ["dx/dt = 1"];
-    store.threshold = "x > 2";
-    await act(async () => { root?.render(<EquationEditor />); await Promise.resolve(); });
-    expect(editor.props?.value).toBe("dx/dt = 1\n\n# threshold: x > 2\n# reset: v = 0");
-  });
-
-  it("shows the rendering, not old typed text, when the store comes back to what was typed", async () => {
-    await mount();
-    // Type an equation with no threshold line: the store keeps its threshold and reset.
+  it("shows a change made elsewhere, and not the old text when the store comes back to what was typed", async () => {
+    selectAll();
     await type("dv/dt = -v / 2");
-    // A template is chosen elsewhere, and shown.
-    store.equations = ["dx/dt = 1"];
-    store.threshold = "x > 2";
-    await act(async () => { root?.render(<EquationEditor />); await Promise.resolve(); });
-    expect(editor.props?.value).toBe("dx/dt = 1\n\n# threshold: x > 2\n# reset: v = 0");
+    const typed = held();
+    // A template is chosen.
+    useStudioStore.setState({ equations: ["dx/dt = 1"], threshold: "x > 2" });
+    await drawn();
+    expect(editor.getValue()).toBe("dx/dt = 1\n\n# threshold: x > 2\n# reset: v = 0");
     // A saved project brings back exactly the state the typed text led to.
-    store.equations = ["dv/dt = -v / 2"];
-    store.threshold = "v > 1";
-    store.reset = "v = 0";
-    await act(async () => { root?.render(<EquationEditor />); await Promise.resolve(); });
-    expect(editor.props?.value).toBe("dv/dt = -v / 2\n\n# threshold: v > 1\n# reset: v = 0");
+    useStudioStore.setState(typed);
+    await drawn();
+    expect(editor.getValue()).toBe("dv/dt = -v / 2\n\n# threshold: v > 1\n# reset: v = 0");
+  });
+
+  it.each([
+    ["a remark beside the same equation", "# mine alone\ndv/dt = -v / 10\n# threshold: v > 1\n# reset: v = 0"],
+    ["a remark alone", "# mine alone"],
+  ])("ends %s when other work with the same equation is opened", async (_, text) => {
+    await paste(text);
+    expect(editor.getValue()).toBe(text);
+    // What a project brings is a list of its own, also when it says the same.
+    useStudioStore.setState({ equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0" });
+    await drawn();
+    expect(editor.getValue()).toBe("dv/dt = -v / 10\n\n# threshold: v > 1\n# reset: v = 0");
+    expect(said()).toEqual([]);
+  });
+
+  it.each([["threshold", "v > 9"], ["reset", "v = 9"]] as const)("shows a %s that is changed elsewhere", async (rule, value) => {
+    await paste("dv/dt = -v / 10 # mine\n# threshold: v > 1\n# reset: v = 0");
+    useStudioStore.setState({ [rule]: value });
+    await drawn();
+    expect(editor.getValue()).toContain(`# ${rule}: ${value}`);
+  });
+
+  it("keeps the text while something else on the page changes", async () => {
+    const text = "# mine alone\ndv/dt = -v / 10";
+    await paste(text);
+    useStudioStore.setState({ duration: 7 });
+    await drawn();
+    expect(editor.getValue()).toBe(text);
   });
 });

@@ -51,6 +51,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   analysis_request_current_invalid: "The input current must be a finite number.",
   analysis_request_dt_invalid: "The time step must be a positive, finite number.",
   analysis_request_duration_invalid: "The duration must be a positive, finite number.",
+  analysis_request_equations_unreadable: "The equations cannot be used yet; the note below the editor says why.",
   analysis_request_model_params_invalid: "Every model parameter must be a finite number.",
   analysis_request_ode_params_invalid: "Every equation parameter must be a finite number.",
   analysis_request_ode_init_invalid: "Every initial value must be a finite number.",

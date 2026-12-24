@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio simulation and analysis run actions
 
 import { runStoreSimulation } from "./studioSimulation";
+import { equationProblem, requireStudioEquations } from "../studioEquationText";
 import { studioNullclineRanges } from "../studioNullclineRanges";
 import {
   fetchPrecision,
@@ -104,6 +105,8 @@ export function createStudioRunActions(
   return {
   autoSimulate: () => {
     debounceTimer = scheduleStudioAutoSimulation(debounceTimer, () => {
+      // An equation that is being written is no run a person asked for. The editor says what is missing.
+      if (get().sourceMode === "ode" && equationProblem(get()) !== null) return;
       void get().runSimulation();
     });
   },
@@ -191,6 +194,7 @@ export function createStudioRunActions(
   }, "compare", studioComparisonKey),
 
   runNullclines: () => runStoreDirectAnalysis(get, studioStageSet("analyse", get, set), async (s) => {
+    requireStudioEquations(s);
     if (s.sourceMode !== "ode" || s.equations.length < 2) {
       throw new Error("Nullclines need 2+ variable ODE in custom mode");
     }

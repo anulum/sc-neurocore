@@ -205,8 +205,8 @@ it("stays on screen while an equation cannot be identified and runs again once i
     expect(host.querySelector("#studio-title")).not.toBeNull();
     const written = [...get().equations];
 
-    // A reader can paste half of a surrogate pair. It has no UTF-8 form, so the experiment has no key.
-    act(() => { get().setEquations([...written, `# ${String.fromCharCode(0xd800)}`]); });
+    // A reader can paste half of a surrogate pair into an equation. It has no UTF-8 form, so the experiment has no key.
+    act(() => { get().setEquations([...written, `dw/dt = 0 ${String.fromCharCode(0xd800)}`]); });
     await settle();
     expect(host.querySelector("#studio-title")).not.toBeNull();
     // The edit schedules a simulation, whose refusal is what the reader is told.

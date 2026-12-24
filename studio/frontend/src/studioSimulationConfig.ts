@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio simulation request builders
 import type { ModelParameters } from "./modelInputs";
 import type { SimulationSeedInput } from "./simulationSeed";
+import { readableEquations } from "./studioEquationText";
 
 /**
  * Turning what the panel holds into the body of a request.
@@ -123,6 +124,7 @@ export interface StudioHeatmapSweepInput {
  *
  * @param input - The configuration the panel holds.
  * @returns The request body for whichever branch is in force.
+ * @throws {Error} When the equations in force cannot be read.
  */
 export function studioSimulationConfig(input: StudioSimulationConfigInput): StudioSimulationRequest {
   if (input.sourceMode === "model" && input.selectedModelName) {
@@ -137,7 +139,7 @@ export function studioSimulationConfig(input: StudioSimulationConfigInput): Stud
     };
   }
   return {
-    equations: input.equations,
+    equations: readableEquations(input),
     threshold: input.threshold || null,
     reset: input.reset || null,
     params: input.odeParams,
@@ -288,13 +290,14 @@ export function precisionFormat(selected: string): string {
  * @param input - The configuration the panel holds.
  * @param qFormat - The fixed-point word format to compare against.
  * @returns The request body.
+ * @throws {Error} When the equations cannot be read.
  */
 export function studioPrecisionRequest(
   input: StudioSimulationConfigInput,
   qFormat: string = DEFAULT_PRECISION_Q_FORMAT,
 ): StudioSimulationRequest {
   return {
-    equations: input.equations,
+    equations: readableEquations(input),
     threshold: input.threshold,
     reset: input.reset,
     params: input.odeParams,

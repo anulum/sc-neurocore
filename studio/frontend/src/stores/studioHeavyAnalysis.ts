@@ -11,6 +11,7 @@ import type { AnalysisJobKind } from "../api/client";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
 import { studioAnalysisFailureState, studioBusyRefusalState } from "../studioAnalysisState";
+import { requireStudioEquations } from "../studioEquationText";
 import { studioAnalysisKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
@@ -93,7 +94,7 @@ function analysisKeyOrFailure(
  * request. An analysis asked for while a run is already in flight is refused,
  * and said so, since two sets of results would race for the same fields. A
  * sweep with a parameter missing is refused by the selection, which names the
- * axis to choose.
+ * axis to choose. Equations that cannot be read are refused before that.
  *
  * Settings the experiment key cannot hold, such as an equation with an unpaired
  * surrogate or an infinite drive, are reported in the store, whether they were
@@ -117,6 +118,12 @@ export async function runStoreHeavyAnalysis(
     return;
   }
   if (kind === "heatmap") set({ heatmapExperimentKey: null });
+  try {
+    requireStudioEquations(s);
+  } catch (error: unknown) {
+    set({ ...studioAnalysisFailureState(error), analysisExperimentKey: null });
+    return;
+  }
   const selection = buildStudioAnalysisJobSelection({
     analysis: kind,
     sourceMode: s.sourceMode,

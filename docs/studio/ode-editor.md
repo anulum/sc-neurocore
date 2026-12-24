@@ -64,6 +64,31 @@ The tokeniser matches common neuroscience parameter naming conventions:
 Any parameter not in the built-in list still gets default styling —
 the tokeniser doesn't reject unknown names.
 
+## What Is Read From the Text
+
+Every line counts as an equation unless it is empty or begins with `#`. The
+note below the editor says where the text and the next run part:
+
+- **A line that is not an equation**, such as `dw/dT = -w`, is named by its
+  place and quoted. Nothing is run, compiled, exported or saved until it is
+  corrected or begins with `#`. The same holds for a text without any equation.
+- **A second line for one variable, for the threshold or for the reset** is named
+  as well, and holds up the same work until each has one.
+- **A rule the text does not state** still applies as it was before, and the
+  note shows it. Write `# threshold: (none)` or `# reset: (none)` to remove it.
+
+Remarks are for the person at the editor. A project or session keeps the
+equations, the threshold and the reset, not the remarks and blank lines around
+them. Opening a project shows that project's own text and ends an unsaved one.
+
+A project that a script has written may hold a line break inside an equation, a
+threshold or a reset. Earlier versions may have used only the first line of such
+a text; two equations in one entry, for example, ran as one. The Studio neither
+splits nor joins it, since that would change the result without a word. The note
+quotes the text, and it is held up like a line that is not an equation until you
+edit it. Each line then counts by itself: keep both equations, or remove the
+second to run what ran before. The stored revision stays as it is.
+
 ## Editor Configuration
 
 The Monaco instance is configured for equation editing:
@@ -98,4 +123,7 @@ before treating an ODE run as hardware evidence.
 
 - `studio/frontend/src/ode-language.ts` — language ID, tokeniser, theme
 - `studio/frontend/src/components/EquationEditor.tsx` — Monaco wrapper
+- `studio/frontend/src/studioEquationText.ts` — reads the text and refuses what is not an equation
+- `studio/frontend/src/studioTypedEquations.ts` — hands a typed text to the store
+- `studio/frontend/src/components/EquationTextNote.tsx` — the note below the editor
 - Language registration happens once via `beforeMount` callback

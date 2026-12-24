@@ -1361,6 +1361,8 @@ input[type="range"]::-moz-range-thumb {
   border-radius: var(--radius);
   overflow: hidden;
 }
+.equation-note { font-size: var(--fs-body); color: var(--text-secondary); overflow-wrap: anywhere; }
+.equation-note p { margin-top: 6px; }
 
 /* --- Responsive layout --- */
 

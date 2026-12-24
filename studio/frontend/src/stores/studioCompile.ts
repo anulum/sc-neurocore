@@ -14,6 +14,7 @@ import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState,
   compilerCosimLoadedState, compilerFailureState, compilerRunStartState,
   compilerVerilogLoadedState, compilerIRLoadedState, compilerSVLoadedState } from "../compilerStoreState";
 import { studioBusyRefusalState } from "../studioAnalysisState";
+import { readableEquations } from "../studioEquationText";
 import type { StudioState } from "./studioTypes";
 
 /** Compiler entry points sharing exclusive request ownership. */
@@ -76,8 +77,10 @@ function plan(state: StudioState, operation: Operation): CompilePlan {
   const request = { equations: state.equations, threshold: state.threshold,
     reset: state.reset, params: state.odeParams, init: state.odeInit };
   return { key: canonicalSealText({ operation, source: "ode", request }),
-    execute: async () => compilerVerilogLoadedState(await compileVerilog(request),
-      { route: "/api/compile", body: request }) };
+    execute: async () => {
+      readableEquations(request);
+      return compilerVerilogLoadedState(await compileVerilog(request), { route: "/api/compile", body: request });
+    } };
 }
 
 /**

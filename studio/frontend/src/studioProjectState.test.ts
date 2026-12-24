@@ -130,6 +130,12 @@ describe("Studio project state helpers", () => {
     }
   });
 
+  it("takes equations and rules over several lines as they are stored, without a remark among the equations", () => {
+    const written = { ...snapshot(), equations: [" dv/dt =\r\n2", "# note"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1" };
+    expect(studioProjectStateFromLoadResponse({ state: written }, fallbackTrainingConfig))
+      .toMatchObject({ equations: [" dv/dt =\r\n2"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1" });
+  });
+
   it("opens legacy revisions with explicit experiment defaults instead of the editor's later values", () => {
     const legacy: Record<string, unknown> = { ...snapshot() };
     delete legacy.frequencyHz;

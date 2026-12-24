@@ -8,6 +8,7 @@
 
 import { hasCosimParity } from "./cosimVerdict";
 import { studioBundleIsCurrent } from "./studioBundleContext";
+import { equationProblem } from "./studioEquationText";
 
 /**
  * Deciding what the guided workflow may call done.
@@ -93,7 +94,7 @@ export function studioGuidedFlowInputs(
       || studioBundleIsCurrent("synthesis", state)
       || decisions.evidenceExportSatisfied,
     modelSelected: state.sourceMode === "ode"
-      ? state.equations.length > 0
+      ? equationProblem(state) === null
       : state.selectedModelName.length > 0,
     simulationComplete: state.result !== null
       && studioResultIsCurrent(state.resultExperimentKey, currentExperimentKey),

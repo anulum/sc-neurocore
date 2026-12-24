@@ -258,3 +258,188 @@ test("native compiler rejects stale responses and displays actual unsupported-pr
   await expect(page.getByRole("alert").filter({ hasText: "The compiler does not support this request." })).toBeVisible();
   await expect(page.getByText("Graph structure valid", { exact: true })).toHaveCount(0);
 });
+
+/** What the browser asked the service to do with equations: the route, and the lines it sent. */
+interface EquationsSent { route: string; equations: string[] }
+
+/**
+ * Note every request that carries equations, from now on.
+ *
+ * @param page - Browser showing the Studio.
+ * @returns The requests, in the order they leave.
+ */
+function equationsSent(page: Page): EquationsSent[] {
+  const sent: EquationsSent[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const body = request.postDataJSON() as { equations?: string[]; state?: { equations: string[] } } | null;
+    const equations = body?.equations ?? body?.state?.equations;
+    if (equations !== undefined) sent.push({ route: new URL(request.url()).pathname, equations });
+  });
+  return sent;
+}
+
+/**
+ * Put a text in place of the whole one in the equation editor, as a person does.
+ *
+ * @param page - Browser showing the equation editor.
+ * @param text - The new text; an empty one takes the old text away.
+ */
+async function writeEquations(page: Page, text: string): Promise<void> {
+  await page.getByRole("textbox", { name: "Equations", exact: true }).press("Control+a");
+  if (text === "") await page.keyboard.press("Backspace");
+  else await page.keyboard.insertText(text);
+}
+
+test("equations are run, saved and exported as they stand in the editor, or not at all", async ({ page }) => {
+  const project = `equations-on-view-${Date.now()}`;
+  await openEquationProject(page, `${project}-before`, { equations: ["dv/dt = 0.25 + I"], threshold: "v > 100", reset: "v = 0" });
+  const note = page.locator(".equation-note");
+  const editor = page.locator(".monaco-wrapper .view-lines");
+  const refusal = page.locator(".error-banner").filter({ hasText: "The equations cannot be used yet: " });
+  const save = async (): Promise<void> => {
+    await page.getByLabel("Save project", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save project", exact: true });
+    await dialog.getByLabel("Project name").fill(project);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  };
+  const started = ["Run", "Generate RTL", "Generate code", "Replay pack"] as const;
+  const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  const sent = equationsSent(page);
+
+  // A rule that does not stand in the text still applies.
+  const threshold = "The one before still applies: v > 100.", reset = "The one before still applies: v = 0.";
+  for (const [text, reason, quoted, refused, applies] of [
+    ["", "There is no equation.", null, "there is none", [threshold, reset]],
+    ["# draft only", "There is no equation.", null, "there is none", [threshold, reset]],
+    ["dv/dt = 0.75 + I\ndw/dT = -w", "Line 2 is not an equation.", "dw/dT = -w", '"dw/dT = -w" is not an equation.', [threshold, reset]],
+    ["dv/dt = 1\ndv/dt = 2\n# threshold: v > 100", "There is more than one line for dv/dt.", null, "there is more than one for dv/dt.", [reset]],
+    ["dv/dt = 1\n# threshold: v > 100\n# threshold: v > 4", "There is more than one line for the threshold.", null,
+      '"# threshold: v > 4" is a second line for the threshold.', [reset]],
+  ] as const) {
+    await writeEquations(page, text);
+    await expect(note.getByRole("status")).toContainText(reason);
+    for (const rule of applies) await expect(note.getByRole("status")).toContainText(rule);
+    await expect(note.locator("code")).toHaveText(quoted === null ? [] : [quoted]);
+    // The panel that offers the analyses says so as well, before anything is started.
+    await expect(page.getByTestId("analysis-job-control-request-error"))
+      .toHaveText("The equations cannot be used yet; the note below the editor says why.");
+    for (const name of started) {
+      await press(name);
+      await expect(refusal).toContainText(refused);
+    }
+    await save();
+    await expect(refusal).toContainText(refused);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  expect(sent).toEqual([]);
+  const missing = await page.request.get(`/api/project/load/${project}`);
+  expect(missing.status()).toBe(404);
+
+  const lines = ["dv/dt = 0.75 + I", "dw/dt = -w"];
+  const ran = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/simulate");
+  await writeEquations(page, [...lines, "# threshold: (none)", "# reset: (none)"].join("\n"));
+  await expect(note).toHaveText("");
+  expect((await ran).status()).toBe(200);
+  await expect(refusal).toHaveCount(0);
+  for (const [name, route] of [
+    ["Generate RTL", "/api/compile"], ["Generate code", "/api/codegen"], ["Replay pack", "/api/export/replay-pack"],
+  ] as const) {
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === route);
+    await press(name);
+    expect((await answered).status(), route).toBe(200);
+    await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  }
+  const kept = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/project/save");
+  await save();
+  expect((await kept).status()).toBe(200);
+  expect(new Set(sent.map(({ route }) => route))).toEqual(
+    new Set(["/api/simulate", "/api/compile", "/api/codegen", "/api/export/replay-pack", "/api/project/save"]));
+  for (const { route, equations } of sent) expect(equations, route).toEqual(lines);
+  const stored = await (await page.request.get(`/api/project/load/${project}`)).json() as { state: EquationIrSourceInput };
+  expect(stored.state).toMatchObject({ equations: lines, threshold: "", reset: "" });
+  await expect(editor).toContainText("dw/dt");
+});
+
+test("a text written for one project does not stay on view in another with the same equations", async ({ page }) => {
+  const source = { equations: ["dv/dt = 0.25 + I"], threshold: "v > 100", reset: "v = 0" };
+  const name = `same-equations-${Date.now()}`;
+  const other = await page.request.post("/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none" },
+    data: { name: `${name}-beta`, state: { sourceMode: "ode", ...source, odeParams: {}, odeInit: { v: 7 }, dt: 0.5,
+      duration: 2, current: 1, protocol: "constant", frequencyHz: 10, seed: null, trial: "replay" } },
+  });
+  expect(other.ok(), await other.text()).toBe(true);
+  await openEquationProject(page, `${name}-alpha`, source);
+  const editor = page.locator(".monaco-wrapper .view-lines");
+  for (const draft of ["# for alpha alone", "# for alpha alone\ndv/dt = 0.25 + I"]) {
+    await writeEquations(page, draft);
+    await expect(editor).toContainText("alpha");
+    const loaded = page.waitForResponse((response) => new URL(response.url()).pathname.startsWith("/api/project/load/"));
+    await page.getByRole("button", { name: `Open project ${name}-beta r1`, exact: true }).click();
+    expect((await loaded).status()).toBe(200);
+    await expect(editor).not.toContainText("alpha");
+    await expect(editor).toContainText("threshold");
+    await expect(page.locator(".equation-note")).toHaveText("");
+  }
+});
+
+test("a stored text with a line break is neither split nor joined, and is held up until it is edited", async ({ page }) => {
+  const state = { sourceMode: "ode", odeParams: {}, odeInit: { v: 0, w: 1 }, dt: 0.5, duration: 4, current: 1, protocol: "constant",
+    frequencyHz: 10, seed: null, trial: "replay" };
+  const settings = { params: {}, init: { v: 0, w: 1 }, dt: 0.5, duration: 4, current: 1, protocol: "constant", frequency_hz: 10, trial: "replay" };
+  const both = ["dv/dt = w + 0 * I", "dw/dt = 2"], rules = { threshold: "v >= 2", reset: "v = 0" };
+  const written = {
+    two: { equations: [both.join("\n")], ...rules },
+    breaks: { equations: ["dv/dt =\r\n2 + 0 * I"], threshold: "(v >=\n2)", reset: "v = (0 +\r\n0)" },
+  };
+  const name = `written-by-a-script-${Date.now()}`;
+  for (const [kind, own] of Object.entries(written)) {
+    const saved = await page.request.post("/api/project/save", {
+      headers: { "Sec-Fetch-Site": "none" }, data: { name: `${name}-${kind}`, state: { ...state, ...own } },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+  }
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  const note = page.locator(".equation-note"), banner = page.locator(".error-banner");
+  /** Open one of them, and see that nothing of it is sent. */
+  const heldUp = async (kind: keyof typeof written, said: string): Promise<void> => {
+    await expect(run).toBeEnabled();
+    const sent = equationsSent(page);
+    await page.getByRole("button", { name: `Open project ${name}-${kind} r1`, exact: true }).click();
+    await expect(note.getByRole("status")).toContainText(said);
+    await run.click();
+    await expect(banner).toContainText("The equations cannot be used yet:");
+    await expect(banner).toContainText("is stored as one text with a line break.");
+    await expect(page.getByTestId("analysis-job-control-request-error")).toBeVisible();
+    expect(sent).toEqual([]);
+  };
+  /** Edit the text, and give the whole request of the run that follows. */
+  const ranAfter = async (edit: () => Promise<unknown>): Promise<unknown> => {
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/simulate");
+    await edit();
+    const response = await answered;
+    expect(response.status(), await response.text()).toBe(200);
+    await expect(note).toHaveText("");
+    return response.request().postDataJSON() as unknown;
+  };
+
+  await heldUp("two", '"dv/dt = w + 0 * I dw/dt = 2" is stored as one text with a line break, and earlier versions may have used only its first line.');
+  expect(await ranAfter(async () => {
+    await page.getByRole("textbox", { name: "Equations", exact: true }).focus();
+    await page.keyboard.press("Control+End");
+    await page.keyboard.press("Space");
+  })).toEqual({ ...settings, equations: both, ...rules });
+
+  await heldUp("breaks", "4 lines are not equations, the first is line 1. Nothing is run or saved");
+  await expect(note.locator("code")).toHaveText("dv/dt =");
+  expect(await ranAfter(() => writeEquations(page, "dv/dt = 2 + 0 * I\n# threshold: (v >= 2)\n# reset: v = (0 + 0)")))
+    .toEqual({ ...settings, equations: ["dv/dt = 2 + 0 * I"], threshold: "(v >= 2)", reset: "v = (0 + 0)" });
+  for (const [kind, own] of Object.entries(written)) {
+    expect(await (await page.request.get(`/api/project/load/${name}-${kind}`)).json()).toMatchObject({ revision: 1, state: own });
+  }
+});

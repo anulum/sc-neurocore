@@ -26,6 +26,7 @@ import { readEventTrainingData, type EventTrainingData } from "./studioEventTrai
 import { readTrainingPreregistration } from "./trainingPreregistration";
 import { readTrainingModelKind, readTrainingTargetProfile } from "./trainingRequest";
 import { StudioRequestError } from "./api/client";
+import { storedEquations } from "./studioEquationText";
 import type {
   DeletedProjectSummary,
   PopulationNode,
@@ -356,7 +357,7 @@ export function studioProjectStateFromLoadResponse(
   const state = recordValue(recordValue(response).state);
   return {
     sourceMode: sourceModeValue(state.sourceMode),
-    equations: stringArrayValue(state.equations),
+    equations: storedEquations(stringArrayValue(state.equations)),
     threshold: stringValue(state.threshold, ""),
     reset: stringValue(state.reset, ""),
     odeParams: numberRecordValue(state.odeParams),

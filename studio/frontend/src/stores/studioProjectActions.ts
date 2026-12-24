@@ -28,6 +28,7 @@ import {
   studioProjectSavedState,
   studioProjectStateFromLoadResponse,
 } from "../studioProjectState";
+import { requireStudioEquations } from "../studioEquationText";
 import { studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { askedNow } from "../personAtPage";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
@@ -56,7 +57,8 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
  * Bind these actions to the Studio store.
  *
  * The server project actions: saving, branching a refused edit, loading, listing, deleting and
- * restoring projects. A save states the revision it was based on, and a save the server refuses as
+ * restoring projects. Work whose equations cannot be read is not saved, and the save says why.
+ * A save states the revision it was based on, and a save the server refuses as
  * stale keeps the edit so that it can be branched. What a person asked for stands at the service even
  * when they sign out before the answer, but the answer changes nothing on the page any more, and a list or
  * a project does not arrive. Loading a project restores its state and shows the restored experiment through
@@ -90,6 +92,7 @@ export function createStudioProjectActions(
     const expected = studioProjectExpectedRevision(projectRevision, name);
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
+      requireStudioEquations(get());
       submitted = structuredClone(studioProjectSaveState(get()));
       const projectSaveResult = await apiSaveProject(name, submitted, expected);
       if (!awaited()) return null;

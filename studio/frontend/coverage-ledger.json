@@ -349,6 +349,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/EquationTextNote.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/EvidenceBundleArtifactList.tsx": {
       "statements": 100,
       "branches": 100
@@ -1051,6 +1055,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/studioEquationText.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/studioEventTrainingData.ts": {
       "statements": 100,
       "branches": 100
@@ -1192,6 +1200,10 @@
       "branches": 100
     },
     "src/studioTrainingStream.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/studioTypedEquations.ts": {
       "statements": 100,
       "branches": 100
     },

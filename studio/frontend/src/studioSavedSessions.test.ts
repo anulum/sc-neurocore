@@ -189,6 +189,13 @@ describe("Studio saved-session persistence", () => {
     });
   });
 
+  it("takes equations and rules over several lines as they are stored, without a remark among the equations", () => {
+    expect(studioSavedSessionRestoreState({
+      ...studioSavedSessionState(demoInput),
+      equations: [" dv/dt =\r\n2", "# note"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1",
+    })).toMatchObject({ equations: [" dv/dt =\r\n2"], threshold: "v >\n1 ", reset: "v = 0;\r\nw = 1" });
+  });
+
   it("falls back safely for malformed restored session fields", () => {
     expect(studioSavedSessionRestoreState({
       current: Number.NaN,
