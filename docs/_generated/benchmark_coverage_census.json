@@ -2469,6 +2469,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/wheels-test.txt",
         "src/sc_neurocore/accel/shd_recordings.py"
@@ -2679,6 +2680,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/build.txt",
         "requirements/hub.txt",
@@ -2696,6 +2698,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
@@ -2708,6 +2711,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
@@ -2720,6 +2724,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
@@ -2732,6 +2737,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
@@ -2844,6 +2850,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/build.txt",
         "requirements/hub.txt",
@@ -2861,6 +2868,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/_world_model.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
@@ -2873,6 +2881,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
@@ -2886,6 +2895,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -4001,6 +4011,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
@@ -4015,6 +4026,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
@@ -4027,6 +4039,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/wheels-test.txt"
       ],
@@ -4037,6 +4050,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/build.txt",
         "requirements/hub.txt",
@@ -4050,6 +4064,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
@@ -4064,6 +4079,7 @@
       "changed": [
         "Cargo.lock",
         "bridge/pyproject.toml",
+        "engine/Cargo.toml",
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",

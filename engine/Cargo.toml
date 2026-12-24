@@ -46,10 +46,10 @@ waveform-zstd = ["dep:zstd"]
 # The Z3-backed safety-verification supervisor (engine/src/supervisor.rs). On by
 # default for the Python wheel; disable with --no-default-features to skip the heavy
 # bundled-Z3 C++ build for fast/instrumented (fuzz) builds that do not need it.
-z3 = ["dep:z3"]
+z3 = ["dep:z3", "dep:core_affinity", "dep:crossbeam-channel"]
 
 [dependencies]
-crossbeam-channel = "0.5"
+crossbeam-channel = { version = "0.5", optional = true }
 crc32fast = "1.5"
 flate2 = { version = "1.1", default-features = false, features = ["zlib"] }
 libz-sys = { version = "1.1", default-features = false, features = ["static"] }
@@ -62,7 +62,7 @@ rand = "0.10"
 rand_chacha = "0.10"
 rand_distr = "0.6"
 rand_xoshiro = "0.8"
-core_affinity = "0.8"
+core_affinity = { version = "0.8", optional = true }
 rayon = "1.10"
 rustfft = "6.2"
 serde = { version = "1.0", features = ["derive"] }
