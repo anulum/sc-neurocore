@@ -30,7 +30,7 @@ export default defineConfig({
     ],
     // The frontend coverage ledger (scripts/coverage-ledger.ts) reads this
     // json-summary. Coverage is off by default; `npm run test:coverage-ledger`
-    // turns it on. Test files and the three test-support modules are not source.
+    // turns it on. Test files and the two test-support modules are not source.
     coverage: {
       provider: "v8",
       ...frontendCoverageScope,
