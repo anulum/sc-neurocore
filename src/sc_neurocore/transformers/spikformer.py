@@ -65,7 +65,6 @@ class SpikeDrivenAttention:
         self.W_k = rng.randn(self.embed_dim, self.embed_dim) * scale
         self.W_v = rng.randn(self.embed_dim, self.embed_dim) * scale
         self.W_out = rng.randn(self.embed_dim, self.embed_dim) * scale
-        # Membrane state for Q/K spike generation
 
     def _spike_fn(
         self, membrane: np.ndarray[Any, Any]
