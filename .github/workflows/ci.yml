@@ -653,7 +653,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shd-platform-coverage"
           export COVERAGE_FILE="$RUNNER_TEMP/shd-platform-coverage/.coverage.windows"
-          python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py tests/test_studio_worker_host.py
+          python -m coverage run -m pytest --no-cov -q tests/test_accel_shd_platform.py tests/test_studio_worker_host.py tests/test_host_memory.py
           python -m coverage combine --keep "$RUNNER_TEMP/shd-platform-coverage"
       - name: Exercise native recorder cleanup with branch coverage
         shell: bash

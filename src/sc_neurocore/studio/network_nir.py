@@ -48,21 +48,26 @@ from typing import Any
 
 import numpy as np
 
+from sc_neurocore.nir_bridge.refusals import NirRefusal
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.network_execution import PROJECTION_LATENCY_STEPS, connectivity_arrays
 from sc_neurocore.studio.network_graph_spec import (
     DEFAULT_DT_MS,
+    MAX_NEURONS,
     GraphRejected,
     GraphSpec,
     PopulationSpec,
     ProjectionSpec,
     resolve_graph,
 )
+from sc_neurocore.studio.nir_compile import MAX_NIR_CONTENT_BYTES, MAX_NIR_UPLOAD_BYTES
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable, require_studio_nir
 
 STUDIO_NIR_EXPORT_SCHEMA_VERSION = "sc-neurocore.studio.nir-export.v1"
 STUDIO_METADATA_KEY = "sc_neurocore.studio"
 NIR_EXPORT_FILENAME = "network.nir"
+#: NIR stores a weight for every pair of neurons: each pair of the largest network twice.
+MAX_NIR_EXPORT_WEIGHTS = 2 * MAX_NEURONS**2
 _LIF_MODEL = "SCLapicqueLIFNeuron"
 _IF_MODEL = "PerfectIntegratorNeuron"
 # PerfectIntegratorNeuron's spike comparison per profile (perfect_integrator.py).
@@ -109,7 +114,8 @@ def graph_to_nir_file(graph: object) -> NIRExport:
     GraphRejected
         When the graph does not validate.
     NIRMappingRefused
-        When a population's model is not an NIR primitive.
+        When a population's model is not an NIR primitive, or the projections
+        become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
     """
     nir = _nir()
     graph_mapping = graph if isinstance(graph, Mapping) else {}
@@ -134,8 +140,9 @@ def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
     Raises
     ------
     NIRMappingRefused
-        When the file is not NIR, holds a node the graph cannot represent, or
-        its tensors do not match the Studio network its metadata describes.
+        When the file is not NIR, refers to values outside itself, is larger than
+        Studio reads, holds a node the graph cannot represent, or its tensors do not
+        match the Studio network its metadata describes.
         Malformed file fields receive authored fixed sentences; generated
         parser and library diagnostics remain only in the exception cause.
     """
@@ -145,13 +152,20 @@ def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
         content = base64.b64decode(content_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise NIRMappingRefused("the NIR import is not valid base64") from exc
+    if len(content) > MAX_NIR_UPLOAD_BYTES:
+        raise NIRMappingRefused(f"the NIR file is larger than {MAX_NIR_UPLOAD_BYTES} bytes")
     nir = _nir()
+    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
+
     with tempfile.TemporaryDirectory(prefix="sc_studio_nir_") as directory:
         path = Path(directory) / NIR_EXPORT_FILENAME
         path.write_bytes(content)
         try:
-            nir_graph = nir.read(path)
-        except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
+            nir_graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
+        except NirRefusal as exc:
+            raise NIRMappingRefused(str(exc)) from exc
+        # NIR reads nested groups by recursion, which ends in a RuntimeError when too deep.
+        except (OSError, KeyError, ValueError, TypeError, AttributeError, RuntimeError) as exc:
             raise NIRMappingRefused("the file is not a readable NIR graph") from exc
     try:
         studio = _studio_metadata(nir_graph.metadata)
@@ -201,6 +215,7 @@ class _NodeNames:
 
 def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[Any, list[str]]:
     """Build the NIR graph of ``spec`` and the notes on what it does not carry."""
+    _refuse_too_many_weights(spec)
     raw_populations = {
         str(item.get("id")): item
         for item in graph.get("populations", [])
@@ -265,6 +280,17 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
         )
     }
     return nir.NIRGraph(nodes=nodes, edges=edges, metadata=metadata), notes
+
+
+def _refuse_too_many_weights(spec: GraphSpec) -> None:
+    """Refuse projections whose dense matrices are larger than a NIR file may be here."""
+    counts = {population.id: population.count for population in spec.populations}
+    weights = sum(counts[item.source] * counts[item.target] for item in spec.projections)
+    if weights > MAX_NIR_EXPORT_WEIGHTS:
+        raise NIRMappingRefused(
+            f"the projections become {weights} weights, because NIR stores one for every pair "
+            f"of neurons; at most {MAX_NIR_EXPORT_WEIGHTS} are written or read here"
+        )
 
 
 def _neuron_primitive(nir: Any, population: PopulationSpec) -> tuple[Any, list[str]]:
@@ -746,6 +772,7 @@ def _foreign_projections(
 
 
 __all__ = [
+    "MAX_NIR_EXPORT_WEIGHTS",
     "NIR_EXPORT_FILENAME",
     "STUDIO_METADATA_KEY",
     "STUDIO_NIR_EXPORT_SCHEMA_VERSION",

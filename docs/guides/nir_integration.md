@@ -36,8 +36,7 @@ from sc_neurocore.nir_bridge import from_nir, to_nir
 # Load a NIR graph from file
 network = from_nir("model.nir", dt=1.0)
 
-# Or from a NIR graph object
-graph = nir.read("model.nir")
+# Or from a nir.NIRGraph that another framework returned
 network = from_nir(graph, dt=1.0)
 
 # Run for 100 timesteps
@@ -114,6 +113,12 @@ rounded to steps and reported as approximations. Nested multi-port graphs used
 as one node still consume/return their first port; `forward_multi()` is the
 explicit named-port surface. These approximations are outside faithful
 snnTorch sequence export.
+
+A graph file has to hold its own values, once and in full: numbers stored plainly
+or with gzip, shuffle or Fletcher-32, and texts stored plainly or with gzip.
+`from_nir` refuses any other file, and one whose values would take more than half
+of the memory of the host, with a `NirRefusal` that names the reason
+([which files are read](../api/nir_bridge.md#which-files-are-read)).
 
 ## Recurrent Connections
 
@@ -419,15 +424,19 @@ from sc_neurocore.nir_bridge import (
     from_nir,
     from_scnetwork,
 )
+from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
 
 network = from_nir("model.nir", dt=1.0)
-neuron_graph = from_scnetwork(network, dt=1.0)
+neuron_graph = from_scnetwork(network, dt=1.0, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
 result = compile_network_to_fpga(neuron_graph, module_name="my_snn")
 
 # result.top_module      → top-level interconnect Verilog
 # result.neuron_modules  → per-type neuron Verilog modules
 # result.weight_rom      → combined weight ROM Verilog
 ```
+
+`max_synapses` refuses a network whose convolutions and poolings, or whose
+connections, need more weights than one weight ROM holds, before they are made.
 
 Or via CLI:
 

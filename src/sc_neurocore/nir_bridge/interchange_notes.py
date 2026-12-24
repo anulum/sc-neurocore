@@ -92,11 +92,18 @@ def read_nir_file_version(path: str | Path) -> str | None:
     -------
     str | None
         The version string, or ``None`` when the file stores no version.
+
+    Raises
+    ------
+    NirRefusal
+        If the version is not stored in the file itself.
     """
     import h5py
 
     from sc_neurocore._hdf5 import hdf5_dataset
+    from sc_neurocore.nir_bridge.file_admission import admit_nir_file
 
+    admit_nir_file(path, members=("version",))
     with h5py.File(str(path), "r") as handle:
         if "version" not in handle:
             return None

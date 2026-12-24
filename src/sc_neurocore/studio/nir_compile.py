@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# © Concepts 1996–2026 Miroslav Sotek. All rights reserved.
-# © Code 2020–2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Studio server-side NIR -> FPGA Verilog compilation
@@ -23,9 +23,13 @@ import tempfile
 from typing import Any, Literal, cast
 
 from sc_neurocore.nir_bridge import compile_network_to_fpga, from_nir, from_scnetwork
+from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
 from sc_neurocore.studio.nir_dependency import require_studio_nir
 
 MAX_NIR_UPLOAD_BYTES = 10 * 1024 * 1024
+#: Most memory that the values of a NIR file may take in Studio. The largest network that
+#: Studio exports needs half of it.
+MAX_NIR_CONTENT_BYTES = 128 * 1024 * 1024
 _HDF5_SIGNATURE = b"\x89HDF\r\n\x1a\n"
 _VALID_MODULE_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 _ALLOWED_SOURCE_KINDS = frozenset({"lfsr", "sobol"})
@@ -92,7 +96,7 @@ def compile_nir_graph(
     if source_kind not in _ALLOWED_SOURCE_KINDS:
         raise ValueError("Invalid source_kind: expected 'lfsr' or 'sobol'.")
     network = from_nir(graph, dt=dt)
-    neuron_graph = from_scnetwork(network, dt=dt)
+    neuron_graph = from_scnetwork(network, dt=dt, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
     result = compile_network_to_fpga(
         neuron_graph,
         module_name=module_name,
@@ -120,12 +124,14 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
 
     Options are forwarded to :func:`compile_nir_graph`. The result also
     records ``nir_version``, the NIR version the document stores (``None``
-    when it stores none).
+    when it stores none). A document that refers to values outside itself, or whose
+    values take more than :data:`MAX_NIR_CONTENT_BYTES`, is refused before NIR reads it.
     """
     module_name = options.get("module_name", "sc_nir_network")
     source_kind = options.get("source_kind", "lfsr")
     validate_nir_upload(data, module_name=module_name, source_kind=source_kind)
-    nir = require_studio_nir()
+    require_studio_nir()
+    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
     from sc_neurocore.nir_bridge.interchange_notes import read_nir_file_version
 
     handle, path = tempfile.mkstemp(suffix=".nir")
@@ -133,7 +139,7 @@ def compile_nir_file_bytes(data: bytes, **options: Any) -> dict[str, Any]:
     try:
         with open(path, "wb") as sink:
             sink.write(data)
-        graph = nir.read(path)
+        graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
         version = read_nir_file_version(path)
     finally:
         os.unlink(path)

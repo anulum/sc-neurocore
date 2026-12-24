@@ -26,7 +26,7 @@ from sc_neurocore.nir_bridge.neuron_graph_contracts import (
     NeuronGraph,
     NeuronSpec,
 )
-from sc_neurocore.nir_bridge.neuron_graph_dense import _weight_matrix_and_bias
+from sc_neurocore.nir_bridge.neuron_graph_dense import DenseRoom, _weight_matrix_and_bias
 from sc_neurocore.nir_bridge.neuron_graph_hierarchy import _inline_single_port_subgraphs
 from sc_neurocore.nir_bridge.neuron_graph_metadata import _broadcast_threshold, _compose_delay_steps
 from sc_neurocore.nir_bridge.neuron_graph_nodes import (
@@ -39,7 +39,9 @@ from sc_neurocore.nir_bridge.neuron_graph_nodes import (
 logger = logging.getLogger("sc_neurocore.nir_bridge.neuron_graph")
 
 
-def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
+def from_scnetwork(
+    network: Any, dt: float | None = None, *, max_synapses: int | None = None
+) -> NeuronGraph:
     """Convert a parsed SCNetwork to the FPGA-targeted neuron graph.
 
     Parameters
@@ -50,6 +52,11 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
         Simulation timestep override. When omitted, each neuron node retains
         its imported timestep and the first population supplies the graph
         timestep.
+    max_synapses : int or None, optional
+        Most weights that the convolutions and poolings may become together, and most
+        that the connections may hold together. When omitted, the memory of the host is
+        the limit. Pass ``fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`` for a network that
+        is going to be compiled.
 
     Returns
     -------
@@ -62,6 +69,8 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
     ValueError
         If nested graph boundaries are ambiguous, pass-through metadata cannot
         be represented exactly, or no neuron population remains after lowering.
+    NirRefusal
+        If the convolutions and poolings, or the connections, need more weights than the limit.
     """
     network.topo_order
     (
@@ -80,6 +89,7 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
         successors.setdefault(source, []).append(destination)
         predecessors.setdefault(destination, []).append(source)
 
+    room = DenseRoom(max_synapses)
     populations: list[NeuronSpec] = []
     connections: list[ConnectionSpec] = []
     input_pop = ""
@@ -116,7 +126,7 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
                 output_pop = name
             continue
         if class_name in _SC_WEIGHT_NODES:
-            weight, bias = _weight_matrix_and_bias(node, name)
+            weight, bias = _weight_matrix_and_bias(node, name, room)
             pending_weights[name] = (weight, bias)
             for successor in successors.get(name, []):
                 resolved_destination = _resolve_weight_destination(
@@ -164,6 +174,7 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
             )
         )
 
+    room = room.for_connections()
     for population in populations:
         weight_source = weight_source_for.get(population.name)
         if weight_source is None:
@@ -230,6 +241,7 @@ def from_scnetwork(network: Any, dt: float | None = None) -> NeuronGraph:
             int(weights.shape[0]),
             f"post-weight Threshold for connection {source_name}->{population.name}",
         )
+        room.take(f"connection {source_name!r}->{population.name!r}", weights.shape)
         folded_weights, folded_bias = _fold_connection_scales(
             weights,
             bias,

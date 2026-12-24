@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import tracemalloc
 from copy import deepcopy
 from dataclasses import replace
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Any
 
 import numpy as np
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 nir = pytest.importorskip("nir")
 
@@ -132,10 +135,60 @@ def test_a_node_without_its_state_refuses_a_step() -> None:
 
 
 def test_a_channel_without_delay_passes_its_input_in_the_same_step() -> None:
-    """Delays count per channel, and zero steps mean no buffer at all."""
+    """Delays count per channel, and zero steps mean that nothing is kept."""
     delay = map_node("delay", nir.Delay(delay=np.array([0.0, 2.0])))
     steps = [delay.forward(np.array([value, value])).tolist() for value in (1.0, 2.0, 3.0)]
     assert steps == [[1.0, 0.0], [2.0, 0.0], [3.0, 1.0]]
+
+
+@given(
+    delays=st.lists(st.integers(0, 6), min_size=1, max_size=5),
+    steps=st.integers(1, 12),
+    seed=st.integers(0, 2**32 - 1),
+)
+def test_every_channel_returns_what_it_received_its_delay_ago(
+    delays: list[int], steps: int, seed: int
+) -> None:
+    """Before that the output is zero, and a reset starts from there again."""
+    drive = np.random.default_rng(seed).normal(size=(steps, len(delays)))
+    delay = map_node("delay", nir.Delay(delay=np.array(delays, dtype=float)))
+    expected = [
+        [
+            drive[step - late, channel] if step >= late else 0.0
+            for channel, late in enumerate(delays)
+        ]
+        for step in range(steps)
+    ]
+    for _ in range(2):
+        assert [delay.forward(row).tolist() for row in drive] == expected
+        delay.reset()
+
+
+def test_a_delay_takes_memory_for_the_steps_that_ran_and_not_for_its_length() -> None:
+    """A delay of a million steps costs no more than one of a few while nothing ran."""
+    tracemalloc.start()
+    try:
+        delay = map_node("delay", nir.Delay(delay=np.array([1e6, 3.0])))
+        outputs = [delay.forward(np.ones(2)).tolist() for _ in range(4)]
+        delay.reset()
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert outputs == [[0.0, 0.0], [0.0, 0.0], [0.0, 0.0], [0.0, 1.0]]
+    assert peak < 1_000_000
+
+
+def test_a_delay_of_many_channels_takes_room_for_their_history_when_it_runs() -> None:
+    """A network that is only read costs the size of its delays and a place per channel."""
+    many = nir.Delay(delay=np.full(100_000, 2.0))
+    tracemalloc.start()
+    try:
+        delay = map_node("delay", many)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert delay.forward(np.ones(100_000)).tolist() == [0.0] * 100_000
+    assert peak < 100 * many.delay.size
 
 
 @pytest.mark.parametrize(("kind", "area"), [("SumPool2d", 1.0), ("AvgPool2d", 4.0)])

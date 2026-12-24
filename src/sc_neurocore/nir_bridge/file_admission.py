@@ -1,0 +1,431 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — which NIR files the bridge opens
+
+"""Decide from the structure of a NIR file whether its values may be read.
+
+NIR stores a graph in HDF5, a container that can refer to other files, name one
+object several times and state far more values than it stores. A graph needs none of
+that. :func:`admit_nir_file` therefore walks the members that NIR reads, without
+following a link, and refuses a file that does not hold every value itself, once and
+in full, or whose values would take more memory than the caller allows.
+:func:`read_nir_graph` checks a file and reads it; nothing else in this package calls
+``nir.read``.
+
+The module needs h5py, which comes with NIR: import it where a file is read.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+import sys
+import zlib
+from collections.abc import Iterator, Sequence
+from functools import cached_property
+from pathlib import Path
+from typing import Any, BinaryIO
+
+import h5py
+import numpy as np
+
+from sc_neurocore._host_memory import host_memory_share
+from sc_neurocore.nir_bridge.refusals import NirRefusal
+
+NIR_FILE_MEMBERS = ("node", "version")
+
+#: A number counts as the ``float64`` that the bridge computes with, or as its own size.
+_BYTES_PER_NUMBER = 8
+#: One text as a Python object, without its characters.
+_BYTES_PER_TEXT = 64
+#: What HDF5 2.0 keeps in memory for each chunk of a dataset that it reads: 3,895 bytes
+#: were measured for one dimension and 4,372 bytes for 32.
+_BYTES_PER_CHUNK = 4400
+#: Longest path of a member. Every node of a nested graph takes the names of the graphs
+#: around it into its own name, so one long name would be copied to all of them.
+_LONGEST_PATH_BYTES = 4096
+#: HDF5 stores a text as its length, the address of a heap and a place in that heap.
+_TEXT_LENGTH_AND_PLACE_BYTES = 8
+_CHECKSUM_BYTES = 4
+
+#: Filters whose result is measured here before HDF5 undoes them.
+_NUMBER_FILTERS = frozenset(
+    {h5py.h5z.FILTER_SHUFFLE, h5py.h5z.FILTER_DEFLATE, h5py.h5z.FILTER_FLETCHER32}
+)
+#: HDF5 writes no checksum for texts, and a shuffled block does not show their lengths.
+_TEXT_FILTERS = frozenset({h5py.h5z.FILTER_DEFLATE})
+
+
+def read_nir_graph(path: str | Path, *, max_bytes: int | None = None) -> Any:
+    """Read a NIR file that :func:`admit_nir_file` admits.
+
+    Parameters
+    ----------
+    path : str | Path
+        The ``.nir`` (HDF5) file.
+    max_bytes : int | None, default=None
+        Limit of the memory that the values may take, as for :func:`admit_nir_file`.
+
+    Returns
+    -------
+    Any
+        What ``nir.read`` makes of the file, a ``nir.NIRGraph`` as a rule. Its own exceptions
+        pass through.
+    """
+    import nir
+
+    admit_nir_file(path, max_bytes=max_bytes)
+    return nir.read(path)
+
+
+def admit_nir_file(
+    path: str | Path,
+    *,
+    members: Sequence[str] = NIR_FILE_MEMBERS,
+    max_bytes: int | None = None,
+) -> None:
+    """Refuse a NIR file whose values must not be read.
+
+    Call it before anything else reads the file. It reads the structure of the file and its stored
+    blocks, one at a time, and lets HDF5 build no value.
+
+    Parameters
+    ----------
+    path : str | Path
+        The ``.nir`` (HDF5) file.
+    members : Sequence[str], default=NIR_FILE_MEMBERS
+        Members of the root that the caller is going to read. Other members are not
+        looked at, and an absent member is left to the caller.
+    max_bytes : int | None, default=None
+        Limit of the memory that the values may take. Half of the memory of the host
+        is a limit in any case.
+
+    Raises
+    ------
+    NirRefusal
+        If a member is a link, lies in another file, is reached twice, has a path for a
+        name or a path of more than 4,096 bytes, is not stored in full or in a form that
+        cannot be checked, or if the values are larger than the limit.
+
+    Notes
+    -----
+    HDF5 itself finds the members and the chunks. A file whose indexes are damaged can end
+    the process inside HDF5; read a file from a stranger in a process of its own.
+    """
+    limit = min(host_memory_share(), sys.maxsize if max_bytes is None else max_bytes)
+    with h5py.File(str(path), "r") as handle, Path(path).open("rb") as raw:
+        datasets = list(_datasets(handle, members))
+        needed = sum(_stated_bytes(dataset) for dataset in datasets)
+        if needed > limit:
+            raise NirRefusal(_too_large(needed, limit))
+        room = _Room(handle.id.get_filesize())
+        for dataset in datasets:
+            plain = dataset.chunks is None
+            for block in (
+                _plain_blocks(dataset, raw) if plain else _Chunks(dataset, room).contents()
+            ):
+                if _is_text(dataset.dtype):
+                    references = np.frombuffer(block, np.uint8).reshape(-1, _item_bytes(dataset))
+                    needed += int(references[:, :4].copy().view("<u4").sum())
+                    if needed > limit:
+                        raise NirRefusal(_too_large(needed, limit))
+
+
+def _too_large(needed: int, limit: int) -> str:
+    return (
+        f"the values of this NIR file take at least {needed} bytes of memory, above the "
+        f"limit of {limit}"
+    )
+
+
+def _about(member: Any, reason: str) -> str:
+    return f"{member.name!r} in this NIR file {reason}"
+
+
+def _datasets(handle: h5py.File, members: Sequence[str]) -> Iterator[h5py.Dataset]:
+    """Yield the datasets below the members, each of them an own part of this file.
+
+    The link of a member tells its place in the file. HDF5 would also tell it about the
+    member itself, but then measures the indexes of the member, and does not return from
+    an index that names itself.
+    """
+    reached: set[int] = set()
+    names = [name.encode() for name in members]
+    pending = [(handle, name) for name in names if handle.id.links.exists(name)]
+    while pending:
+        parent, name = pending.pop()
+        link = parent.id.links.get_info(name)
+        if link.type != h5py.h5l.TYPE_HARD:
+            raise NirRefusal(
+                _about(
+                    parent,
+                    f"holds the link {name.decode(errors='backslashreplace')!r}; "
+                    "a graph has to hold its own values",
+                )
+            )
+        identifier = h5py.h5o.open(parent.id, name)
+        if link.u in reached:
+            raise NirRefusal(
+                f"{h5py.h5i.get_name(identifier).decode(errors='backslashreplace')!r} in this "
+                "NIR file is a second name of another member; store it as a copy"
+            )
+        reached.add(link.u)
+        if isinstance(identifier, h5py.h5g.GroupID):
+            group = h5py.Group(identifier)
+            pending.extend((group, child) for child in _member_names(group))
+        elif isinstance(identifier, h5py.h5d.DatasetID):
+            dataset = h5py.Dataset(identifier)
+            # HDF5 opens the sources of a virtual dataset as soon as its shape is asked for.
+            if dataset.is_virtual or dataset.external:
+                raise NirRefusal(
+                    _about(dataset, "lies in another file; a graph has to hold its own values")
+                )
+            if dataset.shape is not None:
+                yield dataset
+
+
+def _member_names(group: h5py.Group) -> list[bytes]:
+    """Return the names in a group, or refuse them before they take more room than the file."""
+    before, file_bytes = len(h5py.h5i.get_name(group.id)) + 1, group.file.id.get_filesize()
+    names: dict[bytes, None] = {}
+    named, reason = 0, ""
+
+    def look(name: bytes) -> bool | None:
+        nonlocal named, reason
+        named += len(name)
+        if before + len(name) > _LONGEST_PATH_BYTES:
+            reason = f"holds a member whose path is longer than {_LONGEST_PATH_BYTES} bytes"
+        elif named > file_bytes:
+            reason = "states longer names than it has room for"
+        elif b"/" in name or name == b".":
+            reason = "holds a member whose name is a path"
+        elif name in names:
+            reason = "names two members of a group alike"
+        names[name] = None
+        return True if reason else None  # Any value but None ends the walk; h5py loses exceptions.
+
+    # In any other order HDF5 collects all names before it shows the first.
+    group.id.links.iterate(look, order=h5py.h5.ITER_NATIVE)
+    if reason:
+        raise NirRefusal(f"this NIR file {reason}")
+    return list(names)
+
+
+def _is_text(dtype: np.dtype[Any]) -> bool:
+    kind = h5py.check_string_dtype(dtype)
+    return kind is not None and kind.length is None
+
+
+def _cells(dataset: h5py.Dataset) -> int:
+    """Return how many chunks the shape of a chunked dataset has room for."""
+    return math.prod(
+        -(-length // step) for length, step in zip(dataset.shape, dataset.chunks, strict=True)
+    )
+
+
+def _item_bytes(dataset: h5py.Dataset) -> int:
+    """Return the size of one value in the file, which for a text is that of its reference."""
+    if _is_text(dataset.dtype):
+        address_bytes: int = dataset.file.id.get_create_plist().get_sizes()[0]
+        return address_bytes + _TEXT_LENGTH_AND_PLACE_BYTES
+    size: int = dataset.id.get_type().get_size()
+    return size
+
+
+def _stated_bytes(dataset: h5py.Dataset) -> int:
+    """Return the memory that reading a dataset takes, by what the file states about it."""
+    text = _is_text(dataset.dtype)
+    if dataset.dtype.hasobject and not text:
+        raise NirRefusal(
+            _about(dataset, "holds values of no fixed size; a graph holds numbers and texts")
+        )
+    each = _BYTES_PER_TEXT if text else max(_item_bytes(dataset), _BYTES_PER_NUMBER)
+    if dataset.chunks is None:
+        return math.prod(dataset.shape) * each
+    return _cells(dataset) * (math.prod(dataset.chunks) * each + _BYTES_PER_CHUNK)
+
+
+def _plain_blocks(dataset: h5py.Dataset, raw: BinaryIO) -> Iterator[bytes]:
+    """Yield the references of texts without chunks; HDF5 itself reads plain numbers in full."""
+    expected = math.prod(dataset.shape) * _item_bytes(dataset)
+    if dataset.id.get_storage_size() < expected:  # HDF5 reads the rest as zeros.
+        raise NirRefusal(_about(dataset, "is not stored in full"))
+    if not _is_text(dataset.dtype):
+        return
+    place = dataset.id.get_offset()
+    if expected and place is None:
+        raise NirRefusal(_about(dataset, "holds texts without a place of their own in the file"))
+    raw.seek(place or 0)
+    yield raw.read(expected)
+
+
+class _Room:
+    """The memory into which the stored blocks of one file are read, one after the other.
+
+    HDF5 writes as many bytes of a block as the index of the dataset states, whatever room
+    it was given, but none from behind the end of the file. The memory is therefore as long
+    as the file, and it is taken for the first block. An index can also state one block for
+    every chunk, so all blocks together may not be longer than the file either.
+
+    Parameters
+    ----------
+    file_bytes : int
+        Length of the file.
+    """
+
+    def __init__(self, file_bytes: int) -> None:
+        self._file_bytes = file_bytes
+        self._stored = 0
+
+    @cached_property
+    def _memory(self) -> Any:
+        try:
+            return np.empty(self._file_bytes, np.uint8)
+        except MemoryError as exc:
+            raise NirRefusal(
+                "this NIR file is longer than the memory that is left to check its chunks"
+            ) from exc
+
+    def filtered(self, dataset: h5py.Dataset, corner: tuple[int, ...]) -> tuple[int, Any]:
+        """Return the mask of skipped filters and the stored bytes of the chunk at a corner.
+
+        The bytes are valid until the next block is read.
+        """
+        skipped, block = self._read(dataset, corner)
+        self._count(len(block))
+        return skipped, block
+
+    def plain(self, dataset: h5py.Dataset, corner: tuple[int, ...], expected: int) -> Any:
+        """Return the block of a dataset without filters, or nothing if its length is wrong.
+
+        HDF5 does not tell the length of such a block. The block is read over two marks: it
+        has to replace the last byte of the chunk and to leave the byte behind it.
+        """
+        self._count(expected)
+        ends = slice(expected - 1, expected + 1)
+        found = []
+        for mark in (0, 255):
+            self._memory[ends] = mark
+            block = self._read(dataset, corner)[1]
+            found.append(self._memory[ends].tolist())
+        (last, behind), (last_again, behind_again) = found
+        return block if last == last_again and behind != behind_again else b""
+
+    def _read(self, dataset: h5py.Dataset, corner: tuple[int, ...]) -> tuple[int, Any]:
+        memory = self._memory
+        try:
+            skipped, block = dataset.id.read_direct_chunk(corner, out=memory)
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise NirRefusal(
+                _about(dataset, "is not stored in full: a chunk of it cannot be read")
+            ) from exc
+        return skipped, block
+
+    def _count(self, block_bytes: int) -> None:
+        self._stored += block_bytes
+        if self._stored >= self._file_bytes:
+            raise NirRefusal("this NIR file states more stored bytes than it has")
+
+
+class _Chunks:
+    """The stored blocks of a chunked dataset.
+
+    HDF5 takes the length of a block from the file and does not compare it with the room
+    of its chunk, so every block is measured here in the form in which HDF5 will use it.
+    Each block is looked up by its place in the dataset, as HDF5 does when it reads the
+    values: an index can hold more entries than the dataset has chunks, and no end.
+
+    Parameters
+    ----------
+    dataset : h5py.Dataset
+        A dataset that is stored in chunks.
+    room : _Room
+        Memory for the blocks of the file.
+
+    Raises
+    ------
+    NirRefusal
+        If the dataset has another filter than the checked ones.
+    """
+
+    def __init__(self, dataset: h5py.Dataset, room: _Room) -> None:
+        self._dataset, self._room = dataset, room
+        self._expected = math.prod(dataset.chunks) * _item_bytes(dataset)
+        self._plan = dataset.id.get_create_plist()
+        self._filters = [self._plan.get_filter(i)[0] for i in range(self._plan.get_nfilters())]
+        known = _TEXT_FILTERS if _is_text(dataset.dtype) else _NUMBER_FILTERS
+        if len(known.intersection(self._filters)) != len(self._filters):
+            raise NirRefusal(
+                _about(dataset, "is stored with a filter that is not read here; write it with gzip")
+            )
+
+    def contents(self) -> Iterator[Any]:
+        """Yield every block with its filters undone, or refuse one that is not full."""
+        cut_blocks_are_filtered = self._cut_blocks_are_filtered()
+        sides = zip(self._dataset.shape, self._dataset.chunks, strict=True)
+        for corner in itertools.product(*(range(0, length, step) for length, step in sides)):
+            if not self._filters:
+                block = self._room.plain(self._dataset, corner, self._expected)
+            else:
+                skipped, block = self._room.filtered(self._dataset, corner)
+                if cut_blocks_are_filtered or not self._is_cut(corner):
+                    block = self._unfiltered(block, skipped)
+            if len(block) != self._expected:
+                raise NirRefusal(
+                    _about(self._dataset, "has a stored block that does not fill its chunk")
+                )
+            yield block
+
+    def _unfiltered(self, block: Any, skipped: int) -> Any:
+        for place, code in reversed(list(enumerate(self._filters))):
+            if skipped >> place & 1:
+                continue
+            if code == h5py.h5z.FILTER_FLETCHER32:
+                block = block[:-_CHECKSUM_BYTES]
+            elif code == h5py.h5z.FILTER_DEFLATE:
+                block = _inflated(block, self._expected + _CHECKSUM_BYTES)
+        return block
+
+    def _is_cut(self, corner: tuple[int, ...]) -> bool:
+        """Return whether a chunk reaches beyond the shape of the dataset."""
+        return any(
+            place + step > length
+            for place, step, length in zip(
+                corner, self._dataset.chunks, self._dataset.shape, strict=True
+            )
+        )
+
+    def _cut_blocks_are_filtered(self) -> bool:
+        """Return whether HDF5 applies the filters to a chunk that the shape cuts.
+
+        A file can turn that off, and h5py does not tell. HDF5 is therefore asked to store
+        zeros in memory by the same plan: without a filter they stay zeros.
+        """
+        shape, steps = self._dataset.shape, self._dataset.chunks
+        last = tuple((length - 1) // step * step for length, step in zip(shape, steps, strict=True))
+        if not self._filters or 0 in shape or not self._is_cut(last):
+            return True
+        value = np.zeros((), dtype=f"V{_item_bytes(self._dataset)}")
+        plan = self._plan.copy()
+        plan.set_fill_value(value)
+        with h5py.File("plan", "w", driver="core", backing_store=False) as memory:
+            space = h5py.h5s.create_simple(shape, (h5py.h5s.UNLIMITED,) * len(shape))
+            kind = h5py.h5t.py_create(value.dtype)
+            copy = h5py.h5d.create(memory.id, b"copy", kind, space, plan)
+            h5py.Dataset(copy)[tuple(length - 1 for length in shape)] = value
+            memory.flush()
+            stored: bytes = copy.read_direct_chunk(last)[1]
+        return stored != bytes(self._expected)
+
+
+def _inflated(content: Any, most: int) -> bytes:
+    """Return a gzip block, or nothing if it is damaged or longer than the most."""
+    try:
+        inflated = zlib.decompressobj().decompress(content, most + 1)
+    except zlib.error:
+        return b""
+    return inflated if len(inflated) <= most else b""

@@ -174,7 +174,7 @@ def run_compile_nir(args: argparse.Namespace) -> int:
         return 1
 
     print(f"[1/4] Loading model: {args.model}")
-    # ``from_nir`` reads NIR files (HDF5) with ``nir.read``; it does not read ONNX.
+    # ``from_nir`` reads NIR files (HDF5); it does not read ONNX.
     network = from_nir(args.model, dt=args.dt)
 
     print(f"  Loaded {len(network.topo_order)} nodes (NIR file version {network.nir_version})")
@@ -206,12 +206,13 @@ def compile_loaded_nir_network(network: Any, args: argparse.Namespace) -> int:
 
     from sc_neurocore.ir import SCNIR_HDL_HANDOFF_MANIFEST_VERSION, write_scnir
     from sc_neurocore.nir_bridge import compile_network_to_fpga, from_scnetwork
+    from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
 
     data_width = int(args.data_width)
     fraction = int(args.fraction)
 
     print("[2/4] Building NeuronGraph...")
-    neuron_graph = from_scnetwork(network, dt=args.dt)
+    neuron_graph = from_scnetwork(network, dt=args.dt, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
     print(f"  {neuron_graph.total_neurons} neurons, {neuron_graph.total_synapses} synapses")
     print(f"  Types: {', '.join(sorted(neuron_graph.neuron_types))}")
 

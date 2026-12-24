@@ -245,7 +245,7 @@ evidence.
               ┌────────────────┐
               │   .nir file     │
               └───────┬────────┘
-                      │ nir.read() + from_nir()
+                      │ from_nir()
                       ▼
               ┌────────────────┐
               │  SCNetwork      │  ← parser.py

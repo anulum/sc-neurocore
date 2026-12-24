@@ -23,10 +23,12 @@ try:
 except ImportError as e:
     raise ImportError("pip install nir") from e
 
+from .file_admission import read_nir_graph
 from .interchange_notes import InterchangeNote, import_notes, read_nir_file_version
 from .execution_metadata import read_execution_settings
 from .graph_identity import graph_order
 from .node_map import map_node
+from .refusals import NirRefusal
 
 
 @dataclass
@@ -208,10 +210,10 @@ class SCNetwork:
         ValueError
             The graph or requested hardware configuration cannot be lowered.
         """
-        from .fpga_compiler import compile_network_to_fpga
+        from .fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES, compile_network_to_fpga
         from .neuron_graph import from_scnetwork
 
-        neuron_graph = from_scnetwork(self, dt=dt)
+        neuron_graph = from_scnetwork(self, dt=dt, max_synapses=MAX_SYNTHESISABLE_SYNAPSES)
         return compile_network_to_fpga(
             neuron_graph,
             module_name=module_name,
@@ -412,6 +414,9 @@ def from_nir(source: object, dt: float | None = None, reset_mode: str | None = N
 
     Raises
     ------
+    NirRefusal
+        The file refers to values outside itself, or states values that the
+        memory of the host cannot hold.
     ValueError
         ``dt`` is not a positive finite number, ``reset_mode`` is unsupported,
         or the graph is malformed.
@@ -437,7 +442,9 @@ def from_nir(source: object, dt: float | None = None, reset_mode: str | None = N
 
 def _read_nir_file(source: str | Path) -> Any:
     try:
-        return nir.read(str(source))
+        return read_nir_graph(source)
+    except NirRefusal:
+        raise
     except Exception as exc:
         raise ValueError(f"Failed to read NIR file {source!s}") from exc
 

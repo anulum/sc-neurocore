@@ -65,6 +65,18 @@ str
 
 ---
 
+## Module `_host_memory`
+
+### Function `host_memory_share()`
+Return the memory that one task may take here: half of the physical memory.
+
+Returns
+-------
+int
+    A size in bytes, or ``sys.maxsize`` on a platform that does not state its memory.
+
+---
+
 ## Module `_native.array_guards`
 
 ### Function `require_c_contiguous(arr, name, dtype)`
@@ -42009,6 +42021,55 @@ nir.NIRGraph
 
 ---
 
+## Module `nir_bridge.file_admission`
+
+### Function `read_nir_graph(path, *, max_bytes)`
+Read a NIR file that :func:`admit_nir_file` admits.
+
+Parameters
+----------
+path : str | Path
+    The ``.nir`` (HDF5) file.
+max_bytes : int | None, default=None
+    Limit of the memory that the values may take, as for :func:`admit_nir_file`.
+
+Returns
+-------
+Any
+    What ``nir.read`` makes of the file, a ``nir.NIRGraph`` as a rule. Its own exceptions
+    pass through.
+
+### Function `admit_nir_file(path, *, members, max_bytes)`
+Refuse a NIR file whose values must not be read.
+
+Call it before anything else reads the file. It reads the structure of the file and its stored
+blocks, one at a time, and lets HDF5 build no value.
+
+Parameters
+----------
+path : str | Path
+    The ``.nir`` (HDF5) file.
+members : Sequence&#91;str&#93;, default=NIR_FILE_MEMBERS
+    Members of the root that the caller is going to read. Other members are not
+    looked at, and an absent member is left to the caller.
+max_bytes : int | None, default=None
+    Limit of the memory that the values may take. Half of the memory of the host
+    is a limit in any case.
+
+Raises
+------
+NirRefusal
+    If a member is a link, lies in another file, is reached twice, has a path for a
+    name or a path of more than 4,096 bytes, is not stored in full or in a form that
+    cannot be checked, or if the values are larger than the limit.
+
+Notes
+-----
+HDF5 itself finds the members and the chunks. A file whose indexes are damaged can end
+the process inside HDF5; read a file from a stranger in a process of its own.
+
+---
+
 ## Module `nir_bridge.fpga_aer_interconnect`
 
 ### Function `build_aer_interconnect(module_name, qgraph, *, data_width, fraction, bitstream_length, scnir_stream_count, scnir_source_module_count, scnir_hierarchy, scnir_semantic_hierarchy_stream_ids, population_module_keys, module_defaults)`
@@ -42761,6 +42822,11 @@ Returns
 str | None
     The version string, or ``None`` when the file stores no version.
 
+Raises
+------
+NirRefusal
+    If the version is not stored in the file itself.
+
 ### Function `import_notes(graph, network, *, dt, reset_mode)`
 Record what importing ``graph`` as ``network`` assumed or approximated.
 
@@ -42818,7 +42884,7 @@ Write Loihi 2/SpiNNaker2 adapter manifests and reports to disk.
 
 ## Module `nir_bridge.neuron_graph_builder`
 
-### Function `from_scnetwork(network, dt)`
+### Function `from_scnetwork(network, dt, *, max_synapses)`
 Convert a parsed SCNetwork to the FPGA-targeted neuron graph.
 
 Parameters
@@ -42829,6 +42895,11 @@ dt : float or None, optional
     Simulation timestep override. When omitted, each neuron node retains
     its imported timestep and the first population supplies the graph
     timestep.
+max_synapses : int or None, optional
+    Most weights that the convolutions and poolings may become together, and most
+    that the connections may hold together. When omitted, the memory of the host is
+    the limit. Pass ``fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`` for a network that
+    is going to be compiled.
 
 Returns
 -------
@@ -42841,6 +42912,8 @@ Raises
 ValueError
     If nested graph boundaries are ambiguous, pass-through metadata cannot
     be represented exactly, or no neuron population remains after lowering.
+NirRefusal
+    If the convolutions and poolings, or the connections, need more weights than the limit.
 
 ---
 
@@ -42935,6 +43008,31 @@ hierarchy : tuple&#91;HierarchyInstanceSpec, ...&#93;
   - Return the canonical neuron types present in the graph.
 - **summary**()
   - Return a deterministic human-readable graph summary.
+
+---
+
+## Module `nir_bridge.neuron_graph_dense`
+
+### Class `DenseRoom`
+Count the weights that one network becomes, before they take memory.
+
+A convolution of a few numbers becomes a dense matrix of outputs times inputs, and
+every population that reads one weight node gets weights of its own. So each size is
+compared with a limit before the matrix exists.
+
+Parameters
+----------
+limit : int | None
+    Most weights that the matrices may hold together, and most that the connections
+    may hold together. ``None`` takes what the memory of the host allows, for both.
+
+- **__init__**(limit)
+- **for_connections**()
+  - Return the room for the weights of the connections, once the matrices exist.
+- **take**(owner, shape)
+  - Count a matrix, or refuse one that the network has no room for.
+- **zeros**(node_name, outputs, inputs)
+  - Return an empty matrix for a node, or refuse it as :meth:`take` does.
 
 ---
 
@@ -43053,17 +43151,17 @@ Pure integrator: dv/dt = R*I (no leak, no threshold). Euler: v += R*I*dt.
 ### Class `SCDelayNode`
 Temporal delay: output = input(t - delay).
 
-NIR Delay: I(t - tau). Implemented as a circular buffer per element.
-Delay values are rounded to integer timesteps.
+NIR Delay: I(t - tau). Delay values are rounded to integer timesteps. Each channel
+keeps the values that it still has to return, and returns zero until its delay is over.
 
 - **from_nir**(name, node, dt)
   - Convert NIR delay times to rounded per-channel timestep counts.
 - **__post_init__**()
-  - Allocate the delay history required by the longest channel latency.
+  - Start without history; a channel gets room for it with its first value.
 - **forward**(x)
   - Return each channel from its declared historical timestep.
 - **reset**()
-  - Clear all channel delay history and restore the buffer index.
+  - Forget every value that a channel still had to return.
 
 ### Class `SCCubaLIFNode`
 Current-based LIF with synaptic filter.
@@ -43219,6 +43317,9 @@ SCNetwork
 
 Raises
 ------
+NirRefusal
+    The file refers to values outside itself, or states values that the
+    memory of the host cannot hold.
 ValueError
     ``dt`` is not a positive finite number, ``reset_mode`` is unsupported,
     or the graph is malformed.
@@ -43266,6 +43367,16 @@ Returns
 -------
 QuantisedGraph
     Network with integer-valued parameters and quantisation warnings.
+
+---
+
+## Module `nir_bridge.refusals`
+
+### Class `NirRefusal`
+A graph, a node or a connection that the bridge cannot take.
+
+It is a ``ValueError``, as the faults it replaces were.
+
 
 ---
 
@@ -57883,7 +57994,8 @@ Raises
 GraphRejected
     When the graph does not validate.
 NIRMappingRefused
-    When a population's model is not an NIR primitive.
+    When a population's model is not an NIR primitive, or the projections
+    become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
 
 ### Function `nir_file_to_graph(content_base64)`
 Read an NIR file (base64 of its bytes) into a Studio network graph.
@@ -57897,8 +58009,9 @@ dict
 Raises
 ------
 NIRMappingRefused
-    When the file is not NIR, holds a node the graph cannot represent, or
-    its tensors do not match the Studio network its metadata describes.
+    When the file is not NIR, refers to values outside itself, is larger than
+    Studio reads, holds a node the graph cannot represent, or its tensors do not
+    match the Studio network its metadata describes.
     Malformed file fields receive authored fixed sentences; generated
     parser and library diagnostics remain only in the exception cause.
 
@@ -57980,7 +58093,8 @@ Compile a standard ``.nir`` (HDF5) document supplied as raw bytes.
 
 Options are forwarded to :func:`compile_nir_graph`. The result also
 records ``nir_version``, the NIR version the document stores (``None``
-when it stores none).
+when it stores none). A document that refers to values outside itself, or whose
+values take more than :data:`MAX_NIR_CONTENT_BYTES`, is refused before NIR reads it.
 
 ---
 

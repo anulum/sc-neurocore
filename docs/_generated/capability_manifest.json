@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5872
+    "test_files": 5879
   },
   "documentation": {
     "public_pages": [
@@ -3696,8 +3696,10 @@
       "tests/neuron_families_support.py",
       "tests/neuron_integrator_paths_support.py",
       "tests/new_neurons_support.py",
+      "tests/nir_file_support.py",
       "tests/nir_fpga_pipeline_support.py",
       "tests/nir_import_support.py",
+      "tests/nir_index_support.py",
       "tests/numpy_interop_support.py",
       "tests/operator_abstraction_support.py",
       "tests/perfect_integrator_backends_support.py",
@@ -5634,6 +5636,7 @@
       "tests/test_host_driver_bounds.py",
       "tests/test_host_identity.py",
       "tests/test_host_isa.py",
+      "tests/test_host_memory.py",
       "tests/test_hub_bundle.py",
       "tests/test_huber_braun_rust_python_parity.py",
       "tests/test_huber_braun_seed.py",
@@ -7008,7 +7011,9 @@
       "tests/test_nir_bridge/test_execution.py",
       "tests/test_nir_bridge/test_execution_metadata.py",
       "tests/test_nir_bridge/test_export.py",
+      "tests/test_nir_bridge/test_file_admission.py",
       "tests/test_nir_bridge/test_file_io.py",
+      "tests/test_nir_bridge/test_file_readers.py",
       "tests/test_nir_bridge/test_fpga_scnir_base.py",
       "tests/test_nir_bridge/test_fpga_scnir_dense.py",
       "tests/test_nir_bridge/test_fpga_scnir_hierarchy.py",
@@ -7022,6 +7027,7 @@
       "tests/test_nir_bridge/test_neuron_graph_builder_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_connection_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_dense.py",
+      "tests/test_nir_bridge/test_neuron_graph_dense_room.py",
       "tests/test_nir_bridge/test_neuron_graph_dense_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_hierarchy.py",
       "tests/test_nir_bridge/test_neuron_graph_hierarchy_validation.py",
@@ -8397,6 +8403,7 @@
       "tests/test_studio_network_notebook.py",
       "tests/test_studio_nir_and_synth_security.py",
       "tests/test_studio_nir_compile.py",
+      "tests/test_studio_nir_file_admission.py",
       "tests/test_studio_nir_interop_corpus.py",
       "tests/test_studio_notebook_document.py",
       "tests/test_studio_notebook_label_injection.py",

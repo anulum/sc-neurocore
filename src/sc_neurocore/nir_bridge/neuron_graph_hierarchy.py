@@ -110,8 +110,11 @@ def _inline_single_port_subgraphs(
 
             subnetwork.topo_order
             prefix = f"{name}__"
+            # The edges share these texts: a name of their own for each end would take the
+            # length of the prefix for every edge.
+            prefixed = {inner_name: f"{prefix}{inner_name}" for inner_name in subnetwork.nodes}
             prefixed_nodes = {
-                f"{prefix}{inner_name}": inner_node
+                prefixed[inner_name]: inner_node
                 for inner_name, inner_node in subnetwork.nodes.items()
             }
             collisions = sorted(set(nodes).intersection(prefixed_nodes))
@@ -150,7 +153,7 @@ def _inline_single_port_subgraphs(
                 for nested_output, destination in zip(nested_outputs, outgoing, strict=True)
             )
             edges.extend(
-                (f"{prefix}{source}", f"{prefix}{destination}")
+                (prefixed[source], prefixed[destination])
                 for source, destination in subnetwork.edges
             )
             nodes.pop(name)

@@ -36,6 +36,7 @@ SYMBOL_OWNERS = {
         "NeuronSpec",
     },
     "neuron_graph_dense": {
+        "DenseRoom",
         "_conv1d_to_dense_matrix",
         "_conv2d_to_dense_matrix",
         "_pool2d_to_dense_matrix",

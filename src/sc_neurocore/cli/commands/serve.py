@@ -59,13 +59,10 @@ def run_serve(args: argparse.Namespace) -> int:
         print(f"Error: serve currently supports .nir files only, got '{extension}'")
         return 1
 
-    import nir as nir_lib
-
     from sc_neurocore.nir_bridge import from_nir
     from sc_neurocore.serve import SpikeServer
 
-    graph = nir_lib.read(model_path)
-    network = from_nir(graph, dt=args.dt)
+    network = from_nir(model_path, dt=args.dt)
     print(f"Loaded NIR graph with {len(network.topo_order)} nodes")
     server = SpikeServer(network, port=int(args.port))
     server.start(blocking=True)

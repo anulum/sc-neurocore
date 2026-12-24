@@ -10,12 +10,48 @@
 
 from __future__ import annotations
 
+import json
+import socket
+import subprocess
+import sys
+import time
 from pathlib import Path
-from unittest import mock
+from typing import Any
+from urllib.error import URLError
+from urllib.request import Request, urlopen
 
+import nir
+import numpy as np
 import pytest
 
-from tests.cli_test_support import fake_module, run_cli
+from tests import nir_file_support as files
+from tests.cli_test_support import run_cli
+
+
+def _command(model: Path, port: int) -> list[str]:
+    """Return the command line that serves a file."""
+    command = [sys.executable, "-u", "-m", "sc_neurocore.cli", "serve", str(model)]
+    return [*command, "--port", str(port), "--dt", "1.0"]
+
+
+def _wait_for(port: int, server: subprocess.Popen[str]) -> None:
+    """Return as soon as the server answers, or fail with its exit code."""
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline and server.poll() is None:
+        try:
+            with urlopen(f"http://127.0.0.1:{port}/health", timeout=30):
+                return
+        except URLError:
+            time.sleep(0.1)
+    pytest.fail(f"the server did not answer, exit code {server.poll()}")
+
+
+def _step(port: int, values: list[float]) -> dict[str, Any]:
+    """Advance the served network by one step and return what it answers."""
+    body = json.dumps({"inputs": {"input": values}}).encode()
+    with urlopen(Request(f"http://127.0.0.1:{port}/step", data=body), timeout=60) as answer:
+        result: dict[str, Any] = json.load(answer)
+    return result
 
 
 class TestServeCommand:
@@ -34,41 +70,34 @@ class TestServeCommand:
         assert rc == 1
         assert "supports .nir files only" in capsys.readouterr().out
 
-    def test_serve_loads_nir_and_blocks_in_server(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-    ) -> None:
-        """Successful path: read NIR, build Network, start blocking SpikeServer."""
-        nir_path = tmp_path / "model.nir"
-        nir_path.write_bytes(b"")  # contents are mocked away
+    def test_serve_answers_with_the_network_of_the_file(self, tmp_path: Path) -> None:
+        """The command keeps running and multiplies by the weights that the file holds."""
+        model = tmp_path / "model.nir"
+        nodes = {
+            "input": nir.Input(input_type={"input": np.array([2])}),
+            "weights": nir.Linear(weight=np.array([[0.5, 0.25], [2.0, -1.0]])),
+            "output": nir.Output(output_type={"output": np.array([2])}),
+        }
+        edges = [("input", "weights"), ("weights", "output")]
+        nir.write(model, nir.NIRGraph(nodes=nodes, edges=edges))
+        with socket.create_server(("127.0.0.1", 0)) as probe:
+            port = probe.getsockname()[1]
+        with subprocess.Popen(_command(model, port), stdout=subprocess.PIPE, text=True) as server:
+            try:
+                _wait_for(port, server)
+                answer = _step(port, [4.0, 8.0])
+            finally:
+                server.terminate()
+            out, _ = server.communicate(timeout=60)
+        assert answer == {"outputs": {"output": [4.0, 0.0]}, "timestep": 1}
+        assert "Loaded NIR graph with 3 nodes" in out
 
-        fake_graph = mock.MagicMock()
-        fake_network = mock.MagicMock()
-        fake_network.topo_order = ["a", "b", "c"]
-
-        fake_server_instance = mock.MagicMock()
-        fake_server_cls = mock.MagicMock(return_value=fake_server_instance)
-
-        fake_nir = fake_module("nir", read=mock.MagicMock(return_value=fake_graph))
-        fake_bridge = fake_module(
-            "sc_neurocore.nir_bridge",
-            from_nir=mock.MagicMock(return_value=fake_network),
+    def test_serve_refuses_a_graph_with_values_of_another_file(self, tmp_path: Path) -> None:
+        """The process ends by itself; a server that took the file would run on."""
+        model = files.changed_graph(tmp_path / "model.nir", files.external_link)
+        ended = subprocess.run(
+            _command(model, 0), capture_output=True, text=True, timeout=120, check=False
         )
-        fake_serve_mod = fake_module(
-            "sc_neurocore.serve",
-            SpikeServer=fake_server_cls,
-        )
-
-        with mock.patch.dict(
-            "sys.modules",
-            {
-                "nir": fake_nir,
-                "sc_neurocore.nir_bridge": fake_bridge,
-                "sc_neurocore.serve": fake_serve_mod,
-            },
-        ):
-            rc = run_cli("serve", str(nir_path), "--port", "8123", "--dt", "1.0")
-
-        assert rc == 0
-        fake_server_cls.assert_called_once_with(fake_network, port=8123)
-        fake_server_instance.start.assert_called_once_with(blocking=True)
-        assert "Loaded NIR graph with 3 nodes" in capsys.readouterr().out
+        assert ended.returncode == 1
+        assert "'/node/nodes/w' in this NIR file holds the link 'weight'" in ended.stderr
+        assert "Loaded" not in ended.stdout

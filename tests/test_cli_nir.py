@@ -12,8 +12,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import types
-from unittest import mock
 
 import pytest
 
@@ -44,7 +42,7 @@ from tests.cli_nir_test_support import (
     _small_direct_fixed_point_reference,
     _small_lif_nir_graph,
 )
-from tests.cli_test_support import fake_module, run_cli
+from tests.cli_test_support import run_cli
 
 
 class TestCompileNirCommand:
@@ -85,94 +83,27 @@ class TestCompileNirCommand:
         assert "supports .nir files" in capsys.readouterr().out
 
     def test_compile_nir_reports_folded_web_metrics_without_fpga_area(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
         """Non-FPGA targets retain folded metrics and warnings without inventing area data."""
-        import sc_neurocore.ir as ir
-        import sc_neurocore.nir_bridge as bridge
+        nir = pytest.importorskip("nir")
+        graph = _nested_single_port_lif_nir_graph()
+        graph.nodes["subgraph"].nodes["aff"].weight[0, 0] = 1000.0
+        model_path, output = tmp_path / "model.nir", tmp_path / "compiled"
+        nir.write(str(model_path), graph)
 
-        model_path = tmp_path / "model.nir"
-        model_path.write_bytes(b"fixture")
-        output = tmp_path / "compiled"
-        fake_nir = fake_module("nir", read=lambda _path: object())
-        network = types.SimpleNamespace(
-            topo_order=["input", "lif"], nir_version="1.0", interchange_notes=[]
-        )
-        neuron_graph = types.SimpleNamespace(
-            total_neurons=1,
-            total_synapses=0,
-            neuron_types={"lif"},
-        )
-        folded_metrics = types.SimpleNamespace(
-            populations=1,
-            pe_instances=1,
-            shared_multipliers=2,
-            state_ram_bits=16,
-            cycles_per_tick=2,
-            direct_neuron_instances=1,
-            as_dict=lambda: {"populations": 1, "pe_instances": 1},
-        )
-        stream = types.SimpleNamespace(signal_kind="spike")
-        document = types.SimpleNamespace(
-            streams=[stream],
-            hierarchy=[types.SimpleNamespace(ports=[object()])],
-        )
-        manifest_entry = types.SimpleNamespace(as_dict=lambda: {"stream_id": "pop.lif.spike"})
-        external_input = types.SimpleNamespace(as_dict=lambda: {"node": "input"})
-        result = types.SimpleNamespace(
-            interconnect="folded",
-            neuron_modules={"lif": "module sc_nir_lif; endmodule\n"},
-            scnir_source_modules={"source_fixture": "module source_fixture; endmodule\n"},
-            scnir_hierarchy_modules={"hier_fixture": "module hier_fixture; endmodule\n"},
-            folded_metrics=folded_metrics,
-            top_module="module folded_web; endmodule\n",
-            weight_rom="module sc_nir_weight_rom; endmodule\n",
-            scnir_document=document,
-            scnir_external_inputs=[external_input],
-            scnir_source_manifest=[manifest_entry],
-            module_name="folded_web",
-            q_format="Q8.8",
-            total_neurons=1,
-            total_synapses=0,
-            warnings=["fixture warning"],
-        )
-        monkeypatch.setattr(bridge, "from_nir", lambda _graph, *, dt: network)
-        monkeypatch.setattr(bridge, "from_scnetwork", lambda _network, *, dt: neuron_graph)
-        monkeypatch.setattr(bridge, "compile_network_to_fpga", lambda *_args, **_kwargs: result)
-        monkeypatch.setattr(
-            ir,
-            "write_scnir",
-            lambda path, _document: Path(path).write_text("{}\n", encoding="utf-8"),
-        )
-
-        with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-            assert (
-                run_cli(
-                    "compile-nir",
-                    str(model_path),
-                    "--target",
-                    "web",
-                    "--interconnect",
-                    "folded",
-                    "--module-name",
-                    "folded_web",
-                    "--output",
-                    str(output),
-                )
-                == 0
-            )
+        options = ["--target", "web", "--interconnect", "folded", "--output", str(output)]
+        assert run_cli("compile-nir", str(model_path), *options) == 0
 
         metrics = json.loads((output / "folded_metrics.json").read_text(encoding="utf-8"))
         assert "area_estimate" not in metrics
-        assert (output / "hier_fixture.v").is_file()
-        assert "fixture warning" in capsys.readouterr().out
+        assert "module scnir_subgraph" in (output / "scnir_subgraph.v").read_text(encoding="utf-8")
+        assert "1 warning(s):" in capsys.readouterr().out
 
     def test_compile_nir_writes_scnir_source_bundle_and_simulates_source(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The bundle holds every module, and its Sobol source gives the first sample."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "fixture.nir"
         nir.write(str(model_path), _small_lif_nir_graph())
@@ -222,6 +153,7 @@ class TestCompileNirCommand:
     def test_compile_nir_folded_interconnect_reports_metrics(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The folded circuit is written with its counts and an estimate of its area."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "folded_fixture.nir"
         nir.write(str(model_path), _small_lif_nir_graph())
@@ -270,6 +202,7 @@ class TestCompileNirCommand:
     def test_compile_nir_writes_valid_dense_scnir_document(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """Two dense layers end in a valid SC-NIR document with a source for each stream."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "dense_fixture.nir"
         nir.write(str(model_path), _dense_lif_nir_graph())
@@ -312,6 +245,7 @@ class TestCompileNirCommand:
     def test_compile_nir_records_aer_interconnect_in_manifest(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """A network of more than 64 neurons is routed over the event bus."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "aer_fixture.nir"
         nir.write(str(model_path), _aer_lif_nir_graph())
@@ -356,6 +290,7 @@ class TestCompileNirCommand:
     def test_compile_nir_records_mixed_signal_summary_in_manifest(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The manifest counts the voltages, spikes and weights of a mixed network."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "mixed_signal_fixture.nir"
         nir.write(str(model_path), _mixed_li_lif_nir_graph())
@@ -400,6 +335,7 @@ class TestCompileNirCommand:
     def test_compile_nir_records_mixed_aer_routing_summary(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """Voltages stay on wires of their own while spikes travel over the bus."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "mixed_aer_fixture.nir"
         nir.write(str(model_path), _mixed_aer_li_lif_nir_graph())
@@ -455,6 +391,7 @@ class TestCompileNirCommand:
     def test_compile_nir_cosimulates_sources_across_interconnects(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """A stochastic source of each network gives its first sample in Icarus."""
         nir = pytest.importorskip("nir")
         cases = [
             (
@@ -521,6 +458,7 @@ class TestCompileNirCommand:
     def test_compile_nir_cosimulates_complete_networks_across_interconnects(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """The written files of every circuit elaborate and run together."""
         nir = pytest.importorskip("nir")
         cases = [
             (
@@ -597,6 +535,7 @@ class TestCompileNirCommand:
         assert "Interconnect: aer" in output
 
     def test_compile_nir_direct_network_matches_fixed_point_reference(self, tmp_path: Path) -> None:
+        """Two independent neurons follow the fixed-point recurrence in every step."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "direct_equivalence_fixture.nir"
         nir.write(str(model_path), _small_lif_nir_graph())
@@ -630,6 +569,7 @@ class TestCompileNirCommand:
     def test_compile_nir_recurrent_network_matches_fixed_point_reference(
         self, tmp_path: Path
     ) -> None:
+        """A spike returns to the network by its recurrent weights as the recurrence says."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "recurrent_equivalence_fixture.nir"
         nir.write(str(model_path), _recurrent_lif_nir_graph())
@@ -666,6 +606,7 @@ class TestCompileNirCommand:
         assert _parse_recurrent_equivalence_stdout(stdout) == _recurrent_fixed_point_reference(8)
 
     def test_compile_nir_aer_network_matches_fixed_point_reference(self, tmp_path: Path) -> None:
+        """Two layers on the event bus follow the fixed-point recurrence in every step."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "aer_equivalence_fixture.nir"
         nir.write(str(model_path), _aer_lif_nir_graph())
@@ -700,6 +641,7 @@ class TestCompileNirCommand:
         assert _parse_aer_equivalence_stdout(stdout) == _aer_fixed_point_reference(8)
 
     def test_compile_nir_mixed_network_matches_fixed_point_reference(self, tmp_path: Path) -> None:
+        """A readout voltage drives the spiking neuron as the recurrence says."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "mixed_equivalence_fixture.nir"
         nir.write(str(model_path), _mixed_li_lif_nir_graph())
@@ -735,6 +677,7 @@ class TestCompileNirCommand:
         assert _parse_mixed_equivalence_stdout(stdout) == _mixed_fixed_point_reference(8)
 
     def test_compile_nir_can_write_scnir_handoff_audit_report(self, tmp_path: Path) -> None:
+        """The audit of the written bundle accepts it and stands beside it."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "audit_handoff_fixture.nir"
         nir.write(str(model_path), _small_lif_nir_graph())
@@ -767,6 +710,7 @@ class TestCompileNirCommand:
     def test_compile_nir_manifest_and_audit_report_generated_hierarchy(
         self, tmp_path: Path
     ) -> None:
+        """A nested graph appears with its ports in the manifest and in the audit."""
         nir = pytest.importorskip("nir")
         model_path = tmp_path / "nested_hierarchy_fixture.nir"
         nir.write(str(model_path), _nested_single_port_lif_nir_graph())

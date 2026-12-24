@@ -286,12 +286,9 @@ def export_scnir_from_nir(
     dt: float = 1.0,
 ) -> SCNIRDocument:
     """Read a NIR model, export SC-NIR metadata, and write it to JSON."""
-    import nir as nir_lib
-
     from sc_neurocore.nir_bridge import from_nir, from_scnetwork
 
-    graph = nir_lib.read(str(model_path))
-    network = from_nir(graph, dt=dt)
+    network = from_nir(model_path, dt=dt)
     neuron_graph = from_scnetwork(network, dt=dt)
     document = build_scnir_from_neuron_graph(neuron_graph, config=config)
     write_scnir(output_path, document)

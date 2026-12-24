@@ -10,14 +10,90 @@
 
 from __future__ import annotations
 
+from math import prod
 from typing import Any
 
 import numpy as np
+
+from sc_neurocore._host_memory import host_memory_share
+from sc_neurocore.nir_bridge.refusals import NirRefusal
+
+
+class DenseRoom:
+    """Count the weights that one network becomes, before they take memory.
+
+    A convolution of a few numbers becomes a dense matrix of outputs times inputs, and
+    every population that reads one weight node gets weights of its own. So each size is
+    compared with a limit before the matrix exists.
+
+    Parameters
+    ----------
+    limit : int | None
+        Most weights that the matrices may hold together, and most that the connections
+        may hold together. ``None`` takes what the memory of the host allows, for both.
+    """
+
+    def __init__(self, limit: int | None) -> None:
+        self._limit = limit
+        self.left = host_memory_share() // np.dtype(np.float32).itemsize if limit is None else limit
+
+    def for_connections(self) -> DenseRoom:
+        """Return the room for the weights of the connections, once the matrices exist.
+
+        Returns
+        -------
+        DenseRoom
+            A stated limit again in full; the memory of the host is what the matrices left.
+        """
+        return self if self._limit is None else DenseRoom(self._limit)
+
+    def take(self, owner: str, shape: tuple[int, ...]) -> None:
+        """Count a matrix, or refuse one that the network has no room for.
+
+        Parameters
+        ----------
+        owner : str
+            What becomes the matrix, as the refusal names it.
+        shape : tuple[int, ...]
+            Rows and columns of the matrix.
+
+        Raises
+        ------
+        NirRefusal
+            If the matrix holds more weights than are left.
+        """
+        if prod(shape) > self.left:
+            raise NirRefusal(
+                f"{owner} becomes {' x '.join(map(str, shape))} weights, and this network may "
+                f"hold {self.left} more"
+            )
+        self.left -= prod(shape)
+
+    def zeros(self, node_name: str, outputs: int, inputs: int) -> np.ndarray[Any, Any]:
+        """Return an empty matrix for a node, or refuse it as :meth:`take` does.
+
+        Parameters
+        ----------
+        node_name : str
+            Node that becomes the matrix.
+        outputs : int
+            Rows of the matrix.
+        inputs : int
+            Columns of the matrix.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            ``float32`` zeros of shape ``(outputs, inputs)``.
+        """
+        self.take(f"node {node_name!r}", (outputs, inputs))
+        return np.zeros((outputs, inputs), dtype=np.float32)
 
 
 def _conv1d_to_dense_matrix(
     node: Any,
     node_name: str,
+    room: DenseRoom,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Lower a shape-known NIR Conv1d node to an exact dense matrix."""
     weight = np.asarray(getattr(node, "weight", None), dtype=np.float32)
@@ -49,10 +125,7 @@ def _conv1d_to_dense_matrix(
     if output_length <= 0:
         raise ValueError(f"Conv1d node {node_name!r} output length is not positive")
 
-    dense = np.zeros(
-        (out_channels * output_length, in_channels * input_length),
-        dtype=np.float32,
-    )
+    dense = room.zeros(node_name, out_channels * output_length, in_channels * input_length)
     out_channels_per_group = out_channels // groups
     for out_channel in range(out_channels):
         group = out_channel // out_channels_per_group
@@ -84,6 +157,7 @@ def _conv1d_to_dense_matrix(
 def _conv2d_to_dense_matrix(
     node: Any,
     node_name: str,
+    room: DenseRoom,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any]]:
     """Lower a shape-known NIR Conv2d node to an exact dense matrix."""
     weight = np.asarray(getattr(node, "weight", None), dtype=np.float32)
@@ -142,9 +216,10 @@ def _conv2d_to_dense_matrix(
                 f"computed shape {expected_output_shape}"
             )
 
-    dense = np.zeros(
-        (out_channels * output_height * output_width, in_channels * input_height * input_width),
-        dtype=np.float32,
+    dense = room.zeros(
+        node_name,
+        out_channels * output_height * output_width,
+        in_channels * input_height * input_width,
     )
     out_channels_per_group = out_channels // groups
     for out_channel in range(out_channels):
@@ -181,7 +256,11 @@ def _conv2d_to_dense_matrix(
     return dense, np.repeat(bias, output_height * output_width).astype(np.float32, copy=False)
 
 
-def _pool2d_to_dense_matrix(node: Any, node_name: str) -> tuple[np.ndarray[Any, Any], None]:
+def _pool2d_to_dense_matrix(
+    node: Any,
+    node_name: str,
+    room: DenseRoom,
+) -> tuple[np.ndarray[Any, Any], None]:
     """Lower a shape-known NIR Pool2d node to an exact dense matrix."""
     class_name = type(node).__name__
     input_shape = getattr(node, "input_shape", None)
@@ -214,9 +293,8 @@ def _pool2d_to_dense_matrix(node: Any, node_name: str) -> tuple[np.ndarray[Any, 
     ):
         raise ValueError(f"{class_name} {node_name!r} has invalid kernel/stride/padding")
 
-    dense = np.zeros(
-        (channels * output_height * output_width, channels * input_height * input_width),
-        dtype=np.float32,
+    dense = room.zeros(
+        node_name, channels * output_height * output_width, channels * input_height * input_width
     )
     coefficient = 1.0
     if class_name == "SCAvgPool2dNode":
@@ -242,15 +320,16 @@ def _pool2d_to_dense_matrix(node: Any, node_name: str) -> tuple[np.ndarray[Any, 
 def _weight_matrix_and_bias(
     node: Any,
     node_name: str,
+    room: DenseRoom,
 ) -> tuple[np.ndarray[Any, Any], np.ndarray[Any, Any] | None]:
     """Return dense weight and bias arrays for a weight-carrying NIR node."""
     class_name = type(node).__name__
     if class_name == "SCConv1dNode":
-        return _conv1d_to_dense_matrix(node, node_name)
+        return _conv1d_to_dense_matrix(node, node_name, room)
     if class_name == "SCConv2dNode":
-        return _conv2d_to_dense_matrix(node, node_name)
+        return _conv2d_to_dense_matrix(node, node_name, room)
     if class_name in {"SCSumPool2dNode", "SCAvgPool2dNode"}:
-        return _pool2d_to_dense_matrix(node, node_name)
+        return _pool2d_to_dense_matrix(node, node_name, room)
 
     weight = getattr(node, "weight", None)
     bias = getattr(node, "bias", None)

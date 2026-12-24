@@ -2576,17 +2576,23 @@
     },
     {
       "changed": [
+        "src/sc_neurocore/nir_bridge/__init__.py",
         "src/sc_neurocore/nir_bridge/interchange_notes.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_builder.py",
+        "src/sc_neurocore/nir_bridge/neuron_graph_dense.py",
         "src/sc_neurocore/nir_bridge/neuron_graph_hierarchy.py",
-        "src/sc_neurocore/nir_bridge/node_map.py"
+        "src/sc_neurocore/nir_bridge/node_map.py",
+        "src/sc_neurocore/nir_bridge/parser.py"
       ],
       "currency": "outdated",
       "name": "bench_nir_graph.json"
     },
     {
       "changed": [
+        "src/sc_neurocore/nir_bridge/__init__.py",
         "src/sc_neurocore/nir_bridge/interchange_notes.py",
-        "src/sc_neurocore/nir_bridge/node_map.py"
+        "src/sc_neurocore/nir_bridge/node_map.py",
+        "src/sc_neurocore/nir_bridge/parser.py"
       ],
       "currency": "outdated",
       "name": "bench_nir_interop.json"

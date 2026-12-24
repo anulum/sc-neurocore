@@ -36,6 +36,7 @@ def reason(call, *arguments):
 print(json.dumps({
     "parser": reason(importlib.import_module, "sc_neurocore.nir_bridge.parser"),
     "export": reason(importlib.import_module, "sc_neurocore.nir_bridge.export"),
+    "node_map": reason(importlib.import_module, "sc_neurocore.nir_bridge.node_map"),
     "from_nir": reason(bridge.from_nir, "network.nir"),
     "to_nir": reason(bridge.to_nir, None),
 }))
@@ -195,5 +196,5 @@ def test_the_bridge_names_the_missing_package(tmp_path: Path) -> None:
     """Where NIR was never installed each entry says what to install."""
     python = reduced_interpreter(tmp_path / "plain", withheld=["nir"])
     assert run_in_reduced_interpreter(python, WITHOUT_NIR) == dict.fromkeys(
-        ("parser", "export", "from_nir", "to_nir"), "pip install nir"
+        ("parser", "export", "node_map", "from_nir", "to_nir"), "pip install nir"
     )

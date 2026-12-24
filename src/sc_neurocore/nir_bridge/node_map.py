@@ -16,6 +16,7 @@ when the previous post-reset voltage still exceeds the threshold.
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from operator import index
 from typing import Any
@@ -460,14 +461,14 @@ class SCIntegratorNode:
 class SCDelayNode:
     """Temporal delay: output = input(t - delay).
 
-    NIR Delay: I(t - tau). Implemented as a circular buffer per element.
-    Delay values are rounded to integer timesteps.
+    NIR Delay: I(t - tau). Delay values are rounded to integer timesteps. Each channel
+    keeps the values that it still has to return, and returns zero until its delay is over.
     """
 
     name: str
     delay_steps: np.ndarray[Any, Any]
     delay_time: np.ndarray[Any, Any] | None = None  # original physical time for lossless export
-    _buffers: list[list[np.ndarray[Any, Any]]] | None = None
+    _buffers: list[deque[float] | None] | None = None
 
     @classmethod
     def from_nir(cls, name: str, node: nir.Delay, dt: float = 1.0) -> SCDelayNode:
@@ -477,28 +478,31 @@ class SCDelayNode:
         return cls(name=name, delay_steps=steps, delay_time=delay.copy())
 
     def __post_init__(self) -> None:
-        """Allocate the delay history required by the longest channel latency."""
+        """Start without history; a channel gets room for it with its first value."""
         if self._buffers is None:
-            self._buffers = [[np.zeros(1) for _ in range(int(d))] for d in self.delay_steps]
+            self._buffers = [None] * len(self.delay_steps)
 
     def forward(self, x: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
         """Return each channel from its declared historical timestep."""
         assert self._buffers is not None
         x = np.atleast_1d(x).flatten()
         out = np.zeros(len(self.delay_steps))
-        for i, buf in enumerate(self._buffers):
+        for i, steps in enumerate(self.delay_steps):
             xi = float(x[i]) if i < len(x) else 0.0
-            if len(buf) == 0:
+            if steps < 1:
                 out[i] = xi  # zero-delay passthrough
-            else:
-                out[i] = buf[0][0]
-                buf.append(np.array([xi]))
-                buf.pop(0)
+                continue
+            kept = self._buffers[i]
+            if kept is None:
+                kept = self._buffers[i] = deque()
+            kept.append(xi)
+            if len(kept) > int(steps):
+                out[i] = kept.popleft()
         return out
 
     def reset(self) -> None:
-        """Clear all channel delay history and restore the buffer index."""
-        self._buffers = [[np.zeros(1) for _ in range(int(d))] for d in self.delay_steps]
+        """Forget every value that a channel still had to return."""
+        self._buffers = [None] * len(self.delay_steps)
 
 
 @dataclass

@@ -161,11 +161,9 @@ def _deploy_model(
     ext = os.path.splitext(model_path)[1].lower()
     if ext == ".nir":
         print("[1/5] Loading NIR graph...")
-        import nir as nir_lib
         from sc_neurocore.nir_bridge import from_nir
 
-        graph = nir_lib.read(model_path)
-        network = from_nir(graph, dt=dt)
+        network = from_nir(model_path, dt=dt)
         print(f"  Loaded {len(network.topo_order)} nodes")
         print("[2/5] The NIR graph is validated only; no RTL is generated for it")
     elif ext in (".pt", ".pth"):

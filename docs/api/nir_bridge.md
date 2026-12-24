@@ -113,6 +113,15 @@ and hierarchy cycles fail before an incomplete hardware graph can be emitted.
 The resulting `NeuronGraph` is consumed directly by
 `compile_network_to_fpga()` and SC-NIR conversion.
 
+Convolutions and poolings become dense matrices of outputs times inputs, and
+every population that reads a weight node gets a connection with weights of its
+own. Both are added up and compared with a limit before a matrix is made, and a
+network above it is refused with `NirRefusal`. Without `max_synapses` the limit
+is half of the memory of the host for both together. `SCNetwork.to_hardware()`,
+`sc-neurocore compile-nir` and the Studio pass
+`fpga_compiler.MAX_SYNTHESISABLE_SYNAPSES`, the 1,048,576 weights that one weight
+ROM may hold.
+
 ## Parser
 
 ::: sc_neurocore.nir_bridge.parser
@@ -132,6 +141,49 @@ The resulting `NeuronGraph` is consumed directly by
         - export_notes
         - read_nir_file_version
 
+::: sc_neurocore.nir_bridge.file_admission
+    options:
+      show_root_heading: true
+      members:
+        - read_nir_graph
+        - admit_nir_file
+
+::: sc_neurocore.nir_bridge.refusals
+    options:
+      show_root_heading: true
+      members:
+        - NirRefusal
+
+### Which Files Are Read
+
+NIR files are HDF5 files. `admit_nir_file()` looks at the structure of a file
+before `nir.read()` builds its values. Everything in SC-NeuroCore that opens a
+NIR file calls it: `from_nir()`, `read_nir_file_version()`, the commands
+`compile-nir`, `deploy`, `map-nir`, `scnir export` and `serve`, and the Studio.
+Call `read_nir_graph()` in place of `nir.read()` to get the checked graph
+itself. A file is read if
+
+- every member of the graph is stored in the file itself, under one name:
+  external and soft links, external storage, virtual datasets, second names of a
+  member and names that are paths are refused;
+- the path of every member, which holds the names of all graphs around it, has at
+  most 4,096 bytes;
+- every value is stored: HDF5 reads zeros where a file only states a value.
+  Every stored block fills its chunk. Numbers may have the filters gzip, shuffle
+  and Fletcher-32, texts gzip alone. `nir.write()` uses gzip unless it is told
+  otherwise; a file that it wrote with `compression="lzf"` or `"szip"` has to be
+  written again;
+- its values are numbers and texts, and take less memory than half of what the
+  host has, or than `max_bytes` where the caller states less.
+
+Any other file is refused with `NirRefusal`, a `ValueError` whose text names the
+member and the reason.
+
+HDF5 itself finds the members and the blocks of a file, before this check and
+during `nir.read()`. A file whose indexes are damaged can therefore still end the
+process that opens it, and the check cannot prevent that. Open a file that you do
+not trust in a process of its own.
+
 ### Recurrent Edge Handling
 
 Graphs with cycles (feedback connections) are automatically handled by
@@ -147,7 +199,8 @@ which exposes `forward_multi(inputs_dict) → outputs_dict` for named I/O ports.
 ### Import Boundary Validation
 
 `from_nir()` accepts a `nir.NIRGraph`, string path, or `Path`. File reads are
-wrapped as `ValueError` on malformed or unreadable NIR payloads. Parsed graphs
+wrapped as `ValueError` on malformed or unreadable NIR payloads; a file that must
+not be read raises `NirRefusal`. Parsed graphs
 must expose mapping-like nodes and sequence-like edges, all node names and edge
 endpoints must be non-empty strings, and every edge endpoint must reference an
 existing node before the graph is lowered.

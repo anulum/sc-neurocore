@@ -31,7 +31,8 @@ networks.
     >>> spikes.shape
     (20, 3)
 
-A graph saved to disk is read with ``nir.read(path)`` and converted the same way.
+``from_nir(path)`` converts a graph saved to disk. It checks the file before it reads
+the values, which ``nir.read(path)`` alone does not.
 """
 
 from __future__ import annotations

@@ -694,6 +694,20 @@ its spike raster equals the Studio's own run.
   their identifiers as labels and its projections connect all to all.
   Check these defaults before rerunning an older project.
 
+An uploaded NIR file may have 10 MiB, for the import and for a compilation, and
+its values may take 128 MiB of memory. The limit of a request applies first: it
+is 1 MiB unless `SC_NEUROCORE_STUDIO_MAX_REQUEST_BODY_BYTES` states another, and
+the import sends the file as base64, which leaves room for about 786,000 bytes.
+The file has to hold every value itself, stored
+plainly or with gzip, shuffle or Fletcher-32
+([which files are read](../api/nir_bridge.md#which-files-are-read)).
+
+NIR stores a weight for every pair of neurons that a projection could join. An
+export, and the network that the metadata of a file describes, may therefore have
+projections of 8,000,000 such pairs together: two full projections among the
+2,000 neurons of the largest network. A graph above that is refused with the
+number of its weights.
+
 The Python importer `envelope_to_graph` raises `GraphEnvelopeFormatTypeError`
 when a non-null format is supplied with the wrong JSON type. Catch its parent
 `GraphEnvelopeRefusal` to handle all envelope refusals together. The HTTP

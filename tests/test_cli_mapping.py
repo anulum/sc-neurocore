@@ -11,13 +11,12 @@
 from __future__ import annotations
 
 import json
-import types
 from pathlib import Path
-from unittest import mock
 
 import pytest
 
-from tests.cli_test_support import fake_module, run_cli
+from tests.cli_test_support import run_cli
+from tests.nir_file_support import write_graph
 
 
 class TestMapNirCommand:
@@ -31,6 +30,7 @@ class TestMapNirCommand:
     def test_map_nir_rejects_non_nir_extension(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """Only a NIR file is read."""
         rc = run_cli(
             "map-nir",
             str(tmp_path / "model.pt"),
@@ -43,72 +43,49 @@ class TestMapNirCommand:
         assert rc == 1
         assert "supports .nir files only" in capsys.readouterr().out
 
-    def test_map_nir_writes_report_with_mocked_nir_import(
+    def test_map_nir_writes_the_report_of_a_file(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        nir_path = tmp_path / "model.nir"
-        nir_path.write_bytes(b"")
-        fake_graph = mock.MagicMock()
-        fake_network = types.SimpleNamespace(
-            nodes={
-                "input": {"node_type": "Input", "shape": (2,)},
-                "dense": {"node_type": "Linear", "weight": (3, 2)},
-                "output": {"node_type": "Output", "shape": (3,)},
-            },
-            topo_order=["input", "dense", "output"],
-            edges=[("input", "dense"), ("dense", "output")],
+        """The command reads a real NIR file and reports on each named target."""
+        nir_path = write_graph(tmp_path / "model.nir")
+        rc = run_cli(
+            "map-nir",
+            str(nir_path),
+            "--output",
+            str(tmp_path / "mapping"),
+            "--hardware-targets",
+            "loihi2,akida",
+            "--dt",
+            "0.5",
+            "--T",
+            "2048",
         )
-        fake_nir = fake_module("nir", read=mock.MagicMock(return_value=fake_graph))
-
-        with (
-            mock.patch.dict("sys.modules", {"nir": fake_nir}),
-            mock.patch("sc_neurocore.nir_bridge.from_nir", return_value=fake_network),
-        ):
-            rc = run_cli(
-                "map-nir",
-                str(nir_path),
-                "--output",
-                str(tmp_path / "mapping"),
-                "--hardware-targets",
-                "loihi2,spinnaker2,akida",
-                "--dt",
-                "0.5",
-                "--T",
-                "256",
-            )
-
+        assert rc == 0
         report = json.loads(
             (tmp_path / "mapping" / "nir_silicon_mapping_report.json").read_text(encoding="utf-8")
         )
-        assert rc == 0
-        assert [target["target_id"] for target in report["targets"]] == [
-            "loihi2",
-            "spinnaker2",
-            "akida",
-        ]
-        assert report["targets"][0]["summary"]["estimated_synapses"] == 6
+        assert [target["target_id"] for target in report["targets"]] == ["loihi2", "akida"]
+        summary = report["targets"][0]["summary"]
+        assert summary["estimated_synapses"] == 4
+        assert summary["selected_bitstream_length"] == 2048
         assert "NIR silicon mapping report generated" in capsys.readouterr().out
 
     def test_map_nir_rejects_empty_target_list(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
+        """A list of commas names no target."""
         model = tmp_path / "model.nir"
         model.write_bytes(b"")
         rc = run_cli("map-nir", str(model), "--hardware-targets", ",")
         assert rc == 1
         assert "at least one target" in capsys.readouterr().out
 
-    def test_map_nir_reports_import_failure(
-        self,
-        tmp_path: Path,
-        capsys: pytest.CaptureFixture[str],
+    def test_map_nir_names_the_fault_of_a_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        """NIR importer failures cross the public boundary as status one."""
+        """A file that is no NIR file ends with one and leaves no report."""
         model = tmp_path / "model.nir"
         model.write_bytes(b"")
-        fake_nir = fake_module("nir", read=mock.MagicMock(side_effect=ValueError("bad graph")))
-
-        with mock.patch.dict("sys.modules", {"nir": fake_nir}):
-            assert run_cli("map-nir", str(model)) == 1
-
-        assert "bad graph" in capsys.readouterr().out
+        assert run_cli("map-nir", str(model), "--output", str(tmp_path / "mapping")) == 1
+        assert capsys.readouterr().out == f"Error: Failed to read NIR file {model}\n"
+        assert not (tmp_path / "mapping").exists()

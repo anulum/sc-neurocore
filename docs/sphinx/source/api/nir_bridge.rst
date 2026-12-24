@@ -13,11 +13,10 @@ Quick Start
 
 .. code-block:: python
 
-   import nir
+   import numpy as np
    from sc_neurocore.nir_bridge import from_nir
 
-   graph = nir.read("model.nir")
-   network = from_nir(graph)
+   network = from_nir("model.nir")
    results = network.run({"input": np.array([1.0, 0.5])}, steps=100)
 
 Module: ``sc_neurocore.nir_bridge``

@@ -73,16 +73,13 @@ def run_mapping(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        import nir as nir_lib
-
         from sc_neurocore.nir_bridge import from_nir
         from sc_neurocore.nir_bridge.silicon_mapping import (
             SiliconMappingConfig,
             write_silicon_mapping_report,
         )
 
-        graph = nir_lib.read(model_path)
-        network = from_nir(graph, dt=args.dt)
+        network = from_nir(model_path, dt=args.dt)
         report_path = write_silicon_mapping_report(
             str(args.output),
             network,
