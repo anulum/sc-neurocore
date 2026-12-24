@@ -31,6 +31,15 @@ class TestSpikeCodec(unittest.TestCase):
         decoded = self.codec.decode(encoded)
         np.testing.assert_array_equal(spikes, decoded)
 
+    def test_a_list_or_tuple_gives_the_bytes_of_the_array(self) -> None:
+        """The bytes are those of 4.3.0; an empty list encodes to no bytes."""
+        expected = b"\x03\x00\x00\x00\x00\x01\x01\x02"
+        for samples in ([0, 1, 1], (0, 1, 1), [False, True, True], [0.0, 1.0, 1.0]):
+            self.assertEqual(self.codec.encode(samples), expected)
+        self.assertEqual(self.codec.encode([]), b"")
+        with self.assertRaisesRegex(ValueError, "binary values"):
+            self.codec.encode([0, 2, 1])
+
     def test_empty_array(self) -> None:
         """An empty spike train encodes to no bytes."""
         spikes = np.array([], dtype=np.uint8)

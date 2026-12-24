@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
 import numpy as np
+import numpy.typing as npt
 
 
 @dataclass
@@ -62,13 +63,13 @@ class SessionMetrics:
 class SpikeCodec:
     """Preserve a one-dimensional binary train with legacy BCI run-length coding."""
 
-    def encode(self, spikes: np.ndarray[Any, Any]) -> bytes:
+    def encode(self, spikes: npt.ArrayLike) -> bytes:
         """Encode binary samples without rounding or masking their values.
 
         Parameters
         ----------
-        spikes : np.ndarray[Any, Any]
-            One-dimensional boolean or real numeric array of zeros and ones.
+        spikes : npt.ArrayLike
+            One-dimensional boolean or real numeric array, or a list, of zeros and ones.
 
         Returns
         -------
@@ -82,16 +83,17 @@ class SpikeCodec:
             If samples are masked, nonbinary or outside the format limits,
             or if the train has more than one dimension.
         """
-        if spikes.ndim != 1 or spikes.size > 0xFFFFFFFF or spikes.dtype.kind not in "buif":
+        samples = np.asanyarray(spikes)
+        if samples.ndim != 1 or samples.size > 0xFFFFFFFF or samples.dtype.kind not in "buif":
             raise ValueError("legacy RLE requires a one-dimensional binary train")
-        if not spikes.size:
+        if not samples.size:
             return b""
-        if np.ma.is_masked(spikes):
+        if np.ma.is_masked(samples):
             raise ValueError("legacy RLE cannot represent masked samples")
-        if not np.all((spikes == 0) | (spikes == 1)):
+        if not np.all((samples == 0) | (samples == 1)):
             raise ValueError("legacy RLE requires binary values")
-        data = bytearray(struct.pack("<I", spikes.size))
-        values = iter(spikes.astype(np.uint8, copy=False).tobytes())
+        data = bytearray(struct.pack("<I", samples.size))
+        values = iter(samples.astype(np.uint8, copy=False).tobytes())
         current = next(values)
         count = 1
         for value in values:
