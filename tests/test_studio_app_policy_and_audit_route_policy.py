@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from tests.studio_settings_support import (
     StudioRuntimeSettings,
     TestClient,
@@ -96,3 +98,29 @@ def test_studio_terminal_route_policy_rejects_missing_admin_role() -> None:
 
     assert response.status_code == 403
     assert response.json()["detail"] == "missing_admin_role"
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/studio/operator/status", "/api/studio/audit/export", "/api/studio/jobs"]
+)
+@pytest.mark.parametrize("roles", [None, "studio.viewer"])
+def test_a_line_break_behind_a_path_opens_no_administrator_route(
+    path: str, roles: str | None
+) -> None:
+    """Refuse the path with an encoded line break behind it like the path itself.
+
+    Starlette before 1.11.1 takes such a path for the route, so a service that compares paths
+    letter by letter would serve it unchecked. The policy belongs to the route that was matched.
+    """
+    app = create_app(runtime_settings=StudioRuntimeSettings(enforce_route_policies=True))
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
+    caller = {} if roles is None else {"x-studio-principal": "operator-1", "x-studio-roles": roles}
+
+    plain = client.get(path, headers=caller)
+    broken = client.get(f"{path}%0A", headers=caller)
+
+    assert (plain.status_code, plain.json()["detail"]) == (
+        (401, "missing_principal") if roles is None else (403, "missing_admin_role")
+    )
+    assert broken.status_code in {plain.status_code, 403}
+    assert broken.json()["detail"] in {plain.json()["detail"], "unclassified_route"}

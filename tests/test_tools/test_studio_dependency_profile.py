@@ -10,20 +10,14 @@
 
 from __future__ import annotations
 
-import re
-
 from pathlib import Path
-import sys
+import re
+import tomllib
 from typing import Any, cast
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib  # pragma: no cover
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-STARLETTE_TESTCLIENT_TRANSPORT = "httpx2>=2.5,<3"
+STARLETTE_TESTCLIENT_TRANSPORT = "httpx2>=2.18.2,<3"
 
 
 def _optional_dependencies() -> dict[str, list[str]]:
