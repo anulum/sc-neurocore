@@ -104,6 +104,10 @@ COMPARED_BY_TESTS = {
         "tests/test_tools_reference_trace_evidence.py",
         "test_check_succeeds_while_every_trace_is_controlled",
     ),
+    "tools/runtime_lock.py": (
+        "tests/test_tools/test_runtime_lock.py",
+        "test_check_and_inventory_agree",
+    ),
     "tools/runtime_state_conformance.py": (
         "tests/test_tools_runtime_state_conformance.py",
         "test_the_committed_file_matches_the_live_contract",
