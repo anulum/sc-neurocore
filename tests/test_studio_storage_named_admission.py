@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from contextlib import ExitStack
+import gc
 import json
 import os
 from pathlib import Path
@@ -353,6 +354,7 @@ def test_a_submission_refused_after_its_seeds_arrived_keeps_no_seed_open(tmp_pat
     """
     root = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
+        gc.collect()
         before = sorted(os.listdir("/proc/self/fd"))
         request = {**_request(), "payload": {"model": "é" * 800}}
         with pytest.raises(ValueError, match="payload exceeds metadata limit") as refused:

@@ -27,6 +27,7 @@ whole.
 
 from __future__ import annotations
 
+import gc
 import hashlib
 import io
 import os
@@ -55,7 +56,11 @@ needs_seccomp = pytest.mark.skipif(
 
 
 def _open_descriptors() -> int:
-    """Count this process's open file descriptors."""
+    """Count this process's open file descriptors.
+
+    A test collects garbage before its first count, or files that earlier tests left
+    in reference cycles close while it runs.
+    """
     return len(os.listdir("/proc/self/fd"))
 
 
@@ -216,6 +221,7 @@ def test_a_failed_later_seed_closes_every_earlier_staged_file(authority: int) ->
     the receiving frame and its list of staged files: a file the receipt left
     open would still hold its descriptor here.
     """
+    gc.collect()
     before = _open_descriptors()
     reader, writer = socket.socketpair()
     with reader:
@@ -278,6 +284,7 @@ def test_staging_refuses_a_recording_seed_unlike_its_declaration(
     """A received file is copied only under its own name and at its declared length."""
     spool = tmp_path / "spool"
     spool.mkdir()
+    gc.collect()
     before = _open_descriptors()
     with pytest.raises(ValueError, match=reason):
         stage_generation(spool, _descriptor(), payload=b"{}", seeds={key: seed}, group=os.getegid())

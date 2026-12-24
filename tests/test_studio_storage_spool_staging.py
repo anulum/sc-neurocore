@@ -16,6 +16,7 @@ reader, the consumer that runs under the compute identity.
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 from pathlib import Path
@@ -49,6 +50,7 @@ def _group() -> int:
 
 
 def _descriptor(generation: str = GENERATION, **changes: object) -> WorkerDescriptor:
+    """Return the valid descriptor of one generation, with ``changes`` applied."""
     fields: dict[str, object] = {
         "version": "studio.worker.descriptor.v1",
         "job_id": JOB,
@@ -63,11 +65,17 @@ def _descriptor(generation: str = GENERATION, **changes: object) -> WorkerDescri
 
 
 def _open_descriptors() -> int:
+    """Count this process's open file descriptors.
+
+    A test collects garbage before its first count, or files that earlier tests left
+    in reference cycles close while it runs.
+    """
     return len(os.listdir("/proc/self/fd"))
 
 
 @pytest.fixture
 def spool(tmp_path: Path) -> Path:
+    """Return an empty spool directory."""
     root = tmp_path / "spool"
     root.mkdir()
     return root
@@ -76,6 +84,7 @@ def spool(tmp_path: Path) -> Path:
 def test_staged_generation_is_what_the_bootstrap_reads(spool: Path) -> None:
     """Inputs, worker directory and seeds carry the exact owner, group and modes."""
     group = _group()
+    gc.collect()
     before = _open_descriptors()
     with stage_generation(
         spool, _descriptor(), payload=b'{"x": 1}', seeds=SEEDS, group=group
@@ -124,6 +133,7 @@ def test_a_later_generation_reuses_only_an_identical_job_directory(spool: Path) 
     with pytest.raises(FileExistsError):
         stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=group)
     (spool / JOB).chmod(0o770)
+    gc.collect()
     before = _open_descriptors()
     with pytest.raises(PermissionError, match="unexpected ownership or mode"):
         stage_generation(spool, _descriptor("b" * 32), payload=b"{}", seeds={}, group=group)
@@ -147,6 +157,7 @@ def test_seed_paths_stay_canonical_inside_the_seed_directory(
     spool: Path, seeds: dict[str, bytes]
 ) -> None:
     """Escaping, non-canonical or colliding seed paths refuse without leaking descriptors."""
+    gc.collect()
     before = _open_descriptors()
     with pytest.raises((ValueError, NotADirectoryError)):
         stage_generation(spool, _descriptor(), payload=b"{}", seeds=seeds, group=_group())
@@ -165,6 +176,7 @@ def test_linked_or_relative_roots_and_foreign_groups_are_refused(
     with pytest.raises(ValueError, match="absolute"):
         stage_generation(Path("spool"), _descriptor(), payload=b"{}", seeds={}, group=_group())
     foreign = next(group for group in range(1, 1 << 16) if group not in os.getgroups())
+    gc.collect()
     before = _open_descriptors()
     with pytest.raises(PermissionError):
         stage_generation(spool, _descriptor(), payload=b"{}", seeds={}, group=foreign)

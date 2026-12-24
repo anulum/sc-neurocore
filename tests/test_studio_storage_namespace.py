@@ -8,6 +8,7 @@
 
 """Inspect real owned directories, permission refusals and descriptor lifetimes."""
 
+import gc
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ from sc_neurocore.studio.platform.storage_namespace import open_storage_director
 
 
 def _configuration(root: Path) -> StorageBoundaryConfiguration:
+    """Create both directories below ``root`` and return the configuration that names them."""
     authority = root / "authority"
     endpoint = root / "endpoint"
     authority.mkdir(mode=0o700)
@@ -122,6 +124,7 @@ def test_second_directory_failure_closes_all_acquired_handles(tmp_path: Path, fa
         endpoint.symlink_to(tmp_path / "retained", target_is_directory=True)
     elif fault == "file":
         endpoint.write_bytes(b"foreign")
+    gc.collect()
     before = _open_descriptors()
     with pytest.raises(OSError), open_storage_directories(configuration):
         pytest.fail("replaced endpoint accepted")
@@ -170,7 +173,11 @@ def test_root_owned_directory_is_not_adopted_as_service_storage(
 
 
 def _open_descriptors() -> set[str]:
-    """Return what every open descriptor of this process names."""
+    """Return what every open descriptor of this process names.
+
+    A test collects garbage before its first count, or files that earlier tests left
+    in reference cycles close while it runs.
+    """
     names: set[str] = set()
     for entry in Path("/proc/self/fd").iterdir():
         try:

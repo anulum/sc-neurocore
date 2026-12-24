@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5842
+expected_file_count = 5844
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -211,6 +211,14 @@ rationale = "The state-machine and thread tests of the browser sessions are full
 [[file]]
 path = "tests/test_studio_held_call_signals.py"
 rationale = "New test file with NumPy-style docstrings; it holds which thread of a held child takes a signal."
+
+[[file]]
+path = "tests/test_studio_storage_namespace.py"
+rationale = "The tests of the storage directories are fully documented."
+
+[[file]]
+path = "tests/test_studio_storage_spool_staging.py"
+rationale = "The tests of the staged spool are fully documented."
 
 [[file]]
 path = "tests/test_tools/test_benchmark_evidence_crate.py"
