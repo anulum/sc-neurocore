@@ -130,15 +130,17 @@ class ExtinctionDetector:
 # ── Co-Evolution (Predator-Prey) ────────────────────────────
 
 
-# Compared by fields the roles would be equal, for they have none. The decorator itself stays
-# because 4.3.0 offered the __init__ that it writes.
-@dataclass(eq=False, repr=False)
 class CoevoRole(Enum):
     """Identify an organism's role in a co-evolutionary interaction."""
 
     PREDATOR = "predator"
     PREY = "prey"
     SYMBIONT = "symbiont"
+
+    # 4.3.0 offered an __init__ here. A dataclass decorator had written it, together with an
+    # __eq__ that found every role equal to every other one.
+    def __init__(self, *value: object) -> None:
+        super().__init__()
 
 
 @dataclass

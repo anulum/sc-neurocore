@@ -24874,6 +24874,7 @@ Detects population stagnation and triggers extinction events.
 ### Class `CoevoRole`
 Identify an organism's role in a co-evolutionary interaction.
 
+- **__init__**(\*value)
 
 ### Class `CoevoOrganism`
 Organism with a co-evolutionary role.

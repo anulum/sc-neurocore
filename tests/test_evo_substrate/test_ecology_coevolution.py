@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pickle
+
 from sc_neurocore.evo_substrate.ecology import (
     CoevolutionArena,
     CoevoRole,
@@ -60,3 +62,10 @@ class TestCoevolution:
         assert arena.predators[0].role is CoevoRole.PREDATOR
         assert arena.predators[0].role != arena.prey[0].role
         assert len(set(CoevoRole)) == 3
+
+    def test_a_role_is_found_by_its_value(self) -> None:
+        """Each value names its role, and a stored role comes back as the same one."""
+        for value in ("predator", "prey", "symbiont"):
+            role = CoevoRole(value)
+            assert role.value == value
+            assert pickle.loads(pickle.dumps(role)) is role
