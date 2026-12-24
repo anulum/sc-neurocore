@@ -15,6 +15,8 @@ import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { setTimeout as delay } from "node:timers/promises";
 
+import { hostTime } from "./hostTime.ts";
+
 /** One actual FastAPI server, with an exclusively owned durable job root. */
 export interface CandidateTestServer {
   origin: string;
@@ -33,7 +35,7 @@ async function stopChild(child: ChildProcess): Promise<void> {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const closed = once(child, "exit");
   child.kill("SIGTERM");
-  const timer = setTimeout(() => { child.kill("SIGKILL"); }, 10_000);
+  const timer = setTimeout(() => { child.kill("SIGKILL"); }, hostTime(10_000));
   try { await closed; } finally { clearTimeout(timer); }
 }
 
@@ -43,7 +45,7 @@ async function stopChild(child: ChildProcess): Promise<void> {
  * @param origin - Kernel-selected loopback origin announced by the server.
  */
 async function waitReady(origin: string): Promise<void> {
-  const deadline = Date.now() + 30_000;
+  const deadline = Date.now() + hostTime(30_000);
   while (Date.now() < deadline) {
     const ready = await new Promise<boolean>((accept) => {
       const request = get(`${origin}/api/health`, (response) => {
@@ -187,7 +189,7 @@ export async function startCandidateTestServer(
   child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   try {
     const origin = await new Promise<string>((accept, reject) => {
-      const timer = setTimeout(() => { reject(new Error(`Candidate server startup expired: ${stderr}`)); }, 30_000);
+      const timer = setTimeout(() => { reject(new Error(`Candidate server startup expired: ${stderr}`)); }, hostTime(30_000));
       let output = "";
       child.stdout.on("data", (chunk: Buffer) => {
         output += chunk.toString();
