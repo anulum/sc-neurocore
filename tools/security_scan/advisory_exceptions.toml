@@ -7,9 +7,9 @@
 # SC-NeuroCore — Exact installed vendor-fix advisory evidence
 
 # CVE-2026-19552 (Negligible): ssl.get_server_certificate() did not check the host name when
-# ca_certs was given (gh-161503). The fix is on the main branch only: Lib/ssl.py is the same file in
-# the CPython 3.15.2 and 3.15.3 releases, and conda-forge publishes nothing newer than python
-# 3.15.3.
+# ca_certs was given (gh-161503). The 3.15 branch carries the fix since 2026-12-17, commit
+# 5ae6ca4a8d4e, after the 3.15.3 release: Lib/ssl.py is the same file in 3.15.2 and 3.15.3, and
+# conda-forge publishes nothing newer than python 3.15.3.
 # The record lapses on its review date, once Grype stops reporting the finding, or as soon as the
 # channel lists a newer final release.
 
@@ -24,7 +24,7 @@ fixed_version = "3.16.0a2"
 proof_path = "lib/python3.15/ssl.py"
 proof_sha256 = "1cdaab9afcc26ea540d12444916421357a1fc55da4ad784cb0cd01352bb09db8"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/ssl.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "The vendor fix is unreleased for Python 3.15. The Mojo environment fetches no server certificate; the installed ssl.py must equal the immutable CPython 3.15.3 release file and conda-forge must list no newer final release."
 
 # CVE-2026-147483 (Medium). CPython 3.15 commit 095a8c223edea836e093e11c96bbc324a8e73ad8
@@ -41,7 +41,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/http/client.py"
 proof_sha256 = "a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/http/client.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "The Mojo build and kernels make no HTTP requests. Python 3.15.3 lacks this fix. Require the exact release client and no newer final conda-forge Python while waiting for the patched package."
 
 # CVE-2026-103995 (Low): http.client accepted signed, underscored, padded and 0x-prefixed Content-
@@ -61,7 +61,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/http/client.py"
 proof_sha256 = "a7cbea0d057eb87747c590e88cbf8a24e2e35ca3bc26b99b69f21c91a0f1c857"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/http/client.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The installed http/client.py must equal the CPython 3.15.3 release file, which validates Content-Length and chunk sizes; the Mojo kernels and runner make no HTTP requests."
 
 # CVE-2026-116566 (Medium): socket.getaddrinfo() accepted null bytes in its host and port
@@ -81,7 +81,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/socket.py"
 proof_sha256 = "5505ab72fad4d3f96becab4510cf3c6c9df902078a0b3d170f53cf0bfe641d28"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/socket.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The fix is in the C module Modules/socketmodule.c of the 3.15.3 release; the installed socket.py, its Python front end, must equal the CPython 3.15.3 release file, which with the locked package digest proves the unmodified release. The Mojo environment takes no host or port from untrusted input."
 
 # CVE-2026-115559 (Medium): IMAP4.starttls() kept plaintext bytes read ahead of the handshake
@@ -101,7 +101,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/imaplib.py"
 proof_sha256 = "18b47ca17656420e36eeaddcfb172751a6b88478d5761a7b4d733c590a274de9"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/imaplib.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The installed imaplib.py must equal the CPython 3.15.3 release file, which refuses buffered plaintext after STARTTLS; the Mojo environment opens no IMAP connection."
 
 # CVE-2026-115791 (Medium): the gzip, tarfile and zipfile command lines left the working directory
@@ -121,7 +121,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/gzip.py"
 proof_sha256 = "6a9f2ca536b1db70a773427952aee435a35fe8a8f4703facabe256918750e1c8"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/gzip.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The fix changes three command lines; the installed gzip.py, one of its files, must equal the CPython 3.15.3 release file, which removes the working directory from sys.path. Nothing in the Mojo environment runs these command lines on an archive."
 
 # CVE-2026-16052 (Low): http.cookies.Morsel accepted separator semicolons in attribute values
@@ -141,7 +141,7 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/http/cookies.py"
 proof_sha256 = "bcb82cbcf4002a53d00796de80ff4deadf323990e386e57b8f789db886b05588"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/http/cookies.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The installed http/cookies.py must equal the CPython 3.15.3 release file, which refuses a semicolon in every attribute but Comment; the Mojo environment sets or parses no HTTP cookie."
 
 # CVE-2026-107784 (Medium): on Windows the tarfile tar and data extraction filters did not refuse
@@ -161,5 +161,5 @@ fixed_version = "3.16.0"
 proof_path = "lib/python3.15/tarfile.py"
 proof_sha256 = "f5bcac71ef3ffff786a92fabe16dfd93b9ef9497a39d2843ebecb99179fdaa26"
 source = "https://raw.githubusercontent.com/python/cpython/3c3c05ec04b647b404a16fc93ec6ab8bd2e1e2d3/Lib/tarfile.py"
-review_by = "2026-12-28"
+review_by = "2027-01-07"
 rationale = "CPython 3.15.3 contains the vendor fix; the advisory database lists only 3.16.0. The installed tarfile.py must equal the CPython 3.15.3 release file, which refuses drive-relative names; the flaw is Windows-only, the Mojo lock resolves linux-64 packages only and the environment extracts no tar archive."
