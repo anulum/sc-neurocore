@@ -32,6 +32,7 @@ import os
 import struct
 import sys
 import threading
+import traceback
 from typing import NoReturn
 
 import coverage
@@ -78,6 +79,10 @@ _RETURN_NOTIFY = 0x7FC00000
 _RECEIVE = 0xC0502100
 _SEND = 0xC0182101
 _CONTINUE = 1
+#: Set by :func:`finish` when the child has printed its result.
+_FINISHED = threading.Event()
+#: The thread that ends the child; it is older than every filter.
+_LEAVERS: list[threading.Thread] = []
 
 
 @dataclass(frozen=True)
@@ -189,7 +194,10 @@ def hold_system_calls(names: list[str], decide: Callable[[HeldCall], int | None]
                 response = _Response(id=notification.id, val=0, error=-error, flags=0)
             libc.ioctl(listener[0], _SEND, ctypes.byref(response))
 
-    # Started before the filter exists, so the notifier itself is never held.
+    # Started before the filter exists, so neither of the two is ever held.
+    if not _LEAVERS:
+        _LEAVERS.append(threading.Thread(target=_leave, name="syscall-leaver", daemon=True))
+        _LEAVERS[0].start()
     threading.Thread(target=serve, name="syscall-notifier", daemon=True).start()
     code = _program(names)
     buffer = ctypes.create_string_buffer(code, len(code))
@@ -205,18 +213,38 @@ def hold_system_calls(names: list[str], decide: Callable[[HeldCall], int | None]
     ready.set()
 
 
+def _leave() -> None:
+    """Wait for :func:`finish`, save the coverage data and end the process."""
+    _FINISHED.wait()
+    try:
+        measurement = coverage.Coverage.current()
+        if measurement is not None:
+            measurement.stop()
+            measurement.save()
+    except Exception:
+        traceback.print_exc()
+        sys.stderr.flush()
+        os._exit(1)
+    os._exit(0)
+
+
 def finish(result: dict[str, object]) -> NoReturn:
     """Print ``result`` and leave a child whose calls may still be held.
 
     Interpreter shutdown stops the notifier thread before late clean-up, such
     as SQLite closing its connections, runs; a held call there would never be
-    answered. Coverage data is saved while the notifier still answers, then the
-    process exits without that shutdown.
+    answered. The process therefore ends without that shutdown.
+
+    Saving the coverage data can import further modules. The dynamic loader
+    opens and reads an extension module while the interpreter lock is held. If
+    the kernel held one of these calls, the notifier could not run to answer
+    it. A thread that is older than the filter saves the data, and the kernel
+    never holds its calls.
     """
     print(json.dumps(result), flush=True)
     sys.stderr.flush()
-    measurement = coverage.Coverage.current()
-    if measurement is not None:
-        measurement.stop()
-        measurement.save()
-    os._exit(0)
+    _FINISHED.set()
+    if not _LEAVERS:
+        _leave()
+    while True:
+        threading.Event().wait()
