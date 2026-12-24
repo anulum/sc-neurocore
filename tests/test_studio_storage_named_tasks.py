@@ -38,6 +38,7 @@ _NAMED_ROUTES = {
     "evidence.bundle": "/api/studio/evidence/bundle",
     "training.weight_restore": "/api/studio/training/weight-restore",
     "compiler.compile": "/api/compile",
+    "graph.import_nir": "/api/graph/import-nir",
     "compiler.model_compile": "/api/models/compile",
     "compiler.model_cosim": "/api/models/cosim",
     "compiler.pipeline": "/api/pipeline/run",
@@ -54,7 +55,7 @@ def test_named_process_tasks_require_actual_nonpublic_post_policies() -> None:
     """All observed process submissions have an exact protected policy route."""
     policies = build_default_studio_route_policy_registry()
     source_root = Path(__file__).resolve().parents[1] / "src"
-    assert len(_NAMED_ROUTES) == 22
+    assert len(_NAMED_ROUTES) == 23
     for name, route in _NAMED_ROUTES.items():
         task = resolve_named_studio_task(name, authorized_route=route)
         assert task.name == name

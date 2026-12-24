@@ -121,10 +121,19 @@ def test_the_graph_that_the_changes_start_from_is_read_by_both_routes(
 
 
 @pytest.mark.parametrize("change", [*ELSEWHERE, *INCOMPLETE, *TOO_LARGE], ids=_names)
-def test_the_importer_answers_with_the_reason(
+def test_the_importer_refuses_the_file_with_the_reason(tmp_path: Path, change: Any) -> None:
+    """The reason is authored and holds nothing from outside the file."""
+    content = files.changed_graph(tmp_path / "graph.nir", change).read_bytes()
+    with pytest.raises(NIRMappingRefused, match="this NIR file") as refusal:
+        nir_file_to_graph(_base64(content))
+    _assert_nothing_foreign(str(refusal.value), tmp_path)
+
+
+@pytest.mark.parametrize("change", [*ELSEWHERE, files.short_chunk, files.stated_values], ids=_names)
+def test_the_import_route_answers_with_the_reason(
     client: TestClient, tmp_path: Path, change: Any
 ) -> None:
-    """The reason is authored, and the answer holds nothing from outside the file."""
+    """The reason of the worker process arrives, and nothing from outside the file."""
     content = files.changed_graph(tmp_path / "graph.nir", change).read_bytes()
     response = _import(client, content)
     assert response.status_code == 422

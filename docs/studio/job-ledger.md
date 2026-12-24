@@ -854,6 +854,11 @@ their sizes and digests before the restricted torch loader executes. The worker
 returns the existing restore evidence, not tensor state. This preserves the
 synchronous HTTP response contract and does not establish OS-level isolation.
 
+The import of a NIR file runs as a named process task too. The bytes of the file
+enter through a submission seed, and the worker returns the finished graph or the
+reason of a refusal. The synchronous HTTP response keeps its form; the record holds
+the same result, which an administrator can read.
+
 The ledger is ordinary SQLite. To see what a job did:
 
 ```bash

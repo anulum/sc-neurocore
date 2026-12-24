@@ -6433,7 +6433,7 @@
     },
     "/api/graph/import-nir": {
       "post": {
-        "description": "Read NIR or a legacy Studio envelope, with caller-safe parsing refusals.\n\nExplicit domain refusals retain their messages. Other envelope parsing\nfailures receive a fixed HTTP 422 reason without exception text.",
+        "description": "Read NIR or a legacy Studio envelope, with caller-safe parsing refusals.\n\nA worker process reads the NIR file and hands back the finished graph, so that\na damaged file cannot end the service.\nExplicit domain refusals retain their messages. Other envelope parsing\nfailures receive a fixed HTTP 422 reason without exception text.",
         "operationId": "api_import_nir_api_graph_import_nir_post",
         "requestBody": {
           "content": {

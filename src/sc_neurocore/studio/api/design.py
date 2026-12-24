@@ -23,8 +23,8 @@ from sc_neurocore.studio.network_graph_spec import resolve_graph
 from sc_neurocore.studio.network_notebook import network_notebook
 from sc_neurocore.studio.network_nir import (
     NIRMappingRefused,
+    decode_nir_upload,
     graph_to_nir_file,
-    nir_file_to_graph,
 )
 from sc_neurocore.studio.nir_dependency import require_studio_nir
 from sc_neurocore.studio.network_graph import (
@@ -38,6 +38,11 @@ from sc_neurocore.studio.network_graph import (
     envelope_to_graph,
     population_model_contract,
     simulate_graph,
+)
+from sc_neurocore.studio.platform.nir_import_process import (
+    NIR_IMPORT_PROCESS_TASK,
+    NIR_IMPORT_SEED,
+    imported_nir_graph,
 )
 from sc_neurocore.studio.project import (
     ProjectNameRefused,
@@ -115,6 +120,21 @@ def _run_project_call(fn: Callable[[], Any]) -> Any:
         raise HTTPException(403, "Project access denied") from None
     except ProjectNameRefused as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+def _import_nir_upload(context: StudioApiContext, content_base64: object) -> dict[str, Any]:
+    """Let a worker process read an uploaded NIR file and return the graph it found."""
+    content = decode_nir_upload(
+        content_base64, max_bytes=context.studio_job_manager.max_seed_file_bytes
+    )
+    record = context.finish_studio_process_job(
+        kind="analysis",
+        owner="studio-nir-import",
+        task_path=NIR_IMPORT_PROCESS_TASK,
+        payload={},
+        seed_inputs={NIR_IMPORT_SEED: content},
+    )
+    return imported_nir_graph(record)
 
 
 def build_design_router(context: StudioApiContext) -> APIRouter:
@@ -479,6 +499,8 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
     def api_import_nir(data: dict[str, Any]) -> Any:
         """Read NIR or a legacy Studio envelope, with caller-safe parsing refusals.
 
+        A worker process reads the NIR file and hands back the finished graph, so that
+        a damaged file cannot end the service.
         Explicit domain refusals retain their messages. Other envelope parsing
         failures receive a fixed HTTP 422 reason without exception text.
         """
@@ -487,7 +509,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
             try:
                 if "content_base64" in data:
                     require_studio_nir()
-                    return nir_file_to_graph(data["content_base64"])
+                    return _import_nir_upload(context, data["content_base64"])
                 try:
                     renames: list[str] = []
                     graph = envelope_to_graph(data, notes=renames)

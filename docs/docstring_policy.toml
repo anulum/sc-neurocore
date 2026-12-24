@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5972
+expected_file_count = 5974
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -231,6 +231,10 @@ rationale = "Audit quarantine archive contracts for SC-NeuroCore Studio."
 [[file]]
 path = "src/sc_neurocore/studio/platform/jobs_purge_recovery.py"
 rationale = "Restore interrupted purges or finish committed cleanup using exact directory custody."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/nir_import_process.py"
+rationale = "Read one uploaded NIR file into a Studio graph inside an isolated Studio process job."
 
 [[file]]
 path = "src/sc_neurocore/studio/platform/policy_audit.py"
@@ -551,6 +555,10 @@ rationale = "New test file with NumPy-style docstrings; it holds which thread of
 [[file]]
 path = "tests/test_studio_nir_file_admission.py"
 rationale = "Send real NIR files that do not hold their own values to both readers of Studio."
+
+[[file]]
+path = "tests/test_studio_nir_import_process.py"
+rationale = "Import real NIR files, also damaged ones, through the route and its worker process."
 
 [[file]]
 path = "tests/test_studio_policy_audit_concurrency.py"

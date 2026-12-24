@@ -182,7 +182,7 @@ member and the reason.
 HDF5 itself finds the members and the blocks of a file, before this check and
 during `nir.read()`. A file whose indexes are damaged can therefore still end the
 process that opens it, and the check cannot prevent that. Open a file that you do
-not trust in a process of its own.
+not trust in a process of its own, as the Studio does for every upload.
 
 ### Recurrent Edge Handling
 

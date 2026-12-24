@@ -702,6 +702,16 @@ The file has to hold every value itself, stored
 plainly or with gzip, shuffle or Fletcher-32
 ([which files are read](../api/nir_bridge.md#which-files-are-read)).
 
+A worker process reads the file, as for a compilation, so that a file which ends
+its reader, needs too much memory or takes too long is refused and the Studio goes
+on. Every import is therefore a job of the kind `analysis` in the
+[job ledger](job-ledger.md), with the time and memory limits of a job, and its
+folder keeps the uploaded file until the job is purged. The process has to start
+first: an import can therefore take several seconds, also for a small file, and
+longer on a busy computer. When all places for running and waiting jobs are taken,
+the import answers `503` and can be sent again.
+A legacy `.json` envelope is read without a job.
+
 NIR stores a weight for every pair of neurons that a projection could join. An
 export, and the network that the metadata of a file describes, may therefore have
 projections of 8,000,000 such pairs together: two full projections among the
@@ -730,8 +740,8 @@ installation reports `studio.nir` as unavailable in the capability registry
 and disables NIR controls while keeping the Canvas available. Graph export,
 HDF5 import and `POST /api/nir/compile` answer HTTP 422 with
 `detail.code = "nir_dependency_unavailable"` and the same installation guidance,
-`pip install "sc-neurocore[studio]"`. Compilation refuses before creating a
-job. The legacy graph JSON envelope remains readable through the import route.
+`pip install "sc-neurocore[studio]"`. Import and compilation refuse before
+creating a job. The legacy graph JSON envelope remains readable through the import route.
 
 ### Files other frameworks wrote
 

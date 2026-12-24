@@ -128,23 +128,25 @@ def graph_to_nir_file(graph: object) -> NIRExport:
     return NIRExport(content=content, notes=tuple(notes), nir_version=str(nir.version))
 
 
-def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
-    """Read an NIR file (base64 of its bytes) into a Studio network graph.
+def decode_nir_upload(content_base64: object, *, max_bytes: int = MAX_NIR_UPLOAD_BYTES) -> bytes:
+    """Return the bytes of an uploaded NIR file without opening it.
+
+    Parameters
+    ----------
+    content_base64 : object
+        The value that a caller sent as the base64 text of the file.
+    max_bytes : int, default=MAX_NIR_UPLOAD_BYTES
+        Largest file. A value above the default does not raise the limit.
 
     Returns
     -------
-    dict
-        ``graph`` (the Studio graph), ``origin`` (``studio`` or ``foreign``)
-        and ``notes`` (what the reading assumed).
+    bytes
+        Content of the file, which nothing has looked at yet.
 
     Raises
     ------
     NIRMappingRefused
-        When the file is not NIR, refers to values outside itself, is larger than
-        Studio reads, holds a node the graph cannot represent, or its tensors do not
-        match the Studio network its metadata describes.
-        Malformed file fields receive authored fixed sentences; generated
-        parser and library diagnostics remain only in the exception cause.
+        When the value is not base64 text or the file is larger than the limit.
     """
     if not isinstance(content_base64, str) or not content_base64:
         raise NIRMappingRefused("an NIR import needs the file's bytes as base64 text")
@@ -152,21 +154,70 @@ def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
         content = base64.b64decode(content_base64, validate=True)
     except (binascii.Error, ValueError) as exc:
         raise NIRMappingRefused("the NIR import is not valid base64") from exc
-    if len(content) > MAX_NIR_UPLOAD_BYTES:
-        raise NIRMappingRefused(f"the NIR file is larger than {MAX_NIR_UPLOAD_BYTES} bytes")
-    nir = _nir()
-    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
+    limit = min(max_bytes, MAX_NIR_UPLOAD_BYTES)
+    if len(content) > limit:
+        raise NIRMappingRefused(f"the NIR file is larger than {limit} bytes")
+    return content
 
+
+def nir_file_to_graph(content_base64: object) -> dict[str, Any]:
+    """Read an NIR file (base64 of its bytes) into a Studio network graph.
+
+    The file is opened in this process, which HDF5 can end if the file is damaged.
+    The Studio service reads uploaded files in a worker process instead.
+    Text that is not the base64 of a file that Studio reads is refused with
+    :class:`NIRMappingRefused`, as :func:`nir_path_to_graph` refuses the file.
+
+    Parameters
+    ----------
+    content_base64 : object
+        The base64 text of the file.
+
+    Returns
+    -------
+    dict[str, Any]
+        The result of :func:`nir_path_to_graph`.
+    """
+    content = decode_nir_upload(content_base64)
     with tempfile.TemporaryDirectory(prefix="sc_studio_nir_") as directory:
         path = Path(directory) / NIR_EXPORT_FILENAME
         path.write_bytes(content)
-        try:
-            nir_graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
-        except NirRefusal as exc:
-            raise NIRMappingRefused(str(exc)) from exc
-        # NIR reads nested groups by recursion, which ends in a RuntimeError when too deep.
-        except (OSError, KeyError, ValueError, TypeError, AttributeError, RuntimeError) as exc:
-            raise NIRMappingRefused("the file is not a readable NIR graph") from exc
+        return nir_path_to_graph(path)
+
+
+def nir_path_to_graph(path: Path) -> dict[str, Any]:
+    """Read the NIR file at ``path`` into a Studio network graph.
+
+    Parameters
+    ----------
+    path : Path
+        The NIR file. It is opened in this process.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``graph`` (the Studio graph), ``origin`` (``studio`` or ``foreign``)
+        and ``notes`` (what the reading assumed).
+
+    Raises
+    ------
+    NIRMappingRefused
+        When the file is not NIR, refers to values outside itself, holds more than
+        Studio reads or a node the graph cannot represent, or its tensors do not
+        match the Studio network its metadata describes.
+        Malformed file fields receive authored fixed sentences; generated
+        parser and library diagnostics remain only in the exception cause.
+    """
+    nir = _nir()
+    from sc_neurocore.nir_bridge.file_admission import read_nir_graph
+
+    try:
+        nir_graph = read_nir_graph(path, max_bytes=MAX_NIR_CONTENT_BYTES)
+    except NirRefusal as exc:
+        raise NIRMappingRefused(str(exc)) from exc
+    # NIR reads nested groups by recursion, which ends in a RuntimeError when too deep.
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, RuntimeError) as exc:
+        raise NIRMappingRefused("the file is not a readable NIR graph") from exc
     try:
         studio = _studio_metadata(nir_graph.metadata)
         if studio is not None:
@@ -780,5 +831,7 @@ __all__ = [
     "NIRMappingRefused",
     "dense_weight",
     "graph_to_nir_file",
+    "decode_nir_upload",
     "nir_file_to_graph",
+    "nir_path_to_graph",
 ]

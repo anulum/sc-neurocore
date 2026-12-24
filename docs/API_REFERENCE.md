@@ -53217,6 +53217,8 @@ Hold the collaborators shared across Studio route responsibilities.
 
 - **__post_init__**()
   - Put the recorded decisions in front of the gateway.
+- **finish_studio_process_job**(\*, kind, owner, task_path, payload, seed_inputs)
+  - Run one importable task through the bounded process worker to its end.
 - **run_studio_process_job_sync**(\*, kind, owner, task_path, payload, include_job_receipt)
   - Run one importable task through the bounded process worker.
 
@@ -57997,20 +57999,63 @@ NIRMappingRefused
     When a population's model is not an NIR primitive, or the projections
     become more than :data:`MAX_NIR_EXPORT_WEIGHTS` weights.
 
-### Function `nir_file_to_graph(content_base64)`
-Read an NIR file (base64 of its bytes) into a Studio network graph.
+### Function `decode_nir_upload(content_base64, *, max_bytes)`
+Return the bytes of an uploaded NIR file without opening it.
+
+Parameters
+----------
+content_base64 : object
+    The value that a caller sent as the base64 text of the file.
+max_bytes : int, default=MAX_NIR_UPLOAD_BYTES
+    Largest file. A value above the default does not raise the limit.
 
 Returns
 -------
-dict
+bytes
+    Content of the file, which nothing has looked at yet.
+
+Raises
+------
+NIRMappingRefused
+    When the value is not base64 text or the file is larger than the limit.
+
+### Function `nir_file_to_graph(content_base64)`
+Read an NIR file (base64 of its bytes) into a Studio network graph.
+
+The file is opened in this process, which HDF5 can end if the file is damaged.
+The Studio service reads uploaded files in a worker process instead.
+Text that is not the base64 of a file that Studio reads is refused with
+:class:`NIRMappingRefused`, as :func:`nir_path_to_graph` refuses the file.
+
+Parameters
+----------
+content_base64 : object
+    The base64 text of the file.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The result of :func:`nir_path_to_graph`.
+
+### Function `nir_path_to_graph(path)`
+Read the NIR file at ``path`` into a Studio network graph.
+
+Parameters
+----------
+path : Path
+    The NIR file. It is opened in this process.
+
+Returns
+-------
+dict&#91;str, Any&#93;
     ``graph`` (the Studio graph), ``origin`` (``studio`` or ``foreign``)
     and ``notes`` (what the reading assumed).
 
 Raises
 ------
 NIRMappingRefused
-    When the file is not NIR, refers to values outside itself, is larger than
-    Studio reads, holds a node the graph cannot represent, or its tensors do not
+    When the file is not NIR, refers to values outside itself, holds more than
+    Studio reads or a node the graph cannot represent, or its tensors do not
     match the Studio network its metadata describes.
     Malformed file fields receive authored fixed sentences; generated
     parser and library diagnostics remain only in the exception cause.
@@ -61008,6 +61053,45 @@ Returns
 -------
 dict&#91;str, object&#93;
     Compiled Verilog artefact mapping matching :func:`compile_nir_file_bytes`.
+
+---
+
+## Module `studio.platform.nir_import_process`
+
+### Function `run_nir_import_process_task(context, payload)`
+Read the uploaded file of the job into a Studio graph.
+
+Parameters
+----------
+context : StudioJobContext
+    Active isolated Studio worker context, which holds the file as the input
+    :data:`NIR_IMPORT_SEED`.
+payload : Mapping&#91;str, object&#93;
+    Job payload. The file is all that the task needs, so it is empty.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The result of :func:`sc_neurocore.studio.network_nir.nir_path_to_graph`, or the
+    authored reason of a refusal under ``refused``.
+
+### Function `imported_nir_graph(record)`
+Return the graph of a finished import, or refuse the file.
+
+Parameters
+----------
+record : StudioJobRecord
+    Final record of a job that ran :func:`run_nir_import_process_task`.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    ``graph``, ``origin`` and ``notes`` of the imported network.
+
+Raises
+------
+NIRMappingRefused
+    If the task refused the file, took too long or ended without an answer.
 
 ---
 

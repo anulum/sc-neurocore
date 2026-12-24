@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn, cast
@@ -75,6 +76,52 @@ class StudioApiContext:
         """Put the recorded decisions in front of the gateway."""
         self.studio_decisions = RecordedDecisions(self.studio_policy_gateway)
 
+    def finish_studio_process_job(
+        self,
+        *,
+        kind: str,
+        owner: str,
+        task_path: str,
+        payload: StudioProcessJobPayload,
+        seed_inputs: Mapping[str, bytes] | None = None,
+    ) -> StudioJobRecord:
+        """Run one importable task through the bounded process worker to its end.
+
+        Parameters
+        ----------
+        kind : str
+            The job kind the process is admitted as.
+        owner : str
+            Who the job belongs to in the ledger.
+        task_path : str
+            Import path of the task.
+        payload : StudioProcessJobPayload
+            The task's input.
+        seed_inputs : Mapping[str, bytes] | None, default=None
+            Files that the worker finds below its folder of inputs.
+
+        Returns
+        -------
+        StudioJobRecord
+            The final record, also of a job that failed, was cancelled or timed out.
+            A job that has not ended in time is refused with HTTP 503.
+        """
+        submitted = self.studio_job_manager.submit_process_task(
+            kind=kind,
+            owner=owner,
+            request_id=None,
+            task_path=task_path,
+            payload=payload,
+            seed_inputs=seed_inputs,
+        )
+        ended = self.studio_job_manager.wait(
+            submitted.job_id,
+            timeout_seconds=self.settings.job_default_timeout_seconds + 1.0,
+        )
+        if ended.status in {"pending", "running", "cancelling"}:
+            _refuse_incomplete_job(ended.status)
+        return ended
+
     def run_studio_process_job_sync(
         self,
         *,
@@ -106,16 +153,8 @@ class StudioApiContext:
             Worker result, optionally with job identity and artifact digests.
             The receipt is response metadata; stored result bytes are unchanged.
         """
-        submitted = self.studio_job_manager.submit_process_task(
-            kind=kind,
-            owner=owner,
-            request_id=None,
-            task_path=task_path,
-            payload=payload,
-        )
-        completed = self.studio_job_manager.wait(
-            submitted.job_id,
-            timeout_seconds=self.settings.job_default_timeout_seconds + 1.0,
+        completed = self.finish_studio_process_job(
+            kind=kind, owner=owner, task_path=task_path, payload=payload
         )
         if completed.status != "completed" or completed.result is None:
             _refuse_incomplete_job(completed.status)

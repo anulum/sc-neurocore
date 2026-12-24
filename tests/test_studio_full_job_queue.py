@@ -15,9 +15,11 @@ HTTP 503 with the counts, never "invalid input" or an internal error.
 
 from __future__ import annotations
 
+import base64
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -35,6 +37,7 @@ from sc_neurocore.studio.platform.jobs_admission import (
     DEFAULT_MAX_CONCURRENT_JOBS,
     DEFAULT_MAX_QUEUED_JOBS,
 )
+from tests.nir_file_support import write_graph
 from tests.studio_candidate_support import adex_candidate
 from tests.studio_compiler_support import LIF_IR_REQUEST
 from tests.test_studio_fits_routes import _body as fit_request
@@ -50,7 +53,7 @@ _LIF: dict[str, Any] = {
 _VERILOG = "module sc_leaf(input wire a, output wire b); assign b = a; endmodule"
 
 #: One valid request for each kind of route that submits a job. "SOURCE" stands for a training
-#: job that has published its weights.
+#: job that has published its weights, "NIR" for the bytes of a NIR file.
 REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
     "training": ("/api/training/start", _TRAINING),
     "weight-restore": ("/api/studio/training/weight-restore", {"source_job_id": "SOURCE"}),
@@ -87,6 +90,7 @@ REQUESTS: dict[str, tuple[str, dict[str, Any]]] = {
         {"model_name": "AdaptiveThresholdIFNeuron", "current": 1.0, "n_steps": 4},
     ),
     "equation-ir": ("/api/ir/build", LIF_IR_REQUEST),
+    "nir-import": ("/api/graph/import-nir", {"content_base64": "NIR"}),
     "synthesis": ("/api/synth/run", {"verilog": _VERILOG, "target": "ice40"}),
     "synthesis-targets": ("/api/synth/multi-target", {"verilog": _VERILOG}),
     "pipeline": (
@@ -158,13 +162,16 @@ def full_studio(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[Test
 
 @pytest.mark.parametrize("name", REQUESTS)
 def test_a_full_queue_is_named_to_the_caller(
-    full_studio: tuple[TestClient, str], name: str
+    full_studio: tuple[TestClient, str], tmp_path: Path, name: str
 ) -> None:
     """The answer carries the counts of the full queue under a status that invites a retry."""
     client, source = full_studio
     path, body = REQUESTS[name]
     if "source_job_id" in body:
         body = {**body, "source_job_id": source}
+    if "content_base64" in body:
+        content = write_graph(tmp_path / "graph.nir").read_bytes()
+        body = {**body, "content_base64": base64.b64encode(content).decode("ascii")}
     before = client.get("/api/studio/jobs/status").json()["admission"]
     response = client.post(path, json=body)
     assert response.status_code == 503, response.text

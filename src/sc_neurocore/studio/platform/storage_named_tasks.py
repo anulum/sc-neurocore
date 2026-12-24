@@ -271,6 +271,13 @@ _TASKS = (
         ("/api/compile",),
     ),
     NamedStudioTask(
+        "graph.import_nir",
+        "analysis",
+        "studio-nir-import",
+        "sc_neurocore.studio.platform.nir_import_process:run_nir_import_process_task",
+        ("/api/graph/import-nir",),
+    ),
+    NamedStudioTask(
         "compiler.model_compile",
         "compiler",
         "studio-model-compiler",
