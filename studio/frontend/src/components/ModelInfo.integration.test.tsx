@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — publication and link of the open model, on a running service
+
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import type { ModelDetail } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { formatCitation } from "../citation";
+import { useStudioStore } from "../stores/studio";
+import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
+import ModelInfo from "./ModelInfo";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const headers = settings.requestHeaders;
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+let host: HTMLElement;
+let root: Root;
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+}, 120_000);
+
+beforeEach(async () => {
+  await allow("granted");
+  await navigator.clipboard.writeText("what the reader had copied before");
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root.render(<ModelInfo />); await Promise.resolve(); });
+}, 30_000);
+
+afterEach(async () => {
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  host.remove();
+  // An opened model runs after a short delay; nothing of it may reach the next case.
+  await new Promise((resolve) => { setTimeout(resolve, STUDIO_AUTO_SIMULATE_DELAY_MS + 50); });
+  await expect.poll(() => get().isSimulating || get().simulationQueued, { timeout: 60_000, interval: 25 }).toBe(false);
+  useStudioStore.setState(initial, true);
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = headers;
+  await server?.stop();
+}, 60_000);
+
+/** Let the reader allow the page to write to the clipboard, or forbid it, as the settings of a browser do. */
+async function allow(state: "granted" | "denied"): Promise<void> {
+  Object.assign(await dom.navigator.permissions.query({ name: "clipboard-write" }), { state });
+}
+
+/** Open a model of the catalogue, and give what the service says about it. */
+async function open(name: string): Promise<ModelDetail> {
+  await act(async () => { await get().selectModel(name); });
+  const { modelDetail } = get();
+  if (modelDetail?.name !== name) throw new Error(`${name} did not open.`);
+  return modelDetail;
+}
+
+/** Press a button of the panel, and let the page follow. */
+async function press(name: string): Promise<void> {
+  const button = [...host.querySelectorAll("button")].find(({ textContent }) => textContent.includes(name));
+  if (button === undefined) throw new Error(`The panel has no button ${name}.`);
+  await act(async () => { button.click(); await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+}
+
+/** What the panel announces. */
+const announced = () => [...host.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent).filter((text) => text !== "");
+
+describe("the publication of a model", () => {
+  it("is named with its link, and its citation is copied", async () => {
+    const { provenance } = await open("LapicqueNeuron");
+    const citation = formatCitation(provenance, "LapicqueNeuron");
+    expect(host.textContent).toContain("Lapicque, L. (1907)");
+    const link = host.querySelector("a");
+    expect([link?.textContent, link?.getAttribute("href")]).toEqual([`doi:${String(provenance?.doi)}`, `https://doi.org/${String(provenance?.doi)}`]);
+    await press("How to cite");
+    expect(await navigator.clipboard.readText()).toBe(citation);
+  }, 60_000);
+
+  it("has authors without a link where it has no number", async () => {
+    const { provenance } = await open("SCChaoticMapNeuron");
+    expect([provenance?.doi, provenance?.authors.length === 0]).toEqual(["", false]);
+    expect(host.textContent).toContain(`${String(provenance?.authors.join(", "))} (${String(provenance?.year)})`);
+    expect(host.querySelector("a")).toBeNull();
+    await press("How to cite");
+    expect(await navigator.clipboard.readText()).toBe(formatCitation(provenance, "SCChaoticMapNeuron"));
+  }, 60_000);
+
+  it("is left out for a model that has none", async () => {
+    expect((await open("ArcaneNeuron")).provenance).toBeNull();
+    expect([host.querySelector("a"), host.textContent.includes("How to cite")]).toEqual([null, false]);
+  }, 60_000);
+});
+
+describe("the link to a model", () => {
+  it("is copied and said to be, for a moment", async () => {
+    await open("AdExNeuron");
+    await press("Copy link");
+    expect(new URL(await navigator.clipboard.readText()).hash).toBe("#model=AdExNeuron");
+    expect(announced()).toEqual(["Model link copied"]);
+    await expect.poll(async () => {
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 50); }); });
+      return announced();
+    }, { timeout: 20_000, interval: 50 }).toEqual([]);
+  }, 60_000);
+
+  it("is not said to be copied when it was not", async () => {
+    await open("AdExNeuron");
+    await allow("denied");
+    await press("Copy link");
+    expect(announced()).toEqual(["Failed to execute 'writeText' on 'Clipboard': The request is not allowed"]);
+    expect(await navigator.clipboard.readText()).toBe("what the reader had copied before");
+  }, 60_000);
+});
