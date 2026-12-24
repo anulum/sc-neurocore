@@ -83,16 +83,18 @@ def test_mojo_bundle() -> None:
     """Run all six kernels once without a fallback or a toolchain-dependent skip."""
     driver = Path(__file__).with_name("mojo_vectors.mojo").resolve()
     source = driver.parents[2] / "src/sc_neurocore/accel/mojo"
-    command = [
-        os.environ.get("MOJO_BIN", "mojo"),
-        "run",
-        "-I",
-        str(source),
-        "-I",
-        str(source / "kernels"),
-        str(driver),
-    ]
-    output = subprocess.check_output(pin_isa(command), text=True, timeout=180)
+    command = pin_isa(
+        [
+            os.environ.get("MOJO_BIN", "mojo"),
+            "run",
+            "-I",
+            str(source),
+            "-I",
+            str(source / "kernels"),
+            str(driver),
+        ]
+    )
+    output = subprocess.check_output(command, text=True, timeout=180)
     lines = iter(output.splitlines())
     _words(lines)
     _streams(lines)
