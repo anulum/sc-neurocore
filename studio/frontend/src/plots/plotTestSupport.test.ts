@@ -138,9 +138,14 @@ describe("a canvas read back", () => {
   it.each([
     ["a colour that is a pattern", '<rect fill="url(#gr_1)" width="1" height="1"/>', "the colour url(#gr_1)"],
     ["a transform it does not know", '<rect transform="skewX(3)" width="1" height="1"/>', "the transform skewX(3)"],
+    ["a transform without numbers", '<rect transform="none" width="1" height="1"/>', "the transform none"],
     ["a group without a clip", '<g opacity="0.5"></g>', 'the group opacity="0.5"'],
     ["a clip inside a clip", '<clipPath id="a"><rect width="1" height="1"/></clipPath><g clip-path="url(#a)"><g clip-path="url(#a)"></g></g>', "the group clip-path"],
+    ["a clip nobody can name", '<clipPath><rect width="1" height="1"/></clipPath>', "a clip that has no name"],
     ["a clip along a curve", '<clipPath id="a"><path d="M0 0L1 1"/></clipPath>', "cut to a path"],
+    ["a path without points", '<path fill="red"/>', "a path that has no points"],
+    ["a text without a size", '<text font-family="DejaVu Sans" x="1, " y="1, ">a</text>', 'the text font-family="DejaVu Sans"'],
+    ["a text without a family", '<text font-size="11" x="1, " y="1, ">a</text>', 'the text font-size="11"'],
     ["a picture", '<image width="1" height="1"/>', "a image"],
   ])("refuses %s instead of leaving it out", (_, svg, named) => {
     expect(() => readDrawing(`<svg>${svg}</svg>`)).toThrow(named);

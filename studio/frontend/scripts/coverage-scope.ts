@@ -39,7 +39,6 @@ export const frontendCoverageScope = {
     "vitest.config.ts",
     "src/candidateTestServer.ts",
     "src/equationIrTestSupport.ts",
-    "src/plots/plotTestSupport.ts",
   ],
 };
 

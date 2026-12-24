@@ -415,7 +415,7 @@ await test("a declared production file may be executable but cannot become a sym
   chmodSync(path, 0o755);
   write(join(root, "src/readme.txt"), "Guide");
   write(join(root, "src/shapes.d.ts"), "export type Shape = string;");
-  write(join(root, "src/plots/plotTestSupport.ts"), "export const fixture = 1;");
+  write(join(root, "src/equationIrTestSupport.ts"), "export const fixture = 1;");
   commit(root);
   assert.equal(run(root, "floors", base).status, 0);
   rmSync(path);

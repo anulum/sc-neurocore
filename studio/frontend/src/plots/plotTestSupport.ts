@@ -160,10 +160,15 @@ function withBlanks(characters: string, places: readonly number[]): string {
   const each = Array.from(characters);
   if (each.length !== places.length) return characters;
   const blank = ruler.measureText(" ").width;
-  return each.map((character, i) => {
-    const end = i === 0 ? places[0] : (places[i - 1] ?? NaN) + ruler.measureText(each[i - 1] ?? "").width;
-    return " ".repeat(Math.max(0, Math.round(((places[i] ?? NaN) - (end ?? NaN)) / blank))) + character;
-  }).join("");
+  const placed = each.flatMap((character, i) => places.slice(i, i + 1).map((place) => ({ character, place })));
+  let piece = "";
+  let end: number | null = null;
+  for (const { character, place } of placed) {
+    if (end !== null) piece += " ".repeat(Math.max(0, Math.round((place - end) / blank)));
+    piece += character;
+    end = place + ruler.measureText(character).width;
+  }
+  return piece;
 }
 
 /**
@@ -192,7 +197,8 @@ export function readDrawing(svg: string): Drawing {
     if (kind === "svg") continue;
     const attributes = Object.fromEntries(Array.from(list.matchAll(/([\w:-]+)="([^"]*)"/g), ([, name = "", value = ""]) => [name, value]));
     if (kind === "clipPath") {
-      defining = `url(#${attributes.id ?? ""})`;
+      if (attributes.id === undefined) throw new Error("A drawing with a clip that has no name cannot be read");
+      defining = `url(#${attributes.id})`;
       continue;
     }
     if (kind === "g") {
@@ -219,8 +225,9 @@ export function readDrawing(svg: string): Drawing {
     const mark: Mark = { colour: ruler.fillStyle, opacity: Number(attributes[`${paint}-opacity`] ?? 1), clip };
     if (kind === "rect") drawing.rects.push({ ...mark, ...place(), outline });
     else if (kind === "path") {
+      if (attributes.d === undefined) throw new Error("A drawing with a path that has no points cannot be read");
       const parts: Point[][] = [];
-      for (const [, command = "", places] of (attributes.d ?? "").matchAll(/([A-Z])([^A-Z]*)/g)) {
+      for (const [, command = "", places] of attributes.d.matchAll(/([A-Z])([^A-Z]*)/g)) {
         if (command === "Z") continue;
         const [y = NaN, x = NaN] = numbers(places).reverse();
         if (command === "M") parts.push([]);
@@ -233,7 +240,9 @@ export function readDrawing(svg: string): Drawing {
         blank = true;
         continue;
       }
-      const font = `${attributes["font-weight"] ?? "400"} ${attributes["font-size"] ?? ""}px "${attributes["font-family"] ?? ""}"`;
+      const { "font-size": size, "font-family": family, "font-weight": weight = "400" } = attributes;
+      if (size === undefined || family === undefined) throw new Error(`A drawing with the text${list} cannot be read`);
+      const font = `${weight} ${size}px "${family}"`;
       const here = [font, y, attributes.transform, named].join();
       const before = drawing.texts.at(-1);
       ruler.font = font;
