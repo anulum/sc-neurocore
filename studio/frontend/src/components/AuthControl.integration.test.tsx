@@ -261,7 +261,7 @@ it("closes the work without saving it, ends the session and leaves nothing of it
 }, 60_000);
 
 it("saves the work to the project it was opened from, and signs out once the service has it", async () => {
-  await saveProject("opened", { duration: 5 }, null);
+  await saveProject("opened", { equations: ["dv/dt = -v"], duration: 5 }, null);
   await elsewhere(() => get().loadProjectFromServer("opened"));
   await change(321);
   askToLeave();
@@ -278,7 +278,7 @@ it("saves the work to the project it was opened from, and signs out once the ser
 }, 60_000);
 
 it("tells why a save was refused, keeps the person signed in, and saves under another name", async () => {
-  await saveProject("shared", { duration: 5 }, null);
+  await saveProject("shared", { equations: ["dv/dt = -v"], duration: 5 }, null);
   await elsewhere(() => get().loadProjectFromServer("shared"));
   await saveProject("shared", { duration: 6 }, 1);
   await change(77);
