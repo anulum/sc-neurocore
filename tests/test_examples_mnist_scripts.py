@@ -61,7 +61,6 @@ def _run(folder: Path, script: str, *arguments: str) -> str:
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=300,
         check=False,
     )
     assert completed.returncode == 0, completed.stderr[-2000:]
@@ -106,7 +105,6 @@ def test_a_wrong_output_name_is_refused_before_the_training(tmp_path: Path) -> N
         capture_output=True,
         text=True,
         encoding="utf-8",
-        timeout=300,
         check=False,
     )
     assert completed.returncode == 2

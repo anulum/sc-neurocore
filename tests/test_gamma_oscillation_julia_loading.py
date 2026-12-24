@@ -41,7 +41,7 @@ print(json.dumps({"refusal": refusal, "julia": sorted(roots & {"juliacall", "jul
 
 
 def _build_and_step(backend: str, project: Path) -> tuple[str, list[str]]:
-    """Build and step a circuit in a fresh interpreter.
+    """Build and step a circuit in a fresh interpreter that finds no Julia.
 
     Parameters
     ----------
@@ -60,6 +60,8 @@ def _build_and_step(backend: str, project: Path) -> tuple[str, list[str]]:
         "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), os.environ.get("PYTHONPATH", "")]),
         "PYTHON_JULIAPKG_PROJECT": str(project),
         "PYTHON_JULIAPKG_OFFLINE": "yes",
+        # a host whose Julia depot holds the packages would build the project from it
+        "PYTHON_JULIAPKG_EXE": str(project / "no-julia-here"),
     }
     child = subprocess.run(
         [sys.executable, "-c", CHILD, backend],
