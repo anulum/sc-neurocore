@@ -42,7 +42,8 @@ for _ in range(600):
 
 def accuracy(weights):
     """Share of the test images whose highest score is the right digit."""
-    return np.mean(forward(weights, x_test)[1].argmax(axis=1) == y_test)
+    scores = forward(weights, x_test)[1].round(9)  # equal scores: the first digit counts
+    return np.mean(scores.argmax(axis=1) == y_test)
 
 print(f"{sum(w.size for w in weights)} weights, accuracy {accuracy(weights):.1%}")
 ```
@@ -124,8 +125,11 @@ for bits in (16, 8, 6, 4, 3, 2):
  2 bits: accuracy 32.3%
 ```
 
-Two bits leave the three values -1, 0 and 1 times the largest weight. Zeros stay zeros, so pruning
-and rounding can be combined:
+Two bits leave the three values -1, 0 and 1 times the largest weight, and several digits can then
+reach the same score. Without the rounding in `accuracy`, the last bit of the arithmetic, which
+differs between processors, would pick one of them.
+
+Zeros stay zeros, so pruning and rounding can be combined:
 
 ```python
 both = quantize_weights(prune_weights(weights, threshold=50, method="percentile")[0], bits=6)
