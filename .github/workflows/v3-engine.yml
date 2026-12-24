@@ -63,6 +63,64 @@ env:
   CMAKE_POLICY_VERSION_MINIMUM: "3.5"
 
 jobs:
+  rust-features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        compression: [enabled, disabled]
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # 1.100.1
+        with:
+          toolchain: "1.100.1"
+
+      - name: Install cargo-hack
+        run: cargo install --locked --version '=0.6.48' cargo-hack
+
+      # The default feature enables waveform-zstd. Its cc build features change the
+      # bundled Z3 build. Keep the two complementary sets on separate runners.
+      - name: Check engine feature combinations
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+          COMPRESSION: ${{ matrix.compression }}
+        run: |
+          set -euo pipefail
+          case "$COMPRESSION" in
+            enabled) filter=--at-least-one-of ;;
+            disabled) filter=--exclude-features ;;
+            *) exit 1 ;;
+          esac
+          cargo hack check --locked --feature-powerset --all-targets --manifest-path engine/Cargo.toml \
+            "$filter" default,waveform-zstd
+
+      # Run standalone crates once on the smaller engine shard.
+      - name: Check standalone features and run TinySC host tests
+        if: matrix.compression == 'disabled'
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          set -euo pipefail
+          for manifest in \
+            crates/evo_substrate_core/Cargo.toml \
+            crates/spike_stats_core/Cargo.toml \
+            crates/stochastic_doctor_core/Cargo.toml \
+            crates/tinysc_riscv/Cargo.toml; do
+            cargo hack check --locked --feature-powerset --all-targets --manifest-path "$manifest"
+          done
+          # Type checking alone cannot catch an unsupported inline assembly instruction.
+          cargo hack test --locked --feature-powerset --lib --manifest-path crates/tinysc_riscv/Cargo.toml
+
   rust-lint:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
