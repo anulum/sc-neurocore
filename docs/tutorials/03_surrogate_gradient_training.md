@@ -14,7 +14,7 @@ relaxed.
 Reference: Neftci, Mostafa & Zenke, "Surrogate Gradient Learning in Spiking
 Neural Networks", *IEEE Signal Processing Magazine* 36(6), 2019.
 
-**Requires**: `pip install sc-neurocore[training]` (installs PyTorch)
+**Requires**: `pip install sc-neurocore[training]` (installs PyTorch and Safetensors)
 
 ```mermaid
 flowchart LR

@@ -627,7 +627,7 @@ The release workflow runs that check on a native ARM64 runner.
 | --- | --- | --- |
 | `pip install "sc-neurocore[minimal]"` | Explicit v4 minimal install for 30-second smoke demos, Dockerfiles, and lab SOPs | No additional packages beyond base `numpy` / `scipy` |
 | `pip install "sc-neurocore[core]"` | Explicit base install for reproducible scripts and Dockerfiles | No additional packages beyond base `numpy` / `scipy` |
-| `pip install "sc-neurocore[training]"` | Training PyTorch-backed models; `auto_device()` skips CUDA GPUs unsupported by the installed PyTorch build | `torch` |
+| `pip install "sc-neurocore[training]"` | Training PyTorch-backed models; `auto_device()` skips CUDA GPUs unsupported by the installed PyTorch build | `torch`, `safetensors` |
 | `pip install "sc-neurocore[nir]"` | Importing/exporting Neuromorphic Intermediate Representation graphs | `nir` |
 | `pip install "sc-neurocore[neuroml]"` | Writing NeuroML 2 documents and validating them against the schema | `libNeuroML` |
 | `pip install "sc-neurocore[sonata]"` | Reading SONATA circuits through the reference library | `libsonata` |

@@ -31,11 +31,11 @@ are the hard runtime dependencies. Everything else is optional.
 | Your goal | Install command | What you get |
 |-----------|----------------|--------------|
 | Explore neuron models | `pip install sc-neurocore` | Model catalogue, simulation, analysis; see generated README inventory |
-| Train SNNs | `pip install sc-neurocore[training]` | + PyTorch-backed training |
+| Train SNNs | `pip install sc-neurocore[training]` | + PyTorch-backed training, Safetensors for the weights |
 | Run selected accelerator benchmarks | `pip install sc-neurocore[accel]` | + Numba JIT; use measured benchmark evidence for comparisons |
 | Generate RTL for FPGA research | `pip install sc-neurocore` + [Yosys](https://github.com/YosysHQ/yosys) | + IR compiler and SystemVerilog emission; board validation remains separate |
 | Import NIR models | `pip install sc-neurocore[nir]` | + [NIR](https://neuroir.org/) bridge (Norse, snnTorch, Lava-DL interop) |
-| Research plotting/export stack | `pip install sc-neurocore[research]` | + matplotlib, networkx, ONNX, torch |
+| Research plotting/export stack | `pip install sc-neurocore[research]` | + matplotlib, networkx, ONNX, torch, Safetensors |
 | Local full research stack | `pip install sc-neurocore[full]` | Heavy optional extras for local research work |
 
 Prefer the base package plus the narrow workflow extra you need. See

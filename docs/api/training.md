@@ -4,7 +4,7 @@
 
 GPU-accelerated SNN training with surrogate gradients and SC bitstream export.
 
-**Install**: `pip install sc-neurocore[training]` (adds PyTorch ≥ 2.0)
+**Install**: `pip install sc-neurocore[training]` (adds PyTorch ≥ 2.0 and Safetensors ≥ 0.8.0)
 
 ```python
 from sc_neurocore.training import LIFCell, SpikingNet, train_epoch, evaluate

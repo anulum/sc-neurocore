@@ -12,3 +12,4 @@ The eight MNIST and Vertex checkpoints now use Safetensors. Update the file exte
 digest together. The model tensors, training results and exported matrices are unchanged.
 Both checkpoint readers reject duplicate fields and non-finite numbers in the embedded
 training metadata. Tensor values are unchanged.
+`tools/train_pretrained_mnist.py` writes this format only and refuses an `--output` with another ending before it trains.

@@ -75,6 +75,32 @@ def test_shared_storage_and_module_versions_round_trip(tmp_path: Path) -> None:
     assert torch.equal(copy.weight, layer.weight)
 
 
+def test_entries_that_share_memory_are_stored_apart(tmp_path: Path) -> None:
+    """One tensor under two names, and a slice of it, come back as three tensors."""
+    weights = torch.arange(6.0).reshape(3, 2)
+    path = tmp_path / "shared.safetensors"
+    save_tensor_checkpoint({"weights": weights, "again": weights, "views": [weights[:2]]}, path)
+    record = _load(path)
+    assert torch.equal(record["weights"], weights)
+    assert torch.equal(record["again"], weights)
+    assert torch.equal(record["views"][0], weights[:2])
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+@pytest.mark.parametrize("described", [False, True])
+def test_tensors_go_to_the_requested_device(tmp_path: Path, legacy: bool, described: bool) -> None:
+    """Both readers honour ``map_location`` for a plain archive and for a described one."""
+    path = tmp_path / "weights.safetensors"
+    if described:
+        save_tensor_checkpoint({"weight": torch.ones(2)}, path)
+    else:
+        path.write_bytes(save({"weight": torch.ones(2)}))
+    trust = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()}
+    load = safe_load_legacy_checkpoint if legacy else safe_load_checkpoint
+    assert load(path, trusted_sha256=trust, map_location="meta")["weight"].device.type == "meta"
+    assert load(path, trusted_sha256=trust)["weight"].device.type == "cpu"
+
+
 def test_verified_plain_state_dict_and_wrong_format(tmp_path: Path) -> None:
     """Accept plain Safetensors, refuse digest drift and never fall back to pickle."""
     path = tmp_path / "plain.safetensors"
@@ -95,6 +121,9 @@ def test_verified_plain_state_dict_and_wrong_format(tmp_path: Path) -> None:
         ({"layer": object()}, "unsupported checkpoint value"),
         ({"accuracy": 0.5}, "must contain tensors"),
         ({"x.y": torch.ones(1), "x": {"y": torch.ones(1)}}, "duplicate tensor path"),
+        ({"__metadata__": torch.ones(1)}, "reserves the tensor name"),
+        ({"x": torch.ones(1), "loss": float("nan")}, "not JSON compliant"),
+        ({"x": torch.ones(1), "loss": [float("inf")]}, "not JSON compliant"),
     ],
 )
 def test_unrepresentable_values_are_refused(tmp_path: Path, payload: Any, message: str) -> None:
@@ -118,6 +147,10 @@ def test_wrong_output_extension(tmp_path: Path) -> None:
         ({"items": {}, "versions": None}, "incomplete checkpoint"),
         ({"items": {}, "versions": 2}, "invalid module versions"),
         ({"other": 1}, "invalid checkpoint mapping"),
+        ({"items": {"x": {"tensor": "x"}}, "versions": None, "more": 1}, "invalid checkpoint map"),
+        ({"items": [{"tensor": "x"}], "versions": None}, "invalid checkpoint mapping"),
+        ({"items": {"a": {"tensor": "x"}, "b": {"tensor": "x"}}, "versions": None}, "or repeated"),
+        ({"tensor": "x"}, "incomplete checkpoint descriptor"),
     ],
 )
 def test_inconsistent_tensor_descriptor(tmp_path: Path, descriptor: object, message: str) -> None:
@@ -147,7 +180,9 @@ def test_migration_proof_rejects_changed_values() -> None:
     with pytest.raises(ValueError, match="tensor differs"):
         compare_weights(torch.tensor(-0.0), torch.tensor(0.0), "zero")
     with pytest.raises(ValueError, match="tensor differs"):
-        compare_weights(torch.ones(1), torch.ones(1).double(), "dtype")
+        compare_weights(torch.zeros(1), torch.zeros(1, dtype=torch.int32), "dtype")
+    with pytest.raises(ValueError, match="tensor differs"):
+        compare_weights(torch.ones(2, 3), torch.ones(3, 2), "shape")
     with pytest.raises(ValueError, match="training metadata"):
         compare_weights(True, 1, "rounded")
     with pytest.raises(ValueError, match="list differs"):

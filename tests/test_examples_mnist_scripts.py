@@ -93,6 +93,28 @@ def test_the_example_reads_what_the_training_tool_saved(workplace: Path) -> None
         assert f"SC weight {number}: shape={shape}, range=[0.000, 1.000]" in printed
 
 
+def test_a_wrong_output_name_is_refused_before_the_training(tmp_path: Path) -> None:
+    """The folder holds no data set, so the refusal comes before anything is read or trained."""
+    path = os.pathsep.join([str(ROOT / "src"), *filter(None, [os.environ.get("PYTHONPATH")])])
+    completed = subprocess.run(
+        [
+            *(sys.executable, str(ROOT / "tools/train_pretrained_mnist.py")),
+            *("--output", "build/mnist/conv_spiking_net_mnist.pt"),
+        ],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": path},
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=300,
+        check=False,
+    )
+    assert completed.returncode == 2
+    assert completed.stderr.endswith("error: --output must end in .safetensors\n")
+    assert completed.stdout == ""
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_the_shipped_checkpoint_is_exported(workplace: Path) -> None:
     """The example runs with the checkpoint and the digest that the repository holds."""
     matrix = json.loads((ROOT / "security/model_data_license_matrix.json").read_bytes())

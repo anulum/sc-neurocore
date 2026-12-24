@@ -126,8 +126,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--batch-size", type=int, default=128)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--timesteps", type=int, default=25)
-    parser.add_argument("--output", default="weights/conv_spiking_net_mnist.safetensors")
+    parser.add_argument(
+        "--output",
+        default="weights/conv_spiking_net_mnist.safetensors",
+        help="file for the weights; its name ends in .safetensors",
+    )
     args = parser.parse_args(argv)
+    if Path(args.output).suffix != ".safetensors":
+        parser.error("--output must end in .safetensors")  # said now, not after the training
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     transform = transforms.Compose(

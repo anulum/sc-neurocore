@@ -48569,7 +48569,8 @@ Write a Safetensors checkpoint without serialising executable Python objects.
 
 The original layer names, order and PyTorch module versions are recorded
 alongside the weights. Exported matrices can share storage with a layer,
-so each entry is copied to an independent contiguous CPU tensor.
+so each entry is copied to an independent contiguous CPU tensor. A tensor
+called ``__metadata__`` is refused: the format keeps that name for itself.
 
 ### Function `decode_tensor_checkpoint(data, device)`
 Read verified bytes once and account for each tensor exactly once.

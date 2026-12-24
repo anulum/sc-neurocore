@@ -27,12 +27,21 @@ class _VersionedState(OrderedDict[str, Any]):
     _metadata: dict[str, Any]
 
 
+def _refuse_taken_name(name: str, tensors: dict[str, torch.Tensor]) -> None:
+    """Refuse a tensor name that is in use already or that the format keeps for itself."""
+    if name in tensors:
+        raise ValueError(f"duplicate tensor path {name}")
+    if name == "__metadata__":
+        raise ValueError("the format reserves the tensor name __metadata__")
+
+
 def save_tensor_checkpoint(payload: dict[str, Any], path: str | Path) -> None:
     """Write a Safetensors checkpoint without serialising executable Python objects.
 
     The original layer names, order and PyTorch module versions are recorded
     alongside the weights. Exported matrices can share storage with a layer,
-    so each entry is copied to an independent contiguous CPU tensor.
+    so each entry is copied to an independent contiguous CPU tensor. A tensor
+    called ``__metadata__`` is refused: the format keeps that name for itself.
     """
     from safetensors.torch import save_file
 
@@ -43,8 +52,7 @@ def save_tensor_checkpoint(payload: dict[str, Any], path: str | Path) -> None:
     def encode(value: object, name: str) -> object:
         """Replace tensors with references while retaining container order."""
         if isinstance(value, torch.Tensor):
-            if name in tensors:
-                raise ValueError(f"duplicate tensor path {name}")
+            _refuse_taken_name(name, tensors)
             tensors[name] = value.detach().cpu().contiguous().clone()
             return {"tensor": name}
         if isinstance(value, dict):

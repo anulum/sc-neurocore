@@ -77,8 +77,8 @@ The state dict must be a dense ReLU chain; the converted network is exported as
 
 ## 2a. MNIST to NIR to FPGA handoff
 
-For a source checkout, the bundled MNIST training helper saves a PyTorch
-checkpoint plus metadata:
+For a source checkout, the bundled MNIST training helper saves its weights as
+Safetensors, with their metadata beside them:
 
 ```bash
 pip install "sc-neurocore[training]" torchvision
@@ -87,10 +87,10 @@ python tools/train_pretrained_mnist.py \
   --output build/mnist/conv_spiking_net_mnist.safetensors
 ```
 
-That checkpoint holds a convolutional spiking network, which `deploy` does not
-convert from a `.pt` file: the checkpoint path accepts dense ReLU chains and
-Studio `qcfs_conversion` runs, and refuses other parameters rather than
-dropping them. Export the trained network to NIR instead.
+`deploy` does not read that file: it takes `.nir` and `.pt`. The network would be
+refused in a `.pt` file too, because it is convolutional: the checkpoint path
+accepts dense ReLU chains and Studio `qcfs_conversion` runs, and refuses other
+parameters rather than dropping them. Export the trained network to NIR instead.
 
 If the MNIST model is trained in a NIR-native frontend such as SpikingJelly,
 snnTorch, or Norse, export the trained model to `build/mnist/mnist.nir` first,
