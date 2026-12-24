@@ -54,8 +54,9 @@ def _one_verb_less(envelope: dict[str, Any]) -> None:
     envelope["schema_a"]["verbs"].pop()
 
 
-def _nothing(envelope: dict[str, Any]) -> None:
-    """Change no value; the caller writes the same envelope in another layout."""
+def _text(envelope: dict[str, Any], indent: int | None = 2) -> str:
+    """Return the envelope in the layout of the producer, or with another indentation."""
+    return json.dumps(envelope, indent=indent, ensure_ascii=False, sort_keys=True) + "\n"
 
 
 def test_the_committed_manifest_passes_and_is_what_the_command_writes(tmp_path: Path) -> None:
@@ -70,21 +71,33 @@ def test_the_committed_manifest_passes_and_is_what_the_command_writes(tmp_path: 
     assert (checked.returncode, checked.stdout) == (0, ""), checked.stderr
 
 
-@pytest.mark.parametrize("change", [_older_version, _no_version, _one_verb_less, _nothing])
-def test_a_manifest_that_the_producer_would_not_write_is_stale(
-    tmp_path: Path, change: Callable[[dict[str, Any]], None]
-) -> None:
-    """The version counts like every other field, and so does the layout of the file."""
-    envelope = json.loads(COMMITTED.read_text(encoding="utf-8"))
-    change(envelope)
-    altered = tmp_path / "studio_manifest.json"
-    altered.write_text(json.dumps(envelope), encoding="utf-8")
+def _assert_stale(altered: Path, content: str) -> None:
+    """Write a manifest, let the command refuse it and find the file as it was."""
+    altered.write_text(content, encoding="utf-8", newline="\n")
     before = altered.read_bytes()
 
     checked = _manifest_command("--check", "--artifact", str(altered))
     assert checked.returncode == 1, checked.stderr
     assert checked.stdout == f"{altered} is stale; run `python tools/emit_studio_manifest.py`.\n"
     assert altered.read_bytes() == before
+
+
+@pytest.mark.parametrize("change", [_older_version, _no_version, _one_verb_less])
+def test_one_changed_field_makes_a_manifest_stale(
+    tmp_path: Path, change: Callable[[dict[str, Any]], None]
+) -> None:
+    """The version counts like every other field; nothing else differs from the committed file."""
+    committed = COMMITTED.read_text(encoding="utf-8")
+    envelope = json.loads(committed)
+    assert _text(envelope) == committed
+    change(envelope)
+    _assert_stale(tmp_path / "studio_manifest.json", _text(envelope))
+
+
+def test_another_layout_makes_a_manifest_stale(tmp_path: Path) -> None:
+    """The file is what the producer writes, not only the same values."""
+    envelope = json.loads(COMMITTED.read_text(encoding="utf-8"))
+    _assert_stale(tmp_path / "studio_manifest.json", _text(envelope, indent=None))
 
 
 @pytest.mark.parametrize("content", [None, b"", b"{ no manifest"])

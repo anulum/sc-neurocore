@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     artifact.parent.mkdir(parents=True, exist_ok=True)
-    artifact.write_text(rendered, encoding="utf-8")
+    artifact.write_text(rendered, encoding="utf-8", newline="\n")
     print(f"wrote {artifact}")
     return 0
 
