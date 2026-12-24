@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from abc import ABC, abstractmethod
 from pathlib import Path
 
 from sc_neurocore.studio.platform.policy_models import (
@@ -53,15 +54,15 @@ class _UnreadableAuditError(AuditSinkError):
         self.reason = reason
 
 
-class _JsonlAuditIntegrityMixin:
+class _JsonlAuditIntegrityMixin(ABC):
     """Internal integrity operations shared by the concrete JSONL audit sink."""
 
     _path: Path
     _last_error: str | None
 
+    @abstractmethod
     def _export_texts(self) -> list[str]:
         """Return the contents of the retained logs from oldest to newest."""
-        raise NotImplementedError  # pragma: no cover - subclass contract
 
     def _raw_export_rows(self) -> list[dict[object, object]]:
         """Load retained JSON objects before scalar public-value validation."""

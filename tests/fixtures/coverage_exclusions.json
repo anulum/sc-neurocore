@@ -570,16 +570,6 @@
    "code_sha256": "2012bd07c66315d02c3e2bea779cce77761ca49daeebfde3e7cf9985580cbd2b"
   },
   {
-   "path": "src/sc_neurocore/profiler/platform_profiler.py",
-   "function": "_profile_rust",
-   "code_sha256": "97770f6dc33442e92014d1b65594f5be84599f6f5644621e42fefaafd4a554c7"
-  },
-  {
-   "path": "src/sc_neurocore/profiler/platform_profiler.py",
-   "function": "_profile_rust",
-   "code_sha256": "a277c3357f64e5cb177978059d06dd137b55905312d5daab8e9af195de03638f"
-  },
-  {
    "path": "src/sc_neurocore/safety_cert/_dot_measurement_harness.py",
    "function": "_verify",
    "code_sha256": "10c7fe2fc2d51fb8d20e9b6b57ffa9d70516f525dd883b23b4296373ecf65444"
@@ -843,11 +833,6 @@
    "path": "src/sc_neurocore/studio/platform/pipeline_process.py",
    "function": "_result_mapping",
    "code_sha256": "056bd8fd5a1bef2b1a5b2aca1ca8ac919643eec2f851ffd8e7ebe23585d0f29e"
-  },
-  {
-   "path": "src/sc_neurocore/studio/platform/policy_audit_integrity.py",
-   "function": "_export_paths",
-   "code_sha256": "0c823067a4f59cbf27a34ba679d2d709be8eed559a64f05d6b5ae8f0342684a9"
   },
   {
    "path": "src/sc_neurocore/studio/platform/preflight.py",
