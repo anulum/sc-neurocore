@@ -164,7 +164,7 @@ def test_inconsistent_tensor_descriptor(tmp_path: Path, descriptor: object, mess
 
 
 def test_migration_proof_rejects_changed_values() -> None:
-    """Check equality of signed zero, data types, module versions and container order."""
+    """Check signed zero, data types, module versions, metadata, and the length and order of containers."""
     from tools.verify_weight_migration import compare_weights
 
     layer = torch.nn.Linear(2, 1)
@@ -185,8 +185,12 @@ def test_migration_proof_rejects_changed_values() -> None:
         compare_weights(torch.ones(2, 3), torch.ones(3, 2), "shape")
     with pytest.raises(ValueError, match="training metadata"):
         compare_weights(True, 1, "rounded")
+    with pytest.raises(ValueError, match="training metadata"):
+        compare_weights(0.25, 0.5, "score")
     with pytest.raises(ValueError, match="list differs"):
         compare_weights([1], [], "scores")
+    with pytest.raises(ValueError, match="list differs"):
+        compare_weights([1], [1, 2], "scores")
     with pytest.raises(ValueError, match="mapping differs"):
         compare_weights({"a": 1, "b": 2}, {"b": 2, "a": 1}, "order")
 
