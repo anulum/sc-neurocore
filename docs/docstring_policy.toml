@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5914
+expected_file_count = 5916
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -393,6 +393,10 @@ path = "tests/test_studio_audit_quarantine_purge.py"
 rationale = "A purge removes the reviewed prune candidates and names what it left alone."
 
 [[file]]
+path = "tests/test_studio_audit_quarantine_purge_isolated.py"
+rationale = "The purge route answers in full when the storage service refuses, fails or is lost."
+
+[[file]]
 path = "tests/test_studio_browser_session_sequences.py"
 rationale = "The state-machine and thread tests of the browser sessions are fully documented."
 
@@ -431,6 +435,10 @@ rationale = "A peer may leave the progress stream at any point, and the handler 
 [[file]]
 path = "tests/test_studio_simulation_cache.py"
 rationale = "Tests of the results that Studio keeps for requests that ask for the same run."
+
+[[file]]
+path = "tests/test_studio_storage_event_purge_loss.py"
+rationale = "Lose a real committed purge reply without replacing its authority handler."
 
 [[file]]
 path = "tests/test_studio_storage_namespace.py"

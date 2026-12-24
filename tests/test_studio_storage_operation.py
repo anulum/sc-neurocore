@@ -30,7 +30,7 @@ from sc_neurocore.studio.platform.storage_operation import classify_storage_oper
         (b'{"schema_version":"studio.storage.query.v2","operation":"query"}', "query"),
         (b'{"schema_version":"studio.storage.cancel.v2","operation":"cancel"}', "cancel"),
         (b'{"schema_version":"studio.storage.artifact.v2","operation":"artifact"}', "artifact"),
-        (b'{"schema_version":"studio.storage.purge.v2","operation":"purge"}', "purge"),
+        (b'{"schema_version":"studio.storage.purge.v3","operation":"purge"}', "purge"),
     ],
 )
 def test_exact_versioned_operations_dispatch(metadata: bytes, expected: str) -> None:

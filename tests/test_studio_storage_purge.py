@@ -27,7 +27,11 @@ from pydantic import ValidationError
 
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
-from sc_neurocore.studio.platform.jobs_models import StudioJobRecord, StudioJobRejected
+from sc_neurocore.studio.platform.jobs_models import (
+    StudioJobPurgePending,
+    StudioJobRecord,
+    StudioJobRefused,
+)
 from sc_neurocore.studio.platform.policy_gateway import PolicyGateway
 from sc_neurocore.studio.platform.policy_models import InMemoryAuditSink
 from sc_neurocore.studio.platform.storage_peer import read_verified_frame, write_verified_frame
@@ -97,7 +101,7 @@ def test_live_or_unreaped_jobs_are_refused_with_the_ledger_reason(
             == "sealed"
         )
     authority = Authority(ledger)
-    with pytest.raises(StudioJobRejected) as refused:
+    with pytest.raises(StudioJobRefused) as refused:
         _purge(authority)
     authority.join()
     assert str(refused.value)
@@ -119,7 +123,7 @@ def test_policy_workspace_and_job_are_checked(ledger: StudioJobLedger) -> None:
 
 def _reply(request_id: str, changes: dict[str, object] | None = None) -> bytes:
     body: dict[str, object] = {
-        "schema_version": "studio.storage.purge.v2",
+        "schema_version": "studio.storage.purge.v3",
         "operation": "purge",
         "request_id": request_id,
         "job_id": JOB,
@@ -140,7 +144,11 @@ def _reply(request_id: str, changes: dict[str, object] | None = None) -> bytes:
         ({"status": "refused", "record": None}, ValidationError),
         ({"status": "forbidden", "record": None}, PermissionError),
         ({"status": "not_found", "record": None}, KeyError),
-        ({"status": "refused", "record": None, "error": "reserved"}, StudioJobRejected),
+        ({"status": "refused", "record": None, "error": "reserved"}, StudioJobRefused),
+        ({"status": "cleanup_pending", "record": None}, StudioJobPurgePending),
+        ({"status": "cleanup_pending"}, ValidationError),
+        ({"status": "cleanup_pending", "record": None, "error": "x"}, ValidationError),
+        ({"schema_version": "studio.storage.purge.v2"}, ValidationError),
     ],
 )
 def test_replies_must_answer_the_request(
@@ -219,7 +227,7 @@ def test_a_record_of_another_job_is_refused(ledger: StudioJobLedger, tmp_path: P
             )
             sent = decode_purge_request(frame, max_bytes=FRAME)
             reply = StoragePurgeResponse(
-                schema_version="studio.storage.purge.v2",
+                schema_version="studio.storage.purge.v3",
                 operation="purge",
                 request_id=sent.request_id,
                 job_id=sent.job_id,

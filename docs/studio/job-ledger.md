@@ -472,13 +472,15 @@ downgrading would silently drop columns. Upgrade the package instead.
 
 ### Public error projection on storage reads
 
-Record v3, query v2, cancellation v2 and purge v2 carry the authority's public
+Record v3, query v2, cancellation v2 and purge v3 carry the authority's public
 error projection. The API preserves that projection only after verifying the
 OS peer, current wire version, complete snapshot and request correlation.
 Generic snapshot decoding and historical admission replays remain unqualified;
-serialized text never becomes an `AuthoredRefusal`. The authority retains the
+their serialised text never becomes an `AuthoredRefusal`. The authority retains the
 private diagnostic, which is absent from these responses. Purge refusal text is
-selected from a typed source-authored refusal or a fixed fallback at the authority.
+selected from a typed source-authored refusal or a fixed fallback at the authority,
+so the refusal of a purge is an `AuthoredRefusal` at the API too. This is the only
+text from these responses that becomes one.
 
 An identical terminal finish retry preserves the sealed result. Result comparison
 retains JSON boolean, integer, float and signed-zero distinctions; Python numeric
@@ -487,6 +489,9 @@ equality alone cannot make changed result bytes an identical retry.
 Upgrade storage and API peers together. Older read/query/cancel/purge versions
 could carry raw diagnostics and are refused, including inside chunked responses.
 The chunk envelope retains its framing version and binds the new inner version.
+Purge v3 answers `cleanup_pending` when the record of a job is gone and the
+removal of its files did not finish. Purge v2 called this a refusal, as if the
+job were still there.
 
 Version 2 adds `admission_config` and `admission_reservations` inside the same
 ledger. The migration and version update are transactional: a failed migration

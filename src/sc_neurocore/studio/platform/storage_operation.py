@@ -80,6 +80,6 @@ def classify_storage_operation(metadata: bytes) -> StorageOperation:
         return "cancel"
     if version == "studio.storage.artifact.v2" and operation == "artifact":
         return "artifact"
-    if version == "studio.storage.purge.v2" and operation == "purge":
+    if version == "studio.storage.purge.v3" and operation == "purge":
         return "purge"
     raise ValueError("unsupported storage operation")

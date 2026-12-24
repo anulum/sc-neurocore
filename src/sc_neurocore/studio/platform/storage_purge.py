@@ -13,7 +13,8 @@ recovery over its own root: the sealed ``<root>/<job_id>`` directory is
 staged beside itself, the record deleted and the stage removed only with
 committed evidence. The authority supervises no workers, so it has no local
 handles to forget. A refusal (active, reserved or pending purge) is returned
-with the ledger's own message.
+with the ledger's own message. A purge that deleted the record and could not
+finish the removal of the files has a status of its own.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ from pathlib import Path
 from pydantic import JsonValue
 
 from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
-from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
+from sc_neurocore.studio.platform.jobs_models import StudioJobPurgePending, StudioJobRejected
 from sc_neurocore.studio.platform.jobs_paths import _resolve_job_directory
 from sc_neurocore.studio.platform.jobs_purge import purge_terminal_job
 from sc_neurocore.studio.platform.jobs_refusals import job_refusal
@@ -79,6 +80,8 @@ def apply_purge(
             purged = purge_terminal_job(custody, request.job_id)
         except KeyError:
             status = "not_found"
+        except StudioJobPurgePending:
+            status = "cleanup_pending"
         except StudioJobRejected as refused:
             status = "refused"
             error = str(job_refusal(refused, fallback="Studio job purge was refused."))[:512]

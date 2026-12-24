@@ -66,7 +66,9 @@ def exchange_purge(
         The peer is not the configured storage identity, or policy denied.
     KeyError
         The job is not in the workspace.
-    StudioJobRejected
+    StudioJobPurgePending
+        The record is gone, and the removal of the job's files did not finish.
+    StudioJobRefused
         The ledger refused the purge.
     ValueError
         The reply is malformed or names another job.

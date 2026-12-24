@@ -405,15 +405,44 @@ class IsolatedJobManager:
         self._runtime.live.deliver(job_id, encoded.encode("utf-8"), dict(seed_inputs or {}))
 
     def purge_terminal_record(self, job_id: str) -> StudioJobRecord:
-        """Purge one terminal job and its sealed directory at the authority."""
-        return exchange_purge(
-            self._runtime.connect(),
-            purge_request(self._configuration.workspace, job_id, requester=_delegation().requester),
-            expected_service_uid=self._runtime.storage_uid,
-            max_bytes=self._runtime.frame_max_bytes,
-            deadline=self._deadline(),
-            max_content_bytes=self._configuration.max_view_content_bytes,
-        )
+        """Purge one terminal job and its sealed directory at the authority.
+
+        Parameters
+        ----------
+        job_id : str
+            Studio job identifier.
+
+        Returns
+        -------
+        StudioJobRecord
+            The record as it was before the purge.
+
+        Raises
+        ------
+        KeyError
+            The job is not in the workspace.
+        StudioJobRefused
+            The authority refused the purge.
+        PermissionError
+            The authority's policy denied the requester, or the peer is not the authority.
+        ConnectionError
+            The authority is not there or did not answer in time. The job may be gone.
+        """
+        try:
+            return exchange_purge(
+                self._runtime.connect(),
+                purge_request(
+                    self._configuration.workspace, job_id, requester=_delegation().requester
+                ),
+                expected_service_uid=self._runtime.storage_uid,
+                max_bytes=self._runtime.frame_max_bytes,
+                deadline=self._deadline(),
+                max_content_bytes=self._configuration.max_view_content_bytes,
+            )
+        except PermissionError:
+            raise
+        except (EOFError, OSError) as lost:
+            raise ConnectionError("The storage service did not answer the purge.") from lost
 
 
 __all__ = ["IsolatedJobManager"]

@@ -64,6 +64,10 @@ class StudioJobRefused(StudioJobRejected, AuthoredRefusal):
     """A source-authored job policy refusal, compatible with legacy handlers."""
 
 
+class StudioJobPurgePending(StudioJobRefused):
+    """A purge deleted the record of a job and could not finish the removal of its files."""
+
+
 class StudioJobConflict(StudioJobRefused):
     """A durable retry identity was already bound to different job content."""
 

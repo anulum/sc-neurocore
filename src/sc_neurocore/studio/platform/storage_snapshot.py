@@ -18,7 +18,7 @@ def storage_job_record(record: StudioJobRecord) -> StudioJobRecord:
     """Qualify the storage authority's public error without inventing diagnostics.
 
     Call only after OS peer verification and complete validation of record v3,
-    query v2, cancel v2 or purge v2. Those producers export qualified public
+    query v2, cancel v2 or purge v3. Those producers export qualified public
     messages; the old versions could export raw diagnostics and are refused.
     This projection does not mark serialized text as an AuthoredRefusal or
     authenticate a record. Generic snapshot and legacy replay decoding remain

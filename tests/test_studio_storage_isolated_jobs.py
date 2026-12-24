@@ -169,6 +169,30 @@ def test_a_submitted_job_completes_and_every_read_view_sees_it(
         ledger.record(job_id)
 
 
+def test_a_purge_tells_a_denial_from_a_lost_service(
+    manager: IsolatedJobManager, ledger: StudioJobLedger, authority: Authority
+) -> None:
+    """A denied requester removes nothing; after a lost reply a read says that the job is gone."""
+    stop(started(ledger))
+    assert finish(ledger, request(FILES), list(FILES.values())).reply == "sealed"
+    route = "/api/studio/audit/quarantine/archive/purge"
+    viewer = Principal("viewer", frozenset({"studio.viewer"}))
+    with (
+        delegated(viewer, method="POST", route=route, request_id="trace-1"),
+        pytest.raises(PermissionError),
+    ):
+        manager.purge_terminal_record(JOB)
+    assert ledger.record(JOB).status == "completed"
+
+    authority.lose["purge"] = 1
+    with request_on(route), pytest.raises(ConnectionError) as lost:
+        manager.purge_terminal_record(JOB)
+
+    assert isinstance(lost.value.__cause__, EOFError)
+    with request_on("/api/studio/jobs", "GET"), pytest.raises(KeyError):
+        manager.record(JOB)
+
+
 def test_nothing_is_done_for_nobody_or_outside_the_reviewed_contract(
     manager: IsolatedJobManager,
 ) -> None:

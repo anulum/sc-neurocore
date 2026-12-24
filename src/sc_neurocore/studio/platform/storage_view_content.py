@@ -24,7 +24,7 @@ ViewSchema = Literal[
     "studio.storage.record.v3",
     "studio.storage.query.v2",
     "studio.storage.cancel.v2",
-    "studio.storage.purge.v2",
+    "studio.storage.purge.v3",
 ]
 
 

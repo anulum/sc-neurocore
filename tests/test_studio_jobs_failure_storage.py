@@ -8,19 +8,23 @@
 
 """Retain qualified errors through real storage handlers, framing and record pickle."""
 
+import ast
 import json
 import os
 import pickle
+import sqlite3
 import time
 from pathlib import Path
 
 import pytest
 
+import sc_neurocore
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobManager
 from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.platform.jobs_models import (
     StudioJobArtifactUnavailable,
+    StudioJobRefused,
     StudioJobRejected,
 )
 from sc_neurocore.studio.platform.jobs_snapshot import decode_job_snapshot
@@ -127,7 +131,11 @@ def test_qualified_errors_survive_all_real_storage_views(tmp_path: Path, authore
 
 
 def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> None:
-    """An actual retained stage refuses remote purge without deleting job or bytes."""
+    """An actual retained stage refuses remote purge without deleting job or bytes.
+
+    The refusal keeps its mark as text written for callers, because the service sends no
+    other text. The two tests after this one hold that condition.
+    """
     manager = StudioJobManager(
         root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
     )
@@ -145,7 +153,7 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
         retained = tmp_path / (".purge-" + record.job_id) / "retained.bin"
         retained.parent.mkdir()
         retained.write_bytes(b"retained stage")
-        with pytest.raises(StudioJobRejected) as caught:
+        with pytest.raises(StudioJobRefused) as caught:
             exchange_purge(
                 authority.connect(),
                 purge_request("default", record.job_id, requester=ADMIN),
@@ -154,7 +162,6 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
                 deadline=time.monotonic() + 10.0,
             )
         assert str(caught.value) == "Studio job has a pending purge requiring recovery."
-        assert not isinstance(caught.value, AuthoredRefusal)
         assert manager.record(record.job_id) == record
         assert retained.read_bytes() == b"retained stage"
         assert (tmp_path / record.job_id / "report.txt").read_bytes() == b"data"
@@ -162,6 +169,69 @@ def test_remote_purge_preserves_pending_stage_and_refusal(tmp_path: Path) -> Non
     finally:
         authority.join()
         manager._ledger.close()
+
+
+def test_a_fault_at_the_service_never_sends_its_text(tmp_path: Path) -> None:
+    """The database refuses to delete the record, and the client learns only of a lost reply."""
+    manager = StudioJobManager(
+        root=tmp_path, allowed_kinds=frozenset({"analysis"}), default_timeout_seconds=5.0
+    )
+
+    def task(context: StudioJobContext) -> dict[str, object]:
+        """Finish at once with an empty result."""
+        return {}
+
+    authority = Authority(manager._ledger)
+    submitted = manager.submit(kind="analysis", owner="operator", request_id=None, task=task)
+    assert manager.wait(submitted.job_id, 5.0).status == "completed"
+    with sqlite3.connect(manager.ledger_path) as ledger:
+        ledger.execute(
+            "CREATE TRIGGER keep BEFORE DELETE ON jobs "
+            "BEGIN SELECT RAISE(ABORT, 'kept by the database'); END"
+        )
+    ledger.close()
+    try:
+        with pytest.raises(EOFError) as lost:
+            exchange_purge(
+                authority.connect(),
+                purge_request("default", submitted.job_id, requester=ADMIN),
+                expected_service_uid=os.getuid(),
+                max_bytes=FRAME,
+                deadline=time.monotonic() + 10.0,
+            )
+        assert "kept by the database" not in str(lost.value)
+        assert manager.record(submitted.job_id).status == "completed"
+    finally:
+        authority.join(expected=(sqlite3.IntegrityError,))
+        manager._ledger.close()
+
+
+def test_every_refusal_of_a_job_is_written_for_callers() -> None:
+    """The package makes no refusal of a job without the mark that lets its text through.
+
+    ``StudioJobRejected`` is only a name to catch. Its one direct subclass has the mark.
+    """
+    package = Path(sc_neurocore.__file__).parent
+    unmarked = []
+    for path in sorted(package.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        if "StudioJobRejected" not in source:
+            continue
+        for node in ast.walk(ast.parse(source, filename=str(path))):
+            made: list[ast.expr] = []
+            if isinstance(node, ast.Call):
+                made = [node.func]
+            elif isinstance(node, ast.Raise) and node.exc is not None:
+                made = [node.exc]
+            elif isinstance(node, ast.ClassDef) and node.name != "StudioJobRefused":
+                made = node.bases
+            unmarked += [
+                f"{path.relative_to(package)}:{name.lineno}"
+                for name in made
+                if ast.unparse(name).endswith("StudioJobRejected")
+            ]
+    assert unmarked == []
+    assert issubclass(StudioJobRefused, AuthoredRefusal)
 
 
 @pytest.mark.parametrize("entry", ["escape", "link", "pipe", "directory"])

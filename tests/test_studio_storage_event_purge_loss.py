@@ -70,6 +70,7 @@ def exercise_lost_event_purge_reply(
     threads: list[threading.Thread] = []
 
     def discard(channel: socket.socket) -> None:
+        """Forward one purge, read its whole reply and close without passing it on."""
         try:
             with channel, authority.connect() as downstream:
                 deadline = time.monotonic() + 10
@@ -96,6 +97,7 @@ def exercise_lost_event_purge_reply(
             failures.append(exc)
 
     def connect() -> socket.socket:
+        """Return a connection whose reply gets lost."""
         client, relay = socket.socketpair()
         thread = threading.Thread(target=discard, args=(relay,))
         threads.append(thread)
@@ -110,8 +112,12 @@ def exercise_lost_event_purge_reply(
         default_timeout_seconds=120.0,
     )
     try:
-        with request_on("/api/studio/audit/quarantine/archive/purge"), pytest.raises(EOFError):
+        with (
+            request_on("/api/studio/audit/quarantine/archive/purge"),
+            pytest.raises(ConnectionError) as lost,
+        ):
             losing.purge_terminal_record(finished.job_id)
+        assert isinstance(lost.value.__cause__, EOFError)
     finally:
         for thread in threads:
             thread.join(timeout=15)

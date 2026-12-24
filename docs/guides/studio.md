@@ -1399,7 +1399,16 @@ its candidates.
 `not_purged` names each archive that should have gone and did not, with a
 `message` and a `reason`: `retained` if it is among the newest now, `missing` if
 there is no such archive, `refused` if the job service would not remove it. One
-such archive does not end the purge.
+such archive does not end the purge. Any other error, such as a disk that refuses
+or a storage service that does not answer, stops it. `failed` names the archive
+with the error, which can be gone in whole or in part and is listed neither as
+purged nor as retained, and `not_tried` each reviewed archive that the purge did
+not come to. The log has the error itself. What such an archive left on the disk
+goes when the service starts again; while the cause remains, that start fails
+with the same error. If something else exchanged the folder of the archive during
+its removal, the record is gone, but no start removes the rest, because Studio
+cannot tell whose files they are. `GET /api/studio/jobs/purges` lists such an
+archive with the phase `ambiguous`.
 When `SC_NEUROCORE_STUDIO_AUDIT_ROTATION_BYTES` is set, the retained-file count
 must be a positive integer so rotation always keeps at least one archived JSONL
 segment for incident review and retained-chain verification.

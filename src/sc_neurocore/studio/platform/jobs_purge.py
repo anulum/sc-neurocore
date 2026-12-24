@@ -13,7 +13,11 @@ from __future__ import annotations
 from sc_neurocore.studio.platform import jobs_purge_paths
 from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
 from sc_neurocore.studio.platform.jobs_ledger_writes import delete_job, require_purgeable
-from sc_neurocore.studio.platform.jobs_models import StudioJobRecord, StudioJobRefused
+from sc_neurocore.studio.platform.jobs_models import (
+    StudioJobPurgePending,
+    StudioJobRecord,
+    StudioJobRefused,
+)
 from sc_neurocore.studio.platform.jobs_purge_recovery import PurgeCustody, _matches, recover_purges
 from sc_neurocore.studio.platform.jobs_refusals import job_refusal
 
@@ -32,6 +36,7 @@ def purge_terminal_job(manager: PurgeCustody, job_id: str) -> StudioJobRecord:
     A sibling staging directory retains the bytes until database deletion
     commits. Existing staging paths are never overwritten. If restoring after
     an error would overwrite a new path, retain the stage and report failure.
+    ``StudioJobPurgePending`` is the one refusal after which the record is gone.
     """
     record = manager._ledger.record(job_id)
     if record.status not in TERMINAL_STATUSES:
@@ -100,5 +105,5 @@ def purge_terminal_job(manager: PurgeCustody, job_id: str) -> StudioJobRecord:
             .fetchone()
         )
         if pending is not None:
-            raise StudioJobRefused("Studio purge cleanup remains pending recovery.")
+            raise StudioJobPurgePending("Studio purge cleanup remains pending recovery.")
     return record

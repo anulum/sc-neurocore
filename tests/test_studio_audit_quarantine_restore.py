@@ -20,10 +20,12 @@ from pathlib import (
 )
 from sc_neurocore.studio.platform import (
     STUDIO_AUDIT_QUARANTINE_ARCHIVE_RESTORE_SCHEMA_VERSION,
+    write_studio_audit_quarantine_archive,
     write_studio_audit_quarantine_restore,
 )
 from tests.studio_audit_quarantine_support import (
     _archive_context,
+    _quarantine_export_payload,
     _written_archive_pair,
     UTC,
 )
@@ -60,6 +62,25 @@ def test_write_studio_audit_quarantine_restore_writes_jsonl_and_manifest(
     assert restore_manifest["summary"]["event_count"] == 1
     assert restore_manifest["summary"]["restored_at_utc"] == "2026-06-22T00:00:00Z"
     assert str(tmp_path) not in json.dumps(payload)
+
+
+def test_an_archive_without_events_is_restored_as_an_empty_file(tmp_path: Path) -> None:
+    """An archive of an empty quarantine is valid, and its restored rows are no rows."""
+    write_studio_audit_quarantine_archive(
+        _archive_context(tmp_path),
+        quarantine_export=_quarantine_export_payload() | {"event_count": 0, "events": []},
+    )
+    written = tmp_path / "job" / "evidence" / "audit-quarantine"
+
+    result = write_studio_audit_quarantine_restore(
+        _archive_context(tmp_path / "restore"),
+        archive_payload=json.loads(written.joinpath("archive.json").read_text(encoding="utf-8")),
+        manifest_payload=json.loads(written.joinpath("manifest.json").read_text(encoding="utf-8")),
+    )
+
+    restored = tmp_path / "restore" / "job" / "evidence" / "audit-quarantine" / "restore.jsonl"
+    assert restored.read_bytes() == b""
+    assert result.summary["event_count"] == 0
 
 
 def test_write_studio_audit_quarantine_restore_rejects_invalid_archive(

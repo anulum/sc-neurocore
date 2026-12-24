@@ -167,7 +167,7 @@ def test_an_unsupported_purge_operation_closes_without_mutating_the_job(
         with client:
             write_verified_frame(
                 client,
-                b'{"schema_version":"studio.storage.purge.v2","operation":"record"}',
+                b'{"schema_version":"studio.storage.purge.v3","operation":"record"}',
                 expected_uid=os.getuid(),
                 max_bytes=FRAME,
                 deadline=time.monotonic() + 10,

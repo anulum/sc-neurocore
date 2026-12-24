@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Literal, TypeAlias, cast
 
 from sc_neurocore.studio.platform.jobs import StudioJobContext, StudioJobRecord
-from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
+from sc_neurocore.studio.platform.jobs_models import StudioJobPurgePending, StudioJobRefused
 from sc_neurocore.studio.platform.policy import AUDIT_QUARANTINE_EXPORT_SCHEMA_VERSION
 
 STUDIO_AUDIT_QUARANTINE_ARCHIVE_SCHEMA_VERSION = "studio.audit-quarantine-archive.v1"
@@ -36,6 +37,8 @@ STUDIO_AUDIT_QUARANTINE_ARCHIVE_OWNER = "studio-audit-quarantine"
 STUDIO_AUDIT_QUARANTINE_RESTORE_OWNER = "studio-audit-quarantine-restore"
 STUDIO_AUDIT_QUARANTINE_ARCHIVE_KIND = "evidence"
 UTC = timezone.utc
+
+_LOGGER = logging.getLogger(__name__)
 
 JsonScalar: TypeAlias = str | int | float | bool | None
 JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
@@ -238,15 +241,16 @@ class StudioAuditQuarantineArchiveNotPurged:
     ----------
     job_id : str
         Studio job identifier of the archive.
-    reason : Literal["retained", "missing", "refused"]
+    reason : Literal["retained", "missing", "refused", "failed", "not_tried"]
         The archive is among the newest that are kept, there is no such archive,
-        or the job service refused to remove it.
+        the job service refused to remove it, its removal began and did not finish,
+        or the purge had stopped at such an archive before it came to this one.
     message : str
         The reason as a sentence.
     """
 
     job_id: str
-    reason: Literal["retained", "missing", "refused"]
+    reason: Literal["retained", "missing", "refused", "failed", "not_tried"]
     message: str
 
     def to_public_dict(self) -> dict[str, JsonValue]:
@@ -601,7 +605,9 @@ def purge_studio_audit_quarantine_archive_prune_candidates(
     StudioAuditQuarantineArchivePurgeResult
         Path-free summary of purged and retained archive entries. An archive that
         is gone or that ``purge_job`` refuses to remove does not end the purge; it
-        is named in ``not_purged``.
+        is named in ``not_purged``. A removal that began and did not finish ends the
+        purge, and the archives that it had not come to are named there too. Such an
+        archive is neither purged nor retained, because some of its files may be gone.
 
     Raises
     ------
@@ -622,33 +628,31 @@ def purge_studio_audit_quarantine_archive_prune_candidates(
     purged_entries: list[StudioAuditQuarantineArchiveRetentionEntry] = []
     retained_entries: list[StudioAuditQuarantineArchiveRetentionEntry] = []
     not_purged: list[StudioAuditQuarantineArchiveNotPurged] = []
+    stopped = False
+    left: StudioAuditQuarantineArchiveNotPurged | None
     for entry in retention_plan.entries:
         if entry.job_id not in asked:
             retained_entries.append(entry)
             continue
         if entry.disposition == "retain":
-            retained_entries.append(entry)
-            not_purged.append(
-                StudioAuditQuarantineArchiveNotPurged(
-                    entry.job_id, "retained", f"It is among the newest {retain_latest} archives."
-                )
+            left = StudioAuditQuarantineArchiveNotPurged(
+                entry.job_id, "retained", f"It is among the newest {retain_latest} archives."
             )
-            continue
-        try:
-            purge_job(entry.job_id)
-        except KeyError:
-            unknown.add(entry.job_id)
-        except StudioJobRefused as refusal:
-            retained_entries.append(entry)
-            not_purged.append(
-                StudioAuditQuarantineArchiveNotPurged(entry.job_id, "refused", str(refusal))
+        elif stopped:
+            left = StudioAuditQuarantineArchiveNotPurged(
+                entry.job_id, "not_tried", "The purge had stopped before it came to this archive."
             )
         else:
+            left = _purge_archive(entry.job_id, purge_job)
+        if left is None:
             purged_entries.append(entry)
-    not_purged.extend(
-        StudioAuditQuarantineArchiveNotPurged(job_id, "missing", "There is no such archive.")
-        for job_id in sorted(unknown)
-    )
+            continue
+        not_purged.append(left)
+        if left.reason == "failed":
+            stopped = True
+        elif left.reason != "missing":
+            retained_entries.append(entry)
+    not_purged.extend(_missing_archive(job_id) for job_id in sorted(unknown))
     return StudioAuditQuarantineArchivePurgeResult(
         purged_entries=tuple(purged_entries),
         retained_entries=tuple(retained_entries),
@@ -656,6 +660,51 @@ def purge_studio_audit_quarantine_archive_prune_candidates(
         retain_latest=retain_latest,
         not_purged=tuple(not_purged),
     )
+
+
+def _missing_archive(job_id: str) -> StudioAuditQuarantineArchiveNotPurged:
+    """Name an archive that a purge was asked to remove and that does not exist."""
+    return StudioAuditQuarantineArchiveNotPurged(job_id, "missing", "There is no such archive.")
+
+
+def _purge_archive(
+    job_id: str, purge_job: Callable[[str], StudioJobRecord]
+) -> StudioAuditQuarantineArchiveNotPurged | None:
+    """Remove one archive, or say why it was not removed.
+
+    Archives that went before it are gone for good, so no error may take the answer that names
+    them. The answer gives a fixed sentence for an error, because its text was not written for
+    callers and can hold a path of the host. The log keeps the error itself.
+    """
+    try:
+        purge_job(job_id)
+    except KeyError:
+        return _missing_archive(job_id)
+    except StudioJobPurgePending:
+        _LOGGER.exception("The purge stopped at the audit quarantine archive %s", job_id)
+        return StudioAuditQuarantineArchiveNotPurged(
+            job_id,
+            "failed",
+            "Its record is gone, but the removal of its files did not finish. "
+            "The list of pending purges names it.",
+        )
+    except StudioJobRefused as refusal:
+        return StudioAuditQuarantineArchiveNotPurged(job_id, "refused", str(refusal))
+    except Exception as error:
+        _LOGGER.exception("The purge stopped at the audit quarantine archive %s", job_id)
+        if isinstance(error, ConnectionError):
+            cause = "The storage service did not answer"
+        elif isinstance(error, OSError) and error.errno is not None:
+            cause = "The system refused a file operation"
+        else:
+            cause = "An unexpected error came up"
+        return StudioAuditQuarantineArchiveNotPurged(
+            job_id,
+            "failed",
+            f"{cause} during its removal, so it can be gone in whole or in part. "
+            "The log of Studio has the error.",
+        )
+    return None
 
 
 def _invalid_archive_result(

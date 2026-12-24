@@ -58373,9 +58373,10 @@ Attributes
 ----------
 job_id : str
     Studio job identifier of the archive.
-reason : Literal&#91;"retained", "missing", "refused"&#93;
+reason : Literal&#91;"retained", "missing", "refused", "failed", "not_tried"&#93;
     The archive is among the newest that are kept, there is no such archive,
-    or the job service refused to remove it.
+    the job service refused to remove it, its removal began and did not finish,
+    or the purge had stopped at such an archive before it came to this one.
 message : str
     The reason as a sentence.
 
@@ -58512,7 +58513,9 @@ Returns
 StudioAuditQuarantineArchivePurgeResult
     Path-free summary of purged and retained archive entries. An archive that
     is gone or that ``purge_job`` refuses to remove does not end the purge; it
-    is named in ``not_purged``.
+    is named in ``not_purged``. A removal that began and did not finish ends the
+    purge, and the archives that it had not come to are named there too. Such an
+    archive is neither purged nor retained, because some of its files may be gone.
 
 Raises
 ------
@@ -60151,6 +60154,10 @@ Raised when a Studio job request violates the local sandbox policy.
 A source-authored job policy refusal, compatible with legacy handlers.
 
 
+### Class `StudioJobPurgePending`
+A purge deleted the record of a job and could not finish the removal of its files.
+
+
 ### Class `StudioJobConflict`
 A durable retry identity was already bound to different job content.
 
@@ -60259,6 +60266,7 @@ Purge unreserved job custody without erasing files before a database refusal.
 A sibling staging directory retains the bytes until database deletion
 commits. Existing staging paths are never overwritten. If restoring after
 an error would overwrite a new path, retain the stage and report failure.
+``StudioJobPurgePending`` is the one refusal after which the record is gone.
 
 ---
 
@@ -63123,7 +63131,9 @@ PermissionError
     The peer is not the configured storage identity, or policy denied.
 KeyError
     The job is not in the workspace.
-StudioJobRejected
+StudioJobPurgePending
+    The record is gone, and the removal of the job's files did not finish.
+StudioJobRefused
     The ledger refused the purge.
 ValueError
     The reply is malformed or names another job.
@@ -63166,8 +63176,10 @@ PermissionError
     The authority's policy denied the requester.
 KeyError
     The job is not in the workspace.
-StudioJobRejected
-    The ledger refused the purge; the message is the ledger's.
+StudioJobPurgePending
+    The record is gone, and the removal of the job's files did not finish.
+StudioJobRefused
+    The ledger refused the purge; the message is the ledger's, written for callers.
 
 ---
 
@@ -63826,7 +63838,7 @@ down by the starting process, cannot keep the service from stopping.
 Qualify the storage authority's public error without inventing diagnostics.
 
 Call only after OS peer verification and complete validation of record v3,
-query v2, cancel v2 or purge v2. Those producers export qualified public
+query v2, cancel v2 or purge v3. Those producers export qualified public
 messages; the old versions could export raw diagnostics and are refused.
 This projection does not mark serialized text as an AuthoredRefusal or
 authenticate a record. Generic snapshot and legacy replay decoding remain
