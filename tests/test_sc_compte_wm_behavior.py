@@ -30,10 +30,12 @@ RESULT = REPOSITORY / "benchmarks/results/bench_sc_compte_wm_behavior_ensemble.j
 
 
 def _sha256(path: Path) -> str:
+    """Return the SHA-256 digest of one file."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_behavior_protocol_freezes_named_non_overlapping_epochs() -> None:
+    """The default protocol states its cue, distractor and response at fixed times."""
     protocol = SCCompteWMBehaviorProtocol()
     assert protocol.duration_ms == 2500.0
     assert protocol.duration_ms / protocol.window_ms == 10
@@ -59,11 +61,13 @@ def test_behavior_protocol_freezes_named_non_overlapping_epochs() -> None:
 def test_behavior_protocol_rejects_ambiguous_or_out_of_run_variants(
     change: dict[str, float], message: str
 ) -> None:
+    """A protocol whose windows, times or currents do not fit is refused."""
     with pytest.raises(ValueError, match=message):
         replace(SCCompteWMBehaviorProtocol(), **change)
 
 
 def test_committed_behavior_ensemble_closes_every_predeclared_check() -> None:
+    """The committed record passed every check on all runtimes and claims no more than that."""
     payload = json.loads(RESULT.read_text(encoding="utf-8"))
     assert payload["schema_version"] == "sc-neurocore.sc-compte-wm-behavior-ensemble.v1"
     assert payload["model"] == "SC-COMPTE-WM-NETWORK"
@@ -89,6 +93,7 @@ def test_committed_behavior_ensemble_closes_every_predeclared_check() -> None:
 
 
 def test_behavior_receipt_is_bound_to_protocol_and_all_runtime_sources() -> None:
+    """The committed record was measured with the sources that stand in the tree."""
     payload = json.loads(RESULT.read_text(encoding="utf-8"))
     required = (
         BEHAVIOR,
@@ -104,8 +109,9 @@ def test_behavior_receipt_is_bound_to_protocol_and_all_runtime_sources() -> None
 
 
 def test_behavior_public_api_is_documented_and_explicitly_scoped() -> None:
+    """The module states its scope and exports every public name."""
     source = BEHAVIOR.read_text(encoding="utf-8")
-    assert "Ensemble behavior contract" in source
+    assert "Ensemble behaviour contract" in source
     assert "without\naltering or relabelling" in source
     for symbol in (
         "SCCompteWMBehaviorProtocol",
