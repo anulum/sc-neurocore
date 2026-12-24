@@ -26,7 +26,24 @@ condition = "AND"
 paths = [
     '''^benchmarks/results/bench_lapicque\.json$''',
     '''^benchmarks/results/local_python_2026-06-17_lapicque_exact_flow\.json$''',
+    '''^benchmarks/results/local_python_2026-12-10_graph_proof_call_domain_equation_ir\.json$''',
+    '''^benchmarks/results/local_python_2026-12-10_native_denominator_equation_ir\.json$''',
     '''^tests/fixtures/engine_abi_default\.json$''',
+]
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']
+
+# The "key" of a sealed replay pack of Studio is the SHA-256 of the run that it repeats.
+[[allowlists]]
+description = "SHA-256 of the experiment as the cache key of a replay pack"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+    '''^tests/fixtures/studio/native_clock_v2/adex\.json$''',
+    '''^tests/fixtures/studio/native_clock_v2/astrocyte\.json$''',
+    '''^tests/fixtures/studio_cazelles_legacy_current\.json$''',
+    '''^tests/fixtures/studio_replay_v2_decimal_model\.json$''',
+    '''^tests/fixtures/studio_replay_v2_decimal_ode\.json$''',
 ]
 regexTarget = "secret"
 regexes = ['''^[0-9a-f]{64}$''']

@@ -36,8 +36,10 @@ sequence.
   workflow runs `tools/security_scan/run_gitleaks_scanners.py`; the lane records
   findings in release evidence while preserving the manifest's non-blocking
   policy for false-positive triage.
-  It fails when Gitleaks scanned no commit or left no readable report, because
-  Gitleaks itself calls an empty history clean; `problem` says why.
+  It fails when Gitleaks scanned no commit, broke off with an error or left no
+  readable report, because Gitleaks itself calls all but the last clean;
+  `problem` says why. The hosted lane of a push checks out one commit and so
+  scans the present files. The release workflows check out the whole history.
 - A Trivy filesystem summary at `security/trivy_fs_summary.json` when CI or the
   tag workflow runs `tools/security_scan/run_trivy_fs_scanners.py`; the lane is
   blocking for fixed high and critical vulnerabilities.

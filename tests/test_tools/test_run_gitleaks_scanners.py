@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — tests of the Gitleaks scanner lane
 
-"""The Gitleaks lane judges the history of a checkout, and the allowlist stays narrow.
+"""The Gitleaks lane judges the commits of a checkout, and the allowlist stays narrow.
 
 The scans run the real Gitleaks on small checkouts. Where it is not installed
 they are skipped. The hosted security job installs it and sets
@@ -38,6 +38,14 @@ from tools.security_scan.run_gitleaks_scanners import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_PATH = REPO_ROOT / ".gitleaks.toml"
 RULE = "generic-api-key"
+EQUATION_RECORDS = "benchmarks/results/local_python_2026-12-10"
+REPLAY_PACKS = (
+    "studio/native_clock_v2/adex",
+    "studio/native_clock_v2/astrocyte",
+    "studio_cazelles_legacy_current",
+    "studio_replay_v2_decimal_model",
+    "studio_replay_v2_decimal_ode",
+)
 
 needs_gitleaks = pytest.mark.skipif(
     shutil.which("gitleaks") is None and os.environ.get("SC_NEUROCORE_REQUIRE_GITLEAKS") != "1",
@@ -71,15 +79,17 @@ def _allowlisted(rule: str, path: str, secret: str) -> bool:
     return False
 
 
-def _checkout(root: Path, text: str) -> Path:
-    """Make a Git checkout whose only commit holds one file with ``text``."""
+def _checkout(root: Path, *texts: str) -> Path:
+    """Make a Git checkout with one commit of the same file for each text."""
     root.mkdir()
-    (root / "settings.py").write_text(text, encoding="utf-8")
     git = ["git", "-c", "init.defaultBranch=main", "-c", "core.hooksPath=/dev/null"]
     git += ["-c", "commit.gpgsign=false"]
     git += ["-c", "user.name=Lane Test", "-c", "user.email=lane-test@example.org"]
-    for arguments in (["init", "-q"], ["add", "settings.py"], ["commit", "-q", "-m", "settings"]):
-        subprocess.run([*git, *arguments], cwd=root, check=True, capture_output=True)
+    subprocess.run([*git, "init", "-q"], cwd=root, check=True, capture_output=True)
+    for text in texts:
+        (root / "settings.py").write_text(text, encoding="utf-8")
+        for arguments in (["add", "settings.py"], ["commit", "-q", "-m", "settings"]):
+            subprocess.run([*git, *arguments], cwd=root, check=True, capture_output=True)
     return root
 
 
@@ -128,7 +138,26 @@ def test_a_folder_without_history_is_no_clean_scan(tmp_path: Path) -> None:
     summary = json.loads(ended.stdout)
     assert (ended.returncode, summary["returncode"]) == (1, 0), summary
     assert (summary["finding_count"], summary["leak_detected"]) == (None, None)
-    assert summary["problem"] == "Gitleaks scanned no commit."
+    assert summary["problem"].startswith("Gitleaks broke off: ")
+    assert "not a git repository" in summary["problem"]
+
+
+@needs_gitleaks
+def test_a_scan_that_breaks_off_is_no_clean_scan(tmp_path: Path) -> None:
+    """The key lies behind a commit that Git cannot read; Gitleaks ends with zero and no leaks."""
+    key = _base62("planted behind a commit that is gone")
+    texts = ["a = 1\n", f'api_key = "{key}"\n', *(f"a = {value}\n" for value in range(2, 6))]
+    checkout = _checkout(tmp_path / "tree", *texts)
+    listed = ["git", "rev-parse", "HEAD~3"]
+    gone = subprocess.run(listed, cwd=checkout, check=True, capture_output=True, text=True).stdout
+    (checkout / ".git" / "objects" / gone[:2] / gone[2:].strip()).unlink()
+
+    summary = run_gitleaks_scanner(repo_root=checkout, output_dir=tmp_path / "packet")
+
+    assert (summary["returncode"], summary["passed"]) == (0, False), summary
+    assert (summary["finding_count"], summary["scanned_commits"]) == (None, None)
+    assert summary["leak_detected"] is None
+    assert summary["problem"].startswith("Gitleaks broke off: ")
 
 
 @needs_gitleaks
@@ -171,14 +200,28 @@ def test_the_findings_of_a_report_are_counted(tmp_path: Path) -> None:
         count_leaks(report)
 
 
-def test_the_log_names_the_commits_that_were_scanned() -> None:
+def test_the_log_names_the_commits_that_were_scanned(tmp_path: Path) -> None:
     """The last count stands; a log without one is no scan."""
-    assert (
-        commits_scanned(["6:33AM INF 6414 commits scanned.", "6:33AM INF no leaks found"]) == 6414
-    )
-    for log in ([], ["6:33AM INF 0 commits scanned."], ["6:33AM INF no leaks found"]):
+    log = tmp_path / "stderr.log"
+    log.write_text("6:33AM INF 6414 commits scanned.\n6:33AM INF no leaks found\n", "utf-8")
+    assert commits_scanned(log) == 6414
+    for text in ("", "6:33AM INF 0 commits scanned.\n", "6:33AM INF no leaks found\n"):
+        log.write_text(text, encoding="utf-8")
         with pytest.raises(ValueError, match="scanned no commit"):
             commits_scanned(log)
+
+
+@pytest.mark.parametrize("level", ["ERR", "FTL"])
+def test_an_error_anywhere_in_the_log_takes_the_judgement_away(tmp_path: Path, level: str) -> None:
+    """The count behind the error covers only what was read before it; a warning changes nothing."""
+    calm = "6:33AM WRN a file was skipped\n" * 40
+    calm += "6:33AM INF 1 commits scanned.\n6:33AM INF no leaks found\n"
+    log = tmp_path / "stderr.log"
+    log.write_text(f"6:33AM {level} [git] fatal: Failed to traverse parents\n{calm}", "utf-8")
+    with pytest.raises(ValueError, match="broke off: 6:33AM .* Failed to traverse parents"):
+        commits_scanned(log)
+    log.write_text(calm, encoding="utf-8")
+    assert commits_scanned(log) == 1
 
 
 def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists() -> None:
@@ -188,7 +231,7 @@ def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists()
     assert "allowlist" not in config
     assert "rules" not in config
     allowlists = config["allowlists"]
-    assert len(allowlists) == 4
+    assert len(allowlists) == 5
     for allowlist in allowlists:
         assert set(allowlist) == {
             "description",
@@ -217,6 +260,9 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
         (RULE, lapicque_bench, _hex64("a reviewed content digest")),
         (RULE, "benchmarks/results/local_python_2026-06-17_lapicque_exact_flow.json", _hex64("b")),
         (RULE, "tests/fixtures/engine_abi_default.json", _hex64("c")),
+        (RULE, f"{EQUATION_RECORDS}_graph_proof_call_domain_equation_ir.json", _hex64("d")),
+        (RULE, f"{EQUATION_RECORDS}_native_denominator_equation_ir.json", _hex64("e")),
+        *((RULE, f"tests/fixtures/{name}.json", _hex64(name)) for name in REPLAY_PACKS),
         (RULE, vip, "irregular/accommodating"),
         (RULE, "tests/test_rust_python_neuron_parity.py", "py_izhikevich2007_simulate"),
         (RULE, "tools/emit_catalogue_formal.py", "sc_lapicque_1907"),
@@ -225,6 +271,8 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
         (RULE, lapicque_bench, _base62("planted in an allowlisted JSON file")),
         (RULE, vip, _base62("planted in the allowlisted Rust file")),
         (RULE, "tools/planted_settings.py", _hex64("a digest-shaped key in an unnamed file")),
+        (RULE, "tests/fixtures/studio_replay_v9.json", _hex64("a pack nobody reviewed")),
+        *((RULE, f"tests/fixtures/{name}.json", _base62(name)) for name in REPLAY_PACKS),
         (RULE, lapicque_bench, _hex64("x").upper()),
         (RULE, vip, "irregular/accommodating-and-more"),
         ("aws-access-token", "tests/fixtures/engine_abi_default.json", _hex64("another rule")),

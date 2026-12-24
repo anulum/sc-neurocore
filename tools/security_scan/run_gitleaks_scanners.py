@@ -7,12 +7,16 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Gitleaks scanner runner
 
-"""Run Gitleaks over the history of a checkout and record what it found.
+"""Run Gitleaks over the commits of a checkout and record what it found.
 
 A finding does not fail the lane: the hooks and the push check refuse secrets,
 and the packet records what is left for triage. A scan without a report does
-fail it, and so does one that read no commit, which Gitleaks itself calls clean.
-The summary then has no count of findings and says why.
+fail it, and so does one that read no commit or broke off on the way, which
+Gitleaks itself calls clean. The summary then has no count of findings and says
+why.
+
+A checkout of depth one has one commit, so its scan covers the present files and
+no older ones.
 """
 
 from __future__ import annotations
@@ -27,7 +31,13 @@ from typing import Any
 if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.security_scan.scanner_lane import lane_arguments, read_json, run_scanner, write_json
+from tools.security_scan.scanner_lane import (
+    lane_arguments,
+    process_receipts,
+    read_json,
+    run_scanner,
+    write_json,
+)
 
 GITLEAKS_SCANNER_SCHEMA_VERSION = "sc-neurocore.gitleaks-scanner.v2"
 #: The repository's Gitleaks configuration: the default rules plus reviewed false positives.
@@ -60,13 +70,13 @@ def count_leaks(path: Path) -> int:
     return len(report)
 
 
-def commits_scanned(log: list[str]) -> int:
+def commits_scanned(log: Path) -> int:
     """Read from the log of Gitleaks how many commits it scanned.
 
     Parameters
     ----------
-    log : list[str]
-        The last lines that Gitleaks wrote to its error output.
+    log : Path
+        The error output of Gitleaks in full; an error can stand far above its end.
 
     Returns
     -------
@@ -76,10 +86,17 @@ def commits_scanned(log: list[str]) -> int:
     Raises
     ------
     ValueError
-        If the log names no commit. Outside a Git checkout and in one without
-        history Gitleaks reports no leaks and ends with status zero.
+        If the log names no commit, or holds an error. Outside a Git checkout and
+        in one without history Gitleaks reports no leaks and ends with status
+        zero. It does the same when Git cannot read an older commit, and names
+        the number of commits that it had read before.
     """
-    counts = [int(found[1]) for line in log if (found := re.search(r"(\d+) commits scanned", line))]
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    broken = [line for line in lines if re.match(r"\S+ (?:ERR|FTL)\b", line)]
+    if broken:
+        raise ValueError(f"Gitleaks broke off: {broken[0]}")
+    matches = [re.search(r"(\d+) commits scanned", line) for line in lines]
+    counts = [int(found[1]) for found in matches if found]
     if not counts or counts[-1] == 0:
         raise ValueError("Gitleaks scanned no commit.")
     return counts[-1]
@@ -94,7 +111,7 @@ def run_gitleaks_scanner(*, repo_root: Path, output_dir: Path) -> dict[str, Any]
     Parameters
     ----------
     repo_root : Path
-        Git checkout whose history is scanned.
+        Git checkout whose commits are scanned.
     output_dir : Path
         Packet root. The report, the summary and the receipts of the process go
         below its folder ``security``.
@@ -121,7 +138,7 @@ def run_gitleaks_scanner(*, repo_root: Path, output_dir: Path) -> dict[str, Any]
     problem = run.problem
     if problem is None:
         try:
-            commits = commits_scanned(run.stderr_tail)
+            commits = commits_scanned(process_receipts(report) / "stderr.log")
             findings = count_leaks(report)
         except ValueError as error:
             commits, problem = None, str(error)
@@ -158,7 +175,7 @@ def main(argv: list[str] | None = None) -> int:
     int
         Zero if the lane has a judgement, one otherwise.
     """
-    args = lane_arguments("Run Gitleaks over the history of a checkout.", argv)
+    args = lane_arguments("Run Gitleaks over the commits of a checkout.", argv)
     summary = run_gitleaks_scanner(repo_root=args.repo_root, output_dir=args.output_dir)
     print(json.dumps(summary, indent=2, sort_keys=True))
     return 0 if summary["passed"] else 1

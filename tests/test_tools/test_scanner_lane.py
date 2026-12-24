@@ -19,6 +19,7 @@ import sys
 
 import pytest
 
+from tools.host_limits import Host
 from tools.security_scan.scanner_lane import (
     ScannerRun,
     lane_arguments,
@@ -73,6 +74,36 @@ def test_a_status_of_findings_is_a_judgement_and_another_one_is_not(tmp_path: Pa
 
     assert (ended.returncode, ended.problem) == (2, "The program failed with exit status 2.")
     assert ended.stderr_tail == ["no rules"]
+
+
+def test_a_run_keeps_the_last_twelve_lines_of_each_output(tmp_path: Path) -> None:
+    """The end of a long log says how the run ended; the receipts hold all of it."""
+    program = f"{WRITE}; [print(i, file=f) for i in range(40) for f in (sys.stdout, sys.stderr)]"
+
+    ended, report = run(tmp_path, program)
+
+    assert ended.stdout_tail == ended.stderr_tail == [str(line) for line in range(28, 40)]
+    whole = (report.parent / "scan-process/stderr.log").read_text("utf-8")
+    assert whole.split() == [str(line) for line in range(40)]
+
+
+def test_the_time_limit_follows_the_load_of_the_host(tmp_path: Path) -> None:
+    """Ten tasks for two processors make the reference five times as long."""
+    report = tmp_path / "scan.json"
+    command = [sys.executable, "-c", WRITE, str(report)]
+    host = Host(processors=2, load=10.0)
+
+    run_scanner(
+        "The program",
+        command,
+        repo_root=tmp_path,
+        report=report,
+        reference_seconds=60.0,
+        host=host,
+    )
+
+    receipt = json.loads((tmp_path / "scan-process/receipt.json").read_text("utf-8"))
+    assert receipt["limit_seconds"] == 300.0
 
 
 def test_a_former_report_does_not_stand_for_a_run_without_one(tmp_path: Path) -> None:

@@ -24,7 +24,7 @@ import json
 from pathlib import Path
 import shutil
 
-from tools.host_limits import time_limit
+from tools.host_limits import Host, time_limit
 from tools.security_scan.locked_native_process import execute_command
 
 
@@ -54,6 +54,23 @@ def _tail(path: Path, limit: int = 12) -> list[str]:
     return path.read_text(encoding="utf-8", errors="replace").strip().splitlines()[-limit:]
 
 
+def process_receipts(report: Path) -> Path:
+    """Return the folder with the receipts of the process that writes a report.
+
+    Parameters
+    ----------
+    report : Path
+        The report that the scanner writes.
+
+    Returns
+    -------
+    Path
+        The folder beside the report. It holds ``stdout.json`` and ``stderr.log``
+        in full.
+    """
+    return report.with_name(f"{report.stem}-process")
+
+
 def run_scanner(
     name: str,
     command: list[str],
@@ -62,6 +79,7 @@ def run_scanner(
     report: Path,
     reference_seconds: float,
     judged: Collection[int] = frozenset({0, 1}),
+    host: Host | None = None,
 ) -> ScannerRun:
     """Run a scanner once, without anything that an earlier run left.
 
@@ -75,13 +93,16 @@ def run_scanner(
         Checkout in which the scanner runs.
     report : Path
         The report that the scanner writes. A former one is removed first. The
-        receipts of the process go into the folder beside it that has its name
-        and ends with ``-process``.
+        receipts of the process go into the folder that :func:`process_receipts`
+        names.
     reference_seconds : float
         Seconds that are ample on a host with a free processor.
     judged : Collection[int], default=frozenset({0, 1})
         The exit statuses of a scan that came to its end, with or without
         findings.
+    host : Host | None, default=None
+        The host whose load widens the time limit. The host of this process, read
+        now, by default.
 
     Returns
     -------
@@ -91,13 +112,17 @@ def run_scanner(
     """
     report.parent.mkdir(parents=True, exist_ok=True)
     report.unlink(missing_ok=True)
-    receipts = report.with_name(f"{report.stem}-process")
+    receipts = process_receipts(report)
     if receipts.exists():
         shutil.rmtree(receipts)
     returncode, problem = None, None
     try:
         returncode, _ = execute_command(
-            command, repo_root, receipts, json_output=False, timeout=time_limit(reference_seconds)
+            command,
+            repo_root,
+            receipts,
+            json_output=False,
+            timeout=time_limit(reference_seconds, host=host),
         )
     except (OSError, ValueError) as error:
         problem = f"{name} did not come to its end: {error}"
