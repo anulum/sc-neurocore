@@ -22,7 +22,8 @@ sc-neurocore codec inspect waveform --variant lossless
 
 ## Check all installed variants
 
-Use `codec discover` for the static catalogue. Add `--probe` to check
+Use `codec discover` for the static catalogue. It reads the descriptions
+without importing NumPy or the Rust engine. Add `--probe` to check
 every variant in one process. The JSON keeps the `codecs` list and adds
 an `availability` list in catalogue order. Each entry has the same fields
 as the `availability` object from `codec inspect` for its `name` and

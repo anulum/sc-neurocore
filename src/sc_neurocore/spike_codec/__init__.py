@@ -11,30 +11,51 @@
 from __future__ import annotations
 
 from importlib import import_module
-from typing import TYPE_CHECKING, Any
-
-from .codec import SpikeCodec, CompressionResult
-from .delta_codec import DeltaSpikeCodec, DeltaCompressionResult
-from .streaming_codec import StreamingSpikeCodec, StreamingCompressionResult
-from .aer_codec import AERSpikeCodec, AERCompressionResult
-from .waveform_codec import WaveformCodec, WaveformCompressionResult, WaveformDecodeResult
-from .waveform_stream import LosslessStreamDecoder, LosslessStreamEncoder
-from .spike_events import SpikeEventDecoder, SpikeEventEncoder, SpikeEventWindow
+from typing import Any
 
 _LAZY_EXPORTS = {
-    "CodecWireFormat": (".catalogue_types", "CodecWireFormat"),
-    "CodecVariant": (".catalogue_types", "CodecVariant"),
-    "CodecDescriptor": (".catalogue_types", "CodecDescriptor"),
-    "CodecAvailability": (".catalogue_types", "CodecAvailability"),
-    "probe_codec": (".catalogue", "probe_codec"),
-    "list_codec_descriptors": (".catalogue", "list_codec_descriptors"),
-    "describe_codec": (".catalogue", "describe_codec"),
-    "PredictiveSpikeCodec": (".predictive_codec", "PredictiveSpikeCodec"),
-    "PredictiveCompressionResult": (".predictive_codec", "PredictiveCompressionResult"),
-    "get_codec": (".registry", "get_codec"),
-    "list_codecs": (".registry", "list_codecs"),
-    "recommend_codec": (".registry", "recommend_codec"),
+    "SpikeCodec": "codec",
+    "CompressionResult": "codec",
+    "DeltaSpikeCodec": "delta_codec",
+    "DeltaCompressionResult": "delta_codec",
+    "StreamingSpikeCodec": "streaming_codec",
+    "StreamingCompressionResult": "streaming_codec",
+    "AERSpikeCodec": "aer_codec",
+    "AERCompressionResult": "aer_codec",
+    "WaveformCodec": "waveform_codec",
+    "WaveformCompressionResult": "waveform_codec",
+    "WaveformDecodeResult": "waveform_codec",
+    "LosslessStreamDecoder": "waveform_stream",
+    "LosslessStreamEncoder": "waveform_stream",
+    "SpikeEventDecoder": "spike_events",
+    "SpikeEventEncoder": "spike_events",
+    "SpikeEventWindow": "spike_events",
+    "CodecWireFormat": "catalogue_types",
+    "CodecVariant": "catalogue_types",
+    "CodecDescriptor": "catalogue_types",
+    "CodecAvailability": "catalogue_types",
+    "probe_codec": "catalogue",
+    "list_codec_descriptors": "catalogue",
+    "describe_codec": "catalogue",
+    "PredictiveSpikeCodec": "predictive_codec",
+    "PredictiveCompressionResult": "predictive_codec",
+    "get_codec": "registry",
+    "list_codecs": "registry",
+    "recommend_codec": "registry",
 }
+_MODULES = frozenset(_LAZY_EXPORTS.values())
+_RESOLVED: set[str] = set()
+
+
+def __dir__() -> list[str]:
+    """List public symbols and their modules without importing codec implementations.
+
+    Returns
+    -------
+    list[str]
+        Sorted package attributes including exports awaiting their first use.
+    """
+    return sorted(set(globals()) | set(__all__) | _MODULES)
 
 
 def __getattr__(name: str) -> Any:
@@ -47,28 +68,31 @@ def __getattr__(name: str) -> Any:
 
     Returns
     -------
-    object
-        The original class or function, cached in the package namespace.
+    Any
+        The original module, class or function, cached in the package namespace.
 
     Raises
     ------
     AttributeError
         If the requested name is not a public lazy export.
     """
-    if name in _LAZY_EXPORTS:
-        module_name, symbol_name = _LAZY_EXPORTS[name]
-        module = import_module(module_name, __name__)
-        value = getattr(module, symbol_name)
-        globals()[name] = value
+    if name in _RESOLVED:
+        # Another thread may have resolved this name after our cache miss.
+        # A later deletion must stay visible to the availability probe.
+        try:
+            return globals()[name]
+        except KeyError:
+            raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    if module_name := _LAZY_EXPORTS.get(name):
+        module = import_module("." + module_name, __name__)
+        value = getattr(module, name)
+        value = globals().setdefault(name, value)
+        _RESOLVED.add(name)
         return value
+    if name in _MODULES:
+        return import_module("." + name, __name__)
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
-
-if TYPE_CHECKING:
-    from .catalogue_types import CodecAvailability, CodecDescriptor, CodecVariant, CodecWireFormat
-    from .catalogue import describe_codec, list_codec_descriptors, probe_codec
-    from .predictive_codec import PredictiveCompressionResult, PredictiveSpikeCodec
-    from .registry import get_codec, list_codecs, recommend_codec
 
 __all__ = [
     "CodecWireFormat",

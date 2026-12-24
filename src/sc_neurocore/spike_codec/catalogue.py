@@ -21,7 +21,7 @@ def list_codec_descriptors() -> tuple[CodecDescriptor, ...]:
 
     Returns
     -------
-    tuple of CodecDescriptor
+    tuple[CodecDescriptor, ...]
         Descriptions sorted by name, including optional variants independently
         of installation. Use ``probe_codec`` for an explicit runtime check.
     """
@@ -66,11 +66,11 @@ def _check_module(
     ----------
     module_name : str
         Module owning the required public exports.
-    symbols : tuple of str
+    symbols : tuple[str, ...]
         Required callable names, including lazily resolved module attributes.
-    diagnostics : list of str
+    diagnostics : list[str]
         Destination for actual import errors and missing callable names.
-    strict_native_import : bool
+    strict_native_import : bool, default=False
         Treat import refusal of a present native extension as a broken load.
 
     Returns
@@ -79,6 +79,10 @@ def _check_module(
         ``available``, ``missing`` or ``broken`` for the observed module state.
     """
     try:
+        if strict_native_import:
+            # Check the package first. Python 3.15 audits dotted imports even
+            # when the parent is absent and no extension can be loaded.
+            import_module(module_name.partition(".")[0])
         module = import_module(module_name)
         missing = tuple(symbol for symbol in symbols if not callable(getattr(module, symbol, None)))
     except ImportError as exc:
@@ -105,7 +109,7 @@ def probe_codec(name: str, variant: str | None = None) -> CodecAvailability:
     ----------
     name : str
         Exact catalogue identifier.
-    variant : str or None
+    variant : str | None, default=None
         Mode, predictor or timing choice; None selects the constructor default.
 
     Returns

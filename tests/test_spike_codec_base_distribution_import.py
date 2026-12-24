@@ -68,3 +68,125 @@ def test_codecs_work_without_packages_excluded_from_the_base_distribution() -> N
         check=False,
     )
     assert result.returncode == 0 and result.stdout.strip() == "ok", result.stderr[-2000:]
+
+
+def test_static_discovery_loads_no_numeric_backend() -> None:
+    """Read the same eight descriptors through the API and CLI in a fresh interpreter."""
+    script = """
+import json
+import sys
+from dataclasses import asdict
+from contextlib import redirect_stdout
+from io import StringIO
+
+sys.path.insert(0, sys.argv[1])
+from sc_neurocore import spike_codec
+from sc_neurocore.cli import main
+
+descriptors = spike_codec.list_codec_descriptors()
+assert len(descriptors) == 8
+assert all(spike_codec.describe_codec(item.name) is item for item in descriptors)
+output = StringIO()
+with redirect_stdout(output):
+    assert main(["codec", "discover"]) == 0
+expected = json.loads(json.dumps([asdict(item) for item in descriptors]))
+assert json.loads(output.getvalue()) == {"codecs": expected}
+assert not {"numpy", "scipy", "torch", "sc_neurocore_engine"}.intersection(sys.modules)
+assert set(spike_codec.__all__) <= set(dir(spike_codec))
+assert spike_codec.codec.SpikeCodec is spike_codec.SpikeCodec
+for name in spike_codec.__all__:
+    value = getattr(spike_codec, name)
+    assert value is getattr(spike_codec, name)
+"""
+    _run_isolated(script)
+
+
+def test_codec_module_and_class_share_one_implementation() -> None:
+    """Allow package-level module access alongside public class imports."""
+    import sc_neurocore.spike_codec as codecs
+
+    assert "codec" in dir(codecs)
+    assert codecs.codec.SpikeCodec is codecs.SpikeCodec
+
+
+def test_concurrent_first_access_returns_the_same_codec() -> None:
+    """Hold one lookup after its cache miss while a second thread resolves the class."""
+    script = """
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
+sys.path.insert(0, sys.argv[1])
+from sc_neurocore import spike_codec
+
+entered = Event()
+release = Event()
+
+
+def pause_lookup(frame, event, arg):
+    if (event == "call" and frame.f_globals is vars(spike_codec)
+            and frame.f_code.co_name == "__getattr__"):
+        sys.setprofile(None)
+        entered.set()
+        assert release.wait(30)
+
+
+def first_reader():
+    sys.setprofile(pause_lookup)
+    try:
+        return spike_codec.SpikeCodec
+    finally:
+        sys.setprofile(None)
+
+
+with ThreadPoolExecutor(max_workers=1) as pool:
+    pending = pool.submit(first_reader)
+    try:
+        assert entered.wait(30)
+        resolved = spike_codec.SpikeCodec
+    finally:
+        release.set()
+    assert pending.result(timeout=30) is resolved
+"""
+    _run_isolated(script)
+
+
+def _run_isolated(script: str) -> None:
+    """Run the program with the same package and an empty module cache.
+
+    Parameters
+    ----------
+    script : str
+        Python source to execute in the child interpreter.
+    """
+    import sc_neurocore
+
+    root = Path(sc_neurocore.__file__).resolve().parents[1]
+    result = subprocess.run(
+        [sys.executable, "-IB", "-c", script, str(root)],
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_public_codec_types_match_runtime_exports() -> None:
+    """Check that the distributed stub re-exports each symbol from its defining module."""
+    import ast
+    from importlib import import_module
+
+    from sc_neurocore import spike_codec
+
+    stub = Path(spike_codec.__file__).with_suffix(".pyi")
+    declarations = ast.parse(stub.read_bytes())
+    exports = {
+        alias.asname: getattr(import_module(f".{node.module}", spike_codec.__name__), alias.name)
+        for node in declarations.body
+        if isinstance(node, ast.ImportFrom) and node.level == 1
+        for alias in node.names
+    }
+    assert set(exports) == set(spike_codec.__all__)
+    for name in spike_codec.__all__:
+        assert exports[name] is getattr(spike_codec, name)

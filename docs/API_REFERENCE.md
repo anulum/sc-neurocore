@@ -49736,7 +49736,7 @@ Return immutable descriptions of six families and two stream APIs.
 
 Returns
 -------
-tuple of CodecDescriptor
+tuple&#91;CodecDescriptor, ...&#93;
     Descriptions sorted by name, including optional variants independently
     of installation. Use ``probe_codec`` for an explicit runtime check.
 
@@ -49765,7 +49765,7 @@ Parameters
 ----------
 name : str
     Exact catalogue identifier.
-variant : str or None
+variant : str | None, default=None
     Mode, predictor or timing choice; None selects the constructor default.
 
 Returns

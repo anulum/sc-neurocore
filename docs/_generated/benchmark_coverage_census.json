@@ -2693,7 +2693,9 @@
         "src/sc_neurocore/cli/codec/samples.py",
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/network/network.py",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2709,7 +2711,9 @@
         "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/cli/commands/codec.py",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2727,7 +2731,9 @@
         "pyproject.toml",
         "src/sc_neurocore/cli/codec/samples.py",
         "src/sc_neurocore/cli/commands/codec.py",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2745,7 +2751,9 @@
         "pyproject.toml",
         "src/sc_neurocore/cli/codec/samples.py",
         "src/sc_neurocore/cli/commands/codec.py",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2761,7 +2769,8 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/__init__.py"
       ],
       "currency": "outdated",
       "name": "delta_codec_backends.json"
@@ -2877,7 +2886,9 @@
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2891,7 +2902,9 @@
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
         "tools/installed_codec_acceptance.py"
@@ -2908,6 +2921,7 @@
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2918,6 +2932,8 @@
         "Cargo.lock",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
+        "src/sc_neurocore/spike_codec/__init__.py",
+        "src/sc_neurocore/spike_codec/catalogue.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -4085,7 +4101,8 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/__init__.py"
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
@@ -4111,6 +4128,7 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -4138,7 +4156,8 @@
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
-        "requirements/runtime.txt"
+        "requirements/runtime.txt",
+        "src/sc_neurocore/spike_codec/__init__.py"
       ],
       "currency": "outdated",
       "name": "waveform_stream_backends.json"
