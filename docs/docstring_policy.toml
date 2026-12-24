@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5936
+expected_file_count = 5937
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -35,6 +35,10 @@ rationale = "Import SONATA network files (nodes.h5 + edges.h5) into SC-NeuroCore
 [[file]]
 path = "src/sc_neurocore/analysis/spike_stats/distance.py"
 rationale = "Spike train distance and similarity metrics."
+
+[[file]]
+path = "src/sc_neurocore/bci_studio/bci_studio.py"
+rationale = "BCI Studio orchestrator for real-time closed-loop brain-computer interfaces."
 
 [[file]]
 path = "src/sc_neurocore/chiplet/hierarchical_backends.py"

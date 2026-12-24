@@ -2688,6 +2688,7 @@
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
+        "src/sc_neurocore/bci_studio/bci_studio.py",
         "src/sc_neurocore/cli/codec/samples.py",
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/network/network.py",

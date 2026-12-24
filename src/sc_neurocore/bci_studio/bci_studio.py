@@ -8,9 +8,9 @@
 
 """BCI Studio orchestrator for real-time closed-loop brain-computer interfaces.
 
-Pipeline: raw_ephys → codec → spike_extract → SC_decode → learner → feedback
-Includes SC-domain lossy compression, online STDP learning, FPGA feedback
-serialization, and latency profiling.
+The pipeline extracts spikes from electrophysiology samples, preserves the
+binary mask with run-length coding and uses the mask for decoding and online
+learning. It also supports FPGA feedback serialization and latency profiling.
 """
 
 from __future__ import annotations
@@ -19,13 +19,15 @@ import struct
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List
 
 import numpy as np
 
 
 @dataclass
 class SessionMetrics:
+    """Track frame counts, spike counts, adaptations and latency for a BCI session."""
+
     total_frames: int = 0
     total_spikes: int = 0
     latency_history: List[float] = field(default_factory=list)
@@ -33,17 +35,21 @@ class SessionMetrics:
 
     @property
     def mean_latency_ms(self) -> float:
+        """Return the mean frame latency in milliseconds, or zero before the first frame."""
         return float(np.mean(self.latency_history)) if self.latency_history else 0.0
 
     @property
     def p95_latency_ms(self) -> float:
+        """Return the 95th percentile of session latency in milliseconds, or zero if empty."""
         return float(np.percentile(self.latency_history, 95)) if self.latency_history else 0.0
 
     @property
     def spike_rate(self) -> float:
+        """Return the mean number of spikes per frame, or zero before the first frame."""
         return self.total_spikes / max(1, self.total_frames)
 
     def summary(self) -> str:
+        """Summarise frame counts, firing rate, latency and adaptations for this session."""
         return (
             f"Frames: {self.total_frames}, "
             f"Spikes: {self.total_spikes}, "
@@ -54,50 +60,83 @@ class SessionMetrics:
 
 
 class SpikeCodec:
-    """SC-domain lossy compression for neural data streams.
-
-    Uses run-length encoding on spike trains with delta-time encoding.
-    """
+    """Preserve a one-dimensional binary train with legacy BCI run-length coding."""
 
     def encode(self, spikes: np.ndarray[Any, Any]) -> bytes:
-        """Compress boolean spike array to RLE byte stream.
+        """Encode binary samples without rounding or masking their values.
 
-        Format: [total_len:u32_le] + N × [value:u8, count:u8]
+        Parameters
+        ----------
+        spikes : np.ndarray[Any, Any]
+            One-dimensional boolean or real numeric array of zeros and ones.
+
+        Returns
+        -------
+        bytes
+            Empty bytes for an empty train. Otherwise a little-endian uint32
+            sample count followed by pairs of unsigned value and count bytes.
+
+        Raises
+        ------
+        ValueError
+            If samples are masked, nonbinary or outside the format limits,
+            or if the train has more than one dimension.
         """
-        if len(spikes) == 0:
+        if spikes.ndim != 1 or spikes.size > 0xFFFFFFFF or spikes.dtype.kind not in "buif":
+            raise ValueError("legacy RLE requires a one-dimensional binary train")
+        if not spikes.size:
             return b""
-        runs: List[Tuple[int, int]] = []
-        current = int(spikes[0])
+        if np.ma.is_masked(spikes):
+            raise ValueError("legacy RLE cannot represent masked samples")
+        if not np.all((spikes == 0) | (spikes == 1)):
+            raise ValueError("legacy RLE requires binary values")
+        data = bytearray(struct.pack("<I", spikes.size))
+        values = iter(spikes.astype(np.uint8, copy=False).tobytes())
+        current = next(values)
         count = 1
-        for i in range(1, len(spikes)):
-            if int(spikes[i]) == current and count < 255:
+        for value in values:
+            if value == current and count < 255:
                 count += 1
             else:
-                runs.append((current, count))
-                current = int(spikes[i])
-                count = 1
-        runs.append((current, count))
-
-        data = bytearray()
-        data.extend(struct.pack("<I", len(spikes)))
-        for val, cnt in runs:
-            data.append(val & 0x01)
-            data.append(cnt & 0xFF)
+                data.append(current)
+                data.append(count)
+                current, count = value, 1
+        data.append(current)
+        data.append(count)
         return bytes(data)
 
     def decode(self, data: bytes) -> np.ndarray[Any, Any]:
-        """Decompress RLE byte stream back to spike array."""
+        """Validate complete runs before expanding the spike train.
+
+        Parameters
+        ----------
+        data : bytes
+            Legacy BCI run-length bytes.
+
+        Returns
+        -------
+        np.ndarray[Any, Any]
+            A one-dimensional uint8 array. Inputs shorter than four bytes
+            retain the historical empty result.
+
+        Raises
+        ------
+        ValueError
+            If a complete header precedes a partial or invalid run, or the
+            counts do not add up to the declared length.
+        """
         if len(data) < 4:
             return np.array([], dtype=np.uint8)
-        total_len = struct.unpack("<I", data[:4])[0]
-        spikes: List[int] = []
-        i = 4
-        while i + 1 < len(data) and len(spikes) < total_len:
-            val = data[i]
-            cnt = data[i + 1]
-            spikes.extend([val] * cnt)
-            i += 2
-        return np.array(spikes[:total_len], dtype=np.uint8)
+        total = struct.unpack_from("<I", data)[0]
+        if len(data) % 2:
+            raise ValueError("truncated legacy RLE run")
+        runs = np.frombuffer(data, dtype=np.uint8, offset=4)
+        values, counts = runs[::2], runs[1::2]
+        if np.any(values > 1) or np.any(counts == 0):
+            raise ValueError("invalid legacy RLE run")
+        if int(counts.sum(dtype=np.uint64)) != total:
+            raise ValueError("legacy RLE runs do not match the declared length")
+        return np.repeat(values, counts)
 
     def compression_ratio(self, original: np.ndarray[Any, Any]) -> float:
         """Return compression ratio (original_bytes / compressed_bytes)."""
@@ -175,22 +214,27 @@ class LatencyProfiler:
         self.window: deque[float] = deque(maxlen=window_size)
 
     def record(self, latency_ms: float) -> None:
+        """Append a frame latency in milliseconds to the rolling window."""
         self.window.append(latency_ms)
 
     @property
     def mean(self) -> float:
+        """Return the rolling mean latency in milliseconds, or zero for an empty window."""
         return float(np.mean(list(self.window))) if self.window else 0.0
 
     @property
     def p50(self) -> float:
+        """Return the median latency in milliseconds, or zero for an empty window."""
         return float(np.percentile(list(self.window), 50)) if self.window else 0.0
 
     @property
     def p95(self) -> float:
+        """Return the 95th percentile latency in milliseconds, or zero for an empty window."""
         return float(np.percentile(list(self.window), 95)) if self.window else 0.0
 
     @property
     def p99(self) -> float:
+        """Return the 99th percentile latency in milliseconds, or zero for an empty window."""
         return float(np.percentile(list(self.window), 99)) if self.window else 0.0
 
     @property
@@ -216,10 +260,12 @@ class BCIStudio:
         self._running = False
 
     def start_session(self) -> None:
+        """Start a session with fresh metrics and retain the learned weights."""
         self._running = True
         self.metrics = SessionMetrics()
 
     def stop_session(self) -> SessionMetrics:
+        """Stop the session and return its accumulated metrics."""
         self._running = False
         return self.metrics
 
@@ -228,8 +274,31 @@ class BCIStudio:
         raw_ephys: np.ndarray[Any, Any],
         reward: float = 0.0,
     ) -> Dict[str, float]:
-        """Process a single BCI frame through the full pipeline."""
+        """Extract spikes and update the session from a complete frame.
+
+        Parameters
+        ----------
+        raw_ephys : np.ndarray[Any, Any]
+            One finite, unmasked sample per channel.
+        reward : float, default=0.0
+            Feedback for the online learner.
+
+        Returns
+        -------
+        Dict[str, float]
+            Command, latency, spike count, compression ratio, weight change
+            and feedback packet size.
+
+        Raises
+        ------
+        ValueError
+            If a sample is masked or nonfinite. The session stays unchanged.
+        """
         t0 = time.perf_counter()
+
+        # Differencing with a prepended zero can discard a NumPy mask.
+        if np.ma.is_masked(raw_ephys) or not np.isfinite(raw_ephys).all():
+            raise ValueError("BCI frames require finite, unmasked samples")
 
         # Spike extraction (threshold on diff)
         spikes = (np.abs(np.diff(raw_ephys, prepend=0)) > 0.5).astype(np.uint8)

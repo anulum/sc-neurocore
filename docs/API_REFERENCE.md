@@ -5480,20 +5480,24 @@ Backward-compatible wrapper around :class:`BCIClosedLoopPrimitive`.
 ## Module `bci_studio.bci_studio`
 
 ### Class `SessionMetrics`
+Track frame counts, spike counts, adaptations and latency for a BCI session.
+
 - **mean_latency_ms**()
+  - Return the mean frame latency in milliseconds, or zero before the first frame.
 - **p95_latency_ms**()
+  - Return the 95th percentile of session latency in milliseconds, or zero if empty.
 - **spike_rate**()
+  - Return the mean number of spikes per frame, or zero before the first frame.
 - **summary**()
+  - Summarise frame counts, firing rate, latency and adaptations for this session.
 
 ### Class `SpikeCodec`
-SC-domain lossy compression for neural data streams.
-
-Uses run-length encoding on spike trains with delta-time encoding.
+Preserve a one-dimensional binary train with legacy BCI run-length coding.
 
 - **encode**(spikes)
-  - Compress boolean spike array to RLE byte stream.
+  - Encode binary samples without rounding or masking their values.
 - **decode**(data)
-  - Decompress RLE byte stream back to spike array.
+  - Validate complete runs before expanding the spike train.
 - **compression_ratio**(original)
   - Return compression ratio (original_bytes / compressed_bytes).
 
@@ -5517,10 +5521,15 @@ Rolling window latency tracker with percentile reporting.
 
 - **__init__**(window_size)
 - **record**(latency_ms)
+  - Append a frame latency in milliseconds to the rolling window.
 - **mean**()
+  - Return the rolling mean latency in milliseconds, or zero for an empty window.
 - **p50**()
+  - Return the median latency in milliseconds, or zero for an empty window.
 - **p95**()
+  - Return the 95th percentile latency in milliseconds, or zero for an empty window.
 - **p99**()
+  - Return the 99th percentile latency in milliseconds, or zero for an empty window.
 - **budget_met**()
   - True if p95 latency is under 10 ms BCI hard real-time target.
 
@@ -5529,9 +5538,11 @@ End-to-end BCI closed-loop orchestrator.
 
 - **__init__**(channels, lr)
 - **start_session**()
+  - Start a session with fresh metrics and retain the learned weights.
 - **stop_session**()
+  - Stop the session and return its accumulated metrics.
 - **process_frame**(raw_ephys, reward)
-  - Process a single BCI frame through the full pipeline.
+  - Extract spikes and update the session from a complete frame.
 
 ---
 

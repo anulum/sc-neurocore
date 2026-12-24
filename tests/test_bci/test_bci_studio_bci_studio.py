@@ -89,3 +89,30 @@ class TestBCIStudio(unittest.TestCase):
             self.studio.process_frame(raw)
         self.assertGreater(self.studio.profiler.mean, 0)
         self.assertTrue(self.studio.profiler.budget_met)
+
+    def test_incomplete_frame_does_not_change_session(self) -> None:
+        """Refuse missing observations before they become spikes or update weights."""
+        self.studio.start_session()
+        frame = np.zeros(64, dtype=np.float32)
+        frame[1] = 1.0
+        weights = self.studio.learner.weights.copy()
+        masked = np.ma.array(frame, mask=frame == 1.0)
+        invalid_frames = {
+            "masked": masked,
+            "nan": np.where(frame == 1.0, np.nan, frame),
+            "positive infinity": np.where(frame == 1.0, np.inf, frame),
+            "negative infinity": np.where(frame == 1.0, -np.inf, frame),
+        }
+        for label, invalid in invalid_frames.items():
+            with self.subTest(value=label), self.assertRaisesRegex(ValueError, "finite"):
+                self.studio.process_frame(invalid, reward=1.0)
+
+        np.testing.assert_array_equal(self.studio.learner.weights, weights)
+        self.assertEqual(self.studio.metrics.total_frames, 0)
+        self.assertEqual(self.studio.metrics.total_spikes, 0)
+        self.assertEqual(self.studio.metrics.adaptation_events, 0)
+        self.assertEqual(self.studio.metrics.latency_history, [])
+        self.assertEqual(self.studio.profiler.mean, 0)
+        result = self.studio.process_frame(np.ma.array(frame, mask=False))
+        self.assertEqual(result["spikes"], 2)
+        self.assertEqual(self.studio.stop_session().total_frames, 1)

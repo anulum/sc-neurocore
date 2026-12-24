@@ -109,6 +109,22 @@ only the flattened length. Use one row for a single BCI channel mask.
 The importer checks that every run matches the supplied shape and writes
 a framed recording without changing the source.
 
+The legacy Python class in `sc_neurocore.bci_studio.bci_studio` accepts
+one-dimensional arrays of zeros and ones. It rejects masked samples because
+the format cannot distinguish a missing observation from a recorded zero
+or one. `BCIStudio.process_frame` rejects masked and nonfinite observations
+before extracting spikes or changing the session.
+
+The encoder stores the sample count as four little-endian bytes followed
+by pairs of one value byte and one count byte. A run longer than 255 samples uses successive pairs. The
+decoder checks each pair and the total count before expanding the train.
+
+For compatibility, the legacy encoder returns empty bytes for an empty
+train. Its decoder returns an empty array for any input shorter than four
+bytes. Use the file importer above to reject short headers when migrating
+a recording. Supply the original shape because two different shapes can
+have the same flattened length.
+
 ```bash
 sc-neurocore codec encode telemetry.bin recording.sc-codec --codec isi --legacy-rle --rows 1 --channels 1024
 sc-neurocore codec decode recording.sc-codec restored.npy --field raster

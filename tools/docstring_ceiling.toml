@@ -232,7 +232,6 @@
 "src/sc_neurocore/audio/user_profile.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/autofit/fitter.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/bci_studio/bci_primitives.py" = { DOC105 = 1, DOC203 = 4 }
-"src/sc_neurocore/bci_studio/bci_studio.py" = { D101 = 1, D102 = 11 }
 "src/sc_neurocore/benchmarks/__init__.py" = { DOC203 = 1 }
 "src/sc_neurocore/benchmarks/metrics.py" = { D102 = 1, DOC105 = 1 }
 "src/sc_neurocore/benchmarks/mlperf_sc_report.py" = { D202 = 1 }

@@ -74,3 +74,59 @@ class TestSpikeCodec(unittest.TestCase):
         spikes = rng.integers(0, 2, size=1000, dtype=np.uint8)
         ratio = self.codec.compression_ratio(spikes)
         self.assertGreater(ratio, 0)
+
+    def test_long_runs_match_legacy_wire_bytes(self) -> None:
+        """Keep split runs, transitions and both historical empty representations."""
+        expected = b"\x00\x02\x00\x00\x01\xff\x01\x01\x00\xff\x00\x01"
+        spikes = np.repeat([True, False], 256)
+        self.assertEqual(self.codec.encode(spikes), expected)
+        np.testing.assert_array_equal(
+            self.codec.decode(expected), spikes.astype(np.uint8), strict=True
+        )
+        self.assertEqual(self.codec.encode(np.array([], dtype=bool)), b"")
+        self.assertEqual(self.codec.decode(bytes(4)).size, 0)
+        self.assertEqual(self.codec.decode(b"").size, 0)
+
+    def test_refuse_invalid_runs_before_expansion(self) -> None:
+        """Reject broken boundaries, nonbinary values and count mismatches."""
+        for length, body in (
+            (1, b"\x01"),
+            (1, b"\x02\x01"),
+            (1, b"\x00\x00\x01\x01"),
+            (1, b"\x01\x02"),
+            (2, b"\x01\x01"),
+            (0, b"\x00\x01"),
+            (1, b"\x01\x01\x00\x01"),
+            (1, b"\x01\x01\x00"),
+            (0xFFFFFFFF, b""),
+        ):
+            with self.subTest(length=length, body=body), self.assertRaises(ValueError):
+                self.codec.decode(length.to_bytes(4, "little") + body)
+
+    def test_refuse_nonbinary_spike_trains(self) -> None:
+        """Do not truncate fractional spikes or mask off higher bits."""
+        for spikes in (
+            np.array([0, 2]),
+            np.array([-1, 1]),
+            np.array([0.5, 1.0]),
+            np.array([0.0, np.nan]),
+            np.array(["0", "1"]),
+            np.array([[True, False]]),
+        ):
+            with self.subTest(spikes=spikes), self.assertRaises(ValueError):
+                self.codec.encode(spikes)
+
+    def test_missing_samples_cannot_become_spikes(self) -> None:
+        """Reject missing observations regardless of the chosen fill value."""
+        for fill in (0, 1, 255):
+            spikes = np.ma.array(
+                [0, 0, 1], dtype=np.uint8, mask=[False, True, False], fill_value=fill
+            )
+            with self.subTest(fill=fill), self.assertRaisesRegex(ValueError, "masked"):
+                self.codec.encode(spikes)
+
+    def test_complete_masked_array(self) -> None:
+        """Preserve the wire bytes when every observation is present."""
+        spikes = np.array([0, 1, 1], dtype=np.uint8)
+        complete = np.ma.array(spikes, mask=False)
+        self.assertEqual(self.codec.encode(complete), self.codec.encode(spikes))
