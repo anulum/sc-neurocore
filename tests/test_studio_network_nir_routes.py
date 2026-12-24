@@ -22,7 +22,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.network_graph import create_population
+from sc_neurocore.studio.network_graph import create_population, graph_to_envelope
 from sc_neurocore.studio.network_nir import STUDIO_METADATA_KEY
 
 
@@ -33,6 +33,29 @@ def client() -> Iterator[TestClient]:
         create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
     ) as http:
         yield http
+
+
+def test_a_graph_file_with_the_name_of_a_helper_node_is_exported_right(
+    client: TestClient,
+) -> None:
+    """Import a graph file, export it, and find no connection that it does not have."""
+    populations = [create_population(count=1) for _ in range(2)]
+    for population, name in zip(populations, ["pilot", "output_pilot"], strict=True):
+        population["id"] = name
+    document = graph_to_envelope({"populations": populations, "projections": []})
+    imported = client.post("/api/graph/import-nir", json=document)
+    assert imported.status_code == 200
+    exported = client.post("/api/graph/export-nir", json=imported.json()["graph"])
+    assert exported.status_code == 200
+    written = nir.read(io.BytesIO(base64.b64decode(exported.json()["content_base64"])))
+    assert sorted(written.edges) == [
+        ("input_output_pilot", "output_pilot"),
+        ("input_pilot", "pilot"),
+        ("output_pilot", "output_output_pilot"),
+        ("pilot", "output_pilot_0"),
+    ]
+    notes = exported.json()["notes"]
+    assert "node output_pilot_0: the name output_pilot is taken by another node" in notes
 
 
 @pytest.mark.parametrize(

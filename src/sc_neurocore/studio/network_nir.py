@@ -40,8 +40,9 @@ import base64
 import binascii
 import json
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import count
 from pathlib import Path
 from typing import Any
 
@@ -173,6 +174,32 @@ def _nir() -> Any:
         raise NIRMappingRefused(str(exc)) from exc
 
 
+class _NodeNames:
+    """Name the helper nodes of one NIR graph so that no two nodes share a name.
+
+    Populations keep their ids as names, so those are taken from the start. The
+    same network always gets the same names: reading a file back relies on it.
+    A taken name is followed by ``_0``, ``_1`` and so on, as the NIR package does
+    for the inputs it adds, so files with such an input are still read back.
+    """
+
+    def __init__(self, population_ids: Iterable[str], notes: list[str]) -> None:
+        self._taken = set(population_ids)
+        self._notes = notes
+
+    def claim(self, wanted: str) -> str:
+        """Return ``wanted``, or it with the first free number, and note the change."""
+        name = wanted
+        for number in count():
+            if name not in self._taken:
+                break
+            name = f"{wanted}_{number}"
+        self._taken.add(name)
+        if name != wanted:
+            self._notes.append(f"node {name}: the name {wanted} is taken by another node")
+        return name
+
+
 def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[Any, list[str]]:
     """Build the NIR graph of ``spec`` and the notes on what it does not carry."""
     raw_populations = {
@@ -184,6 +211,8 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
     edges: list[tuple[str, str]] = []
     notes = [_TIME_UNIT_NOTE]
     counts = {population.id: population.count for population in spec.populations}
+    names = _NodeNames(counts, notes)
+    fed = {projection.target for projection in spec.projections}
     for population in spec.populations:
         node, population_notes = _neuron_primitive(nir, population)
         node.metadata[STUDIO_METADATA_KEY] = json.dumps(
@@ -192,17 +221,20 @@ def _to_nir_graph(nir: Any, spec: GraphSpec, graph: Mapping[str, Any]) -> tuple[
         )
         nodes[population.id] = node
         notes.extend(population_notes)
-        output = f"output_{population.id}"
+        output = names.claim(f"output_{population.id}")
         nodes[output] = nir.Output(output_type={"output": np.array([population.count])})
         edges.append((population.id, output))
-        if population.drive.kind != "none":
-            source = f"input_{population.id}"
+        driven = population.drive.kind != "none"
+        # NIR puts an input before every node that nothing feeds; it is named here like the others.
+        if driven or population.id not in fed:
+            source = names.claim(f"input_{population.id}")
             nodes[source] = nir.Input(input_type={"input": np.array([population.count])})
             edges.append((source, population.id))
-            notes.append(_drive_note(population))
+            if driven:
+                notes.append(_drive_note(population, source))
     for projection in spec.projections:
-        weight_name = f"{projection.id}_weight"
-        delay_name = f"{projection.id}_delay"
+        weight_name = names.claim(f"{projection.id}_weight")
+        delay_name = names.claim(f"{projection.id}_delay")
         weight = dense_weight(projection, counts[projection.source], counts[projection.target])
         nodes[weight_name] = nir.Linear(weight=weight)
         nodes[weight_name].metadata[STUDIO_METADATA_KEY] = json.dumps(
@@ -280,7 +312,7 @@ def _neuron_primitive(nir: Any, population: PopulationSpec) -> tuple[Any, list[s
     return node, notes
 
 
-def _drive_note(population: PopulationSpec) -> str:
+def _drive_note(population: PopulationSpec, source: str) -> str:
     drive = population.drive
     if drive.kind == "constant":
         stated = f"constant current {drive.current!r}"
@@ -290,7 +322,7 @@ def _drive_note(population: PopulationSpec) -> str:
         )
     return (
         f"population {population.id}: its drive ({stated}) is not an NIR primitive; the "
-        f"file routes it through input node input_{population.id} and records it in metadata"
+        f"file routes it through input node {source} and records it in metadata"
     )
 
 

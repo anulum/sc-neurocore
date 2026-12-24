@@ -111,6 +111,35 @@ def _network() -> dict[str, Any]:
     }
 
 
+def _pilot_and(second: str) -> dict[str, Any]:
+    """Build a driven cell that feeds a second one whose name the test chooses."""
+    cell = {"c_m": 1.0, "v_threshold": 0.875}
+    return {
+        "populations": [
+            _population(
+                "pilot",
+                "PerfectIntegratorNeuron",
+                1,
+                params=dict(cell),
+                drive={"kind": "constant", "current": 0.5},
+            ),
+            _population(second, "PerfectIntegratorNeuron", 1, params=dict(cell)),
+        ],
+        "projections": [
+            {
+                "id": "feed",
+                "source": "pilot",
+                "target": second,
+                "weight": 1.0,
+                "delay": 0.0,
+                "rule": "all_to_all",
+            }
+        ],
+        "dt": 1.0,
+        "duration": 48.0,
+    }
+
+
 def _encode(graph: Any) -> str:
     return base64.b64encode(_write(graph)).decode("ascii")
 
@@ -196,6 +225,100 @@ class TestExport:
             "seed": 9,
             "time_unit": "ms",
         }
+
+    @pytest.mark.parametrize("reverse", [False, True])
+    @pytest.mark.parametrize(
+        ("second", "renamed"),
+        [
+            ("receiver", {}),
+            ("output_pilot", {"output_pilot": "output_pilot_0"}),
+            ("input_pilot", {"input_pilot": "input_pilot_0"}),
+            ("feed_weight", {"feed_weight": "feed_weight_0"}),
+            ("feed_delay", {"feed_delay": "feed_delay_0"}),
+        ],
+    )
+    def test_a_population_may_have_the_name_of_a_helper_node(
+        self, second: str, renamed: dict[str, str], reverse: bool, tmp_path: Path
+    ) -> None:
+        """The file joins what the network joins, whatever its populations are called."""
+        graph = _pilot_and(second)
+        if reverse:
+            graph["populations"].reverse()
+        exported = graph_to_nir_file(graph)
+        written = _read(exported.content, tmp_path)
+
+        def helper(name: str) -> str:
+            return renamed.get(name, name)
+
+        assert sorted(written.edges) == sorted(
+            [
+                (helper("input_pilot"), "pilot"),
+                ("pilot", helper("output_pilot")),
+                (second, f"output_{second}"),
+                ("pilot", helper("feed_weight")),
+                (helper("feed_weight"), helper("feed_delay")),
+                (helper("feed_delay"), second),
+            ]
+        )
+        assert {name: type(node) for name, node in written.nodes.items()} == {
+            "pilot": nir.IF,
+            second: nir.IF,
+            helper("input_pilot"): nir.Input,
+            helper("output_pilot"): nir.Output,
+            f"output_{second}": nir.Output,
+            helper("feed_weight"): nir.Linear,
+            helper("feed_delay"): nir.Delay,
+        }
+        assert [note for note in exported.notes if note.startswith("node ")] == [
+            f"node {name}: the name {wanted} is taken by another node"
+            for wanted, name in renamed.items()
+        ]
+        assert any(f"input node {helper('input_pilot')} and" in note for note in exported.notes)
+        back = nir_file_to_graph(_encode(written))
+        assert back["origin"] == "studio"
+        assert [row["id"] for row in back["graph"]["populations"]] == [
+            row["id"] for row in graph["populations"]
+        ]
+        assert back["graph"]["projections"][0]["id"] == "feed"
+
+    def test_a_number_that_is_taken_is_passed_over(self, tmp_path: Path) -> None:
+        """Helper nodes of a population and of a projection can want one name as well."""
+        graph = _pilot_and("output_pilot")
+        graph["populations"] += [
+            _population("output_pilot_0", "PerfectIntegratorNeuron", 1),
+            _population("a_weight", "PerfectIntegratorNeuron", 1),
+        ]
+        graph["projections"][0]["id"] = "output_a"
+        written = _read(graph_to_nir_file(graph).content, tmp_path)
+        assert ("pilot", "output_pilot_1") in written.edges
+        assert ("a_weight", "output_a_weight") in written.edges
+        assert ("pilot", "output_a_weight_0") in written.edges
+        # Every population, its output, the inputs of the three that nothing feeds, one projection.
+        assert len(written.nodes) == 4 + 4 + 3 + 2
+
+    def test_the_input_of_a_silent_population_has_a_free_name(self, tmp_path: Path) -> None:
+        """A population without drive and connection gets an input node, named as NIR names it."""
+        graph = _pilot_and("input_pilot")
+        graph["projections"] = []
+        graph["populations"][0]["drive"] = {"kind": "none"}
+        exported = graph_to_nir_file(graph)
+        assert sorted(_read(exported.content, tmp_path).edges) == [
+            ("input_input_pilot", "input_pilot"),
+            ("input_pilot", "output_input_pilot"),
+            ("input_pilot_0", "pilot"),
+            ("pilot", "output_pilot"),
+        ]
+        assert "node input_pilot_0: the name input_pilot is taken by another node" in exported.notes
+        assert not any("its drive" in note for note in exported.notes)
+        before = nir.NIRGraph(
+            nodes={
+                name: node
+                for name, node in _read(exported.content, tmp_path).nodes.items()
+                if not isinstance(node, nir.Input)
+            },
+            edges=[("input_pilot", "output_input_pilot"), ("pilot", "output_pilot")],
+        )
+        assert sorted(before.nodes) == sorted(_read(exported.content, tmp_path).nodes)
 
     def test_the_weight_is_the_connectivity_the_runtime_realises(self, tmp_path: Path) -> None:
         """The exported dense weights must equal the public runtime's realised projection."""
@@ -524,6 +647,20 @@ class TestStudioRoundTrip:
             bridged = np.asarray(outputs[f"output_{population['id']}"]).astype(int)
             assert studio.any(), population["id"]
             np.testing.assert_array_equal(bridged, studio)
+
+
+def test_a_cell_nobody_drives_stays_silent_whatever_it_is_called(tmp_path: Path) -> None:
+    """Run the written file of two cells without a connection, named as a helper node is."""
+    graph = _pilot_and("output_pilot")
+    graph["projections"] = []
+    studio = simulate_graph(graph)
+    path = tmp_path / NIR_EXPORT_FILENAME
+    path.write_bytes(graph_to_nir_file(graph).content)
+    outputs = from_nir(str(path), dt=1.0).run({"input_pilot": np.full(1, 0.5)}, steps=48)
+
+    assert sorted(outputs) == ["output_output_pilot", "output_pilot_0"]
+    assert np.asarray(outputs["output_output_pilot"]).sum() == 0
+    assert np.asarray(outputs["output_pilot_0"]).sum() == studio["n_spikes"] > 0
 
 
 def _export_base64(graph: dict[str, Any]) -> str:

@@ -647,6 +647,11 @@ The runtime delivers a spike `delay + 1` steps after it was emitted, so the
 `nir.Delay` carries that one-step latency too. Times are in milliseconds, the
 graph's unit; NIR records no unit.
 
+The nodes between the populations are called `output_<population>`,
+`input_<population>`, `<projection>_weight` and `<projection>_delay`. When a
+population or another node already has such a name, the node gets the next free
+number behind it, for example `output_pilot_0`, and a note names both.
+
 Some of the network has no NIR form, and the export says so in its notes
 rather than dropping it silently:
 
