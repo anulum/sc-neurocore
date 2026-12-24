@@ -207,7 +207,7 @@ export interface AdminAuditArchiveModel {
   /** The five newest archives, then every other one a purge would take. */
   listedEntries: AdminAuditArchiveEntryModel[];
   lastPurge: string;
-  /** What the last purge was asked to remove and left alone, each with the service's reason. */
+  /** What the last purge was asked to remove and did not, each in a sentence with the service's reason. */
   notPurged: { jobId: string; message: string }[];
   pruneCandidateCount: number;
   /** The jobs of the archives a purge of this plan names: its candidates, or the oldest of them when they are too many for one request. */
@@ -387,7 +387,9 @@ function buildAuditArchiveModel(
   const entries = retention?.entries ?? [];
   // The plan is what a reader checks before archives are gone for good, so no candidate is left out of it.
   const listed = entries.filter((entry, index) => index < 5 || entry.disposition === "prune_candidate");
-  const notPurged = purge?.not_purged ?? [];
+  // An archive whose removal an error ended can be gone in part, so nothing here says that it was left alone.
+  const notPurged = purge?.not_purged.filter(({ reason }) => reason !== "failed") ?? [];
+  const failed = purge?.not_purged.filter(({ reason }) => reason === "failed") ?? [];
   return {
     archiveCount: retention?.archive_count ?? 0,
     archivedEventCount: archive?.summary.event_count ?? 0,
@@ -404,8 +406,11 @@ function buildAuditArchiveModel(
     })),
     lastPurge: purge === null
       ? "none"
-      : `${purge.purged_archive_count} purged / ${purge.retained_archive_count} retained${notPurged.length === 0 ? "" : ` / ${notPurged.length} not purged`}`,
-    notPurged: notPurged.map(({ job_id: jobId, message }) => ({ jobId, message })),
+      : `${purge.purged_archive_count} purged / ${purge.retained_archive_count} retained${notPurged.length === 0 ? "" : ` / ${notPurged.length} not purged`}${failed.length === 0 ? "" : ` / ${failed.length} ended with an error`}`,
+    notPurged: [
+      ...failed.map(({ job_id: jobId, message }) => ({ jobId, message: `The purge of ${jobId} ended with an error. ${message}` })),
+      ...notPurged.map(({ job_id: jobId, message }) => ({ jobId, message: `${jobId} was not purged. ${message}` })),
+    ],
     pruneCandidateCount: retention?.prune_candidate_count ?? 0,
     purgeJobIds: entries.filter((entry) => entry.disposition === "prune_candidate").slice(-PURGE_LIMIT).map((entry) => entry.job_id),
     purgedArchiveCount: purge?.purged_archive_count ?? 0,

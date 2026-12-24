@@ -466,7 +466,7 @@ describe("admin shell model", () => {
         },
       ],
       lastPurge: "1 purged / 1 retained / 1 not purged",
-      notPurged: [{ jobId: "sj_gone", message: "There is no such archive." }],
+      notPurged: [{ jobId: "sj_gone", message: "sj_gone was not purged. There is no such archive." }],
       pruneCandidateCount: 1,
       purgeJobIds: ["sj_old"],
       purgedArchiveCount: 1,

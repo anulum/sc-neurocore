@@ -219,7 +219,7 @@ export default function AdminAuditArchiveSection({
         <div className="admin-warning">{archive.validationWarnings}</div>
       )}
       {archive.notPurged.map(({ jobId, message }) => (
-        <div key={jobId} className="admin-warning">{`${jobId} was not purged. ${message}`}</div>
+        <div key={jobId} className="admin-warning">{message}</div>
       ))}
       <div className="admin-audit-list">
         {archive.listedEntries.length === 0 ? (

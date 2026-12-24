@@ -10,7 +10,7 @@
 
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -414,6 +414,28 @@ describe("a purge of archives", () => {
     const left = (await kept()).map((entry) => entry.job_id);
     expect(left).toEqual(entries.slice(0, -2).map((entry) => entry.job_id));
     expect(left).not.toContain(one?.job_id);
+  }, 120_000);
+
+  it("stops at an archive that the system does not let go of, and does not say that it is still there", async () => {
+    await archive(4);
+    const entries = await kept();
+    await review(String(entries.length - 3));
+    const [gone = "", broken = "", untried = ""] = entries.slice(-3).map((entry) => entry.job_id);
+    const jobs = join(server?.root ?? "", "jobs");
+    await chmod(join(jobs, broken, "evidence"), 0o500);
+    try {
+      await press(PURGE);
+      expect(warnings()).toEqual([
+        `The purge of ${broken} ended with an error. The system refused a file operation during its removal, so it can be gone in whole or in part. The log of Studio has the error.`,
+        `${untried} was not purged. The purge had stopped before it came to this archive.`,
+      ]);
+      expect(figures()["Last purge"]).toBe(`1 purged / ${entries.length - 2} retained / 1 not purged / 1 ended with an error`);
+      const left = entries.map((entry) => entry.job_id).filter((id) => id !== gone && id !== broken);
+      expect((await kept()).map((entry) => entry.job_id)).toEqual(left);
+    } finally {
+      // The purge moves the folder aside before it empties it; with the right back, the service's files can go.
+      for (const folder of [broken, `.purge-${broken}`]) await chmod(join(jobs, folder, "evidence"), 0o700).catch(() => undefined);
+    }
   }, 120_000);
 
   it("takes a thousand archives at once at most, the oldest ones, and leaves the rest to the next purge", async () => {
