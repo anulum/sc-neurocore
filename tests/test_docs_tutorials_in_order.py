@@ -9,20 +9,25 @@
 """Run the examples of a tutorial in order, as a reader does who types them in one session.
 
 An example may use names of the ones before it. Where a block of output follows an example, the
-example prints exactly that.
+example prints exactly that. Every tutorial has a Python process of its own, like the reader's.
 """
 
 from __future__ import annotations
 
-import contextlib
+import importlib.util
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from tests.engine_requirement import require_engine
+from tests.tutorial_session_support import EXAMPLE
 
-TUTORIALS = Path(__file__).resolve().parents[1] / "docs" / "tutorials"
+REPOSITORY = Path(__file__).resolve().parents[1]
+TUTORIALS = REPOSITORY / "docs" / "tutorials"
 PAGES = (
     "01_stochastic_computing_fundamentals.md",
     "02_building_your_first_snn.md",
@@ -78,15 +83,39 @@ PAGES = (
     "84_few_shot.md",
 )
 #: Packages that a tutorial tells its reader to install.
-EXTRAS = ("pennylane", "sklearn", "torch")
-#: An example and, below it, the output it states.
-EXAMPLE = re.compile(r"^```python\n(.*?)^```\n(?:\n```text\n(.*?)^```\n)?", re.M | re.S)
+EXTRAS = ("matplotlib", "pennylane", "sklearn", "torch")
+
+
+def run_page(page: Path, folder: Path) -> subprocess.CompletedProcess[str]:
+    """Run one page in a process of its own that finds the packages of the checkout.
+
+    Parameters
+    ----------
+    page : Path
+        The tutorial.
+    folder : Path
+        Empty folder in which the examples run.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        The ended process with what it printed.
+    """
+    paths = [str(REPOSITORY / part) for part in ("bridge", "src", ".")]
+    if "PYTHONPATH" in os.environ:
+        paths.append(os.environ["PYTHONPATH"])
+    return subprocess.run(
+        [sys.executable, "-P", "-m", "tests.tutorial_session_support", str(page), str(folder)],
+        cwd=REPOSITORY,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(paths), "MPLBACKEND": "Agg"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
 
 
 @pytest.mark.parametrize("name", PAGES)
-def test_a_tutorial_runs_from_top_to_bottom(
-    name: str, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_tutorial_runs_from_top_to_bottom(name: str, tmp_path: Path) -> None:
     """Every example runs after the ones above it and prints the output the page states.
 
     Parameters
@@ -95,27 +124,33 @@ def test_a_tutorial_runs_from_top_to_bottom(
         File name of the tutorial.
     tmp_path : Path
         Empty folder in which the examples run.
-    capsys : pytest.CaptureFixture[str]
-        Captures what an example prints.
     """
     text = (TUTORIALS / name).read_text(encoding="utf-8")
     imported = set(re.findall(r"^ *(?:import|from) (\w+)", text, re.M))
     if "sc_neurocore_engine" in imported:
         require_engine()
-    if "matplotlib" in imported:
-        pytest.importorskip("matplotlib", reason="the tutorial draws a plot").use("Agg")
     for package in EXTRAS:
-        if package in imported:
-            pytest.importorskip(package, reason=f"the tutorial uses {package}")
-    examples = list(EXAMPLE.finditer(text))
-    assert len(examples) == len(
+        if package in imported and importlib.util.find_spec(package) is None:
+            pytest.skip(f"the tutorial uses {package}")
+    assert len(EXAMPLE.findall(text)) == len(
         re.findall(r"^\s*(?:`{3,}|~{3,})\s*(?:python|py)\b", text, re.M | re.I)
     )
-    names: dict[str, object] = {"__name__": "__main__"}
-    with contextlib.chdir(tmp_path):
-        for match in examples:
-            line = text.count("\n", 0, match.start()) + 2
-            exec(compile("\n" * (line - 1) + match[1], name, "exec"), names)
-            printed = capsys.readouterr().out
-            if match[2] is not None:
-                assert printed == match[2], f"{name}:{line}"
+    ended = run_page(TUTORIALS / name, tmp_path)
+    assert ended.returncode == 0, ended.stdout + ended.stderr
+
+
+def test_a_page_that_prints_something_else_is_refused(tmp_path: Path) -> None:
+    """The process names the page, the line, the stated output and the printed one.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        Empty folder for the page.
+    """
+    page = tmp_path / "page.md"
+    page.write_text(
+        "Text.\n\n```python\nkept = 1\n```\n\n```python\nprint(kept + 1)\n```\n\n```text\n3\n```\n",
+        encoding="utf-8",
+    )
+    ended = run_page(page, tmp_path)
+    assert (ended.returncode, ended.stdout) == (1, "page.md:8\nstated:\n3\nprinted:\n2\n\n")
