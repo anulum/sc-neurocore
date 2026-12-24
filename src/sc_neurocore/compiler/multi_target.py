@@ -8,13 +8,24 @@
 
 """Multi-target compilation utilities.
 
-Compiles a neuron to multiple hardware profiles simultaneously and
-generates comparison reports.
+Estimate resources from equation syntax and hardware profiles without emitting RTL.
 """
 
 from __future__ import annotations
 
+import ast
 from dataclasses import dataclass
+
+_ESTIMATE_NOTE = (
+    "Resource estimates use binary operators in the equations. "
+    "Each addition or subtraction costs one LUT per bit. Division counts as multiplication. "
+    "Each product uses one DSP where available. Otherwise the combined product cost is "
+    "the product count times the squared width divided by four, rounded down in LUTs. "
+    "Other operators are omitted. The minimum is one LUT. "
+    "Flip-flops allow one word per state plus one control word. "
+    "Frequency comes from the target profile. "
+    "These figures do not establish hardware utilisation or achieved timing."
+)
 
 
 @dataclass
@@ -26,7 +37,7 @@ class CompilationResult:
     target : str
         Profile name.
     verilog_lines : int
-        Lines of generated Verilog.
+        Estimated Verilog line count.
     data_width : int
         Total bit width.
     fraction : int
@@ -65,16 +76,22 @@ def compile_multi_target(
     targets: list[str],
     module_name: str = "sc_neuron",
 ) -> list[CompilationResult]:
-    """Compile a neuron to multiple targets and collect metrics.
+    """Estimate resources for each target without generating or synthesising RTL.
+
+    Count binary addition and subtraction at one LUT per bit. Each multiplication
+    or division costs one DSP on profiles with a DSP block. Otherwise their
+    combined LUT cost is the count times the squared width divided by four,
+    rounded down. The LUT estimate has a minimum of one. Other operators
+    contribute no resources to this model.
 
     Parameters
     ----------
-    equations : dict
+    equations : dict[str, str]
         Variable name → ODE RHS expression.
     targets : list[str]
         Profile names to compile against.
-    module_name : str
-        Base module name.
+    module_name : str, default='sc_neuron'
+        Reserved for compatibility. This estimator emits no module.
 
     Returns
     -------
@@ -84,28 +101,22 @@ def compile_multi_target(
     from .platforms import get_profile
     from .static_analysis import compute_guard_bits
 
-    results = []
+    results: list[CompilationResult] = []
+    if not targets:
+        return results
+
+    total_mul = total_add = max_guard = 0
+    for expr in equations.values():
+        for node in ast.walk(ast.parse(expr, mode="eval")):
+            if isinstance(node, ast.BinOp):
+                if isinstance(node.op, (ast.Mult, ast.Div)):
+                    total_mul += 1
+                elif isinstance(node.op, (ast.Add, ast.Sub)):
+                    total_add += 1
+        max_guard = max(max_guard, compute_guard_bits(expr))
+
     for target_name in targets:
         profile = get_profile(target_name)
-
-        # Estimate resources heuristically (no actual Verilog gen required)
-        total_mul = 0
-        total_add = 0
-        max_guard = 0
-        for expr in equations.values():
-            # Count muls/adds from expression
-            import ast
-
-            tree = ast.parse(expr, mode="eval")
-            for node in ast.walk(tree):
-                if isinstance(node, ast.BinOp):
-                    if isinstance(node.op, (ast.Mult, ast.Div)):
-                        total_mul += 1
-                    elif isinstance(node.op, (ast.Add, ast.Sub)):
-                        total_add += 1
-            g = compute_guard_bits(expr)
-            max_guard = max(max_guard, g)
-
         dw = profile.data_width
         luts = total_add * dw + (total_mul * dw * dw // 4 if not profile.dsp_block else 0)
         dsps = total_mul if profile.dsp_block else 0
@@ -155,4 +166,5 @@ def format_comparison_table(results: list[CompilationResult]) -> str:
             f"{r.estimated_dsps:4d} | {r.estimated_luts:4d} | {r.estimated_ffs:3d} | "
             f"{freq:>4s} | {r.guard_bits:5d} | {r.overflow:8s} | {r.rounding:8s} |"
         )
+    lines.extend(["", _ESTIMATE_NOTE])
     return "\n".join(lines)

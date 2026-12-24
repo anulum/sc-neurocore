@@ -165,6 +165,10 @@ for co2, name in results[:10]:
 
 ### Step 2: Generate Report
 
+The report assumes 100 mW continuously at 400 g CO₂/kWh. It separates
+annual operation from the five-year total, which includes manufacturing
+once. These defaults are independent of any earlier ranking inputs.
+
 ```python
 from sc_neurocore.compiler.intelligence import generate_compilation_report
 

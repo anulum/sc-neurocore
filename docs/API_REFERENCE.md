@@ -13333,10 +13333,11 @@ Avoids redundant recompilation when re-targeting.
 ## Module `compiler.intelligence.compilation_report`
 
 ### Function `generate_compilation_report(module_name, equations, profile_name, *, include_carbon, include_reliability)`
-Generate comprehensive compilation report.
+Report equation resource estimates and optional illustrative scenarios.
 
-Consolidates Verilog, timing, power, carbon, risk,
-and reliability into a single markdown document.
+Carbon and reliability assumptions are independent of the equations.
+The report marks resource estimates unavailable for non-Python expressions.
+It contains no measurements or device lifetime specifications.
 
 Parameters
 ----------
@@ -13346,9 +13347,9 @@ equations : dict&#91;str, str&#93;
     ODE equations.
 profile_name : str
     Target profile.
-include_carbon : bool
+include_carbon : bool, default=True
     Include carbon footprint section.
-include_reliability : bool
+include_reliability : bool, default=True
     Include reliability prediction.
 
 Returns
@@ -14920,7 +14921,7 @@ critical_path_depth : int
 
 
 ### Function `compare_targets(equations, targets)`
-Compare compilation results across multiple hardware targets.
+Use the same equation estimates as compile_multi_target and add pipeline depth.
 
 ### Function `format_comparison_report(results)`
 Format a multi-target comparison as a markdown table.
@@ -16145,7 +16146,7 @@ Attributes
 target : str
     Profile name.
 verilog_lines : int
-    Lines of generated Verilog.
+    Estimated Verilog line count.
 data_width : int
     Total bit width.
 fraction : int
@@ -16167,16 +16168,22 @@ max_freq_mhz : int | None
 
 
 ### Function `compile_multi_target(equations, targets, module_name)`
-Compile a neuron to multiple targets and collect metrics.
+Estimate resources for each target without generating or synthesising RTL.
+
+Count binary addition and subtraction at one LUT per bit. Each multiplication
+or division costs one DSP on profiles with a DSP block. Otherwise their
+combined LUT cost is the count times the squared width divided by four,
+rounded down. The LUT estimate has a minimum of one. Other operators
+contribute no resources to this model.
 
 Parameters
 ----------
-equations : dict
+equations : dict&#91;str, str&#93;
     Variable name → ODE RHS expression.
 targets : list&#91;str&#93;
     Profile names to compile against.
-module_name : str
-    Base module name.
+module_name : str, default='sc_neuron'
+    Reserved for compatibility. This estimator emits no module.
 
 Returns
 -------

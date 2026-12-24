@@ -1738,13 +1738,10 @@ python benchmarks/bench_verilog_compiler.py \
 
 ```bash
 python -c "
-from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.compiler.deployment import compile_multi_target
 
-n = from_equations('dv/dt = -(v)/tau + I',
-    threshold='v > 0', reset='v = 0',
-    params=dict(tau=10), init=dict(v=0))
-results = compile_multi_target(n, ['artix7', 'ice40'], 'test')
+equations = {'v': '-(v - E_L)/tau_m + I/C'}
+results = compile_multi_target(equations, ['artix7', 'ice40'], 'test')
 assert len(results) == 2
 print('Multi-target: PASS')
 "

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5861
+    "test_files": 5862
   },
   "documentation": {
     "public_pages": [
@@ -4575,6 +4575,7 @@
       "tests/test_compiler_precision_config.py",
       "tests/test_compiler_precision_solver.py",
       "tests/test_compiler_proof_transforms.py",
+      "tests/test_compiler_report_estimates.py",
       "tests/test_compiler_service_contract.py",
       "tests/test_compiler_service_request_validation.py",
       "tests/test_compiler_service_response.py",

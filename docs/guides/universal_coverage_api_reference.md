@@ -463,12 +463,12 @@ def generate_compilation_report(
     equations: dict[str, str],
     profile_name: str,
     *,
-    include_carbon: bool = False,
-    include_reliability: bool = False,
+    include_carbon: bool = True,
+    include_reliability: bool = True,
 ) -> str
 ```
 
-**Purpose**: Write the Markdown compilation report with one call.
+**Purpose**: Return a Markdown report of pre-synthesis resource estimates. Optional carbon and reliability scenarios use the stated assumptions, independent of device measurements.
 
 **Parameters**:
 
@@ -477,8 +477,8 @@ def generate_compilation_report(
 | `module_name` | `str` | *required* | Module name |
 | `equations` | `dict[str, str]` | *required* | State variable equations |
 | `profile_name` | `str` | *required* | Target hardware profile |
-| `include_carbon` | `bool` | `False` | Include carbon footprint |
-| `include_reliability` | `bool` | `False` | Include reliability estimate |
+| `include_carbon` | `bool` | `True` | Include carbon footprint |
+| `include_reliability` | `bool` | `True` | Include reliability estimate |
 
 **Returns**: `str` — Markdown-formatted report.
 

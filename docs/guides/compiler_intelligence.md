@@ -695,8 +695,9 @@ print(f"Discovered: {discovered}")
 
 ### §59. Compilation Report — `generate_compilation_report()`
 
-One call writes a Markdown report with target info, carbon
-footprint, reliability prediction, and module specification.
+The Markdown report includes the same pre-synthesis resource estimates as
+`compile_multi_target`. By default it shows illustrative carbon and reliability
+scenarios with their assumed inputs. Neither establishes device performance.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_compilation_report
@@ -766,7 +767,7 @@ assert stability.stable
 # 5. Auto-select target
 recs = recommend_target(constraints={"max_power_mw": 500})
 
-# 6. Compile + generate report
+# 6. Report resource estimates and example scenarios
 report = generate_compilation_report("my_snn", graph.equations, recs[0]["name"])
 ```
 

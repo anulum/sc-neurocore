@@ -192,7 +192,7 @@ load_profiles_from_toml("project_profiles.toml")
 register_platform_hook(usb_scan_function)
 discover_platforms()
 
-# 3. Compile and report
+# 3. Estimate equation costs. The scenarios use generic assumptions even for a custom board.
 report = generate_compilation_report(
     "my_snn", {"v": "-(v)/tau + I"}, "lab_fpga_board_1",
 )

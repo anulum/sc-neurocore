@@ -297,7 +297,8 @@ for c in checks:
 
 ### Compilation Report (§59)
 
-Write a Markdown report of all results:
+Write a Markdown summary of equation costs and optional scenarios. The
+report contains no measurements of power, emissions or device lifetime.
 
 ```python
 from sc_neurocore.compiler.intelligence import generate_compilation_report

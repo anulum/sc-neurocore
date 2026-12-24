@@ -332,7 +332,6 @@
 "src/sc_neurocore/compiler/intelligence/bram_array.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/cdc_analyzer.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_cache.py" = { DOC105 = 2, DOC203 = 1 }
-"src/sc_neurocore/compiler/intelligence/compilation_report.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/compilation_summary.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/compliance_matrix.py" = { DOC105 = 3, DOC203 = 1 }
 "src/sc_neurocore/compiler/intelligence/cxl_coherence.py" = { DOC105 = 1 }
@@ -382,7 +381,6 @@
 "src/sc_neurocore/compiler/mixed_dense_kernel.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC110 = 1, DOC203 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/mixed_dense_quantization.py" = { D105 = 1 }
 "src/sc_neurocore/compiler/mixed_precision_spec.py" = { DOC601 = 1, DOC603 = 1 }
-"src/sc_neurocore/compiler/multi_target.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/narrow_exponential_ranges.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/compiler/native_equation/arithmetic.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/native_equation/clock.py" = { DOC105 = 1 }

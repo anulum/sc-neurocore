@@ -144,15 +144,22 @@ flowchart TB
 
 ### 3.2 Multi-Target Comparison Metrics
 
+Pass a mapping from state names to Python right-hand-side expressions.
+`compile_multi_target` and `compare_targets` share an operator count before
+synthesis. Unary signs, powers and signs in literals add no binary operations.
+Division has the same estimated cost as multiplication. A profile without
+DSPs assigns the products a combined LUT cost of ⌊products × width² / 4⌋.
+The total has a floor of one LUT. The line count is also a heuristic.
+Use synthesis and timing reports to check the actual implementation.
+
 | Metric | Unit | Source |
 |--------|------|--------|
 | Data width | bits | Profile |
-| Estimated LUTs | count | `estimate_resources()` |
-| Estimated DSPs | count | `estimate_resources()` |
-| Estimated FFs | count | `estimate_resources()` |
+| Estimated LUTs | count | One per bit per binary add or subtract, plus products without DSPs |
+| Estimated DSPs | count | One per product on DSP profiles |
+| Estimated FFs | count | One word per state plus one control word |
 | Max frequency | MHz | Profile |
-| Guard bits | count | `prove_overflow_free()` |
-| Overflow safe | bool | `prove_overflow_free()` |
+| Guard bits | count | Maximum of `compute_guard_bits()` over the equations |
 
 ---
 
@@ -200,17 +207,10 @@ from sc_neurocore.compiler.deployment import (
     compile_multi_target,
     format_comparison_table,
 )
-from sc_neurocore.neurons.equation_builder import from_equations
 
-neuron = from_equations(
-    "dv/dt = -(v - E_L)/tau_m + I/C",
-    threshold="v > -50", reset="v = -65",
-    params=dict(E_L=-65, tau_m=10, C=1),
-    init=dict(v=-65),
-)
-
+equations = {'v': '-(v - E_L)/tau_m + I/C'}
 results = compile_multi_target(
-    neuron,
+    equations,
     targets=["artix7", "ecp5", "ice40", "asic_16", "loihi2"],
     module_name="sc_lif",
 )
@@ -334,14 +334,10 @@ print(f"Context switches: {plan.num_contexts}")
 
 ```bash
 python -c "
-from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.compiler.deployment import compile_multi_target, format_comparison_table
 
-n = from_equations('dv/dt = -(v-E_L)/tau_m + I/C',
-    threshold='v > -50', reset='v = -65',
-    params=dict(E_L=-65, tau_m=10, C=1), init=dict(v=-65))
-
-results = compile_multi_target(n, ['artix7', 'ecp5', 'ice40'], 'sc_lif')
+equations = {'v': '-(v - E_L)/tau_m + I/C'}
+results = compile_multi_target(equations, ['artix7', 'ecp5', 'ice40'], 'sc_lif')
 print(format_comparison_table(results))
 "
 ```
@@ -441,18 +437,14 @@ for target in ["artix7", "loihi2", "sifive_x280_ai"]:
 
 ```bash
 python -c "
-from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.compiler.deployment import compile_multi_target
 
-n = from_equations('dv/dt = -(v-E_L)/tau + I/C',
-    threshold='v > -50', reset='v = -65',
-    params=dict(E_L=-65, tau_m=10, C=1), init=dict(v=-65))
-
-results = compile_multi_target(n, ['artix7', 'ecp5', 'ice40'], 'sc_lif')
+equations = {'v': '-(v - E_L)/tau_m + I/C'}
+results = compile_multi_target(equations, ['artix7', 'ecp5', 'ice40'], 'sc_lif')
 assert len(results) == 3
 for r in results:
     assert r.verilog_lines > 0
-    print(f'{r.target}: {r.verilog_lines} lines, {r.estimated_luts} LUTs — PASS')
+    print(f'{r.target}: {r.verilog_lines} estimated lines, {r.estimated_luts} LUTs — PASS')
 "
 ```
 
@@ -486,13 +478,10 @@ print(f'Top recommendation: {recs[0][\"name\"]} (score={recs[0][\"score\"]:.2f})
 
 ```bash
 python -c "
-from sc_neurocore.neurons.equation_builder import from_equations
 from sc_neurocore.compiler.deployment import compile_multi_target, format_comparison_table
 
-n = from_equations('dv/dt = -(v-E_L)/tau + I/C',
-    threshold='v > -50', reset='v = -65',
-    params=dict(E_L=-65, tau_m=10, C=1), init=dict(v=-65))
-results = compile_multi_target(n, ['artix7', 'ice40'], 'sc_lif')
+equations = {'v': '-(v - E_L)/tau_m + I/C'}
+results = compile_multi_target(equations, ['artix7', 'ice40'], 'sc_lif')
 table = format_comparison_table(results)
 assert 'artix7' in table
 assert 'ice40' in table

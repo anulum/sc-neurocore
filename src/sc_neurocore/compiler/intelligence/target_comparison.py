@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..multi_target import _ESTIMATE_NOTE, compile_multi_target
+
 
 @dataclass
 class TargetComparison:
@@ -57,50 +59,26 @@ def compare_targets(
     equations: dict[str, str],
     targets: list[str],
 ) -> list[TargetComparison]:
-    """Compare compilation results across multiple hardware targets."""
+    """Use the same equation estimates as compile_multi_target and add pipeline depth."""
     from ..platforms import get_profile
-    from ..static_analysis import (
-        critical_path_depth as cpd,
-    )
-    from ..static_analysis import (
-        pipeline_stages_needed,
-    )
+    from ..static_analysis import critical_path_depth, pipeline_stages_needed
 
-    # Compute shared depth
-    max_depth = 0
-    mul_count = 0
-    add_count = 0
-    for _sv, expr in equations.items():
-        max_depth = max(max_depth, cpd(expr))
-        mul_count += expr.count("*")
-        add_count += expr.count("+") + expr.count("-")
-
+    max_depth = max((critical_path_depth(expr) for expr in equations.values()), default=0)
     results = []
-    for tgt in targets:
-        profile = get_profile(tgt)
-        dw = profile.data_width
-        frac = profile.fraction
-        has_dsp = bool(profile.dsp_block)
-        freq = profile.max_freq_mhz or 100
-
-        # Resource estimation
-        luts_per_add = dw
-        luts_per_mul = 0 if has_dsp else (dw * dw // 4)
-        luts = add_count * luts_per_add + mul_count * luts_per_mul
-        dsps = mul_count if has_dsp else 0
-
-        stages = pipeline_stages_needed(max_depth, freq)
+    for estimate in compile_multi_target(equations, targets):
+        profile = get_profile(estimate.target)
+        stages = pipeline_stages_needed(max_depth, profile.max_freq_mhz or 100)
 
         results.append(
             TargetComparison(
-                target=tgt,
-                data_width=dw,
-                fraction=frac,
+                target=estimate.target,
+                data_width=estimate.data_width,
+                fraction=estimate.fraction,
                 overflow=profile.overflow,
                 dsp_block=profile.dsp_block,
                 max_freq_mhz=profile.max_freq_mhz,
-                estimated_luts=luts,
-                estimated_dsps=dsps,
+                estimated_luts=estimate.estimated_luts,
+                estimated_dsps=estimate.estimated_dsps,
                 pipeline_stages=stages,
                 critical_path_depth=max_depth,
             )
@@ -125,4 +103,5 @@ def format_comparison_report(results: list[TargetComparison]) -> str:
             f"| {r.estimated_luts:4d} | {r.estimated_dsps:4d} "
             f"| {r.pipeline_stages:8d} | {r.critical_path_depth:5d} |"
         )
+    lines.extend(["", _ESTIMATE_NOTE, "Pipeline sizing assumes 100 MHz for missing frequencies."])
     return "\n".join(lines)
