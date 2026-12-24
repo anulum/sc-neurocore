@@ -40,7 +40,7 @@ def _run(script: Path, *arguments: str) -> str:
 
 
 def test_the_accuracy_report_renews_only_the_page_that_is_stale(tmp_path: Path) -> None:
-    """In a copy, a page with a wrong sentence is put right; the other one is not written."""
+    """In a copy, the check refuses a page with a wrong sentence, and the run renews that page alone."""
     (tmp_path / "tools").mkdir()
     for name in ("header_year.py", "lut_accuracy_report.py"):
         shutil.copyfile(ROOT / "tools" / name, tmp_path / "tools" / name)
@@ -55,8 +55,14 @@ def test_the_accuracy_report_renews_only_the_page_that_is_stale(tmp_path: Path) 
     current.write_text(committed[current], encoding="utf-8")
     assert stale.read_text(encoding="utf-8") != committed[stale]
     untouched, before = current.stat().st_mtime_ns, present_year()
+    script = tmp_path / "tools" / "lut_accuracy_report.py"
+    refused = subprocess.run(
+        [sys.executable, "-P", str(script), "--check"], cwd=ROOT, capture_output=True, text=True
+    )
+    assert refused.returncode == 1
+    assert refused.stderr == f"{stale} is stale; run tools/lut_accuracy_report.py\n"
 
-    _run(tmp_path / "tools" / "lut_accuracy_report.py")
+    _run(script)
 
     written = stale.read_text(encoding="utf-8")
     (year,) = end_years(written)
