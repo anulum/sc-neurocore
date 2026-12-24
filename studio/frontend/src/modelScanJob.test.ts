@@ -238,6 +238,16 @@ describe("reduceModelScanJob", () => {
     expect(canSubmitModelScanJob(state)).toBe(false);
   });
 
+  it("follows a scan that waits, runs, and waits again", () => {
+    let state = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
+    state = reduceModelScanJob(state, { type: "submit_succeeded", receipt: receipt() });
+    for (const status of ["pending", "running", "pending"] as const) {
+      state = reduceModelScanJob(state, { type: "poll", record: jobRecord({ status }) });
+      expect(state).toMatchObject({ phase: status, error: null, jobId: "sj_scan_1", scanMetadata: null });
+      expect(isModelScanJobBusy(state.phase)).toBe(true);
+    }
+  });
+
   it("refuses the receipt of another job, and a result without its record", () => {
     const submitting = reduceModelScanJob(initialModelScanJobState(), { type: "submit_started" });
     const other = reduceModelScanJob(submitting, {
