@@ -125,6 +125,18 @@ class TestSpikeCodec(unittest.TestCase):
             with self.subTest(spikes=spikes), self.assertRaises(ValueError):
                 self.codec.encode(spikes)
 
+    def test_refuse_kinds_that_are_no_real_numbers(self) -> None:
+        """Complex, text and object samples are refused by their kind, also when they equal 0 and 1."""
+        for samples in (np.array([1 + 0j, 0j]), ["0", "1"], np.array([0, 1], dtype=object)):
+            with self.assertRaisesRegex(ValueError, "one-dimensional binary train"):
+                self.codec.encode(samples)
+
+    def test_refuse_more_samples_than_the_header_can_count(self) -> None:
+        """The header has 32 bits for the count; a longer train is refused before it is read."""
+        samples = np.broadcast_to(np.uint8(0), 2**32)
+        with self.assertRaisesRegex(ValueError, "one-dimensional binary train"):
+            self.codec.encode(samples)
+
     def test_missing_samples_cannot_become_spikes(self) -> None:
         """Reject missing observations regardless of the chosen fill value."""
         for fill in (0, 1, 255):
