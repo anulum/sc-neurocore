@@ -542,6 +542,10 @@ class HomeostaticPlasticity:
     def attach(self, network: Any, population: Any) -> None:
         """Scale the network's projections onto a population after every step.
 
+        The rate is measured with the ``dt`` of this object, in milliseconds. It has to be the
+        step of ``network.run``, which takes seconds: ``dt=0.5`` here belongs to
+        ``run(duration, dt=0.0005)``.
+
         Parameters
         ----------
         network : Any
