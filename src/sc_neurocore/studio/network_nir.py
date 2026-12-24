@@ -190,10 +190,9 @@ class _NodeNames:
     def claim(self, wanted: str) -> str:
         """Return ``wanted``, or it with the first free number, and note the change."""
         name = wanted
-        for number in count():
-            if name not in self._taken:
-                break
-            name = f"{wanted}_{number}"
+        numbers = count()
+        while name in self._taken:
+            name = f"{wanted}_{next(numbers)}"
         self._taken.add(name)
         if name != wanted:
             self._notes.append(f"node {name}: the name {wanted} is taken by another node")
