@@ -96,7 +96,7 @@ from sc_neurocore.neurons.model_descriptor import (
     BehaviourCase,
 )
 from sc_neurocore.neurons.models import _CLASS_TO_MODULE
-from tools.json_sidecar import sidecar_problems, write_sidecar
+from tools.json_sidecar import sidecar_problems, write_with_sidecar
 
 #: Schema of the emitted report.
 REPORT_SCHEMA = "sc-neurocore.model-behaviour-report.v1"
@@ -465,8 +465,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     rendered = encode(report)
     if args.write:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered, encoding="utf-8")
-        write_sidecar(args.output, SIDECAR_SUBJECT)
+        write_with_sidecar(args.output, rendered, SIDECAR_SUBJECT)
         print(f"Wrote {args.output}")
     if args.check:
         committed = args.output.read_text(encoding="utf-8") if args.output.is_file() else None

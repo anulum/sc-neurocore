@@ -647,6 +647,31 @@ After a function has become simpler, `--update` records the lower figure. A func
 class keeps its ceiling. CI compares the ledger with the one of the commit before the push, so an edited ceiling is
 refused as well.
 
+### End year of the headers
+
+The two ownership lines of a header end in the year in which the file was last
+changed, in UTC. A file that nobody touches keeps its year, so a header may end
+in any year from 2026 to the present one. There is no bulk update in January.
+
+`tools/header_year.py` holds this rule for the programs that write files with a
+header. A generator passes its text to `write_settled`. When only the year
+differs, the file stays as it is. When the content is new or different, the
+present year is written. A check compares with `settled_text`, so the turn of
+the year alone never makes a generated file stale. A JSON file and its sidecar
+are written together by `write_with_sidecar` in `tools/json_sidecar.py`, and the
+sidecar then follows the change of the JSON file.
+
+`tests/test_spdx_header_policy.py` refuses a sidecar whose lines name different
+years, or a year that has not begun. `tests/test_tools/test_header_year.py`
+checks the last second of 2026 and the first of 2027. It also fails when a
+program under `tools/` or `scripts/` holds an ownership line and does not ask the
+module.
+
+Two kinds of text keep the year that stands in their source, because the same
+input has to give the same text on every day: the RTL that the package itself
+generates, and the Verilog of a DSP proof, which is compared by digest. Raise the
+year there together with a change of that text.
+
 ### Time limits
 
 A time limit stops a command that hangs. A fixed number of seconds also stops a

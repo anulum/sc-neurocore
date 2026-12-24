@@ -46,20 +46,22 @@ import tomli_w
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
+sys.path.insert(0, str(_REPO_ROOT))
 
-from sc_neurocore.neurons.descriptor_tiers import (  # noqa: E402
+from sc_neurocore.neurons.descriptor_tiers import (
     science_tier,
     silicon_tier,
 )
-from sc_neurocore.neurons.model_descriptor import (  # noqa: E402
+from sc_neurocore.neurons.model_descriptor import (
     descriptor_completeness_tier,
 )
-from sc_neurocore.neurons.model_catalogue import (  # noqa: E402
+from sc_neurocore.neurons.model_catalogue import (
     DESCRIPTOR_DIR,
     descriptor_path,
     load_descriptor,
     load_descriptor_payload,
 )
+from tools.header_year import write_settled
 
 SCHEMA_VERSION = "sc-neurocore.readiness-evidence-index.v1"
 
@@ -743,7 +745,7 @@ def apply_facets(entries: tuple[EnrolledEvidence, ...] | None = None) -> list[st
         payload["validation"] = validation_section(entry, has_dynamics=has_dynamics)
         payload["silicon"] = silicon_section(entry)
         rendered = _DESCRIPTOR_HEADER + tomli_w.dumps(payload)
-        path.write_text(rendered, encoding="utf-8")
+        write_settled(path, rendered)
         # Re-load and score for the log line.
         desc = load_descriptor(entry.class_name)
         if desc is None:

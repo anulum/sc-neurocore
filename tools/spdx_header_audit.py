@@ -15,9 +15,14 @@ import fnmatch
 import subprocess
 import sys
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
 from pathlib import Path
 from typing import Iterable, Sequence
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import dated_text, present_year
 
 
 SPDX_MARKER = "SPDX-License-Identifier: AGPL-3.0-or-later"
@@ -164,12 +169,13 @@ def _direct_header_prefix(path: str) -> str | None:
     return DIRECT_HEADER_PREFIX_BY_EXTENSION.get(Path(path).suffix.lower())
 
 
-def direct_header_text(path: str) -> str:
-    """Return the seven-line direct header for ``path``."""
+def direct_header_text(path: str, now: datetime | None = None) -> str:
+    """Return the seven-line direct header that ``path`` gets at ``now``, the clock's time without it."""
     prefix = _direct_header_prefix(path)
     if prefix is None:
         raise ValueError(f"no direct-header style for {path}")
-    return "\n".join(f"{prefix} {line}" for line in HEADER_BODY)
+    header = "\n".join(f"{prefix} {line}" for line in HEADER_BODY)
+    return dated_text(header, present_year(now))
 
 
 def has_direct_header(root: Path, path: str) -> bool:

@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 from tools import spdx_header_audit
+from tools.header_year import FIRST_END_YEAR, dated_text, year_problem
 
 
 SOURCE_EXTENSIONS = (".py", ".rs")
@@ -32,7 +33,10 @@ SIDECAR_COPYRIGHT_RECORDS = (
     "SPDX-FileCopyrightText: 1996-2026 Miroslav Šotek <protoscience@anulum.li> (concepts)",
     "SPDX-FileCopyrightText: 2020-2026 Miroslav Šotek <protoscience@anulum.li> (code)",
 )
-"""The two copyright records the JSON ownership contract requires in each sidecar."""
+"""The two copyright records the JSON ownership contract requires in each sidecar.
+
+They may end in every year from this one to the present; a sidecar keeps its year until its file changes.
+"""
 
 LEGACY_JSON_LIST = "tools/json_ownership_legacy_paths.txt"
 """The tracked JSON files that predate the 2026-10-01 ownership contract and have no sidecar yet."""
@@ -106,7 +110,10 @@ def test_tracked_fixture_json_files_carry_their_ownership_sidecar() -> None:
 
 
 def _sidecar_problems(root: Path, paths: set[str]) -> list[str]:
-    """Return each JSON path without a tracked sidecar carrying the licence and both records."""
+    """Return each JSON path without a tracked sidecar carrying the licence and both records.
+
+    Both records and the header of a sidecar end in the same year, and that year has begun.
+    """
     sidecars = _tracked(root, "*.license")
     problems: list[str] = []
     for path in sorted(paths):
@@ -118,8 +125,10 @@ def _sidecar_problems(root: Path, paths: set[str]) -> list[str]:
         problems.extend(
             f"{sidecar}: lacks {required!r}"
             for required in (SIDECAR_LICENCE, *SIDECAR_COPYRIGHT_RECORDS)
-            if required not in text
+            if required not in dated_text(text, FIRST_END_YEAR)
         )
+        if (problem := year_problem(text)) is not None:
+            problems.append(f"{sidecar}: {problem}")
     return problems
 
 

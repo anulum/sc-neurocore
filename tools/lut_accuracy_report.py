@@ -34,6 +34,10 @@ from sc_neurocore.compiler.lut_accuracy import (
     table_functions,
 )
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import settled_text, write_settled
+
 _VALIDATION = Path(__file__).resolve().parent.parent / "docs" / "validation"
 REPORT = _VALIDATION / "lut_accuracy_v1.md"
 REPORT_V2 = _VALIDATION / "function_units_v2_accuracy.md"
@@ -275,11 +279,11 @@ def main(argv: list[str] | None = None) -> int:
     for path, text in ((REPORT, render()), (REPORT_V2, render_v2())):
         if args.check:
             current = path.read_text(encoding="utf-8") if path.is_file() else ""
-            if current != text:
+            if current != settled_text(text, path):
                 print(f"{path} is stale; run tools/lut_accuracy_report.py", file=sys.stderr)
                 stale = 1
         else:
-            path.write_text(text, encoding="utf-8")
+            write_settled(path, text)
     return stale
 
 

@@ -97,7 +97,7 @@ from sc_neurocore.studio.candidate_catalogue import (
     CatalogueCandidateUnavailable,
     candidate_from_catalogue,
 )
-from tools.json_sidecar import sidecar_problems, write_sidecar
+from tools.json_sidecar import sidecar_problems, write_with_sidecar
 from tools.model_behaviour_report import MAX_CASE_STEPS, as_written, case_holds
 
 #: Schema of the emitted report.
@@ -520,8 +520,7 @@ def main(
     report = build()
     if args.write:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(encode(report), encoding="utf-8")
-        write_sidecar(args.output, SIDECAR_SUBJECT)
+        write_with_sidecar(args.output, encode(report), SIDECAR_SUBJECT)
         print(f"Wrote {args.output}")
     if args.check:
         committed = args.output.read_text(encoding="utf-8") if args.output.is_file() else None

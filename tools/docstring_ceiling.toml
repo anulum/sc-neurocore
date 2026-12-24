@@ -1316,13 +1316,9 @@
 "tools/function_synthesis_word_groups.py" = { DOC101 = 1, DOC103 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "tools/function_synthesis_word_proof.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "tools/function_synthesis_yosys.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 1, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
-"tools/gen_vivado_project.py" = { D100 = 1, D101 = 2, D102 = 1, D103 = 5 }
-"tools/gen_vmin_lif_lut.py" = { D205 = 2, D401 = 1 }
 "tools/generate_backend_speed_table.py" = { DOC105 = 3, DOC203 = 1 }
 "tools/generate_evidence_seal_vectors.py" = { DOC105 = 1, DOC203 = 1 }
-"tools/generate_model_descriptors.py" = { D103 = 1, D202 = 4 }
 "tools/generate_studio_openapi.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1 }
-"tools/generate_tim_shd_vertex_configs.py" = { D103 = 1 }
 "tools/go_coverage_budget.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 3, DOC203 = 3, DOC503 = 3 }
 "tools/go_coverage_consumer_inputs.py" = { DOC301 = 1 }
 "tools/go_coverage_environment.py" = { DOC105 = 5, DOC203 = 6 }
@@ -1341,7 +1337,6 @@
 "tools/install_baseline_rust_toolchain.py" = { DOC105 = 2, DOC203 = 2 }
 "tools/install_profile_audit.py" = { DOC105 = 2, DOC203 = 2 }
 "tools/installed_codec_wire.py" = { DOC105 = 1, DOC203 = 1 }
-"tools/json_sidecar.py" = { DOC203 = 1 }
 "tools/julia_lane_inventory.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 5, DOC201 = 1, DOC203 = 7 }
 "tools/license_matrix.py" = { D202 = 7 }
 "tools/lut_accuracy_report.py" = { DOC105 = 1 }

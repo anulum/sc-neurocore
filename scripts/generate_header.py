@@ -45,6 +45,7 @@ import random
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -56,6 +57,10 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools.header_year import dated_text, end_years, write_settled
+
 ASSETS = ROOT / "docs" / "assets"
 BRAND = ASSETS / "brand"
 W, H = 1280, 640
@@ -598,11 +603,12 @@ def write_png(svg: Path, art: Artwork, env: dict[str, str]) -> None:
             capture_output=True,
             env=env,
         )
+        rights = dated_text(RIGHTS, *end_years(svg.read_text(encoding="utf-8")))
         info = PngInfo()
         info.add_itxt("Title", art.title)
         info.add_itxt("Author", AUTHOR)
         info.add_itxt("Description", art.description)
-        info.add_itxt("Copyright", f"{RIGHTS} {USAGE}.")
+        info.add_itxt("Copyright", f"{rights} {USAGE}.")
         info.add_itxt("Source", f"{REPO_URL}/blob/main/{repo_path(png)}")
         with Image.open(raw) as image:
             image.load()
@@ -643,9 +649,7 @@ def main() -> None:
                 capture_output=True,
                 env=env,
             )
-            art.path.write_text(
-                finish_svg(plain.read_text(encoding="utf-8"), art), encoding="utf-8"
-            )
+            write_settled(art.path, finish_svg(plain.read_text(encoding="utf-8"), art))
             write_png(art.path, art, env)
             print(repo_path(art.path))
 

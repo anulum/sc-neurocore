@@ -18,6 +18,7 @@ from pathlib import Path
 
 from sc_neurocore.studio.model_catalogue import readiness_seal_payload
 from sc_neurocore.studio.readiness_seal import SEAL_PATH, render_seal
+from tools.header_year import dated_text, present_year
 from tools.model_profile_ledger import DEFAULT_OUTPUT as PROFILE_OUTPUT
 from tools.model_profile_ledger import render_ledger as render_profiles
 from tools.readiness_evidence_ledger import DEFAULT_OUTPUT as READINESS_OUTPUT
@@ -65,7 +66,7 @@ def write_receipt_license(receipt: Path) -> Path:
     # REUSE-IgnoreEnd
     try:
         with sidecar.open("x", encoding="utf-8") as stream:
-            stream.write(text)
+            stream.write(dated_text(text, present_year()))
             stream.flush()
             os.fsync(stream.fileno())
     except OSError as error:

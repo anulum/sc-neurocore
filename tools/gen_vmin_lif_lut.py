@@ -6,9 +6,10 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Vmin_LIF softplus LUT + bit-true Python reference
-"""Generate the softplus lookup table for the Vmin_LIF Verilog module
-and provide a bit-true Python reference implementation that matches
-what the Verilog computes step-by-step.
+"""Generate the softplus lookup table for the Vmin_LIF Verilog module.
+
+The module also holds a bit-true Python reference that matches what the Verilog
+computes step by step.
 
 The Vmin_LIFNode (Masquelier SHD model) has these dynamics per step:
     v_new = v * (1 - 1/tau) + x        # neuronal_charge_no_decay_input
@@ -34,9 +35,14 @@ in Q8.8 (step = 16/64 = 0.25 = Q8.8 64).
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import write_settled
 
 # Q8.8 fixed-point constants
 Q88_SCALE = 256  # 2^8
@@ -80,7 +86,7 @@ def decode_q88(value: int) -> float:
 
 
 def softplus_float(z: float, beta: float = 1.0) -> float:
-    """Reference softplus: (1/beta) * log(1 + exp(beta * z)).
+    """Return softplus itself, (1/beta) * log(1 + exp(beta * z)).
 
     Uses the high-threshold approximation when beta*z > 20 to match
     PyTorch's F.softplus(threshold=20) behaviour exactly.
@@ -178,8 +184,9 @@ def vmin_lif_step_q88(
 
 
 def vmin_lif_step_float(v: float, x: float, cfg: VminLifConfig = DEFAULT_CFG) -> tuple[float, int]:
-    """Float reference matching PyTorch jit_eval order:
-    charge -> threshold -> reset -> vmin floor.
+    """Take one step in floating point, in the order of PyTorch's ``jit_eval``.
+
+    The order is charge, threshold, reset, then the floor at the lowest voltage.
     """
     v = v * (1.0 - 1.0 / cfg.tau) + x
     if v >= cfg.v_threshold:
@@ -235,7 +242,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  [{i:2d}]  z={z:5.2f}  softplus={decode_q88(v):8.4f}  q88={v:6d}")
 
     if args.out_vh:
-        Path(args.out_vh).write_text(emit_lut_verilog_header(lut, cfg), encoding="utf-8")
+        write_settled(Path(args.out_vh), emit_lut_verilog_header(lut, cfg))
         print(f"Written {len(lut)} LUT entries to {args.out_vh}")
 
     if args.demo:

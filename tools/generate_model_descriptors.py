@@ -36,18 +36,20 @@ import tomli_w
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO_ROOT / "src"))
+sys.path.insert(0, str(_REPO_ROOT))
 
-from sc_neurocore.neurons.descriptor_generator import (  # noqa: E402
+from sc_neurocore.neurons.descriptor_generator import (
     generate_descriptor_payload,
     merge_descriptor_payloads,
 )
-from sc_neurocore.neurons.model_catalogue import (  # noqa: E402
+from sc_neurocore.neurons.model_catalogue import (
     DESCRIPTOR_DIR,
     descriptor_path,
     load_descriptor_payload,
 )
-from sc_neurocore.neurons.model_taxonomy import canonical_model_name  # noqa: E402
-from sc_neurocore.neurons.models import _CLASS_TO_MODULE  # noqa: E402
+from sc_neurocore.neurons.model_taxonomy import canonical_model_name
+from sc_neurocore.neurons.models import _CLASS_TO_MODULE
+from tools.header_year import settled_text, write_settled
 
 
 # The SPDX provenance header every committed descriptor carries (uniform across the
@@ -65,9 +67,19 @@ _DESCRIPTOR_HEADER = (
 )
 
 
-def _rendered_descriptor(class_name: str) -> str:
-    """Return the serialized merged descriptor TOML for a model, with the SPDX header."""
+def rendered_descriptor(class_name: str) -> str:
+    """Return the serialised descriptor TOML of a model, merged with its curation, with the header.
 
+    Parameters
+    ----------
+    class_name : str
+        The model class in the catalogue.
+
+    Returns
+    -------
+    str
+        The text of the descriptor file. The end year of its header is the first one in use.
+    """
     regenerated = generate_descriptor_payload(class_name)
     committed = load_descriptor_payload(class_name)
     payload = (
@@ -76,14 +88,13 @@ def _rendered_descriptor(class_name: str) -> str:
     return _DESCRIPTOR_HEADER + tomli_w.dumps(payload)
 
 
-def _descriptor_identities() -> tuple[str, ...]:
+def descriptor_identities() -> tuple[str, ...]:
     """Return unique catalogue identities, excluding compatibility aliases.
 
     Alias classes resolve to their canonical descriptor in ``descriptor_path``.
     Rendering an alias after its canonical class would overwrite that shared file
     with alias metadata and make the generator permanently non-idempotent.
     """
-
     return tuple(
         class_name
         for class_name in sorted(_CLASS_TO_MODULE)
@@ -93,33 +104,39 @@ def _descriptor_identities() -> tuple[str, ...]:
 
 def write_corpus() -> int:
     """Write or refresh every descriptor; return the number written."""
-
     DESCRIPTOR_DIR.mkdir(parents=True, exist_ok=True)
     written = 0
-    for class_name in _descriptor_identities():
-        rendered = _rendered_descriptor(class_name)
-        path = descriptor_path(class_name)
-        if not path.is_file() or path.read_text(encoding="utf-8") != rendered:
-            path.write_text(rendered, encoding="utf-8")
-            written += 1
+    for class_name in descriptor_identities():
+        written += write_settled(descriptor_path(class_name), rendered_descriptor(class_name))
     return written
 
 
 def check_corpus() -> list[str]:
     """Return descriptors that are missing or out of sync with the code."""
-
     problems: list[str] = []
-    for class_name in _descriptor_identities():
+    for class_name in descriptor_identities():
         path = descriptor_path(class_name)
         if not path.is_file():
             problems.append(f"missing descriptor: {class_name}")
             continue
-        if path.read_text(encoding="utf-8") != _rendered_descriptor(class_name):
+        if path.read_text(encoding="utf-8") != settled_text(rendered_descriptor(class_name), path):
             problems.append(f"out-of-sync descriptor: {class_name}")
     return problems
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Write the corpus, or compare it with the model code.
+
+    Parameters
+    ----------
+    argv : list[str] | None, default=None
+        Command-line arguments; those of the process without it.
+
+    Returns
+    -------
+    int
+        1 when ``--check`` finds a descriptor missing or out of step, otherwise 0.
+    """
     parser = argparse.ArgumentParser(description="Generate the model descriptor corpus.")
     parser.add_argument(
         "--check",
@@ -134,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
             for problem in problems[:50]:
                 print(f"  {problem}")
             return 1
-        print(f"descriptor corpus is in sync ({len(_descriptor_identities())} identities)")
+        print(f"descriptor corpus is in sync ({len(descriptor_identities())} identities)")
         return 0
     written = write_corpus()
     print(f"wrote {written} descriptor(s) to {DESCRIPTOR_DIR}")

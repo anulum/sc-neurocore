@@ -44,6 +44,7 @@ from importlib import import_module
 from pathlib import Path
 
 from tools.complexity_ratchet import RatchetError, text_at
+from tools.header_year import write_settled
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 #: Directories whose Python files are measured.
@@ -354,7 +355,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if problems:
         return 1
     if options.update:
-        ledger.write_text(render_ledger(recorded), encoding="utf-8")
+        write_settled(ledger, render_ledger(recorded))
     total = sum(sum(rules.values()) for rules in found.values())
     print(f"docstring-ratchet: {len(files)} files, {total} findings, none above its figure")
     return 0

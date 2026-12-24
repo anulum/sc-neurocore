@@ -100,7 +100,8 @@ def _clone_with_origin(tmp_path: Path) -> Path:
     for relative in _BASE_FILES:
         _write(seed, relative)
     (seed / "tools").mkdir()
-    for name in ("preflight.py", "spdx_header_audit.py", "studio_coverage_policy.sh"):
+    tools = ("header_year.py", "preflight.py", "spdx_header_audit.py", "studio_coverage_policy.sh")
+    for name in tools:
         shutil.copy(REPO_ROOT / "tools" / name, seed / "tools" / name)
     frontend = "studio/frontend"
     _write(seed, f"{frontend}/package.json", '{"type":"module"}')

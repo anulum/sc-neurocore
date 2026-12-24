@@ -15,31 +15,18 @@ corpus must stay in sync with the model code.
 
 from __future__ import annotations
 
-import importlib.util
 import inspect
-import sys
 from pathlib import Path
-from types import ModuleType
+
+from tools import generate_model_descriptors as tool
+from tools.header_year import FIRST_END_YEAR, dated_text
 
 REPO = Path(__file__).resolve().parents[2]
-TOOL = REPO / "tools/generate_model_descriptors.py"
-
-
-def _load_tool() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("generate_model_descriptors", TOOL)
-    assert spec is not None
-    assert spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def test_rendered_descriptor_carries_spdx_header() -> None:
     """Every rendered descriptor must begin with the seven-line SPDX provenance header."""
-    tool = _load_tool()
-
-    rendered = tool._rendered_descriptor("HodgkinHuxleyNeuron")
+    rendered = tool.rendered_descriptor("HodgkinHuxleyNeuron")
 
     lines = rendered.splitlines()
     assert lines[0] == "# SPDX-License-Identifier: AGPL-3.0-or-later"
@@ -51,27 +38,22 @@ def test_rendered_descriptor_carries_spdx_header() -> None:
 
 def test_committed_descriptor_corpus_is_in_sync() -> None:
     """The committed descriptor corpus must match the generator output exactly."""
-    tool = _load_tool()
-
     assert tool.check_corpus() == []
 
 
 def test_compatibility_aliases_do_not_overwrite_canonical_descriptors() -> None:
     """The corpus writer visits each shared descriptor path exactly once."""
-    tool = _load_tool()
-
-    assert "KilincBhattMapNeuron" not in tool._descriptor_identities()
-    assert "SCAdaptiveThresholdMapNeuron" in tool._descriptor_identities()
+    assert "KilincBhattMapNeuron" not in tool.descriptor_identities()
+    assert "SCAdaptiveThresholdMapNeuron" in tool.descriptor_identities()
 
 
-def test_header_constant_matches_a_committed_descriptor() -> None:
-    """The header constant must reproduce a committed descriptor's header byte-for-byte."""
-    tool = _load_tool()
-
+def test_the_header_is_the_one_of_a_committed_descriptor() -> None:
+    """The rendered header equals the committed one, apart from the year of the last change."""
     committed = (
         REPO / "src/sc_neurocore/neurons/model_descriptors/HodgkinHuxleyNeuron.toml"
     ).read_text(encoding="utf-8")
-    assert committed.startswith(tool._DESCRIPTOR_HEADER)
+    header = tool.rendered_descriptor("HodgkinHuxleyNeuron").partition("\n\n")[0]
+    assert dated_text(committed, FIRST_END_YEAR).startswith(header + "\n\n")
 
 
 def test_map_descriptor_uses_schema_iteration_dt_without_public_dt_parameter() -> None:
@@ -142,12 +124,12 @@ def test_every_descriptor_names_its_class_runtime_integrator() -> None:
     """
     import dataclasses
 
-    from sc_neurocore.neurons.descriptor_generator import _load_class, generate_descriptor
-    from sc_neurocore.neurons.models import _CLASS_TO_MODULE
+    from sc_neurocore.neurons import models
+    from sc_neurocore.neurons.descriptor_generator import generate_descriptor
 
     checked: list[tuple[str, str, str]] = []
-    for name in sorted(_CLASS_TO_MODULE):
-        cls = _load_class(name)
+    for name in sorted(models.__all__):
+        cls = getattr(models, name)
         if not dataclasses.is_dataclass(cls):
             continue
         fields = {field.name: field.default for field in dataclasses.fields(cls)}
@@ -184,13 +166,12 @@ def test_a_refresh_keeps_a_curated_case_that_sets_parameters() -> None:
     from sc_neurocore.neurons.model_catalogue import load_descriptor_payload
     from sc_neurocore.neurons.model_descriptor import parse_model_descriptor
 
-    tool = _load_tool()
     committed = load_descriptor_payload("MihalasNieburNeuron")
     assert committed is not None
     with_parameters = [case for case in committed.get("behaviour", []) if case.get("parameters")]
     assert with_parameters, "the Mihalas-Niebur descriptor states no case that sets parameters"
 
-    refreshed = tomllib.loads(tool._rendered_descriptor("MihalasNieburNeuron"))
+    refreshed = tomllib.loads(tool.rendered_descriptor("MihalasNieburNeuron"))
 
     assert refreshed["behaviour"] == committed["behaviour"]
     read_back = parse_model_descriptor(refreshed).behaviour

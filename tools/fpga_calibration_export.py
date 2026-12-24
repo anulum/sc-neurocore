@@ -44,6 +44,7 @@ from tools.fpga_calibration_observations import (
     read_vivado_study,
     read_vivado_timing_holdouts,
 )
+from tools.header_year import settled_text
 
 _DEVICES: dict[str, tuple[str, Literal[1, 2]]] = {
     "LFE5U-25F-CABGA381-6": ("Ecp5", 1),
@@ -599,7 +600,7 @@ def _write_formatted_table(output: Path, source: str) -> None:
     with NamedTemporaryFile(mode="w", encoding="utf-8", dir=output.parent, delete=False) as stream:
         pending = Path(stream.name)
         try:
-            stream.write(formatted)
+            stream.write(settled_text(formatted, output))
             stream.close()
             pending.replace(output)
         finally:

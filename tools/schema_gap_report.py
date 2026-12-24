@@ -18,10 +18,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import write_settled
 
 
 SCHEMA_VERSION = "sc-neurocore.schema-gap-report.v2"
@@ -392,7 +397,7 @@ def main() -> None:
     )
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(payload, encoding="utf-8")
+        write_settled(args.output, payload)
     else:
         print(payload, end="" if payload.endswith("\n") else "\n")
 

@@ -32,10 +32,15 @@ import subprocess
 import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import settled_text, write_settled
 
 
 CAPABILITY_MANIFEST_SCHEMA_VERSION = "capability-manifest.v2"
@@ -480,12 +485,13 @@ def write_outputs(
     *,
     json_output: Path,
     markdown_output: Path,
+    now: datetime | None = None,
 ) -> tuple[Path, Path]:
-    """Write deterministic JSON and Markdown outputs."""
+    """Write deterministic JSON and Markdown outputs; the header year follows a change at ``now``."""
     json_output.parent.mkdir(parents=True, exist_ok=True)
     markdown_output.parent.mkdir(parents=True, exist_ok=True)
     json_output.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    markdown_output.write_text(render_markdown_snapshot(manifest), encoding="utf-8")
+    write_settled(markdown_output, render_markdown_snapshot(manifest), now)
     return json_output, markdown_output
 
 
@@ -496,19 +502,25 @@ def refresh_outputs(
     json_output: Path | None = None,
     markdown_output: Path | None = None,
     update_readme: bool = True,
+    now: datetime | None = None,
 ) -> tuple[Path, Path, Path | None]:
-    """Regenerate JSON, Markdown, and optionally the README snapshot and bound page counts."""
+    """Regenerate JSON, Markdown, and optionally the README snapshot and bound page counts.
+
+    The README block repeats the Markdown file, its header year included. That year changes only
+    when the inventory does; ``now`` is the moment of the change, the clock's without it.
+    """
     manifest = build_capability_manifest(repo, config)
     json_path, markdown_path = write_outputs(
         manifest,
         json_output=repo / (json_output or config.json_output),
         markdown_output=repo / (markdown_output or config.markdown_output),
+        now=now,
     )
     readme_path = None
     if update_readme:
         readme_path = refresh_readme_block(
             repo,
-            render_markdown_snapshot(manifest),
+            markdown_path.read_text(encoding="utf-8"),
             config=config,
         )
         for page, rebound in stale_document_counts(repo, manifest):
@@ -553,14 +565,19 @@ def assert_outputs_current(
     json_output: Path | None = None,
     markdown_output: Path | None = None,
     check_readme: bool = True,
+    now: datetime | None = None,
 ) -> None:
-    """Raise if tracked generated outputs drift from current sources."""
+    """Raise if tracked generated outputs drift from current sources.
+
+    A header that ends in an earlier year is no drift. ``now`` is the moment of the comparison,
+    the clock's without it.
+    """
     config = config or load_config(repo)
     manifest = build_capability_manifest(repo, config)
     expected_json = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-    expected_markdown = render_markdown_snapshot(manifest)
     json_path = repo / (json_output or config.json_output)
     markdown_path = repo / (markdown_output or config.markdown_output)
+    expected_markdown = settled_text(render_markdown_snapshot(manifest), markdown_path, now)
     errors: list[str] = []
     if not json_path.exists():
         errors.append(f"missing generated manifest: {json_path.relative_to(repo)}")

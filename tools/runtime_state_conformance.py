@@ -42,15 +42,17 @@ import tomllib
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "src"))
+sys.path.insert(0, str(REPO_ROOT))
 
-from sc_neurocore.studio.model_catalogue import list_models  # noqa: E402
-from sc_neurocore.studio.runtime_state_packet import (  # noqa: E402
+from sc_neurocore.studio.model_catalogue import list_models
+from sc_neurocore.studio.runtime_state_packet import (
     RUNTIME_STATE_PACKET_SCHEMA_VERSION,
     RUST_BATCH_PACKET,
     RuntimeStatePacket,
     packet_coverage,
 )
-from sc_neurocore.studio.state_layout import declared_state  # noqa: E402
+from sc_neurocore.studio.state_layout import declared_state
+from tools.header_year import write_settled
 
 CONFORMANCE_SCHEMA = "sc-neurocore.runtime-state-conformance.v1"
 DEFAULT_CEILING = Path("tools/runtime_state_ceiling.toml")
@@ -402,7 +404,7 @@ def _run_ceiling(matrix: Mapping[str, Any], arguments: argparse.Namespace) -> in
                 print(f"refusing to loosen: {line}", file=sys.stderr)
             return 1
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(proposed, encoding="utf-8")
+    write_settled(path, proposed)
     print(f"Wrote {path}")
     return 0
 

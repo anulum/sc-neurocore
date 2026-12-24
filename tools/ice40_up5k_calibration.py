@@ -69,6 +69,10 @@ from typing import Any
 import numpy as np
 from scipy.optimize import nnls
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import FIRST_END_YEAR, dated_text, write_settled
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MEASUREMENTS = REPO_ROOT / "benchmarks" / "results" / "ice40_up5k_calibration" / "designs.json"
 GENERATED = REPO_ROOT / "engine" / "src" / "ir" / "ice40_calibration.rs"
@@ -711,10 +715,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     text = render(model, measured)
     if args.write:
-        GENERATED.write_text(text, encoding="utf-8")
+        write_settled(GENERATED, text)
         print(f"wrote {GENERATED.relative_to(REPO_ROOT)}")
         return 0
-    if not GENERATED.exists() or not constants_match(GENERATED.read_text(encoding="utf-8"), text):
+    # The end year of the header belongs to the change of the file, not to the calibration.
+    held = GENERATED.read_text(encoding="utf-8") if GENERATED.exists() else ""
+    if not constants_match(dated_text(held, FIRST_END_YEAR), dated_text(text, FIRST_END_YEAR)):
         print(f"{GENERATED.relative_to(REPO_ROOT)} is stale; run with --write")
         return 1
     print("calibration holds and the generated constants are current")

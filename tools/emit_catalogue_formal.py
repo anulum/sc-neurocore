@@ -50,6 +50,10 @@ if TYPE_CHECKING:
     from sc_neurocore.neurons.equation_builder import EquationNeuron
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from tools.header_year import write_settled
+
 OUT_DIR = ROOT / "hdl" / "formal" / "catalogue"
 DESC_DIR = ROOT / "src" / "sc_neurocore" / "neurons" / "model_descriptors"
 
@@ -757,7 +761,7 @@ def _emit_schema(
     formal_path = OUT_DIR / f"{module}_formal.v"
     sby_path = OUT_DIR / f"{module}.sby"
 
-    rtl_path.write_text(rtl if rtl.endswith("\n") else rtl + "\n", encoding="utf-8")
+    write_settled(rtl_path, rtl if rtl.endswith("\n") else rtl + "\n")
     minimal = schema in MINIMAL_SAFETY_SCHEMAS
     reset_words = (
         None
@@ -772,7 +776,8 @@ def _emit_schema(
         if schema in CVC5_FORMAL_SCHEMAS
         else "z3"
     )
-    formal_path.write_text(
+    write_settled(
+        formal_path,
         _formal_wrapper(
             ports,
             minimal=minimal,
@@ -802,7 +807,6 @@ def _emit_schema(
             reset_state_words=reset_words,
             evidence_label=evidence_label,
         ),
-        encoding="utf-8",
     )
     # Existing proof inputs retain their header presence and descriptive heading;
     # newly created configurations receive the standard licence header.
@@ -818,7 +822,8 @@ def _emit_schema(
             and first_block[6].startswith(prefix)
         ):
             sby_title = first_block[6][len(prefix) :]
-    sby_path.write_text(
+    write_settled(
+        sby_path,
         _sby_script(
             module,
             depth,
@@ -828,7 +833,6 @@ def _emit_schema(
             title=sby_title,
             licensed=sby_licensed,
         ),
-        encoding="utf-8",
     )
 
     return EmitResult(

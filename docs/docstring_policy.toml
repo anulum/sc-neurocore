@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5947
+expected_file_count = 5953
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -613,6 +613,10 @@ path = "tests/test_tools/test_generated_record_comparisons.py"
 rationale = "A committed record that a script writes is compared with its inputs on every push."
 
 [[file]]
+path = "tests/test_tools/test_header_year.py"
+rationale = "The end year of a header follows the change of its file, not the clock alone."
+
+[[file]]
 path = "tests/test_tools/test_host_limits.py"
 rationale = "Hold the rule by which the tools bound a command, on given hosts and on this one."
 
@@ -997,8 +1001,28 @@ path = "tools/engine_wheel_smoke.py"
 rationale = "Short check of an installed engine wheel."
 
 [[file]]
+path = "tools/gen_vivado_project.py"
+rationale = "Write the batch script with which Vivado builds a design for an UltraScale+ part."
+
+[[file]]
+path = "tools/gen_vmin_lif_lut.py"
+rationale = "Generate the softplus lookup table for the Vmin_LIF Verilog module."
+
+[[file]]
 path = "tools/generate_llms_txt.py"
 rationale = "Write docs/llms.txt from the navigation of the site and refuse a stale copy."
+
+[[file]]
+path = "tools/generate_model_descriptors.py"
+rationale = "Generate and maintain the on-disk model descriptor corpus."
+
+[[file]]
+path = "tools/generate_tim_shd_vertex_configs.py"
+rationale = "Generate Vertex AI configs for Tim/CNRS SHD follow-up experiments."
+
+[[file]]
+path = "tools/header_year.py"
+rationale = "Decide which end year the ownership header of a file carries."
 
 [[file]]
 path = "tools/host_limits.py"

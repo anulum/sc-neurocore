@@ -11,7 +11,11 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import write_settled
 
 OUT_DIR = Path("docs/internal/vertex_job_configs")
 TRAINING_URI = "gs://gotm-director-ai-training/sc-neurocore-shd-training/"
@@ -85,6 +89,7 @@ workerPoolSpecs:
 
 
 def main() -> None:
+    """Write the job configurations of every experiment and name the files."""
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     written: list[Path] = []
 
@@ -92,7 +97,8 @@ def main() -> None:
         out_subdir = f"dcls_max_standard_lif_seed{seed}"
         display_name = f"scn-tim-standard-lif-seed{seed}-20260506"
         path = OUT_DIR / f"director_shd_standard_lif_seed{seed}_2026_05_06.yaml"
-        path.write_text(
+        write_settled(
+            path,
             _config(
                 display_name,
                 out_subdir,
@@ -102,7 +108,6 @@ def main() -> None:
                     "SHD_L1_WEIGHT": "0.0",
                 },
             ),
-            encoding="utf-8",
         )
         written.append(path)
 
@@ -110,7 +115,8 @@ def main() -> None:
         out_subdir = f"dcls_max_epsilon_prune_l1e5_seed{seed}"
         display_name = f"scn-tim-eps-prune-l1e5-seed{seed}-20260506"
         path = OUT_DIR / f"director_shd_epsilon_prune_l1e5_seed{seed}_2026_05_06.yaml"
-        path.write_text(
+        write_settled(
+            path,
             _config(
                 display_name,
                 out_subdir,
@@ -125,7 +131,6 @@ def main() -> None:
                     "SHD_FINETUNE_EPOCHS": "20",
                 },
             ),
-            encoding="utf-8",
         )
         written.append(path)
 
@@ -133,7 +138,8 @@ def main() -> None:
         out_subdir = f"dcls_max_standard_lif_iter_eps_l1e5_seed{seed}_20260513"
         display_name = f"scn-tim-stdlif-iter-eps-l1e5-seed{seed}-20260513"
         path = OUT_DIR / (f"director_shd_standard_lif_iter_eps_l1e5_seed{seed}_2026_05_13.yaml")
-        path.write_text(
+        write_settled(
+            path,
             _config(
                 display_name,
                 out_subdir,
@@ -150,7 +156,6 @@ def main() -> None:
                     "SHD_FINETUNE_EPOCHS": "15",
                 },
             ),
-            encoding="utf-8",
         )
         written.append(path)
 
@@ -160,7 +165,8 @@ def main() -> None:
         path = OUT_DIR / (
             f"director_shd_standard_lif_iter_eps_l1e4_h128_seed{seed}_2026_05_20.yaml"
         )
-        path.write_text(
+        write_settled(
+            path,
             _config(
                 display_name,
                 out_subdir,
@@ -178,7 +184,6 @@ def main() -> None:
                     "SHD_FINETUNE_EPOCHS": "15",
                 },
             ),
-            encoding="utf-8",
         )
         written.append(path)
 
@@ -188,7 +193,8 @@ def main() -> None:
         path = OUT_DIR / (
             f"director_shd_standard_lif_iter_eps_l3e5_h256_seed{seed}_2026_05_20.yaml"
         )
-        path.write_text(
+        write_settled(
+            path,
             _config(
                 display_name,
                 out_subdir,
@@ -206,7 +212,6 @@ def main() -> None:
                     "SHD_FINETUNE_EPOCHS": "15",
                 },
             ),
-            encoding="utf-8",
         )
         written.append(path)
 

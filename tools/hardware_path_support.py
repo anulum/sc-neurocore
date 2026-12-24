@@ -35,6 +35,10 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from tools.header_year import settled_text, write_settled
+
 DOCUMENT = REPO_ROOT / "docs" / "_generated" / "hardware_path_support.md"
 
 _HEADER = """\
@@ -154,7 +158,7 @@ def document_problems(path: Path, rendered: str) -> list[str]:
     """
     if not path.is_file():
         return [f"missing hardware path support table: {path.name}"]
-    if path.read_text(encoding="utf-8") != rendered:
+    if path.read_text(encoding="utf-8") != settled_text(rendered, path):
         return [
             f"stale hardware path support table: {path.name} "
             "(run tools/hardware_path_support.py --write)"
@@ -188,7 +192,7 @@ def main(argv: list[str] | None = None) -> int:
     rendered = derive(models)
     if args.write:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered, encoding="utf-8")
+        write_settled(args.output, rendered)
         print(f"Wrote {args.output}")
         return 0
     problems = document_problems(args.output, rendered)

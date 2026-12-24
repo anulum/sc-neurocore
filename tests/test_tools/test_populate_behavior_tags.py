@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from tests.studio_linked_installation import REPOSITORY, SOURCE_PACKAGE, linked_installation
+from tools.header_year import dated_text, present_year
 
 TOOL = Path("tools/populate_behavior_tags.py")
 DESCRIPTORS = Path("neurons/model_descriptors")
@@ -81,7 +82,8 @@ def checkout(tmp_path: Path) -> Path:
     shutil.copytree(SOURCE_PACKAGE / DESCRIPTORS, source / "sc_neurocore" / DESCRIPTORS)
     shutil.copy2(SOURCE_PACKAGE / EVIDENCE, source / "sc_neurocore" / EVIDENCE)
     (tmp_path / "tools").mkdir()
-    for name in ("populate_behavior_tags", "generate_model_descriptors", "host_limits"):
+    names = ("populate_behavior_tags", "generate_model_descriptors", "header_year", "host_limits")
+    for name in names:
         shutil.copy2(REPOSITORY / f"tools/{name}.py", tmp_path / f"tools/{name}.py")
     return tmp_path
 
@@ -115,7 +117,9 @@ def test_the_committed_tags_of_two_models_are_what_the_probe_measures() -> None:
 
 
 def test_a_wrong_tag_and_a_stale_measurement_are_named_and_written_again(checkout: Path) -> None:
-    """Name every kind of difference, then restore exactly the files of the repository.
+    """Name every kind of difference, then restore the files of the repository.
+
+    The descriptor written again is a changed file, so its header names the present year.
 
     Parameters
     ----------
@@ -145,10 +149,13 @@ def test_a_wrong_tag_and_a_stale_measurement_are_named_and_written_again(checkou
         f"  {UNTIMED}: committed ['excitable', 'tonic'] != measured []",
     ]
 
+    before = present_year()
     done = _start(checkout, "--jobs", "2", "--models", FIRING, UNTIMED)
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith("measured 2 model(s); changed 1 tag set(s); rendered 1 ")
-    assert _written(checkout) == committed
+    written, name = _written(checkout), descriptor.name
+    assert written.pop(name) in {dated_text(text, year) for year in (before, present_year())}
+    assert written == {file: held for file, held in committed.items() if file != name}
 
 
 def test_the_digest_of_another_host_is_no_difference(checkout: Path) -> None:

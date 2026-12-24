@@ -18,10 +18,13 @@ import subprocess
 import sys
 import tempfile
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
 import pytest
+
+from tools.header_year import FIRST_END_YEAR, dated_text, end_years
 
 
 def _repo_root() -> Path:
@@ -187,7 +190,7 @@ def test_markdown_snapshot_is_readme_safe() -> None:
     snapshot = tool.render_markdown_snapshot(manifest)
 
     # REUSE-IgnoreStart
-    assert snapshot.splitlines()[:7] == [
+    assert dated_text(snapshot, FIRST_END_YEAR).splitlines()[:7] == [
         "<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->",
         "<!-- Commercial license available -->",
         "<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->",
@@ -200,6 +203,33 @@ def test_markdown_snapshot_is_readme_safe() -> None:
     assert "do not edit counts by hand" in snapshot
     assert f"| Package version | {manifest['project']['version']} |" in snapshot
     assert "Evidence boundary" in snapshot
+
+
+def test_the_inventory_keeps_its_year_until_a_count_changes() -> None:
+    """The turn of the year is no drift; the first changed count in January names the new year."""
+    tool = _load_tool()
+    december = datetime(2026, 12, 31, 23, 59, 59, tzinfo=UTC)
+    january = datetime(2027, 1, 1, tzinfo=UTC)
+    with _tempdir() as repo:
+        _write_portable_fixture(repo)
+        config = tool.load_config(repo)
+        _, markdown_path, readme_path = tool.refresh_outputs(repo, config=config, now=december)
+        held = {path: path.read_bytes() for path in (markdown_path, readme_path)}
+        assert end_years(held[markdown_path].decode()) == {2026}
+
+        tool.assert_outputs_current(repo, config=config, now=january)
+        tool.refresh_outputs(repo, config=config, now=january)
+        assert {path: path.read_bytes() for path in held} == held
+
+        (repo / "tests/test_added.py").write_text("", encoding="utf-8")
+        with pytest.raises(RuntimeError, match="stale generated snapshot"):
+            tool.assert_outputs_current(repo, config=config, now=january)
+        tool.refresh_outputs(repo, config=config, now=january)
+        assert end_years(markdown_path.read_text(encoding="utf-8")) == {2027}
+        assert markdown_path.read_text(encoding="utf-8").strip() in readme_path.read_text(
+            encoding="utf-8"
+        )
+        tool.assert_outputs_current(repo, config=config, now=january)
 
 
 def test_refresh_outputs_updates_configured_readme_block() -> None:

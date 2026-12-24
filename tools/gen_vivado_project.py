@@ -7,17 +7,29 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — UltraScale+ Vivado project generator
 
+"""Write the batch script with which Vivado builds a design for an UltraScale+ part.
+
+A JSON manifest names the top module, the part, the clock, the sources and the constraints.
+"""
+
 from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import sys
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.header_year import write_settled
 
 
 @dataclass(frozen=True)
 class UltraScalePlusSku:
+    """One supported part and the resources that a design may use on it."""
+
     name: str
     part: str
     lut_budget: int
@@ -51,6 +63,8 @@ SUPPORTED_SKUS: dict[str, UltraScalePlusSku] = {
 
 @dataclass(frozen=True)
 class VivadoManifest:
+    """A checked manifest: the design, its part and clock, and existing input files."""
+
     top: str
     sku: UltraScalePlusSku
     clock_mhz: int
@@ -60,6 +74,18 @@ class VivadoManifest:
 
     @property
     def clock_period_ns(self) -> float:
+        """Return the period of the clock in nanoseconds.
+
+        Returns
+        -------
+        float
+            The period.
+
+        Raises
+        ------
+        ValueError
+            If the frequency is not positive.
+        """
         if self.clock_mhz <= 0:
             raise ValueError("clock_mhz must be positive")
         return 1000.0 / float(self.clock_mhz)
@@ -87,6 +113,23 @@ def _paths(root: Path, values: Any, field_name: str) -> tuple[Path, ...]:
 
 
 def load_manifest(path: Path) -> VivadoManifest:
+    """Read a manifest and check every entry of it.
+
+    Parameters
+    ----------
+    path : Path
+        The JSON manifest. Relative paths in it start at its folder.
+
+    Returns
+    -------
+    VivadoManifest
+        The checked manifest with absolute paths.
+
+    Raises
+    ------
+    ValueError
+        If an entry is missing, has the wrong type or names an unknown part.
+    """
     payload = _read_manifest(path)
     root = path.parent.resolve()
     top = payload.get("top")
@@ -114,6 +157,18 @@ def load_manifest(path: Path) -> VivadoManifest:
 
 
 def generate_tcl(manifest: VivadoManifest) -> str:
+    """Return the batch script for a design.
+
+    Parameters
+    ----------
+    manifest : VivadoManifest
+        The checked manifest.
+
+    Returns
+    -------
+    str
+        Tcl with the licence header; its end year is the first one in use.
+    """
     lines = [
         "# SPDX-License-Identifier: AGPL-3.0-or-later",
         "# Commercial license available",
@@ -152,6 +207,7 @@ def generate_tcl(manifest: VivadoManifest) -> str:
 
 
 def sku_baseline() -> dict[str, dict[str, int | str]]:
+    """Return the resources of every supported part, as the baseline file states them."""
     return {
         key: {
             "name": sku.name,
@@ -168,6 +224,7 @@ def sku_baseline() -> dict[str, dict[str, int | str]]:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Return the parser of the command line."""
     parser = argparse.ArgumentParser(description="Generate UltraScale+ Vivado batch Tcl.")
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -176,10 +233,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    """Write the script, and the baseline when it is asked for; print what was written.
+
+    Returns
+    -------
+    int
+        Always 0; a refused manifest ends in an exception.
+    """
     args = build_parser().parse_args()
     manifest = load_manifest(args.manifest)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(generate_tcl(manifest), encoding="utf-8")
+    write_settled(args.output, generate_tcl(manifest))
     if args.baseline_json is not None:
         args.baseline_json.parent.mkdir(parents=True, exist_ok=True)
         args.baseline_json.write_text(

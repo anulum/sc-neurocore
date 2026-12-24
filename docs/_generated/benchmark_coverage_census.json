@@ -2964,7 +2964,8 @@
         "engine/src/ir/printer.rs",
         "engine/src/ir/qformat/fixed_format.rs",
         "engine/src/ir/sv_target.rs",
-        "engine/src/ir/verify.rs"
+        "engine/src/ir/verify.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-20_ultrascale_plus_target.json"
@@ -2995,7 +2996,8 @@
         "engine/src/ir/type_contract.rs",
         "engine/src/ir/verify.rs",
         "engine/src/ir/word.rs",
-        "engine/src/ir/word_contract.rs"
+        "engine/src/ir/word_contract.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-22_scalar_ir_target.json"
@@ -3019,7 +3021,8 @@
         "engine/src/ir/qformat/fixed_format.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
-        "engine/src/ir/verify.rs"
+        "engine/src/ir/verify.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-22_ultrascale_plus_target.json"
@@ -3142,7 +3145,8 @@
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
         "engine/src/ir/word.rs",
-        "engine/src/ir/word_contract.rs"
+        "engine/src/ir/word_contract.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_python_2026-10-23_equation_ir_target.json"
@@ -3936,7 +3940,8 @@
         "engine/src/ir/printer.rs",
         "engine/src/ir/qformat/fixed_format.rs",
         "engine/src/ir/sv_target.rs",
-        "engine/src/ir/verify.rs"
+        "engine/src/ir/verify.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-10-20_ultrascale_plus_target.json"
@@ -3967,7 +3972,8 @@
         "engine/src/ir/type_contract.rs",
         "engine/src/ir/verify.rs",
         "engine/src/ir/word.rs",
-        "engine/src/ir/word_contract.rs"
+        "engine/src/ir/word_contract.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-10-22_scalar_ir_target.json"
@@ -3991,7 +3997,8 @@
         "engine/src/ir/qformat/fixed_format.rs",
         "engine/src/ir/stream_contract.rs",
         "engine/src/ir/sv_target.rs",
-        "engine/src/ir/verify.rs"
+        "engine/src/ir/verify.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-10-22_ultrascale_plus_target.json"
@@ -4020,7 +4027,8 @@
         "engine/src/ir/sv_target.rs",
         "engine/src/ir/verify.rs",
         "engine/src/ir/word.rs",
-        "engine/src/ir/word_contract.rs"
+        "engine/src/ir/word_contract.rs",
+        "tools/gen_vivado_project.py"
       ],
       "currency": "outdated",
       "name": "local_rust_2026-10-23_equation_ir_target.json"

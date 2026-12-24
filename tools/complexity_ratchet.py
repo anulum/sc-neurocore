@@ -37,6 +37,10 @@ from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+from tools.header_year import write_settled
+
 #: The highest complexity a function may have without a ceiling of its own.
 LIMIT = 10
 #: Directories whose Python files are measured.
@@ -346,7 +350,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if problems:
         return 1
     if options.update:
-        ledger.write_text(render_ledger(scores), encoding="utf-8")
+        write_settled(ledger, render_ledger(scores))
     print(f"complexity-ratchet: {len(scores)} functions above {LIMIT}, none above its ceiling")
     return 0
 

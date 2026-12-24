@@ -4,66 +4,113 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - Focused free-test suite (emitter_inventory) from former test_catalogue_formal.py
+# SC-NeuroCore — Inventory and regeneration of the formal catalogue jobs
 
 """Verify catalogue job inventory, source generation and solver retention."""
 
 from __future__ import annotations
 
-import pytest
+from datetime import UTC, datetime
+import importlib.util
+import os
+from pathlib import Path
 import shutil
+import subprocess
 import sys
-from pathlib import (
-    Path,
-)
+from types import ModuleType
+
+import pytest
+
 from tests.catalogue_formal_support import (
     _perfect_class_names,
     CATALOGUE,
     EMITTER,
+    ROOT,
 )
+from tools.header_year import dated_text
 
 
-def test_emitter_lists_every_perfect_model() -> None:
-    """Every perfect class has a generated or explicit curated formal lane."""
-    import importlib.util
-    import sys
+@pytest.fixture(scope="module")
+def emitter() -> ModuleType:
+    """Load the emitter of this checkout.
 
-    name = "emit_catalogue_formal"
-    spec = importlib.util.spec_from_file_location(name, EMITTER)
+    Returns
+    -------
+    ModuleType
+        The module; only its tables are read here.
+    """
+    spec = importlib.util.spec_from_file_location("emit_catalogue_formal_inventory", EMITTER)
     assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
+    module = importlib.util.module_from_spec(spec)
     # Dataclass evaluation requires the module to be registered first.
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def checkout(tmp_path: Path) -> Path:
+    """Lay out a checkout whose formal catalogue the emitter may write.
+
+    Parameters
+    ----------
+    tmp_path : Path
+        The folder of this test.
+
+    Returns
+    -------
+    Path
+        The root of the checkout; its package is the one under test.
+    """
+    (tmp_path / "tools").mkdir()
+    for tool in (EMITTER, ROOT / "tools/header_year.py"):
+        shutil.copyfile(tool, tmp_path / "tools" / tool.name)
+    (tmp_path / "src").symlink_to(ROOT / "src", target_is_directory=True)
+    shutil.copytree(CATALOGUE, tmp_path / CATALOGUE.relative_to(ROOT))
+    return tmp_path
+
+
+def _emit(checkout: Path) -> dict[str, bytes]:
+    """Run the emitter in a checkout and read the catalogue that it leaves.
+
+    Parameters
+    ----------
+    checkout : Path
+        The root of the checkout.
+
+    Returns
+    -------
+    dict[str, bytes]
+        The content of every file by its name.
+    """
+    subprocess.run(
+        [sys.executable, str(checkout / "tools" / EMITTER.name)],
+        cwd=checkout,
+        env={**os.environ, "PYTHONPATH": str(checkout / "src")},
+        check=True,
+        capture_output=True,
+        timeout=300,
+    )
+    return {p.name: p.read_bytes() for p in (checkout / CATALOGUE.relative_to(ROOT)).iterdir()}
+
+
+def test_emitter_lists_every_perfect_model(emitter: ModuleType) -> None:
+    """Every perfect class has a generated or explicit curated formal lane."""
     perfect = _perfect_class_names()
-    mapped = set(mod.CLASS_TO_SCHEMA) | set(mod.CURATED_CLASS_TO_MODULE)
+    mapped = set(emitter.CLASS_TO_SCHEMA) | set(emitter.CURATED_CLASS_TO_MODULE)
     missing = perfect - mapped
     assert not missing, f"perfect models missing from formal emitter: {sorted(missing)}"
 
-    overlap = set(mod.CLASS_TO_SCHEMA) & set(mod.CURATED_CLASS_TO_MODULE)
+    overlap = set(emitter.CLASS_TO_SCHEMA) & set(emitter.CURATED_CLASS_TO_MODULE)
     assert not overlap, f"classes cannot be both generated and curated: {sorted(overlap)}"
 
 
-def test_catalogue_formal_inventory_matches_perfect_count(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Retain enrolled solvers and exact regenerated sources with and without licence headers."""
-    import importlib.util
-    import sys
-
-    name = "emit_catalogue_formal_inventory"
-    spec = importlib.util.spec_from_file_location(name, EMITTER)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-
+def test_catalogue_formal_inventory_matches_perfect_count(emitter: ModuleType) -> None:
+    """Every perfect class has a job, and every job has its circuit and its harness."""
     sby_jobs = sorted(CATALOGUE.glob("*.sby"))
-    assert CATALOGUE.is_dir(), "hdl/formal/catalogue missing — run emit_catalogue_formal.py"
     assert len(sby_jobs) >= len(_perfect_class_names())
     committed_modules = {path.stem for path in sby_jobs}
-    curated_perfect = set(mod.CURATED_CLASS_TO_MODULE.values())
-    assert curated_perfect <= committed_modules
+    assert set(emitter.CURATED_CLASS_TO_MODULE.values()) <= committed_modules
     for sby in sby_jobs:
         module = sby.stem
         assert (CATALOGUE / f"{module}.v").is_file(), f"missing RTL for {module}"
@@ -72,60 +119,24 @@ def test_catalogue_formal_inventory_matches_perfect_count(
         assert "mode bmc" in text or "mode prove" in text
         assert "smtbmc " in text
 
-    # Exercise the public emitter without overwriting the committed job. A solver
-    # repair must survive regeneration of both the job and its inventory row.
-    import json
 
-    monkeypatch.setattr(mod, "OUT_DIR", tmp_path)
-    inventory = json.loads((CATALOGUE / "inventory.json").read_text(encoding="utf-8"))
-    for class_name in ("WangBuzsakiNeuron", "AdaptiveThresholdIFNeuron"):
-        row = next(job for job in inventory["jobs"] if job["class"] == class_name)
-        module = row["module"]
-        shutil.copyfile(CATALOGUE / f"{module}.sby", tmp_path / f"{module}.sby")
-        result = mod.emit_one(class_name)
-        assert result.solver == row["solver"]
-        for suffix in (".v", "_formal.v", ".sby"):
-            name = result.module + suffix
-            assert (tmp_path / name).read_bytes() == (CATALOGUE / name).read_bytes()
-
-
-def test_mckean_uses_only_the_curated_q3232_formal_lane() -> None:
+def test_mckean_uses_only_the_curated_q3232_formal_lane(emitter: ModuleType) -> None:
     """The source McKean identity must not acquire a competing generated core."""
-    import importlib.util
-    import sys
-
-    name = "emit_catalogue_formal_mckean_routing"
-    spec = importlib.util.spec_from_file_location(name, EMITTER)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-
-    assert "McKeanNeuron" not in mod.CLASS_TO_SCHEMA
-    assert mod.CURATED_CLASS_TO_MODULE["McKeanNeuron"] == "mckean"
+    assert "McKeanNeuron" not in emitter.CLASS_TO_SCHEMA
+    assert emitter.CURATED_CLASS_TO_MODULE["McKeanNeuron"] == "mckean"
     assert not list(CATALOGUE.glob("sc_mckeanneuron*"))
     for suffix in (".v", "_formal.v", ".sby"):
         assert (CATALOGUE / f"mckean{suffix}").is_file()
     assert "| McKeanNeuron |" not in (CATALOGUE / "INVENTORY.md").read_text(encoding="utf-8")
 
 
-def test_catalogue_formal_rtl_is_equation_compiler_output() -> None:
+def test_catalogue_formal_rtl_is_equation_compiler_output(emitter: ModuleType) -> None:
     """Generic RTL is compiler output; curated RTL remains explicit and real."""
-    import importlib.util
-    import sys
-
-    name = "emit_catalogue_formal_rtl"
-    spec = importlib.util.spec_from_file_location(name, EMITTER)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-
     for rtl in sorted(CATALOGUE.glob("sc_*.v")):
         if rtl.name.endswith("_formal.v"):
             continue
         text = rtl.read_text(encoding="utf-8")
-        if rtl.stem in mod.CURATED_FORMAL_MODULES:
+        if rtl.stem in emitter.CURATED_FORMAL_MODULES:
             assert "output " in text
         else:
             assert "Auto-generated by SC-NeuroCore equation compiler" in text
@@ -133,32 +144,20 @@ def test_catalogue_formal_rtl_is_equation_compiler_output() -> None:
         assert "module " in text
 
 
-def test_all_generated_catalogue_rtl_matches_the_maintained_emitter(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Regenerate every generic catalogue DUT and report all source drift in one result."""
-    import importlib.util
+def test_a_second_emission_changes_no_file(checkout: Path) -> None:
+    """The committed sources, solvers, inventory and header years are what the emitter writes."""
+    committed = {p.name: p.read_bytes() for p in CATALOGUE.iterdir()}
+    emitted = _emit(checkout)
+    different = sorted(n for n in emitted.keys() | committed if emitted.get(n) != committed.get(n))
+    assert not different, f"the catalogue differs from its emitter: {different}"
 
-    spec = importlib.util.spec_from_file_location("emit_catalogue_formal_regeneration", EMITTER)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    monkeypatch.setattr(module, "OUT_DIR", tmp_path)
-    for path in CATALOGUE.glob("*.sby"):
-        shutil.copyfile(path, tmp_path / path.name)
-    for name in set(module.CURATED_CLASS_TO_MODULE.values()):
-        for suffix in (".v", "_formal.v"):
-            shutil.copyfile(CATALOGUE / (name + suffix), tmp_path / (name + suffix))
-    module.emit_all()
-    import json
 
-    inventory = json.loads((tmp_path / "inventory.json").read_text(encoding="utf-8"))
-    different = []
-    for row in inventory["jobs"] + inventory["retained_jobs"]:
-        if row["origin"] != "generated":
-            continue
-        name = row["module"] + ".v"
-        if (tmp_path / name).read_bytes() != (CATALOGUE / name).read_bytes():
-            different.append(row["module"])
-    assert not different, f"catalogue RTL differs from maintained generator: {different}"
+def test_a_missing_circuit_is_written_again_with_the_present_year(checkout: Path) -> None:
+    """New circuit text names the year of its writing, and nothing else in it differs."""
+    circuit = checkout / CATALOGUE.relative_to(ROOT) / "sc_wang_buzsaki.v"
+    committed = circuit.read_text(encoding="utf-8")
+    circuit.unlink()
+    before = datetime.now(UTC).year
+    written = _emit(checkout)[circuit.name].decode()
+    years = {before, datetime.now(UTC).year}
+    assert written in {dated_text(committed, year) for year in years}
