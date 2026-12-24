@@ -66104,11 +66104,17 @@ Attributes
 spec : ExperimentSpec
     The experiment re-resolved in this process.
 identity_sha256 : str
-    Identity digest of the re-resolved experiment; equal to the pack's.
+    Identity digest that the pack is sealed under.
 runtime_differences : tuple of str
-    Runtime fields that differ from the sealed environment. Non-empty only
+    Runtime fields that differ from the sealed environment, and
+    ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
     when the caller admitted runtime drift explicitly.
+descriptor_revision : mapping, optional
+    The ``sealed`` and the ``installed`` digest of a model descriptor that
+    changed although its contract did not.
 
+- **installed_identity_sha256**()
+  - Return the identity digest of the experiment as it resolves here.
 
 ### Function `experiment_identity(public)`
 Return the scientific blocks of a public specification.
@@ -66213,8 +66219,9 @@ Parameters
 pack : mapping
     A supported Studio replay pack.
 allow_runtime_drift : bool
-    Admit a package, interpreter, NumPy or platform difference and report
-    it, instead of refusing. Never implicit.
+    Admit a package, interpreter, NumPy or platform difference, or a model
+    descriptor revised without a change of its contract, and report it,
+    instead of refusing. Never implicit.
 max_steps : int
     Largest synchronous step count for the re-resolved run.
 
@@ -66265,7 +66272,8 @@ Parameters
 pack : mapping
     A supported Studio replay pack.
 allow_runtime_drift : bool
-    Admit and report a runtime difference instead of refusing.
+    Admit and report a runtime difference or a revised model descriptor
+    instead of refusing.
 tolerance : float
     Largest absolute state deviation still called a match.
 max_steps : int
@@ -66274,8 +66282,9 @@ max_steps : int
 Returns
 -------
 dict
-    The comparison outcome with the admitted experiment digests and any
-    runtime differences.
+    The comparison outcome with the sealed identity digest, the digests of
+    the experiment as it resolves here, any runtime differences, and both
+    digests of a revised model descriptor.
 
 Raises
 ------

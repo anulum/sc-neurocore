@@ -129,7 +129,8 @@ python -m sc_neurocore.studio.replay_pack pack.json
 `--json` prints the whole outcome, `--tolerance` sets the largest absolute state
 deviation still called a match (the default is exact), and
 `--allow-runtime-drift` admits a different package, interpreter, NumPy or
-platform and reports it rather than refusing.
+platform, or a [revised model descriptor](#a-revised-model-descriptor), and
+reports it rather than refusing.
 
 ### Identity versus runtime
 
@@ -142,6 +143,19 @@ The digest describes the JSON value, not the Python object. A pack that a
 browser saved has been through JavaScript's single number type, which narrows
 `1000.0` to `1000`; that is the same experiment and the digest says so.
 
+### A revised model descriptor
+
+The model revision holds the digest of the whole descriptor file. That file also
+has tags, texts and evidence, which no run reads, and a release can correct them.
+A second digest, `descriptor_contract_digest`, covers the name, state, parameters,
+integration, dynamics and acceptance criteria. If the file digest is the only
+difference between the sealed and the installed experiment, the change counts as
+drift: refused by default, and with `--allow-runtime-drift` run and reported as
+`model.descriptor_sha256`. The outcome then names both file digests in
+`descriptor_revision`, keeps the sealed `experiment_identity_sha256`, and adds
+the present one as `installed_experiment_identity_sha256`. Another contract,
+module or schema digest is another model, and no option admits it.
+
 ### What a replay refuses
 
 | Stage | Refused when |
@@ -149,7 +163,7 @@ browser saved has been through JavaScript's single number type, which narrows
 | `schema` | Unsupported pack version, a missing block, a document whose sealed digest does not describe its own specification, an unreadable or oversized file |
 | `request` | The pack carries a request field this contract does not execute |
 | `identity` | The sealed request no longer resolves here, or resolves to a different experiment |
-| `revision` | The model's own revision differs |
+| `revision` | The model's own revision differs; for a revised descriptor alone only if drift was not admitted |
 | `runtime` | The sealed environment is not this one, and drift was not admitted |
 
 Nothing runs until every refusal has been ruled out.

@@ -78,7 +78,7 @@ STOCHASTIC_EQUATIONS = {
 
 # A growing state: from 2**53 on every double is whole, so its trace and its
 # drive leave a browser with other integer digits than Python would write.
-DIVERGING_EQUATIONS = {
+DIVERGING_EQUATIONS: dict[str, Any] = {
     "equations": ["dv/dt = v + I"],
     "threshold": "v > ceiling",
     "reset": "v = 0",
@@ -93,6 +93,17 @@ DIVERGING_EQUATIONS = {
 def _run(request: dict[str, Any]) -> dict[str, Any]:
     """Resolve and run a request the way the Studio does."""
     return run_experiment(resolve_experiment(request))
+
+
+def _reseal_model(pack: dict[str, Any], **changes: str | None) -> None:
+    """Seal a pack as an installation would whose model block had other digests."""
+    model = pack["experiment"]["model"]
+    for name, digest in changes.items():
+        if digest is None:
+            del model[name]
+        else:
+            model[name] = digest
+    pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
 
 
 #: Replay a pack in a fresh process and report the outcome and whether the model
@@ -663,6 +674,97 @@ class TestRefusalsBeforeExecution:
         assert admitted["verdict"] == "match"
         assert admitted["runtime_differences"] == ["package_version"]
 
+    def test_a_revised_descriptor_is_refused_unless_drift_is_admitted(self) -> None:
+        """New tags in a descriptor are drift: refused by default, reported when admitted."""
+        pack = build_replay_pack(ADEX)
+        installed = pack["experiment"]["model"]["descriptor_sha256"]
+        here = pack["experiment_identity_sha256"]
+        _reseal_model(pack, descriptor_sha256="0" * 64)
+
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack)
+        assert refusal.value.stage == "revision"
+        assert refusal.value.differences == ("model.descriptor_sha256",)
+        assert "the installed descriptor of the model is not the sealed one" in refusal.value.reason
+
+        admitted = replay_pack(pack, allow_runtime_drift=True)
+        assert admitted["verdict"] == "match"
+        assert admitted["runtime_differences"] == ["model.descriptor_sha256"]
+        assert admitted["descriptor_revision"] == {"sealed": "0" * 64, "installed": installed}
+        assert admitted["experiment_identity_sha256"] == pack["experiment_identity_sha256"]
+        assert (
+            admitted["installed_experiment_identity_sha256"]
+            == here
+            != pack["experiment_identity_sha256"]
+        )
+
+    def test_an_unchanged_descriptor_is_no_revision(self) -> None:
+        """Both identities are the same where nothing was revised."""
+        pack = build_replay_pack(ADEX)
+        outcome = replay_pack(pack)
+        assert outcome["descriptor_revision"] is None
+        assert outcome["runtime_differences"] == []
+        assert (
+            outcome["installed_experiment_identity_sha256"]
+            == outcome["experiment_identity_sha256"]
+            == pack["experiment_identity_sha256"]
+        )
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"descriptor_contract_digest": "0" * 64},
+            {"descriptor_contract_digest": None},
+            {"module_sha256": "0" * 64},
+            {"schema_sha256": "0" * 64},
+        ],
+        ids=["contract", "no-contract", "module", "schema"],
+    )
+    def test_no_drift_admits_another_model(self, changes: dict[str, str | None]) -> None:
+        """A descriptor revision covers no change of the contract, the code or the schema."""
+        pack = build_replay_pack(ADEX)
+        _reseal_model(pack, descriptor_sha256="0" * 64, **changes)
+
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack, allow_runtime_drift=True)
+
+        assert refusal.value.stage == "revision"
+        assert refusal.value.differences == ("model",)
+
+    def test_a_revised_descriptor_excuses_no_other_block(self) -> None:
+        """Another time step stays another experiment beside a revised descriptor."""
+        pack = build_replay_pack(ADEX)
+        pack["experiment"] = resolve_experiment({**ADEX, "dt": 0.02}).public
+        _reseal_model(pack, descriptor_sha256="0" * 64)
+
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack, allow_runtime_drift=True)
+
+        assert refusal.value.stage == "revision"
+        assert {"model", "numerical", "steps"} <= set(refusal.value.differences)
+
+    @pytest.mark.parametrize(
+        ("sealed_request", "model"),
+        [
+            (ADEX, "AdExNeuron"),
+            ({**STOCHASTIC_EQUATIONS, "seed": 7}, {"descriptor_sha256": "0" * 64}),
+        ],
+        ids=["text-for-a-model", "model-of-equations"],
+    )
+    def test_a_foreign_model_block_is_no_revision(
+        self, sealed_request: dict[str, Any], model: object
+    ) -> None:
+        """Text in place of the model, or a model beside equations, is refused."""
+        pack = build_replay_pack(sealed_request)
+        pack["experiment"]["model"] = model
+        pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
+
+        with pytest.raises(ReplayRejected) as refusal:
+            verify_replay_pack(pack, allow_runtime_drift=True)
+
+        assert refusal.value.stage == "revision"
+        assert refusal.value.differences == ("model",)
+
     def test_a_malformed_document_is_refused(self) -> None:
         """A document that is not a complete pack object is refused at the schema stage."""
         with pytest.raises(ReplayRejected) as refusal:
@@ -861,6 +963,22 @@ class TestPublicRunner:
                 "runtime drift admitted: platform" if mode == "drift" else "match-within-tolerance"
             ) in captured.out
 
+    def test_the_command_names_both_descriptors(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """An admitted descriptor revision is printed with both digests."""
+        pack = build_replay_pack(LAPICQUE)
+        installed = pack["experiment"]["model"]["descriptor_sha256"]
+        _reseal_model(pack, descriptor_sha256="0" * 64)
+        path = tmp_path / "revised.json"
+        path.write_text(json.dumps(pack), encoding="utf-8")
+
+        assert main([str(path), "--allow-runtime-drift"]) == 0
+
+        printed = capsys.readouterr().out
+        assert "runtime drift admitted: model.descriptor_sha256" in printed
+        assert f"descriptor: sealed {'0' * 64}, here {installed}" in printed
+
     def _run_runner(
         self, tmp_path: Path, pack: dict[str, Any], *args: str
     ) -> subprocess.CompletedProcess[str]:
@@ -925,6 +1043,7 @@ class TestPublicRunner:
         assert admitted.returncode == 0, admitted.stderr
         assert "verdict: match" in admitted.stdout
         assert "runtime drift admitted: platform" in admitted.stdout
+        assert "descriptor: sealed" not in admitted.stdout
 
     def test_a_tolerance_is_honoured_from_the_command_line(self, tmp_path: Path) -> None:
         """A tolerance given on the command line turns a tiny deviation into a match within tolerance."""

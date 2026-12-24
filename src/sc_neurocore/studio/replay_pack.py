@@ -34,7 +34,8 @@ replay never "passes" because two spike counts happen to agree.
 Verification refuses before anything executes: an unsupported schema, a model
 that is not in the installed catalogue, an experiment identity that no longer
 resolves the same way, a drifted model revision, or a drifted runtime. Runtime
-drift can be admitted explicitly, never silently.
+drift can be admitted explicitly, never silently. A model descriptor that changed
+only in what no run reads, such as its tags, counts as runtime drift.
 """
 
 from __future__ import annotations
@@ -120,6 +121,9 @@ ODE_REQUEST_FIELDS = (
     "trial",
 )
 
+#: Name of a revised model descriptor among the differences of a replay.
+_DESCRIPTOR_DIGEST = "model.descriptor_sha256"
+
 RefusalStage = Literal["schema", "request", "identity", "revision", "runtime"]
 Verdict = Literal["match", "match-within-tolerance", "mismatch"]
 
@@ -164,15 +168,28 @@ class ReplayAdmission:
     spec : ExperimentSpec
         The experiment re-resolved in this process.
     identity_sha256 : str
-        Identity digest of the re-resolved experiment; equal to the pack's.
+        Identity digest that the pack is sealed under.
     runtime_differences : tuple of str
-        Runtime fields that differ from the sealed environment. Non-empty only
+        Runtime fields that differ from the sealed environment, and
+        ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
         when the caller admitted runtime drift explicitly.
+    descriptor_revision : mapping, optional
+        The ``sealed`` and the ``installed`` digest of a model descriptor that
+        changed although its contract did not.
     """
 
     spec: ExperimentSpec
     identity_sha256: str
     runtime_differences: tuple[str, ...] = field(default=())
+    descriptor_revision: Mapping[str, object] | None = field(default=None)
+
+    @property
+    def installed_identity_sha256(self) -> str:
+        """Return the identity digest of the experiment as it resolves here.
+
+        It differs from the sealed one only by an admitted descriptor revision.
+        """
+        return experiment_identity_sha256(self.spec.public)
 
 
 def _canonical_json(value: Any) -> Any:
@@ -546,6 +563,27 @@ def _admit_runtime(pack: Mapping[str, Any], *, allow_runtime_drift: bool) -> tup
     return differences
 
 
+def _descriptor_revision(
+    sealed: Mapping[str, Any], installed: Mapping[str, Any]
+) -> dict[str, object] | None:
+    """Return both descriptor digests if two experiments differ in nothing else.
+
+    A descriptor also holds tags, texts and evidence, which no run reads. The
+    contract digest covers the rest of it, so the model is the same where that
+    digest is. Without a contract digest nothing shows it.
+    """
+    was = sealed.get("model")
+    now = installed.get("model", {})
+    if (
+        isinstance(was, Mapping)
+        and now.get("descriptor_contract_digest")
+        and _block_differences(sealed, installed) == ["model"]
+        and _block_differences(was, now) == ["descriptor_sha256"]
+    ):
+        return {"sealed": was.get("descriptor_sha256"), "installed": now["descriptor_sha256"]}
+    return None
+
+
 def verify_replay_pack(
     pack: Mapping[str, Any],
     *,
@@ -563,8 +601,9 @@ def verify_replay_pack(
     pack : mapping
         A supported Studio replay pack.
     allow_runtime_drift : bool
-        Admit a package, interpreter, NumPy or platform difference and report
-        it, instead of refusing. Never implicit.
+        Admit a package, interpreter, NumPy or platform difference, or a model
+        descriptor revised without a change of its contract, and report it,
+        instead of refusing. Never implicit.
     max_steps : int
         Largest synchronous step count for the re-resolved run.
 
@@ -603,19 +642,36 @@ def verify_replay_pack(
         ) from exc
     public = spec.public
     identity = experiment_identity_sha256(public)
+    revision = None
     if identity != document["experiment_identity_sha256"]:
         sealed_identity = experiment_identity(document["experiment"])
-        differences = _block_differences(sealed_identity, experiment_identity(public))
-        raise ReplayRejected(
-            stage="identity" if "model" not in differences else "revision",
-            reason=(
-                "the installed package resolves a different experiment from the sealed one; "
-                f"differing blocks: {', '.join(differences) or 'none named'}"
-            ),
-            differences=differences,
-        )
+        revision = _descriptor_revision(sealed_identity, experiment_identity(public))
+        if revision is None:
+            differences = _block_differences(sealed_identity, experiment_identity(public))
+            raise ReplayRejected(
+                stage="identity" if "model" not in differences else "revision",
+                reason=(
+                    "the installed package resolves a different experiment from the sealed one; "
+                    f"differing blocks: {', '.join(differences) or 'none named'}"
+                ),
+                differences=differences,
+            )
+        if not allow_runtime_drift:
+            raise ReplayRejected(
+                stage="revision",
+                reason=(
+                    "the installed descriptor of the model is not the sealed one, although "
+                    "everything that a run reads from it is the same; "
+                    "replay with runtime drift admitted if the difference is acceptable"
+                ),
+                differences=[_DESCRIPTOR_DIGEST],
+            )
+        runtime_differences = (*runtime_differences, _DESCRIPTOR_DIGEST)
     return ReplayAdmission(
-        spec=spec, identity_sha256=identity, runtime_differences=runtime_differences
+        spec=spec,
+        identity_sha256=document["experiment_identity_sha256"],
+        runtime_differences=runtime_differences,
+        descriptor_revision=revision,
     )
 
 
@@ -802,7 +858,8 @@ def replay_pack(
     pack : mapping
         A supported Studio replay pack.
     allow_runtime_drift : bool
-        Admit and report a runtime difference instead of refusing.
+        Admit and report a runtime difference or a revised model descriptor
+        instead of refusing.
     tolerance : float
         Largest absolute state deviation still called a match.
     max_steps : int
@@ -811,8 +868,9 @@ def replay_pack(
     Returns
     -------
     dict
-        The comparison outcome with the admitted experiment digests and any
-        runtime differences.
+        The comparison outcome with the sealed identity digest, the digests of
+        the experiment as it resolves here, any runtime differences, and both
+        digests of a revised model descriptor.
 
     Raises
     ------
@@ -828,7 +886,9 @@ def replay_pack(
     outcome = compare_to_expectation(pack["expectation"], result, tolerance=tolerance)
     outcome["experiment_sha256"] = admission.spec.experiment_sha256
     outcome["experiment_identity_sha256"] = admission.identity_sha256
+    outcome["installed_experiment_identity_sha256"] = admission.installed_identity_sha256
     outcome["runtime_differences"] = list(admission.runtime_differences)
+    outcome["descriptor_revision"] = admission.descriptor_revision
     return outcome
 
 
@@ -882,7 +942,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--allow-runtime-drift",
         action="store_true",
-        help="admit a package, interpreter, NumPy or platform difference and report it",
+        help="admit a package, interpreter, NumPy or platform difference, or new tags and "
+        "texts in the descriptor of the model, and report it",
     )
     parser.add_argument(
         "--tolerance",
@@ -911,6 +972,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  - {difference}")
         for difference in outcome["runtime_differences"]:
             print(f"  ~ runtime drift admitted: {difference}")
+        if revision := outcome["descriptor_revision"]:
+            print(f"  ~ descriptor: sealed {revision['sealed']}, here {revision['installed']}")
     return 0 if outcome["verdict"] != "mismatch" else 1
 
 

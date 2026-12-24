@@ -14,13 +14,20 @@ recorded requests. Keep the original seals and expectations intact.
 
 from __future__ import annotations
 
+import hashlib
 import math
 from pathlib import Path
 
 import pytest
 
+from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.studio.experiment_spec import ExperimentRejected
-from sc_neurocore.studio.replay_pack import build_replay_pack, load_replay_pack, replay_pack
+from sc_neurocore.studio.replay_pack import (
+    build_replay_pack,
+    load_replay_pack,
+    replay_pack,
+    verify_replay_pack,
+)
 
 _ARCHIVE = Path(__file__).parent / "fixtures" / "studio" / "native_clock_v2"
 
@@ -42,6 +49,29 @@ def test_v2_replays_original_clock_and_complete_trace(
     assert outcome["observed"]["n_steps"] == count
     assert outcome["observed"]["spikes"] == archived["expectation"]["spikes"]
     assert outcome["observed"]["states"] == archived["expectation"]["states"]
+
+
+def test_a_pack_from_before_new_behaviour_tags_names_both_descriptors() -> None:
+    """The tags of the astrocyte were measured again after this pack was sealed."""
+    archived = load_replay_pack(_ARCHIVE / "astrocyte.json")
+    installed = hashlib.sha256(descriptor_path("AstrocyteModel").read_bytes()).hexdigest()
+
+    outcome = replay_pack(archived, allow_runtime_drift=True)
+
+    assert outcome["descriptor_revision"] == {
+        "sealed": archived["experiment"]["model"]["descriptor_sha256"],
+        "installed": installed,
+    }
+    assert "model.descriptor_sha256" in outcome["runtime_differences"]
+    admission = verify_replay_pack(archived, allow_runtime_drift=True)
+    current = admission.spec.public["model"]
+    assert {
+        name: (value, current[name])
+        for name, value in archived["experiment"]["model"].items()
+        if value != current[name]
+    } == {
+        "descriptor_sha256": (outcome["descriptor_revision"]["sealed"], installed),
+    }
 
 
 def test_new_export_counts_the_exact_decimal_boundary() -> None:
