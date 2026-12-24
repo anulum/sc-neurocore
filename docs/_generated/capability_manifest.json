@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5855
+    "test_files": 5857
   },
   "documentation": {
     "public_pages": [
@@ -7010,6 +7010,7 @@
       "tests/test_nir_bridge/test_fpga_scnir_manifest.py",
       "tests/test_nir_bridge/test_fpga_scnir_metadata.py",
       "tests/test_nir_bridge/test_framework_parameter_encoding.py",
+      "tests/test_nir_bridge/test_graph_boundary.py",
       "tests/test_nir_bridge/test_graph_identity.py",
       "tests/test_nir_bridge/test_interchange_notes.py",
       "tests/test_nir_bridge/test_neuron_graph_architecture.py",
@@ -7023,6 +7024,7 @@
       "tests/test_nir_bridge/test_neuron_graph_metadata_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_post_weight_delay.py",
       "tests/test_nir_bridge/test_nir_graph_ci_gate.py",
+      "tests/test_nir_bridge/test_nir_versions.py",
       "tests/test_nir_bridge/test_node_map.py",
       "tests/test_nir_bridge/test_node_map_state_and_shapes.py",
       "tests/test_nir_bridge/test_numeric_round_trip.py",

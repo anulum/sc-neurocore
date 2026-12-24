@@ -993,7 +993,6 @@
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_connection_routing.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/fpga_neuron_rtl.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/neuromorphic_adapters.py",
-  "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/parser.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/quantise_params.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/silicon_mapping.py",
   "${SC_NEUROCORE_SOURCE_ROOT-*}/src/sc_neurocore/nir_bridge/snntorch_bridge.py",

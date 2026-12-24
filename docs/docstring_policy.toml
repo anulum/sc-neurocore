@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5916
+expected_file_count = 5918
 
 [[file]]
 path = "scripts/validate_configs.py"
@@ -323,6 +323,14 @@ rationale = "HDF5 and Julia in one test process"
 [[file]]
 path = "tests/test_network_step_observers.py"
 rationale = "A network hands the spikes of every step to its observers, and only on a backend that can."
+
+[[file]]
+path = "tests/test_nir_bridge/test_graph_boundary.py"
+rationale = "Give the NIR importer graphs, files and environments that it cannot use."
+
+[[file]]
+path = "tests/test_nir_bridge/test_nir_versions.py"
+rationale = "Export and import with whichever supported NIR version is installed."
 
 [[file]]
 path = "tests/test_nir_bridge/test_node_map_state_and_shapes.py"

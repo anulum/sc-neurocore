@@ -329,6 +329,41 @@ def test_qualified_nir_inference_closes_all_new_interoperability_modules() -> No
         assert f"*/nir_bridge/{module}.py" in commands
 
 
+def test_the_union_counts_the_statements_of_both_nir_profiles() -> None:
+    """The legs with snnTorch and with NIR 1.0.4 hand over what no shard can run.
+
+    The installed package is measured there against a gate of its own; the union's data come
+    from the checkout under the repository's configuration, which alone they combine with.
+    """
+    steps = ci_job("test-nir-interoperability")["steps"]
+    record = next(
+        step
+        for step in steps
+        if step.get("name") == "Record this profile's statements for the coverage union"
+    )
+    assert "if" not in record
+    assert record["env"]["PYTHONPATH"] == "src:."
+    assert record["env"]["SC_NEUROCORE_SOURCE_ROOT"] == "${{ github.workspace }}"
+    assert "python -m coverage run -m pytest" in record["run"]
+    assert "--rcfile" not in record["run"]
+    for name in ("nir_versions", "snntorch_bridge", "snntorch_bridge_refusals"):
+        assert f"tests/test_nir_bridge/test_{name}.py" in record["run"]
+    upload = steps[steps.index(record) + 1]["with"]
+    assert upload["if-no-files-found"] == "error"
+    assert upload["include-hidden-files"] is True
+    folder = upload["path"].replace("${{ runner.temp }}", "$RUNNER_TEMP")
+    assert f'COVERAGE_FILE="{folder}.coverage.nir-${{{{ matrix.profile }}}}"' in record["run"]
+    union = ci_job("coverage-union")
+    assert "test-nir-interoperability" in union["needs"]
+    pattern = upload["name"].replace("${{ matrix.profile }}", "*")
+    download = next(
+        step for step in union["steps"] if step.get("with", {}).get("pattern") == pattern
+    )
+    assert download["with"]["merge-multiple"] is True
+    gate = next(step for step in union["steps"] if step.get("name") == "Coverage union gate")
+    assert download["with"]["path"] == gate["env"]["SCN_EXTRA_COVERAGE_DIR"]
+
+
 def test_hosted_full_suite_uses_memory_reclaiming_batches() -> None:
     """Run every matrix leg in bounded batches without weakening coverage."""
     workflow_text = ci_job_text("test")
@@ -398,6 +433,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         "RECORDER_RESULT": "${{ needs.recorder-coverage.result }}",
         "GPU_REFUSAL_RESULT": "${{ needs.gpu-software-adapter-refusal.result }}",
         "STORAGE_IDENTITY_RESULT": "${{ needs.storage-identity-acceptance.result }}",
+        "NIR_INTEROPERABILITY_RESULT": "${{ needs.test-nir-interoperability.result }}",
         "DESKTOP_BUNDLE_RESULT": "${{ needs.studio-desktop-runtime.result }}",
         "FRONTEND_COVERAGE_RESULT": "${{ needs.frontend-coverage-ratchet.result }}",
     }
@@ -406,6 +442,7 @@ def test_sharded_coverage_is_gated_once_on_the_complete_union() -> None:
         '&& test "$WINDOWS_RESULT" = success '
         '&& test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success '
         '&& test "$STORAGE_IDENTITY_RESULT" = success '
+        '&& test "$NIR_INTEROPERABILITY_RESULT" = success '
         '&& test "$DESKTOP_BUNDLE_RESULT" = success '
         '&& test "$FRONTEND_COVERAGE_RESULT" = success'
     )
@@ -930,6 +967,8 @@ def _recorder_allowances(
     table: dict[str, tuple[set[int], set[tuple[int, int]]]] = {}
     for key, value in zip(allowed[0].keys, allowed[0].values, strict=True):
         assert key is not None and isinstance(value, ast.Tuple) and len(value.elts) == 2
+        lines: set[int]
+        arcs: set[tuple[int, int]]
         lines, arcs = (
             set() if ast.unparse(part) == "set()" else ast.literal_eval(part) for part in value.elts
         )
@@ -1143,6 +1182,7 @@ def test_every_recorder_importing_test_feeds_the_linux_recorder_data() -> None:
         "RECORDER_RESULT",
         "GPU_REFUSAL_RESULT",
         "STORAGE_IDENTITY_RESULT",
+        "NIR_INTEROPERABILITY_RESULT",
         "DESKTOP_BUNDLE_RESULT",
         "FRONTEND_COVERAGE_RESULT",
         "SHARD_PLAN_RESULT",
@@ -1173,6 +1213,7 @@ def test_evidence_result_controls_the_actual_primary_union_shell(
         RECORDER_RESULT="success",
         GPU_REFUSAL_RESULT="success",
         STORAGE_IDENTITY_RESULT="success",
+        NIR_INTEROPERABILITY_RESULT="success",
         DESKTOP_BUNDLE_RESULT="success",
         FRONTEND_COVERAGE_RESULT="success",
     )

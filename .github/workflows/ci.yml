@@ -3558,6 +3558,7 @@ jobs:
       - recorder-coverage
       - gpu-software-adapter-refusal
       - storage-identity-acceptance
+      - test-nir-interoperability
       - studio-desktop-runtime
       - frontend-coverage-ratchet
     # A skipped job would report success to branch protection, so this job
@@ -3577,6 +3578,7 @@ jobs:
           RECORDER_RESULT: ${{ needs.recorder-coverage.result }}
           GPU_REFUSAL_RESULT: ${{ needs.gpu-software-adapter-refusal.result }}
           STORAGE_IDENTITY_RESULT: ${{ needs.storage-identity-acceptance.result }}
+          NIR_INTEROPERABILITY_RESULT: ${{ needs.test-nir-interoperability.result }}
           DESKTOP_BUNDLE_RESULT: ${{ needs.studio-desktop-runtime.result }}
           FRONTEND_COVERAGE_RESULT: ${{ needs.frontend-coverage-ratchet.result }}
         shell: bash
@@ -3585,6 +3587,7 @@ jobs:
           && test "$WINDOWS_RESULT" = success
           && test "$RECORDER_RESULT" = success && test "$GPU_REFUSAL_RESULT" = success
           && test "$STORAGE_IDENTITY_RESULT" = success
+          && test "$NIR_INTEROPERABILITY_RESULT" = success
           && test "$DESKTOP_BUNDLE_RESULT" = success
           && test "$FRONTEND_COVERAGE_RESULT" = success
 
@@ -3658,6 +3661,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: storage-identity-coverage
+          path: ${{ runner.temp }}/shd-platform-coverage
+
+      - name: Retrieve the coverage of both NIR interoperability profiles
+        if: ${{ !cancelled() }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: nir-interoperability-coverage-*
+          merge-multiple: true
           path: ${{ runner.temp }}/shd-platform-coverage
 
       - name: Retrieve the native window's coverage
@@ -4213,12 +4224,40 @@ jobs:
             -o pythonpath= -o addopts= --import-mode=importlib \
             --confcutdir="$GITHUB_WORKSPACE/tests/test_nir_bridge" -q --junitxml=nir-profile.xml
 
+      - name: Record this profile's statements for the coverage union
+        # The union counts the statements of the checkout under the repository's own configuration.
+        # Only this job has snnTorch and, with NIR 1.0.4, the oldest NIR version of a profile.
+        env:
+          PYTHONPATH: src:.
+          SC_NEUROCORE_SOURCE_ROOT: ${{ github.workspace }}
+        run: |
+          files=(tests/test_nir_bridge/test_nir_versions.py)
+          if [[ "${{ matrix.profile }}" == snntorch ]]; then
+            files+=(tests/test_nir_bridge/test_snntorch_bridge.py
+              tests/test_nir_bridge/test_snntorch_bridge_refusals.py
+              tests/test_nir_bridge/test_snntorch_bridge_export.py)
+          fi
+          mkdir -p "$RUNNER_TEMP/nir-union"
+          COVERAGE_FILE="$RUNNER_TEMP/nir-union/.coverage.nir-${{ matrix.profile }}" \
+            python -m coverage run -m pytest -q -o addopts= --confcutdir=tests/test_nir_bridge \
+            "${files[@]}" --junitxml="$RUNNER_TEMP/nir-union.xml"
+
+      - name: Preserve this profile's statements for the coverage union
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: nir-interoperability-coverage-${{ matrix.profile }}
+          path: ${{ runner.temp }}/nir-union/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Require actual cases and zero supported-profile skips
         working-directory: ${{ runner.temp }}
         run: |
           python - <<'PY'
           import xml.etree.ElementTree as ET
-          cases = ET.parse("nir-profile.xml").findall(".//testcase")
+          cases = [case for report in ("nir-profile.xml", "nir-union.xml")
+                   for case in ET.parse(report).findall(".//testcase")]
           assert cases, "No real interoperability cases ran"
           assert all(case.find("skipped") is None for case in cases), "Supported-profile case skipped"
           assert all(case.find("failure") is None and case.find("error") is None for case in cases)
