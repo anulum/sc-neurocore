@@ -189,8 +189,18 @@ PYTHONPATH=src python3 -m pytest tests/test_constants.py -q
 ### 5.1 The Rust engine has its own copies
 
 The LIF neurons of the engine (`engine/src/neurons/`) contain their own copies of the
-defaults (`tau_mem = 20.0`, `v_threshold = 1.0` and others). No build step and no test
-compares the two lists: whoever changes a value here changes the Rust source too.
+defaults (`tau_mem = 20.0`, `v_threshold = 1.0` and others). Both languages compare their
+LIF defaults with one table, `engine/tests/lif_defaults.toml`. It holds the values of the
+stochastic and of the fixed-point neuron and a short trajectory of each, so a change on one
+side fails until the table and the other side follow:
+
+```bash
+python -m pytest tests/test_constants.py tests/test_lif_defaults.py
+cargo test --locked --manifest-path engine/Cargo.toml --no-default-features --test lif_defaults
+```
+
+The other constants have no such comparison: whoever changes one of them here changes the
+Rust source too.
 
 ### 5.2 `IZH_SPIKE_THRESHOLD` is a spike peak
 

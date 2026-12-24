@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — LIF defaults and deterministic traces shared by Python and Rust
+
+[stochastic]
+v_rest = 0.0
+v_reset = 0.0
+v_threshold = 1.0
+tau_mem = 20.0
+dt = 1.0
+noise_std = 0.0
+resistance = 1.0
+refractory_period = 0
+
+[fixed]
+data_width = 16
+fraction = 8
+v_rest = 0
+v_reset = 0
+v_threshold = 256
+refractory_period = 2
+
+[trace]
+# Current, spike, membrane voltage, refractory steps left.
+stochastic = [
+    [0.625, 0, 0.625, 0],
+    [0.0, 0, 0.59375, 0],
+    [0.5, 1, 0.0, 0],
+    [1.0, 1, 0.0, 0],
+    [-0.625, 0, -0.625, 0],
+    [0.0, 0, -0.59375, 0],
+]
+# Q8.8 with one-quarter leak, unit gain and zero noise.
+fixed = [
+    [128, 0, 128, 0],
+    [0, 0, 96, 0],
+    [184, 1, 0, 2],
+    [512, 0, 0, 1],
+    [512, 0, 0, 0],
+    [-128, 0, -128, 0],
+    [0, 0, -96, 0],
+]
