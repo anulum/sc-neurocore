@@ -34,6 +34,25 @@ from tools.function_synthesis_yosys import read_function_synthesis_measurement
 NativeFault = tuple[Path, SynthesisToolchain, int, str, list[Path], list[Thread]]
 
 
+def _children(pid: int) -> set[int]:
+    """Return the children of the main thread of a process."""
+    return {int(child) for child in Path(f"/proc/{pid}/task/{pid}/children").read_text().split()}
+
+
+def _kill_native_reader(older: set[int], tools: SynthesisToolchain) -> int:
+    """Kill the ABC process of the one command started since ``older`` was taken.
+
+    The test process can have other children: from Python 3.14 on, a process
+    pool leaves its fork server and its resource tracker running.
+    """
+    (wrapper,) = _children(os.getpid()) - older
+    assert Path(f"/proc/{wrapper}/exe").resolve() == tools.deadline
+    (native,) = _children(wrapper)
+    assert Path(f"/proc/{native}/exe").resolve() == tools.abc
+    os.kill(native, signal.SIGKILL)
+    return native
+
+
 @pytest.mark.parametrize("budget", [False, 0.0, -1.0, 3301.0, float("nan"), float("inf")])
 def test_partition_refuses_invalid_whole_cohort_allowances(
     native_partition: NativePartition, budget: float
@@ -259,18 +278,10 @@ def native_leaf_fault(
     blocked: list[Path] = []
     writers: list[Thread] = []
 
-    def terminate_actual_native_process(graph: Path) -> None:
+    def terminate_actual_native_process(graph: Path, older: set[int]) -> None:
         """Wait for the real ABC reader, then kill only its inspected native process."""
         with graph.open("wb", buffering=0):
-            children = Path(f"/proc/{os.getpid()}/task/{os.getpid()}/children").read_text().split()
-            assert len(children) == 1
-            wrapper = int(children[0])
-            assert Path(f"/proc/{wrapper}/exe").resolve() == tools.deadline
-            native = Path(f"/proc/{wrapper}/task/{wrapper}/children").read_text().split()
-            assert len(native) == 1
-            pid = int(native[0])
-            assert Path(f"/proc/{pid}/exe").resolve() == tools.abc
-            os.kill(pid, signal.SIGKILL)
+            _kill_native_reader(older, tools)
 
     def block_actual_native_leaf(event: str, args: tuple[object, ...]) -> None:
         """Restore the original graph after a real failed command, before production readback."""
@@ -288,7 +299,9 @@ def native_leaf_fault(
                 blocked.append(path.parent)
                 if mode == "signal":
                     writer = Thread(
-                        target=terminate_actual_native_process, args=(graph,), daemon=True
+                        target=terminate_actual_native_process,
+                        args=(graph, _children(os.getpid())),
+                        daemon=True,
                     )
                     writers.append(writer)
                     writer.start()
@@ -370,19 +383,10 @@ def test_whole_bdd_completes_a_real_global_deadline_with_partitioned_readback(
     writers: list[Thread] = []
     killed: list[int] = []
 
-    def terminate_actual_global_reader() -> None:
+    def terminate_actual_global_reader(older: set[int]) -> None:
         """Kill only the inspected ABC child after its actual FIFO input handshake."""
         with graph.open("wb", buffering=0):
-            children = Path(f"/proc/{os.getpid()}/task/{os.getpid()}/children").read_text().split()
-            assert len(children) == 1
-            wrapper = int(children[0])
-            assert Path(f"/proc/{wrapper}/exe").resolve() == tools.deadline
-            native = Path(f"/proc/{wrapper}/task/{wrapper}/children").read_text().split()
-            assert len(native) == 1
-            pid = int(native[0])
-            assert Path(f"/proc/{pid}/exe").resolve() == tools.abc
-            os.kill(pid, signal.SIGKILL)
-            killed.append(pid)
+            killed.append(_kill_native_reader(older, tools))
 
     def block_original_global_input(event: str, args: tuple[object, ...]) -> None:
         """Restore the real input after GNU timeout terminates its blocked ABC reader."""
@@ -394,7 +398,11 @@ def test_whole_bdd_completes_a_real_global_deadline_with_partitioned_readback(
             os.mkfifo(graph)
             blocked = True
             if damage == "signal":
-                writer = Thread(target=terminate_actual_global_reader, daemon=True)
+                writer = Thread(
+                    target=terminate_actual_global_reader,
+                    args=(_children(os.getpid()),),
+                    daemon=True,
+                )
                 writers.append(writer)
                 writer.start()
         elif args[0] == str(log) and args[1] == "r" and graph.is_fifo():
