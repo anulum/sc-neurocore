@@ -38,7 +38,17 @@ autodoc_default_options = {
     "member-order": "bysource",
 }
 
-autodoc_mock_imports = ["nir", "cupy", "jax", "jaxlib", "qiskit", "pennylane", "numba", "torch"]
+autodoc_mock_imports = [
+    "nir",
+    "h5py",
+    "cupy",
+    "jax",
+    "jaxlib",
+    "qiskit",
+    "pennylane",
+    "numba",
+    "torch",
+]
 
 napoleon_google_docstring = True
 napoleon_numpy_docstring = True
