@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Commercial license available
-# Copyright (c) Concepts 1996-2026 Miroslav Sotek. All rights reserved.
-# Copyright (c) Code 2020-2026 Miroslav Sotek. All rights reserved.
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore - security scanner CI packet docs test
+# SC-NeuroCore — security scanner CI packet docs test
+"""The page of the hosted security packet names what the packet holds."""
 
 from pathlib import Path
 
@@ -14,14 +15,17 @@ DOC_PATH = REPO_ROOT / "docs" / "development" / "security_scanner_ci.md"
 
 
 def _content_lower(path: Path) -> str:
+    """Return the text of a page in lower case."""
     return path.read_text(encoding="utf-8").lower()
 
 
 def test_security_scanner_ci_doc_exists() -> None:
+    """The page is there."""
     assert DOC_PATH.exists(), f"missing page: {DOC_PATH.relative_to(REPO_ROOT)}"
 
 
 def test_security_scanner_ci_doc_contains_required_packet_phrases() -> None:
+    """The page names every part of the packet."""
     text = _content_lower(DOC_PATH)
 
     required_phrases = [
@@ -31,7 +35,7 @@ def test_security_scanner_ci_doc_contains_required_packet_phrases() -> None:
         "rust/supply-chain plan",
         "model/data licence matrix copy",
         "model_data_license_matrix.json",
-        "release security artifact index",
+        "release security artefact index",
         "release sweep summary",
         "release_security_sweep.py",
         "semgrep summary",
@@ -53,6 +57,7 @@ def test_security_scanner_ci_doc_contains_required_packet_phrases() -> None:
 
 
 def test_security_scanner_ci_doc_points_to_relevant_tools() -> None:
+    """The page names the programs that make the packet."""
     text = _content_lower(DOC_PATH)
 
     for path_ref in (
@@ -70,6 +75,7 @@ def test_security_scanner_ci_doc_points_to_relevant_tools() -> None:
 
 
 def test_security_scanner_ci_doc_has_no_forbidden_vendor_terms() -> None:
+    """The page names no vendor of a language model."""
     text = _content_lower(DOC_PATH)
     forbidden = [
         "co" + "dex",
