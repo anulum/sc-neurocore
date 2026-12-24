@@ -2,9 +2,9 @@
   "schema": "sc-neurocore.studio-frontend-coverage-ledger.v2",
   "files": {
     "src/App.tsx": {
-      "statements": 94.66,
-      "branches": 94.79,
-      "reason": "The default frontend cohort leaves 12 statements and 15 branches unexercised.",
+      "statements": 94.71,
+      "branches": 96.58,
+      "reason": "The default frontend cohort leaves 12 statements and 10 branches unexercised.",
       "todo": "Exercise a real placement failure and compare the routing diagnostic with the job artifact. Verify toolbar actions against exported data and active views. Show which guards of the evidence export a person can reach."
     },
     "src/HostedExecutionPanel.tsx": {
@@ -29,14 +29,12 @@
     },
     "src/adminFormParsers.ts": {
       "statements": 100,
-      "branches": 81.48,
-      "reason": "The default frontend cohort leaves 5 branches unexercised.",
-      "todo": "Submit valid, empty and out-of-range settings through the administrator form and verify which fields are committed."
+      "branches": 100
     },
     "src/adminShell.ts": {
-      "statements": 93.54,
-      "branches": 89.59,
-      "reason": "The default frontend cohort leaves 6 statements and 18 branches unexercised.",
+      "statements": 96.19,
+      "branches": 91.16,
+      "reason": "The default frontend cohort leaves 4 statements and 16 branches unexercised.",
       "todo": "Open the administrative workbench with each supported access state and verify that retained settings stay visible after a refused request."
     },
     "src/adminStoreState.ts": {
@@ -44,9 +42,9 @@
       "branches": 100
     },
     "src/analysisJob.ts": {
-      "statements": 86.88,
-      "branches": 84.61,
-      "reason": "The default frontend cohort leaves 8 statements and 8 branches unexercised.",
+      "statements": 92.06,
+      "branches": 90.56,
+      "reason": "The default frontend cohort leaves 5 statements and 5 branches unexercised.",
       "todo": "Submit a real analysis and verify that its requested operation and final result remain paired after resuming the same job."
     },
     "src/analysisJobRecordValidation.ts": {
@@ -76,9 +74,9 @@
       "branches": 100
     },
     "src/api/adminApi.ts": {
-      "statements": 70.58,
-      "branches": 14.28,
-      "reason": "The default frontend cohort leaves 15 statements and 12 branches unexercised.",
+      "statements": 98.03,
+      "branches": 38.46,
+      "reason": "The default frontend cohort leaves 1 statement and 8 branches unexercised.",
       "todo": "Use a real administrator session to read and update settings and verify user-visible feedback for a refused settings change."
     },
     "src/api/analysisApi.ts": {
@@ -112,16 +110,14 @@
       "branches": 100
     },
     "src/api/fitsApi.ts": {
-      "statements": 72.22,
+      "statements": 88.88,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 5 statements unexercised.",
+      "reason": "The default frontend cohort leaves 2 statements unexercised.",
       "todo": "Exercise synchronous fit and replay, cohort submission and replay, and measurement comparison against real recordings."
     },
     "src/api/graphApi.ts": {
-      "statements": 83.33,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 3 statements unexercised.",
-      "todo": "Save and compile a valid graph, then confirm validation and version conflicts surface to the editor without losing unsaved edits."
+      "statements": 100,
+      "branches": 100
     },
     "src/api/graphJobsApi.ts": {
       "statements": 100,
@@ -136,9 +132,9 @@
       "branches": 100
     },
     "src/api/modelsApi.ts": {
-      "statements": 93.1,
+      "statements": 96.87,
       "branches": 100,
-      "reason": "The default frontend cohort leaves 2 statements and 0 branches unexercised.",
+      "reason": "The default frontend cohort leaves 1 statement unexercised.",
       "todo": "Search the real model catalogue, open model details and confirm the model view handles an unavailable selection."
     },
     "src/api/progressApi.ts": {
@@ -154,6 +150,10 @@
       "branches": 100
     },
     "src/api/recordingsApi.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/api/refusalText.ts": {
       "statements": 100,
       "branches": 100
     },
@@ -178,18 +178,20 @@
       "branches": 100
     },
     "src/appChrome.tsx": {
-      "statements": 75,
-      "branches": 70,
-      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
-      "todo": "Use the built workbench with keyboard navigation, change its appearance and open a second view while confirming retained project state."
+      "statements": 100,
+      "branches": 100
     },
     "src/arrayAt.ts": {
       "statements": 100,
       "branches": 100
     },
+    "src/auditFaultText.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/auditShell.ts": {
       "statements": 100,
-      "branches": 85,
+      "branches": 86.36,
       "reason": "The default frontend cohort leaves 3 branches unexercised.",
       "todo": "Open prepared evidence through the audit workbench and verify the result displayed for complete and incomplete provenance."
     },
@@ -220,8 +222,8 @@
       "todo": "Select a catalogue candidate, reload the workbench and verify that recovered evidence matches the current candidate."
     },
     "src/capabilityShell.ts": {
-      "statements": 95.12,
-      "branches": 92.3,
+      "statements": 95.23,
+      "branches": 93.33,
       "reason": "The default frontend cohort leaves 2 statements and 2 branches unexercised.",
       "todo": "Open the product in configurations with and without the optional backend and verify the visible tool availability."
     },
@@ -239,9 +241,7 @@
     },
     "src/citation.ts": {
       "statements": 100,
-      "branches": 86.66,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Export citations for saved simulation and analysis evidence and verify that the downloaded metadata corresponds to the selected run."
+      "branches": 100
     },
     "src/compileEvidenceRequest.ts": {
       "statements": 100,
@@ -261,7 +261,7 @@
     },
     "src/components/AdminPanelView.tsx": {
       "statements": 100,
-      "branches": 95.23,
+      "branches": 98.38,
       "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Complete and cancel an administrator configuration edit and verify how the view displays errors for invalid values."
     },
@@ -287,9 +287,7 @@
     },
     "src/components/BackendMatrix.tsx": {
       "statements": 100,
-      "branches": 75,
-      "reason": "The default frontend cohort leaves 0 statements and 2 branches unexercised.",
-      "todo": "Open the backend matrix with the installed engine and verify labels for available, unsupported and unavailable backends."
+      "branches": 100
     },
     "src/components/BenchmarkContribution.tsx": {
       "statements": 93.1,
@@ -299,8 +297,8 @@
     },
     "src/components/CandidateCatalogueStart.tsx": {
       "statements": 44.44,
-      "branches": 31.57,
-      "reason": "The default frontend cohort leaves 15 statements and 13 branches unexercised.",
+      "branches": 36.84,
+      "reason": "The default frontend cohort leaves 15 statements and 12 branches unexercised.",
       "todo": "Launch an installed catalogue job from the real workbench and verify the start control during successful admission and refusal."
     },
     "src/components/CandidateJobHistory.tsx": {
@@ -308,9 +306,9 @@
       "branches": 100
     },
     "src/components/CandidatePanel.tsx": {
-      "statements": 28.35,
-      "branches": 28.07,
-      "reason": "The default frontend cohort leaves 48 statements and 41 branches unexercised.",
+      "statements": 41.79,
+      "branches": 50.87,
+      "reason": "The default frontend cohort leaves 39 statements and 28 branches unexercised.",
       "todo": "Compare and select real candidates, then verify how the panel presents a candidate whose evidence is unavailable."
     },
     "src/components/CapabilityStrip.tsx": {
@@ -352,10 +350,8 @@
       "branches": 100
     },
     "src/components/EvidenceBundleArtifactList.tsx": {
-      "statements": 90,
-      "branches": 75,
-      "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised.",
-      "todo": "Open an exported bundle through the evidence workbench and verify the file list and feedback on an unavailable artifact."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/EvidenceCartStrip.tsx": {
       "statements": 100,
@@ -367,9 +363,7 @@
     },
     "src/components/EvidenceTierBadge.tsx": {
       "statements": 100,
-      "branches": 92.85,
-      "reason": "The default frontend cohort leaves 3 branches unexercised.",
-      "todo": "Open runs with different verified evidence levels and check the badge text and accessible description for each."
+      "branches": 100
     },
     "src/components/FitPanel.tsx": {
       "statements": 100,
@@ -424,9 +418,9 @@
       "todo": "Open model documentation from the installed catalogue and verify both a complete document and missing reference content."
     },
     "src/components/ModelInfo.tsx": {
-      "statements": 52.38,
-      "branches": 77.77,
-      "reason": "The default frontend cohort leaves 10 statements and 12 branches unexercised.",
+      "statements": 95.23,
+      "branches": 86.95,
+      "reason": "The default frontend cohort leaves 1 statement and 6 branches unexercised.",
       "todo": "Select catalogue models with different capabilities and verify the visible parameters and supported backends."
     },
     "src/components/MultiModelPicker.tsx": {
@@ -453,6 +447,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/NumberField.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/OnboardingOverlay.tsx": {
       "statements": 100,
       "branches": 100
@@ -462,6 +460,10 @@
       "branches": 92.85,
       "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Use the installed workbench as an operator and verify how active jobs and available actions change after reconnecting."
+    },
+    "src/components/OutdatedResultNotice.tsx": {
+      "statements": 100,
+      "branches": 100
     },
     "src/components/ParameterSliders.tsx": {
       "statements": 100,
@@ -520,9 +522,9 @@
       "branches": 100
     },
     "src/components/SimulationPlot.tsx": {
-      "statements": 97.02,
-      "branches": 95.16,
-      "reason": "The default frontend cohort leaves 6 statements and 10 branches unexercised.",
+      "statements": 99,
+      "branches": 98.59,
+      "reason": "The default frontend cohort leaves 2 statements and 3 branches unexercised.",
       "todo": "Draw a measured f-I curve and inspect the data table before the first run. Verify heatmap pointer selection and trace panning at resize and unmount boundaries."
     },
     "src/components/SpikeLogReceipt.tsx": {
@@ -530,14 +532,12 @@
       "branches": 100
     },
     "src/components/SpikeStats.tsx": {
-      "statements": 83.33,
-      "branches": 100,
-      "reason": "The default frontend cohort leaves 1 statement unexercised.",
-      "todo": "Compare simulation results with and without spikes and verify the statistics presented for each."
+      "statements": 100,
+      "branches": 100
     },
     "src/components/StatusBar.tsx": {
       "statements": 100,
-      "branches": 97.36,
+      "branches": 97.61,
       "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Run a real job and interrupt the backend connection to verify how status and recovery are communicated."
     },
@@ -546,9 +546,9 @@
       "branches": 100
     },
     "src/components/SynthesisDashboard.tsx": {
-      "statements": 95.65,
+      "statements": 97.1,
       "branches": 83.21,
-      "reason": "The default frontend cohort leaves 3 statements and 24 branches unexercised.",
+      "reason": "The default frontend cohort leaves 2 statements and 24 branches unexercised.",
       "todo": "Select each supported target through the built workbench and verify estimated constraints, refusal and resulting artifact ownership."
     },
     "src/components/SynthesisEvidenceControls.tsx": {
@@ -574,9 +574,9 @@
       "branches": 100
     },
     "src/components/TrainingConfiguration.tsx": {
-      "statements": 90.47,
+      "statements": 100,
       "branches": 96.72,
-      "reason": "The default frontend cohort leaves 4 statements and 2 branches unexercised.",
+      "reason": "The default frontend cohort leaves 2 branches unexercised.",
       "todo": "Configure supported training modes against real data and verify rejected inputs preserve the previous valid configuration."
     },
     "src/components/TrainingConversionResult.tsx": {
@@ -588,9 +588,9 @@
       "branches": 100
     },
     "src/components/TrainingMonitor.tsx": {
-      "statements": 86.66,
-      "branches": 89.74,
-      "reason": "The default frontend cohort leaves 16 statements and 16 branches unexercised.",
+      "statements": 95.86,
+      "branches": 93.16,
+      "reason": "The default frontend cohort leaves 5 statements and 11 branches unexercised.",
       "todo": "Open live training with completed, stopped and restored jobs and verify progress and retained result display."
     },
     "src/components/TrainingPreregistrationInput.tsx": {
@@ -609,8 +609,8 @@
     },
     "src/components/ViewTabs.tsx": {
       "statements": 94.28,
-      "branches": 78.57,
-      "reason": "The default frontend cohort leaves 2 statements and 3 branches unexercised.",
+      "branches": 85.71,
+      "reason": "The default frontend cohort leaves 2 statements and 2 branches unexercised.",
       "todo": "Switch views by keyboard and pointer and verify selected state while a project has unsaved changes."
     },
     "src/contrastAudit.ts": {
@@ -625,9 +625,7 @@
     },
     "src/developmentPreview.ts": {
       "statements": 100,
-      "branches": 90,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Open the real application in its available preview configurations and verify the runtime selection in the rendered workbench."
+      "branches": 100
     },
     "src/equationIrConfig.ts": {
       "statements": 100,
@@ -646,9 +644,9 @@
       "todo": "Add and remove actual run artifacts and verify the cart remains attached to the selected project after reopening."
     },
     "src/evidenceCartController.ts": {
-      "statements": 96.49,
-      "branches": 95.23,
-      "reason": "The default frontend cohort leaves 2 statements and 4 branches unexercised.",
+      "statements": 98.38,
+      "branches": 96.59,
+      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
       "todo": "Export a cart containing results from different runs and verify expired or missing artifacts are reported before download."
     },
     "src/evidenceCartIdentity.ts": {
@@ -662,6 +660,10 @@
       "todo": "Seal project evidence and verify the evidence viewer distinguishes correct, incomplete and changed artifact metadata."
     },
     "src/failureText.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/firingPatternText.ts": {
       "statements": 100,
       "branches": 100
     },
@@ -705,8 +707,8 @@
     },
     "src/guidedRunController.ts": {
       "statements": 98.3,
-      "branches": 92,
-      "reason": "The default frontend cohort leaves 1 statement and 4 branches unexercised.",
+      "branches": 93.47,
+      "reason": "The default frontend cohort leaves 1 statement and 3 branches unexercised.",
       "todo": "Start and recover a guided run, then verify failed execution retains the operator's last valid setup."
     },
     "src/hardwareCatalogueTypes.ts": {
@@ -734,6 +736,14 @@
       "branches": 100
     },
     "src/hostedExamples.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/jobPolling.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/jobWithoutResult.ts": {
       "statements": 100,
       "branches": 100
     },
@@ -769,6 +779,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/modelRoute.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/modelScanJob.ts": {
       "statements": 100,
       "branches": 100
@@ -793,9 +807,7 @@
     },
     "src/networkSaturation.ts": {
       "statements": 100,
-      "branches": 83.33,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Analyze networks on either side of the reported saturation threshold and verify the editor's warning and export."
+      "branches": 100
     },
     "src/ode-language.ts": {
       "statements": 100,
@@ -812,6 +824,10 @@
       "branches": 92.3,
       "reason": "The default frontend cohort leaves 2 statements and 4 branches unexercised.",
       "todo": "Change workbench palettes and run the rendered contrast audit against controls, trace legends and selected states."
+    },
+    "src/personAtPage.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "src/pipelineEvidence.ts": {
       "statements": 100,
@@ -830,31 +846,33 @@
       "branches": 100
     },
     "src/plots/analysisViews.ts": {
-      "statements": 99.07,
-      "branches": 84.72,
-      "reason": "The default frontend cohort leaves 2 statements and 11 branches unexercised.",
+      "statements": 100,
+      "branches": 89.47,
+      "reason": "The default frontend cohort leaves 8 branches unexercised.",
       "todo": "Run representative analyses and verify graph preparation for populated, sparse and unavailable results."
     },
     "src/plots/comparisonViews.ts": {
       "statements": 100,
-      "branches": 78.82,
-      "reason": "The default frontend cohort leaves 0 statements and 18 branches unexercised.",
+      "branches": 88.88,
+      "reason": "The default frontend cohort leaves 9 branches unexercised.",
       "todo": "Compare real runs with different sampling and available channels and verify the visible series and units."
     },
     "src/plots/plotFrame.ts": {
       "statements": 100,
       "branches": 100
     },
+    "src/plots/plotText.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/plots/stateViews.ts": {
       "statements": 100,
-      "branches": 96.29,
-      "reason": "The default frontend cohort leaves 0 statements and 2 branches unexercised.",
-      "todo": "Plot a real model with and without optional state channels and verify range and missing-series feedback."
+      "branches": 100
     },
     "src/plots/traceView.ts": {
       "statements": 100,
-      "branches": 91.34,
-      "reason": "The default frontend cohort leaves 0 statements and 9 branches unexercised.",
+      "branches": 95.19,
+      "reason": "The default frontend cohort leaves 5 branches unexercised.",
       "todo": "Use real simulation traces to exercise zoom, channel selection and coordinates in the built plot."
     },
     "src/projectEvidence.ts": {
@@ -908,10 +926,8 @@
       "branches": 100
     },
     "src/stores/studioCharacterize.ts": {
-      "statements": 96.51,
-      "branches": 86.84,
-      "reason": "The default frontend cohort leaves 3 statements and 5 branches unexercised.",
-      "todo": "Submit successive real characterization operations and verify that only the active request may update the displayed result."
+      "statements": 100,
+      "branches": 100
     },
     "src/stores/studioCompile.ts": {
       "statements": 100,
@@ -939,8 +955,8 @@
     },
     "src/stores/studioHeavyAnalysis.ts": {
       "statements": 100,
-      "branches": 97.14,
-      "reason": "The default frontend cohort leaves 1 branch unexercised: a final patch that is not a start (line 121).",
+      "branches": 97.77,
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Exercise a final patch that is not a start through the workbench, against the live service."
     },
     "src/stores/studioInitialState.ts": {
@@ -1010,10 +1026,8 @@
       "branches": 100
     },
     "src/studioAnalysisState.ts": {
-      "statements": 97.95,
-      "branches": 95.83,
-      "reason": "The default frontend cohort leaves 1 statements and 1 branches unexercised.",
-      "todo": "Open jobs in progress and after terminal states and verify the displayed result or explanation matches the stored job."
+      "statements": 100,
+      "branches": 100
     },
     "src/studioAuthSession.ts": {
       "statements": 100,
@@ -1026,6 +1040,10 @@
       "branches": 100
     },
     "src/studioBundleContext.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/studioComparison.ts": {
       "statements": 100,
       "branches": 100
     },
@@ -1100,10 +1118,12 @@
       "branches": 100
     },
     "src/studioNullclineRanges.ts": {
-      "statements": 95,
-      "branches": 92.85,
-      "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
-      "todo": "Compute a real nullcline and exercise the viewport limits, including an empty selection, through the plot."
+      "statements": 100,
+      "branches": 100
+    },
+    "src/studioOtherModelRequest.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "src/studioPanelAnalysisPatch.ts": {
       "statements": 100,
@@ -1126,25 +1146,29 @@
       "todo": "Create and adjust a projection in a saved graph and verify endpoint and parameter diagnostics after invalid changes."
     },
     "src/studioReadiness.ts": {
-      "statements": 91.07,
-      "branches": 81.53,
+      "statements": 92.64,
+      "branches": 84,
       "reason": "The default frontend cohort leaves 5 statements and 12 branches unexercised.",
       "todo": "Start the installed frontend with available and unavailable services and verify the visible readiness state and recovery controls."
+    },
+    "src/studioResultInputs.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "src/studioSavedSessions.ts": {
       "statements": 100,
       "branches": 100
     },
     "src/studioShareRuntime.ts": {
-      "statements": 53.12,
-      "branches": 50,
-      "reason": "The default frontend cohort leaves 15 statements and 15 branches unexercised.",
+      "statements": 81.25,
+      "branches": 66.66,
+      "reason": "The default frontend cohort leaves 6 statements and 10 branches unexercised.",
       "todo": "Open the workbench through a supported shared runtime and verify the runtime identity after navigation and reload."
     },
     "src/studioSimulationConfig.ts": {
       "statements": 100,
-      "branches": 97.87,
-      "reason": "The default frontend cohort leaves 0 statements and 1 branch unexercised.",
+      "branches": 97.95,
+      "reason": "The default frontend cohort leaves 1 branch unexercised.",
       "todo": "Build and run several real simulation configurations and verify defaulting and validation when options are missing."
     },
     "src/studioSimulationConfigInput.ts": {
@@ -1179,6 +1203,10 @@
       "reason": "The default frontend cohort leaves 1 statement and 1 branch unexercised.",
       "todo": "Open real deep links with valid, missing and obsolete selections and verify address synchronization during workbench navigation."
     },
+    "src/studioWorkspaceOrder.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/synthesisStoreState.ts": {
       "statements": 100,
       "branches": 100
@@ -1210,10 +1238,12 @@
       "branches": 100
     },
     "src/trainingRestore.ts": {
-      "statements": 83.33,
-      "branches": 73.33,
-      "reason": "The default frontend cohort leaves 4 statements and 4 branches unexercised.",
-      "todo": "Restore valid and incompatible training artefacts through the installed workbench and verify state retention after refusal."
+      "statements": 100,
+      "branches": 100
+    },
+    "src/trainingResume.ts": {
+      "statements": 100,
+      "branches": 100
     },
     "src/trainingStoreState.ts": {
       "statements": 100,
@@ -1224,16 +1254,14 @@
       "branches": 100
     },
     "src/useCandidateJobs.ts": {
-      "statements": 37.33,
-      "branches": 11.36,
-      "reason": "The default frontend cohort leaves 47 statements and 39 branches unexercised.",
+      "statements": 50.66,
+      "branches": 25,
+      "reason": "The default frontend cohort leaves 37 statements and 33 branches unexercised.",
       "todo": "Start and recover consecutive catalogue jobs in the built workbench and verify that only the selected candidate supplies the displayed result."
     },
     "src/useEvidenceCartSession.ts": {
       "statements": 100,
-      "branches": 93.75,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Change projects while the evidence cart is open and verify that downloads and retained items remain tied to the correct project."
+      "branches": 100
     },
     "src/useGraphJobs.ts": {
       "statements": 100,
@@ -1248,9 +1276,9 @@
       "branches": 100
     },
     "src/useStudioAnalysisJobIntegration.ts": {
-      "statements": 89.06,
-      "branches": 81.81,
-      "reason": "The default frontend cohort leaves 7 statements and 12 branches unexercised.",
+      "statements": 90.62,
+      "branches": 87.87,
+      "reason": "The default frontend cohort leaves 6 statements and 8 branches unexercised.",
       "todo": "Start analyses from different workbench views and verify correct recovery, cancellation and result ownership after navigation."
     },
     "src/viewDescriptions.ts": {
