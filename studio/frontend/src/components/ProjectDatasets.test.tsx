@@ -90,6 +90,12 @@ function binary(response: ServerResponse, bytes: Buffer, digest?: string): void 
   response.end(bytes);
 }
 
+/**
+ * The service of these cases is invented: it answers in the documented form with a dataset that nobody has signed.
+ * A real one exists only after `spike_format_bridge.bundle_catalogue` has verified a signed conversion, and no test
+ * environment of this repository installs that package. The nearest real case is
+ * ProjectDatasetsList.integration.test.tsx: the same panel with the live service, up to the empty list.
+ */
 beforeEach(async () => {
   root = null;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
