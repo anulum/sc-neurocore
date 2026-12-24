@@ -10,6 +10,34 @@ from bcm import BCMSynapse
 from kernels import Lfsr16, hdc_bind, popcount_slice, popcount_u32, scc_numerator, stdp_update
 
 
+def new_synapse(
+    eta: Float64 = 0.01,
+    tau_theta: Float64 = 1000.0,
+    theta_init: Float64 = 0.1,
+    w_min: Float64 = 0.0,
+    w_max: Float64 = 1.0,
+    weight: Float64 = 0.5,
+) -> String:
+    """Return why a synapse with these values is refused."""
+    try:
+        _ = BCMSynapse(eta, tau_theta, theta_init, w_min, w_max, weight)
+        return "accepted"
+    except err:
+        return String(err)
+
+
+def one_step(pre: Float64 = 1.0, post: Float64 = 1.0, dt: Float64 = 1.0) raises -> String:
+    """Return why a step is refused, and require that it left the synapse as it was."""
+    var synapse = BCMSynapse()
+    try:
+        _ = synapse.step(pre, post, dt)
+        return "accepted"
+    except err:
+        if synapse.weight != 0.5 or synapse.theta_m != 0.1:
+            raise Error("a refused step changed the synapse")
+        return String(err)
+
+
 def main() raises:
     """Print each input alongside its native result for independent verification."""
     var a: List[UInt32] = [0, 0xFFFFFFFF, 0x80000001, 0x55555555, 0xDEADBEEF]
@@ -36,15 +64,23 @@ def main() raises:
         print("bcm", post, weight, synapse.theta_m)
     synapse.reset()
     print("reset", synapse.weight, synapse.theta_m)
-    try:
-        _ = synapse.step(1.0, 1.0, 0.0)
-        raise Error("accepted zero timestep")
-    except err:
-        if String(err) != "dt must be finite and positive":
-            raise err
-    try:
-        _ = BCMSynapse(tau_theta=0.0)
-        raise Error("accepted zero time constant")
-    except err:
-        if String(err) != "tau_theta must be finite and positive":
-            raise err
+    var inf = Float64.MAX * 2.0
+    var nan = inf - inf
+    print("limits", new_synapse(eta=0.0, theta_init=0.0, w_min=0.5, w_max=0.5))
+    print("limits", one_step(pre=0.0, post=0.0))
+    var unusable: List[Float64] = [-0.1, inf, nan]
+    for value in unusable:
+        print("eta", new_synapse(eta=value))
+        print("tau_theta", new_synapse(tau_theta=value))
+        print("theta_init", new_synapse(theta_init=value))
+        print("pre_rate", one_step(pre=value))
+        print("post_rate", one_step(post=value))
+        print("dt", one_step(dt=value))
+    print("tau_theta", new_synapse(tau_theta=0.0))
+    print("dt", one_step(dt=0.0))
+    print("finite", new_synapse(w_min=-inf))
+    print("finite", new_synapse(w_max=inf))
+    print("finite", new_synapse(weight=nan))
+    print("ordered", new_synapse(w_min=0.6, w_max=0.4))
+    print("ordered", new_synapse(weight=-0.1))
+    print("ordered", new_synapse(weight=1.1))

@@ -9,6 +9,5 @@ SC-NeuroCore — changelog fragment
 -->
 
 The Mojo kernel bundle builds with the pinned Mojo 1.0.0 compiler and the runner now checks the build in a
-temporary directory. The BCM module computes weight and sliding threshold updates. The STDP kernel uses packed
-potentiation and depression masks. Native tests compare six operations against NumPy, and the benchmark now
-labels HDC similarity correctly.
+temporary directory. The BCM module computes weight and sliding threshold updates. Native tests compare six
+operations against NumPy, and the benchmark now labels HDC similarity correctly.

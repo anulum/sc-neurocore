@@ -79,6 +79,21 @@ def _bcm(lines: Iterator[str]) -> None:
     assert list(map(float, _row(lines, "reset"))) == [synapse.weight, synapse.theta_m]
 
 
+def _refusals(lines: Iterator[str]) -> None:
+    """Every unusable value is refused by the name of its argument; the limits are accepted."""
+    non_negative = ("eta", "theta_init", "pre_rate", "post_rate")
+    expected = {name: f"{name} must be finite and non-negative" for name in non_negative}
+    expected |= {name: f"{name} must be finite and positive" for name in ("tau_theta", "dt")}
+    expected["finite"] = "weight and bounds must be finite"
+    expected["ordered"] = "weight must be within ordered bounds"
+    expected["limits"] = "accepted"
+    tags = ["limits"] * 2
+    tags += ["eta", "tau_theta", "theta_init", "pre_rate", "post_rate", "dt"] * 3
+    tags += ["tau_theta", "dt", *["finite"] * 3, *["ordered"] * 3]
+    for tag in tags:
+        assert " ".join(_row(lines, tag)) == expected[tag]
+
+
 def test_mojo_bundle() -> None:
     """Run all six kernels once without a fallback or a toolchain-dependent skip."""
     driver = Path(__file__).with_name("mojo_vectors.mojo").resolve()
@@ -99,4 +114,5 @@ def test_mojo_bundle() -> None:
     _words(lines)
     _streams(lines)
     _bcm(lines)
+    _refusals(lines)
     assert not list(lines)
