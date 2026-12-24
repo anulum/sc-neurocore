@@ -91,6 +91,34 @@ const quoted = () => host.querySelector(".equation-note code")?.textContent ?? n
 /** Let React draw what the store holds now. */
 const drawn = () => new Promise((settle) => { setTimeout(settle, 20); });
 
+/**
+ * Put other work on the page, and go on with the editor that begins with it.
+ *
+ * @param open - Puts it into the store.
+ */
+async function bring(open: () => unknown): Promise<void> {
+  const before = editor;
+  await open();
+  await expect.poll(() => monaco.editor.getEditors().filter((other) => other !== before).length, { timeout: 20_000 }).toBe(1);
+  await expect.poll(() => host.textContent.includes("Loading...")).toBe(false);
+  await drawn();
+  const editors = monaco.editor.getEditors();
+  expect(editors).toHaveLength(1);
+  editor = editors[0] as Monaco.editor.IStandaloneCodeEditor;
+}
+
+/**
+ * Take back or repeat the last change, as Ctrl+Z and Ctrl+Y in the editor do.
+ *
+ * @param step - Which of the two.
+ * @returns The text the editor shows then.
+ */
+async function go(step: "undo" | "redo"): Promise<string> {
+  editor.trigger("keyboard", step, null);
+  await drawn();
+  return editor.getValue();
+}
+
 /** Select the whole text, as a person does before writing something else. */
 function selectAll(): void {
   editor.setSelection(editor.getModel()?.getFullModelRange() ?? new monaco.Range(1, 1, 1, 1));
@@ -129,8 +157,7 @@ function beforeCaret(): string {
 describe("the equation editor", () => {
   it("shows the equations, then the threshold and the reset as comment lines, and says when there is none", async () => {
     expect(editor.getValue()).toBe("dv/dt = -v / 10\n\n# threshold: v > 1\n# reset: v = 0");
-    useStudioStore.setState({ equations: ["dv/dt = -v / 10", "dw/dt = -w"], threshold: "", reset: "" });
-    await drawn();
+    await bring(() => { useStudioStore.setState({ equations: ["dv/dt = -v / 10", "dw/dt = -w"], threshold: "", reset: "" }); });
     expect(editor.getValue()).toBe("dv/dt = -v / 10\ndw/dt = -w\n\n# threshold: (none)\n# reset: (none)");
   });
 
@@ -243,8 +270,7 @@ describe("the equation editor", () => {
     ["a reset and an equation", { equations: ["dv/dt = 1"], threshold: "v > 1", reset: "v = 0\ndw/dt = 2" }, "v = 0\ndw/dt = 2",
       { equations: ["dv/dt = 1", "dw/dt = 2"], threshold: "v > 1", reset: "v = 0" }],
   ])("leaves a stored text of %s as it is, and says so until it is edited", async (_, stored, broken, edited) => {
-    useStudioStore.setState(stored);
-    await drawn();
+    await bring(() => { useStudioStore.setState(stored); });
     // Its lines read well one by one, so nothing but this sentence says that it is no such text.
     expect([said(), quoted()]).toEqual([[`"${broken}" is stored as one text with a line break, and earlier versions may have used only its first line. `
       + "Nothing is run or saved until you edit the text; each line then counts by itself."], null]);
@@ -256,8 +282,7 @@ describe("the equation editor", () => {
   });
 
   it("names a mistyped line of a stored text like any other", async () => {
-    useStudioStore.setState({ threshold: "(v >\n1)" });
-    await drawn();
+    await bring(() => { useStudioStore.setState({ threshold: "(v >\n1)" }); });
     expect(said()).toEqual(["Line 4 is not an equation. Nothing is run or saved until every line is written as dv/dt = … or begins with # as a remark."]);
     expect(quoted()).toBe("1)");
   });
@@ -266,6 +291,72 @@ describe("the equation editor", () => {
     expect(held()).toEqual({ equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0" });
     expect(said()).toEqual([]);
   });
+});
+
+/** Save the work on the page as a project. The service's own reason stands in the failure when it refuses. */
+const save = async (name: string): Promise<void> => { expect(await get().saveProjectToServer(name)).toBeNull(); };
+
+describe("undo and redo", () => {
+  const FIRST = "dv/dt = -v / 10\n\n# threshold: v > 1\n# reset: v = 0";
+  const DRAFT = "dv/dt = 3\n# threshold: v > 1\n# reset: v = 0";
+  const OTHER = { equations: ["dv/dt = 2"], threshold: "v > 5", reset: "v = 4" };
+
+  it.each<[string, (name: string) => unknown, (name: string) => unknown]>([
+    ["another project", (name) => save(`${name}-beta`), (name) => get().loadProjectFromServer(`${name}-beta`)],
+    ["another revision of the same project", save, (name) => get().loadProjectFromServer(name, 2)],
+    ["a saved session", (name) => get().saveSession(name), (name) => { get().loadSession(name); }],
+    ["a template", () => get().loadTemplates(), () => { get().selectTemplate("lif"); }],
+    ["an example", () => null, () => get().loadPreset("fitzhugh_oscillator")],
+  ])("bring no text of the work before into %s", async (what, keep, open) => {
+    const name = `undo-${what.replaceAll(" ", "-")}`, mine = held();
+    await save(name);
+    // The other work is kept first. Then the page goes back to the first one, and a draft is typed there.
+    await bring(() => { useStudioStore.setState(OTHER); });
+    await keep(name);
+    await bring(() => get().loadProjectFromServer(name, 1));
+    expect(held()).toEqual(mine);
+    await paste(DRAFT);
+    expect(held()).toEqual({ ...mine, equations: ["dv/dt = 3"] });
+
+    await bring(() => open(name));
+    const opened = editor.getValue(), work = held();
+    expect(work.equations).not.toEqual(["dv/dt = 3"]);
+    for (const step of ["undo", "undo", "redo", "redo"] as const) expect(await go(step)).toBe(opened);
+    expect(held()).toEqual(work);
+
+    // What is changed from here on can be taken back, as far as the text that was opened.
+    await paste("dv/dt = 7");
+    for (const step of ["undo", "undo"] as const) expect(await go(step)).toBe(opened);
+    expect(await go("redo")).toBe("dv/dt = 7");
+    expect(held()).toEqual({ ...work, equations: ["dv/dt = 7"] });
+
+    // The same work once more, over the draft.
+    await bring(() => open(name));
+    expect(await go("undo")).toBe(opened);
+    expect(held()).toEqual(work);
+  }, 60_000);
+
+  it("find nothing in other work that says the same", async () => {
+    const same = held();
+    await paste(DRAFT);
+    expect(await go("undo")).toBe(FIRST);
+    // The draft waits to be repeated, and the text on view does not change.
+    await bring(() => { useStudioStore.setState({ ...same, equations: [...same.equations] }); });
+    for (const step of ["redo", "undo", "redo"] as const) expect(await go(step)).toBe(FIRST);
+    expect(held()).toEqual(same);
+  });
+
+  it("go past a save and a project that could not be opened", async () => {
+    await paste(DRAFT);
+    await save("undo-kept");
+    expect(await go("undo")).toBe(FIRST);
+    expect(await go("redo")).toBe(DRAFT);
+    await get().loadProjectFromServer("undo-never-saved");
+    expect(get().error).not.toBeNull();
+    expect(await go("undo")).toBe(FIRST);
+    expect(await go("redo")).toBe(DRAFT);
+    expect(held()).toEqual({ equations: ["dv/dt = 3"], threshold: "v > 1", reset: "v = 0" });
+  }, 60_000);
 });
 
 describe("while a person types", () => {
@@ -294,12 +385,10 @@ describe("while a person types", () => {
     await type("dv/dt = -v / 2");
     const typed = held();
     // A template is chosen.
-    useStudioStore.setState({ equations: ["dx/dt = 1"], threshold: "x > 2" });
-    await drawn();
+    await bring(() => { useStudioStore.setState({ equations: ["dx/dt = 1"], threshold: "x > 2" }); });
     expect(editor.getValue()).toBe("dx/dt = 1\n\n# threshold: x > 2\n# reset: v = 0");
     // A saved project brings back exactly the state the typed text led to.
-    useStudioStore.setState(typed);
-    await drawn();
+    await bring(() => { useStudioStore.setState(typed); });
     expect(editor.getValue()).toBe("dv/dt = -v / 2\n\n# threshold: v > 1\n# reset: v = 0");
   });
 
@@ -310,17 +399,17 @@ describe("while a person types", () => {
     await paste(text);
     expect(editor.getValue()).toBe(text);
     // What a project brings is a list of its own, also when it says the same.
-    useStudioStore.setState({ equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0" });
-    await drawn();
+    await bring(() => { useStudioStore.setState({ equations: ["dv/dt = -v / 10"], threshold: "v > 1", reset: "v = 0" }); });
     expect(editor.getValue()).toBe("dv/dt = -v / 10\n\n# threshold: v > 1\n# reset: v = 0");
     expect(said()).toEqual([]);
   });
 
   it.each([["threshold", "v > 9"], ["reset", "v = 9"]] as const)("shows a %s that is changed elsewhere", async (rule, value) => {
     await paste("dv/dt = -v / 10 # mine\n# threshold: v > 1\n# reset: v = 0");
-    useStudioStore.setState({ [rule]: value });
-    await drawn();
-    expect(editor.getValue()).toContain(`# ${rule}: ${value}`);
+    for (const again of [value, `${value}9`]) {
+      await bring(() => { useStudioStore.setState({ [rule]: again }); });
+      expect(editor.getValue()).toContain(`# ${rule}: ${again}\n`.trimEnd());
+    }
   });
 
   it("keeps the text while something else on the page changes", async () => {

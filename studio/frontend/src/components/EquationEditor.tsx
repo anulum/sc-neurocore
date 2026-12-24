@@ -41,6 +41,11 @@ function handleEditorMount(monaco: typeof import("monaco-editor")) {
  * brings a list of its own, also when it says the same: it is shown, and the
  * typed text with its remarks is over, since it belongs to the work before.
  *
+ * Undo and redo stay within one work as well. An editor that took other
+ * equations over would keep the texts from before, and undo would bring one
+ * back beside the parameters, the start and the name of the other work. So
+ * each work that is not typed here begins with an editor of its own.
+ *
  * The typed text is a ref, written in the change handler before the store's
  * setters run. Every render after that keystroke reads it, however React
  * schedules the store's update and this component's own, so no render can
@@ -51,17 +56,23 @@ function handleEditorMount(monaco: typeof import("monaco-editor")) {
 export default function EquationEditor() {
   const { equations, threshold, reset } = useStudioStore();
   const typed = useRef<TypedEquations | null>(null);
+  const shown = useRef({ equations, threshold, reset, work: 0 });
 
   // Other work ends the typed text for good. Dropping it is the same in every
   // render of this state, so a render React repeats or discards changes nothing.
   if (typed.current !== null && typed.current.equations !== null && (typed.current.equations !== equations
     || typed.current.threshold !== threshold || typed.current.reset !== reset)) typed.current = null;
+  // A change that was not typed here is other work.
+  if (shown.current.equations !== equations || shown.current.threshold !== threshold || shown.current.reset !== reset) {
+    shown.current = { equations, threshold, reset, work: shown.current.work + (typed.current === null ? 1 : 0) };
+  }
   const text = typed.current === null ? equationText(equations, threshold, reset) : typed.current.text;
 
   return (
     <>
       <div className="monaco-wrapper">
         <Editor
+          key={shown.current.work}
           height="180px"
           defaultLanguage={ODE_LANGUAGE_ID}
           value={text}

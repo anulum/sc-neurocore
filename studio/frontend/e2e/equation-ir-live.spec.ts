@@ -443,3 +443,73 @@ test("a stored text with a line break is neither split nor joined, and is held u
     expect(await (await page.request.get(`/api/project/load/${name}-${kind}`)).json()).toMatchObject({ revision: 1, state: own });
   }
 });
+
+test("undo in the equation editor brings no text into work that was opened after it", async ({ page }) => {
+  const name = `undo-${Date.now()}`;
+  // The editor takes typed text back word by word, so a draft without blanks is one step.
+  const rules = { threshold: "v > 100", reset: "v = 0" }, draft = "dv/dt=3+0*I";
+  const keep = async (project: string, equations: string[], expected: number | null): Promise<void> => {
+    const saved = await page.request.post("/api/project/save", {
+      headers: { "Sec-Fetch-Site": "none" },
+      data: { name: project, expected_revision: expected, state: { sourceMode: "ode", equations, ...rules,
+        odeParams: {}, odeInit: { v: 5 }, dt: 0.5, duration: 2, current: 1, protocol: "constant", frequencyHz: 10, seed: null, trial: "replay" } },
+    });
+    expect(saved.ok(), await saved.text()).toBe(true);
+  };
+  // The same text as in the project that is open first. Its start is another one (5, not 7), so the runs can be told apart.
+  await keep(`${name}-beta`, ["dv/dt = 1 + 0 * I"], null);
+  await openEquationProject(page, `${name}-alpha`, { equations: ["dv/dt = 1 + 0 * I"], ...rules });
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  /** Do something that starts a run, and give all that the service was asked to run. */
+  const ran = async (start: () => Promise<unknown>): Promise<{ equations: string[] }> => {
+    const answered = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/simulate");
+    await start();
+    const response = await answered;
+    expect(response.status()).toBe(200);
+    await expect(run).toBeEnabled();
+    return response.request().postDataJSON() as { equations: string[] };
+  };
+  /** Press keys in the editor. */
+  const press = async (...keys: string[]): Promise<void> => {
+    await page.getByRole("textbox", { name: "Equations", exact: true }).focus();
+    for (const key of keys) await page.keyboard.press(key);
+  };
+  const openProject = (label: string) => page.getByRole("button", { name: `Open project ${label}`, exact: true }).click();
+
+  let copies = 0;
+  for (const open of [
+    () => openProject(`${name}-beta r1`),
+    async () => {
+      // Somebody else has saved a second revision of the project that is open here.
+      await keep(`${name}-beta`, ["dv/dt = 0.5 + 0 * I"], 1);
+      await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+      await openProject(`${name}-beta r2`);
+    },
+    () => page.getByRole("combobox", { name: "ODE templates", exact: true }).selectOption("lif"),
+  ]) {
+    // Within one work the draft can be taken back and repeated.
+    const before = await ran(() => run.click());
+    expect((await ran(() => writeEquations(page, draft))).equations).toEqual([draft]);
+    expect(await ran(() => press("Control+z"))).toEqual(before);
+    expect(await ran(() => press("Control+y"))).toEqual({ ...before, equations: [draft] });
+    expect(await ran(() => press("Control+z"))).toEqual(before);
+
+    const opened = await ran(open);
+    expect(opened).not.toEqual(before);
+    for (const keys of [["Control+y", "Control+y"], ["Control+z", "Control+z"], ["Control+y"]]) {
+      await press(...keys);
+      expect(await ran(() => run.click()), keys.join(" ")).toEqual(opened);
+    }
+
+    // What is saved now is what was opened, under a name of its own.
+    copies += 1;
+    const copy = `${name}-copy-${String(copies)}`;
+    await page.getByLabel("Save project", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save project", exact: true });
+    await dialog.getByLabel("Project name").fill(copy);
+    const kept = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/project/save");
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    expect((await kept).status()).toBe(200);
+    expect(await ran(() => openProject(`${copy} r1`))).toEqual(opened);
+  }
+});

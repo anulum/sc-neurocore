@@ -89,6 +89,14 @@ quotes the text, and it is held up like a line that is not an equation until you
 edit it. Each line then counts by itself: keep both equations, or remove the
 second to run what ran before. The stored revision stays as it is.
 
+## Undo and Redo
+
+**Ctrl+Z** and **Ctrl+Y** (or **Ctrl+Shift+Z**) in the editor go back and forth
+through the changes to the equations. Saving a project keeps this history.
+Opening a project, another revision of it, a saved session, a template or an
+example begins a new one: undo changes only the equations, so a text from before
+would run with the parameters and the start of the work that is open now.
+
 ## Editor Configuration
 
 The Monaco instance is configured for equation editing:
