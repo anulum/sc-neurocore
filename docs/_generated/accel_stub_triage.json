@@ -7058,7 +7058,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 55,
+        "operators": 53,
         "basis": "a"
       },
       "stubs": [
