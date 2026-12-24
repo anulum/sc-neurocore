@@ -484,7 +484,7 @@ helpers.
 | 4 | Benchmarks | ✅ PASS | §8.1 + §8.2 measured this session |
 | 5 | Performance docs | ✅ PASS | §8 |
 | 6 | Documentation page | ✅ PASS | This page |
-| 7 | Rules followed | ⚠️ WARN | SPDX header on every file ✅. **"Soft-LIF" naming is misleading** (§3.2) — the implementation is a sigmoid pseudo-rate model, not LIF. The previous `agent.py` `type: ignore` suppressions are removed; one scoped `swarm_env.py` suppression remains (§11.3). British English mostly clean (`vectorise`/`synchronise` consistent in docstrings). |
+| 7 | Rules followed | ⚠️ WARN | SPDX header on every file ✅. **"Soft-LIF" naming is misleading** (§3.2) — the implementation is a sigmoid pseudo-rate model, not LIF. The package passes strict type checking without an exception. British English mostly clean (`vectorise`/`synchronise` consistent in docstrings). |
 
 Net: **1 WARN, 1 FAIL.** The FAIL is performance-driven, not
 correctness-driven; the WARN is honesty-driven (the naming claim
@@ -510,19 +510,7 @@ full pair-distance vector for every query. Adding a KD-tree
 per-step cost from `O(n² log n)` to `O(n × k)` for `k`-nearest
 queries. At n=500 this would be ~20× faster. Tracked as task #26.
 
-### 11.3 Remaining `swarm_env.py` `# type: ignore`
-
-The previous `agent.py` assignment suppressions are gone. The remaining
-swarm suppression is:
-
-- `swarm_env.py:155` — `# type: ignore[no-untyped-def]` on
-  `step(self, dt, fields=None)` (because `fields` is a forward
-  reference)
-
-The follow-up fix is to use a `TYPE_CHECKING` import of
-`CollectiveFields` and type the optional field parameter directly.
-
-### 11.4 Composite fitness weights are hard-coded
+### 11.3 Composite fitness weights are hard-coded
 
 `SwarmFitness.composite` does not accept user weights; the 0.30 / 0.20
 / 0.10 / 0.30 / -0.10 mix is in the source. Useful for ranking
@@ -530,7 +518,7 @@ within a single experiment, less so for multi-objective sweeps.
 Adding `composite(env, weights: dict | None = None)` would close the
 gap.
 
-### 11.5 No fixed-seed evaluation in `SwarmEvolver`
+### 11.4 No fixed-seed evaluation in `SwarmEvolver`
 
 Per §7, each individual sees a different environment seed. Fitness
 is therefore an average over seeds, not a deterministic test. To

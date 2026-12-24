@@ -1202,7 +1202,6 @@
 "src/sc_neurocore/swarm/collective_fields.py" = { D100 = 1, DOC105 = 2, DOC203 = 1 }
 "src/sc_neurocore/swarm/fitness.py" = { D100 = 1 }
 "src/sc_neurocore/swarm/neuroevolution_swarm.py" = { DOC105 = 1 }
-"src/sc_neurocore/swarm/swarm_env.py" = { D100 = 1, DOC105 = 1 }
 "src/sc_neurocore/symbolic/spike_logic.py" = { DOC105 = 3, DOC203 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/bcm.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/synapses/clopath_stdp.py" = { D102 = 1, D105 = 1, DOC105 = 1, DOC501 = 1, DOC503 = 1, DOC601 = 1, DOC603 = 1 }

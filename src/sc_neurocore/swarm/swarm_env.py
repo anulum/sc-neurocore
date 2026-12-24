@@ -4,24 +4,23 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — SwarmEnvironment -- 2-D arena with agents, obstacles,
+# SC-NeuroCore — A two-dimensional arena with agents, obstacles and targets
 
-from __future__ import annotations
-from typing import Any, Optional
-
-"""
-SwarmEnvironment -- 2-D arena with agents, obstacles, and targets.
+"""A two-dimensional arena with agents, obstacles and targets.
 
 Obstacles are circles ``(x, y, radius)``.  Targets are points ``(x, y)`` with
 optional respawn-on-capture semantics.
 """
 
+from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any, Optional
 
 import numpy as np
 
 from .agent import AgentConfig, SwarmAgent
+from .collective_fields import CollectiveFields
 
 
 @dataclass
@@ -152,14 +151,14 @@ class SwarmEnvironment:
     # Step
     # ------------------------------------------------------------------
 
-    def step(self, dt: float = 1.0, fields=None) -> None:  # type: ignore[no-untyped-def]
+    def step(self, dt: float = 1.0, fields: CollectiveFields | None = None) -> None:
         """Advance the simulation by one tick.
 
         Parameters
         ----------
-        dt : float
+        dt : float, default=1.0
             Timestep (used by collective fields diffusion).
-        fields : CollectiveFields, optional
+        fields : CollectiveFields | None, default=None
             If provided, agents read/write collective fields.
         """
         cfg = self.cfg
