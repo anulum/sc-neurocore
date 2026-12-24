@@ -1,11 +1,9 @@
 # Edge — bare-metal SC runtime + AER mesh
 
-Pure-Python port of the `tinysc_riscv` bare-metal crate: a complete
-**SC inference runtime** that runs on a RISC-V MCU without FPU, plus
-the **AER UDP mesh router** used for multi-FPGA deployments. The Python
-and Rust sides are bit-compatible — a weight blob produced in Python
-deserialises byte-for-byte on the MCU, and an LFSR bitstream produced
-on either side matches the other's output word-for-word.
+Python edge tools provide packed stochastic inference and an AER mesh
+router. For byte-compatible packed weights and streams on a bare-metal
+target, use the Rust crate's `tinysc_riscv::edge` module. The native Q8.8
+weight format and the encoder in `tinysc_riscv::lfsr` have different semantics.
 
 ```python
 from sc_neurocore.edge import (
@@ -122,26 +120,17 @@ $$
 :func:`scc` implements the case-split exactly; output is bounded in
 $[-1,\,+1]$.
 
-### 1.4 Galois LFSR-16 encoder
+### 1.4 LFSR-16 encoder
 
-:class:`Lfsr16` uses the polynomial
-$x^{16} + x^{14} + x^{13} + x^{11} + 1$ (Galois form, taps = `0xD008`)
-with state $r_{t} \in \{1,\,\ldots,\,65535\}$:
+`Lfsr16` shifts right. Zero selects the default seed `0xACE1`.
+For each bit, XOR bits 0, 2, 3 and 5 of the current state and shift
+the result into bit 15. Compare the **new** state with the threshold.
+The first comparison occupies bit 0 of the first word. Unused high bits
+in a partial word are zero. Repeated calls continue from the last state.
 
-$$
-b_{t} = r_{t} \wedge \{2^{0}\!+\!2^{2}\!+\!2^{3}\!+\!2^{5}\},
-\qquad
-r_{t+1} = (r_{t} \gg 1) \,\vee\, (b_{t} \ll 15).
-$$
-
-Period is 65 535 (maximal for 16 bits). The probability encoder
-compares the 16-bit state to a threshold $\theta \in [0,\,65535]$:
-
-$$
-\mathrm{bit}_{t} = \mathbf{1}\bigl[r_{t} < \theta\bigr],
-\qquad
-p = \theta/65535.
-$$
+Over a full period of 65,535 nonzero states, a strict comparison with
+threshold $\theta$ gives $\max(0,\theta-1)$ ones. Even at 65,535
+the state equal to the threshold produces zero.
 
 ### 1.5 Sobol low-discrepancy sequence
 
@@ -206,6 +195,25 @@ offset | size | field
 ```
 
 All multi-byte fields are little-endian. `words_per_row = ⌈n_inputs/32⌉`.
+The Rust reader accepts version 1 with zero flags and reserved fields,
+positive layer dimensions and an exact payload length. It validates the
+whole blob before yielding a layer. It borrows unaligned bytes and decodes
+words on demand. Check board limits and layer connectivity separately.
+
+```rust
+use tinysc_riscv::edge::{packed_layers, Lfsr16};
+
+fn first_mask(blob: &[u8]) -> Option<u32> {
+    let layer = packed_layers(blob)?.next()?;
+    let mut row = layer.row(0)?;
+    row.next()
+}
+
+let mut storage = [0; 2];
+let mut encoder = Lfsr16::new(0xace1);
+let words = encoder.encode_into(32768, 33, &mut storage).unwrap();
+assert_eq!(words.len(), 2);
+```
 
 ---
 
@@ -213,13 +221,11 @@ All multi-byte fields are little-endian. `words_per_row = ⌈n_inputs/32⌉`.
 
 ### 2.1 Why bit-exact with Rust
 
-The Rust crate (`tinysc_riscv`) is what actually runs on the MCU; the
-Python module is the design-space exploration surface. Any divergence
-between the two introduces silent drift — a network simulated in
-Python that no longer matches its MCU deployment. We therefore keep
-the same integer arithmetic, the same LFSR polynomial, the same Q16.16
-encoding, the same byte layout. Each side has its own tests; section 10
-says what they do not show.
+To transfer a Python network's packed masks, use
+`tinysc_riscv::edge::packed_layers` and `tinysc_riscv::edge::Lfsr16`.
+The crate's separate `weights::read_header` reads Q8.8 data. Both
+formats use the same magic value, so identifying the format by magic alone
+can silently misinterpret the header. Select the reader by the producer.
 
 ### 2.2 Why integer arithmetic everywhere
 
@@ -236,9 +242,8 @@ means:
 
 ### 2.3 Why both LFSR and Sobol
 
-LFSR is the default because it is the smallest stream generator that
-exists (16 FFs + 4 XOR gates) and perfectly matches the Rust
-`core_engine::bitstream::Lfsr16`. Sobol is the **precision** option: for
+The default LFSR needs a 16-bit state and XOR feedback.
+Sobol is the **precision** option: for
 a target bit probability $p$, Sobol converges to $\hat{p} = p \pm
 O(\log N / N)$ vs LFSR's $\pm O(1/\sqrt{N})$. On a 1024-bit stream at
 $p=0.5$, LFSR's 1-σ error is ≈0.0156; Sobol's is ≈0.002. Sobol costs
@@ -310,9 +315,9 @@ Both shutdown paths reap the child.
        ┌────────────────────────────────────┐
        │         RISC-V MCU target           │
        │  ┌──────────────────────────────┐  │
-       │  │  sc_neurocore::edge (Rust)   │  │
-       │  │  Lfsr16 → SCLayer.forward    │  │
-       │  │    → LifNeuron / Izhikevich  │  │
+       │  │  tinysc_riscv::edge (Rust)   │  │
+       │  │  Lfsr16 and packed_layers    │  │
+       │  │    → application inference   │  │
        │  │    → TelemetryRing           │  │
        │  └──────────────────────────────┘  │
        └─────────────────┬──────────────────┘
@@ -351,7 +356,7 @@ that a chosen network fits before deployment.
 
 - 11 bitstream primitives (popcount + 5 SC ops + 3 packed variants +
   probability + SCC).
-- Bit-compatible LFSR-16 and Gray-code Sobol encoders.
+- LFSR-16 and Gray-code Sobol encoders.
 - Two SC neuron models (LIF, Izhikevich with 4 presets).
 - Multi-layer SCNetwork runner with per-input connection masks and exact spike cascades.
 - Zero-copy weight blob (`SCWL` magic, 16-byte headers, little-endian).
@@ -545,31 +550,20 @@ the shared host.
 
 ---
 
-## 10. Rust parity — what the MCU runs
+## 10. Rust parity
 
-The Rust crate `tinysc_riscv` under `crates/tinysc_riscv/` supplies
-MCU implementations of the externally visible surfaces below. Packed stream
-operations use the same logical length in Python and Rust. The rule is
-that the packed words, the encoder and the weight blob are equal byte for byte:
+Run `python -m pytest tests/test_edge/test_tinysc_parity.py` with Cargo and
+rustc installed. The test builds the local library offline and calls it
+from a host executable. It compares:
 
-| Surface             | Python type / function                        | Rust counterpart                              |
-| ------------------- | --------------------------------------------- | --------------------------------------------- |
-| Packed bitstream    | `popcount32`, `sc_and`, …                     | `bitstream::popcount32`, `bitstream::sc_and`  |
-| LFSR stream         | `Lfsr16`                                      | `bitstream::Lfsr16`                           |
-| Q16.16 Izhikevich   | `IzhikevichNeuron` + 4 presets                | `neuron::IzhikevichNeuron` + 4 presets        |
-| Weight blob         | `serialize_weights` / `deserialize_weights`   | `weights::load_zero_copy`                     |
+- Python `Lfsr16.encode` and Rust `edge::Lfsr16::encode_into` for successive
+  streams, including partial words, a zero seed and a full period.
+- `and_packed`, `mux_packed` and `popcount_slice` on the same words.
+- A Python `SCNetwork.export_weights()` blob against the bytes rebuilt from
+  Rust `edge::packed_layers` and its row iterators, then reloaded in Python.
 
-The Python side is tested by `tests/test_edge/test_tinysc_ports_*.py`, the
-crate by its own unit tests (`cargo test` in `crates/tinysc_riscv`). No test
-runs both sides on one input yet, so the rule is a requirement for every
-change and not a measured result.
-
-The Python side additionally provides three surfaces with no Rust
-counterpart because they are R&D-only: :class:`SobolGenerator`
-(precision experiments), :class:`PowerProfile` / :class:`Board`
-(pre-deployment footprint estimation), and :func:`generate_cargo_config`
-/ :func:`generate_memory_x` (cross-compilation aids). These never ship
-to the MCU.
+This verifies data interchange on the host. Whole-network inference on
+silicon and individual neuron dynamics require separate tests.
 
 The generated Julia file under `accel/julia/edge/` and Mojo files under
 `accel/mojo/kernels/` are non-authoritative mirror transcripts. The Python
@@ -649,7 +643,7 @@ data travels as JSON over UART or WebSocket.
 - Go daemon: `src/sc_neurocore/accel/go/services/aer_router/main.go` +
   `main_test.go`.
 - Benchmark: `benchmarks/bench_edge.py`.
-- Parity tests vs Rust `tinysc_riscv`: `tests/test_edge/*.py`.
+- Parity test vs Rust `tinysc_riscv`: `tests/test_edge/test_tinysc_parity.py`.
 
 ::: sc_neurocore.edge.aer_router
     options:

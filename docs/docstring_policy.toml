@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5926
+expected_file_count = 5929
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -67,6 +67,14 @@ rationale = "Runtime dynamic SC adaptation with Hamming(7,4) ECC."
 [[file]]
 path = "src/sc_neurocore/digital_twin/mismatch.py"
 rationale = "FPGA imperfections that are applied to a network while it is trained."
+
+[[file]]
+path = "src/sc_neurocore/edge/lfsr.py"
+rationale = "Deterministic LFSR-16 encoder for tinysc_riscv::edge::Lfsr16."
+
+[[file]]
+path = "src/sc_neurocore/edge/weights.py"
+rationale = "Packed connection masks for SC networks."
 
 [[file]]
 path = "src/sc_neurocore/experimental/alternative_path.py"
@@ -295,6 +303,10 @@ rationale = "Run the examples of a tutorial in order, as a reader does who types
 [[file]]
 path = "tests/test_docs_user_manual.py"
 rationale = "Hold the version and the commands that the user manual names to the package."
+
+[[file]]
+path = "tests/test_edge/test_tinysc_parity.py"
+rationale = "Send identical edge inputs through Python and a linked TinySC host caller."
 
 [[file]]
 path = "tests/test_engine_type_stub.py"

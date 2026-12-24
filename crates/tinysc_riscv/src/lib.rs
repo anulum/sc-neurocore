@@ -34,6 +34,7 @@
 pub mod bitstream;
 pub mod deploy;
 pub mod ecc;
+pub mod edge;
 pub mod lfsr;
 pub mod network;
 pub mod neuron;

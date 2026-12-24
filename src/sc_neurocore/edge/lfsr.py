@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — LFSR-16 Encoder (ported from tinysc_riscv/lfsr.rs)
 
-"""Deterministic LFSR-16 encoder bit-compatible with core_engine::Lfsr16.
+"""Deterministic LFSR-16 encoder for tinysc_riscv::edge::Lfsr16.
 
 Polynomial: x^16 + x^14 + x^13 + x^11 + 1 (maximal length = 65535).
 Generates packed u32-word bitstreams from probability thresholds.
@@ -18,9 +18,9 @@ from .bitstream import MASK32
 
 
 class Lfsr16:
-    """16-bit Galois LFSR bitstream encoder.
+    """16-bit right-shifting LFSR bitstream encoder.
 
-    Bit-compatible with the Rust core_engine::bitstream::Lfsr16.
+    Matches tinysc_riscv::edge::Lfsr16 on 16-bit seeds and thresholds.
     Uses u32-packed output for MCU word alignment.
     """
 
@@ -38,7 +38,7 @@ class Lfsr16:
         return self.reg
 
     def encode(self, threshold: int, bit_length: int) -> list[int]:
-        """Encode probability (threshold/65535) into packed u32 words.
+        """Pack strict comparisons with the post-step state into u32 words.
 
         Parameters
         ----------

@@ -6,11 +6,10 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Weight Serialization (ported from tinysc_riscv/weights.rs)
 
-"""Zero-copy weight loading for SC networks.
+"""Packed connection masks for SC networks.
 
-Binary format for pre-trained SC network weights that can be loaded
-from flash/disk without heap allocation. Compatible with the Rust
-bare-metal implementation.
+Rust reads these Python exports with tinysc_riscv::edge::packed_layers.
+The native Q8.8 layout uses a different header with the same magic.
 
 Wire format (little-endian):
     Header fields: ``4B magic 0x5343574C``, ``4B version``,
@@ -73,11 +72,11 @@ class LayerHeader:
 
 
 def serialize_weights(layers: list[tuple[int, int, int, list[list[int]]]]) -> bytes:
-    """Serialize network weights to binary blob.
+    """Write network weights to a binary blob.
 
     Parameters
     ----------
-    layers : list
+    layers : list[tuple[int, int, int, list[list[int]]]]
         Each entry is (n_inputs, n_outputs, threshold, weight_rows).
         weight_rows is list[list[int]] (n_outputs × words_per_row u32 values).
 
@@ -100,12 +99,22 @@ def serialize_weights(layers: list[tuple[int, int, int, list[list[int]]]]) -> by
 
 
 def deserialize_weights(data: bytes) -> list[tuple[LayerHeader, list[list[int]]]]:
-    """Deserialize a weight blob into layer headers + weight matrices.
+    """Read a weight blob back into layer headers and packed rows.
+
+    Parameters
+    ----------
+    data : bytes
+        Blob of :func:`serialize_weights`.
 
     Returns
     -------
     list[tuple[LayerHeader, list[list[int]]]]
         Each entry is (header, weight_rows).
+
+    Raises
+    ------
+    ValueError
+        If the file header is not one of this format.
     """
     header = WeightHeader.from_bytes(data[:16])
     if not header.validate():

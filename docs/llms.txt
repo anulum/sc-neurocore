@@ -276,7 +276,7 @@
 - [Lean 4 Safety Proofs](https://anulum.github.io/sc-neurocore/api/formal/): Formal verification of the six safety invariants that SC-NeuroCore's hardware monitor (safety_monitor.sv) enforces at runtime.
 - [Network Formal Verification](https://anulum.github.io/sc-neurocore/api/formal_network_verification/): sc-neurocore formal verify-network emits a deterministic dense LIF fixture, SystemVerilog assertions, a SymbiYosys job file, and a validated JSON report for network-level rate, refractory…
 - [Machine-Checked RTL Equivalence](https://anulum.github.io/sc-neurocore/api/formal_equivalence/): Two complementary machine-checked flows share one SymbiYosys spine.
-- [AER Interconnect Router](https://anulum.github.io/sc-neurocore/api/edge/): Pure-Python port of the tinysc_riscv bare-metal crate: a complete SC inference runtime that runs on a RISC-V MCU without FPU, plus the AER UDP mesh router used for multi-FPGA deployments.
+- [AER Interconnect Router](https://anulum.github.io/sc-neurocore/api/edge/): Python edge tools provide packed stochastic inference and an AER mesh router.
 - [Protobuf Schemas](https://anulum.github.io/sc-neurocore/api/proto/): Language-agnostic wire contracts for the multi-FPGA telemetry + Hardware-in-the-Loop (HIL) debugging surface.
 - [Explainability](https://anulum.github.io/sc-neurocore/api/explainability/): Bitstream-level explainability and causal attribution for SC decisions.
 - [Neuro-Symbolic](https://anulum.github.io/sc-neurocore/api/neuro_symbolic/): Predictive coding primitives with hyperdimensional symbol binding.

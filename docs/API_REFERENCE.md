@@ -23888,16 +23888,16 @@ Generate memory.x linker script content for a target board.
 ## Module `edge.lfsr`
 
 ### Class `Lfsr16`
-16-bit Galois LFSR bitstream encoder.
+16-bit right-shifting LFSR bitstream encoder.
 
-Bit-compatible with the Rust core_engine::bitstream::Lfsr16.
+Matches tinysc_riscv::edge::Lfsr16 on 16-bit seeds and thresholds.
 Uses u32-packed output for MCU word alignment.
 
 - **__init__**(seed)
 - **step**()
   - Advance LFSR by one clock, return new state.
 - **encode**(threshold, bit_length)
-  - Encode probability (threshold/65535) into packed u32 words.
+  - Pack strict comparisons with the post-step state into u32 words.
 - **encode_float**(p, bit_length)
   - Encode a probability &#91;0.0, 1.0&#93; into a packed bitstream.
 
@@ -24143,11 +24143,11 @@ Per-layer header (16 bytes).
 - **words_per_row**()
 
 ### Function `serialize_weights(layers)`
-Serialize network weights to binary blob.
+Write network weights to a binary blob.
 
 Parameters
 ----------
-layers : list
+layers : list&#91;tuple&#91;int, int, int, list&#91;list&#91;int&#93;&#93;&#93;&#93;
     Each entry is (n_inputs, n_outputs, threshold, weight_rows).
     weight_rows is list&#91;list&#91;int&#93;&#93; (n_outputs × words_per_row u32 values).
 
@@ -24157,12 +24157,22 @@ bytes
     Complete weight blob with headers.
 
 ### Function `deserialize_weights(data)`
-Deserialize a weight blob into layer headers + weight matrices.
+Read a weight blob back into layer headers and packed rows.
+
+Parameters
+----------
+data : bytes
+    Blob of :func:`serialize_weights`.
 
 Returns
 -------
 list&#91;tuple&#91;LayerHeader, list&#91;list&#91;int&#93;&#93;&#93;&#93;
     Each entry is (header, weight_rows).
+
+Raises
+------
+ValueError
+    If the file header is not one of this format.
 
 ---
 
