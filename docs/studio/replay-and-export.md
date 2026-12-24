@@ -145,16 +145,20 @@ browser saved has been through JavaScript's single number type, which narrows
 
 ### A revised model descriptor
 
-The model revision holds the digest of the whole descriptor file. That file also
-has tags, texts and evidence, which no run reads, and a release can correct them.
-A second digest, `descriptor_contract_digest`, covers the name, state, parameters,
-integration, dynamics and acceptance criteria. If the file digest is the only
-difference between the sealed and the installed experiment, the change counts as
-drift: refused by default, and with `--allow-runtime-drift` run and reported as
-`model.descriptor_sha256`. The outcome then names both file digests in
-`descriptor_revision`, keeps the sealed `experiment_identity_sha256`, and adds
-the present one as `installed_experiment_identity_sha256`. Another contract,
-module or schema digest is another model, and no option admits it.
+The model revision holds the digest of the whole descriptor file. A second digest,
+`descriptor_contract_digest`, covers the name, state, parameters, integration,
+dynamics and acceptance criteria. The rest of the file, such as tags, texts and
+evidence, changes no computed value, and a release can correct it. A run looks at
+one field of the rest: `metadata.stateless` decides whether a model without state
+variables is reported as one that has none or as one whose state is undeclared.
+
+If the file digest is the only difference between the sealed and the installed
+experiment, the change counts as drift: refused by default, and with
+`--allow-runtime-drift` run and reported as `model.descriptor_sha256`. The outcome
+then names both file digests in `descriptor_revision`, keeps the sealed
+`experiment_identity_sha256`, and adds the present one as
+`installed_experiment_identity_sha256`. Another contract, module or schema digest
+is another model, and no option admits it.
 
 ### What a replay refuses
 

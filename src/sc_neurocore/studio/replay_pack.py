@@ -35,7 +35,7 @@ Verification refuses before anything executes: an unsupported schema, a model
 that is not in the installed catalogue, an experiment identity that no longer
 resolves the same way, a drifted model revision, or a drifted runtime. Runtime
 drift can be admitted explicitly, never silently. A model descriptor that changed
-only in what no run reads, such as its tags, counts as runtime drift.
+only outside its contract, for example in its tags, counts as runtime drift.
 """
 
 from __future__ import annotations
@@ -568,9 +568,10 @@ def _descriptor_revision(
 ) -> dict[str, object] | None:
     """Return both descriptor digests if two experiments differ in nothing else.
 
-    A descriptor also holds tags, texts and evidence, which no run reads. The
-    contract digest covers the rest of it, so the model is the same where that
-    digest is. Without a contract digest nothing shows it.
+    The contract digest covers what a run computes with: name, state, parameters,
+    integration and dynamics, and the acceptance criteria too. Where it is the
+    same, the descriptor changed only elsewhere, for example in its tags.
+    Without a contract digest nothing shows it.
     """
     was = sealed.get("model")
     now = installed.get("model", {})
@@ -660,8 +661,8 @@ def verify_replay_pack(
             raise ReplayRejected(
                 stage="revision",
                 reason=(
-                    "the installed descriptor of the model is not the sealed one, although "
-                    "everything that a run reads from it is the same; "
+                    "the installed descriptor of the model is not the sealed one, although its "
+                    "state, parameters, integration and dynamics are the same; "
                     "replay with runtime drift admitted if the difference is acceptable"
                 ),
                 differences=[_DESCRIPTOR_DIGEST],

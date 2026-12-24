@@ -685,7 +685,9 @@ class TestRefusalsBeforeExecution:
             verify_replay_pack(pack)
         assert refusal.value.stage == "revision"
         assert refusal.value.differences == ("model.descriptor_sha256",)
-        assert "the installed descriptor of the model is not the sealed one" in refusal.value.reason
+        assert "although its state, parameters, integration and dynamics are the same" in (
+            refusal.value.reason
+        )
 
         admitted = replay_pack(pack, allow_runtime_drift=True)
         assert admitted["verdict"] == "match"
@@ -697,6 +699,16 @@ class TestRefusalsBeforeExecution:
             == here
             != pack["experiment_identity_sha256"]
         )
+
+    def test_a_revised_descriptor_is_reported_beside_another_package(self) -> None:
+        """A new release that also has new tags is reported with both differences."""
+        pack = build_replay_pack(ADEX)
+        pack["environment"]["package_version"] = "0.0.1-not-this-one"
+        _reseal_model(pack, descriptor_sha256="0" * 64)
+
+        admission = verify_replay_pack(pack, allow_runtime_drift=True)
+
+        assert admission.runtime_differences == ("package_version", "model.descriptor_sha256")
 
     def test_an_unchanged_descriptor_is_no_revision(self) -> None:
         """Both identities are the same where nothing was revised."""
