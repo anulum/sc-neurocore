@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import signal
 import sys
-from types import FrameType
+from types import FrameType, FunctionType
 from typing import Any
 
 import numpy as np
@@ -69,6 +69,14 @@ class TestFederatedRound:
             sampling_rate=sampling_rate,
             audit_log=audit_log,
         )
+
+    def _assert_same_clients(self, first: FederatedRound, second: FederatedRound) -> None:
+        """The clients of both trainings hold the same weights, noise and state of commitment."""
+        for client, other in zip(first.clients, second.clients, strict=True):
+            np.testing.assert_array_equal(client.local_weights, other.local_weights)
+            assert client.rng.bit_generator.state == other.rng.bit_generator.state
+            assert (client.commitment is None) == (other.commitment is None)
+            assert (client.nonce is None) == (other.nonce is None)
 
     def test_single_round(self) -> None:
         """One round returns an update per client."""
@@ -223,35 +231,67 @@ class TestFederatedRound:
         assert expected is not None
         np.testing.assert_array_equal(after, expected)
 
-    def test_an_interrupt_while_the_second_client_trains_leaves_no_trace(self) -> None:
-        """Whoever stops a round with the keyboard can run it again as if it had not begun."""
+    @pytest.mark.parametrize(
+        ("step", "which", "counts"),
+        [
+            (FederatedClient.local_train, 2, 0),
+            (FederatedClient.encode_gradients, 1, 0),
+            (DPMechanism.privatise, 5, 0),
+            (PrivacyAccountant.consume_round, 1, 0),
+            (PrivacyAccountant.is_exhausted, 1, 1),
+        ],
+    )
+    def test_an_interrupted_round_counts_when_it_is_charged(
+        self, step: FunctionType, which: int, counts: int
+    ) -> None:
+        """Whoever stops a round with the keyboard before that can run it as if it had not begun."""
         rng = np.random.default_rng(42)
         data = [rng.standard_normal((10, 3)) for _ in range(3)]
         labels = [rng.standard_normal(10) for _ in range(3)]
-        stopped, undisturbed = (self._make_round(clip_norm=1.0) for _ in range(2))
-        begun: list[object] = []
+        stopped, undisturbed = (self._make_round() for _ in range(2))
+        calls = 0
 
-        def interrupt_the_second(frame: FrameType, event: str, argument: object) -> None:
-            """Send this process the signal of Ctrl+C when a second client begins to train."""
-            if event == "call" and frame.f_code is FederatedClient.local_train.__code__:
-                begun.append(frame.f_locals["self"])
-                if len(begun) == 2:
+        def interrupt(frame: FrameType, event: str, argument: object) -> None:
+            """Send this process the signal of Ctrl+C when the named call of the step begins."""
+            nonlocal calls
+            if event == "call" and frame.f_code is step.__code__:
+                calls += 1
+                if calls == which:
                     signal.raise_signal(signal.SIGINT)
 
         former = signal.signal(signal.SIGINT, signal.default_int_handler)
-        sys.setprofile(interrupt_the_second)
+        sys.setprofile(interrupt)
         try:
             with pytest.raises(KeyboardInterrupt):
                 stopped.run(data, labels)
         finally:
             sys.setprofile(None)
             signal.signal(signal.SIGINT, former)
-        assert begun == stopped.clients[:2]
-        assert (stopped.round_number, stopped.accountant.rounds_consumed) == (0, 0)
-        for client, other in zip(stopped.clients, undisturbed.clients, strict=True):
-            np.testing.assert_array_equal(client.local_weights, other.local_weights)
-            assert client.rng.bit_generator.state == other.rng.bit_generator.state
+        assert calls == which
+        assert (stopped.round_number, stopped.accountant.rounds_consumed) == (counts, counts)
+        assert stopped.accountant.range_disclosed == bool(counts)
+        for _ in range(counts):
+            assert undisturbed.run(data, labels) is not None
+        self._assert_same_clients(stopped, undisturbed)
         after, expected = stopped.run(data, labels), undisturbed.run(data, labels)
+        assert expected is not None
+        np.testing.assert_array_equal(after, expected)
+
+    def test_a_client_that_cannot_store_its_streams_leaves_no_trace(self) -> None:
+        """The clients have trained when the memory fails, and nothing was sent."""
+        rng = np.random.default_rng(42)
+        data = [rng.standard_normal((10, 3)) for _ in range(3)]
+        labels = [rng.standard_normal(10) for _ in range(3)]
+        failing, undisturbed = (self._make_round(target_eps=1e30) for _ in range(2))
+        whole = failing.clients[2].encoder
+        failing.clients[2].encoder = SCGradientEncoder(bitstream_length=2**60, dp=whole.dp)
+        with pytest.raises(MemoryError):
+            failing.run(data, labels)
+        assert (failing.round_number, failing.accountant.rounds_consumed) == (0, 0)
+        assert not failing.accountant.range_disclosed
+        self._assert_same_clients(failing, undisturbed)
+        failing.clients[2].encoder = whole
+        after, expected = failing.run(data, labels), undisturbed.run(data, labels)
         assert expected is not None
         np.testing.assert_array_equal(after, expected)
 

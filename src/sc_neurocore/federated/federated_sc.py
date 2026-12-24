@@ -722,6 +722,28 @@ class ConvergenceTracker:
 # ── Federated Round ──────────────────────────────────────────────────
 
 
+@dataclass(frozen=True)
+class _ClientState:
+    """What a round changes in a client, kept until the budget of the round is charged."""
+
+    weights: Optional[np.ndarray[Any, Any]]
+    noise: Any
+    commitment: Optional[str]
+    nonce: Optional[bytes]
+
+    @classmethod
+    def of(cls, client: FederatedClient) -> _ClientState:
+        """Copy the state of a client, which may train within the array of its weights."""
+        weights = None if client.local_weights is None else client.local_weights.copy()
+        return cls(weights, client.rng.bit_generator.state, client.commitment, client.nonce)
+
+    def give_back(self, client: FederatedClient) -> None:
+        """Undo what the client has done since."""
+        client.local_weights = self.weights
+        client.rng.bit_generator.state = self.noise
+        client.commitment, client.nonce = self.commitment, self.nonce
+
+
 @dataclass
 class FederatedRound:
     """Orchestrates one complete round of federated SC learning."""
@@ -767,9 +789,9 @@ class FederatedRound:
 
         Notes
         -----
-        A gradient that is not finite ends the round with a ``ValueError`` too, and an interrupt
-        may end it while the clients train. Nothing has left the clients then, so the round does
-        not count and costs nothing, and every client is as it was before.
+        A gradient that is not finite ends the round with a ``ValueError`` too, and any other error
+        or an interrupt may end it before its budget is charged. Nothing has left the clients then,
+        so the round does not count and costs nothing, and every client is as it was before.
         """
         # Client subsampling
         if self.sampling_rate < 1.0:
@@ -788,37 +810,31 @@ class FederatedRound:
         if not self.accountant.allows(*self._costliest(plan)):
             return None
 
-        all_bitstreams = []
-        all_commitments = []
-        all_nonces = []
-
-        updates = self._train(
-            active,
-            [data_per_client[idx] for idx in active_indices],
-            [labels_per_client[idx] for idx in active_indices],
-        )
-        self.round_number += 1
-
-        # A stream gives a position within a range, so all clients must encode over the same one.
-        if self.clip_norm > 0:
-            low, high = -self.clip_norm, self.clip_norm
-        else:
-            self.accountant.range_disclosed = True
-            low = min(float(gradients.min()) for gradients in updates)
-            high = max(float(gradients.max()) for gradients in updates)
-
-        for client, gradients in zip(active, updates):
-            bitstreams, commitment, _, _ = client.encode_gradients(gradients, (low, high))
-            all_bitstreams.append(bitstreams)
-            all_commitments.append(commitment)
-            all_nonces.append(client.nonce or b"")
-
-        # The budget holds for each client, so the round costs what its most exposed client released.
-        sent = [
-            (client.encoder.dp, sum(len(stream) for stream in streams))
-            for client, streams in zip(active, all_bitstreams)
-        ]
-        self.accountant.consume_round(*self._costliest(sent))
+        before = [_ClientState.of(client) for client in active]
+        charged = self.accountant.rounds_consumed
+        try:
+            low, high, all_bitstreams, all_commitments, all_nonces = self._prepare(
+                active,
+                [data_per_client[idx] for idx in active_indices],
+                [labels_per_client[idx] for idx in active_indices],
+            )
+            # The budget holds for each client, so the round costs what its most exposed client
+            # released.
+            sent = [
+                (client.encoder.dp, sum(len(stream) for stream in streams))
+                for client, streams in zip(active, all_bitstreams)
+            ]
+            self.accountant.consume_round(*self._costliest(sent))
+        finally:
+            # The charge decides whether there was a round, also when an error or the keyboard
+            # ends it: before it nothing has left the clients.
+            if self.accountant.rounds_consumed > charged:
+                self.round_number += 1
+                if not self.clip_norm > 0:
+                    self.accountant.range_disclosed = True
+            else:
+                for client, state in zip(active, before):
+                    state.give_back(client)
 
         verified = self.aggregator.verify_commitments(all_bitstreams, all_commitments, all_nonces)
         altered = [client.client_id for client, matches in zip(active, verified) if not matches]
@@ -858,31 +874,28 @@ class FederatedRound:
 
         return aggregated_grads
 
-    def _train(
+    def _prepare(
         self,
         clients: List[FederatedClient],
         data: List[np.ndarray[Any, Any]],
         labels: List[np.ndarray[Any, Any]],
-    ) -> List[np.ndarray[Any, Any]]:
-        """Return the clipped update of each client, or leave every client as it was and raise."""
-        before = [
-            (
-                None if client.local_weights is None else client.local_weights.copy(),
-                client.rng.bit_generator.state,
-            )
-            for client in clients
-        ]
-        try:
-            updates = [client.local_train(x, y) for client, x, y in zip(clients, data, labels)]
-            if self.clip_norm > 0:
-                updates = [clip_gradients(update, self.clip_norm) for update in updates]
-        except BaseException:
-            # The clients before the failing one have taken their step already. An interrupt from
-            # the keyboard is no Exception, and the clients have to come back then too.
-            for client, (weights, state) in zip(clients, before):
-                client.local_weights, client.rng.bit_generator.state = weights, state
-            raise
-        return updates
+    ) -> Tuple[float, float, List[List[np.ndarray[Any, Any]]], List[str], List[bytes]]:
+        """Train the clients; return the range, their streams, the commitments and the nonces."""
+        updates = [client.local_train(x, y) for client, x, y in zip(clients, data, labels)]
+        # A stream gives a position within a range, so all clients must encode over the same one.
+        if self.clip_norm > 0:
+            updates = [clip_gradients(update, self.clip_norm) for update in updates]
+            low, high = -self.clip_norm, self.clip_norm
+        else:
+            low = min(float(gradients.min()) for gradients in updates)
+            high = max(float(gradients.max()) for gradients in updates)
+        streams, commitments, nonces = [], [], []
+        for client, gradients in zip(clients, updates):
+            bitstreams, commitment, _, _ = client.encode_gradients(gradients, (low, high))
+            streams.append(bitstreams)
+            commitments.append(commitment)
+            nonces.append(client.nonce or b"")
+        return low, high, streams, commitments, nonces
 
     def _costliest(self, releases: List[Tuple[DPMechanism, int]]) -> Tuple[DPMechanism, int]:
         """Return the mechanism and the number of bits of the client with the largest cost."""

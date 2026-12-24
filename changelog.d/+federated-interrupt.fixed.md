@@ -8,5 +8,5 @@ Contact: www.anulum.li | protoscience@anulum.li
 SC-NeuroCore — changelog fragment
 -->
 
-A federated round that is stopped with the keyboard while its clients train leaves every client as it was. Before,
-the clients that had trained already stayed one step ahead.
+A federated round that ends with an error or with the keyboard before it is charged to the privacy budget leaves
+every client as it was and does not count. Before, clients that had trained already stayed one step ahead.
