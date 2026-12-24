@@ -14,11 +14,14 @@
 
 /// Population count of a single u32 word.
 ///
-/// On targets with the Zbb extension this compiles to a single `cpop`
-/// instruction. Falls back to the compiler intrinsic otherwise.
+/// On RISC-V, `custom-popcount` requires the board to implement the operand
+/// and result registers at 0x800 and 0x801. All other builds use `count_ones`.
 #[inline(always)]
 pub fn popcount32(word: u32) -> u32 {
-    #[cfg(feature = "custom-popcount")]
+    #[cfg(all(
+        feature = "custom-popcount",
+        any(target_arch = "riscv32", target_arch = "riscv64")
+    ))]
     {
         // Custom CSR-mapped popcount: write operand to CSR 0x800, read
         // result from CSR 0x801. Platform integrators bind these CSRs to silicon.
@@ -33,7 +36,10 @@ pub fn popcount32(word: u32) -> u32 {
             result
         }
     }
-    #[cfg(not(feature = "custom-popcount"))]
+    #[cfg(not(all(
+        feature = "custom-popcount",
+        any(target_arch = "riscv32", target_arch = "riscv64")
+    )))]
     {
         word.count_ones()
     }
@@ -181,6 +187,20 @@ pub fn scc(a: &[u32], b: &[u32], bit_length: u32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Exercise the portable path even when a board feature is selected on the host.
+    #[cfg(all(
+        feature = "custom-popcount",
+        not(any(target_arch = "riscv32", target_arch = "riscv64"))
+    ))]
+    #[test]
+    fn custom_popcount_on_host_counts_every_bit_position() {
+        for bit in 0..32 {
+            let word = 1u32 << bit;
+            assert_eq!(popcount32(word), 1);
+            assert_eq!(popcount32(!word), 31);
+        }
+    }
 
     #[test]
     fn test_popcount32() {

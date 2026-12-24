@@ -23,9 +23,11 @@
 //!
 //! ## Feature flags
 //!
-//! - **`std`** (default in workspace): Enables Vec/Box-based dynamic allocation.
-//! - **`rvv`**: Enables inline RVV vector intrinsics.
-//! - **`custom-popcount`**: Uses CSR-mapped hardware popcount unit.
+//! The default feature set is empty. The library uses no heap allocator.
+//! - `rvv` is reserved for vector support.
+//! - `custom-popcount` selects the platform-specific CSR pair on RV32 and RV64.
+//!   Enable it only on boards implementing those registers. Host tests on other
+//!   architectures use the portable population count.
 
 #![cfg_attr(not(test), no_std)]
 
