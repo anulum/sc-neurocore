@@ -92,9 +92,11 @@ each packet and checks the checksum and end of input. `decode` performs the
 same checks before publishing the output. All three commands reject repeated
 JSON field names in the header or its options, even if the checksum matches.
 
-For an event CSV, write the header `sample,channel`, followed by sorted
-zero-based integer pairs. Every row represents a spike. Supply the total
-recording geometry, including silent channels and trailing time rows:
+For an event CSV, put `sample,channel` on its own line. The header can
+contain up to 64 characters, counting LF or CRLF as one character. Write
+sorted, unique, zero-based integer pairs on the following lines. Each pair
+represents one spike. Supply the total recording geometry, including silent
+channels and trailing time rows:
 
 ```bash
 sc-neurocore codec encode events.csv events.sc-codec --codec aer --rows 10000 --channels 32

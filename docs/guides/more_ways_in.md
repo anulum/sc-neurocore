@@ -89,8 +89,12 @@ Open **Recordings** in the standalone web workbench or desktop application.
 Choose a NumPy array, PCM16 WAV, sorted event CSV, legacy BCI RLE, or an
 existing `.sc-codec` file. **Inspect** shows the sample count, channels and
 sample rate. Select **Legacy BCI RLE** explicitly for a legacy recording.
-For event CSV and legacy BCI RLE, supply the original sample and channel counts. The event CSV header is `sample,channel` and its
-zero-based coordinates are sorted and unique.
+For event CSV and legacy BCI RLE, supply the original sample and channel counts.
+Put the event CSV header `sample,channel` on its own line. Use at most 64
+characters for the header, counting LF or CRLF as one character. List
+sorted, unique, zero-based coordinates on the following lines. **Inspect** checks the header and shows
+the dimensions you supplied. **Encode** checks the coordinates as it reads
+the events.
 
 Choose a codec family, variant and backend for the source. When a NumPy
 file represents binary spikes, mark it as a **Binary spike raster**. Check

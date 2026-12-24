@@ -60,8 +60,7 @@ def _pcm_windows(reader: wave.Wave_read, sizes: Iterable[int]) -> Iterator[Sampl
 
 
 def _event_rows(stream: TextIO, rows: int, channels: int) -> Iterator[tuple[int, int]]:
-    if stream.readline(64).strip() != "sample,channel":
-        raise ValueError("event CSV requires a sample,channel header")
+    """Yield ordered event coordinates after the header has been consumed."""
     previous = (-1, -1)
     while line := stream.readline(64):
         if len(line) == 64 or line.count(",") != 1:
@@ -143,6 +142,10 @@ def open_sample_input(
         if event_rows is None or event_channels is None:
             raise ValueError("event CSV needs --rows and --channels")
         with path.open(encoding="utf-8") as stream:
+            # Read one extra character so a header suffix cannot become an event.
+            header = stream.readline(65)
+            if len(header) > 64 or header.strip() != "sample,channel":
+                raise ValueError("event CSV requires a sample,channel header")
             yield SampleInput(
                 event_rows,
                 event_channels,

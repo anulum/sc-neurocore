@@ -25,12 +25,15 @@ from sc_neurocore.spike_codec import WaveformCodec
 from tools.installed_codec_cases import acquisition
 
 
-def test_event_csv_and_partial_windows(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+@pytest.mark.parametrize("header", ["sample,channel\n", "sample,channel".ljust(63) + "\r\n"])
+def test_event_csv_and_partial_windows(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], header: str
+) -> None:
     """A sorted event table recreates the original binary raster and silent tail."""
     raster, _, _ = acquisition(None)
     source, packet, output = (tmp_path / item for item in ("events.csv", "packets", "out.npy"))
     events = [f"{sample},{channel}" for sample, channel in np.argwhere(raster)]
-    source.write_text("sample,channel\n" + "\n".join(events) + "\n", encoding="utf-8")
+    source.write_bytes((header + "\n".join(events) + "\n").encode("utf-8"))
     encode = [
         "codec",
         "encode",
@@ -96,6 +99,7 @@ def test_pcm_waveform_input_and_refusals(
 @pytest.mark.parametrize(
     ("content", "geometry", "codec", "reason"),
     [
+        ("sample,channel".ljust(64) + "0,0\n1,1\n", (20, 3), "aer", "sample,channel header"),
         ("invalid\n0,0\n", (20, 3), "aer", "sample,channel header"),
         ("sample,channel\n0,0,1\n", (20, 3), "aer", "one sample and channel"),
         ("sample,channel\n0,0\n", (20, 3), "waveform", "only be encoded by a raster"),
@@ -390,3 +394,16 @@ def test_pcm_shrink_after_inspection(tmp_path: Path) -> None:
             stream.truncate(source.stat().st_size - 1)
         with pytest.raises(ValueError, match="truncated PCM16 recording"):
             list(samples.windows([32768, 32768]))
+
+
+@pytest.mark.parametrize("header", ["channel,sample", "sample,channel".ljust(64) + "0,0"])
+def test_csv_header_before_inspection(tmp_path: Path, header: str) -> None:
+    """Refuse invalid headers before Studio can report the caller's dimensions."""
+    source = tmp_path / "events.csv"
+    source.write_text(header + "\n1,1\n", encoding="utf-8")
+    options = RecordingOptions(codec="aer", rows=20, channels=3)
+    with (
+        pytest.raises(ValueError, match="sample,channel header"),
+        open_recording_source(source, options),
+    ):
+        pass
