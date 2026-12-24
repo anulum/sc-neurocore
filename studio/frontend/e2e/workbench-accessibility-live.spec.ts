@@ -788,8 +788,9 @@ test("the administration shows the whole names of recorded actions, evidence and
     await page.getByRole("button", { name: "Create browser user" }).click();
     await expect(page.getByLabel("ada browser roles")).toBeVisible();
     await page.getByRole("button", { name: "Export audit events" }).click();
+    // The page reads the users and the service accounts at once, so either question can be the last one recorded.
     await expect(page.locator(".admin-metrics > div").filter({ hasText: "Latest identity" }))
-      .toContainText("studio.identity.browser_users.list");
+      .toContainText(/studio\.identity\.(browser_users|service_accounts)\.list/);
     await page.getByRole("button", { name: "Create evidence bundle" }).click();
     await expect(page.locator(".admin-manifest-row span")).toHaveText(["audit_export", "evidence_chain"], { timeout: 60_000 });
     expect((await textsNotWhole(page)).notWhole).toEqual([]);

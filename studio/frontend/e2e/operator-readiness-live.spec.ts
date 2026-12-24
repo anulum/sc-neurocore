@@ -63,8 +63,11 @@ test("operator readiness follows sign-in, reload and sign-out in the built workb
     await expect(page.getByRole("button", { name: "Logout browser session" })).toBeVisible();
     await expect(deployment).toBeVisible();
 
+    // The page loads afresh and asks for the status as well; the next person's answer is the one after it.
+    const signedOut = page.waitForResponse(operatorStatusReply);
     await page.getByRole("button", { name: "Logout browser session" }).click();
     await page.getByRole("dialog", { name: "Sign out" }).getByRole("button", { name: "Close without saving" }).click();
+    expect((await signedOut).status()).toBe(401);
     await expect(page.getByRole("button", { name: "Login browser session" })).toBeVisible();
     await expect(unknown).toBeVisible();
 
