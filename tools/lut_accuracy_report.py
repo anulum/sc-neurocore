@@ -22,6 +22,7 @@ From the SC-NEUROCORE repo root::
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 import sys
 from pathlib import Path
 
@@ -258,6 +259,29 @@ def render() -> str:
     return "\n".join(lines) + "\n"
 
 
+def check_pages(pages: Iterable[tuple[Path, str]]) -> int:
+    """Name every page on the error stream that is not what the code renders now.
+
+    Parameters
+    ----------
+    pages : Iterable[tuple[Path, str]]
+        Each page with its rendered text.
+
+    Returns
+    -------
+    int
+        0 when every page is current, 1 when one is missing or stale.
+
+    """
+    stale = 0
+    for path, text in pages:
+        current = path.read_text(encoding="utf-8") if path.is_file() else ""
+        if current != settled_text(text, path):
+            print(f"{path} is stale; run tools/lut_accuracy_report.py", file=sys.stderr)
+            stale = 1
+    return stale
+
+
 def main(argv: list[str] | None = None) -> int:
     """Rewrite the report, or with ``--check`` report whether it is current.
 
@@ -275,16 +299,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    stale = 0
-    for path, text in ((REPORT, render()), (REPORT_V2, render_v2())):
-        if args.check:
-            current = path.read_text(encoding="utf-8") if path.is_file() else ""
-            if current != settled_text(text, path):
-                print(f"{path} is stale; run tools/lut_accuracy_report.py", file=sys.stderr)
-                stale = 1
-        else:
-            write_settled(path, text)
-    return stale
+    pages = ((REPORT, render()), (REPORT_V2, render_v2()))
+    if args.check:
+        return check_pages(pages)
+    for path, text in pages:
+        write_settled(path, text)
+    return 0
 
 
 if __name__ == "__main__":

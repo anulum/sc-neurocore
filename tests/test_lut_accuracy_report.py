@@ -14,7 +14,10 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 from sc_neurocore.compiler.lut_accuracy import table_functions
+from tools.header_year import FIRST_END_YEAR, dated_text, present_year
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -32,6 +35,28 @@ def _tool() -> ModuleType:
 def test_committed_report_is_current() -> None:
     """Both reports state exactly the errors the code measures today."""
     assert _tool().main(["--check"]) == 0
+
+
+def test_every_page_that_is_missing_or_stale_is_named(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A page of any year is current with its text; the others are named one by one."""
+    header = "© Code 2020–{year} Miroslav Šotek. All rights reserved.\n"
+    rendered = header.format(year=FIRST_END_YEAR) + "error 0.5\n"
+    first, stale, missing, last = (
+        tmp_path / f"{name}.md" for name in ("first", "stale", "missing", "last")
+    )
+    first.write_text(rendered, encoding="utf-8")
+    stale.write_text(rendered.replace("0.5", "0.4"), encoding="utf-8")
+    last.write_text(dated_text(rendered, present_year()), encoding="utf-8")
+    check_pages = _tool().check_pages
+
+    assert check_pages([(page, rendered) for page in (first, stale, missing, last)]) == 1
+    assert capsys.readouterr().err.splitlines() == [
+        f"{page} is stale; run tools/lut_accuracy_report.py" for page in (stale, missing)
+    ]
+    assert check_pages([(first, rendered), (last, rendered)]) == 0
+    assert capsys.readouterr().err == ""
 
 
 def test_report_covers_every_table_and_format() -> None:

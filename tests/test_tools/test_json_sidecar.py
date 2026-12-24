@@ -149,6 +149,24 @@ def test_the_command_dates_every_sidecar_and_names_a_missing_one(
     assert main([str(first)]) == 0
 
 
+def test_the_command_starts_as_the_manual_says(tmp_path: Path) -> None:
+    """Started as a module in the repository, it dates the sidecar of a file and is silent."""
+    record = tmp_path / "record.json"
+    sidecar_path(record).write_text(
+        dated_text(sidecar_text("record"), FIRST_END_YEAR - 1), encoding="utf-8"
+    )
+    before = present_year()
+    done = subprocess.run(
+        [sys.executable, "-m", "tools.json_sidecar", str(record)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert (done.returncode, done.stdout, done.stderr) == (0, "", "")
+    (year,) = end_years(sidecar_path(record).read_text(encoding="utf-8"))
+    assert before <= year <= present_year()
+
+
 def _owned_outputs(tree: ast.Module, owned: list[str]) -> bool:
     """Say whether a constant of a program names a JSON file with a sidecar and the program writes."""
     named = any(

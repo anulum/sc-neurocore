@@ -102,20 +102,43 @@ def descriptor_identities() -> tuple[str, ...]:
     )
 
 
-def write_corpus() -> int:
-    """Write or refresh every descriptor; return the number written."""
-    DESCRIPTOR_DIR.mkdir(parents=True, exist_ok=True)
+def write_corpus(directory: Path = DESCRIPTOR_DIR) -> int:
+    """Write or refresh every descriptor.
+
+    Parameters
+    ----------
+    directory : Path, default=DESCRIPTOR_DIR
+        Folder of the descriptor files.
+
+    Returns
+    -------
+    int
+        How many files were written. A current file is left alone.
+    """
+    directory.mkdir(parents=True, exist_ok=True)
     written = 0
     for class_name in descriptor_identities():
-        written += write_settled(descriptor_path(class_name), rendered_descriptor(class_name))
+        path = directory / descriptor_path(class_name).name
+        written += write_settled(path, rendered_descriptor(class_name))
     return written
 
 
-def check_corpus() -> list[str]:
-    """Return descriptors that are missing or out of sync with the code."""
+def check_corpus(directory: Path = DESCRIPTOR_DIR) -> list[str]:
+    """Return descriptors that are missing or out of sync with the code.
+
+    Parameters
+    ----------
+    directory : Path, default=DESCRIPTOR_DIR
+        Folder of the descriptor files.
+
+    Returns
+    -------
+    list[str]
+        One sentence for each such descriptor, in the order of the class names.
+    """
     problems: list[str] = []
     for class_name in descriptor_identities():
-        path = descriptor_path(class_name)
+        path = directory / descriptor_path(class_name).name
         if not path.is_file():
             problems.append(f"missing descriptor: {class_name}")
             continue

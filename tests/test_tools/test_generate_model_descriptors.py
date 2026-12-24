@@ -17,9 +17,13 @@ from __future__ import annotations
 
 import inspect
 from pathlib import Path
+import shutil
 
+import pytest
+
+from sc_neurocore.neurons.model_catalogue import DESCRIPTOR_DIR
 from tools import generate_model_descriptors as tool
-from tools.header_year import FIRST_END_YEAR, dated_text
+from tools.header_year import FIRST_END_YEAR, dated_text, end_years, present_year
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -36,9 +40,35 @@ def test_rendered_descriptor_carries_spdx_header() -> None:
     assert lines[8] == "[metadata]"
 
 
-def test_committed_descriptor_corpus_is_in_sync() -> None:
+def test_committed_descriptor_corpus_is_in_sync(capsys: pytest.CaptureFixture[str]) -> None:
     """The committed descriptor corpus must match the generator output exactly."""
-    assert tool.check_corpus() == []
+    assert tool.main(["--check"]) == 0
+    count = len(tool.descriptor_identities())
+    assert capsys.readouterr().out == f"descriptor corpus is in sync ({count} identities)\n"
+
+
+def test_a_missing_and_a_changed_descriptor_are_named_and_written_anew(tmp_path: Path) -> None:
+    """In a copy of the corpus, only the two files that differ from the code are written."""
+    corpus = tmp_path / "model_descriptors"
+    shutil.copytree(DESCRIPTOR_DIR, corpus)
+    changed, missing = corpus / "HodgkinHuxleyNeuron.toml", corpus / "PoissonNeuron.toml"
+    committed = {path: path.read_text(encoding="utf-8") for path in corpus.iterdir()}
+    changed.write_text(committed[changed] + "\n# by hand\n", encoding="utf-8")
+    missing.unlink()
+
+    assert tool.check_corpus(corpus) == [
+        "out-of-sync descriptor: HodgkinHuxleyNeuron",
+        "missing descriptor: PoissonNeuron",
+    ]
+    before = present_year()
+    assert tool.write_corpus(corpus) == 2
+    for path, text in committed.items():
+        written = path.read_text(encoding="utf-8")
+        if path in (changed, missing):
+            (year,) = end_years(written)
+            assert before <= year <= present_year()
+            text = dated_text(text, year)
+        assert written == text, path.name
 
 
 def test_compatibility_aliases_do_not_overwrite_canonical_descriptors() -> None:
