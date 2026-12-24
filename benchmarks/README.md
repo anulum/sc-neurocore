@@ -24,7 +24,20 @@ package.
 size and SHA-256 digest, and for each record that binds a benchmark script the
 run that wrote it. Somebody who receives a copy of the folder can check it
 without the repository. The description repeats what the records state and adds
-no claim; `tools/benchmark_evidence_crate.py` writes it.
+no claim. The installed codec reports identify their runner under `tools/`.
+For codec records the description keeps the start and finish times when
+available. When a report gives a start time without a valid finish time,
+the run has no `endTime`. A recording timestamp alone dates the file without
+assigning a finish time to the run.
+
+For comparisons, check each report's CPU assignments and measurement
+conditions. On shared hosts, overlapping runs can use different physical
+cores. The Linux process receipts express `external_busy_fraction` in
+logical CPUs. A value near one means that other work occupied about one
+logical CPU across the measured pair of hardware threads.
+
+Run `python tools/benchmark_evidence_crate.py --write`
+after updating tracked results, then use `--check` to verify the description.
 
 ## Regression evidence gate
 

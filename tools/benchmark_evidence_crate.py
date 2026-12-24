@@ -98,9 +98,14 @@ def record_time(record: object) -> str | None:
         The first time field in ISO 8601 form, to the day or finer as recorded. None when the
         record has no such field or none that is a time.
     """
+    return _time(record, ("recorded_at_utc", "finished_utc", *TIME_FIELDS))
+
+
+def _time(record: object, fields: Sequence[str]) -> str | None:
+    """Read the first valid timestamp among fields with the requested meaning."""
     if not isinstance(record, dict):
         return None
-    for field in TIME_FIELDS:
+    for field in fields:
         value = record.get(field)
         if isinstance(value, str):
             try:
@@ -122,7 +127,8 @@ def measuring_scripts(record: object) -> list[str]:
     Returns
     -------
     list[str]
-        Repository-relative paths of the Python files directly inside ``benchmarks``, sorted.
+        Sorted benchmark paths, including the installed codec runner when its
+        report identifies it as the producer.
     """
 
     def found(part: object) -> Iterator[str]:
@@ -137,7 +143,18 @@ def measuring_scripts(record: object) -> list[str]:
             for value in part:
                 yield from found(value)
 
-    return sorted(set(found(record)))
+    scripts = set(found(record))
+    # CLI reports can also bind the installed runner as a dependency.
+    if not scripts and isinstance(record, dict) and record.get("schema") == 1:
+        runner = "tools/installed_codec_acceptance.py"
+        hashes = record.get("source_hashes")
+        if (
+            record.get("profile") in ("python", "native", "legacy")
+            and isinstance(hashes, dict)
+            and runner in hashes
+        ):
+            scripts.add(runner)
+    return sorted(scripts)
 
 
 def _file_entity(name: str, content: bytes, record: object) -> dict[str, Any]:
@@ -171,8 +188,10 @@ def _run_entity(name: str, record: object, scripts: Mapping[str, str]) -> dict[s
     }
     if isinstance(record, dict) and isinstance(record.get("command"), str):
         entity["description"] = record["command"]
-    if time := record_time(record):
-        entity["endTime"] = time
+    if start := _time(record, ("started_utc",)):
+        entity["startTime"] = start
+    if end := _time(record, ("finished_utc", *TIME_FIELDS)):
+        entity["endTime"] = end
     return entity
 
 

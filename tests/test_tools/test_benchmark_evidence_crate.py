@@ -253,3 +253,49 @@ def test_the_census_does_not_count_the_description_as_a_record(repository: Path)
     assert main(["--write", "--root", str(repository)]) == 0
     subprocess.run(["git", "add", CRATE_DIR + "/" + METADATA], cwd=repository, check=True)
     assert build_census(repository) == before
+
+
+def test_codec_record_times(repository: Path) -> None:
+    """Use the recorded interval without inventing a finish for an unfinished run."""
+    start = "2026-05-01T10:12:13+00:00"
+    finish = "2026-05-02T10:12:13+00:00"
+    path = repository / CRATE_DIR / "bench_a.json"
+    record = {
+        "started_utc": start,
+        "finished_utc": finish,
+        "source_sha256": {"benchmarks/bench_a.py": "0"},
+    }
+    path.write_text(json.dumps(record), encoding="utf-8")
+    found = entities(build_crate(repository))
+    run = found["#run-bench_a.json"]
+    assert (run["startTime"], run["endTime"]) == (start, finish)
+    assert found["bench_a.json"]["dateCreated"] == finish
+    assert found["./"]["datePublished"] == finish[:10]
+    record["finished_utc"] = "not a time"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    found = entities(build_crate(repository))
+    assert found["#run-bench_a.json"]["startTime"] == start
+    assert "endTime" not in found["#run-bench_a.json"]
+    assert "dateCreated" not in found["bench_a.json"]
+
+
+def test_installed_codec_producer(repository: Path) -> None:
+    """Bind the installed runner without claiming that every importing tool ran it."""
+    tool = "tools/installed_codec_acceptance.py"
+    stamp = "2026-05-01T10:12:13.123456+00:00"
+    path = repository / CRATE_DIR / "bench_a.json"
+    record = {
+        "profile": "native",
+        "schema": 1,
+        "recorded_at_utc": stamp,
+        "source_hashes": {tool: "a" * 64, "tools/installed_codec_cases.py": "b" * 64},
+    }
+    path.write_text(json.dumps(record), encoding="utf-8")
+    found = entities(build_crate(repository))
+    assert found["bench_a.json"]["dateCreated"] == stamp
+    run = found["#run-bench_a.json"]
+    assert found[run["instrument"]["@id"]]["name"] == tool
+    assert "endTime" not in run and "startTime" not in run
+    del record["profile"]
+    path.write_text(json.dumps(record), encoding="utf-8")
+    assert "#run-bench_a.json" not in entities(build_crate(repository))

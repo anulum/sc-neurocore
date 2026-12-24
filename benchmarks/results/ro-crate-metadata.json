@@ -19,7 +19,7 @@
       "author": {
         "@id": "https://orcid.org/0009-0009-3560-0851"
       },
-      "datePublished": "2026-12-19",
+      "datePublished": "2026-12-20",
       "isPartOf": {
         "@id": "https://github.com/anulum/sc-neurocore"
       },
@@ -1553,6 +1553,9 @@
         },
         {
           "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/benchmarks/waveform_lossless_file_commands.py"
+        },
+        {
+          "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py"
         }
       ],
       "mentions": [
@@ -1762,6 +1765,12 @@
         },
         {
           "@id": "#run-delta_codec_backends.json"
+        },
+        {
+          "@id": "#run-installed_codec_backends.json"
+        },
+        {
+          "@id": "#run-installed_codec_windows.json"
         },
         {
           "@id": "#run-isi_codec_backends.json"
@@ -3140,7 +3149,8 @@
       "name": "codec_cli_backends.json",
       "contentSize": "217967",
       "encodingFormat": "application/json",
-      "sha256": "5c64ead009793c550241cb2db1de87f156144e37146b30209ac00e0e6e8c04db"
+      "sha256": "5c64ead009793c550241cb2db1de87f156144e37146b30209ac00e0e6e8c04db",
+      "dateCreated": "2026-12-20T08:39:38.435208+00:00"
     },
     {
       "@id": "codec_cli_windows.json",
@@ -3148,7 +3158,8 @@
       "name": "codec_cli_windows.json",
       "contentSize": "214388",
       "encodingFormat": "application/json",
-      "sha256": "ed83b0dbe98a4ed94c07e9408758a0ba41710531a18191bd253d62559a55e396"
+      "sha256": "ed83b0dbe98a4ed94c07e9408758a0ba41710531a18191bd253d62559a55e396",
+      "dateCreated": "2026-12-20T07:58:39.095800+00:00"
     },
     {
       "@id": "codec_file_workflows.json",
@@ -3156,7 +3167,8 @@
       "name": "codec_file_workflows.json",
       "contentSize": "123810",
       "encodingFormat": "application/json",
-      "sha256": "14815348794976d7f3d1782bdbaef3b7010231ce9987ab3cd473a44359ac825f"
+      "sha256": "14815348794976d7f3d1782bdbaef3b7010231ce9987ab3cd473a44359ac825f",
+      "dateCreated": "2026-12-20T09:09:45.624234+00:00"
     },
     {
       "@id": "codec_file_workflows_windows.json",
@@ -3164,7 +3176,8 @@
       "name": "codec_file_workflows_windows.json",
       "contentSize": "122599",
       "encodingFormat": "application/json",
-      "sha256": "d22519bfeef8a075bacbe41f7f98cca92a378bff0c6fdbd46970d88abe2ae0b6"
+      "sha256": "d22519bfeef8a075bacbe41f7f98cca92a378bff0c6fdbd46970d88abe2ae0b6",
+      "dateCreated": "2026-12-20T08:46:07.609706+00:00"
     },
     {
       "@id": "credibility_validation_results.json",
@@ -3627,7 +3640,8 @@
       "name": "installed_codec_backends.json",
       "contentSize": "34598",
       "encodingFormat": "application/json",
-      "sha256": "6eae9a2f5d656221ac45c06a38e25207083ac37072296f7d49aa8d4ab3188d02"
+      "sha256": "6eae9a2f5d656221ac45c06a38e25207083ac37072296f7d49aa8d4ab3188d02",
+      "dateCreated": "2026-12-20T08:43:00.863308+00:00"
     },
     {
       "@id": "installed_codec_windows.json",
@@ -3635,7 +3649,8 @@
       "name": "installed_codec_windows.json",
       "contentSize": "33704",
       "encodingFormat": "application/json",
-      "sha256": "0048e13fd14acccd76dbb59400a7765c62801b872202544cf406a7ff6588ee30"
+      "sha256": "0048e13fd14acccd76dbb59400a7765c62801b872202544cf406a7ff6588ee30",
+      "dateCreated": "2026-12-20T07:53:13.756775+00:00"
     },
     {
       "@id": "isi_codec_backends.json",
@@ -5092,7 +5107,8 @@
       "name": "spike_event_stream_backends.json",
       "contentSize": "20513",
       "encodingFormat": "application/json",
-      "sha256": "e1c3f5e5cf13a1171b395d143f0aeab06d96b4e00435ee4215cca6ed701509fb"
+      "sha256": "e1c3f5e5cf13a1171b395d143f0aeab06d96b4e00435ee4215cca6ed701509fb",
+      "dateCreated": "2026-12-20T08:44:20.817812+00:00"
     },
     {
       "@id": "stochastic_backprop_benchmark.json",
@@ -5452,7 +5468,8 @@
       "name": "waveform_lossless_files.json",
       "contentSize": "64916",
       "encodingFormat": "application/json",
-      "sha256": "f1d6060602540a1ee91d914d6c852bece448f322707282cbcd5dd6555195b348"
+      "sha256": "f1d6060602540a1ee91d914d6c852bece448f322707282cbcd5dd6555195b348",
+      "dateCreated": "2026-12-10T23:16:54.354820+00:00"
     },
     {
       "@id": "waveform_stream_backends.json",
@@ -7031,6 +7048,19 @@
       }
     },
     {
+      "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py",
+      "@type": [
+        "File",
+        "SoftwareSourceCode"
+      ],
+      "name": "tools/installed_codec_acceptance.py",
+      "description": "Benchmark script as it is on the main branch today; the record holds the digest of the version that wrote it",
+      "encodingFormat": "text/x-python",
+      "programmingLanguage": {
+        "@id": "https://www.python.org/"
+      }
+    },
+    {
       "@id": "#run-address_event_backends.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote address_event_backends.json",
@@ -7935,7 +7965,9 @@
       ],
       "result": {
         "@id": "codec_file_workflows.json"
-      }
+      },
+      "startTime": "2026-12-20T08:42:22.025819+00:00",
+      "endTime": "2026-12-20T09:09:45.624234+00:00"
     },
     {
       "@id": "#run-codec_file_workflows_windows.json",
@@ -7954,7 +7986,9 @@
       ],
       "result": {
         "@id": "codec_file_workflows_windows.json"
-      }
+      },
+      "startTime": "2026-12-20T08:40:28.376332+00:00",
+      "endTime": "2026-12-20T08:46:07.609706+00:00"
     },
     {
       "@id": "#run-delta_codec_backends.json",
@@ -7979,6 +8013,28 @@
       }
     },
     {
+      "@id": "#run-installed_codec_backends.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote installed_codec_backends.json",
+      "instrument": {
+        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py"
+      },
+      "result": {
+        "@id": "installed_codec_backends.json"
+      }
+    },
+    {
+      "@id": "#run-installed_codec_windows.json",
+      "@type": "CreateAction",
+      "name": "Benchmark run that wrote installed_codec_windows.json",
+      "instrument": {
+        "@id": "https://raw.githubusercontent.com/anulum/sc-neurocore/main/tools/installed_codec_acceptance.py"
+      },
+      "result": {
+        "@id": "installed_codec_windows.json"
+      }
+    },
+    {
       "@id": "#run-isi_codec_backends.json",
       "@type": "CreateAction",
       "name": "Benchmark run that wrote isi_codec_backends.json",
@@ -7992,7 +8048,8 @@
       ],
       "result": {
         "@id": "isi_codec_backends.json"
-      }
+      },
+      "startTime": "2026-12-20T10:08:02.465949+00:00"
     },
     {
       "@id": "#run-isi_codec_windows.json",
