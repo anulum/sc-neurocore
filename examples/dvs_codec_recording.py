@@ -47,6 +47,12 @@ class Window:
     start: int
     stop: int
 
+    def __post_init__(self) -> None:
+        """Require integer coordinates before computing crop and time bounds."""
+        fields = (self.left, self.top, self.width, self.height, self.start, self.stop)
+        if any(type(value) is not int for value in fields):
+            raise ValueError("camera coordinates and bounds must be integers")
+
 
 def _accumulate(
     block: NDArray[np.float64], window: Window, raster: NDArray[np.int8]

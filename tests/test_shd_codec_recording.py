@@ -24,6 +24,7 @@ from examples.shd_codec_recording import (
     MAX_REPORT_BYTES,
     _nesting_exceeds,
     convert,
+    rasterize,
     verify_report,
 )
 from sc_neurocore.cli.codec.recording import decode_recording
@@ -370,3 +371,39 @@ def test_report_nesting_is_counted_outside_strings(text: str, limit: int, exceed
         Whether the text nests deeper than the limit.
     """
     assert _nesting_exceeds(text, limit) is exceeds
+
+
+@pytest.mark.parametrize("column", [0, 3])
+def test_missing_shd_coordinate_requires_recovery(column: int) -> None:
+    """Only observed unit IDs and timestamps may create a raster cell."""
+    values = np.array([[0.0, 0.0, 0.0, 0.0], [699.0, 0.0, 0.0, 1.75]])
+    events = np.ma.array(values, mask=np.zeros_like(values, dtype=bool))
+    events[1, column] = np.ma.masked
+    with pytest.raises(ValueError, match="masked"):
+        rasterize(events, 2)
+    events.mask = False
+    raster, shifted = rasterize(events, 2)
+    assert shifted == 1
+    assert np.argwhere(raster).tolist() == [[0, 0], [1, 699]]
+
+
+@pytest.mark.parametrize("shape", [(4,), (1, 3), (1, 5), (1, 4, 1)])
+def test_shd_coordinates_require_an_event_matrix(shape: tuple[int, ...]) -> None:
+    """Never infer the coordinate columns of a different event layout."""
+    with pytest.raises(ValueError, match="four columns"):
+        rasterize(np.zeros(shape, dtype=np.float64), 2)
+
+
+def test_exact_shd_selection_before_publication(source: Path) -> None:
+    """A truth value must not silently select the first millisecond of silence."""
+    packet = source.with_suffix(".sc-codec")
+    with pytest.raises(ValueError, match="rows must"):
+        convert(source, 0, True, packet, codec="aer/lossless", encoder="python", decoder="python")
+    assert not packet.exists()
+    report = convert(source, 0, 1, packet, codec="aer/lossless", encoder="python", decoder="python")
+    saved = source.with_suffix(".json")
+    saved.write_text(json.dumps(report), encoding="utf-8")
+    for index, rows in ((False, 1), (0, True)):
+        with pytest.raises(ValueError, match="invalid SHD report index or rows"):
+            verify_report(source, index, rows, packet, saved, decoder="python")
+    assert verify_report(source, 0, 1, packet, saved, decoder="python")["verified"] is True

@@ -321,6 +321,8 @@ Start with a [verified Bridge projection](dvs_pipeline.md#read-a-verified-bridge
 and its independently retained receipt digest. The
 [camera example](https://github.com/anulum/sc-neurocore/blob/main/examples/dvs_codec_recording.py)
 uses the installed NumPy reader and the lossless streaming raster codec.
+When calling Python directly, pass plain integers for all six `Window`
+fields (left, top, width, height, start and stop). Boolean values are rejected.
 Run it from the matching checkout. Choose fresh output paths on a filesystem
 with hard links. Keep the original projection and the printed JSON together.
 
@@ -699,6 +701,11 @@ Use [the SHD conversion example](https://github.com/anulum/sc-neurocore/blob/mai
 with a local, uncompressed HDF5 split and a matching SC-NeuroCore
 installation. The example uses the NumPy reader with `h5py`. It downloads
 nothing. Keep the input unchanged during conversion.
+
+In Python, select a nonnegative sample index and a positive row count with
+plain integers. The `rasterize` helper expects the reader's four-column
+matrix with no masked values. Column 0 holds unit IDs and column 3 holds
+times in milliseconds. Recover missing observations before conversion.
 
 Run these commands from the checkout with `SHD_FILE` set to your
 `shd_test.h5`. Choose a new output name in a writable directory on a

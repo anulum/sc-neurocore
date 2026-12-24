@@ -43,8 +43,13 @@ def digest(path: Path) -> str:
 
 def rasterize(events: NDArray[np.float64], rows: int) -> tuple[NDArray[np.int8], int]:
     """Bin reader milliseconds from zero and count occurrences shifted off their times."""
-    if not 1 <= rows <= MAX_ROWS:
+    if type(rows) is not int or not 1 <= rows <= MAX_ROWS:
         raise ValueError(f"rows must be between 1 and {MAX_ROWS}")
+    if events.ndim != 2 or events.shape[1] != 4:
+        raise ValueError("expected an SHD event matrix with four columns")
+    if np.ma.is_masked(events):
+        raise ValueError("SHD events contain masked values")
+    events = np.asarray(events)
     units, times = events[:, 0], events[:, 3]
     if not np.all(np.isfinite(times) & (times >= 0) & (times < rows)):
         raise ValueError("every event must lie inside the requested time window")
@@ -166,7 +171,12 @@ def _check_metadata(report: Mapping[str, object], index: int, rows: int) -> None
         *digests,
     }:
         raise ValueError("unexpected or missing SHD report fields")
-    if not 0 <= index <= sys.maxsize or not 1 <= rows <= MAX_ROWS:
+    if (
+        type(index) is not int
+        or type(rows) is not int
+        or not 0 <= index <= sys.maxsize
+        or not 1 <= rows <= MAX_ROWS
+    ):
         raise ValueError("invalid SHD report index or rows")
     for key in digests:
         value = report[key]

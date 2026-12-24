@@ -380,3 +380,12 @@ def test_verify_all_tiles(
         assert "archive differs" in capsys.readouterr().err
         assert dest.read_bytes() == invalid
         assert set(tmp_path.iterdir()) == names
+
+
+@pytest.mark.parametrize("field", range(6))
+def test_exact_camera_coordinates(field: int) -> None:
+    """A boolean must not stand in for a crop coordinate, extent or tick."""
+    fields = [0, 0, 1, 1, 0, 1]
+    fields[field] = bool(fields[field])
+    with pytest.raises(ValueError, match="integer"):
+        Window(*fields)
