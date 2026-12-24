@@ -24150,15 +24150,21 @@ Generate a static browser deployment scaffold for a model artefact.
 Weight blob header (16 bytes).
 
 - **to_bytes**()
+  - Pack the header the way it stands at the front of a blob.
 - **from_bytes**(data)
+  - Read the header at the front of a blob without judging it.
 - **validate**()
+  - Tell whether this module can read what follows the header.
 
 ### Class `LayerHeader`
 Per-layer header (16 bytes).
 
 - **to_bytes**()
+  - Pack the header the way it stands before the layer's weight words.
 - **from_bytes**(data)
+  - Read the header of one layer.
 - **words_per_row**()
+  - Count the 32-bit words that hold one bit per input.
 
 ### Function `serialize_weights(layers)`
 Write network weights to a binary blob.

@@ -71,7 +71,7 @@ class TestFederatedRound:
         )
 
     def _assert_same_clients(self, first: FederatedRound, second: FederatedRound) -> None:
-        """The clients of both trainings hold the same weights, noise and state of commitment."""
+        """Compare the weights, the noise and the state of commitment of every client."""
         for client, other in zip(first.clients, second.clients, strict=True):
             np.testing.assert_array_equal(client.local_weights, other.local_weights)
             assert client.rng.bit_generator.state == other.rng.bit_generator.state

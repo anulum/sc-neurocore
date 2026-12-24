@@ -6,6 +6,8 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — MNIST reproducibility manifest tests
 
+"""Tests for the record of the MNIST training run and the pages that cite it."""
+
 from __future__ import annotations
 
 import json
@@ -31,6 +33,7 @@ PUBLIC_CLAIM_FILES = (
 
 
 def test_mnist_reproducibility_manifest_is_committed_and_claim_safe() -> None:
+    """The committed record names the run, its files and the limits of the claim."""
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
 
     assert payload["benchmark_id"] == "mnist_conv_spiking_net_99_49_2026_03_26"
@@ -51,6 +54,7 @@ def test_mnist_reproducibility_manifest_is_committed_and_claim_safe() -> None:
 
 
 def test_mnist_reproducibility_manifest_check_mode_matches_committed_file() -> None:
+    """The tool builds the committed record again, byte for byte."""
     result = subprocess.run(
         [
             sys.executable,
@@ -69,6 +73,7 @@ def test_mnist_reproducibility_manifest_check_mode_matches_committed_file() -> N
 
 
 def test_public_mnist_claims_cite_reproducibility_manifest() -> None:
+    """Every public page with the accuracy names the record it comes from."""
     manifest_ref = "`benchmarks/results/mnist_conv_accuracy_reproducibility.json`"
 
     for path in PUBLIC_CLAIM_FILES:

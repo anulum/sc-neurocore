@@ -49,6 +49,40 @@ _SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 
 @dataclass(frozen=True)
 class ValidationResult:
+    """What one validation measured, with the settings it ran under.
+
+    Attributes
+    ----------
+    checkpoint : str
+        Path of the checkpoint.
+    data_dir : str
+        Folder of the MNIST files.
+    samples : int
+        Number of test images.
+    timesteps : int
+        Steps of the spiking network per image.
+    bitstream_length : int
+        Bits per stream of the stochastic readout.
+    seed : int
+        Seed of the stochastic readout.
+    dataset_loader : str
+        ``torchvision`` or ``idx``.
+    float_checkpoint_accuracy : float
+        Share of images that the whole float network names rightly.
+    sc_final_readout_accuracy : float
+        Share of images that the stochastic readout names rightly.
+    float_sc_prediction_agreement : float
+        Share of images on which both give the same digit.
+    min_sc_accuracy : float
+        Accuracy asked of the stochastic readout.
+    min_agreement : float
+        Agreement asked of both.
+    passed : bool
+        True when the accuracy and the agreement reach what was asked.
+    scope : str
+        What was validated, in words.
+    """
+
     checkpoint: str
     data_dir: str
     samples: int
@@ -295,6 +329,13 @@ def validate_checkpoint(
 
 
 def main() -> int:
+    """Validate the checkpoint named on the command line and print the result.
+
+    Returns
+    -------
+    int
+        0 when accuracy and agreement reach what was asked, otherwise 1.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--checkpoint", type=Path, default=Path("conv_spiking_net_best.safetensors")

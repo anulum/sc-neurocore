@@ -20,7 +20,7 @@ def _content_lower(path: Path) -> str:
 
 
 def test_security_scanner_ci_doc_exists() -> None:
-    """The page is there."""
+    """The page of the hosted packet stands where the other pages link to it."""
     assert DOC_PATH.exists(), f"missing page: {DOC_PATH.relative_to(REPO_ROOT)}"
 
 

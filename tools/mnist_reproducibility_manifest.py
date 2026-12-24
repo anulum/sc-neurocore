@@ -173,6 +173,13 @@ def _canonical_json(payload: dict[str, Any]) -> str:
 
 
 def main() -> int:
+    """Write the record of the training run, or compare the file with it.
+
+    Returns
+    -------
+    int
+        1 when ``--check`` finds the file absent or out of date, otherwise 0.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--training-log", type=Path, default=DEFAULT_LOG)
     parser.add_argument("--checkpoint", type=Path, default=DEFAULT_CHECKPOINT)

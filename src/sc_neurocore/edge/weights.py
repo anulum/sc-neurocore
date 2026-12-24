@@ -38,14 +38,41 @@ class WeightHeader:
     flags: int = 0
 
     def to_bytes(self) -> bytes:
+        """Pack the header the way it stands at the front of a blob.
+
+        Returns
+        -------
+        bytes
+            Magic, version, number of layers and flags as little-endian words.
+        """
         return struct.pack("<IIII", self.magic, self.version, self.n_layers, self.flags)
 
     @classmethod
     def from_bytes(cls, data: bytes) -> WeightHeader:
+        """Read the header at the front of a blob without judging it.
+
+        Parameters
+        ----------
+        data : bytes
+            At least the first 16 bytes of the blob; later bytes are ignored.
+
+        Returns
+        -------
+        WeightHeader
+            The four fields as they stand; ask :meth:`validate` about them.
+        """
         m, v, nl, f = struct.unpack("<IIII", data[:16])
         return cls(magic=m, version=v, n_layers=nl, flags=f)
 
     def validate(self) -> bool:
+        """Tell whether this module can read what follows the header.
+
+        Returns
+        -------
+        bool
+            True when the magic is right and the version is not newer than
+            ``WEIGHT_VERSION``.
+        """
         return self.magic == WEIGHT_MAGIC and self.version <= WEIGHT_VERSION
 
 
@@ -59,15 +86,43 @@ class LayerHeader:
     reserved: int = 0
 
     def to_bytes(self) -> bytes:
+        """Pack the header the way it stands before the layer's weight words.
+
+        Returns
+        -------
+        bytes
+            Inputs, outputs, threshold and the reserved field as little-endian
+            words.
+        """
         return struct.pack("<IIII", self.n_inputs, self.n_outputs, self.threshold, self.reserved)
 
     @classmethod
     def from_bytes(cls, data: bytes) -> LayerHeader:
+        """Read the header of one layer.
+
+        Parameters
+        ----------
+        data : bytes
+            Bytes that begin with the header; those behind the first 16 are
+            ignored.
+
+        Returns
+        -------
+        LayerHeader
+            The four fields as they stand.
+        """
         ni, no, th, r = struct.unpack("<IIII", data[:16])
         return cls(n_inputs=ni, n_outputs=no, threshold=th, reserved=r)
 
     @property
     def words_per_row(self) -> int:
+        """Count the 32-bit words that hold one bit per input.
+
+        Returns
+        -------
+        int
+            The number of inputs divided by 32, rounded up.
+        """
         return (self.n_inputs + 31) // 32
 
 
