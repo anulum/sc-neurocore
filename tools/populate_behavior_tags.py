@@ -139,6 +139,7 @@ def check(names: Sequence[str] | None = None, *, jobs: int = 1) -> list[str]:
         for name in sorted(recorded.keys() - MODEL_MODULES.keys())
     ]
     for name, entry in sorted(measured.items()):
+        assert isinstance(entry, dict)
         tags = list(behavior_tags_for(name, {"models": measured}))
         committed = (load_descriptor_payload(name) or {}).get("metadata", {}).get("behavior_tags")
         if committed != tags:
