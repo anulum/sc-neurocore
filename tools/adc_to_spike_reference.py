@@ -16,6 +16,28 @@ from typing import Iterable
 
 @dataclass(frozen=True, slots=True)
 class ADCSpikeConfig:
+    """Parameters of the quantiser, named after those of the Verilog module.
+
+    Attributes
+    ----------
+    adc_width : int, default=16
+        Bits of one converter sample.
+    q_int : int, default=8
+        Integer bits of the signed fixed-point value, the sign included.
+    q_frac : int, default=8
+        Fraction bits of the signed fixed-point value.
+    decimation : int, default=8
+        Samples that one averaging window takes.
+    signed_input : bool, default=True
+        Whether samples are two's complement; otherwise they are offset binary.
+    threshold_q : int, default=256
+        Amplitude in units of the last fraction bit that stands for one event.
+    base_address : int, default=0
+        Address of the events of windows at or above zero.
+    negative_offset : int, default=1
+        Added to the base address for the events of negative windows.
+    """
+
     adc_width: int = 16
     q_int: int = 8
     q_frac: int = 8
@@ -27,17 +49,27 @@ class ADCSpikeConfig:
 
     @property
     def q_total(self) -> int:
+        """Return the bits of the fixed-point value."""
         return self.q_int + self.q_frac
 
     @property
     def q_min(self) -> int:
+        """Return the smallest fixed-point value."""
         return -(1 << (self.q_total - 1))
 
     @property
     def q_max(self) -> int:
+        """Return the largest fixed-point value."""
         return (1 << (self.q_total - 1)) - 1
 
     def validate(self) -> None:
+        """Refuse parameters that the quantiser cannot be built with.
+
+        Raises
+        ------
+        ValueError
+            A width, the decimation or the threshold is out of its range.
+        """
         if self.adc_width <= 1:
             raise ValueError("adc_width must be greater than one")
         if self.q_int <= 0 or self.q_frac < 0:
@@ -52,6 +84,34 @@ class ADCSpikeConfig:
 
 @dataclass(frozen=True, slots=True)
 class ADCSpikeStep:
+    """What one rising clock edge transferred, and the state after it.
+
+    Attributes
+    ----------
+    accepted_sample : bool
+        Whether the edge took the offered sample.
+    adc_ready : bool
+        Whether the input was ready before the edge.
+    aer_valid : bool
+        Whether an event was offered before the edge.
+    aer_address : int | None
+        Address of that event, None without one.
+    aer_polarity : int | None
+        One for an event of a negative window, zero otherwise, None without an event.
+    window_q : int
+        Average of the last complete window after the edge.
+    pending_spikes : int
+        Events still to be sent after the edge.
+    dropped_sample : bool
+        Whether a sample has been offered to an input that was not ready.
+    threshold_error : bool
+        Always false here: the configuration refuses a threshold of zero, which the module latches.
+    sample_count : int
+        Samples accepted so far.
+    spike_count : int
+        Events transferred so far.
+    """
+
     accepted_sample: bool
     adc_ready: bool
     aer_valid: bool
@@ -83,19 +143,39 @@ class ADCToSpikeReference:
 
     @property
     def adc_ready(self) -> bool:
+        """Return whether the next edge can take a sample: no event waits."""
         return self.pending_spikes == 0 and self.config.threshold_q > 0
 
     @property
     def aer_valid(self) -> bool:
+        """Return whether an event waits to be taken."""
         return self.pending_spikes > 0
 
     @property
     def aer_address(self) -> int:
+        """Return the address of the waiting events, which carries their sign."""
         if self.pending_polarity:
             return self.config.base_address + self.config.negative_offset
         return self.config.base_address
 
     def quantise_adc(self, sample: int) -> int:
+        """Convert one converter sample to the fixed-point value.
+
+        A narrower code is shifted up. A wider one loses its lowest bits as in the module: at or
+        above zero it is rounded to the nearest unit, halves up. Below zero half a unit is taken
+        off and the result goes down to a whole unit, so a negative code that fits exactly comes
+        out one unit lower. The result is held within the range.
+
+        Parameters
+        ----------
+        sample : int
+            Converter code, read as the configuration says.
+
+        Returns
+        -------
+        int
+            Value in units of the last fraction bit.
+        """
         cfg = self.config
         if cfg.signed_input:
             sign_bit = 1 << (cfg.adc_width - 1)
@@ -122,6 +202,24 @@ class ADCToSpikeReference:
         return max(self.config.q_min, min(self.config.q_max, averaged))
 
     def step(self, sample: int | None, *, adc_valid: bool, aer_ready: bool) -> ADCSpikeStep:
+        """Advance the model by one rising clock edge.
+
+        Parameters
+        ----------
+        sample : int | None
+            Offered converter code; needed whenever the edge can accept one.
+        adc_valid : bool
+            Whether the source offers a sample.
+        aer_ready : bool
+            Whether the receiver takes an event.
+
+        Returns
+        -------
+        ADCSpikeStep
+            The handshakes of this edge and the state after it.
+        """
+        # Both handshakes use the state before the rising edge.
+        ready = self.adc_ready
         accepted_spike = self.aer_valid and aer_ready
         emitted_address = self.aer_address if self.aer_valid else None
         emitted_polarity = self.pending_polarity if self.aer_valid else None
@@ -130,7 +228,6 @@ class ADCToSpikeReference:
             self.pending_spikes -= 1
             self.spike_count += 1
 
-        ready = self.adc_ready
         accepted_sample = bool(adc_valid and ready)
         if adc_valid and not ready:
             self.dropped_sample = True
@@ -165,6 +262,20 @@ class ADCToSpikeReference:
         )
 
     def run(self, samples: Iterable[int], *, drain: bool = True) -> list[ADCSpikeStep]:
+        """Offer each sample as soon as the input is ready, to a receiver that never waits.
+
+        Parameters
+        ----------
+        samples : Iterable[int]
+            Converter codes in the order of their arrival.
+        drain : bool, default=True
+            Whether to go on after the last sample until every event is sent.
+
+        Returns
+        -------
+        list[ADCSpikeStep]
+            One entry for each clock edge.
+        """
         steps: list[ADCSpikeStep] = []
         for sample in samples:
             while not self.adc_ready:

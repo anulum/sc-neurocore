@@ -14,6 +14,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import textwrap
+from typing import NamedTuple
 
 import pytest
 
@@ -25,18 +26,43 @@ HDL = REPO_ROOT / "hdl" / "sensors" / "adc_to_spike_quantiser.v"
 FORMAL = REPO_ROOT / "hdl" / "formal" / "sensors" / "adc_to_spike_quantiser.sby"
 
 
+class _Tick(NamedTuple):
+    """Handshake pins before the rising edge and diagnostics after it."""
+
+    valid: int
+    address: int
+    polarity: int
+    window: int
+    pending: int
+    spikes: int
+    ready: int
+    samples: int
+    dropped: int
+
+
 def _simulate_rtl_steps(
     tmp_path: Path,
     cfg: ADCSpikeConfig,
     samples: list[int],
-) -> list[tuple[int, int, int, int, int, int]]:
+    *,
+    sink_ready: list[bool] | None = None,
+) -> list[_Tick]:
     """Run ``adc_to_spike_quantiser.v`` in Icarus Verilog and return per-step outputs."""
     iverilog = shutil.which("iverilog")
     vvp = shutil.which("vvp")
     assert iverilog is not None and vvp is not None
 
     mask = (1 << cfg.adc_width) - 1
-    stim_lines = "\n".join(f"        drive_sample({cfg.adc_width}'d{s & mask});" for s in samples)
+    if sink_ready is None:
+        stim_lines = "\n".join(
+            f"        drive_sample({cfg.adc_width}'d{s & mask});" for s in samples
+        )
+    else:
+        # Unpaced offers deliberately exercise cycles where adc_ready is low.
+        stim_lines = "\n".join(
+            f"        aer_ready = 1'b{int(take)}; record_and_tick(1'b1, {cfg.adc_width}'d{s & mask});"
+            for s, take in zip(samples, sink_ready, strict=True)
+        )
     tb_source = textwrap.dedent(f"""\
         `default_nettype none
         `timescale 1ns/1ps
@@ -93,21 +119,23 @@ def _simulate_rtl_steps(
             );
 
             task record_and_tick(input valid_in, input [{cfg.adc_width - 1}:0] sample_in);
-                reg step_valid;
+                reg step_valid, step_ready;
                 reg [15:0] step_addr;
                 reg step_pol;
                 begin
                     adc_valid = valid_in;
                     adc_sample = sample_in;
                     #1;
+                    step_ready = adc_ready;
                     step_valid = aer_valid;
                     step_addr = aer_address;
                     step_pol = aer_polarity;
                     @(posedge clk);
                     #1;
-                    $display("STEP %0d %0d %0d %0d %0d %0d",
+                    $display("STEP %0d %0d %0d %0d %0d %0d %0d %0d %0d",
                         step_valid, step_addr, step_pol,
-                        last_window_q, pending_spikes, spike_count);
+                        last_window_q, pending_spikes, spike_count,
+                        step_ready, sample_count, dropped_sample);
                 end
             endtask
 
@@ -124,6 +152,7 @@ def _simulate_rtl_steps(
                 @(posedge clk);
                 #1 rst_n = 1'b1;
         {stim_lines}
+                aer_ready = 1'b1;
                 while (aer_valid) begin
                     record_and_tick(1'b0, {cfg.adc_width}'d0);
                 end
@@ -142,11 +171,11 @@ def _simulate_rtl_steps(
         text=True,
     )
     proc = subprocess.run([vvp, str(sim_bin)], check=True, capture_output=True, text=True)
-    rows: list[tuple[int, int, int, int, int, int]] = []
+    rows: list[_Tick] = []
     for line in proc.stdout.splitlines():
         if line.startswith("STEP "):
             parts = [int(tok) for tok in line.split()[1:]]
-            rows.append((parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]))
+            rows.append(_Tick(*parts))
     return rows
 
 
@@ -243,14 +272,37 @@ def test_rtl_matches_reference_across_signed_and_scaled_regimes(
 
     assert len(rtl_rows) == len(ref_steps)
     for idx, (rtl, expected) in enumerate(zip(rtl_rows, ref_steps, strict=True)):
-        r_valid, r_addr, r_pol, r_win, r_pend, r_cnt = rtl
-        assert bool(r_valid) is expected.aer_valid, f"step {idx} valid"
+        assert bool(rtl.ready) is expected.adc_ready, f"step {idx} ready"
+        assert rtl.samples == expected.sample_count, f"step {idx} samples"
+        assert bool(rtl.dropped) is expected.dropped_sample, f"step {idx} dropped"
+        assert bool(rtl.valid) is expected.aer_valid, f"step {idx} valid"
         if expected.aer_valid:
-            assert r_addr == expected.aer_address, f"step {idx} address"
-            assert r_pol == expected.aer_polarity, f"step {idx} polarity"
-        assert r_win == expected.window_q, f"step {idx} window_q"
-        assert r_pend == expected.pending_spikes, f"step {idx} pending_spikes"
-        assert r_cnt == expected.spike_count, f"step {idx} spike_count"
+            assert rtl.address == expected.aer_address, f"step {idx} address"
+            assert rtl.polarity == expected.aer_polarity, f"step {idx} polarity"
+        assert rtl.window == expected.window_q, f"step {idx} window_q"
+        assert rtl.pending == expected.pending_spikes, f"step {idx} pending_spikes"
+        assert rtl.spikes == expected.spike_count, f"step {idx} spike_count"
+
+
+def test_last_spike_transfer_does_not_admit_a_simultaneous_sample(tmp_path: Path) -> None:
+    """Draining the last spike frees the ADC input for the following edge."""
+    cfg = ADCSpikeConfig(adc_width=6, q_int=6, q_frac=0, decimation=1, threshold_q=1)
+    samples = [1, 2]
+    takes = [False, True]
+    first, drain = _simulate_rtl_steps(tmp_path, cfg, samples, sink_ready=takes)
+    assert (first.ready, first.samples, first.pending, first.dropped) == (1, 1, 1, 0)
+    assert (drain.ready, drain.valid, drain.samples, drain.spikes) == (0, 1, 1, 1)
+    assert (drain.window, drain.pending, drain.dropped) == (1, 0, 1)
+
+    ref = ADCToSpikeReference(cfg)
+    assert ref.step(1, adc_valid=True, aer_ready=False).accepted_sample
+    step = ref.step(2, adc_valid=True, aer_ready=True)
+    assert step.adc_ready == bool(drain.ready)
+    assert not step.accepted_sample
+    assert step.dropped_sample == bool(drain.dropped)
+    assert (step.sample_count, step.spike_count) == (drain.samples, drain.spikes)
+    assert (step.window_q, step.pending_spikes) == (drain.window, drain.pending)
+    assert ref.adc_ready
 
 
 def test_backpressure_latches_drop_when_source_ignores_ready() -> None:

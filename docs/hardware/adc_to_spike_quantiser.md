@@ -12,6 +12,20 @@ The module lives at `hdl/sensors/adc_to_spike_quantiser.v` and exposes three sta
 
 Negative windows use `BASE_ADDRESS + NEGATIVE_OFFSET`; non-negative windows use `BASE_ADDRESS`. `aer_polarity` is also exported so downstream bridges can preserve signed sensor direction without decoding addresses.
 
+### Transfer timing
+
+The RTL defines the cycle contract. Both interfaces sample ready and valid
+immediately before the rising edge. When the last pending event transfers,
+`adc_ready` is still low on that edge. A simultaneous ADC offer sets
+`dropped_sample` and leaves the sample count and window unchanged. With a
+valid threshold and configured rate, the next edge can accept a new sample.
+
+In `tools/adc_to_spike_reference.py`, the handshake fields returned by
+`step()` describe that edge. Counts, pending events and the loss flag describe
+the state after it. The model's `adc_ready` property then describes readiness
+for the next edge. Use `step()` for a source that cannot pause. The `run()`
+helper waits until the input is ready before offering each sample.
+
 ## Safety behaviour
 
 `adc_ready` is asserted only when the quantiser can accept a sample. If a source asserts `adc_valid` while `adc_ready` is low, `dropped_sample` latches high. If `threshold_q == 0`, `threshold_error` latches high and `adc_ready` remains low. Pending AER events remain stable under downstream backpressure until `aer_ready` consumes them.

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5937
+expected_file_count = 5938
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -918,6 +918,10 @@ rationale = "Real Git repositories prove that coverage exclusions only shrink ag
 [[file]]
 path = "tests/test_waveform_compression.py"
 rationale = "Waveform section writers and both Zstandard readers on real frames."
+
+[[file]]
+path = "tools/adc_to_spike_reference.py"
+rationale = "Bit-true reference model for the ADC-to-spike HDL quantiser."
 
 [[file]]
 path = "tools/benchmark_evidence_crate.py"

@@ -1228,7 +1228,6 @@
 "src/scpn_neurocore/receiver.py" = { DOC105 = 1, DOC203 = 1, DOC503 = 1 }
 "tools/accel_stub_triage.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 1 }
 "tools/acquire_posner_external_data.py" = { D103 = 1 }
-"tools/adc_to_spike_reference.py" = { D101 = 2, D102 = 10 }
 "tools/audit_model_docs.py" = { DOC105 = 5 }
 "tools/benchmark_evidence_gate.py" = { DOC105 = 2, DOC203 = 3 }
 "tools/benchmark_quantum_cognition.py" = { D103 = 5 }
