@@ -1049,6 +1049,11 @@ both endpoints, so the example uses the final nanosecond before the
 exclusive end. Both bounds and every event must convert exactly. A tick
 of 700 at 3 MHz would require a fractional nanosecond and is rejected.
 
+Use a binary raster with at least one channel. A zero means the channel
+was observed and did not fire. A masked cell has no observation, so the
+adapter rejects it even when the underlying value is zero. Recover missing
+samples before retrying. An array with a clear mask is accepted.
+
 When calling `event_window` or `observe` directly, pass integer dimensions,
 tick origin, ticks per sample and clock frequency. The adapter converts
 NumPy integers to Python integers before computing nanoseconds. For

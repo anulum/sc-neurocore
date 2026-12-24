@@ -49,6 +49,36 @@ def test_simulated_observation_windows(
     ]
 
 
+@pytest.mark.parametrize("hidden", [0, 1])
+def test_missing_observation_is_not_silence(hidden: int) -> None:
+    """Refuse missing activity before Control, then recover the exact observed cells."""
+    samples = np.array([[1, 0], [0, hidden]], dtype=np.int8)
+    raster = np.ma.array(samples, mask=[[False, False], [False, True]])
+    transfer = AERTransfer(2, 2, 0, 1, 4, 2)
+    with pytest.raises(ValueError, match="masked"):
+        event_window(raster, transfer, 1_000_000)
+    with pytest.raises(ValueError, match="masked"):
+        observe(raster, transfer, 1_000_000)
+    raster.mask = False
+    expected = [(4000, 0)]
+    if hidden:
+        expected.append((6000, 1))
+    assert event_window(raster, transfer, 1_000_000) == (4000, 8000, expected)
+
+
+@pytest.mark.parametrize("value", [-1, 2, 0.5, np.nan, np.inf])
+def test_nonbinary_observation_is_not_a_spike(value: float) -> None:
+    """Reject invalid cell values before counting events or computing fractions."""
+    with pytest.raises(ValueError, match="binary"):
+        event_window(np.array([[0.0], [value]]), AERTransfer(2, 1, 0, 1), 1000)
+
+
+def test_observation_requires_channels() -> None:
+    """A silent observation still needs at least one feature channel."""
+    with pytest.raises(ValueError, match="channel"):
+        event_window(np.zeros((2, 0), dtype=np.int8), AERTransfer(2, 0, 0, 0), 1000)
+
+
 def test_fractional_spike_with_integral_bounds() -> None:
     """Reject the event even when both endpoints convert exactly."""
     raster = np.array([[0], [1], [0]], dtype=np.int8)

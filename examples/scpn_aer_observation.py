@@ -118,6 +118,12 @@ def event_window(
     rows, channels = integer(transfer.rows), integer(transfer.channels)
     if rate <= 0 or raster.shape != (rows, channels):
         raise ValueError("expected a positive clock and matching raster dimensions")
+    if not channels:
+        raise ValueError("an observation requires at least one channel")
+    if np.ma.is_masked(raster):
+        raise ValueError("masked samples cannot describe observed activity")
+    if not np.all((raster == 0) | (raster == 1)):
+        raise ValueError("expected a binary observation raster")
 
     def nanoseconds(tick: int) -> int:
         """Reject fractional nanoseconds instead of altering event timing."""
