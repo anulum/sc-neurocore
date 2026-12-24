@@ -371,6 +371,57 @@ jobs:
 
   # Miri runs the core engine's tests, which drive its unsafe C-FFI surface (raw pointers,
   # aliased outputs, owned buffers), and stops on undefined behaviour under strict provenance.
+  native-sanitizers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [address, thread, undefined]
+    steps:
+      - name: Harden the runner (audit egress)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # nightly-2026-12-06
+        with:
+          toolchain: nightly-2026-12-06
+          components: rust-src
+      # build.rs invokes CC directly. Instrument the long-double bridge as well as its caller.
+      # UBSan applies to C. For ASan and TSan rebuild Rust's standard library with the same sanitizer.
+      - name: Test native recording conversion and Rust memory safety
+        env:
+          SANITIZER: ${{ matrix.sanitizer }}
+          RUSTUP_TOOLCHAIN: nightly-2026-12-06
+          CARGO_INCREMENTAL: "0"
+          CARGO_TARGET_DIR: ${{ runner.temp }}/native-target
+        run: |
+          set -euo pipefail
+          target=x86_64-unknown-linux-gnu
+          export CC="$RUNNER_TEMP/cc-$SANITIZER"
+          printf '#!/bin/sh\nexec clang -fsanitize=%s -fno-sanitize-recover=all "$@"\n' "$SANITIZER" > "$CC"
+          chmod +x "$CC"
+          flags=()
+          case "$SANITIZER" in
+            undefined) export RUSTFLAGS="-Clinker=clang -Clink-arg=-fsanitize=undefined" ;;
+            address|thread)
+              export RUSTFLAGS="-Zsanitizer=$SANITIZER"
+              flags+=(-Zbuild-std)
+              ;;
+            *) exit 1 ;;
+          esac
+          cargo test --locked --manifest-path src/sc_neurocore/accel/rust/safety/dvs_native/Cargo.toml \
+            --test extended_recording --target "$target" "${flags[@]}" -- concurrent_extended_recordings --exact
+          if [[ "$SANITIZER" == address ]]; then
+            for crate in evo_substrate_core spike_stats_core stochastic_doctor_core tinysc_riscv; do
+              cargo test --locked --manifest-path "crates/$crate/Cargo.toml" --no-default-features \
+                --lib --tests --target "$target" -Zbuild-std
+            done
+          fi
+
   miri:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
