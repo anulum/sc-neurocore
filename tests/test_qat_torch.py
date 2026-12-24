@@ -292,6 +292,12 @@ def test_the_learned_network_is_a_network_with_its_exported_weights(per_channel:
 BUILDERS: list[Callable[..., Network]] = [QuantizedLIFNet, SCAwareLIFNet, LSQPACTLIFNet]
 
 
+@pytest.mark.parametrize("network", [QuantizedLIFNet, SCAwareLIFNet, LSQPACTLIFNet])
+def test_a_network_names_the_module_of_torch_as_its_base(network: type[torch.nn.Module]) -> None:
+    """The base that release 4.3.0 documents stays in the interface beside the shared code."""
+    assert torch.nn.Module in network.__bases__
+
+
 @pytest.mark.parametrize("build", BUILDERS)
 def test_a_network_learns(build: Callable[..., Network]) -> None:
     """Descent separates two patterns, and every parameter takes part."""

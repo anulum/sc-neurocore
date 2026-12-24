@@ -240,7 +240,11 @@ _Layer = QuantizedLinear | SCAwareLinear | LSQLinear
 
 
 class _FeedforwardLIF(nn.Module):
-    """Linear layers of one kind, each followed by leaky integrate-and-fire cells."""
+    """Linear layers of one kind, each followed by leaky integrate-and-fire cells.
+
+    The public networks name :class:`torch.nn.Module` beside this class, because it is their base
+    in the released interface.
+    """
 
     def __init__(
         self,
@@ -288,7 +292,7 @@ class _FeedforwardLIF(nn.Module):
         return spike_sum, mem_sum
 
 
-class QuantizedLIFNet(_FeedforwardLIF):
+class QuantizedLIFNet(_FeedforwardLIF, nn.Module):
     """Feedforward spiking network whose weights are rounded while it trains.
 
     It takes the widths of :class:`~sc_neurocore.training.SpikingNet` and returns the same
@@ -370,7 +374,7 @@ class QuantizedLIFNet(_FeedforwardLIF):
         return float(self.n_bits)
 
 
-class SCAwareLIFNet(_FeedforwardLIF):
+class SCAwareLIFNet(_FeedforwardLIF, nn.Module):
     """Feedforward spiking network that trains with the noise of bitstream weights.
 
     The weights lie in ``[-1, 1]``, the range of a bipolar bitstream, and carry the noise
@@ -449,7 +453,7 @@ class SCAwareLIFNet(_FeedforwardLIF):
         ]
 
 
-class LSQPACTLIFNet(_FeedforwardLIF):
+class LSQPACTLIFNet(_FeedforwardLIF, nn.Module):
     """Feedforward SNN with LSQ weights and a PACT-quantised analogue input.
 
     Combines the learned-step per-channel weight quantiser
