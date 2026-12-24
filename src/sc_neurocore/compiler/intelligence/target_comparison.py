@@ -59,12 +59,28 @@ def compare_targets(
     equations: dict[str, str],
     targets: list[str],
 ) -> list[TargetComparison]:
-    """Use the same equation estimates as compile_multi_target and add pipeline depth."""
+    """Use the same equation estimates as compile_multi_target and add pipeline depth.
+
+    Parameters
+    ----------
+    equations : dict[str, str]
+        Variable name and the expression of its derivative.
+    targets : list[str]
+        Names of the platform profiles; without one, no equation is read.
+
+    Returns
+    -------
+    list[TargetComparison]
+        One row for each target, in the order given.
+    """
     from ..platforms import get_profile
     from ..static_analysis import critical_path_depth, pipeline_stages_needed
 
+    results: list[TargetComparison] = []
+    if not targets:
+        return results
+
     max_depth = max((critical_path_depth(expr) for expr in equations.values()), default=0)
-    results = []
     for estimate in compile_multi_target(equations, targets):
         profile = get_profile(estimate.target)
         stages = pipeline_stages_needed(max_depth, profile.max_freq_mhz or 100)

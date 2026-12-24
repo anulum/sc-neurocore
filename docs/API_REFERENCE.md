@@ -14934,6 +14934,18 @@ critical_path_depth : int
 ### Function `compare_targets(equations, targets)`
 Use the same equation estimates as compile_multi_target and add pipeline depth.
 
+Parameters
+----------
+equations : dict&#91;str, str&#93;
+    Variable name and the expression of its derivative.
+targets : list&#91;str&#93;
+    Names of the platform profiles; without one, no equation is read.
+
+Returns
+-------
+list&#91;TargetComparison&#93;
+    One row for each target, in the order given.
+
 ### Function `format_comparison_report(results)`
 Format a multi-target comparison as a markdown table.
 

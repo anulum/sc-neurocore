@@ -86,6 +86,7 @@ def test_empty_target_lists_return_no_rows() -> None:
     assert compile_multi_target({}, []) == []
     assert compile_multi_target({"v": "a ? b : c"}, []) == []
     assert compare_targets({}, []) == []
+    assert compare_targets({"v": "a ? b : c"}, []) == []
 
 
 def test_report_keeps_metadata_for_non_python_equations() -> None:
