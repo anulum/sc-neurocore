@@ -48,6 +48,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from sc_neurocore.accel.host_isa import level_from_flags
 from tools.benchmark_coverage_census import RESULTS_DIR, manifest_source_paths, record_currency
 from tools.benchmark_evidence_gate import tracked_files
+from tools.json_sidecar import write_and_date_sidecar
 from tools.source_change_reviews import load_reviews
 
 #: Schema of the generated table.
@@ -297,7 +298,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     text = render(table)
     if arguments.write:
-        output.write_text(text, encoding="utf-8")
+        write_and_date_sidecar(output, text)
     if arguments.check:
         if not output.is_file():
             print(f"{output} is absent; run --write.", file=sys.stderr)

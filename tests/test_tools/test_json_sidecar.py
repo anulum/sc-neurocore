@@ -10,16 +10,24 @@
 
 from __future__ import annotations
 
+import ast
 from datetime import UTC, datetime
 from pathlib import Path
+import subprocess
+import sys
 
-from tools.header_year import FIRST_END_YEAR, dated_text, end_years
+import pytest
+
+from tools.header_year import FIRST_END_YEAR, dated_text, end_years, present_year
 from tools.json_sidecar import (
     COPYRIGHT_RECORDS,
     LICENCE,
+    date_sidecar,
+    main,
     sidecar_path,
     sidecar_problems,
     sidecar_text,
+    write_and_date_sidecar,
     write_sidecar,
     write_with_sidecar,
 )
@@ -95,6 +103,115 @@ def test_a_sidecar_from_a_year_that_has_not_begun_is_refused(tmp_path: Path) -> 
     assert sidecar_problems(report, "a report", LAST_SECOND) == [
         "the ownership sidecar report.json.license has drifted; run --write"
     ]
+
+
+def test_a_sidecar_with_a_title_of_its_own_is_dated_and_not_written_anew(tmp_path: Path) -> None:
+    """A changed record dates the sidecar it finds; the same record in January leaves both files."""
+    record = tmp_path / "inventory.json"
+    sidecar = sidecar_path(record)
+    owned = "SC-NeuroCore — lane inventory\n" + "\n".join(COPYRIGHT_RECORDS) + "\n"
+    sidecar.write_text(owned, encoding="utf-8")
+    assert write_and_date_sidecar(record, "{}\n", LAST_SECOND)
+    assert sidecar.read_text(encoding="utf-8") == owned
+
+    written = record.stat().st_mtime_ns, sidecar.stat().st_mtime_ns
+    assert not write_and_date_sidecar(record, "{}\n", NEW_YEAR)
+    assert (record.stat().st_mtime_ns, sidecar.stat().st_mtime_ns) == written
+
+    assert write_and_date_sidecar(record, "[]\n", NEW_YEAR)
+    assert record.read_text(encoding="utf-8") == "[]\n"
+    assert sidecar.read_text(encoding="utf-8") == owned.replace("-2026 ", "-2027 ")
+
+
+def test_a_record_without_a_sidecar_gets_none(tmp_path: Path) -> None:
+    """A record written elsewhere for a look has no owner to name, and no title is invented."""
+    record = tmp_path / "inventory.json"
+    assert write_and_date_sidecar(record, "{}\n", NEW_YEAR)
+    assert not date_sidecar(record, NEW_YEAR)
+    assert [path.name for path in tmp_path.iterdir()] == ["inventory.json"]
+
+
+def test_the_command_dates_every_sidecar_and_names_a_missing_one(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The files behind one without a sidecar are dated as well; the exit code says it is missing."""
+    first, bare, last = (tmp_path / f"{name}.json" for name in ("first", "bare", "last"))
+    for path in (first, last):
+        sidecar_path(path).write_text(
+            dated_text(sidecar_text(path.stem), FIRST_END_YEAR - 1), encoding="utf-8"
+        )
+    before = present_year()
+    assert main([str(first), str(bare), str(last)]) == 1
+    assert capsys.readouterr().err == f"{bare} has no sidecar bare.json.license\n"
+    for path in (first, last):
+        (year,) = end_years(sidecar_path(path).read_text(encoding="utf-8"))
+        assert before <= year <= present_year()
+    assert main([str(first)]) == 0
+
+
+def _owned_outputs(tree: ast.Module, owned: list[str]) -> bool:
+    """Say whether a constant of a program names a JSON file with a sidecar and the program writes."""
+    named = any(
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.endswith(".json")
+        and any(f"/{path}".endswith(f"/{node.value}") for path in owned)
+        for statement in tree.body
+        if isinstance(statement, (ast.Assign, ast.AnnAssign)) and statement.value is not None
+        for node in ast.walk(statement.value)
+    )
+    return named and any(
+        isinstance(node, ast.Attribute) and node.attr in {"write_text", "write_bytes", "dump"}
+        for node in ast.walk(tree)
+    )
+
+
+def test_every_program_that_writes_a_record_with_a_sidecar_dates_it() -> None:
+    """A generator that names its JSON file writes it through this module.
+
+    The import gate is the one exception. It reads its map and writes a report elsewhere.
+    """
+    listed = subprocess.run(
+        ["git", "ls-files", "--", "*.json.license"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    owned = [name.removesuffix(".license") for name in listed.stdout.splitlines()]
+    assert "docs/_generated/mojo_lane_inventory.json" in owned
+    programs = [path for folder in ("tools", "scripts") for path in (ROOT / folder).rglob("*.py")]
+    undated = [
+        path.relative_to(ROOT).as_posix()
+        for path in sorted(programs)
+        if _owned_outputs(ast.parse(path.read_text(encoding="utf-8")), owned)
+    ]
+    assert undated == ["tools/sc_nc_import_gate.py"]
+
+
+@pytest.mark.parametrize(
+    ("program", "record"),
+    [
+        ("mojo_lane_inventory", "docs/_generated/mojo_lane_inventory.json"),
+        ("accel_stub_triage", "docs/_generated/accel_stub_triage.json"),
+        ("generate_backend_speed_table", "src/sc_neurocore/accel/measured_backend_orders.json"),
+    ],
+)
+def test_a_generator_dates_the_sidecar_of_a_record_it_changes(
+    tmp_path: Path, program: str, record: str
+) -> None:
+    """The program is started as a developer starts it, with a sidecar from a year long past."""
+    output = tmp_path / Path(record).name
+    held = (ROOT / f"{record}.license").read_text(encoding="utf-8")
+    sidecar_path(output).write_text(dated_text(held, FIRST_END_YEAR - 1), encoding="utf-8")
+    before = present_year()
+    command = [sys.executable, f"tools/{program}.py", "--write", "--output", str(output)]
+    subprocess.run(command, cwd=ROOT, check=True)
+    assert output.read_bytes() == (ROOT / record).read_bytes()
+    dated = sidecar_path(output).read_text(encoding="utf-8")
+    (year,) = end_years(dated)
+    assert before <= year <= present_year()
+    assert dated_text(dated, FIRST_END_YEAR) == dated_text(held, FIRST_END_YEAR)
 
 
 def test_the_committed_generated_reports_carry_the_sidecars_their_tools_write() -> None:

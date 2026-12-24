@@ -10,4 +10,5 @@ SC-NeuroCore — changelog fragment
 
 The generators of this repository write the end year of an ownership header when the content of a file changes, not when
 the calendar does, so the checks of generated files stay green on the first of January. A JSON sidecar may end in any year
-from 2026 to the present one.
+from 2026 to the present one. The generators of JSON records date it, and `python -m tools.json_sidecar FILE` does so after
+an edit by hand.

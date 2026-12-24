@@ -103,6 +103,7 @@ from typing import TypedDict
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from tools.json_sidecar import write_and_date_sidecar
 from tools.mojo_lane_inventory import string_tuples, tracked
 
 DEFAULT_OUTPUT = "docs/_generated/julia_lane_inventory.json"
@@ -1117,7 +1118,7 @@ def main(argv: Sequence[str] | None = None, parser: Parser = parse_with_julia) -
         return 2
     text = render(inventory)
     if arguments.write:
-        output.write_text(text, encoding="utf-8")
+        write_and_date_sidecar(output, text)
     if arguments.check:
         print(f"julia lane inventory check: {mode}")
         if not output.is_file():

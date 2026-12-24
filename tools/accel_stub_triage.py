@@ -64,6 +64,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from tools import julia_lane_inventory
+from tools.json_sidecar import write_and_date_sidecar
 from tools.mojo_lane_inventory import tracked
 
 DEFAULT_OUTPUT = "docs/_generated/accel_stub_triage.json"
@@ -728,7 +729,7 @@ def main(argv: Sequence[str] | None = None, builder: Callable[[Path], Inventory]
         return 2
     text = render(inventory)
     if arguments.write:
-        output.write_text(text, encoding="utf-8")
+        write_and_date_sidecar(output, text)
     if arguments.check:
         if not output.is_file():
             print(f"{output} is absent; run --write.", file=sys.stderr)

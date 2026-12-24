@@ -13,7 +13,9 @@ JSON has no comment syntax, so a JSON file's licence and ownership live in the a
 the JSON ownership contract. A tool that generates a JSON file writes its sidecar with it and
 checks both, so a regenerated file never loses its ownership.
 
-A sidecar ends in the year of the last change of its JSON file. An older year is no drift.
+A sidecar that a tool writes ends in the year of the last change of its JSON file. An older year
+is no drift. A person who edits a JSON file, or records a benchmark again, dates the sidecar with
+``python -m tools.json_sidecar FILE...``.
 
 The SPDX tags are joined at run time so that REUSE does not read this module's own source as
 declaring a licence expression or a copyright.
@@ -21,8 +23,11 @@ declaring a licence expression or a copyright.
 
 from __future__ import annotations
 
+import argparse
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
+import sys
 
 from tools.header_year import dated_text, present_year, settled_text, write_settled
 
@@ -117,6 +122,54 @@ def write_with_sidecar(
     return True
 
 
+def date_sidecar(json_path: Path, now: datetime | None = None) -> bool:
+    """Give the sidecar of a changed JSON file the present year and leave the rest of it alone.
+
+    Parameters
+    ----------
+    json_path : Path
+        The JSON file the sidecar belongs to.
+    now : datetime | None, default=None
+        The moment of the change; the clock is read without it.
+
+    Returns
+    -------
+    bool
+        Whether the file has a sidecar. None is made here, because its title is not known.
+    """
+    path = sidecar_path(json_path)
+    if not path.is_file():
+        return False
+    path.write_text(
+        dated_text(path.read_text(encoding="utf-8"), present_year(now)), encoding="utf-8"
+    )
+    return True
+
+
+def write_and_date_sidecar(json_path: Path, text: str, now: datetime | None = None) -> bool:
+    """Write a JSON file and date the sidecar that lies beside it.
+
+    Parameters
+    ----------
+    json_path : Path
+        The JSON file; its folder exists.
+    text : str
+        The text of the JSON file.
+    now : datetime | None, default=None
+        The moment of writing; the clock is read without it.
+
+    Returns
+    -------
+    bool
+        Whether the JSON file is new or changed. Otherwise neither file is written.
+    """
+    if json_path.is_file() and json_path.read_text(encoding="utf-8") == text:
+        return False
+    json_path.write_text(text, encoding="utf-8")
+    date_sidecar(json_path, now)
+    return True
+
+
 def write_sidecar(json_path: Path, subject: str, now: datetime | None = None) -> Path:
     """Write the ownership sidecar of a JSON file that has not changed.
 
@@ -165,12 +218,40 @@ def sidecar_problems(json_path: Path, subject: str, now: datetime | None = None)
     return []
 
 
+def main(argv: Sequence[str] | None = None) -> int:
+    """Date the sidecars of the JSON files named on the command line.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Command line without the program name; ``sys.argv`` when left out.
+
+    Returns
+    -------
+    int
+        0 when every file has a sidecar, 1 otherwise. The others are dated in both cases.
+    """
+    parser = argparse.ArgumentParser(description="Date the sidecars of changed JSON files.")
+    parser.add_argument("files", nargs="+", type=Path, help="changed JSON files")
+    without = [path for path in parser.parse_args(argv).files if not date_sidecar(path)]
+    for path in without:
+        print(f"{path} has no sidecar {sidecar_path(path).name}", file=sys.stderr)
+    return 1 if without else 0
+
+
 __all__ = [
     "COPYRIGHT_RECORDS",
     "LICENCE",
+    "date_sidecar",
+    "main",
     "sidecar_path",
     "sidecar_problems",
     "sidecar_text",
+    "write_and_date_sidecar",
     "write_sidecar",
     "write_with_sidecar",
 ]
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

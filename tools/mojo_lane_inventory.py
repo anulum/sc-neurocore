@@ -113,6 +113,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from tools.benchmark_evidence_gate import tracked_files
 from tools.build_accel_backends import _loader_output_paths, discover_targets
+from tools.json_sidecar import write_and_date_sidecar
 
 DEFAULT_OUTPUT = "docs/_generated/mojo_lane_inventory.json"
 PACKAGE = "src/sc_neurocore"
@@ -950,7 +951,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     text = render(inventory)
     if arguments.write:
-        output.write_text(text, encoding="utf-8")
+        write_and_date_sidecar(output, text)
     if arguments.check:
         if not output.is_file():
             print(f"{output} is absent; run --write.", file=sys.stderr)

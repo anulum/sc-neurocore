@@ -657,9 +657,16 @@ in any year from 2026 to the present one. There is no bulk update in January.
 header. A generator passes its text to `write_settled`. When only the year
 differs, the file stays as it is. When the content is new or different, the
 present year is written. A check compares with `settled_text`, so the turn of
-the year alone never makes a generated file stale. A JSON file and its sidecar
-are written together by `write_with_sidecar` in `tools/json_sidecar.py`, and the
-sidecar then follows the change of the JSON file.
+the year alone never makes a generated file stale.
+
+The header of a JSON file stands in the sidecar beside it. The generators write
+their JSON files through `tools/json_sidecar.py`, which dates the sidecar when
+the JSON file changes. After an edit by hand, or a new run of a benchmark, date
+it yourself:
+
+```bash
+python -m tools.json_sidecar benchmarks/results/bench_verilog_compiler.json
+```
 
 `tests/test_spdx_header_policy.py` refuses a sidecar whose lines name different
 years, or a year that has not begun. `tests/test_tools/test_header_year.py`

@@ -49,6 +49,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from tools.benchmark_evidence_gate import tracked_files
+from tools.json_sidecar import write_and_date_sidecar
 
 CRATE_DIR = "benchmarks/results"
 """The folder that is the crate."""
@@ -354,7 +355,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     path = arguments.root / CRATE_DIR / METADATA
     text = encode(build_crate(arguments.root))
     if arguments.write:
-        path.write_text(text, encoding="utf-8")
+        write_and_date_sidecar(path, text)
         print(f"Wrote {path}")
     elif not path.is_file() or path.read_text(encoding="utf-8") != text:
         print(f"{path} is absent or out of date; run --write.", file=sys.stderr)
