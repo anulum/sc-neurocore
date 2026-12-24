@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5818
+    "test_files": 5819
   },
   "documentation": {
     "public_pages": [
@@ -8234,6 +8234,7 @@
       "tests/test_studio_hardware_catalogue.py",
       "tests/test_studio_hardware_catalogue_routes.py",
       "tests/test_studio_hardware_path.py",
+      "tests/test_studio_held_call_signals.py",
       "tests/test_studio_host_job_tasks.py",
       "tests/test_studio_host_jobs.py",
       "tests/test_studio_host_jobs_admission.py",

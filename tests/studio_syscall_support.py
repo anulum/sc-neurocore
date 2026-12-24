@@ -29,6 +29,7 @@ import ctypes
 from dataclasses import dataclass
 import json
 import os
+import signal
 import struct
 import sys
 import threading
@@ -161,6 +162,13 @@ def hold_system_calls(names: list[str], decide: Callable[[HeldCall], int | None]
     that error. An exception in ``decide`` lets the call proceed and is
     re-raised in no thread, so ``decide`` should record what it observed.
 
+    Parameters
+    ----------
+    names : list[str]
+        The system calls to hold, by the names of ``_SYSCALLS``.
+    decide : Callable[[HeldCall], int | None]
+        Answers one held call.
+
     Raises
     ------
     OSError
@@ -195,9 +203,14 @@ def hold_system_calls(names: list[str], decide: Callable[[HeldCall], int | None]
             libc.ioctl(listener[0], _SEND, ctypes.byref(response))
 
     # Started before the filter exists, so neither of the two is ever held.
+    # The first takes no signal: ``decide`` may send one that only the notifier is to take.
     if not _LEAVERS:
         _LEAVERS.append(threading.Thread(target=_leave, name="syscall-leaver", daemon=True))
-        _LEAVERS[0].start()
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, signal.valid_signals())
+        try:
+            _LEAVERS[0].start()
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
     threading.Thread(target=serve, name="syscall-notifier", daemon=True).start()
     code = _program(names)
     buffer = ctypes.create_string_buffer(code, len(code))
