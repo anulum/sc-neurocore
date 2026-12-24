@@ -20,7 +20,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 
-from tests.nir_file_support import WEIGHT, write_graph
+from tests.nir_file_support import WEIGHT, replace_once, write_graph
 
 _HEAD = struct.Struct("<4sBBHQQ")
 _PLACE = struct.Struct("<Q")
@@ -110,6 +110,40 @@ def one_block_for_64_chunks(path: Path, *, compression: str | None) -> Path:
     node += b"".join(key + _PLACE.pack(chunk.byte_offset) for key in keys[:-1]) + keys[-1]
     content[index : index + _NODE_BYTES] = node
     path.write_bytes(content)
+    return path
+
+
+def one_block_for_64_datasets(path: Path) -> Path:
+    """Let the indexes of 64 datasets state the block of the first dataset.
+
+    No dataset alone states more bytes than the file has, but all of them together do.
+
+    Parameters
+    ----------
+    path : Path
+        File to write.
+
+    Returns
+    -------
+    Path
+        The same path.
+    """
+    write_graph(path)
+    with h5py.File(path, "a", libver="earliest") as handle:
+        parts = [
+            handle.create_dataset(
+                f"node/metadata/part{number}", (1, 1000), "f8", chunks=(1, 1000), compression="gzip"
+            )
+            for number in range(_ENTRIES)
+        ]
+        for number, part in enumerate(parts):
+            part[0] = number
+        parts[0][0] = np.random.default_rng(3).normal(size=1000)
+        handle.flush()
+        chunks = [part.id.get_chunk_info(0) for part in parts]
+    first, *others = [struct.pack("<II4Q", c.size, 0, 0, 0, 0, c.byte_offset) for c in chunks]
+    for other in others:
+        replace_once(path, other, first)
     return path
 
 

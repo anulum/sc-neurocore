@@ -317,6 +317,16 @@ def test_one_block_for_every_chunk_is_refused(tmp_path: Path, compression: str |
         from_nir(path)
 
 
+def test_one_block_for_many_datasets_is_refused(tmp_path: Path) -> None:
+    """The stored bytes are counted for the whole file and not for each dataset."""
+    path = indexes.one_block_for_64_datasets(tmp_path / "graph.nir")
+    with h5py.File(path) as handle:
+        values = {handle[f"node/metadata/part{number}"][()].tobytes() for number in range(64)}
+    assert len(values) == 1
+    with pytest.raises(NirRefusal, match="^this NIR file states more stored bytes than it has$"):
+        from_nir(path)
+
+
 @pytest.mark.parametrize("compression", [None, "gzip"])
 def test_a_block_longer_than_the_file_is_refused(tmp_path: Path, compression: str | None) -> None:
     """HDF5 would take memory for the stated length, or write that much into less memory."""
