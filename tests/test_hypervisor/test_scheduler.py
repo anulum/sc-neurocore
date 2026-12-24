@@ -234,9 +234,38 @@ def test_a_later_tenant_of_the_same_name_gets_no_turn_of_the_former_one() -> Non
 def test_a_turn_below_one_cycle_is_refused(policy: SchedulingPolicy, quantum: int) -> None:
     """Turns of no length would never fill the window."""
     scheduler = Scheduler(policy)
+    tenants = [_active_tenant("t0")]
+    before = scheduler.generate_schedule(tenants, 30)
     scheduler.time_quantum_cycles = quantum
     with pytest.raises(ValueError, match="^time_quantum_cycles must be at least 1$"):
-        scheduler.generate_schedule([_active_tenant("t0")], 100)
+        scheduler.generate_schedule(tenants, 100)
+    assert (scheduler.current_cycle, scheduler.schedule) == (30, before)
+
+
+@pytest.mark.parametrize("policy", SchedulingPolicy)
+def test_the_clock_runs_on_and_the_last_slots_stay_while_nobody_can_run(
+    policy: SchedulingPolicy,
+) -> None:
+    """Every window counts, one below zero counts as none, and the slots are those that ran."""
+    scheduler = Scheduler(policy)
+    tenants = [_active_tenant("t0"), _active_tenant("t1", region_id=1)]
+    slots = scheduler.generate_schedule(tenants, 30_000)
+    assert slots and scheduler.schedule == slots
+    assert scheduler.generate_schedule([], 100) == []
+    assert scheduler.generate_schedule([_tenant("idle")], 11) == []
+    assert (scheduler.current_cycle, scheduler.schedule) == (30_111, slots)
+    assert scheduler.generate_schedule(tenants, -7) == []
+    assert (scheduler.current_cycle, scheduler.schedule) == (30_111, [])
+
+
+def test_a_lowered_quantum_shortens_the_turn_that_is_under_way() -> None:
+    """The rest of a turn is never longer than a whole one of today."""
+    scheduler = Scheduler(SchedulingPolicy.ROUND_ROBIN)
+    scheduler.time_quantum_cycles = 10
+    tenants = [_active_tenant("a"), _active_tenant("b")]
+    assert _windows(scheduler, tenants, 4) == [("a", 4)]
+    scheduler.time_quantum_cycles = 3
+    assert _windows(scheduler, tenants, 8) == [("a", 3), ("b", 3), ("a", 2)]
 
 
 def test_inactive_tenants_are_not_scheduled() -> None:

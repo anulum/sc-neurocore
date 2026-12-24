@@ -29216,9 +29216,9 @@ policy : SchedulingPolicy, default=SchedulingPolicy.PRIORITY
 Notes
 -----
 ``time_quantum_cycles`` is the longest turn of one tenant under round robin and
-earliest deadline first. ``schedule`` holds the slots of the last window that had
-any, and ``current_cycle`` the cycles of all windows so far, which is where the next
-window begins.
+earliest deadline first. ``schedule`` holds the slots of the last window in which
+somebody could run, and ``current_cycle`` the cycles of all windows so far, which is
+where the next window begins. A window that is refused does not count.
 
 - **__init__**(policy)
 - **generate_schedule**(tenants, num_cycles)

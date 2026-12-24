@@ -59,9 +59,9 @@ class Scheduler:
     Notes
     -----
     ``time_quantum_cycles`` is the longest turn of one tenant under round robin and
-    earliest deadline first. ``schedule`` holds the slots of the last window that had
-    any, and ``current_cycle`` the cycles of all windows so far, which is where the next
-    window begins.
+    earliest deadline first. ``schedule`` holds the slots of the last window in which
+    somebody could run, and ``current_cycle`` the cycles of all windows so far, which is
+    where the next window begins. A window that is refused does not count.
     """
 
     def __init__(self, policy: SchedulingPolicy = SchedulingPolicy.PRIORITY) -> None:
@@ -80,7 +80,7 @@ class Scheduler:
         tenants : List[Tenant]
             All tenants; the inactive ones and those without a region are passed over.
         num_cycles : int
-            Length of the window.
+            Length of the window; a negative one counts as none.
 
         Returns
         -------
@@ -93,6 +93,9 @@ class Scheduler:
         ValueError
             If round robin or earliest deadline first is asked for turns below one cycle.
         """
+        in_turns = self.policy in (SchedulingPolicy.ROUND_ROBIN, SchedulingPolicy.EDF)
+        if in_turns and self.time_quantum_cycles < 1:
+            raise ValueError("time_quantum_cycles must be at least 1")
         self.current_cycle += max(num_cycles, 0)
         if not tenants:
             return []
@@ -130,8 +133,6 @@ class Scheduler:
             self._turn_left = 0
 
     def _round_robin(self, tenants: List[Tenant], total: int) -> List[ScheduleSlot]:
-        if self.time_quantum_cycles < 1:
-            raise ValueError("time_quantum_cycles must be at least 1")
         by_id = {tenant.tenant_id: tenant for tenant in tenants}
         self._line_up(list(by_id))
         slots = []
