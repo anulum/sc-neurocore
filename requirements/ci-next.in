@@ -7,7 +7,7 @@
 # SC-NeuroCore — what the tests of the repository's tools need on the next CPython, all of it pure Python
 defusedxml==0.7.1
 filelock==4.7.0
-hypothesis==6.177.3
+hypothesis==6.177.4
 packaging==26.4
 pytest==9.2.0
 pytest-xdist==3.9.0
