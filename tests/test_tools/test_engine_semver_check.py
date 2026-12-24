@@ -225,6 +225,6 @@ def test_no_baseline_or_no_tool_fails_rather_than_passing_unchecked(
 def test_the_ci_job_installs_the_pinned_tool_and_runs_the_gate() -> None:
     """CI installs cargo-semver-checks at a fixed version with its lock file, then runs this gate."""
     runs = [step.get("run", "").strip() for step in ci_job("engine-semver")["steps"]]
-    install = "cargo install cargo-semver-checks --version 0.51.0 --locked"
+    install = "cargo install cargo-semver-checks --version 0.52.0 --locked"
     assert install in runs and "python tools/engine_semver_check.py" in runs
     assert runs.index(install) < runs.index("python tools/engine_semver_check.py")

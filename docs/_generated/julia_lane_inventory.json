@@ -1,7 +1,7 @@
 {
   "generator": "tools/julia_lane_inventory.py",
   "julia": {
-    "version": "1.13.4",
+    "version": "1.13.5",
     "parse_method": "Meta.parseall; every :error and :incomplete node is a refusal; nothing is evaluated"
   },
   "counts": {

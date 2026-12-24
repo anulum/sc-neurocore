@@ -153,7 +153,7 @@ def test_the_checker_accepts_the_pinned_versions(tmp_path: Path) -> None:
     [
         ("python", "Python 3.12.15"),
         ("rustc", "rustc 1.100.10 (abcdef 2026-11-01)"),
-        ("node", "v26.14.1"),
+        ("node", "v26.15.2"),
         ("go", "go version go1.27.51 linux/amd64"),
     ],
 )

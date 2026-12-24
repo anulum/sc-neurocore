@@ -584,9 +584,9 @@ jobs:
       # model-checking/kani-github-action runs dtolnay/rust-toolchain@stable and actions/checkout@v3
       # inside it, which the repository's rule that every action be pinned to a full commit refuses,
       # so Kani is installed from crates.io; cargo kani setup adds its own pinned nightly.
-      - name: Install Kani 0.68.0
+      - name: Install Kani 0.69.0
         run: |
-          cargo install --locked kani-verifier --version 0.68.0
+          cargo install --locked kani-verifier --version 0.69.0
           cargo kani setup
       - name: Prove the core engine properties with Kani
         working-directory: crates/core_engine

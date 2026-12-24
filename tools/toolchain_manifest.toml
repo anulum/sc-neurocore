@@ -55,7 +55,7 @@ nightly = "nightly-2026-12-06"
 version = "1.27.5"
 
 [node]
-version = "26.14.0"
+version = "26.15.1"
 
 [npm]
 # Installed by .github/actions/setup-npm from the registry archive, by digest.
@@ -63,12 +63,12 @@ version = "12.2.3"
 sha256 = "fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
 
 [pixi]
-version = "v0.86.0"
+version = "v0.87.0"
 
 [julia]
-# 1.11.9 is the runtime juliacall accepts; 1.13.4 is the release the
-# native-parity tests also run (installed on 2026-11-14 as juliaup channel "1.13.4").
-versions = ["1.11.9", "1.13.4"]
+# 1.11.9 is the runtime juliacall accepts; 1.13.5 is the release the
+# native-parity tests also run.
+versions = ["1.11.9", "1.13.5"]
 
 [mojo]
 version = "1.0.0"
