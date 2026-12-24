@@ -7076,7 +7076,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/solvers/fusion_solver.jl",
-      "sha256": "fac3c1a31aa6a3e9d5eabbc643bbb731a228111700b76af77c800a1f41cfc16c",
+      "sha256": "f12c6f0a25bd413977391d5a51cb75e431e4e062b7066c6ae169511d75c26958",
       "parses": true,
       "authoritative": false,
       "loaded": true,

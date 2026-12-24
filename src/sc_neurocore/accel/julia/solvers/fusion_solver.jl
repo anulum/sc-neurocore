@@ -60,11 +60,12 @@ function hodgkin_huxley!(du, u, p, t)
     V, m, h, n = u
     gNa, gK, gL, ENa, EK, EL, Cm, I_ext = p
 
-    αm = 0.1 * (V + 40.0) / (1.0 - exp(-(V + 40.0) / 10.0))
+    # Analytic limits at the two removable voltage singularities.
+    αm = V == -40.0 ? 1.0 : -0.1 * (V + 40.0) / expm1(-(V + 40.0) / 10.0)
     βm = 4.0 * exp(-(V + 65.0) / 18.0)
     αh = 0.07 * exp(-(V + 65.0) / 20.0)
     βh = 1.0 / (1.0 + exp(-(V + 35.0) / 10.0))
-    αn = 0.01 * (V + 55.0) / (1.0 - exp(-(V + 55.0) / 10.0))
+    αn = V == -55.0 ? 0.1 : -0.01 * (V + 55.0) / expm1(-(V + 55.0) / 10.0)
     βn = 0.125 * exp(-(V + 65.0) / 80.0)
 
     INa = gNa * m^3 * h * (V - ENa)

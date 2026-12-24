@@ -271,7 +271,7 @@
 - [Federated SC](https://anulum.github.io/sc-neurocore/api/federated/): A simulation of federated learning with stochastic bitstreams.
 - [BCI Studio](https://anulum.github.io/sc-neurocore/api/bci_studio/): Brain-computer interface closed-loop control.
 - [Mojo SIMD Kernels](https://anulum.github.io/sc-neurocore/api/mojo_accel/): Optional Mojo acceleration layer for stochastic-computing hot paths.
-- [Julia ODE Solvers](https://anulum.github.io/sc-neurocore/api/julia_solvers/): Continuous-time reference solvers implemented in Julia via DifferentialEquations.jl + LinearAlgebra.
+- [Julia ODE Solvers](https://anulum.github.io/sc-neurocore/api/julia_solvers/): The Julia suite integrates continuous models with DifferentialEquations.jl.
 - [Native FFI Array Guards](https://anulum.github.io/sc-neurocore/api/array_guards/): The zero-copy gatekeeper between NumPy arrays and the Rust / Mojo native extensions.
 - [Lean 4 Safety Proofs](https://anulum.github.io/sc-neurocore/api/formal/): Formal verification of the six safety invariants that SC-NeuroCore's hardware monitor (safety_monitor.sv) enforces at runtime.
 - [Network Formal Verification](https://anulum.github.io/sc-neurocore/api/formal_network_verification/): sc-neurocore formal verify-network emits a deterministic dense LIF fixture, SystemVerilog assertions, a SymbiYosys job file, and a validated JSON report for network-level rate, refractory…

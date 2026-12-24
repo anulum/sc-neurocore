@@ -1,11 +1,8 @@
 # Julia ODE Solvers
 
-Continuous-time reference solvers implemented in Julia via
-``DifferentialEquations.jl`` + ``LinearAlgebra``. The suite acts as a
-numerical ground truth for the stochastic computing / fixed-point
-neuron implementations in :mod:`sc_neurocore.neurons` — any SC-path
-divergence against the Julia ODE trace is a regression in the SC
-implementation, not in the continuous reference.
+The Julia suite integrates continuous models with `DifferentialEquations.jl`.
+The Rust comparisons in §8b apply to specific equations, initial states,
+inputs and observation times. The Python wrapper launches the benchmark.
 
 ```python
 from sc_neurocore.accel.julia.solvers import JuliaFusionSolver
@@ -18,10 +15,10 @@ solver.run_dynamics(steps=1000)          # shells out to fusion_solver.jl
 
 ## 1. Mathematical formalism
 
-All 14 solvers discretise a first-order ODE of the form
-$\dot{u} = f(u, p, t)$ on a fixed time span using
-``DifferentialEquations.jl``'s default 5ᵗʰ-order Runge-Kutta (``Tsit5``)
-with dense output at ``saveat = 0.1``. The per-equation formalism:
+The benchmark exercises 13 ODEs and one closed-form STDP curve. Most
+ODEs use adaptive Tsit5 with samples every 0.1 model time units.
+Hodgkin-Huxley saves every 0.01, and the memristor uses Rodas5 with a
+0.001 sampling interval. The separate diffusion SDE uses Euler-Maruyama.
 
 ### 1.1 LIF (Leaky Integrate-and-Fire)
 
@@ -31,10 +28,9 @@ $$
 V(0) = V_\text{rest}.
 $$
 
-Default parameters: $\tau = 20$ ms, $V_\text{rest} = -65$ mV,
-$V_\text{thresh} = -50$ mV, $I_\text{ext} = 15$ pA. No reset logic —
-this is the sub-threshold linear dynamics only, used as the reference
-for ``FixedPointLIFNeuron`` in the Rust engine.
+The default resting potential is −65 mV and the time constant is 20 ms.
+The constant drive shifts the asymptote by 15 mV. The solver accepts
+`V_thresh` but neither detects spikes nor resets the voltage.
 
 ### 1.2 Izhikevich (4-regime quadratic)
 
@@ -71,9 +67,11 @@ $$
 \qquad x \in \{m, h, n\}.
 $$
 
-Rate functions $\alpha, \beta$ use the original Hodgkin-Huxley
-expressions; default $C_m = 1$ µF/cm², conductances
-$g_\text{Na} = 120$, $g_\text{K} = 36$, $g_\text{L} = 0.3$ mS/cm².
+At −40 and −55 mV the activation rates have removable singularities.
+For $x=V+40$ or $V+55$, $1-\exp(-x/10)$ approaches $x/10$ to first
+order. Thus the limit of $c x/(1-\exp(-x/10))$ is $10c$, giving
+$\alpha_m=1$ and $\alpha_n=0.1$ per ms respectively. The implementation
+uses `expm1` away from those points to avoid cancellation.
 
 ### 1.4 FitzHugh-Nagumo (2D relaxation oscillator)
 
@@ -115,19 +113,12 @@ $$
 with reset $V \leftarrow V_r,\ w \leftarrow w + b$ when
 $V \ge V_\text{peak}$ (Brette & Gerstner 2005).
 
-### 1.7 Gamma oscillation (PING/ING)
+### 1.7 Gamma oscillations
 
-Two-population rate equation:
-
-$$
-\tau_E \dot{r}_E = -r_E + \phi_E(W_{EE} r_E - W_{EI} r_I + I_E),
-\qquad
-\tau_I \dot{r}_I = -r_I + \phi_I(W_{IE} r_E - W_{II} r_I + I_I),
-$$
-
-where $\phi$ is a sigmoid activation. Generates gamma-band (30–80 Hz)
-oscillations when the E-I time-constant ratio and coupling strengths
-lie in the Hopf-bifurcation regime (Wang 2010).
+The all-to-all Kuramoto network evolves phases according to
+$\dot{\theta}_i=\omega_i+(K/N)\sum_j\sin(\theta_j-\theta_i)$.
+The solver draws angular frequencies around $2\pi\cdot40$ radians per
+unit time. This corresponds to 40 Hz if the time unit is a second.
 
 ### 1.8 Memristor I-V (Biolek model)
 
@@ -140,26 +131,15 @@ $$
 with window function preventing $x$ from leaving $[0, 1]$ (Biolek et
 al. 2009). Used as the Rust memristor bridge's continuous reference.
 
-### 1.9 Predictive coding hierarchy
+### 1.9 Predictive coding
 
-$$
-\tau \dot{\mu}_\ell = \epsilon_\ell - g'(\mu_\ell) \epsilon_{\ell+1},
-\qquad
-\epsilon_\ell = \mu_\ell - g(\mu_{\ell-1}),
-$$
+For each pair of states the solver forms $e=(x-y)/\sigma^2$, then
+integrates $\dot x=-e$ and $\dot y=e+0.1(\mu_{prior}-y)$.
 
-two-level predictive-coding network (Rao & Ballard 1999); $g$ is a
-sigmoid generative function, $\epsilon$ the prediction error.
+### 1.10 Homeostatic PI controller
 
-### 1.10 Homeostasis PI controller
-
-Continuous analogue of the Q8.8 discrete controller in
-:doc:`bioware` §1.7 — proportional + integral negative feedback:
-
-$$
-\theta(t) = \theta_0 + K_p e(t) + K_i \!\!\int_0^t e(s)\,ds,
-\qquad e(t) = r(t) - r^\star.
-$$
+For target rate $r^*$, the rate and accumulated error obey
+$\dot r=-0.1r+K_p(r^*-r)+K_i z$ and $\dot z=r^*-r$.
 
 ### 1.11 Quantum decoherence (Lindblad)
 
@@ -174,46 +154,17 @@ the reference for the quantum-bridge SC emulator.
 
 ### 1.12 STDP curve
 
-Closed-form evaluator of the exponential pair rule (Bi & Poo 1998)
-used by :doc:`bioware` §1.5 — primarily a correctness cross-check
-rather than a full integrator call.
+Positive lags potentiate the weight. Zero and negative lags depress it.
+The zero-lag convention differs from the Rust synapse (see §8b).
 
 ---
 
 ## 2. Theoretical context
 
-The Julia suite exists as a **numerical ground truth** for SC-NeuroCore's
-fixed-point / SC implementations of the same neuron models. Three
-design decisions flow from that brief:
-
-**(i) Closed-form references.** All 14 equations are canonical textbook
-models with decades of published analysis; each has a standard
-parameter set (Izhikevich 2003 Table 1, HH 1952, ML 1981, …). Running
-the SC-path version against these Julia traces is the primary
-sanity check for new SC-arithmetic optimisations.
-
-**(ii) Off-the-shelf solver stack.** ``DifferentialEquations.jl`` +
-``Tsit5`` is the widely-used reference stack in Julia's scientific
-community (Rackauckas & Nie 2017). SC-NeuroCore does not attempt to
-out-implement it; the subprocess model happily pays the Julia JIT
-warm-up cost once per run so the main Python driver stays simple.
-
-**(iii) Subprocess isolation.** Each ``run_dynamics`` call launches a
-fresh ``julia`` process. No long-lived Julia state is kept between
-calls, so the Python side is not coupled to PyCall / PythonCall
-quirks. Trade-off: ~30 s cold start for the first call (JIT +
-precompilation of DifferentialEquations.jl) amortises to ~0.5 s per
-subsequent integration if the same process is reused manually; the
-façade defaults to the one-shot pattern for simplicity.
-
-**Cross-language positioning.** The Rust engine under
-``src/sc_neurocore/neurons/`` targets throughput at the cost of
-approximation (fixed-point + quantised time step); the Julia suite
-targets correctness at the cost of wall-clock. Together they bracket
-every neuron model: the Rust path is what runs on FPGA / production,
-the Julia trace is what it is supposed to match. Discrepancies
-> 1 % in mean firing rate against a Julia reference are treated as
-SC-path bugs.
+Use the continuous solutions as references only where the state variables
+and time scales agree. Explicit Euler, RK4, fixed-point arithmetic and
+adaptive integration introduce different errors. A mismatch can also signal
+an incorrect parameter mapping or a different model.
 
 ---
 
@@ -236,19 +187,9 @@ Python SC network
  └──────────────────────────────────────────────────┘
 ```
 
-**Inputs** — an integer ``steps`` argument (the Julia script
-internally sets ``tspan = (0, steps*dt)``). Physical parameters are
-compiled into the ``.jl`` scripts; override via editing the script
-or adding a CLI layer.
-
-**Outputs** — Julia prints timings + final state to stdout; the
-Python façade does **not** capture or parse them by default. Run
-the script directly when you need the trajectory back in Python
-(``subprocess.run(..., capture_output=True)``).
-
-**Dispatch policy** — explicit only. No core component silently
-routes through Julia; users invoke :class:`JuliaFusionSolver`
-directly for reference traces.
+The Python wrapper passes an integer to the script and inherits its stdout.
+The benchmark prints timings and uses each solver's own time span. For
+trajectories, include the script and call a solver directly in Julia.
 
 ---
 
@@ -256,20 +197,20 @@ directly for reference traces.
 
 | Feature                                 | Detail                                                         |
 | --------------------------------------- | -------------------------------------------------------------- |
-| 14 neuron / field / control ODEs        | LIF, Izhikevich (4 regimes), HH, FHN, ML, AdEx, PING, Memristor, Phase Field, Predictive Coding, Homeostasis PI, Quantum Decoherence, SC Equilibrium, STDP curve |
+| 14 benchmark cases        | LIF, Izhikevich (4 regimes), HH, FHN, ML, AdEx, Kuramoto, Memristor, Phase Field, Predictive Coding, Homeostasis PI, Quantum Decoherence, SC Equilibrium, STDP curve |
 | Canonical parameter presets             | Matches textbook values (HH 1952, Izhikevich 2003 Table 1, …) |
 | Tsit5 5ᵗʰ-order RK                      | Default; switchable via inline script edit                    |
-| Dense output ``saveat = 0.1``           | Per-ms resolution for comparison with SC-path spike rasters   |
+| Dense output ``saveat = 0.1``           | Common output spacing in model time units   |
 | Subprocess isolation                    | Fresh ``julia`` per call; no PyCall / PythonCall dependency   |
 | Graceful missing-binary                 | ``__init__`` raises clear ``FileNotFoundError`` if no Julia   |
-| Deterministic under seed                | Any RNG-using sub-solver takes ``seed`` kwarg                 |
+| Deterministic under seed                | The reference generator calls `Random.seed!(42)` before random initialisation                 |
 | Population-scale catalogue              | ``neuron_zoo.jl`` — batched over ``n_neurons``                 |
 | Phase-plane / bifurcation tools         | ``dynamical_analysis.jl`` — nullclines, Jacobian, fixed points|
 | Spike-train metrics                     | ``spike_analysis.jl`` — ISI, Fano, CV, synchrony              |
 
 ---
 
-## 5. Usage example with output
+## 5. Running the benchmark
 
 ```python
 import time
@@ -277,48 +218,13 @@ from sc_neurocore.accel.julia.solvers import JuliaFusionSolver
 
 solver = JuliaFusionSolver()
 t0 = time.perf_counter()
-solver.run_dynamics(steps=1000)         # runs all 14 ODE solvers once
+solver.run_dynamics(steps=1000)         # runs the benchmark suite
 print(f"wall: {time.perf_counter() - t0:.2f} s")
 ```
 
-Measured on the reference host (Linux x86-64, Julia 1.12.6, cold
-JIT cache):
-
-```text
-=======================================================
-SC-NeuroCore Julia ODE Suite — Full Benchmark
-=======================================================
-§1  LIF ODE                   0.305 ms/solve
-§2  Izhikevich RS             0.715 ms/solve
-§3  Hodgkin-Huxley            1.724 ms/solve
-§4  SC Equilibrium            0.156 ms/solve
-§5  FitzHugh-Nagumo           1.070 ms/solve
-§6  AdEx IF                   0.528 ms/solve
-§7  Morris-Lecar              0.542 ms/solve
-§8  Gamma Oscillation         0.688 ms/solve
-§9  Memristor I-V             1.852 ms/solve
-§10 Phase Field 64            0.443 ms/solve
-§11 Predictive Coding         0.162 ms/solve
-§12 Homeostasis PI            0.302 ms/solve
-§13 Quantum Decohere          0.508 ms/solve
-§14 STDP Curve                0.004 ms/solve
-=======================================================
-14 ODE models, 15 solver functions
-```
-
-Actual run on 2026-04-20: full-suite subprocess wall clock 24.56 s
-(includes Julia startup + `DiffEq.jl` precompile on cold cache).
-Per-solver timings drift ±15 % run-to-run because Julia's `Tsit5`
-integrator adapts its step count to trajectory stiffness — the
-committed bench harness runs a single pass and writes the exact
-numbers to ``benchmarks/results/bench_julia_solvers.json`` for
-regression tracking.
-
-The 30 s wall clock is dominated by Julia JIT + precompilation of
-``DifferentialEquations.jl`` (~25 s on cold cache). The per-solve
-numbers above are real — sub-millisecond for 2D / 4D systems
-(FHN, ML, LIF, AdEx), a few ms for the 4-state HH. ``STDP Curve``
-at 4 µs is closed-form evaluation, not integration.
+The script prints milliseconds per solve after one warmup per case.
+The Python wrapper forwards the step count as a positional argument.
+The current benchmark ignores that argument and times 100 solves per case.
 
 ---
 
@@ -331,8 +237,8 @@ class JuliaFusionSolver:
     julia_script: Path        # absolute path to fusion_solver.jl
     _julia_bin: str           # resolved via shutil.which("julia")
 
-    def __init__(self) -> None
-    def run_dynamics(self, steps: int) -> None
+    def __init__(self, julia_bin: str | None = None) -> None: ...
+    def run_dynamics(self, steps: int) -> None: ...
 ```
 
 ``__init__`` raises ``FileNotFoundError`` with an install hint if
@@ -340,34 +246,30 @@ class JuliaFusionSolver:
 ``julia fusion_solver.jl <steps>``; non-zero exit raises
 ``subprocess.CalledProcessError``.
 
-No configuration API — editing the ``.jl`` script is the intended
-workflow. This keeps the Python surface minimal and the Julia side
-free to evolve.
+To change solver parameters, include the script in Julia and call the
+solver directly with keyword arguments.
 
 ### 6.2 `fusion_solver.jl` (module structure)
 
-```julia
-using DifferentialEquations, LinearAlgebra, Statistics, Printf
+Including the script makes these functions available in the calling module.
 
-# §1 LIF: solve_lif(;τ, V_rest, V_thresh, I_ext, tspan)
-# §2 Izhikevich: solve_izhikevich(;mode, I, tspan)
-# §3 Hodgkin-Huxley: solve_hh(;I, tspan)
-# §4 SC Equilibrium: solve_sc_equilibrium(;p, N, tspan)
-# §5 FitzHugh-Nagumo: solve_fhn(;I, tspan)
-# §6 AdEx IF: solve_adex(;I, tspan)
-# §7 Morris-Lecar: solve_ml(;I, tspan)
-# §8 Gamma Oscillation: solve_gamma(;W, tspan)
-# §9 Memristor I-V: solve_memristor(;I, tspan)
-# §10 Phase Field 64: solve_phase_field(;n_units, tspan)
-# §11 Predictive Coding: solve_pc(;levels, tspan)
-# §12 Homeostasis PI: solve_homeo(;K_p, K_i, target, tspan)
-# §13 Quantum Decoherence: solve_quantum(;gamma, tspan)
-# §14 STDP Curve: stdp_curve_eval(;A_plus, A_minus, tau_plus, tau_minus)
+```text
+solve_lif(; τ=20.0, V_rest=-65.0, V_thresh=-50.0, I_ext=15.0, tspan=(0.0, 100.0))
+solve_izhikevich(; mode=:RS, I=10.0, tspan=(0.0, 200.0))
+solve_hh(; I_ext=10.0, tspan=(0.0, 50.0))
+solve_sc_equilibrium(; target=0.5, τ=5.0, tspan=(0.0, 50.0))
+solve_fhn(; a=0.7, b=0.8, τ=12.5, I=0.5, tspan=(0.0, 200.0))
+solve_adex(; I=500.0, tspan=(0.0, 200.0))
+solve_morris_lecar(; I=90.0, tspan=(0.0, 200.0))
+solve_gamma_oscillation(; N=8, K=2.0, tspan=(0.0, 100.0))
+solve_memristor(; V_amp=1.0, freq=1.0, tspan=(0.0, 5.0))
+solve_phase_field(; N=64, ε=0.1, γ=0.0, tspan=(0.0, 10.0))
+solve_predictive_coding(; N=16, σ=1.0, tspan=(0.0, 50.0))
+solve_homeostasis(; target=5.0, Kp=0.5, Ki=0.1, tspan=(0.0, 100.0))
+solve_decoherence(; T1=50.0, T2=20.0, ω=1.0, tspan=(0.0, 100.0))
+compute_stdp_curve(; dt_range=-50.0:0.5:50.0)
+solve_diffusion(; μ=0.5, σ=0.1, tspan=(0.0, 100.0))
 ```
-
-Each entry-point uses ``Tsit5()`` by default with ``saveat = 0.1``.
-Override by passing ``alg = Vern7()`` / ``saveat = 0.01`` via the
-Julia CLI.
 
 ### 6.3 Sibling scripts
 
@@ -385,61 +287,18 @@ so they can be loaded in a single Julia session by
 
 ## 7. Performance benchmarks
 
-Measured on 2026-04-20 — Linux x86-64 (Intel i5-11600K, Julia 1.12.6
-via juliaup, ``DifferentialEquations.jl`` v8.x, ``Tsit5`` solver,
-default ``saveat = 0.1``). All numbers are **real** — copied from
-the command output in §5.
+On 2026-12-23 the default Hodgkin-Huxley solve took 15.84 ms on average
+over 100 calls after one warmup on a shared Intel i5-11600K workstation
+(Julia 1.11.9, DifferentialEquations.jl 7.17.0). This is a single-host
+measurement of the corrected rate equations.
 
-### 7.1 Per-ODE solver throughput
-
-| Solver               | Wall time (ms/solve) |
-| -------------------- | --------------------:|
-| STDP Curve           | **0.004**            |
-| Predictive Coding    | 0.173                |
-| SC Equilibrium       | 0.237                |
-| LIF ODE              | 0.311                |
-| Homeostasis PI       | 0.315                |
-| Quantum Decoherence  | 0.336                |
-| Phase Field 64       | 0.516                |
-| AdEx IF              | 0.584                |
-| Morris-Lecar         | 0.625                |
-| FitzHugh-Nagumo      | 0.700                |
-| Gamma Oscillation    | 0.743                |
-| Izhikevich RS        | 0.775                |
-| Hodgkin-Huxley       | **2.070**            |
-| Memristor I-V        | 2.250                |
-
-Trend: 2D / 4D ODEs (LIF, FHN, ML, AdEx) run in < 1 ms. 4-state
-Hodgkin-Huxley at 2 ms reflects the higher evaluation cost of the
-exponential rate functions. The closed-form STDP curve at 4 µs is
-the honest lower bound when no ODE integration is required.
-
-### 7.2 Cold-start wall clock
-
-| Phase                         | Wall time |
-| ----------------------------- | --------- |
-| Julia startup + JIT + DiffEq  | ~25 s     |
-| All 14 solvers (bench once)   | ~6 s      |
-| **Total cold**                | **~31 s** |
-
-For repeated runs within a single Julia process (not via
-:class:`JuliaFusionSolver` which spawns a fresh process each call),
-the JIT cache persists and per-solve numbers stay as in §7.1.
-
-### 7.3 Reproducer
+The suite reports elapsed milliseconds per solve. It times 100 calls per
+case after a warmup. This excludes loading Julia and its packages. For a
+local measurement run the following from the repository root in an
+environment containing DifferentialEquations.jl.
 
 ```bash
-# First-time setup (~30-60 s to precompile DifferentialEquations.jl).
-julia -e 'using Pkg; Pkg.add("DifferentialEquations")'
-
-# Run all 14 ODE solvers with 1 000 dt steps each.
-time julia src/sc_neurocore/accel/julia/solvers/fusion_solver.jl 1000
-
-# Via the Python façade (equivalent).
-python -c "
-from sc_neurocore.accel.julia.solvers import JuliaFusionSolver
-JuliaFusionSolver().run_dynamics(steps=1000)
-"
+julia --startup-file=no src/sc_neurocore/accel/julia/solvers/fusion_solver.jl
 ```
 
 ---
@@ -485,89 +344,76 @@ JuliaFusionSolver().run_dynamics(steps=1000)
 
 ## 8b. Cross-validation with the Rust neuron zoo
 
-Every Julia solver in §1 has a matching Rust implementation under
-``src/sc_neurocore/neurons/models/`` (for Python-level orchestration)
-and ``engine/src/neurons/`` (for the SIMD hot path). The two stacks
-are maintained side by side. Correspondence table:
+The Rust integration test in `engine/tests/fusion_traces.rs` reads saved
+states from `engine/tests/fusion_traces.txt`. The Julia generator calls
+the public solvers, checks the two Hodgkin-Huxley rate limits at each
+singularity and its floating-point neighbours, and records the states.
 
-| §    | Julia solver             | Rust neuron                                                |
-| ---- | ------------------------ | ---------------------------------------------------------- |
-| §1   | ``solve_lif``            | ``FixedPointLIFNeuron``, ``LIFNeuron``, ``KLIFNeuron``     |
-| §2   | ``solve_izhikevich``     | ``Izhikevich`` (4-regime)                                  |
-| §3   | ``solve_hh``             | ``HodgkinHuxleyNeuron``, ``TraubMilesNeuron``              |
-| §4   | ``solve_sc_equilibrium`` | ``BitstreamAverager``                                       |
-| §5   | ``solve_fhn``            | ``FitzHughNagumoNeuron``, ``FitzHughRinzelNeuron``         |
-| §6   | ``solve_adex``           | ``AdExNeuron``                                              |
-| §7   | ``solve_ml``             | ``MorrisLecarNeuron``                                       |
-| §8   | ``solve_gamma``          | ``ErmentroutKopellPopulation``, ``WilsonCowanUnit``        |
-| §9   | ``solve_memristor``      | (HDL-only; not exposed as a Rust neuron — see ``memristor`` bridge) |
-| §10  | ``solve_phase_field``    | ``KuramotoSolver``                                          |
-| §11  | ``solve_pc``             | ``PredictiveCodingNeuron``                                  |
-| §12  | ``solve_homeo``          | ``HomeostaticPlasticity`` (bioware)                         |
-| §13  | ``solve_quantum``        | none                                                        |
-| §14  | ``stdp_curve_eval``      | ``BiologicalSTDP`` (bioware), ``StdpSynapse`` (engine)      |
+| Julia equation | Rust comparison and its limits |
+| --- | --- |
+| Subthreshold LIF | `KLIFNeuron` uses exact exponential decay. `StochasticLIFNeuron` uses Euler without noise. `FixedPointLif` uses Q8.8 mV relative to rest. No reset is compared. |
+| Izhikevich | `Izhikevich` with the RS, IB, CH and FS presets. Compare voltage and recovery before a spike. |
+| Hodgkin-Huxley | `HodgkinHuxleyNeuron` advances 1 ms per call, subdivided into 0.0001 ms steps. Compare voltage and three gates. Traub-Miles has different kinetics. |
+| FitzHugh-Nagumo | `FitzHughNagumoNeuron` uses RK4 with epsilon 0.08. FitzHugh-Rinzel has a third state. |
+| AdEx | `AdExNeuron` uses a membrane time constant of 281/30 and 0.0001 ms Euler steps. Only the subthreshold interval is compared. |
+| Morris-Lecar | `MorrisLecarNeuron` starts with gate 0.01 and phi 0.0667 to match the Julia parameters. |
+| Gamma oscillations | `KuramotoSolver` replays the three initial phases and angular frequencies modulo 2π. Wilson-Cowan and Ermentrout-Kopell rate models lack the shared phase-shift symmetry. |
+| STDP | For isolated spikes one step apart, Q2.14 trace amplitudes use square roots because the synapse multiplies by amplitude twice. Simultaneous Rust spikes potentiate, while the Julia curve depresses. |
 
-The table names related models; it is not a measured comparison.
-``tests/test_accel/test_julia_fusion_solver.py`` checks that the solver script
-runs and that its failures are reported. No test compares a trace of these
-solvers with a trace of a Rust neuron.
+Absolute tolerances account for integration and quantisation. At 1, 2
+and 3 ms the Hodgkin-Huxley test allows 0.1 mV and 0.0001 per gate.
+The largest differences in the recorded run were 0.04433 mV and
+0.0000411 per gate. The Kuramoto comparison uses a circular distance
+below 0.001 rad. STDP allows two fixed-point units for rounding and
+truncation at nonzero lag. The remaining bounds are next to the model
+parameters in the Rust test.
 
-The memristor (§9) has no Python or Rust neuron wrapper. The SPICE netlists
-of memristor crossbars come from ``src/sc_neurocore/hdl_gen/spice_generator.py``;
-no test compares them with this solver.
+The test also checks counterexamples. The forced SC equilibrium ODE differs
+from a sliding bit average. The phase field includes cubic drift that changes
+the mean. Continuous prediction errors differ from the surprise-driven
+`PredictiveCodingNeuron`. The PI controller changes a rate, while
+`HomeostaticLif` adapts a spike threshold. The memristor, decoherence and
+diffusion solvers have no Rust comparison here.
 
-## 8c. Reproducibility
+## 8c. Reproducing the comparison
 
-- ``fusion_solver.jl`` seeds all RNG-using sub-solvers explicitly; running
-  the same script with the same parameters produces bit-identical
-  trajectories across runs on the same host.
-- The Julia version pinned on the reference host is **1.12.6** via
-  ``juliaup``. The ``DifferentialEquations.jl`` version resolves to the
-  current registry tip; pin via a ``Project.toml`` if byte-level
-  reproducibility across major Julia releases is required.
-- Solver choice is a keyword argument on every entry point: change
-  ``alg = Tsit5()`` to ``Vern7()`` / ``Rodas5P()`` / any other
-  ``DifferentialEquations.jl`` algorithm to trade off accuracy vs speed.
-- ``saveat = 0.1`` matches the 10 ms / sample sampling SC-NeuroCore uses
-  elsewhere; override with ``saveat = 0.01`` if you need 100 kHz
-  trajectories for fine-grained SC-path cross-checks.
-- Cross-host reproducibility requires matching Julia minor version + a
-  pinned ``Manifest.toml``; CPU micro-architecture (AVX2 vs AVX-512 vs
-  NEON) only changes speed, not values, because the Tsit5 solver is
-  deterministic floating-point.
+Run the Rust test alone to replay the checked-in samples. To refresh the
+samples use Julia 1.11.9 and DifferentialEquations.jl 7.17.0 in a private
+checkout. The generator seeds the random inputs. Compare the generated samples
+with the reference before replacing it.
+
+```bash
+samples=$(mktemp)
+trap 'rm -f "$samples"' EXIT
+julia --startup-file=no tests/test_accel/fusion_traces.jl > "$samples"
+diff -u engine/tests/fusion_traces.txt "$samples"
+cargo test --locked --no-default-features --test fusion_traces
+```
+
+The Python wrapper tests check process invocation and error reporting.
+They do not validate numerical solutions.
 
 ## 9. Limitations
 
-- **Subprocess model.** Not suitable for per-tick calls — Julia
-  warm-up is ~25 s on cold cache, ~0.5 s on warm cache (single
-  process). Use for offline reference traces or CI-gated regression
-  checks, not for inference loops.
-- **No automatic parameter passthrough.** Physical parameters live
-  inside the ``.jl`` scripts. Edit the script or add a CLI layer in
-  ``fusion_solver.jl`` if you need Python-side parameterisation
-  beyond ``steps``.
-- **Output parsing is caller-owned.** The Python façade does not
-  capture stdout by default. Redirect via
-  ``subprocess.run(..., capture_output=True)`` if you need the
-  trajectory data back in Python.
+- **Startup.** Package loading and compilation can dominate short runs.
+- **Parameters.** Only the Julia functions accept the model parameters.
+
 - **One Julia process per call.** JIT cache is lost between
   ``run_dynamics`` invocations. For warm-cache reuse, run the Julia
   script manually from a long-lived process or switch to
   PythonCall.jl (out of scope for this façade).
-- **Numerics match SC path in expectation, not bit-exact.** The SC /
-  Rust paths are fixed-point with quantised time steps; the Julia
-  path is float64 with adaptive step Tsit5. Divergence below 1 %
-  mean-firing-rate is expected; above 1 % is a regression signal.
+- **Scope.** Agreement at the sampled times does not establish equal spike
+  times, long-run firing rates or hardware behaviour.
 
 ---
 
 ## Reference
 
 - Python façade: ``src/sc_neurocore/accel/julia/solvers/__init__.py``
-  (~30 lines).
+
 - Julia sources:
   ``src/sc_neurocore/accel/julia/solvers/{fusion_solver,neuron_zoo,dynamical_analysis,spike_analysis}.jl``.
-- Benchmark: rerun ``julia fusion_solver.jl 1000`` for current numbers.
+- Benchmark: rerun ``julia fusion_solver.jl`` for current numbers.
 
 ::: sc_neurocore.accel.julia.solvers
     options:
