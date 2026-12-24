@@ -215,14 +215,14 @@ export function createStudioWorkspaceActions(
    *
    * @param name - The model.
    * @param later - What the reader has edited since the choice.
-   * @param runtime - The run settings that the choice brings beside the model's own, none if it is the model alone.
+   * @param runtime - The run settings that the choice brings beside the model's own, null if it is the model alone.
    * @param params - The model parameters that the choice sets. One that the model does not have is not left out: the
    *   service refuses the run and names it.
    * @param keepCurrent - Whether the current stands over the model's own default, as a shared run's does.
    * @returns Whether the model is still the one that is wanted.
    */
   const takeModel = async (
-    name: string, later: LaterEdits, runtime: Partial<StudioState> = {}, params: Record<string, number> = {}, keepCurrent = false,
+    name: string, later: LaterEdits, runtime: Partial<StudioState> | null, params: Record<string, number> = {}, keepCurrent = false,
   ): Promise<boolean> => {
     const version = ++modelSelectionVersion;
     fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
@@ -245,7 +245,7 @@ export function createStudioWorkspaceActions(
    */
   const openModel = async (name: string, keepCurrent = false): Promise<void> => {
     // Resolve once the model's first run is over, so whatever is asked for next is not refused as busy.
-    if (await takeModel(name, editsFromNow(), {}, {}, keepCurrent)) await get().runSimulation();
+    if (await takeModel(name, editsFromNow(), null, {}, keepCurrent)) await get().runSimulation();
   };
 
   const actions: StudioWorkspaceActions = {
@@ -427,7 +427,7 @@ export function createStudioWorkspaceActions(
         if (choice !== experimentChoice) return;
         switch (step.kind) {
           case "open-model":
-            await takeModel(step.modelName, later, step.runtime ?? {}, step.params);
+            await takeModel(step.modelName, later, step.runtime, step.params);
             break;
           case "set-equations":
             modelSelectionVersion += 1;

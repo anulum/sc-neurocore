@@ -440,9 +440,9 @@ export default function App() {
           </div>
           {s.sourceMode === "ode" && <TemplateLibrary />}
           <div className="header-spacer" />
-          {pattern && (
-            <span className="header-stats" data-pattern={pattern.pattern}>
-              {firingPatternText(pattern.pattern, s.result?.spike_count)}{s.result ? ` · ${s.result.stats.rate_hz} Hz` : ""}
+          {s.result?.pattern && (
+            <span className="header-stats" data-pattern={s.result.pattern.pattern}>
+              {firingPatternText(s.result.pattern.pattern, s.result.spike_count)}{` · ${s.result.stats.rate_hz} Hz`}
             </span>
           )}
           <AuthControl />

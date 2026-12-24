@@ -13,6 +13,7 @@ import {
   initialAnalysisJobState,
   isAnalysisJobBusy,
   reduceAnalysisJob,
+  type AnalysisJobEvent,
 } from "./analysisJob";
 import { jobWithoutResultText } from "./jobWithoutResult";
 
@@ -76,6 +77,12 @@ const fiResult = {
 };
 
 describe("reduceAnalysisJob", () => {
+  it("keeps the state when an event arrives that this page does not know", () => {
+    const state = reduceAnalysisJob(initialAnalysisJobState(), { type: "submit_started", analysis: "fi_curve" });
+    const later = JSON.parse('{"type":"paused_by_operator","phase":"completed"}') as AnalysisJobEvent;
+    expect(reduceAnalysisJob(state, later)).toBe(state);
+  });
+
   it("blocks duplicate submit while busy and clears prior result on restart", () => {
     let state = reduceAnalysisJob(initialAnalysisJobState(), {
       type: "submit_started",

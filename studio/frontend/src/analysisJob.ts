@@ -353,9 +353,9 @@ export function reduceAnalysisJob(
         result: validated.value,
       };
     }
-    default: {
-      const _exhaustive: never = event;
-      return _exhaustive;
-    }
+    default:
+      // The types leave no other event. One that comes anyway says nothing about the job.
+      event satisfies never;
+      return state;
   }
 }
