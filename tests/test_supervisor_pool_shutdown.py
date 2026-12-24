@@ -14,6 +14,10 @@ now runs without the GIL. The case runs in a child interpreter, so a regression 
 child that times out rather than a test run that hangs. A forced stop is reported as such:
 ``start`` raises a ``RuntimeError`` naming ``force_shutdown``, and the safety flag stays clear.
 
+Two callers race on one handle. The rejected start signals when to stop the other,
+so this test needs no sleep to guess when the run has begun. The handle is reusable
+after the active call reports its forced shutdown.
+
 The pool's error place rises by design, so with the default snapshot period the verifier fails
 the run's second or third snapshot within milliseconds, long before the forced stop. The child
 therefore offers no snapshot (``snapshot_period=1 << 62``): the forced stop is then the only way
@@ -26,25 +30,29 @@ import subprocess
 import sys
 
 _CHILD = """
-import threading, time
+import threading
 from sc_neurocore_engine.sc_neurocore_engine import PySpikingControllerPool
 pool = PySpikingControllerPool(n_neurons=8, seed=7, snapshot_period=1 << 62)
-outcome = {}
+ready = threading.Barrier(2)
+finished = threading.Event()
 def run():
+    ready.wait()
     try:
-        outcome["steps"] = pool.start(max_steps=0)
+        print("steps", pool.start(max_steps=0))
     except RuntimeError as error:
-        outcome["stopped"] = str(error)
-worker = threading.Thread(target=run, daemon=True)
-worker.start()
-time.sleep(0.5)
-deadline = time.monotonic() + 30.0
-while worker.is_alive() and time.monotonic() < deadline:
-    pool.force_shutdown()
-    worker.join(timeout=0.1)
-print("joined" if not worker.is_alive() else "still running", sorted(outcome))
-print(outcome.get("stopped", ""))
+        print(str(error))
+    finally:
+        finished.set()
+workers = [threading.Thread(target=run, daemon=True) for _ in range(2)]
+for worker in workers:
+    worker.start()
+rejected = finished.wait(timeout=30)
+pool.force_shutdown()
+for worker in workers:
+    worker.join(timeout=30)
+assert rejected and not any(worker.is_alive() for worker in workers)
 print("tripped" if pool.is_safety_tripped() else "not tripped")
+print("restarted", pool.start(max_steps=1))
 """
 
 
@@ -54,7 +62,9 @@ def test_force_shutdown_from_another_thread_stops_an_unlimited_run() -> None:
         [sys.executable, "-c", _CHILD], capture_output=True, text=True, timeout=120, check=False
     )
     assert result.returncode == 0, result.stderr
-    lines = result.stdout.splitlines()
-    assert lines[0] == "joined ['stopped']", result.stdout
-    assert lines[1] == "Hardware execution stopped: force_shutdown was called.", result.stdout
-    assert lines[2] == "not tripped", result.stdout
+    assert result.stdout.splitlines() == [
+        "This supervisor pool is already running.",
+        "Hardware execution stopped: force_shutdown was called.",
+        "not tripped",
+        "restarted 1",
+    ], result.stdout

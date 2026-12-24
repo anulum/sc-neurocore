@@ -335,6 +335,7 @@ jobs:
       - name: Run v3 integration tests
         run: >
           pytest
+          tests/test_supervisor_pool_shutdown.py
           tests/test_jax_backend_bitstream_primitives.py
           tests/test_jax_backend_vector_ops.py
           tests/test_jax_backend_lif_step.py

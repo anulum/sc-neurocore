@@ -16,7 +16,7 @@ use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Arc,
+    Arc, Mutex,
 };
 use std::thread;
 use std::time::Duration;
@@ -272,8 +272,7 @@ fn spawn_verifier(
 
         for snapshot in rx_snapshot {
             if !verify(&snapshot, VERIFICATION_DEPTH) {
-                failed.store(true, Ordering::Release);
-                shutdown_flag.store(true, Ordering::Release);
+                publish_failure(&failed, &shutdown_flag);
                 break;
             }
         }
@@ -322,24 +321,8 @@ fn execute_snn_control_loop(
     executed_steps
 }
 
-/// The flags a supervised run shares with its caller.
-///
-/// `stop` ends the control loop; a forced shutdown sets it alone. `failed` is set by the
-/// verifier, before `stop`, when it fails a snapshot.
-#[derive(Clone, Debug)]
-struct RunFlags {
-    stop: Arc<AtomicBool>,
-    failed: Arc<AtomicBool>,
-}
-
-impl RunFlags {
-    fn new() -> Self {
-        Self {
-            stop: Arc::new(AtomicBool::new(false)),
-            failed: Arc::new(AtomicBool::new(false)),
-        }
-    }
-}
+mod run_flags;
+use run_flags::{publish_failure, RunFlags};
 
 fn run_supervisor_steps_with_flags(
     n_neurons: usize,
@@ -356,10 +339,6 @@ fn run_supervisor_steps_with_flags(
         return Err(SupervisorExecutionError::InvalidNeuronCount);
     }
 
-    // The contract of a run: it starts with both flags cleared, so a shutdown forced before
-    // it begins does not carry into it.
-    flags.failed.store(false, Ordering::Release);
-    flags.stop.store(false, Ordering::Release);
     let safe_shutdown_flag = flags.stop.clone();
 
     let (tx_snapshot, rx_snapshot) = bounded::<PetriNetSnapshot>(DEFAULT_SNAPSHOT_CAPACITY);
@@ -390,7 +369,7 @@ fn run_supervisor_steps_with_flags(
     // All snapshot senders are dropped here so the Z3 worker can observe EOF.
     let verifier_outcome = z3_handle.join();
 
-    if flags.failed.load(Ordering::Acquire) {
+    if flags.tripped() {
         return Err(SupervisorExecutionError::SafetyViolation);
     }
     if verifier_outcome.is_err() {
@@ -491,6 +470,11 @@ impl PySpikingControllerPool {
     /// The loop runs without the Python GIL, so that another Python thread can call
     /// `force_shutdown` while it runs; with the GIL held, that call waited for the loop.
     ///
+    /// The pool marks the run active before releasing the GIL. A stop requested while
+    /// idle has no effect. Once active, even a stop before the first step counts.
+    /// Only one run may use this pool at a time. A concurrent start raises a
+    /// `RuntimeError` without resetting the active run. Separate pools can run concurrently.
+    ///
     /// Returns the number of steps executed. Raises `RuntimeError` naming the cause when the
     /// verifier failed a snapshot, when the verifier ended without a verdict, or when
     /// `force_shutdown` stopped the run.
@@ -508,7 +492,10 @@ impl PySpikingControllerPool {
             self.snapshot_period,
             self.step_interval_ns,
         );
-        let flags = self.flags.clone();
+        let flags = &self.flags;
+        let run = flags
+            .try_begin()
+            .ok_or_else(|| PyRuntimeError::new_err("This supervisor pool is already running."))?;
         let outcome = py.detach(move || {
             run_supervisor_steps_with_flags(
                 n_neurons,
@@ -518,10 +505,17 @@ impl PySpikingControllerPool {
                 core_snn,
                 core_z3,
                 max_steps as u64,
-                &flags,
+                flags,
                 verify_bounds_at_depth,
             )
         });
+        // A stop can arrive after the final step while Python is reacquiring the GIL.
+        // A verifier error still takes precedence over a simultaneous stop.
+        let outcome = if run.finish() && outcome.is_ok() {
+            Err(SupervisorExecutionError::ForcedShutdown)
+        } else {
+            outcome
+        };
         match outcome {
             Ok(executed) => Ok(executed as usize),
             Err(SupervisorExecutionError::SafetyViolation) => Err(PyRuntimeError::new_err(
@@ -543,14 +537,16 @@ impl PySpikingControllerPool {
     ///
     /// A forced shutdown does not trip it. `start` clears it when the next run begins.
     fn is_safety_tripped(&self) -> bool {
-        self.flags.failed.load(Ordering::Acquire)
+        self.flags.tripped()
     }
 
     /// Ask the running loop to stop; `start` then raises a `RuntimeError` saying so.
     ///
-    /// A call before `start` has no effect on the next run, because `start` clears the flag.
+    /// Idle calls have no effect on future runs. After `start` marks a run active, a
+    /// request counts until the run closes, including before its first control step.
+    /// A verifier error takes precedence if both occur.
     fn force_shutdown(&self) {
-        self.flags.stop.store(true, Ordering::Release);
+        self.flags.force_shutdown();
     }
 }
 
@@ -606,32 +602,67 @@ mod tests {
         let patience =
             (begun.elapsed() * 1000).clamp(Duration::from_secs(30), Duration::from_secs(600));
 
-        let flags = RunFlags::new();
-        let stopper = flags.clone();
+        // Claim the run before starting its worker, just as Python does before detaching.
+        // One stop must suffice even if the worker has not taken its first step.
+        let flags = Arc::new(RunFlags::new());
+        let active = flags.try_begin().expect("idle pool");
+        let worker = Arc::clone(&flags);
         let run = thread::spawn(move || {
-            run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 0, &flags, accepting_verifier)
+            run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 0, &worker, accepting_verifier)
         });
-        thread::sleep(Duration::from_millis(50));
-        // A run clears both flags when it begins, so a stop set before that is lost. The stop is
-        // set again until the run has ended, whenever its thread got to start.
+        assert!(flags.force_shutdown());
         let waiting = Instant::now();
         while !run.is_finished() {
             assert!(
                 waiting.elapsed() < patience,
                 "a forced shutdown did not end the run"
             );
-            stopper.stop.store(true, Ordering::Release);
             thread::sleep(Duration::from_millis(1));
         }
         let outcome = run.join().expect("the run thread returns");
         assert_eq!(outcome, Err(SupervisorExecutionError::ForcedShutdown));
-        assert!(!stopper.failed.load(Ordering::Acquire));
+        assert!(active.finish());
+        assert!(!flags.tripped());
+    }
+
+    #[test]
+    fn unwinding_releases_the_pool_without_losing_the_last_verdict() {
+        let flags = Arc::new(RunFlags::new());
+        let owner = Arc::clone(&flags);
+        let aborted = thread::spawn(move || {
+            let _run = owner.try_begin().expect("idle pool");
+            let outcome =
+                run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 1, &owner, |_, _| false);
+            assert_eq!(outcome, Err(SupervisorExecutionError::SafetyViolation));
+            // A competing start must leave the pending verdict and stop intact.
+            thread::scope(|scope| {
+                scope.spawn(|| assert!(owner.try_begin().is_none()));
+            });
+            assert!(owner.tripped());
+            assert!(owner.stop.load(Ordering::Acquire));
+            panic!("owner exited before finish");
+        });
+        let error = aborted.join().expect_err("owner must unwind");
+        assert_eq!(
+            error.downcast_ref::<&str>(),
+            Some(&"owner exited before finish")
+        );
+        assert!(!flags.force_shutdown());
+        assert!(flags.tripped());
+
+        let next = flags.try_begin().expect("unwinding released the pool");
+        assert!(!flags.tripped());
+        let outcome =
+            run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 1, &flags, accepting_verifier);
+        assert_eq!(outcome, Ok(1));
+        assert!(!next.finish());
     }
 
     #[test]
     fn a_shutdown_forced_before_the_run_does_not_carry_into_it() {
         let flags = RunFlags::new();
-        flags.stop.store(true, Ordering::Release);
+        assert!(!flags.force_shutdown());
+        let _run = flags.try_begin().expect("idle pool");
         let outcome =
             run_supervisor_steps_with_flags(4, 7, 1, 0, 0, 0, 10, &flags, accepting_verifier);
         assert_eq!(outcome, Ok(10));

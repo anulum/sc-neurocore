@@ -74,6 +74,7 @@ bytemuck = { version = "1.21", features = ["derive"], optional = true }
 z3 = { version = "0.25", features = ["bundled"], optional = true }
 
 [dev-dependencies]
+loom = "=0.7.3"
 arbitrary = "=1.5.0"
 criterion = { version = "0.8", features = ["html_reports"] }
 proptest = "1.4"
