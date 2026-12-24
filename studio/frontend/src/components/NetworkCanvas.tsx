@@ -14,8 +14,8 @@ import {
   type Node,
   type Edge,
   type OnNodesChange,
-  type OnEdgesChange,
   type OnConnect,
+  type OnDelete,
   applyNodeChanges,
   Handle,
   MarkerType,
@@ -201,7 +201,7 @@ export default function NetworkCanvas() {
     selectedPopulationId, selectPopulation, populationModelContract, graphModels,
     selectedPopulationIds, selectPopulations, duplicateSelection, graphNotice,
     addPopulation, updatePopulation, removePopulation,
-    addProjection, removeProjection,
+    addProjection, removeProjection, removeFromNetwork,
     undoGraphEdit, redoGraphEdit, graphHistory,
     simulateGraphAction, exportGraphNIR, exportGraphNotebook, importGraphNIR, loadGraphModels, runPipelineAction,
     isSimulating, synthTarget, capabilities,
@@ -280,22 +280,16 @@ export default function NetworkCanvas() {
     for (const move of plan.moved) {
       updatePopulation(move.id, { position: move.position });
     }
-    // A removal used to be computed and dropped, so the population and every
-    // projection touching it survived and reappeared on the next render.
-    for (const id of plan.removed) {
-      removePopulation(id);
-    }
-  }, [nodes, graphPopulations, removePopulation, updatePopulation, selectPopulations]);
+  }, [nodes, graphPopulations, updatePopulation, selectPopulations]);
 
-  const onEdgesChange: OnEdgesChange = useCallback((changes) => {
-    // The store holds the graph, so the edges ReactFlow would compute here are
-    // discarded; only the removals are acted on. `applyEdgeChanges` used to be
-    // called and its result voided, which read as if it mattered.
-    const removedIds = new Set(
-      changes.filter((c) => c.type === "remove").map((c) => c.id)
-    );
-    for (const id of removedIds) removeProjection(id);
-  }, [edges, removeProjection]);
+  // One deletion reaches the canvas as a batch of edge changes, a batch of node
+  // changes and, last, this report of everything that went. Only the report is
+  // acted on: a store edit per batch or per object made each a step of its own
+  // for undo, and the first step back returned a population without its
+  // projections.
+  const onDelete: OnDelete = useCallback((deleted) => {
+    removeFromNetwork(deleted.nodes.map((node) => node.id), deleted.edges.map((edge) => edge.id));
+  }, [removeFromNetwork]);
 
   // A click on an edge opens the editor for it; a click on the empty canvas
   // closes it, because an editor for nothing is a panel with stale numbers.
@@ -514,7 +508,7 @@ export default function NetworkCanvas() {
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
-            onEdgesChange={onEdgesChange}
+            onDelete={onDelete}
             onConnect={onConnect}
             onEdgeClick={onEdgeClick}
             onNodeClick={onNodeClick}

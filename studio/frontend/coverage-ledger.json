@@ -430,10 +430,10 @@
       "todo": "Add, replace and remove models in the comparison picker and verify what happens at the allowed selection boundary."
     },
     "src/components/NetworkCanvas.tsx": {
-      "statements": 85.95,
+      "statements": 90.59,
       "branches": 86.53,
-      "reason": "The default frontend cohort leaves 17 statements and 14 branches unexercised.",
-      "todo": "Check keyboard node and edge removal, NIR file selection and notebook downloads against live graph responses."
+      "reason": "The default frontend cohort leaves 11 statements and 14 branches unexercised.",
+      "todo": "Check clicks on a projection, connecting by drag, NIR file selection and notebook downloads against live graph responses."
     },
     "src/components/NetworkControls.tsx": {
       "statements": 100,
@@ -1079,7 +1079,7 @@
     },
     "src/studioGraphRequests.ts": {
       "statements": 98.36,
-      "branches": 96.96,
+      "branches": 97.01,
       "reason": "The default frontend cohort leaves 1 statement and 2 branches unexercised.",
       "todo": "Submit compile and validation requests through the editor and verify normalization and refusal with real backend responses."
     },

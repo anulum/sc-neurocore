@@ -159,11 +159,6 @@ export interface StudioProjectionUpdatedStatePatch {
   graphProjections: ProjectionEdge[];
 }
 
-/** A projection was removed. */
-export interface StudioProjectionRemovedStatePatch {
-  graphProjections: ProjectionEdge[];
-}
-
 /** A graph simulation finished, with its result. */
 export interface StudioGraphSimulationCompletedStatePatch {
   graphSimResult: GraphSimResult;
@@ -400,22 +395,6 @@ function projectionWithUpdates(projection: ProjectionEdge, updates: Partial<Proj
 }
 
 /**
- * A projection was removed.
- *
- * @param graphProjections - The projections as they stand.
- * @param projectionId - The projection that is gone.
- * @returns The patch.
- */
-export function studioProjectionRemovedState(
-  graphProjections: ProjectionEdge[],
-  projectionId: string,
-): StudioProjectionRemovedStatePatch {
-  return {
-    graphProjections: graphProjections.filter((projection) => projection.id !== projectionId),
-  };
-}
-
-/**
  * A graph was imported.
  *
  * @param graph - The imported network.
@@ -555,9 +534,10 @@ export interface StudioNodeMove {
  * The canvas used to compute the new node array and then write back positions
  * only, so a delete was computed and discarded: the population and every
  * projection touching it stayed in the graph and reappeared on the next render.
- * Separating the two answers keeps layout out of scientific identity — a move
- * changes where a node is drawn and nothing else — while making a removal an
- * explicit instruction the store can act on.
+ * Separating the two answers keeps layout out of scientific identity: a move
+ * changes where a node is drawn and nothing else, and a node that is leaving
+ * reports no position. The deletion itself reaches the store whole, with the
+ * projections that go too, once the canvas has reported all of it.
  */
 export interface StudioNodeChangePlan {
   moved: StudioNodeMove[];
@@ -602,23 +582,27 @@ export function studioNodeChangePlan(
 }
 
 /**
- * Remove a population and everything attached to it.
+ * Remove populations with everything attached to them, and single projections.
  *
  * Both directions are removed. A projection whose source or target is gone
  * is not a projection, and leaving it would put an edge on the canvas with
  * one end attached to nothing.
  *
  * @param graph - The graph as it stands.
- * @param populationId - The population to remove.
- * @returns The graph without it.
+ * @param populationIds - The populations to remove.
+ * @param projectionIds - The projections to remove besides those attached to them.
+ * @returns The graph without them.
  */
-export function studioGraphWithoutPopulation(
+export function studioGraphWithout(
   graph: StudioGraphElements,
-  populationId: string,
+  populationIds: readonly string[],
+  projectionIds: readonly string[],
 ): StudioGraphElements {
+  const populations = new Set(populationIds);
+  const projections = new Set(projectionIds);
   return {
-    populations: graph.populations.filter((population) => population.id !== populationId),
-    projections: graph.projections.filter((projection) =>
-      projection.source !== populationId && projection.target !== populationId),
+    populations: graph.populations.filter((population) => !populations.has(population.id)),
+    projections: graph.projections.filter((projection) => !projections.has(projection.id)
+      && !populations.has(projection.source) && !populations.has(projection.target)),
   };
 }

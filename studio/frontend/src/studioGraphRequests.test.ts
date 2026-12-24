@@ -23,7 +23,7 @@ import {
   studioGraphSimulationCompletedState,
   studioGraphSimulationStartState,
   studioGraphRequest,
-  studioGraphWithoutPopulation,
+  studioGraphWithout,
   studioPipelineCompletedState,
   studioPipelineStartState,
   studioPopulationAddedState,
@@ -31,7 +31,6 @@ import {
   studioProjectionLabel,
   studioPopulationUpdatedState,
   studioProjectionAddedState,
-  studioProjectionRemovedState,
   studioProjectionUpdatedState,
 } from "./studioGraphRequests";
 
@@ -133,13 +132,26 @@ describe("Studio graph request builders", () => {
   it("removes a population and all incident projections from local graph state", () => {
     const unrelatedProjection = { ...projection, id: "e2", source: "p3", target: "p4" };
 
-    expect(studioGraphWithoutPopulation({
+    expect(studioGraphWithout({
       populations: [population, { ...population, id: "p2" }],
       projections: [projection, unrelatedProjection],
-    }, "p1")).toEqual({
+    }, ["p1"], [])).toEqual({
       populations: [{ ...population, id: "p2" }],
       projections: [unrelatedProjection],
     });
+  });
+
+  it("removes several populations and single projections at once, and only those", () => {
+    const [first, second, third] = ["p1", "p2", "p3"].map((id) => ({ ...population, id }));
+    const joins = (id: string, source: string, target: string) => ({ ...projection, id, source, target });
+    const graph = {
+      populations: [first, second, third].filter((one) => one !== undefined),
+      projections: [joins("in", "p2", "p1"), joins("out", "p1", "p3"), joins("there", "p2", "p3"), joins("back", "p3", "p2")],
+    };
+    expect(studioGraphWithout(graph, ["p1"], ["back"]))
+      .toEqual({ populations: [second, third], projections: [joins("there", "p2", "p3")] });
+    expect(studioGraphWithout(graph, ["p1", "p3"], [])).toEqual({ populations: [second], projections: [] });
+    expect(studioGraphWithout(graph, [], [])).toEqual(graph);
   });
 
   it("builds pipeline and graph simulation lifecycle patches", () => {
@@ -183,8 +195,8 @@ describe("Studio graph request builders", () => {
     expect(studioProjectionAddedState([], projection)).toEqual({ graphProjections: [projection] });
     expect(studioProjectionUpdatedState([projection], projection.id, { weight: 0.3 }))
       .toEqual({ graphProjections: [updatedProjection] });
-    expect(studioProjectionRemovedState([projection, retainedProjection], projection.id))
-      .toEqual({ graphProjections: [retainedProjection] });
+    expect(studioGraphWithout({ populations: [population], projections: [projection, retainedProjection] }, [], [projection.id]))
+      .toEqual({ populations: [population], projections: [retainedProjection] });
   });
 
   it("removes an emptied seed rather than keeping it as undefined", () => {

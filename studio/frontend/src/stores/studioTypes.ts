@@ -482,6 +482,12 @@ export interface StudioState {
   runPipelineAction: () => Promise<void>;
   loadGraphModels: () => Promise<void>;
   addPopulation: (neuronType: "excitatory" | "inhibitory") => Promise<void>;
+  /**
+   * Delete populations and projections as one edit, which one undo takes back.
+   *
+   * Every projection into or out of a deleted population goes with it.
+   */
+  removeFromNetwork: (populationIds: readonly string[], projectionIds: readonly string[]) => void;
   removePopulation: (id: string) => void;
   undoGraphEdit: () => void;
   redoGraphEdit: () => void;

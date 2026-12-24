@@ -43,13 +43,12 @@ import {
   studioGraphRequest,
   studioGraphSimulationCompletedState,
   studioGraphSimulationStartState,
-  studioGraphWithoutPopulation,
+  studioGraphWithout,
   studioPipelineCompletedState,
   studioPipelineStartState,
   studioPopulationAddedState,
   studioPopulationUpdatedState,
   studioProjectionAddedState,
-  studioProjectionRemovedState,
   studioProjectionUpdatedState,
 } from "../studioGraphRequests";
 import { studioGraphValidatedState, studioGraphValidationLocatedState } from "../studioGraphValidation";
@@ -138,7 +137,7 @@ function studioGraphRestoredState(step: StudioGraphHistoryStep): Partial<StudioG
  * its run through the hardware pipeline.
  */
 export type StudioGraphActions = Pick<StudioStoreActions,
-  "loadGraphModels" | "addPopulation" | "removePopulation" | "updatePopulation" | "undoGraphEdit" | "redoGraphEdit" | "addProjection" | "removeProjection" | "updateProjection" | "selectProjection" | "selectPopulations" | "duplicateSelection" | "selectPopulation" | "loadPopulationModelContract" | "validateGraphAction" | "simulateGraphAction" | "exportGraphNIR" | "exportGraphNotebook" | "importGraphNIR" | "runPipelineAction">;
+  "loadGraphModels" | "addPopulation" | "removeFromNetwork" | "removePopulation" | "updatePopulation" | "undoGraphEdit" | "redoGraphEdit" | "addProjection" | "removeProjection" | "updateProjection" | "selectProjection" | "selectPopulations" | "duplicateSelection" | "selectPopulation" | "loadPopulationModelContract" | "validateGraphAction" | "simulateGraphAction" | "exportGraphNIR" | "exportGraphNotebook" | "importGraphNIR" | "runPipelineAction">;
 
 /**
  * Bind the graph-editing actions to the Studio store.
@@ -244,15 +243,17 @@ export function createStudioGraphActions(
     return populationAdds;
   },
 
-  removePopulation: (id) => {
+  removeFromNetwork: (populationIds, projectionIds) => {
     set((s) => {
-      const graph = studioGraphWithoutPopulation({
+      const graph = studioGraphWithout({
         populations: s.graphPopulations,
         projections: s.graphProjections,
-      }, id);
-      if (graph.populations.length === s.graphPopulations.length) {
+      }, populationIds, projectionIds);
+      if (graph.populations.length === s.graphPopulations.length
+        && graph.projections.length === s.graphProjections.length) {
         return {};
       }
+      const kept = new Set(graph.populations.map((population) => population.id));
       const survives = graph.projections.some(
         (projection) => projection.id === s.selectedProjectionId,
       );
@@ -261,13 +262,17 @@ export function createStudioGraphActions(
         graphPopulations: graph.populations,
         graphProjections: graph.projections,
         // Deleting a population takes its projections with it, and one of
-        // them may be the projection the editor is editing.
-        selectedPopulationIds: s.selectedPopulationIds.filter(selected => selected !== id),
-        selectedPopulationId: s.selectedPopulationId === id ? null : s.selectedPopulationId,
+        // them may be the projection the editor is editing: writing to one
+        // that is no longer in the graph would write fields into nothing.
+        selectedPopulationIds: s.selectedPopulationIds.filter((selected) => kept.has(selected)),
+        selectedPopulationId: s.selectedPopulationId !== null && kept.has(s.selectedPopulationId)
+          ? s.selectedPopulationId : null,
         selectedProjectionId: survives ? s.selectedProjectionId : null,
       };
     });
   },
+
+  removePopulation: (id) => { get().removeFromNetwork([id], []); },
 
   updatePopulation: (id, updates) => {
     set((s) => {
@@ -322,21 +327,7 @@ export function createStudioGraphActions(
     } catch (e) { if (awaited()) set(studioGraphFailureState(e, "Projection creation failed")); }
   },
 
-  removeProjection: (id) => {
-    set((s) => {
-      const patch = studioProjectionRemovedState(s.graphProjections, id);
-      if (patch.graphProjections.length === s.graphProjections.length) {
-        return {};
-      }
-      return {
-        ...patch,
-        graphHistory: studioGraphEditRecordedFrom(s),
-        // Editing a projection that is no longer in the graph would write
-        // fields into nothing.
-        selectedProjectionId: s.selectedProjectionId === id ? null : s.selectedProjectionId,
-      };
-    });
-  },
+  removeProjection: (id) => { get().removeFromNetwork([], [id]); },
 
   updateProjection: (id, updates) => {
     set((s) => ({

@@ -475,6 +475,50 @@ describe("projections", () => {
   }, 60_000);
 });
 
+describe("a deletion of several objects at once", () => {
+  it("is one edit: one undo returns all of them, one redo takes them again", async () => {
+    const [first = "", second = "", third = ""] = await populationsOf("AdExNeuron", "AdExNeuron", "AdExNeuron");
+    for (const [source, target] of [[first, second], [second, third], [third, first], [first, third]] as const) {
+      await get().addProjection(source, target);
+    }
+    const { graphPopulations, graphProjections } = get();
+    const [, , closing, direct] = graphProjections.map(({ id }) => id);
+    const steps = get().graphHistory.past.length;
+    // The second population takes two projections with it, and one that has nothing to do with it is named as well.
+    get().removeFromNetwork([second], [closing ?? ""]);
+    const removed = () => {
+      expect(get().graphPopulations.map(({ id }) => id)).toEqual([first, third]);
+      expect(get().graphProjections.map(({ id }) => id)).toEqual([direct]);
+    };
+    removed();
+    expect(get().graphHistory.past).toHaveLength(steps + 1);
+    get().undoGraphEdit();
+    expect(get()).toMatchObject({ graphPopulations, graphProjections });
+    get().redoGraphEdit();
+    removed();
+  }, 60_000);
+
+  it("leaves the choice of whatever stays, and drops the choice of whatever goes", async () => {
+    const [first = "", second = "", third = ""] = await populationsOf("AdExNeuron", "AdExNeuron", "AdExNeuron");
+    await get().addProjection(first, third);
+    get().selectPopulations([first, second]);
+    get().selectPopulation(first);
+    get().removeFromNetwork([second], []);
+    expect(get()).toMatchObject({ selectedPopulationIds: [first], selectedPopulationId: first });
+    get().removeFromNetwork([first], []);
+    expect(get()).toMatchObject({ selectedPopulationIds: [], selectedPopulationId: null, graphProjections: [] });
+  }, 60_000);
+
+  it("is no edit when the network holds none of them", async () => {
+    await populationsOf("AdExNeuron");
+    const { graphPopulations, graphHistory } = get();
+    get().removeFromNetwork(["gone"], ["gone as well"]);
+    get().removeFromNetwork([], []);
+    expect(get().graphPopulations).toBe(graphPopulations);
+    expect(get().graphHistory).toBe(graphHistory);
+  }, 60_000);
+});
+
 describe("running the network", () => {
   it("keeps the result of the run, and starts neither a second run nor the pipeline meanwhile", async () => {
     await get().addPopulation("excitatory");

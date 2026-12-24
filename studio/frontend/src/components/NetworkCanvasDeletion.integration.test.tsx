@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — the delete key of the network canvas, on a running service
+
+// @vitest-environment happy-dom
+
+/**
+ * What one press of the delete key takes out of the network, and what one step back returns.
+ *
+ * The canvas library reports one deletion in parts, the projections before the populations. These cases press the
+ * keys a reader presses, on the canvas as the workbench shows it, with populations and projections the service made.
+ */
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
+import NetworkCanvas from "./NetworkCanvas";
+
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const headers = settings.requestHeaders;
+const initial = useStudioStore.getState();
+const get = useStudioStore.getState;
+let server: CandidateTestServer | undefined;
+let host: HTMLElement;
+let root: Root;
+/** The populations of the network each case begins with, in the order they were made. */
+let ids: string[] = [];
+
+/** The network on the canvas, as the store holds it. */
+const network = () => ({ populations: get().graphPopulations, projections: get().graphProjections });
+/** Which populations and which connections are left, by their place in the network the case began with. */
+const left = () => ({
+  populations: get().graphPopulations.map(({ id }) => ids.indexOf(id)),
+  projections: get().graphProjections.map(({ source, target }) => [ids.indexOf(source), ids.indexOf(target)]),
+});
+
+/**
+ * Press and release a key.
+ *
+ * @param on - The element that has the focus.
+ * @param key - The key.
+ * @param held - Modifiers held down meanwhile.
+ */
+async function press(on: HTMLElement, key: string, held: KeyboardEventInit = {}): Promise<void> {
+  for (const kind of ["keydown", "keyup"]) {
+    await act(async () => {
+      on.dispatchEvent(new KeyboardEvent(kind, { key, code: key, bubbles: true, cancelable: true, ...held }));
+      await Promise.resolve();
+    });
+  }
+}
+
+/**
+ * Find what the canvas draws for one population.
+ *
+ * @param place - The population's place in the network the case began with.
+ * @returns The node.
+ */
+function nodeOf(place: number): HTMLElement {
+  const node = host.querySelector<HTMLElement>(`.react-flow__node[data-id="${ids[place] ?? ""}"]`);
+  if (node === null) throw new Error(`The canvas draws no population ${String(place)}.`);
+  return node;
+}
+
+/**
+ * Press the button with this accessible name.
+ *
+ * @param name - The name.
+ */
+async function click(name: string): Promise<void> {
+  const button = host.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
+  if (button === null) throw new Error(`The page has no button ${name}.`);
+  await act(async () => { button.click(); await Promise.resolve(); });
+}
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [
+    { url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } },
+  ];
+}, 90_000);
+
+beforeEach(async () => {
+  for (const kind of ["excitatory", "inhibitory", "excitatory"] as const) await get().addPopulation(kind);
+  ids = get().graphPopulations.map(({ id }) => id);
+  const [first = "", second = "", third = ""] = ids;
+  await get().addProjection(first, second);
+  await get().addProjection(second, third);
+  await get().addProjection(third, first);
+  expect(left()).toEqual({ populations: [0, 1, 2], projections: [[0, 1], [1, 2], [2, 0]] });
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root.render(<NetworkCanvas />); await Promise.resolve(); });
+  // The page asks for the list of models as it opens; no case is to end while that answer is still on its way.
+  await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+  expect(get().graphModels).not.toEqual([]);
+}, 60_000);
+
+afterEach(async () => {
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  host.remove();
+  useStudioStore.setState(initial, true);
+}, 60_000);
+
+afterAll(async () => {
+  settings.requestHeaders = headers;
+  await server?.stop();
+});
+
+describe("Backspace on the network canvas", () => {
+  it("takes a population with its projections, and one step back returns them together", async () => {
+    const before = network(), steps = get().graphHistory.past.length;
+    await press(nodeOf(1), "Enter");
+    await press(nodeOf(1), "Backspace");
+    expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
+    expect(get().graphHistory.past).toHaveLength(steps + 1);
+    await click("Undo the last graph edit");
+    expect(network()).toEqual(before);
+    await click("Redo the last undone graph edit");
+    expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
+  }, 60_000);
+
+  it("takes several chosen populations as one edit", async () => {
+    const before = network(), steps = get().graphHistory.past.length;
+    await press(nodeOf(1), "Enter");
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Control", code: "ControlLeft", ctrlKey: true }));
+      await Promise.resolve();
+    });
+    await press(nodeOf(2), "Enter", { ctrlKey: true });
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", code: "ControlLeft" }));
+      await Promise.resolve();
+    });
+    expect(get().selectedPopulationIds).toEqual([ids[1], ids[2]]);
+    await press(nodeOf(2), "Backspace");
+    expect(left()).toEqual({ populations: [0], projections: [] });
+    expect(get().graphHistory.past).toHaveLength(steps + 1);
+    await click("Undo the last graph edit");
+    expect(network()).toEqual(before);
+    await click("Redo the last undone graph edit");
+    expect(left()).toEqual({ populations: [0], projections: [] });
+  }, 60_000);
+
+  it("leaves the network and its history as they are when nothing is chosen", async () => {
+    const before = network(), history = get().graphHistory;
+    await press(nodeOf(1), "Backspace");
+    expect(network()).toEqual(before);
+    expect(get().graphHistory).toBe(history);
+  }, 60_000);
+});

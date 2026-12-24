@@ -22,14 +22,13 @@
  * back and cannot be referenced by a run.
  */
 
-import { at } from "./arrayAt";
 import { applyNodeChanges, type NodeChange } from "@xyflow/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "./api/client";
 import {
   studioGraphRequest,
-  studioGraphWithoutPopulation,
+  studioGraphWithout,
   studioNodeChangePlan,
 } from "./studioGraphRequests";
 import { useStudioStore } from "./stores/studio";
@@ -141,20 +140,14 @@ describe("what the graph looks like afterwards", () => {
   it("drops the population and every projection that touched it", () => {
     const plan = planFor([{ id: "p2", type: "remove" }]);
 
-    const graph = studioGraphWithoutPopulation(
-      { populations: POPULATIONS, projections: PROJECTIONS },
-      at(plan.removed, 0),
-    );
+    const graph = studioGraphWithout({ populations: POPULATIONS, projections: PROJECTIONS }, plan.removed, []);
 
     expect(graph.populations.map((p) => p.id)).toEqual(["p1", "p3"]);
     expect(graph.projections.map((e) => e.id)).toEqual(["e3"]);
   });
 
   it("leaves no stale reference for a run to resolve", () => {
-    const graph = studioGraphWithoutPopulation(
-      { populations: POPULATIONS, projections: PROJECTIONS },
-      "p2",
-    );
+    const graph = studioGraphWithout({ populations: POPULATIONS, projections: PROJECTIONS }, ["p2"], []);
 
     const request = studioGraphRequest(graph.populations, graph.projections, 100, 0.1);
     const identifiers = new Set(request.populations.map((p) => p.id));

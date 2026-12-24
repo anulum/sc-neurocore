@@ -38,6 +38,9 @@ the picture:
   network cannot hold an edge whose endpoint is gone, so the edges leave with
   the node rather than being left behind as references nothing can resolve.
 - **Deleting a projection leaves both populations in place.**
+- **One deletion is one edit, however much it takes.** `Backspace` on the canvas
+  deletes every chosen population with its projections. One Undo returns all of
+  them together, and one Redo deletes them again.
 - **Moving a node changes the layout only.** A position travels with the graph
   so a saved workspace reopens as you left it, but the run resolves the same
   specification wherever the node sits: dragging never changes what is
@@ -70,7 +73,7 @@ saved.
 |-----|-------|--------------|
 | `Ctrl+Z` / `Cmd+Z` | active canvas, outside a text editor or modal dialogue | undo the last graph edit |
 | `Ctrl+Shift+Z` / `Cmd+Shift+Z` | active canvas, outside a text editor or modal dialogue | redo the last undone edit |
-| `Backspace` | canvas, with a node or projection selected | delete the selection; a population takes its projections with it |
+| `Backspace` | canvas, with one or more populations selected | delete them with their projections, as one edit; a single projection is deleted in the table view |
 | `Tab`, `Enter` | toolbar, table view, editors | reach and activate every control; the table view is the keyboard path for connecting, editing and deleting |
 
 A focused text editor keeps its own keyboard history. An open modal

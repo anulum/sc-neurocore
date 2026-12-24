@@ -701,6 +701,62 @@ test("a connected canvas selection duplicates as one edit and survives reopening
   await expect(table.getByRole("button", { name: /^Edit projection Exc 0 to Inh 1 / })).toBeVisible();
 });
 
+test("a deletion on the canvas is one edit for undo, redo and a saved project", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const edges = page.locator(".react-flow__edge");
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  await expect(nodes).toHaveCount(3);
+  const node = (label: string) => nodes.filter({ hasText: label });
+  let drawn = 0;
+  for (const [from, to] of [["Exc 0", "Inh 1"], ["Inh 1", "Exc 2"], ["Exc 2", "Exc 0"]] as const) {
+    await node(from).locator(".react-flow__handle.source").dragTo(node(to).locator(".react-flow__handle.target"));
+    drawn += 1;
+    await expect(edges).toHaveCount(drawn);
+  }
+  /**
+   * Check what the canvas draws.
+   *
+   * @param populations - How many populations.
+   * @param projections - How many projections.
+   */
+  const draws = async (populations: number, projections: number): Promise<void> => {
+    await expect(nodes).toHaveCount(populations);
+    await expect(edges).toHaveCount(projections);
+  };
+
+  await node("Inh 1").press("Enter");
+  await page.keyboard.press("Backspace");
+  await draws(2, 1);
+  await page.keyboard.press("Control+z");
+  await draws(3, 3);
+  await page.keyboard.press("Control+Shift+Z");
+  await draws(2, 1);
+  await page.keyboard.press("Control+z");
+  await draws(3, 3);
+
+  await node("Inh 1").press("Enter");
+  await node("Exc 2").press("Control+Enter");
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);
+  await page.keyboard.press("Backspace");
+  await draws(1, 0);
+  await page.keyboard.press("Control+z");
+  await draws(3, 3);
+
+  // Saved after that one step back, the project holds every projection.
+  const name = `deletion-${Date.now()}`;
+  await page.getByLabel("Save project", { exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill(name);
+  await page.getByRole("dialog", { name: "Save project" }).getByRole("button", { name: "Save" }).click();
+  const open = page.getByLabel(`Open project ${name} r1`, { exact: true });
+  await expect(open).toBeVisible();
+  await openCanvas(page);
+  await page.getByLabel("Refresh projects", { exact: true }).click();
+  await open.click();
+  await draws(3, 3);
+});
+
 test("work that changes while a project loads stays on the page, which says why the project was not opened", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);
