@@ -109,7 +109,7 @@ def event_window(
     """Return absolute nanosecond bounds and ordered (time, channel) pairs."""
 
     def integer(value: object) -> int:
-        """Widen acquisition counters before arithmetic or JSON serialization."""
+        """Widen acquisition counters before arithmetic or JSON serialisation."""
         if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
             raise ValueError("expected integer observation dimensions and clock values")
         return int(value)

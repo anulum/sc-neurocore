@@ -10,7 +10,7 @@
 
 The pipeline extracts spikes from electrophysiology samples, preserves the
 binary mask with run-length coding and uses the mask for decoding and online
-learning. It also supports FPGA feedback serialization and latency profiling.
+learning. It also supports FPGA feedback serialisation and latency profiling.
 """
 
 from __future__ import annotations
@@ -326,7 +326,7 @@ class BCIStudio:
             else FPGAFeedbackController.COMMAND_NOP
         )
 
-        # Feedback serialization
+        # Feedback serialisation
         feedback_packet = self.feedback.serialize(
             command, channel=0, amplitude=min(total_voltage / self.channels, 1.0)
         )

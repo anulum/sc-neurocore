@@ -129,9 +129,9 @@ that still work when they change. The update goes to the undisturbed weights:
 
 ```python
 model = FPGAMismatchModel(weight_cv=0.4, seed=1)
-robust = train(disturb=model.apply_to_network_weights)
+hardened = train(disturb=model.apply_to_network_weights)
 for weight_cv in (0.0, 0.1, 0.2, 0.4):
-    results = chips(robust, weight_cv)
+    results = chips(hardened, weight_cv)
     print(f"variation {weight_cv:3.0%}: mean {results.mean():.1%}, worst {results.min():.1%}")
 ```
 

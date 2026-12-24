@@ -1843,7 +1843,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/bci_studio.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "41/97",
+          "verbatim_line_share": "40/97",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
