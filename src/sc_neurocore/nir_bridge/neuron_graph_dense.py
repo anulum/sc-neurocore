@@ -62,7 +62,8 @@ class DenseRoom:
         NirRefusal
             If the matrix holds more weights than are left.
         """
-        if prod(shape) > self.left:
+        # A matrix without columns takes no memory, but its rows are still walked.
+        if prod(max(size, 1) for size in shape) > self.left:
             raise NirRefusal(
                 f"{owner} becomes {' x '.join(map(str, shape))} weights, and this network may "
                 f"hold {self.left} more"
@@ -88,6 +89,39 @@ class DenseRoom:
         """
         self.take(f"node {node_name!r}", (outputs, inputs))
         return np.zeros((outputs, inputs), dtype=np.float32)
+
+
+def _meeting(start: int, kernel: int, dilation: int, length: int) -> tuple[slice, slice]:
+    """Return the kernel positions that meet the input, and the input positions they read.
+
+    The positions outside the input are never walked, whatever the kernel and the padding.
+
+    Parameters
+    ----------
+    start : int
+        Input position under the first kernel position; negative within the padding.
+    kernel : int
+        Number of kernel positions.
+    dilation : int
+        Distance of two neighbouring kernel positions in the input.
+    length : int
+        Number of input positions.
+
+    Returns
+    -------
+    tuple[slice, slice]
+        Two slices of the same length, which is zero where the kernel misses the input.
+    """
+    first = max(0, -(start // dilation))
+    stop = max(first, min(kernel, (length - 1 - start) // dilation + 1))
+    place = start + first * dilation
+    return slice(first, stop), slice(place, place + (stop - first) * dilation, dilation)
+
+
+def _group_channels(out_channel: int, outputs_per_group: int, inputs_per_group: int) -> slice:
+    """Return the input channels that a convolution joins to one output channel."""
+    first = out_channel // outputs_per_group * inputs_per_group
+    return slice(first, first + inputs_per_group)
 
 
 def _conv1d_to_dense_matrix(
@@ -126,23 +160,13 @@ def _conv1d_to_dense_matrix(
         raise ValueError(f"Conv1d node {node_name!r} output length is not positive")
 
     dense = room.zeros(node_name, out_channels * output_length, in_channels * input_length)
-    out_channels_per_group = out_channels // groups
+    cells = dense.reshape(out_channels, output_length, in_channels, input_length)
     for out_channel in range(out_channels):
-        group = out_channel // out_channels_per_group
-        in_channel_offset = group * in_channels_per_group
+        channels = _group_channels(out_channel, out_channels // groups, in_channels_per_group)
         for out_position in range(output_length):
-            row = out_channel * output_length + out_position
-            for local_channel in range(in_channels_per_group):
-                in_channel = in_channel_offset + local_channel
-                for kernel_position in range(kernel_size):
-                    in_position = out_position * stride + kernel_position * dilation - padding
-                    if 0 <= in_position < input_length:
-                        column = in_channel * input_length + in_position
-                        dense[row, column] = weight[
-                            out_channel,
-                            local_channel,
-                            kernel_position,
-                        ]
+            start = out_position * stride - padding
+            samples, inputs = _meeting(start, kernel_size, dilation, input_length)
+            cells[out_channel, out_position, channels, inputs] = weight[out_channel, :, samples]
 
     raw_bias = getattr(node, "bias", None)
     if raw_bias is None:
@@ -221,30 +245,20 @@ def _conv2d_to_dense_matrix(
         out_channels * output_height * output_width,
         in_channels * input_height * input_width,
     )
-    out_channels_per_group = out_channels // groups
+    cells = dense.reshape(
+        out_channels, output_height, output_width, in_channels, input_height, input_width
+    )
     for out_channel in range(out_channels):
-        group = out_channel // out_channels_per_group
-        in_channel_offset = group * in_channels_per_group
+        channels = _group_channels(out_channel, out_channels // groups, in_channels_per_group)
         for out_y in range(output_height):
+            top = out_y * stride_height - pad_height
+            lines, in_y = _meeting(top, kernel_height, dilation_height, input_height)
             for out_x in range(output_width):
-                row = (out_channel * output_height + out_y) * output_width + out_x
-                for local_channel in range(in_channels_per_group):
-                    in_channel = in_channel_offset + local_channel
-                    for kernel_y in range(kernel_height):
-                        in_y = out_y * stride_height + kernel_y * dilation_height - pad_height
-                        if not 0 <= in_y < input_height:
-                            continue
-                        for kernel_x in range(kernel_width):
-                            in_x = out_x * stride_width + kernel_x * dilation_width - pad_width
-                            if not 0 <= in_x < input_width:
-                                continue
-                            column = (in_channel * input_height + in_y) * input_width + in_x
-                            dense[row, column] += weight[
-                                out_channel,
-                                local_channel,
-                                kernel_y,
-                                kernel_x,
-                            ]
+                left = out_x * stride_width - pad_width
+                samples, in_x = _meeting(left, kernel_width, dilation_width, input_width)
+                cells[out_channel, out_y, out_x, channels, in_y, in_x] = weight[
+                    out_channel, :, lines, samples
+                ]
 
     raw_bias = getattr(node, "bias", None)
     if raw_bias is None:
@@ -300,20 +314,15 @@ def _pool2d_to_dense_matrix(
     if class_name == "SCAvgPool2dNode":
         coefficient = 1.0 / float(kernel_height * kernel_width)
 
-    for channel in range(channels):
-        for out_y in range(output_height):
-            for out_x in range(output_width):
-                row = (channel * output_height + out_y) * output_width + out_x
-                for kernel_y in range(kernel_height):
-                    in_y = out_y * stride_height + kernel_y - pad_height
-                    if not 0 <= in_y < input_height:
-                        continue
-                    for kernel_x in range(kernel_width):
-                        in_x = out_x * stride_width + kernel_x - pad_width
-                        if not 0 <= in_x < input_width:
-                            continue
-                        column = (channel * input_height + in_y) * input_width + in_x
-                        dense[row, column] += coefficient
+    cells = dense.reshape(
+        channels, output_height, output_width, channels, input_height, input_width
+    )
+    for out_y in range(output_height):
+        _, in_y = _meeting(out_y * stride_height - pad_height, kernel_height, 1, input_height)
+        for out_x in range(output_width):
+            _, in_x = _meeting(out_x * stride_width - pad_width, kernel_width, 1, input_width)
+            for channel in range(channels):
+                cells[channel, out_y, out_x, channel, in_y, in_x] = coefficient
     return dense, None
 
 

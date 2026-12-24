@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5879
+    "test_files": 5880
   },
   "documentation": {
     "public_pages": [
@@ -7027,6 +7027,7 @@
       "tests/test_nir_bridge/test_neuron_graph_builder_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_connection_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_dense.py",
+      "tests/test_nir_bridge/test_neuron_graph_dense_positions.py",
       "tests/test_nir_bridge/test_neuron_graph_dense_room.py",
       "tests/test_nir_bridge/test_neuron_graph_dense_validation.py",
       "tests/test_nir_bridge/test_neuron_graph_hierarchy.py",

@@ -37,6 +37,8 @@ SYMBOL_OWNERS = {
     },
     "neuron_graph_dense": {
         "DenseRoom",
+        "_group_channels",
+        "_meeting",
         "_conv1d_to_dense_matrix",
         "_conv2d_to_dense_matrix",
         "_pool2d_to_dense_matrix",
