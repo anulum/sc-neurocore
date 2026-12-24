@@ -278,6 +278,21 @@ test("tour dots have room for a pointer at a narrow viewport", async ({ page }) 
   expect(crowded.findings.map(([, rule]) => rule)).toContain("target-size");
 });
 
+test("the source links in the model list have room for a pointer", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  // The scan of the workbench sees only the rows on view, so the size is asked of every link here.
+  const links = page.getByRole("listitem").getByRole("link", { name: / source\)$/ });
+  const sizes = await links.evaluateAll((elements) => elements.map((element) => {
+    const { width, height } = element.getBoundingClientRect();
+    return { link: element.getAttribute("aria-label"), width, height };
+  }));
+  expect(sizes.length).toBeGreaterThan(100);
+  expect(sizes.filter(({ width, height }) => width < 24 || height < 24)).toEqual([]);
+});
+
 test("workbench preset, model and delay controls respond through their pointer targets", async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");

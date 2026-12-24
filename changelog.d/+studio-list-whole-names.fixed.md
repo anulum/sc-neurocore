@@ -9,4 +9,5 @@ SC-NeuroCore — changelog fragment
 -->
 
 Every row of the model list in the Studio has its badges under the name of the model. They stood beside it and left it
-so little room that in a window of 1280 pixels 122 of the 185 names were cut short, among them `MorrisLecar`.
+so little room that in a window of 1280 pixels 122 of the 185 names were cut short, among them `MorrisLecar`. The link
+to a model's source takes at least 24 by 24 pixels, so that a pointer can hit it.

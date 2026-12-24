@@ -818,7 +818,13 @@ export function CatalogueResults({
                                                     rel="noreferrer"
                                                     aria-label={`DOI ${m.provenance.doi} (${m.name} source)`}
                                                     title={`DOI ${m.provenance.doi}`}
+                                                    // The name of the next model starts right below: the link takes the room a pointer needs.
                                                     style={{
+                                                        display: "inline-flex",
+                                                        alignItems: "center",
+                                                        justifyContent: "center",
+                                                        minWidth: 24,
+                                                        minHeight: 24,
                                                         fontSize: "var(--fs-meta)",
                                                         color: "var(--accent)",
                                                         textDecoration: "none",
