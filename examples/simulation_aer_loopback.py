@@ -91,16 +91,29 @@ def analyse_window(
     Use the full capture duration, including silence. The origin offsets
     the local spike times but contributes no extra samples to the rate.
     """
+    geometry = (
+        transfer.rows,
+        transfer.channels,
+        transfer.timestamp_origin,
+        transfer.ticks_per_sample,
+    )
+    if any(isinstance(value, (bool, np.bool_)) for value in geometry):
+        raise ValueError("expected integer dimensions and clock values")
     if raster.shape != (transfer.rows, transfer.channels):
         raise ValueError("received raster shape differs from the AER transfer")
-    dt = transfer.ticks_per_sample / TICKS_PER_SECOND
+    if np.ma.is_masked(raster):
+        raise ValueError("masked samples cannot determine firing rates")
+    samples = np.asarray(raster)
+    if not np.all((samples == 0) | (samples == 1)):
+        raise ValueError("expected a binary raster")
+    origin, stride = int(transfer.timestamp_origin), int(transfer.ticks_per_sample)
+    dt = stride / TICKS_PER_SECOND
     ticks: list[list[int]] = []
     rates: list[float] = []
-    for train in raster.T:
-        times = spike_times(train, dt=dt)
-        ticks.append(
-            [transfer.timestamp_origin + round(float(t) * TICKS_PER_SECOND) for t in times]
-        )
+    for train in samples.T:
+        # Unit spacing gives exact row numbers throughout the uint32 transport range.
+        rows = spike_times(train, dt=1.0)
+        ticks.append([origin + int(row) * stride for row in rows])
         rates.append(firing_rate(train, dt=dt))
     return ticks, rates
 

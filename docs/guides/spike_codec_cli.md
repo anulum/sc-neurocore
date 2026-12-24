@@ -991,6 +991,12 @@ one list of absolute `channel_spike_ticks` and one `channel_rates_hz` value
 per channel, in channel order. Divide any tick by `ticks_per_second` to
 get seconds from the start of the simulation.
 
+For direct calls to `analyse_window`, supply a fully observed binary raster.
+A masked cell has unknown activity. A count above one would contribute
+multiple spikes to the rate but only one timestamp. The example refuses
+both inputs. It uses unit spacing to obtain spike row numbers and computes
+absolute ticks with integer arithmetic. Only the rate uses seconds per row.
+
 For the late capture, the spike at row 1 occurs at tick 600 + 100 = 700.
 The rate uses only the 11 observed rows, so each channel reports
 30,000 / 11 Hz. The full capture includes its quiet tail and reports

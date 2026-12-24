@@ -93,3 +93,44 @@ def test_analysis_rejects_transposed_window() -> None:
     transfer = AERTransfer(rows=8, channels=3, first_sequence=0, packet_count=0)
     with pytest.raises(ValueError, match="shape"):
         analyse_window(np.zeros((3, 8), dtype=np.int8), transfer)
+
+
+def test_narrow_counter_ticks_round_trip_through_json() -> None:
+    """Keep absolute ticks above the counter dtype and inactive channel positions."""
+    counters = np.asarray([3, 3, 0, 1, 250, 125], dtype=np.uint8)
+    raster = np.zeros((3, 3), dtype=np.int8)
+    raster[[0, 1, 2], [2, 0, 2]] = 1
+    with np.errstate(over="raise"):
+        ticks, rates = analyse_window(raster, AERTransfer(*counters))
+    assert json.loads(json.dumps(ticks)) == [[375], [], [250, 500]]
+    assert rates == pytest.approx([8000, 0, 16000])
+
+
+@pytest.mark.parametrize("value", [-1, 2])
+def test_one_cell_cannot_describe_multiple_spikes(value: int) -> None:
+    """Reject counts that would disagree with a single spike time."""
+    raster = np.array([[0], [value]], dtype=np.int8)
+    with pytest.raises(ValueError, match="binary"):
+        analyse_window(raster, AERTransfer(2, 1, 0, 1))
+
+
+@pytest.mark.parametrize("hidden", [0, 1])
+def test_missing_channel_sample_requires_recovery(hidden: int) -> None:
+    """Require all samples before including quiet time in a firing rate."""
+    raster = np.ma.array([[1], [hidden]], mask=[[False], [True]], dtype=np.int8)
+    transfer = AERTransfer(2, 1, 0, 1, 17, 100)
+    with pytest.raises(ValueError, match="masked"):
+        analyse_window(raster, transfer)
+    raster.mask = False
+    ticks, rates = analyse_window(raster, transfer)
+    assert ticks == ([[17, 117]] if hidden else [[17]])
+    assert rates == pytest.approx([15000 * (1 + hidden)])
+
+
+@pytest.mark.parametrize("field", [0, 1, 4, 5])
+def test_transfer_flags_are_not_measurements(field: int) -> None:
+    """Reject boolean row counts, channel counts, origins and strides."""
+    fields = [1, 1, 0, 1, 1, 1]
+    fields[field] = True
+    with pytest.raises(ValueError, match="integer"):
+        analyse_window(np.ones((1, 1), dtype=np.int8), AERTransfer(*fields))

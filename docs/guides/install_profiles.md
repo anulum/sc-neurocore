@@ -470,6 +470,8 @@ example sends a full window, a late window and a silent window over local
 UDP. It compares the received events with the monitor, including absolute
 ticks and channel IDs. The silent window sends no datagrams. Its transfer
 description supplies the duration used to calculate zero firing rates.
+The analysis requires an observed zero or one in each cell. Absolute ticks
+remain integers even when they exceed the width of a NumPy origin counter.
 
 The matched wheels exercise all four Python and Rust encoder/decoder
 pairs. To check a base wheel alone, run the acceptance command with
