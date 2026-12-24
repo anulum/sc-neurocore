@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Native partition acquisition limits and concurrent corruption
 
-"""Exercise smaller admitted budgets and changes at actual native artifact boundaries."""
+"""Exercise smaller admitted budgets and changes at actual native artefact boundaries."""
 
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def test_partition_reserves_a_complete_native_command_before_starting(
 def test_partition_acquisition_checks_actual_io_changes_and_elapsed_time(
     native_partition: NativePartition, tmp_path: Path, kind: str
 ) -> None:
-    """Alter real native artifacts or spend real time without replacing a tool or clock."""
+    """Alter real native artefacts or spend real time without replacing a tool or clock."""
     original, tools, width = native_partition
     directory = tmp_path / "acquisition"
     directory.mkdir()
@@ -126,7 +126,7 @@ def test_partition_acquisition_checks_actual_io_changes_and_elapsed_time(
     reads = 0
 
     def change_at_native_read(event: str, args: tuple[object, ...]) -> None:
-        """Change a completed native artifact or consume the real remaining wall time."""
+        """Change a completed native artefact or consume the real remaining wall time."""
         nonlocal changed, reads
         if event == "open" and args[0] == str(target) and args[1] == "r" and not changed:
             if kind == "cohort-validation":
