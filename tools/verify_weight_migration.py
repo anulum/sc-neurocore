@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Sequence
 import json
 from pathlib import Path
 
@@ -47,17 +48,39 @@ def compare_weights(original: object, current: object, name: str) -> int:
     return 0
 
 
-def main() -> None:
-    """Read the digest-pinned original files from a user-supplied source tree."""
+def main(argv: Sequence[str] | None = None) -> None:
+    """Compare every recorded checkpoint with its original and print the number of tensors.
+
+    Parameters
+    ----------
+    argv : Sequence[str] | None, default=None
+        Command line without the program name; ``sys.argv`` when left out.
+
+    Raises
+    ------
+    ValueError
+        If the record names no checkpoint, or a checkpoint holds another number of tensors than
+        its record says.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Extracted tree of the recorded source revision")
-    args = parser.parse_args()
-    record = json.loads((ROOT / "security/model_weight_migration.json").read_bytes())
+    parser.add_argument(
+        "--repository",
+        type=Path,
+        default=ROOT,
+        help="Tree with security/model_weight_migration.json and the current weights",
+    )
+    args = parser.parse_args(argv)
+    record = json.loads((args.repository / "security/model_weight_migration.json").read_bytes())
+    if not record["models"]:
+        raise ValueError("the record names no checkpoint")
     for row in record["models"]:
         path = Path(row["path"])
         old = args.source / row["original_path"]
         before = safe_load_checkpoint(old, trusted_sha256={old.name: row["original_sha256"]})
-        after = safe_load_checkpoint(ROOT / path, trusted_sha256={path.name: row["sha256"]})
+        after = safe_load_checkpoint(
+            args.repository / path, trusted_sha256={path.name: row["sha256"]}
+        )
         count = compare_weights(before, after, str(path))
         if count != row["tensors"]:
             raise ValueError(f"wrong tensor count for {path}")

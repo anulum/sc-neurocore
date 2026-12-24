@@ -127,3 +127,18 @@ def test_the_command_line_requires_the_digest(tmp_path: Path) -> None:
 
     assert result.returncode == 2
     assert "--checkpoint-sha256" in result.stderr
+
+
+def test_an_interpreter_without_torch_is_told_what_to_install(tmp_path: Path) -> None:
+    """Without the site packages the example ends with the command that installs them."""
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", str(MODULE_PATH), "--checkpoint-sha256", "0" * 64],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+    assert result.returncode == 1
+    assert result.stderr == "pip install sc-neurocore[training] torchvision\n"
