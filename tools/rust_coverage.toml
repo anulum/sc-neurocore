@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Rust source line coverage
+
+# Exact covered and total line counts from the pinned Linux test commands.
+"engine" = [53320, 69419]
+"src/sc_neurocore/accel/rust" = [31608, 39814]
+"src/sc_neurocore/accel/rust/safety/dvs_native" = [296, 622]
+"src/sc_neurocore/accel/rust/safety/if_native" = [260, 414]
+"src/sc_neurocore/accel/rust/safety/nmnist_native" = [70, 106]
+"src/sc_neurocore/accel/rust/safety/qcfs_native" = [80, 140]
+"src/sc_neurocore/accel/rust/safety/shd_native:indexed" = [207, 244]
+"crates/core_engine" = [819, 839]
+"crates/neuro_symbolic" = [469, 505]
+"crates/evo_substrate_core" = [801, 956]
+"crates/spike_stats_core" = [669, 946]
+# Keep separate profiles for C symbols compiled under different test configurations.
+"crates/stochastic_doctor_core:lib" = [664, 813]
+"crates/stochastic_doctor_core:statistical_boundaries" = [176, 475]
+"crates/tinysc_riscv" = [1505, 1539]
+"crates/autonomous_learning" = [1997, 2379]
+"tools/rustdoc_symbols" = [99, 256]

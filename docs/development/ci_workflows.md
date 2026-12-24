@@ -82,3 +82,24 @@ Two jobs check all engine feature combinations with `cargo hack`. Splitting by w
 compression lets each runner build bundled Z3 once. The smaller job also checks four
 standalone crates and runs TinySC host tests for each combination to catch assembly
 errors that type checking misses.
+
+## Rust line coverage
+
+The engine job runs the default features, including Z3 and waveform compression.
+The standalone job measures the seven crates under `crates/`, the safety library,
+its five native packages and the Rust documentation parser. The SHD test writes
+variable-length HDF5 recordings with Python, NumPy and h5py, then reads them
+through Rust and the C interface. The learning crate also runs its four explicit
+shader tests using Mesa software Vulkan. Set `VK_DRIVER_FILES` to the Lavapipe ICD
+and `XDG_RUNTIME_DIR` to a private runtime directory for local runs.
+The statistics library and its integration
+test use separate profiles because their exported C symbols have different
+instrumentation in the two builds.
+
+Run `python3 tools/rust_coverage.py engine` or `python3 tools/rust_coverage.py standalone`
+from the repository root with the Linux dependencies and Rust versions in
+`v3-engine.yml`. Set `RUST_TEST_THREADS=1` to match CI. Each run lists files with
+uncovered lines. Record higher covered and total line counts in
+`tools/rust_coverage.toml` in the same change. The check compares exact fractions,
+rejects regressions and requires recording improvements. Pull requests and
+pushes to main also check that prior thresholds survive the change.
