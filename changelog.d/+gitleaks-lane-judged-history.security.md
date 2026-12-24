@@ -13,5 +13,5 @@ when the program ended with status zero. Outside a Git checkout and in one
 without history Gitleaks ends so, with no commit scanned. The lane now needs a
 report of the same run, at least one scanned commit and a log without an error;
 otherwise the summary has no count and says why. Gitleaks also ends with status
-zero when Git cannot read an older commit. It records the number of scanned commits, and its
-time limit follows the load of the host.
+zero when Git cannot read an older commit. The lane records the number of
+scanned commits, and its time limit follows the load of the host.
