@@ -48,6 +48,7 @@ import type { TrainingWeightRestoreVerification } from "../trainingRestore";
 import type { TrainingConversionResult } from "../trainingConversion";
 import type { GuidedFlowStepKey } from "../guidedFlowState";
 import type { SpikeTriggeredAverage } from "../plots/analysisViews";
+import type { ModelOpening } from "../studioAnalysisState";
 import type { StudioResultInputs } from "../studioResultInputs";
 import type { StudioReviewDraft, StudioReviewDrafts, StudioReviewRefusal } from "../studioReviewDiscussion";
 import type { StudioStageFailure } from "./studioStageFailure";
@@ -371,8 +372,13 @@ export interface StudioState extends StudioSettledEquations {
   /** The views of the runs whose outcome was dropped, because the settings had changed; see `withdrawnRuns.ts`. */
   withdrawnRuns: readonly ViewTab[];
   /**
-   * A simulation was asked for while another run held the Studio. It runs, once, with the settings
-   * as they are when that run is over; the status bar says so meanwhile.
+   * What became of the details of the chosen model: on their way, not to be had, or there (null). Without them its
+   * parameters and its step are not known.
+   */
+  modelOpening: ModelOpening;
+  /**
+   * A simulation was asked for while another run held the Studio, or the chosen model was still loading. It runs,
+   * once, with the settings as they are when that is over; the status bar says so meanwhile.
    */
   simulationQueued: boolean;
   activeTab: ViewTab;

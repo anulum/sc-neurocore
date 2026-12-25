@@ -29,7 +29,7 @@ import {
   studioAnalysisErrorState,
   studioAnalysisFailureState,
   studioAnalysisStartState,
-  studioBusyRefusalState,
+  studioRunRefusalState,
   studioCompareResultState,
   studioFrequencyResultState,
   studioImportedTraceState,
@@ -150,8 +150,9 @@ export function createStudioRunActions(
 
   runMultiSimulate: async (modelNames) => {
     const s = get();
-    if (s.isSimulating) {
-      set(studioBusyRefusalState());
+    const refusal = studioRunRefusalState(s);
+    if (refusal !== null) {
+      set(refusal);
       return;
     }
     const inputs = studioResultInputsNow("multiResults", s);
@@ -170,8 +171,9 @@ export function createStudioRunActions(
 
   runNetwork: async () => {
     const s = get();
-    if (s.isSimulating) {
-      set(studioBusyRefusalState());
+    const refusal = studioRunRefusalState(s);
+    if (refusal !== null) {
+      set(refusal);
       return;
     }
     const inputs = studioResultInputsNow("networkResult", s);

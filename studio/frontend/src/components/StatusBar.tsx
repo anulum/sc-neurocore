@@ -8,6 +8,7 @@
 
 import { firingPatternText, spikeCountText } from "../firingPatternText";
 import { useStudioStore } from "../stores/studio";
+import { unopenedModel } from "../studioAnalysisState";
 
 /**
  * The bar along the bottom: what is running and what last happened.
@@ -30,9 +31,10 @@ import { useStudioStore } from "../stores/studio";
 export default function StatusBar() {
   const {
     result, activeTab, isSimulating, busyWith, sourceMode, selectedModelName, networkResult, graphSimResult,
-    graphErrors, simulationQueued,
+    graphErrors, simulationQueued, modelOpening,
   } = useStudioStore();
 
+  const opening = unopenedModel({ modelOpening, sourceMode });
   const parts: string[] = [];
 
   if (isSimulating) {
@@ -49,6 +51,8 @@ export default function StatusBar() {
     } else if (graphSimResult) {
       parts.push("Network run refused", ...(graphSimResult.errors ?? []));
     }
+  } else if (opening !== null) {
+    parts.push(opening === "loading" ? `Loading ${selectedModelName}…` : `${selectedModelName} could not be loaded`);
   } else if (activeTab === "network") {
     if (networkResult) {
       parts.push(`E-I Network: ${networkResult.n_exc}E/${networkResult.n_inh}I`);

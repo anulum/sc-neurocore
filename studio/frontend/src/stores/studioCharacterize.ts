@@ -9,7 +9,7 @@
 import { connectProgress, fetchCharacterize, type ProgressMessage } from "../api/client";
 import { characterizeFailureState, characterizeProgressMessageState,
   characterizeRequestConfig, characterizeRunStartState } from "../characterizeStoreState";
-import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
+import { studioAnalysisErrorState, studioRunRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
@@ -39,8 +39,9 @@ export function runStoreCharacterize(
   set: (patch: Partial<StudioState>) => void,
 ): void {
   const state = get();
-  if (state.isSimulating) {
-    set(studioBusyRefusalState());
+  const refusal = studioRunRefusalState(state);
+  if (refusal !== null) {
+    set(refusal);
     return;
   }
   if (!state.selectedModelName) {

@@ -10,7 +10,7 @@
 import type { AnalysisJobKind } from "../api/client";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
-import { studioAnalysisFailureState, studioBusyRefusalState } from "../studioAnalysisState";
+import { studioAnalysisFailureState, studioRunRefusalState } from "../studioAnalysisState";
 import { requireStudioEquations } from "../studioEquationText";
 import type { SimulationSeed } from "../simulationSeed";
 import { studioAnalysisKey } from "../studioExperimentKey";
@@ -136,9 +136,10 @@ export async function runStoreHeavyAnalysis(
   set: (partial: Partial<StudioState>) => void,
 ): Promise<void> {
   const s = get();
-  if (s.isSimulating) {
+  const refusal = studioRunRefusalState(s);
+  if (refusal !== null) {
     // Say so rather than lose the request without a word.
-    set(studioBusyRefusalState());
+    set(refusal);
     return;
   }
   if (kind === "heatmap") set({ heatmapExperimentKey: null });

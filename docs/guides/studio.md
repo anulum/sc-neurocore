@@ -588,6 +588,10 @@ compilation, a synthesis or a run of the network. If they change during the run,
 its outcome belongs to none on the page and is not shown. Its view says so until
 the run is started again or another experiment is opened.
 
+A chosen model runs with its own parameters and time step. While they load, or
+when they could not be loaded, the status bar says so, and **Run** and the
+analyses stay closed. To load a model once more, choose it again.
+
 A series with more samples than the plot has pixel columns is stroked as each
 column's first, lowest, highest and last sample, plus one sample either side of
 the visible window, so every visible extreme survives while the path the

@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Direct analysis lifecycle and experiment ownership
 
-import { studioAnalysisFailureState, studioAnalysisStartState, studioBusyRefusalState } from "../studioAnalysisState";
+import { studioAnalysisFailureState, studioAnalysisStartState, studioRunRefusalState } from "../studioAnalysisState";
 import { studioExperimentKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
@@ -35,8 +35,9 @@ export async function runStoreDirectAnalysis(
   identity: (state: StudioState) => string = (snapshot) => studioExperimentKey(studioSimulationConfigInput(snapshot)),
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) {
-    set(studioBusyRefusalState());
+  const refusal = studioRunRefusalState(state);
+  if (refusal !== null) {
+    set(refusal);
     return;
   }
   set({ ...studioAnalysisStartState(tab), ...runBegunState(tab, state), analysisExperimentKey: null });

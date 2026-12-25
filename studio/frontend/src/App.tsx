@@ -17,6 +17,7 @@ import ExampleDialog from "./components/ExampleDialog";
 import { useEffect, useState } from "react";
 import { currentStudioBundle, studioBundleIsCurrent } from "./studioBundleContext";
 import { compileEvidenceRequest } from "./compileEvidenceRequest";
+import { unopenedModel } from "./studioAnalysisState";
 import { applyStudioPanelAnalysisPatch } from "./studioPanelAnalysisPatch";
 import { OUTDATED_EXPORT, studioExportIsOutdated, studioExportRemark } from "./studioResultInputs";
 import { useStudioStore } from "./stores/studio";
@@ -142,9 +143,11 @@ export default function App() {
   const simulation = studioSimulationConfigInput(s);
   const currentCode = s.codeExperimentKey !== null && s.codeExperimentKey === studioStageExperimentKey(s);
   const showCode = s.activeTab === "code" && currentCode;
+  // A chosen model runs with its own parameters and step, which come with its details.
+  const held = s.isSimulating || unopenedModel(s) !== null;
   const analysisJob = useStudioAnalysisJobIntegration({
     simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, seedSweep,
-  }, { disabled: s.isSimulating, capabilityEnabled: !panelUnavailable(analysisPanel),
+  }, { disabled: held, capabilityEnabled: !panelUnavailable(analysisPanel),
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 
   const synthesisComplete = studioSynthesisComplete(s);
@@ -453,24 +456,24 @@ export default function App() {
         <div className="header-row header-actions">
           <div className="toolbar-group" role="group" aria-label="Simulate">
             <Btn label={s.isSimulating ? "Running…" : "Run"} onClick={() => { void s.runSimulation(); }}
-              disabled={s.isSimulating || panelUnavailable("trace")}
+              disabled={held || panelUnavailable("trace")}
               title={panelState("trace").message} />
           </div>
           <div className="toolbar-group" role="group" aria-label="Analyse">
             {s.sourceMode === "model" && (
               <Btn label="Characterize" onClick={s.runCharacterize}
-                disabled={s.isSimulating || panelUnavailable("characterize")}
+                disabled={held || panelUnavailable("characterize")}
                 title={panelState("characterize").message} outline />
             )}
             <Btn label="Measure frequency response" onClick={() => { void s.runFreqResponse(); }}
-              disabled={s.isSimulating || panelUnavailable("freq")}
+              disabled={held || panelUnavailable("freq")}
               title={panelState("freq").message} outline />
             <Btn label="Compute STA" onClick={s.computeSTA}
               disabled={!s.result || s.result.spikes.length < 3}
               title="Spike-triggered average of the first recorded state. Needs at least three spikes."
               outline />
             <Btn label="Run E-I network" onClick={() => { void s.runNetwork(); }}
-              disabled={s.isSimulating || panelUnavailable("network")}
+              disabled={held || panelUnavailable("network")}
               title={panelState("network").message} outline />
             {s.sourceMode === "ode" && s.equations.length >= 2 && (
               <Btn label="Nullclines" onClick={() => { void s.runNullclines(); }}

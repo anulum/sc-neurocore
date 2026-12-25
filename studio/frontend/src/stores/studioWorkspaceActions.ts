@@ -162,10 +162,14 @@ export function createStudioWorkspaceActions(
    */
   const fetchSelectedDetail = async (name: string, version: number): Promise<ModelDetail> => {
     detailsPending = version;
+    set({ modelOpening: "loading" });
     try {
       return await fetchModelDetail(name);
     } finally {
-      if (detailsPending === version) detailsPending = null;
+      if (detailsPending === version) {
+        detailsPending = null;
+        set({ modelOpening: null });
+      }
     }
   };
 
@@ -263,7 +267,11 @@ export function createStudioWorkspaceActions(
     const version = ++modelSelectionVersion;
     restoredChoices = null;
     fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
-    const detail = await fetchSelectedDetail(name, version);
+    const detail = await fetchSelectedDetail(name, version).catch((error: unknown) => {
+      // Without the details, a run would take the step of the model before.
+      if (version === modelSelectionVersion) set({ modelOpening: "failed" });
+      throw error;
+    });
     // An older request may finish after a newer model has been selected.
     if (version !== modelSelectionVersion) return false;
     // The step belongs to the model: one that was edited meanwhile was that of the experiment before it.

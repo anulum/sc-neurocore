@@ -322,3 +322,29 @@ test("the RTL and the network say the same of a run whose inputs changed", async
   await page.getByRole("tab", { name: "RTL", exact: true }).click();
   await expect(notice).toHaveText(/^RTL: /);
 });
+
+test("a chosen model is run once its details have come, with its own step", async ({ page }) => {
+  await expect(page.locator("#studio-run-status")).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  const details = await holdRequest(page, "/api/models/WangBuzsakiNeuron");
+  await page.getByPlaceholder("Search models...").fill("WangBuzsaki");
+  await page.getByTestId("model-contract-WangBuzsakiNeuron").locator("..").click();
+  await details.asked;
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  const characterize = page.getByRole("group", { name: "Analyse" }).getByRole("button", { name: "Characterize", exact: true });
+  const status = page.locator("#studio-run-status");
+  await expect(status).toHaveText("Loading WangBuzsakiNeuron…");
+  await expect(run).toBeDisabled();
+  await expect(characterize).toBeDisabled();
+  // The view of an analysis has a button of its own, which says why it cannot start yet.
+  await page.getByRole("tab", { name: "Characterization", exact: true }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Characterize", exact: true }).click();
+  await expect(page.getByText("The model WangBuzsakiNeuron is still loading; start this run again when its parameters are shown.")).toBeVisible();
+  const asked = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/models/simulate");
+  details.letGo();
+  expect((await asked).postDataJSON()).toMatchObject({ model_name: "WangBuzsakiNeuron", dt: 0.01 });
+  await expect(status).toContainText("WangBuzsakiNeuron", { timeout: 120_000 });
+  await expect(page.getByText("is still loading")).toHaveCount(0);
+  await expect(characterize).toBeEnabled();
+  await characterize.click();
+  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: 240_000 });
+});

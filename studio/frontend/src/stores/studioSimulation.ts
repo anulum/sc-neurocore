@@ -11,8 +11,8 @@ import { studioExperimentKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
 import { studioSimulationConfig } from "../studioSimulationConfig";
-import { studioAnalysisStartState, studioAnalysisIdleState,
-  studioAnalysisFailureState, studioSimulationResultState } from "../studioAnalysisState";
+import { studioAnalysisStartState, studioAnalysisIdleState, studioModelRefusalState,
+  studioAnalysisFailureState, studioSimulationResultState, unopenedModel } from "../studioAnalysisState";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -22,8 +22,9 @@ import type { StudioState } from "./studioTypes";
  * input is reported through store state, including for fire-and-forget callers.
  * A simulation asked for while another run holds the Studio does not change
  * that run or its evidence: it waits for the Studio to be free and then runs
- * once, with the settings as they are then. Every request made meanwhile
- * shares that run, so the last edit is what gets simulated.
+ * once, with the settings as they are then. One asked for while the chosen
+ * model is still loading waits for its details in the same way. Every request
+ * made meanwhile shares that run, so the last edit is what gets simulated.
  *
  * @param get - Read live experiment inputs across the transport await.
  * @param set - Apply owned result, error and busy-state patches.
@@ -33,7 +34,14 @@ export async function runStoreSimulation(
   get: () => StudioState, set: (patch: Partial<StudioState>) => void,
 ): Promise<void> {
   const state = get();
-  if (state.isSimulating) return simulationWhenFree(get, set);
+  const opening = unopenedModel(state);
+  if (opening === "failed") {
+    set(studioModelRefusalState(state.selectedModelName, opening));
+    return;
+  }
+  const waiting = waitingSimulations.get(get);
+  if (waiting !== undefined) return waiting;
+  if (state.isSimulating || opening === "loading") return simulationWhenFree(get, set);
   set({ ...studioAnalysisStartState(), resultExperimentKey: null });
   let key: string | null = null;
   try {
@@ -66,7 +74,7 @@ const waitingSimulations = new WeakMap<() => StudioState, Promise<void>>();
 const FREE_CHECK_MS = 25;
 
 /**
- * Run the simulation once the run holding the Studio is over.
+ * Run the simulation once the run holding the Studio is over, and the chosen model is there.
  *
  * Any run may hold the Studio, and each ends in its own way, so the wait looks
  * at the busy flag rather than at one runner's end.
@@ -76,13 +84,13 @@ const FREE_CHECK_MS = 25;
  * @returns Settles when the waiting simulation has run.
  */
 function simulationWhenFree(get: () => StudioState, set: (patch: Partial<StudioState>) => void): Promise<void> {
-  const waiting = waitingSimulations.get(get);
-  if (waiting !== undefined) return waiting;
   set({ simulationQueued: true });
   const run = (async () => {
-    while (get().isSimulating) await new Promise((resolve) => { setTimeout(resolve, FREE_CHECK_MS); });
+    while (get().isSimulating || unopenedModel(get()) === "loading") await new Promise((resolve) => { setTimeout(resolve, FREE_CHECK_MS); });
     waitingSimulations.delete(get);
     set({ simulationQueued: false });
+    // The choice of a model that could not be loaded has just said why, and there is nothing to run.
+    if (unopenedModel(get()) === "failed") return;
     await runStoreSimulation(get, set);
   })();
   waitingSimulations.set(get, run);

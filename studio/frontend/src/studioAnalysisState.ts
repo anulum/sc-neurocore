@@ -204,6 +204,54 @@ export function studioAnalysisErrorState(error: string): StudioAnalysisErrorStat
 /** What a run asked for while another holds the Studio is told. */
 export const STUDIO_BUSY_REFUSAL = "Another run is still in progress; start this one again when it has finished.";
 
+/** What became of the details of a chosen model: on their way, not to be had, or there (null). */
+export type ModelOpening = "loading" | "failed" | null;
+
+/** What tells whether a run can start. */
+export interface StudioRunHoldInput {
+  isSimulating: boolean;
+  modelOpening: ModelOpening;
+  selectedModelName: string;
+  sourceMode: "model" | "ode";
+}
+
+/**
+ * Tell what the chosen model still waits for.
+ *
+ * Without its details, a run would take the step of the model before it and none of its parameters.
+ *
+ * @param state - The store as it stands.
+ * @returns Whether they are on their way or could not be loaded; null once they are there, and for equations.
+ */
+export function unopenedModel({ modelOpening, sourceMode }: Pick<StudioRunHoldInput, "modelOpening" | "sourceMode">): ModelOpening {
+  return sourceMode === "model" ? modelOpening : null;
+}
+
+/**
+ * Refuse a run of a model whose details are not there, and say why.
+ *
+ * @param name - The model.
+ * @param opening - What became of its details.
+ * @returns The patch.
+ */
+export function studioModelRefusalState(name: string, opening: NonNullable<ModelOpening>): StudioAnalysisErrorStatePatch {
+  return studioAnalysisErrorState(opening === "loading"
+    ? `The model ${name} is still loading; start this run again when its parameters are shown.`
+    : `The model ${name} could not be loaded; choose it again before you start a run.`);
+}
+
+/**
+ * Refuse a run that cannot start now, and say why.
+ *
+ * @param state - The store as it stands.
+ * @returns The patch with the reason, or null for a run that can start.
+ */
+export function studioRunRefusalState(state: StudioRunHoldInput): StudioAnalysisErrorStatePatch | null {
+  if (state.isSimulating) return studioBusyRefusalState();
+  const opening = unopenedModel(state);
+  return opening === null ? null : studioModelRefusalState(state.selectedModelName, opening);
+}
+
 /**
  * Refuse a run asked for while another holds the Studio, and say so.
  *
