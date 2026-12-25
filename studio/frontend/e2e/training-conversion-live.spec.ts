@@ -29,6 +29,7 @@ test("a conversion run is judged on its converted network and says so", async ({
   const train = page.getByRole("button", { name: "Train", exact: true }).last();
   await expect(train).toBeEnabled();
   const started = page.waitForRequest((request) => new URL(request.url()).pathname === "/api/training/start");
+  const followed = page.waitForRequest((request) => new URL(request.url()).pathname.startsWith("/api/training/stream/"));
   await train.click();
   const body = (await started).postDataJSON() as Record<string, unknown>;
   expect(body.model_kind).toBe("qcfs_conversion");
@@ -37,6 +38,8 @@ test("a conversion run is judged on its converted network and says so", async ({
   expect(body).not.toHaveProperty("learn_beta");
   expect(body).not.toHaveProperty("learn_threshold");
   const start = await (await (await started).response())?.json() as { job_id: string };
+  // The events of the run come from the service itself, not from a cache on the way.
+  expect((await (await followed).allHeaders())["cache-control"]).toBe("no-cache");
   await expect.poll(async () => {
     const status = await page.request.get(`/api/training/status/${start.job_id}`);
     return (await status.json() as { status: string }).status;
