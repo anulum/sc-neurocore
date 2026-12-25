@@ -18,6 +18,7 @@ import { startCandidateTestServer, type CandidateTestServer } from "../candidate
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { modelDetailLoadedState } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
+import { studioStageExperimentKey } from "../stores/studioStageFailure";
 import ParameterSliders, { boundsHolding, sliderBounds } from "./ParameterSliders";
 
 describe("sliderBounds", () => {
@@ -254,6 +255,60 @@ it("preserves seed drafts exactly and replays the chosen Poisson trial", async (
   const result = await simulation();
   expect(result.experiment?.randomness).toMatchObject({ seed: 123, trial: "replay" });
   expect(result.experiment?.parameters.rate_hz).toBe(85);
+}, 30_000);
+
+/** What the panel says about the seed that the run on view drew. */
+const drawnSeed = () => container.querySelector('[data-testid="drawn-seed"]');
+
+/** Wait for a run whose seed came from the named source, with the settings that are on the page now. */
+async function runOnView(source: string) {
+  await act(async () => {
+    await vi.waitFor(() => {
+      const state = useStudioStore.getState();
+      expect(state.error).toBeNull();
+      expect(state.isSimulating).toBe(false);
+      expect(state.resultExperimentKey).toBe(studioStageExperimentKey(state));
+      expect(state.result?.experiment?.randomness.seed_source).toBe(source);
+    }, { timeout: 20_000 });
+  });
+  const { result } = useStudioStore.getState();
+  if (!result?.experiment) throw new Error("Missing simulation");
+  const { randomness, experiment_sha256: experiment } = result.experiment;
+  return { seed: randomness.seed, experiment, trace: result.states, spikes: result.spikes };
+}
+
+it("keeps the trial on view with the seed that its run drew, only while the page still describes that run", async () => {
+  await openModel("PoissonNeuron");
+  await edit("rate_hz (Hz)", "85");
+  await runOnView("model-default");
+  expect(drawnSeed()).toBeNull();
+
+  await choose("trial mode", "fresh");
+  const former = await runOnView("drawn");
+  expect(drawnSeed()?.textContent).toContain(`The run on view drew the seed ${String(former.seed)}.`);
+
+  // The page has moved on: that seed belongs to another rate, and nothing is taken over.
+  await edit("rate_hz (Hz)", "90");
+  expect(drawnSeed()).toBeNull();
+  await act(async () => { useStudioStore.getState().keepTrial(); });
+  expect(useStudioStore.getState()).toMatchObject({ trial: "fresh", seed: null });
+
+  const drawn = await runOnView("drawn");
+  expect(drawn.seed).not.toBe(former.seed);
+  await act(async () => { drawnSeed()?.querySelector("button")?.click(); });
+  expect(useStudioStore.getState()).toMatchObject({ trial: "replay", seed: drawn.seed });
+  expect(drawnSeed()).toBeNull();
+  expect(input("seed").value).toBe(String(drawn.seed));
+  expect(document.activeElement).toBe(input("seed"));
+  const kept = await runOnView("request");
+  expect([kept.seed, kept.trace, kept.spikes]).toEqual([drawn.seed, drawn.trace, drawn.spikes]);
+}, 60_000);
+
+it("offers no trial to keep where the model draws nothing", async () => {
+  await openModel("PerfectIntegratorNeuron");
+  await choose("trial mode", "fresh");
+  await runOnView("none");
+  expect(drawnSeed()).toBeNull();
 }, 30_000);
 
 it("holds a loaded current and duration, and keeps its room while they are moved", async () => {

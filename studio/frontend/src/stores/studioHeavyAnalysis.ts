@@ -12,12 +12,36 @@ import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
 import { studioAnalysisFailureState, studioBusyRefusalState } from "../studioAnalysisState";
 import { requireStudioEquations } from "../studioEquationText";
+import type { SimulationSeed } from "../simulationSeed";
 import { studioAnalysisKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
 import type { StudioState } from "./studioTypes";
 import type { StudioSeedSweepContext } from "../studioAnalysisJobSelection";
 import { studioStageExperimentKey } from "./studioStageFailure";
+
+/**
+ * Whether the settings on the page are still those of the run on view.
+ *
+ * @param state - The page's settings and its result.
+ * @returns Whether the page describes that run.
+ */
+function describesRunOnView(state: StudioState): boolean {
+  return state.resultExperimentKey !== null && state.resultExperimentKey === studioStageExperimentKey(state);
+}
+
+/**
+ * The seed that the run on view drew for itself.
+ *
+ * A request that asks for a fresh trial draws again, so nothing the page asks for later repeats this run without it.
+ *
+ * @param state - The page's settings and its result.
+ * @returns The seed, or `null` when the run on view drew none.
+ */
+export function drawnSeedOnView(state: StudioState): SimulationSeed | null {
+  const randomness = state.result?.experiment?.randomness;
+  return randomness?.seed_source === "drawn" && describesRunOnView(state) ? randomness.seed : null;
+}
 
 /**
  * Use the active model's seed range and the current experiment's exact seed.
@@ -31,9 +55,7 @@ export function studioSeedSweepContext(state: StudioState): StudioSeedSweepConte
   if (!domain) return null;
   const seed = state.seed ?? state.modelParams.seed;
   if (seed !== undefined) return { domain, seed };
-  const recorded = state.resultExperimentKey !== null
-    && state.resultExperimentKey === studioStageExperimentKey(state)
-    ? state.result?.experiment?.randomness.seed : null;
+  const recorded = describesRunOnView(state) ? state.result?.experiment?.randomness.seed : null;
   return { domain, seed: recorded ?? domain.default };
 }
 

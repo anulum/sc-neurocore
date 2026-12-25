@@ -46,6 +46,7 @@ import {
   sweepParamYState,
   thresholdState,
 } from "../studioInputState";
+import { drawnSeedOnView } from "./studioHeavyAnalysis";
 import type { StudioExampleWaiting, StudioState, StudioStoreActions } from "./studioTypes";
 
 /** What the reader has edited since a moment, as against what a choice made at that moment brings. */
@@ -63,7 +64,7 @@ interface LaterEdits {
 export type StudioWorkspaceActions = Pick<StudioStoreActions,
   "setSourceMode" | "setEquations" | "setThreshold" | "setReset" | "setOdeParam" | "setOdeInit" |
   "setModelParam" | "setModelIntegrator" | "setModelQFormat" | "setDt" | "setDuration" | "setCurrent" |
-  "setProtocol" | "setFrequencyHz" | "setSeed" | "setTrial" | "setActiveTab" | "setCandidateDraft" |
+  "setProtocol" | "setFrequencyHz" | "setSeed" | "setTrial" | "keepTrial" | "setActiveTab" | "setCandidateDraft" |
   "setModelFilter" | "setCompareModel" | "setSweepParam" | "setSweepParamY" | "loadTemplates" | "loadModels" |
   "loadPresets" |
   "selectTemplate" | "selectModel" | "loadPreset" | "resetDefaults">;
@@ -384,6 +385,13 @@ export function createStudioWorkspaceActions(
   setFrequencyHz: (frequencyHz) => { edited("frequencyHz"); set(frequencyHzState(frequencyHz)); get().autoSimulate(); },
   setSeed: (seed) => { edited("seed"); set(seedState(seed, get().sourceMode === "model" ? get().modelParams : undefined)); get().autoSimulate(); },
   setTrial: (trial) => { edited("trial"); set(trialState(trial)); get().autoSimulate(); },
+  keepTrial: () => {
+    const seed = drawnSeedOnView(get());
+    if (seed === null) return;
+    edited("trial");
+    set(trialState("replay"));
+    get().setSeed(seed);
+  },
   setActiveTab: (tab) => { set(activeTabState(tab)); },
   setCandidateDraft: (text) => { set({ candidates: text === "" ? [] : [{ text }] }); },
   setModelFilter: (f) => { set(modelFilterState(f)); },

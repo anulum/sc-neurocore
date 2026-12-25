@@ -6,13 +6,14 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import TimeStepControl from "./TimeStepControl";
 import { modelParameterValue } from "../modelInputs";
 import { seedFromInput } from "../simulationSeed";
 import { formatReading } from "../plotAccessibility";
 import { useStudioStore } from "../stores/studio";
+import { drawnSeedOnView } from "../stores/studioHeavyAnalysis";
 import { modelParameterKind } from "../modelSelectionStoreState";
 import { qFormatRefusals } from "../modelCompileConfig";
 
@@ -180,8 +181,10 @@ export default function ParameterSliders() {
     modelIntegrator, modelQFormat, modelCompilerNotice, setModelIntegrator, setModelQFormat,
     odeParams, odeInit, setOdeParam, setOdeInit,
     current, dt, duration, protocol, frequencyHz, seed, trial,
-    setCurrent, setDt, setDuration, setProtocol, setFrequencyHz, setSeed, setTrial,
+    setCurrent, setDt, setDuration, setProtocol, setFrequencyHz, setSeed, setTrial, keepTrial,
   } = useStudioStore();
+  const drawnSeed = useStudioStore(drawnSeedOnView);
+  const seedField = useRef<HTMLInputElement>(null);
   const macro = sourceMode === "model" ? modelDetail?.macro_step : null;
 
   return (
@@ -351,11 +354,20 @@ export default function ParameterSliders() {
         </div>
         <div className="slider-row">
           <span className="slider-label">seed</span>
-          <input type="text" inputMode="numeric" value={String(seed ?? (sourceMode === "model" ? modelParams.seed : undefined) ?? "")} placeholder="model default"
+          <input ref={seedField} type="text" inputMode="numeric" value={String(seed ?? (sourceMode === "model" ? modelParams.seed : undefined) ?? "")} placeholder="model default"
             aria-label="seed"
             onChange={(e) => { setSeed(seedFromInput(e.target.value)); }}
             style={{ flex: 1 }} />
         </div>
+        {drawnSeed !== null && (
+          <div className="panel-note" data-testid="drawn-seed">
+            The run on view drew the seed {String(drawnSeed)}. A new run, an exported script and a replay pack each draw another.{" "}
+            {/* The button goes with its note, so the keyboard moves on to the seed it has filled in. */}
+            <button type="button" style={{ minHeight: 24 }} onClick={() => { keepTrial(); seedField.current?.focus(); }}>
+              Keep this trial
+            </button>
+          </div>
+        )}
       </div>
     </>
   );

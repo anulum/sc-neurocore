@@ -16,6 +16,7 @@ import type {
   CodegenResponse, CompileResponse, IRBuildResponse, IRReplayResponse, ProjectSaveResponse,
   ReplayPack, SimulateResponse, StudioEvidenceBundleResponse,
 } from "../src/api/types";
+import { parseStudioJson } from "../src/studioJson";
 
 /** The installed acceptance replays with the same interpreter that serves the wheel. */
 const REPLAY_PYTHON = process.env.SC_NEUROCORE_STUDIO_INSTALLED_PYTHON ?? "python";
@@ -200,6 +201,34 @@ for (const source of ["model", "ode"] as const) {
       experiment_identity_sha256: pack.experiment_identity_sha256 });
   });
 }
+
+test("the trial on view is kept with its seed, and the downloaded pack is of that trial", async ({ page }) => {
+  await page.goto("./");
+  await page.getByPlaceholder("Search models...").fill("PoissonNeuron");
+  await page.getByTestId("model-contract-PoissonNeuron").locator("..").click();
+  await expect(page.getByTestId("slider-rate_hz (Hz)")).toBeVisible();
+  const trial = page.getByRole("combobox", { name: "trial mode", exact: true });
+  const seedField = page.getByRole("textbox", { name: "seed", exact: true });
+  const fresh = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/models/simulate" && response.ok()
+    && (response.request().postDataJSON() as { trial: string }).trial === "fresh");
+  await trial.selectOption("fresh");
+  const run = parseStudioJson(await (await fresh).text()) as SimulateResponse;
+  const seed = run.experiment?.randomness.seed;
+  const note = page.getByTestId("drawn-seed");
+  await expect(note).toContainText(`The run on view drew the seed ${String(seed)}.`);
+
+  await note.getByRole("button", { name: "Keep this trial", exact: true }).press("Enter");
+  await expect(trial).toHaveValue("replay");
+  await expect(seedField).toHaveValue(String(seed));
+  await expect(seedField).toBeFocused();
+  await expect(note).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  const packed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/export/replay-pack" && response.ok());
+  await page.getByTestId("export-replay-pack").click();
+  const pack = parseStudioJson(await (await packed).text()) as ReplayPack & { expectation: { spike_count: number } };
+  expect(pack.request).toMatchObject({ trial: "replay", seed });
+  expect(pack.expectation.spike_count).toBe(run.spike_count);
+});
 
 test("a project saved with its equations keeps the settings of the model behind them", async ({ page }) => {
   const name = `behind-equations-${Date.now()}`;

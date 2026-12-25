@@ -131,10 +131,11 @@ For stochastic models or noisy equations, distinguish **replay** from **fresh**
 trials. A replay uses the effective seed. A fresh trial draws a new seed and
 reports it in the result. Export the original JSON before another run.
 The **Replay pack** action executes an export request from the current controls;
-with **fresh** still selected it can draw another trial. To preserve a displayed
-trial, take its effective seed from the JSON result, set that exact seed and
-**replay**, then export the pack and compare its recorded expectation with the
-original. Saving a project set to fresh does not repeat the previous draw.
+with **fresh** still selected it draws another trial, and so does the generated
+script. To preserve a displayed trial, choose **Keep this trial** under
+**Randomness** first: it selects **replay** with the seed that the run on view
+drew. The button is there as long as the settings are still those of that run.
+Saving a project set to fresh does not repeat the previous draw.
 
 Each side of **Compare** resolves its own simulation inputs. A replay uses
 the seed specified for that side. A fresh trial records its drawn seed in the

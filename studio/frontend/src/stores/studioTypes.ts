@@ -396,6 +396,8 @@ export interface StudioState extends StudioSettledEquations {
   setFrequencyHz: (frequencyHz: number) => void;
   setSeed: (seed: SimulationSeedInput | null) => void;
   setTrial: (trial: StudioTrialMode) => void;
+  /** Replay the trial on view from now on, with the seed that its run drew. */
+  keepTrial: () => void;
   setActiveTab: (tab: ViewTab) => void;
   /** Replace the workspace's candidate draft; an empty draft removes it. */
   setCandidateDraft: (text: string) => void;
