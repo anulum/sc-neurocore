@@ -15,6 +15,7 @@ from sc_neurocore.compiler.equivalence_miter import (
     MiterPort,
     parse_module_interface,
 )
+from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
 from tests.equivalence_miter_support import (
     _LIF_REFERENCE,
 )
@@ -97,3 +98,33 @@ class TestParseModuleInterface:
         """An unmodelled port rejects the whole interface."""
         with pytest.raises(ValueError, match="unsupported ANSI port"):
             parse_module_interface("module m(input a, inout b, output c); endmodule", "m")
+
+    @pytest.mark.parametrize(
+        ("range_", "width"),
+        [
+            ("W/8-1:0", 4),
+            ("(W+7)/8:0", 5),
+            ("7/2:0", 4),
+            ("(0-7)/(0-2):0", 4),
+            ("(0-7)/2+8:0", 6),
+            ("7/(0-2)+8:0", 6),
+        ],
+    )
+    def test_a_division_drops_the_fraction(self, range_: str, width: int) -> None:
+        """Verilog rounds the quotient of integers towards zero."""
+        source = f"module m(input wire [{range_}] a, output wire b); endmodule"
+        assert parse_module_interface(source, "m", params={"W": 32})[0].width == width
+
+    def test_a_division_by_zero_raises(self) -> None:
+        """The width would be unknown in Verilog."""
+        with pytest.raises(ValueError, match="unsupported width expression"):
+            parse_module_interface("module m(input [8/0:0] a); endmodule", "m")
+
+    def test_the_header_of_the_bus_wrapper_is_read(self) -> None:
+        """The strobe has one bit per byte of the data."""
+        source = generate_bus_wrapper("sc_lif", params={}, bus="axi_lite")
+        ports = parse_module_interface(
+            source, "sc_lif_axi_lite", params={"ADDR_WIDTH": 8, "DATA_WIDTH": 32}
+        )
+        widths = {port.name: port.width for port in ports}
+        assert (len(ports), widths["S_AXI_WSTRB"], widths["S_AXI_WDATA"]) == (20, 4, 32)

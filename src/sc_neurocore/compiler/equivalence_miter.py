@@ -31,7 +31,9 @@ are compared only once both have been driven into their reset state.
 from __future__ import annotations
 
 import ast
+import operator
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 __all__ = ["MiterPort", "parse_module_interface", "build_equivalence_miter"]
@@ -83,13 +85,33 @@ class MiterPort:
         return f"wire{signed}{span} {self.name}{suffix}"
 
 
+def _whole_quotient(left: int, right: int) -> int:
+    """Divide as Verilog does: the fraction is dropped towards zero."""
+    quotient = abs(left) // abs(right)
+    return quotient if (left < 0) == (right < 0) else -quotient
+
+
+#: What each operator of a width expression does with two numbers.
+_WIDTH_OPERATORS: dict[type[ast.operator], Callable[[int, int], int]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: _whole_quotient,
+    ast.FloorDiv: operator.floordiv,
+    ast.LShift: operator.lshift,
+    ast.RShift: operator.rshift,
+}
+
+
 def _eval_width_expr(expr: str, params: dict[str, int]) -> int:
     """Evaluate a bit-index expression to an integer, substituting parameters.
 
     Supports integer literals, the parameter names in ``params``, and the
-    ``+ - * // << >>`` operators — enough for the ``[DATA_WIDTH-1:0]`` bounds the
-    compiler emits. Raises :class:`ValueError` on any unsupported construct so a
-    malformed or parameter-dependent width can never silently resolve wrong.
+    ``+ - * / // << >>`` operators — enough for the ``[DATA_WIDTH-1:0]`` and
+    ``[DATA_WIDTH/8-1:0]`` bounds the compiler and the bus wrappers emit. ``/`` drops
+    the fraction, as in Verilog. Raises :class:`ValueError` on any unsupported
+    construct so a malformed or parameter-dependent width can never silently resolve
+    wrong.
     """
 
     def _eval(node: ast.AST) -> int:
@@ -107,23 +129,14 @@ def _eval_width_expr(expr: str, params: dict[str, int]) -> int:
             return -_eval(node.operand)
         if isinstance(node, ast.BinOp):
             left, right = _eval(node.left), _eval(node.right)
-            if isinstance(node.op, ast.Add):
-                return left + right
-            if isinstance(node.op, ast.Sub):
-                return left - right
-            if isinstance(node.op, ast.Mult):
-                return left * right
-            if isinstance(node.op, ast.FloorDiv):
-                return left // right
-            if isinstance(node.op, ast.LShift):
-                return left << right
-            if isinstance(node.op, ast.RShift):
-                return left >> right
+            compute = _WIDTH_OPERATORS.get(type(node.op))
+            if compute is not None and not (compute is _whole_quotient and right == 0):
+                return compute(left, right)
         raise ValueError(f"unsupported width expression: {expr!r}")
 
     try:
         tree = ast.parse(expr.strip(), mode="eval")
-    except SyntaxError as exc:  # pragma: no cover - defensive
+    except SyntaxError as exc:
         raise ValueError(f"unparsable width expression: {expr!r}") from exc
     return _eval(tree)
 

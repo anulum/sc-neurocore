@@ -10,10 +10,15 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+from pathlib import Path
+
 import pytest
 from sc_neurocore.compiler.equivalence_miter import (
     build_equivalence_miter,
     MiterPort,
+    parse_module_interface,
 )
 from tests.equivalence_miter_support import (
     _lif_ports,
@@ -71,6 +76,24 @@ class TestBuildEquivalenceMiter:
         assert "wire signed [15:0] v_out_dut" in miter
         assert "wire signed [15:0] v_out_ref" in miter
         assert "wire spike_out_dut" in miter
+
+    @pytest.mark.skipif(shutil.which("iverilog") is None, reason="Icarus elaborates the miter")
+    def test_ports_named_like_the_signals_of_the_miter(self, tmp_path: Path) -> None:
+        """The miter renames its own signals, so such a pair still elaborates."""
+        ports = "input clk, input rst_n, input rst_cnt, input dut, output ref_model"
+        body = "assign ref_model = rst_cnt & dut; endmodule\n"
+        source = f"module left({ports}); {body}module right({ports}); {body}"
+        miter = build_equivalence_miter("left", "right", parse_module_interface(source, "left"))
+        (tmp_path / "miter.v").write_text(source + miter, encoding="utf-8")
+        built = subprocess.run(
+            ["iverilog", "-g2012", "-t", "null", "-s", "equiv_miter", "miter.v"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+        assert (built.returncode, built.stderr) == (0, "")
 
     def test_same_top_names_rejected(self) -> None:
         """Two modules with the same top name are refused."""

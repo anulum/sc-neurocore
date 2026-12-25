@@ -24,6 +24,18 @@ class TestHeaderErrors:
         with pytest.raises(ValueError, match="malformed parameter block"):
             parse_module_interface("module m #", "m")
 
+    def test_unterminated_parameter_block(self) -> None:
+        """A parameter block that never closes has no port list behind it."""
+        with pytest.raises(ValueError, match="unterminated port list"):
+            parse_module_interface("module m #(parameter W = 8", "m")
+
+    @pytest.mark.parametrize("bound", ["$clog2(8)", "W ? 3 : 7", "log2(8)"])
+    def test_a_width_that_cannot_be_read_is_refused(self, bound: str) -> None:
+        """A function or a choice in a range is no width, not a wrong one."""
+        source = f"module m(input wire [{bound}:0] a, output wire b); endmodule"
+        with pytest.raises(ValueError, match="width expression"):
+            parse_module_interface(source, "m", params={"W": 1})
+
     def test_no_port_list_at_all(self) -> None:
         """A module header without a port list is refused."""
         with pytest.raises(ValueError, match="port list .* not found"):
