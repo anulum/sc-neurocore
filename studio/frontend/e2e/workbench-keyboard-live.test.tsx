@@ -239,7 +239,8 @@ it("draws a standalone network, then follows the selected cell into phase and in
       expect(sta.time_ms[sta.time_ms.length / 2]).toBe(0);
       expect(host.querySelector("caption")?.textContent).toContain("by time relative to the spike");
       const triggered = shown();
-      expect(triggered.texts.map(({ text }) => text)).toContain(`STA (n=${String(sta.n_spikes)} spikes)`);
+      expect(triggered.texts.map(({ text }) => text)).toContain(
+        `STA (${sta.left_out === 0 ? "" : `${String(sta.n_spikes)} of `}${String(run.spike_count)} spikes, window ±10 ms)`);
       expect(traceColours(triggered)).toEqual([PLOT_COLORS[0]]);
       await act(async () => {
         useStudioStore.setState({ current: 0 });

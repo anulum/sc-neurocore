@@ -274,12 +274,15 @@ changing tabs does not change what it submitted. Changing the experiment makes
 an old completion historical. A failed, cancelled or disconnected operation
 has not completed merely because an old plot remains visible.
 
-**Compute STA** averages the first recorded state around spikes. It requires
-at least three spikes in the run and includes only complete windows. For
-a half-window of N steps, the samples run from −N through N−1 relative to
-the spike, including the last sample of the recording when it fits. N is
-the number of whole steps in 10 ms, capped at 200. A step above 10 ms
-leaves no window.
+**Compute STA** averages the first recorded state around spikes. The window
+reaches 10 ms to each side of a spike, in whole steps and at least one. In a run
+shorter than 40 ms it reaches a quarter of the run instead. For N steps on each
+side, the samples run from −N through N−1 relative to the spike, including the
+last sample of the recording when it fits. Only spikes whose whole window lies
+inside the run are averaged, and at least two of them are needed. The plot names
+the window, the number of averaged spikes and that of all spikes. The Python
+function `spike_triggered_average` follows the same rule;
+`tests/fixtures/studio_sta_cases.json` lists runs that test both.
 
 For equations, the precision button shows the word format for the next
 comparison. If the previous model offered no format, the comparison uses

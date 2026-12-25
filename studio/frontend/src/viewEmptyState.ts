@@ -20,6 +20,7 @@
 import { precisionFormat } from "./studioSimulationConfig";
 import { panelTitle } from "./capabilityShell";
 import type { ViewTab } from "./stores/studio";
+import { STA_FEWEST_SPIKES } from "./spikeTriggeredAverage";
 
 /** A store action the empty state can offer as its button. */
 export type EmptyViewAction = "characterize" | "freq" | "sta" | "network" | "precision";
@@ -118,8 +119,8 @@ export function emptyViewGuidance(view: ViewTab, facts: PlotViewFacts): EmptyVie
         : empty("No frequency response yet", "Drives the model with sinusoidal input over a range of frequencies.", "freq", "Measure frequency response");
     case "sta":
       if (facts.hasSta) return null;
-      return facts.spikeCount < 3
-        ? empty("No spike-triggered average", `The current run has ${String(facts.spikeCount)} ${facts.spikeCount === 1 ? "spike" : "spikes"}; the average needs at least three. Increase the input current and run again.`)
+      return facts.spikeCount < STA_FEWEST_SPIKES
+        ? empty("No spike-triggered average", `The current run has ${String(facts.spikeCount)} ${facts.spikeCount === 1 ? "spike" : "spikes"}; the average needs at least ${String(STA_FEWEST_SPIKES)}. Increase the input current and run again.`)
         : empty("No spike-triggered average yet", "Averages the first recorded state around spikes with complete windows.", "sta", "Compute STA");
     case "characterize":
       return facts.hasCharacterization

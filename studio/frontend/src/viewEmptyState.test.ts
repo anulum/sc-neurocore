@@ -88,10 +88,11 @@ describe("plot view empty states", () => {
     expect(emptyViewGuidance("heatmap", { ...NOTHING, sweepX: "a", sweepY: "b" })?.detail).toContain("a against b");
   });
 
-  it("explains an STA that cannot be computed from too few spikes, with no button", () => {
-    const guidance = emptyViewGuidance("sta", { ...NOTHING, spikeCount: 1 });
-    expect(guidance?.detail).toContain("has 1 spike; the average needs at least three");
+  it.each([[0, "0 spikes"], [1, "1 spike"]])("explains an STA that cannot be computed from %i spikes, with no button", (spikeCount, said) => {
+    const guidance = emptyViewGuidance("sta", { ...NOTHING, spikeCount });
+    expect(guidance?.detail).toContain(`has ${said}; the average needs at least 2`);
     expect(guidance?.action).toBeNull();
+    expect(emptyViewGuidance("sta", { ...NOTHING, spikeCount: 2 })?.action).toBe("sta");
   });
 
   it("explains a phase plane or ISI that this run cannot fill", () => {

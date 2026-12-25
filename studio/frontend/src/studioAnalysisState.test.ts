@@ -28,6 +28,9 @@ import {
   studioSTAResultState,
 } from "./studioAnalysisState";
 
+/** What a run without samples to average is told. */
+const NO_SAMPLES = { error: "The run holds no full-resolution samples to average." };
+
 /**
  * A finished run with the fields these cases read.
  *
@@ -184,6 +187,8 @@ describe("studio analysis state helpers", () => {
         variable: "v",
         average: [9, 10, 11, 12],
         n_spikes: 3,
+        left_out: 0,
+        half_window_ms: 10,
         time_ms: [-10, -5, 0, 5],
       },
     });
@@ -220,23 +225,26 @@ describe("studio analysis state helpers", () => {
         variable: "v",
         average: [9, 10, 11, 12],
         n_spikes: 3,
+        left_out: 0,
+        half_window_ms: 10,
         time_ms: [-10, -5, 0, 5],
       },
     });
   });
 
-  it("returns null when STA cannot be computed", () => {
-    expect(studioSTAResultState(simulationResult({ spikes: [1, 2] }))).toBeNull();
-    expect(studioSTAResultState(simulationResult({ spikes: [3, 10, 20], states: {} }))).toBeNull();
-    expect(studioSTAResultState(simulationResult({
-      dt: 0.1,
-      spikes: [3, 10, 20],
-      states: { v: [0, 1] },
-    }))).toBeNull();
+  it("says why a run has no spike-triggered average", () => {
+    const states = { v: Array.from({ length: 30 }, (_, index) => index) };
+    expect(studioSTAResultState(simulationResult({ dt: 5, spikes: [1, 10], states }))).toEqual({
+      error: "A spike-triggered average needs 2 spikes whose window of ±10 ms lies inside the run. Spikes of this run with such a window: 1 of 2.",
+    });
+    expect(studioSTAResultState(simulationResult({ spikes: [3, 10, 20], states: {} }))).toEqual(NO_SAMPLES);
+    expect(studioSTAResultState(simulationResult({ dt: 0.1, spikes: [0, 1], states: { v: [0, 1] } }))).toEqual({
+      error: "The run is too short for a spike-triggered average: it needs four steps at least.",
+    });
     // A state that is named without any samples.
-    const states: Record<string, number[]> = {};
-    Reflect.set(states, "v", undefined);
-    expect(studioSTAResultState(simulationResult({ spikes: [3, 10, 20], states }))).toBeNull();
+    const unsampled: Record<string, number[]> = {};
+    Reflect.set(unsampled, "v", undefined);
+    expect(studioSTAResultState(simulationResult({ spikes: [3, 10, 20], states: unsampled }))).toEqual(NO_SAMPLES);
   });
 });
 
@@ -248,7 +256,7 @@ it("does not average a display projection when raw samples were explicitly omitt
     sample_time_ms: "(index + 1) * dt", drive_interval_ms: "[index * dt, (index + 1) * dt)",
     spike_indices: result.spikes, spike_times_ms: [20, 55, 105], vector_snapshots_only: [],
     reason: "Raw traces exceed the data limit." };
-  expect(studioSTAResultState(result)).toBeNull();
+  expect(studioSTAResultState(result)).toEqual(NO_SAMPLES);
 });
 
 it("includes a complete spike window ending exactly at the last recorded sample", () => {
@@ -256,13 +264,13 @@ it("includes a complete spike window ending exactly at the last recorded sample"
     dt: 5, spikes: [0, 2, 6], n_steps: 8, time: [5, 10, 15, 20, 25, 30, 35, 40],
     states: { v: [2, 4, 6, 8, 20, 40, 60, 80] },
   });
-  expect(studioSTAResultState(result)?.staResult).toEqual({
-    variable: "v", n_spikes: 2, time_ms: [-10, -5, 0, 5], average: [11, 22, 33, 44],
-  });
+  expect(studioSTAResultState(result)).toMatchObject({ staResult: {
+    variable: "v", n_spikes: 2, left_out: 1, half_window_ms: 10, time_ms: [-10, -5, 0, 5], average: [11, 22, 33, 44],
+  } });
 });
 
-it.each([0, -1, NaN, 11])("refuses an invalid spike window at step %s", (dt) => {
+it.each([0, -1, NaN, Infinity])("averages nothing on a clock with the step %s", (dt) => {
   expect(studioSTAResultState(simulationResult({
     dt, spikes: [1, 2, 3], states: { v: [1, 2, 3, 4, 5] },
-  }))).toBeNull();
+  }))).toEqual(NO_SAMPLES);
 });

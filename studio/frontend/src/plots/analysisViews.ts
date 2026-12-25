@@ -35,6 +35,7 @@ import {
 } from "../simulationPlotCanvas";
 import { roomAround, type PlotFrame } from "./plotFrame";
 import { below, PLOT_ROW, textRows, writeRows, type AxisTick, type PlotText } from "./plotText";
+import { type AverageAroundSpikes, averagedSpikesText, windowText } from "../spikeTriggeredAverage";
 
 /**
  * Write sentences in the colour of the axes from the top of a frame, on as many rows as they need.
@@ -49,15 +50,9 @@ function say(ctx: CanvasRenderingContext2D, frame: PlotFrame, ...sentences: stri
 }
 
 /** A spike-triggered average, as the store holds it. */
-export interface SpikeTriggeredAverage {
+export interface SpikeTriggeredAverage extends AverageAroundSpikes {
   /** The recorded state whose samples were averaged. */
   variable: string;
-  /** Times relative to the spike, in milliseconds. */
-  time_ms: number[];
-  /** The averaged trace at those times. */
-  average: number[];
-  /** How many spikes were averaged. */
-  n_spikes: number;
 }
 
 /**
@@ -355,7 +350,7 @@ export function drawFrequencyResponseView(ctx: CanvasRenderingContext2D, frame: 
  */
 export function drawSpikeTriggeredAverageView(ctx: CanvasRenderingContext2D, frame: PlotFrame, staResult: SpikeTriggeredAverage): void {
   if (staResult.time_ms.length === 0) return;
-  const area = say(ctx, frame, `STA (n=${String(staResult.n_spikes)} spikes)`);
+  const area = say(ctx, frame, `STA (${averagedSpikesText(staResult)}, window ${windowText(staResult.half_window_ms)})`);
   const ph = frame.height - area.top - frame.bottom;
   const xMin = at(staResult.time_ms, 0);
   const xMax = at(staResult.time_ms, staResult.time_ms.length - 1);

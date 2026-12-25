@@ -52,6 +52,7 @@ import { at } from "./arrayAt";
 import { heatmapMeasurements, heatmapRate } from "./heatmapMeasurements";
 import { fiDomain, formatReading, multiModelDescription, runName, traceDataRows, traceDescription } from "./plotAccessibility";
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
+import { averagedSpikesText, windowText } from "./spikeTriggeredAverage";
 
 /** A view's numbers, as the Data table shows them. */
 export interface ViewTable {
@@ -284,7 +285,7 @@ export function describeSta(sta: SpikeTriggeredAverage): ViewDescription {
   const first = sta.time_ms[0];
   const last = sta.time_ms.at(-1);
   return {
-    sentence: `Average of ${variable} around ${count(sta.n_spikes, "spike")}, from ${r(first ?? null)} to ` +
+    sentence: `Average of ${variable} around ${averagedSpikesText(sta)}, window ${windowText(sta.half_window_ms)}, from ${r(first ?? null)} to ` +
       `${r(last ?? null)} ms relative to the spike: ${span === null ? "no finite value" :
         `from ${r(span.min)} to ${r(span.max)}, highest at ${r(sta.time_ms[sta.average.indexOf(span.max)] ?? null)} ms`}.`,
     table: {

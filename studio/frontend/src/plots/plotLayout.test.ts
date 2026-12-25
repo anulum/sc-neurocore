@@ -175,7 +175,7 @@ const views: Record<string, Draw> = {
     });
   },
   "a spike-triggered average": (ctx, frame) => {
-    drawSpikeTriggeredAverageView(ctx, frame, { variable: "v", time_ms: [-50, -25, 0], average: [0, 1, 2], n_spikes: 12_345 });
+    drawSpikeTriggeredAverageView(ctx, frame, { variable: "v", time_ms: [-50, -25, 0], average: [0, 1, 2], n_spikes: 12_345, left_out: 1, half_window_ms: 2.5 });
   },
   "two runs, one above the other": (ctx, frame) => {
     drawCompareView(ctx, frame, { analysis_metadata, a: { ...run, model_name: "AdEx" }, b: { ...run, model_name: "Izhikevich" } });

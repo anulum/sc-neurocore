@@ -89,6 +89,7 @@ import type { TextPromptRequest } from "./components/TextPromptDialog";
 import WithdrawnRunNotice from "./components/WithdrawnRunNotice";
 import { projectListControl } from "./projectListControl";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "./viewTabs";
+import { STA_FEWEST_SPIKES } from "./spikeTriggeredAverage";
 
 /**
  * The Studio itself: every panel, the toolbar above them, and the wiring that
@@ -471,8 +472,8 @@ export default function App() {
               disabled={held || panelUnavailable("freq")}
               title={panelState("freq").message} outline />
             <Btn label="Compute STA" onClick={s.computeSTA}
-              disabled={!s.result || s.result.spikes.length < 3}
-              title="Spike-triggered average of the first recorded state. Needs at least three spikes."
+              disabled={!s.result || s.result.spikes.length < STA_FEWEST_SPIKES}
+              title={`Spike-triggered average of the first recorded state. Needs at least ${String(STA_FEWEST_SPIKES)} spikes.`}
               outline />
             <Btn label="Run E-I network" onClick={() => { void s.runNetwork(); }}
               disabled={held || panelUnavailable("network")}

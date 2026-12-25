@@ -20,7 +20,6 @@
  * something else is still running must not report the run as finished.
  */
 
-import { at } from "./arrayAt";
 import { PANEL_TITLES } from "./capabilityShell";
 import type {
   BifurcationResponse,
@@ -38,6 +37,7 @@ import type {
 import type { SpikeTriggeredAverage } from "./plots/analysisViews";
 import { fullStateNames, fullStateTrace } from "./simulationRaw";
 import { failureText } from "./failureText";
+import { averageAroundSpikes, noAverageText } from "./spikeTriggeredAverage";
 
 /** An analysis has begun: the error clears, the run is marked in flight, and the tab moves if the caller named one. */
 export interface StudioAnalysisStartStatePatch {
@@ -447,72 +447,22 @@ export function studioFrequencyResultState(
 }
 
 /**
- * The mean of finite samples, moved towards each sample in turn.
- *
- * It never leaves the range of the samples, so it stays finite where their sum
- * does not. A step between two samples of opposite sign can still be too large
- * to hold, and is then taken in two parts.
- *
- * @param samples - The samples.
- * @returns Their mean.
- */
-function runningMean(samples: readonly number[]): number {
-  let mean = 0;
-  samples.forEach((sample, index) => {
-    const count = index + 1;
-    const step = sample - mean;
-    mean += Number.isFinite(step) ? step / count : sample / count - mean / count;
-  });
-  return mean;
-}
-
-/**
- * Compute a spike-triggered average, or say there were too few spikes.
+ * Average the first recorded state of a run around its spikes.
  *
  * The average is taken over the full-resolution trace, never the display
  * projection: spike indices are raw steps, and averaging on the display clock
  * would sample the wrong instants.
  *
  * @param result - The run to average.
- * @returns The patch, or `null` when raw samples or spike windows are unavailable.
+ * @returns The average and its view, or why there is none.
  */
-export function studioSTAResultState(result: SimulateResponse): StudioSTAResultStatePatch | null {
-  if (result.spikes.length < 3) {
-    return null;
+export function studioSTAResultState(result: SimulateResponse): StudioSTAResultStatePatch | StudioAnalysisErrorStatePatch {
+  const [variable] = fullStateNames(result);
+  const samples = variable === undefined ? undefined : fullStateTrace(result, variable);
+  if (variable === undefined || samples === undefined || !Number.isFinite(result.dt) || result.dt <= 0) {
+    return studioAnalysisErrorState("The run holds no full-resolution samples to average.");
   }
-  // Spike indices are raw steps, so the average must be taken over the
-  // full-resolution trace, never over the display projection.
-  const variables = fullStateNames(result);
-  const firstVariable = variables[0];
-  if (firstVariable === undefined) {
-    return null;
-  }
-  const voltage = fullStateTrace(result, firstVariable);
-  if (voltage === undefined) {
-    return null;
-  }
-  if (!Number.isFinite(result.dt) || result.dt <= 0 || result.dt > 10) return null;
-  const halfWin = Math.min(Math.floor(10 / result.dt), 200);
-  // One window per spike, in spike order. The end is exclusive, so a window
-  // ending at the trace length includes its final recorded sample.
-  const starts = result.spikes.filter((index) => Number.isInteger(index)
-    && index - halfWin >= 0 && index + halfWin <= voltage.length).map((index) => index - halfWin);
-  const count = starts.length;
-  if (count === 0) return null;
-  const average = Array.from({ length: 2 * halfWin }, (_, offset) => {
-    let sum = 0;
-    for (const start of starts) sum += at(voltage, start + offset);
-    // Large samples can sum past the largest number although their mean does not.
-    return Number.isFinite(sum) ? sum / count : runningMean(starts.map((start) => at(voltage, start + offset)));
-  });
-  const timeMs = average.map((_, index) => (index - halfWin) * result.dt);
-  return {
-    activeTab: "sta",
-    staResult: {
-      variable: firstVariable,
-      average,
-      n_spikes: count,
-      time_ms: timeMs,
-    },
-  };
+  const average = averageAroundSpikes(samples, result.spikes, result.dt);
+  if (average.time_ms.length === 0) return studioAnalysisErrorState(noAverageText(average));
+  return { activeTab: "sta", staResult: { variable, ...average } };
 }

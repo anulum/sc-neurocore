@@ -415,9 +415,9 @@ describe("drawFrequencyResponseView", () => {
 
 describe("drawSpikeTriggeredAverageView", () => {
   it("draws the average, rules the spike itself and names the sample size", () => {
-    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -60, -20, -60], n_spikes: 7, time_ms: [-10, -5, 0, 5] });
+    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [-65, -60, -20, -60], n_spikes: 7, left_out: 2, half_window_ms: 10, time_ms: [-10, -5, 0, 5] });
 
-    expect(namesOf(drawing)).toEqual([["STA (n=7 spikes)", false], ["v", true], ["time from the spike (ms)", false]]);
+    expect(namesOf(drawing)).toEqual([["STA (7 of 9 spikes, window ±10 ms)", false], ["v", true], ["time from the spike (ms)", false]]);
     expect(drawing.texts[0]?.at).toEqual([52, 18]);
     expect(linesIn(drawing, BLUE).map((points) => points.map(([x]) => x))).toEqual([[52, 164, 276, 388]]);
     const rules = drawing.shapes.filter(({ colour }) => colour === RED);
@@ -430,13 +430,13 @@ describe("drawSpikeTriggeredAverageView", () => {
   });
 
   it.each([-65, 1e17, 1e308])("draws an average that is %d all the time in the middle of its panel", (value) => {
-    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [value, value], n_spikes: 1, time_ms: [-5, 5] });
+    const drawing = draw(drawSpikeTriggeredAverageView, { variable: "v", average: [value, value], n_spikes: 2, left_out: 0, half_window_ms: 5, time_ms: [-5, 5] });
 
     expect(linesIn(drawing, BLUE)).toEqual([[[52, 22 + 123], [388, 22 + 123]]]);
   });
 
   it("draws nothing for an empty average", () => {
-    expect(draw(drawSpikeTriggeredAverageView, { variable: "v", average: [], n_spikes: 0, time_ms: [] })).toEqual(NOTHING);
+    expect(draw(drawSpikeTriggeredAverageView, { variable: "v", average: [], n_spikes: 0, left_out: 1, half_window_ms: 5, time_ms: [] })).toEqual(NOTHING);
   });
 });
 

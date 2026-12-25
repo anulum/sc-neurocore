@@ -79,10 +79,5 @@ export function computeStudioSTA(
     set(studioAnalysisErrorState(`Spike-triggered average requires full-resolution traces. ${reason}`));
     return;
   }
-  const state = studioSTAResultState(result);
-  if (state !== null) {
-    set(state);
-  } else if (result.spikes.length >= 3) {
-    set(studioAnalysisErrorState("No complete spike window. Check the time step and record a longer trace."));
-  }
+  set(studioSTAResultState(result));
 }

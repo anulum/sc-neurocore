@@ -140,7 +140,8 @@ it("does nothing for an empty result, nor averages a run with too few spikes", a
   get().computeSTA();
   expect(get().staResult).toBeNull();
   expect(get().activeTab).toBe("trace");
-  expect(get().error).toBeNull();
+  expect(get().error).toBe(
+    "A spike-triggered average needs 2 spikes whose window of ±10 ms lies inside the run. Spikes of this run with such a window: 0 of 0.");
 }, 180_000);
 
 it("keeps the average of a run near the largest number finite, on the service's own trace", async () => {
@@ -162,8 +163,8 @@ it("keeps the average of a run near the largest number finite, on the service's 
   expect(describeSta(average).sentence).toContain("from 1e+308 to 1e+308");
 }, 180_000);
 
-it("explains why a run too short for any complete window gives no average", async () => {
-  // At dt 0.1 each window needs 100 samples on either side; a strong current fires often in 150 steps.
+it("averages a run that is shorter than the usual window over a quarter of it on each side, and says so", async () => {
+  // At dt 0.1 the usual window takes 100 steps on either side; a strong current fires often in 150 steps.
   get().setSourceMode("ode");
   get().setCurrent(100);
   get().setDuration(15);
@@ -172,8 +173,15 @@ it("explains why a run too short for any complete window gives no average", asyn
   expect(result?.n_steps).toBeLessThan(200);
   expect(result?.spike_count).toBeGreaterThanOrEqual(3);
   get().computeSTA();
-  expect(get().staResult).toBeNull();
-  expect(get().error).toContain("complete spike window");
+  const average = get().staResult;
+  if (average === null || result === null) throw new Error("Expected an average");
+  const steps = Math.floor(result.n_steps / 4), { spikes } = result;
+  expect(average.time_ms).toHaveLength(2 * steps);
+  expect(average.half_window_ms).toBeCloseTo(steps * result.dt, 9);
+  const whole = spikes.filter((spike) => spike >= steps && spike + steps <= result.n_steps).length;
+  expect(whole).toBeGreaterThanOrEqual(2);
+  expect([average.n_spikes, average.left_out]).toEqual([whole, spikes.length - whole]);
+  expect(describeSta(average).sentence).toContain(`around ${String(whole)} of ${String(spikes.length)} spikes, window ±3.7 ms instead of ±10 ms, from -3.7 to 3.6 ms`);
 }, 180_000);
 
 it("exports frequency data with its phase reference, and refuses an SVG of it", async () => {

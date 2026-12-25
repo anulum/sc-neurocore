@@ -193,8 +193,8 @@ describe("describeSensitivity", () => {
 
 describe("describeSta", () => {
   it("says which state it averages and where it peaks", () => {
-    const d = describeSta({ variable: "v", time_ms: [-2, -1, 0, 1], average: [-60, -55, 10, -65], n_spikes: 3 });
-    expect(d.sentence).toBe("Average of v around 3 spikes, from -2 to 1 ms relative to the spike: from -65 to 10, highest at 0 ms.");
+    const d = describeSta({ variable: "v", time_ms: [-2, -1, 0, 1], average: [-60, -55, 10, -65], n_spikes: 3, left_out: 2, half_window_ms: 2 });
+    expect(d.sentence).toBe("Average of v around 3 of 5 spikes, window ±2 ms instead of ±10 ms, from -2 to 1 ms relative to the spike: from -65 to 10, highest at 0 ms.");
   });
 
   it.each([
@@ -206,7 +206,7 @@ describe("describeSta", () => {
       time: [10, 20, 30, 40, 50, 60, 70, 80], states: { v: [-50, -50, a, -50, b, -50, c, -50] },
       spikes: [2, 4, 6], spike_count: 3, dt: 10, n_steps: 8,
     }));
-    if (patch === null) throw new Error("Expected an average of three spikes");
+    if (!("staResult" in patch)) throw new Error(patch.error);
     const [before, at] = patch.staResult.average;
     expect(before).toBe(-50);
     expect((at ?? Number.NaN) / mean).toBeCloseTo(1, 12);
@@ -214,18 +214,18 @@ describe("describeSta", () => {
   });
 
   it("names the range of the finite values only, and says when there is none", () => {
-    const average = { variable: "v", time_ms: [-10, 0], n_spikes: 3 };
+    const average = { variable: "v", time_ms: [-10, 0], n_spikes: 3, left_out: 0, half_window_ms: 10 };
     expect(describeSta({ ...average, average: [-50, Infinity] }).sentence)
-      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: from -50 to -50, highest at -10 ms.");
+      .toBe("Average of v around 3 spikes, window ±10 ms, from -10 to 0 ms relative to the spike: from -50 to -50, highest at -10 ms.");
     expect(describeSta({ ...average, average: [Infinity, Infinity] }).sentence)
-      .toBe("Average of v around 3 spikes, from -10 to 0 ms relative to the spike: no finite value.");
+      .toBe("Average of v around 3 spikes, window ±10 ms, from -10 to 0 ms relative to the spike: no finite value.");
   });
 
   it("marks a time without its average and an average without its times", () => {
-    const short = describeSta({ variable: "v", time_ms: [-1, 0], average: [-60], n_spikes: 3 });
+    const short = describeSta({ variable: "v", time_ms: [-1, 0], average: [-60], n_spikes: 3, left_out: 0, half_window_ms: 10 });
     expect(short.table.rows).toEqual([["-1", "-60"], ["0", "none"]]);
-    expect(describeSta({ variable: "v", time_ms: [], average: [-60], n_spikes: 3 }).sentence)
-      .toBe("Average of v around 3 spikes, from none to none ms relative to the spike: from -60 to -60, highest at none ms.");
+    expect(describeSta({ variable: "v", time_ms: [], average: [-60], n_spikes: 3, left_out: 0, half_window_ms: 10 }).sentence)
+      .toBe("Average of v around 3 spikes, window ±10 ms, from none to none ms relative to the spike: from -60 to -60, highest at none ms.");
   });
 });
 
@@ -516,7 +516,7 @@ describe("describeView", () => {
   });
 
   it("keeps phase, intervals and spike-aligned samples specific to the chosen view", () => {
-    const results = { ...none, result: run(), staResult: { variable: "v", time_ms: [-1, 0], average: [-50, 20], n_spikes: 1 } };
+    const results = { ...none, result: run(), staResult: { variable: "v", time_ms: [-1, 0], average: [-50, 20], n_spikes: 2, left_out: 0, half_window_ms: 1 } };
     expect(describeView("phase", results, false)?.sentence).toContain("nullclines not computed");
     expect(describeView("isi", results, false)?.table.rows[1]).toEqual(["4", "6", "5"]);
     expect(describeView("sta", results, false)?.table.rows).toEqual([["-1", "-50"], ["0", "20"]]);
@@ -533,7 +533,7 @@ describe("describeView", () => {
 
   it("has nothing to describe for a view without its result", () => {
     expect(describeView("bifurcation", none, false)).toBeNull();
-    expect(describeView("sta", { ...none, staResult: { variable: "v", time_ms: [0], average: [1], n_spikes: 3 } }, false)).toBeNull();
+    expect(describeView("sta", { ...none, staResult: { variable: "v", time_ms: [0], average: [1], n_spikes: 3, left_out: 0, half_window_ms: 1 } }, false)).toBeNull();
   });
 
 });
