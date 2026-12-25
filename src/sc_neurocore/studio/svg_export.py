@@ -11,10 +11,14 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
+import sys
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal, localcontext
 
 _ENTITIES = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;"})
 _MAX_SVG_DIMENSION = 16384
+_MAX_LABEL_CHARACTERS = 10
 
 
 COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ce93d8"]
@@ -59,6 +63,92 @@ def _plot_indices(values: list[float]) -> Iterator[int]:
     yield len(values) - 1
 
 
+@dataclass(frozen=True)
+class _Axis:
+    """The values from one end of an axis to the other, for any finite ends."""
+
+    low: float
+    high: float
+
+    @classmethod
+    def of_states(cls, low: float, high: float) -> _Axis:
+        """Return the axis of these states, with room on both sides of a constant."""
+        if low != high:
+            return cls(low, high)
+        room = max(1.0, abs(low) * 0.05)
+        return cls(max(low - room, -sys.float_info.max), min(low + room, sys.float_info.max))
+
+    def _unit(self) -> float:
+        """Return the factor that keeps the distance between the ends finite."""
+        return 0.5 if max(abs(self.low), abs(self.high)) > sys.float_info.max / 2 else 1.0
+
+    def _span(self) -> float:
+        """Return the distance between the ends times the factor; 1 for equal ends."""
+        return self.high * self._unit() - self.low * self._unit() or 1.0
+
+    def scale(self, start: float, length: float) -> Callable[[float], float]:
+        """Return the function that gives a value its place between two points."""
+        unit, span = self._unit(), self._span()
+        low = self.low * unit
+        return lambda value: start + (value * unit - low) / span * length
+
+    def labels(self) -> list[str]:
+        """Return the texts for the five equal rows, from the lower to the upper end.
+
+        Texts that are too long lose decimals together. With one decimal every number fits.
+        """
+        unit, span = self._unit(), self._span()
+        step = span / 4 / unit
+        values = [(self.low * unit + span * (row / 4)) / unit for row in range(4)] + [self.high]
+        values = [0.0 if abs(value) < step * 1e-9 else value for value in values]
+        largest = max(map(abs, values))
+        plain = 1e-3 <= largest < 1e6
+        if plain:
+            digits = max(1, 1 - _exponent(step))
+        else:
+            digits = max(1, _exponent(largest) - _exponent(step) + 1)
+        while True:
+            texts = [_label(value, digits, plain) for value in values]
+            if max(map(len, texts)) <= _MAX_LABEL_CHARACTERS:
+                return texts
+            digits -= 1
+
+
+def _rounded(value: float, form: str) -> str:
+    """Write a number as the browser does, with an exact half rounded away from zero."""
+    with localcontext(rounding=ROUND_HALF_UP):
+        return format(Decimal(value), form)
+
+
+def _exponent(value: float) -> int:
+    """Return the power of ten of a number rounded to one digit; 0 for zero."""
+    return int(_rounded(value, ".0e").partition("e")[2])
+
+
+def _label(value: float, digits: int, plain: bool) -> str:
+    """Write a number with these decimals, plainly or with a power of ten."""
+    if not plain:
+        return _rounded(value, f".{digits}e") if value else "0"
+    text = _rounded(value, f".{digits}f")
+    return text.lstrip("-") if float(text) == 0.0 else text
+
+
+def _spike_marks(places: Iterable[float]) -> list[float]:
+    """Return one place for all spikes of a pixel column, that of the first of them."""
+    columns: dict[int, float] = {}
+    for x in places:
+        columns.setdefault(math.floor(x), x)
+    return list(columns.values())
+
+
+def _spike_count(spikes: int, marks: int) -> str:
+    """Say how many spikes a figure shows, and with how many marks if they are fewer."""
+    if spikes == 0:
+        return "no spikes"
+    said = "1 spike" if spikes == 1 else f"{spikes} spikes"
+    return said if marks == spikes else f"{said}, {marks} mark{'s' if marks > 1 else ''}"
+
+
 def _described(description: str) -> list[str]:
     """Write the description of a figure, for a reader who has only the file."""
     return [f"<desc>{description.translate(_ENTITIES)}</desc>"] if description else []
@@ -82,10 +172,46 @@ def traces_to_svg(
     Returns a complete SVG string with axes, grid, legend, spike markers,
     and colour-coded polylines. Supply recorded event times in milliseconds for
     a projected trace. The positional spike indices refer to the supplied time
-    series when recorded event times are absent. Supply state_units by name
+    series when recorded event times are absent. Every spike is shown: those that fall
+    into one pixel column share a mark, and the figure states both numbers. Without
+    either argument it states none. Supply state_units by name
     to label the common unit of the displayed variables. The description is not
     drawn: it stands in the ``desc`` element of the figure, for a reader who has
     only the file.
+
+    Parameters
+    ----------
+    time : list[float]
+        Times of the samples in milliseconds, in ascending order.
+    states : dict[str, list[float]]
+        Value of each variable at these times.
+    spikes : list[int] | None, default=None
+        Positions of the spikes in ``time``, used without ``spike_times_ms``.
+    model_name : str, default=""
+        Name of the model, for the title.
+    dt : float, default=0.1
+        Step of the simulation in milliseconds, for the title.
+    width : int, default=800
+        Width of the figure in pixels.
+    height : int, default=400
+        Height of the figure in pixels.
+    spike_times_ms : list[float] | None, default=None
+        Recorded times of the spikes in milliseconds.
+    state_units : dict[str, str] | None, default=None
+        Unit of each variable.
+    description : str, default=""
+        Description of the figure for a reader who has only the file.
+
+    Returns
+    -------
+    str
+        The figure as a complete SVG document.
+
+    Raises
+    ------
+    ValueError
+        A size is no integer or out of its bounds, a series has another length than the
+        time, a time or a state is not finite, or a spike has no place on the time axis.
     """
     pad_top, pad_right, pad_bottom, pad_left = 20, 20, 40, 60
     if (
@@ -122,15 +248,9 @@ def traces_to_svg(
             raise ValueError(f"state series {name!r} contains non-finite values")
         y_min = min(y_min, min(values))
         y_max = max(y_max, max(values))
-    y_range = y_max - y_min or 1.0
-    x_min, x_max = time[0], time[-1]
-    x_range = x_max - x_min or 1.0
-
-    def to_x(t: float) -> float:
-        return pad_left + ((t - x_min) / x_range) * pw
-
-    def to_y(v: float) -> float:
-        return pad_top + (1.0 - (v - y_min) / y_range) * ph
+    states_axis = _Axis.of_states(y_min, y_max)
+    to_x = _Axis(time[0], time[-1]).scale(pad_left, pw)
+    to_y = states_axis.scale(pad_top + ph, -ph)
 
     lines: list[str] = []
     lines.append(
@@ -157,14 +277,23 @@ def traces_to_svg(
         colour = COLORS[vi % len(COLORS)]
         lines.append(f'<polyline points="{pts}" fill="none" stroke="{colour}" stroke-width="1.5"/>')
 
-    # Spike markers (up to 200)
-    if spike_times_ms is None:
-        spike_times_ms = [time[i] if i < len(time) else i * dt for i in (spikes or [])[:200]]
-    for t in spike_times_ms[:200]:
-        x = to_x(t)
-        lines.append(
+    # Spikes, all of them, with their number
+    if spike_times_ms is None and spikes is not None:
+        spike_times_ms = [time[i] if i < len(time) else i * dt for i in spikes]
+    if spike_times_ms is not None:
+        places = [to_x(t) for t in spike_times_ms]
+        if not all(math.isfinite(x) for x in places):
+            raise ValueError("every spike time must have a place on the time axis")
+        marks = _spike_marks(places)
+        lines += [
             f'<line x1="{x:.1f}" y1="{pad_top}" x2="{x:.1f}" '
             f'y2="{pad_top + 8}" stroke="#ff5252" stroke-width="1.5"/>'
+            for x in marks
+        ]
+        lines.append(
+            f'<text x="{width - pad_right}" y="{height - 5}" text-anchor="end" '
+            f'fill="{LABEL}" font-size="9" font-family="sans-serif">'
+            f"{_spike_count(len(places), len(marks))}</text>"
         )
 
     # Axes
@@ -189,13 +318,11 @@ def traces_to_svg(
     )
 
     # Y-axis tick labels
-    for i in range(5):
-        val = y_min + (y_range * i) / 4
-        y = to_y(val)
+    for row, text in enumerate(states_axis.labels()):
         lines.append(
-            f'<text x="{pad_left - 5}" y="{y + 3:.1f}" text-anchor="end" '
-            f'fill="{LABEL}" font-size="9" font-family="monospace">'
-            f"{val:.1f}</text>"
+            f'<text x="{pad_left - 5}" y="{pad_top + ph * (4 - row) / 4 + 3:.1f}" '
+            f'text-anchor="end" fill="{LABEL}" font-size="9" font-family="monospace">'
+            f"{text}</text>"
         )
 
     # Legend

@@ -1,0 +1,269 @@
+[
+ {
+  "name": "no spikes",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": [],
+  "caption": "no spikes",
+  "marks": []
+ },
+ {
+  "name": "one spike",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": [500],
+  "caption": "1 spike",
+  "marks": ["420.0"]
+ },
+ {
+  "name": "two spikes in one pixel column",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": [500, 501],
+  "caption": "2 spikes, 1 mark",
+  "marks": ["420.0"]
+ },
+ {
+  "name": "three spikes in two pixel columns",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": [500, 501, 502],
+  "caption": "3 spikes, 2 marks",
+  "marks": ["420.0", "421.4"]
+ },
+ {
+  "name": "the first and the last moment",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": [0, 1000],
+  "caption": "2 spikes",
+  "marks": ["60.0", "780.0"]
+ },
+ {
+  "name": "199 spikes with room for each",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": {"first": 4.5, "step": 4.5, "count": 199},
+  "caption": "199 spikes",
+  "marks": {"count": 199, "first": "63.2", "last": "704.8"}
+ },
+ {
+  "name": "200 spikes with room for each",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": {"first": 4.5, "step": 4.5, "count": 200},
+  "caption": "200 spikes",
+  "marks": {"count": 200, "first": "63.2", "last": "708.0"}
+ },
+ {
+  "name": "201 spikes with room for each",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": {"first": 4.5, "step": 4.5, "count": 201},
+  "caption": "201 spikes",
+  "marks": {"count": 201, "first": "63.2", "last": "711.2"}
+ },
+ {
+  "name": "210 spikes with room for each",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": {"first": 4.5, "step": 4.5, "count": 210},
+  "caption": "210 spikes",
+  "marks": {"count": 210, "first": "63.2", "last": "740.4"}
+ },
+ {
+  "name": "a fast cell fires to the end",
+  "time": [0, 1000],
+  "states": {"v": [0, 1]},
+  "spike_times_ms": {"first": 0.3, "step": 0.3, "count": 3333},
+  "caption": "3333 spikes, 720 marks",
+  "marks": {"count": 720, "first": "60.2", "last": "779.1"}
+ },
+ {
+  "name": "late spikes after a silent start",
+  "time": {"first": 0.1, "step": 0.1, "count": 10000},
+  "states": {"v": {"first": 0, "step": 1, "count": 10000}},
+  "spike_times_ms": {"first": 900, "step": 0.5, "count": 200},
+  "caption": "200 spikes, 73 marks",
+  "marks": {"count": 73, "first": "708.0", "last": "779.3"}
+ },
+ {
+  "name": "tens",
+  "time": [0, 1],
+  "states": {"v": [-80, 40]},
+  "axis": ["-80.0", "-50.0", "-20.0", "10.0", "40.0"],
+  "lines": {"v": [["60.0", "360.0"], ["780.0", "20.0"]]}
+ },
+ {
+  "name": "zero to one",
+  "time": [0, 1],
+  "states": {"v": [0, 1]},
+  "axis": ["0.00", "0.25", "0.50", "0.75", "1.00"]
+ },
+ {
+  "name": "an exact half goes up",
+  "time": [0, 1],
+  "states": {"v": [0, 0.5]},
+  "axis": ["0.00", "0.13", "0.25", "0.38", "0.50"]
+ },
+ {
+  "name": "a negative exact half goes down",
+  "time": [0, 1],
+  "states": {"v": [-0.5, 0]},
+  "axis": ["-0.50", "-0.38", "-0.25", "-0.13", "0.00"]
+ },
+ {
+  "name": "a voltage in volts",
+  "time": [0, 1],
+  "states": {"v": [-0.07, 0.03]},
+  "axis": ["-0.070", "-0.045", "-0.020", "0.005", "0.030"]
+ },
+ {
+  "name": "a small negative number has no sign as a zero",
+  "time": [0, 1],
+  "states": {"v": [-0.01, 3.99]},
+  "axis": ["0.0", "1.0", "2.0", "3.0", "4.0"]
+ },
+ {
+  "name": "a row that only rounding keeps from zero",
+  "time": [0, 1],
+  "states": {"v": [-3e-05, 1e-05]},
+  "axis": ["-3.0e-5", "-2.0e-5", "-1.0e-5", "0", "1.0e-5"]
+ },
+ {
+  "name": "billionths",
+  "time": [0, 1],
+  "states": {"v": [0, 4e-09]},
+  "axis": ["0", "1.0e-9", "2.0e-9", "3.0e-9", "4.0e-9"]
+ },
+ {
+  "name": "quarters of a small number",
+  "time": [0, 1],
+  "states": {"v": [0, 1e-08]},
+  "axis": ["0", "2.50e-9", "5.00e-9", "7.50e-9", "1.00e-8"]
+ },
+ {
+  "name": "the upper end is written as it is",
+  "time": [0, 1],
+  "states": {"v": [-9.9, 6.75]},
+  "axis": ["-9.9", "-5.7", "-1.6", "2.6", "6.8"]
+ },
+ {
+  "name": "below a thousandth on both sides",
+  "time": [0, 1],
+  "states": {"v": [-0.0004, 0.0004]},
+  "axis": ["-4.0e-4", "-2.0e-4", "0", "2.0e-4", "4.0e-4"]
+ },
+ {
+  "name": "up to a thousandth",
+  "time": [0, 1],
+  "states": {"v": [0, 0.001]},
+  "axis": ["0.00000", "0.00025", "0.00050", "0.00075", "0.00100"]
+ },
+ {
+  "name": "up to a million",
+  "time": [0, 1],
+  "states": {"v": [999999, 1000000]},
+  "axis": ["9.99999e+5", "9.99999e+5", "1.00000e+6", "1.00000e+6", "1.00000e+6"]
+ },
+ {
+  "name": "below a million",
+  "time": [0, 1],
+  "states": {"v": [0, 800000]},
+  "axis": ["0.0", "200000.0", "400000.0", "600000.0", "800000.0"]
+ },
+ {
+  "name": "above a million",
+  "time": [0, 1],
+  "states": {"v": [0, 8000000.0]},
+  "axis": ["0", "2.0e+6", "4.0e+6", "6.0e+6", "8.0e+6"]
+ },
+ {
+  "name": "an exact half with a power of ten",
+  "time": [0, 1],
+  "states": {"v": [0, 50000000000.0]},
+  "axis": ["0", "1.3e+10", "2.5e+10", "3.8e+10", "5.0e+10"]
+ },
+ {
+  "name": "a small change far from zero",
+  "time": [0, 1],
+  "states": {"v": [-650.0001, -650]},
+  "axis": ["-650.00010", "-650.00007", "-650.00005", "-650.00003", "-650.00000"]
+ },
+ {
+  "name": "a constant",
+  "time": [0, 1],
+  "states": {"v": [5, 5]},
+  "axis": ["4.00", "4.50", "5.00", "5.50", "6.00"],
+  "lines": {"v": [["60.0", "190.0"], ["780.0", "190.0"]]}
+ },
+ {
+  "name": "a constant zero",
+  "time": [0, 1],
+  "states": {"v": [0, 0]},
+  "axis": ["-1.00", "-0.50", "0.00", "0.50", "1.00"],
+  "lines": {"v": [["60.0", "190.0"], ["780.0", "190.0"]]}
+ },
+ {
+  "name": "a constant voltage",
+  "time": [0, 1],
+  "states": {"v": [-65, -65]},
+  "axis": ["-68.3", "-66.6", "-65.0", "-63.4", "-61.8"],
+  "lines": {"v": [["60.0", "190.0"], ["780.0", "190.0"]]}
+ },
+ {
+  "name": "a large constant",
+  "time": [0, 1],
+  "states": {"v": [1e+308, 1e+308]},
+  "axis": ["9.500e+307", "9.750e+307", "1.000e+308", "1.025e+308", "1.050e+308"],
+  "lines": {"v": [["60.0", "190.0"], ["780.0", "190.0"]]}
+ },
+ {
+  "name": "large numbers of both signs",
+  "time": [0, 1, 2],
+  "states": {"v": [-1e+308, 0, 1e+308]},
+  "axis": ["-1.00e+308", "-5.00e+307", "0", "5.00e+307", "1.00e+308"],
+  "lines": {"v": [["60.0", "360.0"], ["420.0", "190.0"], ["780.0", "20.0"]]}
+ },
+ {
+  "name": "the whole range of numbers",
+  "time": [0, 1, 2],
+  "states": {"v": [-1.7976931348623157e+308, 0, 1.7976931348623157e+308]},
+  "axis": ["-1.80e+308", "-8.99e+307", "0", "8.99e+307", "1.80e+308"],
+  "lines": {"v": [["60.0", "360.0"], ["420.0", "190.0"], ["780.0", "20.0"]]}
+ },
+ {
+  "name": "the largest number as a constant",
+  "time": [0, 1],
+  "states": {"v": [1.7976931348623157e+308, 1.7976931348623157e+308]},
+  "axis": ["1.708e+308", "1.730e+308", "1.753e+308", "1.775e+308", "1.798e+308"],
+  "lines": {"v": [["60.0", "20.0"], ["780.0", "20.0"]]}
+ },
+ {
+  "name": "the smallest number",
+  "time": [0, 1],
+  "states": {"v": [0, 5e-324]},
+  "axis": ["0", "0", "0", "4.9e-324", "4.9e-324"],
+  "lines": {"v": [["60.0", "360.0"], ["780.0", "20.0"]]}
+ },
+ {
+  "name": "neighbouring large numbers",
+  "time": [0, 1],
+  "states": {"v": [1e+17, 1.0000000000000006e+17]},
+  "axis": ["1.0000e+17", "1.0000e+17", "1.0000e+17", "1.0000e+17", "1.0000e+17"]
+ },
+ {
+  "name": "one sample",
+  "time": [0],
+  "states": {"v": [3]},
+  "axis": ["2.00", "2.50", "3.00", "3.50", "4.00"],
+  "lines": {"v": [["60.0", "190.0"]]}
+ },
+ {
+  "name": "a time axis over the whole range of numbers",
+  "time": [-1.7976931348623157e+308, 0, 1.7976931348623157e+308],
+  "states": {"v": [0, 2, 4]},
+  "axis": ["0.0", "1.0", "2.0", "3.0", "4.0"],
+  "lines": {"v": [["60.0", "360.0"], ["420.0", "190.0"], ["780.0", "20.0"]]}
+ }
+]

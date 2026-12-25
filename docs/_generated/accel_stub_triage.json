@@ -9911,7 +9911,7 @@
           "pure numeric calls with multiplicative operators",
           "multiplicative operators"
         ],
-        "operators": 16,
+        "operators": 27,
         "basis": "b"
       },
       "stubs": [
@@ -9919,7 +9919,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/svg_export.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "72/101",
+          "verbatim_line_share": "64/101",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -9928,7 +9928,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/studio/svg_export.jl",
           "rule": "header",
-          "verbatim_line_share": "46/96",
+          "verbatim_line_share": "38/96",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5976
+expected_file_count = 5977
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23935,3 +23935,7 @@ rationale = "Public quantised and noise-aware spiking networks with their hardwa
 [[file]]
 path = "tests/test_qat_torch.py"
 rationale = "Check the quantised networks against plain networks with their exported weights."
+
+[[file]]
+path = "tests/test_studio_svg_picture_cases.py"
+rationale = "An exported figure shows and counts every spike and labels any finite range."

@@ -67420,10 +67420,18 @@ Generate publication-quality SVG from simulation traces.
 Returns a complete SVG string with axes, grid, legend, spike markers,
 and colour-coded polylines. Supply recorded event times in milliseconds for
 a projected trace. The positional spike indices refer to the supplied time
-series when recorded event times are absent. Supply state_units by name
+series when recorded event times are absent. Every spike is shown: those that fall
+into one pixel column share a mark, and the figure states both numbers. Without
+either argument it states none. Supply state_units by name
 to label the common unit of the displayed variables. The description is not
 drawn: it stands in the ``desc`` element of the figure, for a reader who has
 only the file.
+
+Raises
+------
+ValueError
+    A size is no integer or out of its bounds, a series has another length than the
+    time, a time or a state is not finite, or a spike has no place on the time axis.
 
 ---
 

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -120,29 +121,42 @@ def test_svg_export_applies_every_sine_request_input(tmp_path: Path) -> None:
     assert rendered[0] != rendered[1]
 
 
-@pytest.mark.parametrize(("duration", "method"), [(400, "identity"), (1000, "bucket-extrema")])
-def test_svg_markers_follow_raw_spike_times(tmp_path: Path, duration: int, method: str) -> None:
-    """A spiking catalogue run places every exported marker on the raw experiment clock."""
+@pytest.mark.parametrize(
+    ("inputs", "method", "spikes"),
+    [
+        ({"name": "AdExNeuron", "duration": 400, "current": 500}, "identity", None),
+        ({"name": "AdExNeuron", "duration": 1000, "current": 500}, "bucket-extrema", None),
+        (
+            {"name": "SCLapicqueLIFNeuron", "duration": 1000, "current": 100},
+            "bucket-extrema",
+            3333,
+        ),
+    ],
+)
+def test_svg_shows_every_raw_spike(
+    tmp_path: Path, inputs: dict[str, Any], method: str, spikes: int | None
+) -> None:
+    """A figure marks and counts the spikes of the whole run, also those late in it."""
     client = _client(tmp_path)
-    request = {
-        "name": "AdExNeuron",
-        "duration": duration,
-        "current": 500,
-        "dt": 0.1,
-        "protocol": "constant",
-    }
+    request = {**inputs, "dt": 0.1, "protocol": "constant"}
     simulated = client.post("/api/models/simulate", json=request)
     exported = client.post("/api/export/svg", json=request)
     assert simulated.status_code == exported.status_code == 200
     result = simulated.json()
     assert result["display"]["method"] == method
-    times = result["raw"]["spike_times_ms"][:200]
-    assert times == [(step + 1) * result["dt"] for step in result["spikes"][:200]]
+    times = result["raw"]["spike_times_ms"]
+    assert times == [(step + 1) * result["dt"] for step in result["spikes"]]
     assert times
+    assert spikes in (None, len(times))
     start, stop = result["time"][0], result["time"][-1]
-    expected = [f"{60 + (time - start) * 720 / (stop - start):.1f}" for time in times]
+    places = [60 + (time - start) * 720 / (stop - start) for time in times]
+    marked = {math.floor(place): place for place in reversed(places)}
     markers = re.findall(r'<line x1="([^"]+)" [^>]*stroke="#ff5252"', exported.text)
-    assert markers == expected
+    assert [float(marker) for marker in markers] == pytest.approx(
+        [place for _, place in sorted(marked.items())], abs=0.051
+    )
+    joined = "" if len(markers) == len(times) else f", {len(markers)} marks"
+    assert f">{len(times)} spikes{joined}</text>" in exported.text
 
 
 def test_svg_export_replays_seeds_and_respects_fresh_trial(tmp_path: Path) -> None:

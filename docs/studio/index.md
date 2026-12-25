@@ -1077,6 +1077,8 @@ axis labels, colour-coded state variables, spike markers, and a legend.
 Each polyline keeps up to 2,000 display samples, preserving both endpoints
 and local extrema within each reduction interval. The vertical axis uses
 the shared declared unit or “State value” for mixed or unknown units.
+The figure from `POST /api/export/svg` shows every spike of the run and states their
+number, see [SVG Vector Export](svg-export.md#spikes-and-axis-labels).
 See [SVG export](svg-export.md) for the limits of the display projection.
 
 In the Characterise view, SVG downloads the f-I plot for the selected drive

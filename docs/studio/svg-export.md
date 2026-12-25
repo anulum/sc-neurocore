@@ -39,11 +39,12 @@ The generated SVG:
 - 5 horizontal grid lines for visual reference
 - Colour-coded polylines: `#4fc3f7` (cyan), `#81c784` (green),
   `#ffb74d` (orange), `#e57373` (red), `#ce93d8` (purple)
-- Spike markers as short red vertical lines at the top
+- Spike markers as short red vertical lines at the top, and the number of spikes at
+  the lower right
 - The horizontal axis shows time in milliseconds. The vertical axis shows
   the shared unit when all plotted states declare it. Otherwise it reads
   "State value". No unit conversion takes place.
-- Monospace Y-axis tick labels (5 ticks)
+- Monospace Y-axis tick labels (5 ticks), see [Spikes and axis labels](#spikes-and-axis-labels)
 - Legend with colour swatches and variable names
 - Model name watermark (top right, subtle)
 
@@ -56,8 +57,29 @@ samples and divide the interior into 999 consecutive intervals. Each interval
 contributes its minimum and maximum in time order, or one sample if flat.
 This preserves the displayed extremes. Peaks already lost during projection
 cannot be recovered from the figure. Use the raw data in a JSON export
-for numerical measurements. The first 200 spike markers use the recorded
-event times, including when the server omits full-resolution state arrays.
+for numerical measurements.
+
+## Spikes and axis labels
+
+The service exporter shows every spike of the run at its recorded time, also when the
+server omits full-resolution state arrays. Spikes that fall into the same pixel column
+share one mark, which stands at the first of them. The figure says at its lower right how
+many spikes it shows, for example `15 spikes`, or `3333 spikes, 720 marks` when some share
+a mark. (Changed on 2026-12-23. Before, a figure held the first 200 spikes only and did not
+say so. A figure of a run with more spikes that was exported earlier has to be exported
+again.)
+
+The five labels of the state axis stand at the grid lines:
+
+- The largest magnitude decides the form: plain numbers from 0.001 to below 1,000,000,
+  a power of ten otherwise. A label has as many decimals as neighbours need to differ,
+  at least one, but no more than ten characters. An exact half is rounded away from zero.
+- A constant state is drawn in the middle. The axis reaches 5 % of its magnitude, and at
+  least 1, to both sides.
+- Every finite range is drawn, up to the largest numbers of both signs.
+
+`tests/fixtures/studio_svg_picture_cases.json` lists runs with the marks, the caption, the
+labels and the lines that a figure has to show.
 
 ## Backend API
 
@@ -123,7 +145,7 @@ Parameters:
 |-----------|------|---------|-------------|
 | `time` | `list[float]` | required | Time points (ms) |
 | `states` | `dict[str, list[float]]` | required | State variable traces |
-| `spikes` | `list[int]` | `None` | Spike indices into time array |
+| `spikes` | `list[int]` | `None` | Spike indices into time array; without these and without times the figure states no number of spikes |
 | `spike_times_ms` | `list[float]` | `None` | Recorded event times, taking precedence over indices |
 | `state_units` | `dict[str, str]` | `None` | Declared unit by state name |
 | `model_name` | `str` | `""` | Watermark text (top right) |
@@ -151,3 +173,4 @@ The generated SVG uses standard elements (`polyline`, `line`, `text`,
 - `src/sc_neurocore/studio/api/export.py` — `POST /api/export/svg` endpoint
 - `studio/frontend/src/simulationExports.ts` — `simulationSvgText()` renderer
 - `tests/test_studio_svg_export.py` — trace and axis tests
+- `tests/test_studio_svg_picture_cases.py` — spikes, their number and the labels
