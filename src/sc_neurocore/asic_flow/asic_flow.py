@@ -54,6 +54,7 @@ from sc_neurocore.asic_flow.pdk import (
 )
 from sc_neurocore.asic_flow.physical import (
     CircuitDevice,
+    ClosedGap,
     ComparisonDeck,
     PhysicalRules,
     PowerStraps,
@@ -81,6 +82,7 @@ __all__ = [
     "BlockConfig",
     "CDCCheckGenerator",
     "CircuitDevice",
+    "ClosedGap",
     "ComparisonDeck",
     "CornerType",
     "DEFAULT_CORNERS",

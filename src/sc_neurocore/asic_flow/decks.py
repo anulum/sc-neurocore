@@ -547,6 +547,16 @@ tops = [cell.name for cell in masks.top_cells()]
 if tops != [TOP]:
     refuse("the masks hold " + ", ".join(tops) + " instead of " + TOP + " alone")
 
+for (layer, purpose), below in CLOSED_GAPS:
+    number = masks.layer(layer, purpose)
+    shapes = pya.Region(masks.top_cell().begin_shapes_rec(number)).merged()
+    # Two shapes that grow by this much touch across every even gap below the limit, but not
+    # across the limit itself. An odd one is off the grid, which the rules refuse anyway.
+    reach = (round(below / masks.dbu) - 1) // 2
+    pieces = (shapes.sized(reach, reach, 2).sized(-reach, -reach, 2) - shapes).merged()
+    masks.top_cell().shapes(number).insert(pieces)
+    print("%d gaps below %g um closed on layer %d/%d" % (pieces.count(), below, layer, purpose))
+
 options = pya.SaveLayoutOptions()
 options.format = "GDS2"
 options.gds2_write_timestamps = False
@@ -565,7 +575,9 @@ class GDSIIExporter:
 
         The script reads the routed design ``<top>_final.def``, gives each wire, via and port
         its numbers from the layer map of the process and puts the drawing of every cell in
-        its place. The same input gives the same file, byte for byte.
+        its place. It closes the gaps that :attr:`PhysicalRules.closed_gaps` names, with
+        pieces of its own; no cell is changed. The same input gives the same file, byte for
+        byte.
 
         Parameters
         ----------
@@ -598,6 +610,7 @@ class GDSIIExporter:
             "LEF_FILES": [pdk.tech_lef, pdk.lef_file],
             "LAYER_MAP": rules.layer_map,
             "CELL_MASKS": rules.cell_masks,
+            "CLOSED_GAPS": [(gap.layer, gap.below_um) for gap in rules.closed_gaps],
         }
         settings = "".join(f"{name} = {value!r}\n" for name, value in values.items())
         return f"""\

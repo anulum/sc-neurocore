@@ -23,6 +23,7 @@ import pytest
 from sc_neurocore.asic_flow.asic_flow import (
     DesignParams,
     DRCViolation,
+    GDSIIExporter,
     PDKConfig,
     PDKType,
     RuleDeck,
@@ -292,3 +293,72 @@ def test_the_rules_of_a_process_at_their_limit(tmp_path: Path, process: PDKType,
     assert SignoffGenerator.drc_violations(report) == expected
     assert done.returncode == (1 if expected else 0)
     assert int(report.split()[1]) > 200
+
+
+@pytest.mark.parametrize("step", [-5, 0])
+@pytest.mark.parametrize("process", list(_FIRST_METAL), ids=lambda process: process.value)
+def test_the_closed_gaps_of_a_process_are_those_of_its_rules(
+    tmp_path: Path, process: PDKType, step: int
+) -> None:
+    """Every stated limit is the one of the deck: one grid step less breaks a rule."""
+    if reason := rules_missing_here(process):
+        pytest.skip(reason)
+    pdk = PDKConfig.from_pdk_type(process).with_pdk_root(os.environ["PDK_ROOT"])
+    assert pdk.physical_rules is not None
+    gaps = pdk.physical_rules.closed_gaps
+    assert [gap.layer for gap in gaps] == ([(95, 20)] if process is PDKType.SKY130 else [])
+    for gap in gaps:
+        size = round(gap.below_um * 1000) + step
+        shapes = [(gap.layer, (0, 0, 500, 500)), (gap.layer, (500 + size, 0, 1000 + size, 500))]
+        write_masks(tmp_path / "small.gds", {"small": shapes})
+        done = _check(tmp_path, pdk)
+        found = SignoffGenerator.drc_violations((tmp_path / REPORT).read_text(encoding="utf-8"))
+        assert found == ([DRCViolation("npc.2", 1)] if step else []), done.stdout
+
+
+@pytest.mark.parametrize(
+    ("left", "width_nm", "right"),
+    [("decap_12", 5520, "and2_0"), ("o21ai_0", 1840, "and2_0"), ("a21boi_0", 2760, "conb_1")],
+)
+def test_neighbours_whose_cuts_are_too_near_pass_the_rules(
+    tmp_path: Path, left: str, width_nm: int, right: str
+) -> None:
+    """Two cells of the library that break a rule side by side keep it in the written masks."""
+    if reason := rules_missing_here(PDKType.SKY130):
+        pytest.skip(reason)
+    pdk = PDKConfig.from_pdk_type(PDKType.SKY130).with_pdk_root(os.environ["PDK_ROOT"])
+    assert pdk.physical_rules is not None
+    (tmp_path / "pair_final.def").write_text(
+        f"""\
+VERSION 5.8 ;
+DIVIDERCHAR "/" ;
+BUSBITCHARS "[]" ;
+DESIGN pair ;
+UNITS DISTANCE MICRONS 1000 ;
+DIEAREA ( 0 0 ) ( {width_nm + 2300} 2720 ) ;
+COMPONENTS 2 ;
+- u1 sky130_fd_sc_hd__{left} + PLACED ( 0 0 ) N ;
+- u2 sky130_fd_sc_hd__{right} + PLACED ( {width_nm} 0 ) N ;
+END COMPONENTS
+END DESIGN
+""",
+        encoding="utf-8",
+    )
+    found = {}
+    for gaps in (pdk.physical_rules.closed_gaps, ()):
+        rules = replace(pdk.physical_rules, closed_gaps=gaps)
+        process = replace(pdk, physical_rules=rules)
+        script = GDSIIExporter.generate(process, DesignParams(top_module="pair"))
+        written = subprocess.run(
+            ["bash", "-c", script],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(120),
+        )
+        assert written.returncode == 0, written.stdout + written.stderr
+        _check(tmp_path, process, top="pair")
+        report = (tmp_path / "drc_pair.txt").read_text(encoding="utf-8")
+        broken = SignoffGenerator.drc_violations(report)
+        found[bool(gaps)] = [violation.rule_name for violation in broken]
+    assert found == {True: [], False: ["npc.2"]}

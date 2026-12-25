@@ -18,7 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from sc_neurocore.asic_flow.asic_flow import DesignParams, GDSIIExporter, PDKConfig, PDKType
+from sc_neurocore.asic_flow.asic_flow import (
+    ClosedGap,
+    DesignParams,
+    GDSIIExporter,
+    PDKConfig,
+    PDKType,
+)
 from tests.test_asic_flow.gds_format import (
     Label,
     Masks,
@@ -130,7 +136,10 @@ def _process(folder: Path) -> PDKConfig:
         tech_lef="$PDK_ROOT/technology.lef",
         lef_file="$PDK_ROOT/cells.lef",
         physical_rules=replace(
-            rules, cell_masks="$PDK_ROOT/cells.gds", layer_map="$PDK_ROOT/layers.map"
+            rules,
+            cell_masks="$PDK_ROOT/cells.gds",
+            layer_map="$PDK_ROOT/layers.map",
+            closed_gaps=(),
         ),
     )
 
@@ -283,6 +292,105 @@ class TestMasks:
         assert text != LAYER_MAP
         (tmp_path / "layers.map").write_text(text, encoding="utf-8")
         assert ((11, 0), (1200, 2900, 5100, 3100)) in _boxes(_masks(tmp_path, pdk), "small")
+
+
+CUT, OTHER = (95, 20), (96, 20)
+
+
+def _neighbours(folder: Path, pdk: PDKConfig, gap: int, *closed: ClosedGap) -> Masks:
+    """Place ``nand`` against the right side of ``inv``, with a gap between shapes of both."""
+    left, right = (600, 500, 940, 900), (gap - 60, 700, gap + 300, 1200)
+    write_masks(
+        folder / "cells.gds",
+        {
+            "inv": [*INVERTER, (CUT, left), (OTHER, left)],
+            "nand": [*GATE, (CUT, right), (OTHER, right)],
+        },
+    )
+    design = DESIGN.replace("( 6000 2000 ) N", "( 2000 2000 ) N")
+    assert design != DESIGN
+    (folder / "small_final.def").write_text(design, encoding="utf-8")
+    assert pdk.physical_rules is not None
+    rules = replace(pdk.physical_rules, closed_gaps=closed)
+    return _masks(folder, replace(pdk, physical_rules=rules))
+
+
+@needs_klayout
+class TestClosedGaps:
+    """Two cells side by side may leave less room than the process allows."""
+
+    @pytest.mark.parametrize("gap", [5, 160, 265])
+    def test_a_gap_below_the_limit_is_closed(
+        self, tmp_path: Path, pdk: PDKConfig, gap: int
+    ) -> None:
+        """One piece fills the gap where both shapes face each other, and nothing else."""
+        before = _neighbours(tmp_path, pdk, gap)
+        after = _neighbours(tmp_path, pdk, gap, ClosedGap(CUT, 0.27))
+        piece = (CUT, (1940, 2700, 1940 + gap, 2900))
+        assert _boxes(after, "small") - _boxes(before, "small") == {piece}
+        assert _boxes(before, "small") < _boxes(after, "small")
+        for cell in ("inv", "nand"):
+            assert after.structures[cell] == before.structures[cell]
+
+    @pytest.mark.parametrize("gap", [270, 275, 400])
+    def test_a_gap_that_the_process_allows_stays_open(
+        self, tmp_path: Path, pdk: PDKConfig, gap: int
+    ) -> None:
+        """The limit itself is allowed."""
+        before = _neighbours(tmp_path, pdk, gap)
+        after = _neighbours(tmp_path, pdk, gap, ClosedGap(CUT, 0.27))
+        assert after.structures == before.structures
+
+    @pytest.mark.parametrize(("edge", "closed"), [(80, True), (135, False)])
+    def test_a_gap_between_two_rows_counts_as_well(
+        self, tmp_path: Path, pdk: PDKConfig, edge: int, closed: bool
+    ) -> None:
+        """The upper cell is mirrored, so both shapes are equally far from the common edge."""
+        cut = (CUT, (100, 1500, 500, 2000 - edge))
+        write_masks(tmp_path / "cells.gds", {"inv": [*INVERTER, cut], "nand": GATE})
+        design = DESIGN.replace("( 3000 4000 ) FS", "( 1000 4000 ) FS")
+        assert design != DESIGN
+        (tmp_path / "small_final.def").write_text(design, encoding="utf-8")
+        assert pdk.physical_rules is not None
+        rules = replace(pdk.physical_rules, closed_gaps=(ClosedGap(CUT, 0.27),))
+        masks = _masks(tmp_path, replace(pdk, physical_rules=rules))
+        added = {box for layer, box in _boxes(masks, "small") if layer == CUT}
+        assert added == ({(1100, 4000 - edge, 1500, 4000 + edge)} if closed else set())
+
+    def test_shapes_that_face_each_other_only_across_a_corner_stay_apart(
+        self, tmp_path: Path, pdk: PDKConfig
+    ) -> None:
+        """No rectangle joins them; the rules of the process refuse such masks."""
+        cells = {"inv": [(CUT, (600, 500, 940, 900))], "nand": [(CUT, (60, 1000, 400, 1400))]}
+        write_masks(tmp_path / "cells.gds", cells)
+        design = DESIGN.replace("( 6000 2000 ) N", "( 2000 2000 ) N")
+        (tmp_path / "small_final.def").write_text(design, encoding="utf-8")
+        assert pdk.physical_rules is not None
+        rules = replace(pdk.physical_rules, closed_gaps=(ClosedGap(CUT, 0.27),))
+        masks = _masks(tmp_path, replace(pdk, physical_rules=rules))
+        assert {layer for layer, _ in _boxes(masks, "small")}.isdisjoint({CUT})
+
+    def test_every_layer_has_a_limit_of_its_own(self, tmp_path: Path, pdk: PDKConfig) -> None:
+        """The same gap is closed on one layer and allowed on another."""
+        limits = ClosedGap(CUT, 0.16), ClosedGap(OTHER, 0.2)
+        added = _boxes(_neighbours(tmp_path, pdk, 160, *limits), "small")
+        assert {layer for layer, _ in added} & {CUT, OTHER} == {OTHER}
+
+    def test_the_limit_holds_in_the_unit_of_the_cells(self, tmp_path: Path, pdk: PDKConfig) -> None:
+        """A process that draws in half nanometres states the same limit in micrometres."""
+        fine = [(CUT, (0, 0, 800, 1000)), (CUT, (1330, 0, 2000, 1000))]
+        wide = [(CUT, (0, 0, 800, 1000)), (CUT, (1340, 0, 2000, 1000))]
+        write_masks(tmp_path / "cells.gds", {"inv": fine, "nand": wide}, unit_um=0.0005)
+        assert pdk.physical_rules is not None
+        rules = replace(pdk.physical_rules, closed_gaps=(ClosedGap(CUT, 0.27),))
+        done = _write(tmp_path, replace(pdk, physical_rules=rules), root=tmp_path)
+        assert done.returncode == 0, done.stdout + done.stderr
+        assert "2 gaps below 0.27 um closed on layer 95/20\n" in done.stdout
+        found = _boxes(read_masks(tmp_path / "small.gds"), "small")
+        assert {box for layer, box in found if layer == CUT} == {
+            (2800, 4000, 3330, 5000),
+            (6800, 11000, 7330, 12000),
+        }
 
 
 @needs_klayout

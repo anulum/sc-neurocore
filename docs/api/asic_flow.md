@@ -495,6 +495,16 @@ does not count, because the other shapes could be lost. The step also fails when
 file is absent, and it removes the masks of an earlier run first. For a process without the
 two files the script only says so and fails. Use the tools of its vendor there.
 
+Two cells of a library may stand side by side although a shape near the edge of each leaves
+a gap that the process does not allow. The process then asks for one shape instead of two.
+`PhysicalRules.closed_gaps` states such a layer and its limit, and the step fills every
+narrower gap with a piece of its own. It changes no cell, and a gap of the limit stays open.
+For SKY130 this is the nitride cut over contacts to poly, layer 95/20, below 0.27 µm (rule
+`npc.2`). The library `sky130_fd_sc_hd` has 437 cells. Of the 763,876 ways to put two of
+them side by side, each as drawn or mirrored, 170 leave such a gap: 150 of 0.16 µm and 20 of
+0.255 µm. GF180MCU states no such layer. Two shapes that face each other only across a corner
+stay as they are, and `make drc` refuses them.
+
 The step does not fill empty areas with dummy metal. The rules of a process ask for that on
 a whole chip, not on a block.
 

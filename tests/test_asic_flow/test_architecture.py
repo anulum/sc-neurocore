@@ -67,6 +67,7 @@ SYMBOL_OWNERS = {
     },
     "physical": {
         "CircuitDevice",
+        "ClosedGap",
         "ComparisonDeck",
         "PhysicalRules",
         "PowerStraps",

@@ -5076,6 +5076,21 @@ capacitance_ff_per_um : float
     Capacitance in femtofarads for each micrometre, the neighbours included.
 
 
+### Class `ClosedGap`
+Drawing layer on which a narrow gap between two cells has to be closed.
+
+Cells of a library may stand side by side although a shape near the edge of each leaves
+less room than the process allows. The process then asks for one shape instead of two.
+
+Attributes
+----------
+layer : Tuple&#91;int, int&#93;
+    Layer and purpose in the GDSII file.
+below_um : float
+    Least distance of two shapes that stay apart, in micrometres. A gap of this width
+    is left open.
+
+
 ### Class `RuleDeck`
 Design rules of a process as a KLayout script, and how that script is called.
 
@@ -5210,6 +5225,8 @@ cell_masks : str, default=""
 layer_map : str, default=""
     File that gives each layer of the LEF its numbers in a GDSII file, in the form that
     KLayout reads; without it no masks are written.
+closed_gaps : Tuple&#91;ClosedGap, ...&#93;, default=()
+    Layers of the masks on which narrow gaps are closed.
 rule_deck : Optional&#91;RuleDeck&#93;, default=None
     Design rules of the process for KLayout; without them the masks are not checked.
 comparison_deck : Optional&#91;ComparisonDeck&#93;, default=None

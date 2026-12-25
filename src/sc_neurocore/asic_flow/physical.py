@@ -78,6 +78,26 @@ class WireProperties:
 
 
 @dataclass(frozen=True)
+class ClosedGap:
+    """Drawing layer on which a narrow gap between two cells has to be closed.
+
+    Cells of a library may stand side by side although a shape near the edge of each leaves
+    less room than the process allows. The process then asks for one shape instead of two.
+
+    Attributes
+    ----------
+    layer : Tuple[int, int]
+        Layer and purpose in the GDSII file.
+    below_um : float
+        Least distance of two shapes that stay apart, in micrometres. A gap of this width
+        is left open.
+    """
+
+    layer: Tuple[int, int]
+    below_um: float
+
+
+@dataclass(frozen=True)
 class RuleDeck:
     """Design rules of a process as a KLayout script, and how that script is called.
 
@@ -246,6 +266,8 @@ class PhysicalRules:
     layer_map : str, default=""
         File that gives each layer of the LEF its numbers in a GDSII file, in the form that
         KLayout reads; without it no masks are written.
+    closed_gaps : Tuple[ClosedGap, ...], default=()
+        Layers of the masks on which narrow gaps are closed.
     rule_deck : Optional[RuleDeck], default=None
         Design rules of the process for KLayout; without them the masks are not checked.
     comparison_deck : Optional[ComparisonDeck], default=None
@@ -277,13 +299,15 @@ class PhysicalRules:
     wires: Tuple[WireProperties, ...] = ()
     cell_masks: str = ""
     layer_map: str = ""
+    closed_gaps: Tuple[ClosedGap, ...] = ()
     rule_deck: Optional[RuleDeck] = None
     comparison_deck: Optional[ComparisonDeck] = None
 
 
 # From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
 # are those of the platform sky130hd in OpenROAD-flow-scripts, which also fit a small core;
-# so are the wires, from its setRC.tcl @ 37646784833b4781400bfda391b2abda2b5c8ded.
+# so are the wires, from its setRC.tcl @ 37646784833b4781400bfda391b2abda2b5c8ded. The closed
+# gap is the rule npc.2 of the rule deck below, for the nitride cut over contacts to poly.
 SKY130_PHYSICAL_RULES = PhysicalRules(
     site="unithd",
     pin_layers=("met3", "met2"),
@@ -324,6 +348,7 @@ SKY130_PHYSICAL_RULES = PhysicalRules(
     ),
     cell_masks="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
     layer_map="$PDK_ROOT/sky130A/libs.tech/klayout/tech/sky130A.map",
+    closed_gaps=(ClosedGap(layer=(95, 20), below_um=0.27),),
     rule_deck=RuleDeck(
         script="$PDK_ROOT/sky130A/libs.tech/klayout/drc/sky130A_mr.drc",
         settings=(("feol", "true"), ("beol", "true"), ("offgrid", "true")),
