@@ -98,6 +98,23 @@ snn-studio
 The complete desktop dependency file pins all third-party packages needed by
 both the backend and the native window, including their accepted download hashes.
 It targets CPython 3.14.11 on Linux x86_64 with a manylinux 2.39 resolution target.
+
+Building the page on x86_64 needs a processor with AVX2. Without it, `npm run build` stops with
+`Illegal instruction` and exit status 132, because the bundler's native binary uses these instructions. The page itself
+has no such need, so it can be built on another computer and copied as `studio/frontend/dist`. To build it on the
+older processor, add the bundler's WebAssembly binary after `npm ci` and ask for it in the build:
+
+```bash
+cd studio/frontend
+npm ci
+version="$(node -p 'require("./package-lock.json").packages["node_modules/rolldown"].version')"
+npm install --no-save --ignore-scripts "@rolldown/binding-wasm32-wasi@$version"
+NAPI_RS_FORCE_WASI=error npm run build
+```
+
+The second installation changes neither `package.json` nor the lock file. With `error`, the build says so when the
+WebAssembly binary cannot be loaded; it does not go back to the native one.
+
 The smaller `studio-desktop-linux-x86_64.txt` file pins Qt alone; it does not
 provide this complete backend dependency closure. Install the root package after
 the locked dependencies with `--no-deps` so that step retains their versions.

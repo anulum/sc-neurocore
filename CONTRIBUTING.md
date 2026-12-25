@@ -149,7 +149,9 @@ and must not create duplicate scientific provenance.
 
 The federation archive tests use the production Studio frontend build. Run
 `npm ci` and `npm run build` in `studio/frontend` before running
-`tests/test_federation/test_studio_remote_bundle.py` with pytest.
+`tests/test_federation/test_studio_remote_bundle.py` with pytest. On an x86_64
+processor without AVX2 the build needs the bundler's WebAssembly binary; the
+[installation manual](docs/studio/manual/installation.md) has the commands.
 
 Benchmark records bind the digests of the sources they were measured on, and
 the benchmark coverage census says which records still describe the sources in

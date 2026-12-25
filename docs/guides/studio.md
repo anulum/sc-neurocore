@@ -1193,7 +1193,7 @@ Production build:
 
 ```bash
 cd studio/frontend
-npm run build   # → studio/frontend/dist/
+npm run build   # → studio/frontend/dist/; an x86_64 processor needs AVX2, see the installation manual
 ```
 
 A checkout's `sc-neurocore studio` serves this build once it exists, and the
