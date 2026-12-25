@@ -165,3 +165,67 @@ test("selecting a cell replays the seed that produced its fresh heatmap", async 
   expect(trace.experiment?.randomness.seed).toBe(seed);
   expect(Number((trace.spike_count * 1000 / duration).toFixed(2))).toBe(rate);
 });
+
+test("a heatmap goes on without the page's connection, and is drawn from the same job once it is back", async ({ page, context, request, baseURL }) => {
+  test.setTimeout(180_000);
+  const origin = new URL(baseURL ?? "").origin;
+  const project = `heatmap-without-connection-${Date.now()}`;
+  await page.addInitScript(() => {
+    localStorage.setItem("sc-studio-onboarding-dismissed", "true");
+  });
+  const saved = await page.request.post(origin + "/api/project/save", {
+    headers: { "Sec-Fetch-Site": "none", Origin: origin },
+    data: { name: project, state: {
+      sourceMode: "model", selectedModelName: "Izhikevich2007Neuron", modelParams: { a: 0.025, b: -4 },
+      current: 500, dt: 0.1, duration: 200, protocol: "constant", trial: "replay",
+    } },
+  });
+  await expect(saved).toBeOK();
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} r1`, exact: true }).click();
+  await page.getByRole("tab", { name: "2-D sweep", exact: true }).click();
+  const axes = page.getByRole("group", { name: "Sweep parameters", exact: true }).getByRole("combobox");
+  await axes.nth(0).selectOption("a");
+  await axes.nth(1).selectOption("b");
+
+  // Every submission counts, also one that the page would make by itself later on.
+  const isSubmission = (sent: { method: () => string; url: () => string }) => sent.method() === "POST"
+    && new URL(sent.url()).pathname === "/api/analysis/jobs";
+  let submissions = 0;
+  page.on("request", (sent) => { if (isSubmission(sent)) submissions += 1; });
+  const submitted = page.waitForResponse((response) => isSubmission(response.request()));
+  await page.getByRole("button", { name: "Run async analysis", exact: true }).click();
+  const accepted = await submitted;
+  expect(accepted.ok()).toBe(true);
+  const { status_route: statusRoute } = await accepted.json() as { status_route: string };
+  await context.setOffline(true);
+
+  const control = page.getByTestId("analysis-job-control");
+  await expect(control.getByRole("alert")).toHaveText(
+    /^The service did not answer \(.+\)\. The job goes on there, and its state is asked for again\.$/, { timeout: 30_000 },
+  );
+  await expect(control.getByTestId("analysis-job-control-phase")).toHaveAttribute("data-phase", "unknown");
+  // Nothing invites the reader to start the same work a second time.
+  await expect(control.getByRole("button")).toBeDisabled();
+  await expect(page.locator("#studio-run-status")).toContainText("state not known, asking again");
+
+  // The service comes to its end meanwhile. This question does not pass through the page.
+  interface Reading { status: string; result: HeatmapResponse | null }
+  const read = async () => await (await request.get(new URL(statusRoute, origin).toString())).json() as Reading;
+  await expect.poll(async () => (await read()).status, { timeout: 120_000 }).toBe("completed");
+  const { result } = await read();
+  if (result === null) throw new Error("The completed heatmap has no result.");
+  const canvas = page.getByRole("img", { name: /Firing rate over a × b/ });
+  await expect(canvas).toHaveCount(0);
+
+  await context.setOffline(false);
+  await expect(canvas).toBeVisible({ timeout: 30_000 });
+  await expect(control.getByRole("alert")).toHaveCount(0);
+  await page.getByRole("button", { name: "Data table", exact: true }).click();
+  const rows = page.getByRole("table").last().getByRole("row");
+  for (const j of [0, result.y_values.length - 1]) {
+    await expect(rows.nth(j + 1).getByRole("cell")).toHaveText((result.rates[j] ?? []).map(String));
+  }
+  expect(submissions).toBe(1);
+});
