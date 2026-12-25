@@ -180,10 +180,9 @@ it("says nothing of them beside another run that was chosen meanwhile", async ()
 }, 300_000);
 
 it("drops what a run said of earlier ones, and says that it ended before it could take these", async () => {
-  // One sample in a batch and many steps for each: the second and last epoch is still going when the weights are delivered.
+  // One sample in a batch: the second and last epoch is still going when the weights are delivered.
   get().setTrainingConfig("epochs", 2);
   get().setTrainingConfig("batch_size", 1);
-  get().setTrainingConfig("timesteps", 100);
   await get().startTraining();
   await command(get().trainingJobId ?? "", "{");
   await shows(() => said().includes("refused before epoch") && get().trainingEpochs.length > 0);
