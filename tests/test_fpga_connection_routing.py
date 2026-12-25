@@ -169,7 +169,7 @@ def test_a_port_of_less_than_one_bit_is_refused() -> None:
         "signal_kind": "weight",
         "bit_width": 4 / 8,
     }
-    instance = SCNIRHierarchyInstance("cell", "cell", (SCNIRHierarchyPort(**port),))
+    instance = SCNIRHierarchyInstance("weights", "weight_rom", (SCNIRHierarchyPort(**port),))
     document = SCNIRDocument("test", (), (instance,))
     with pytest.raises(ValueError, match=r"^a Verilog literal needs at least one bit, not 0\.5$"):
         build_scnir_hierarchy_modules(document, weight_literals={port["stream_id"]: (1,)})

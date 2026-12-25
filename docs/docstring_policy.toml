@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6130
+expected_file_count = 6131
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -423,6 +423,10 @@ rationale = "The federation manifest stamps the version constant of its own sour
 [[file]]
 path = "tests/test_federation/test_studio_manifest_check.py"
 rationale = "Run the manifest command as a maintainer runs it, on right, stale and broken manifests."
+
+[[file]]
+path = "tests/test_fpga_scnir_hierarchy.py"
+rationale = "Hardware names of the hierarchy modules and ports, renamed with the reserved words"
 
 [[file]]
 path = "tests/test_fusion_multimodal_spike_times.py"

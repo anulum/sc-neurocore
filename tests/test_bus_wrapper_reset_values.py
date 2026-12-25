@@ -89,9 +89,9 @@ def test_a_parameter_that_is_not_named_starts_at_zero(tmp_path: Path, bus: BusPr
 def test_only_the_named_registers_differ_from_a_wrapper_without_values(bus: BusProtocol) -> None:
     """Zero is written as before, and no other line of the wrapper changes."""
     widths = {"P_A": 16, "P_B": 12, "P_C": 1}
-    plain = generate_bus_wrapper("cell", widths, bus=bus).splitlines()
+    plain = generate_bus_wrapper("leaky", widths, bus=bus).splitlines()
     given = {"P_B": (1 << 12) - 1, "P_A": 0, "P_C": 1}
-    loaded = generate_bus_wrapper("cell", widths, bus=bus, reset_values=given).splitlines()
+    loaded = generate_bus_wrapper("leaky", widths, bus=bus, reset_values=given).splitlines()
     changed = [new.strip() for old, new in zip(plain, loaded, strict=True) if old != new]
     assert changed == ["reg_p_b <= 12'd4095;", "reg_p_c <= 1'd1;"]
 
@@ -112,14 +112,14 @@ def test_a_value_that_no_register_can_hold_is_refused(
 ) -> None:
     """An unknown name, a wider or negative word and a number that is no word are named."""
     with pytest.raises(ValueError, match=reason):
-        generate_bus_wrapper("cell", {"P_A": 12}, bus=bus, reset_values=given)
+        generate_bus_wrapper("leaky", {"P_A": 12}, bus=bus, reset_values=given)
 
 
 def test_the_words_of_the_port_contract_are_reset_values() -> None:
     """What the compiler says about its module goes to the wrapper as it is."""
     ports = neuron_ports(_leaky(), 18, 9, param_ports=NAMES)
     text = generate_bus_wrapper(
-        "cell", ports.parameter_widths, data_width=18, reset_values=ports.parameters
+        "leaky", ports.parameter_widths, data_width=18, reset_values=ports.parameters
     )
     for name, word in {"rest": (1 << 18) - 128, "tau": 2048, "gain": 768}.items():
         assert f"reg_p_{name} <= 18'd{word};" in text

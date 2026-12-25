@@ -52,6 +52,7 @@ def _quantised_graph(
 
 
 def test_hierarchy_module_emits_scalar_packed_and_zero_outputs() -> None:
+    """One weight is assigned whole, two share a port, and an output without weights is zero."""
     instance = SCNIRHierarchyInstance(
         instance_id="nested",
         module_name="nested_boundary",
@@ -60,13 +61,13 @@ def test_hierarchy_module_emits_scalar_packed_and_zero_outputs() -> None:
             SCNIRHierarchyPort("flag", "output", "flag.stream", "spike", 1),
             SCNIRHierarchyPort("zero_word", "output", "zero.stream", "weight", 16),
             SCNIRHierarchyPort("scalar", "output", "scalar.weight", "weight", 16),
-            SCNIRHierarchyPort("packed", "output", "packed.weight", "weight", 32),
+            SCNIRHierarchyPort("pair", "output", "pair.weight", "weight", 32),
         ),
     )
 
     modules = build_scnir_hierarchy_modules(
         _document(instance),
-        weight_literals={"scalar.weight": (-1,), "packed.weight": (2, -3)},
+        weight_literals={"scalar.weight": (-1,), "pair.weight": (2, -3)},
     )
 
     source = modules["nested_boundary"]
@@ -74,11 +75,12 @@ def test_hierarchy_module_emits_scalar_packed_and_zero_outputs() -> None:
     assert "assign flag = 1'b0;" in source
     assert "assign zero_word = 16'sd0;" in source
     assert "assign scalar = 16'shffff;" in source
-    assert "assign packed[0 +: 16] = 16'sh0002;" in source
-    assert "assign packed[16 +: 16] = 16'shfffd;" in source
+    assert "assign pair[0 +: 16] = 16'sh0002;" in source
+    assert "assign pair[16 +: 16] = 16'shfffd;" in source
 
 
 def test_hierarchy_instance_block_wires_input_and_output_widths() -> None:
+    """The parent declares a wire of the right width for each port and ties the inputs to zero."""
     instance = SCNIRHierarchyInstance(
         instance_id="nested",
         module_name="nested_boundary",
@@ -100,6 +102,7 @@ def test_hierarchy_instance_block_wires_input_and_output_widths() -> None:
 
 
 def test_empty_hierarchy_instance_block_is_empty() -> None:
+    """Without an instance nothing is written; a port without a bit is refused."""
     assert build_scnir_hierarchy_instance_block((), data_width=16) == []
 
     invalid = SCNIRHierarchyInstance(
@@ -112,6 +115,7 @@ def test_empty_hierarchy_instance_block_is_empty() -> None:
 
 
 def test_hierarchy_contract_rejects_invalid_boundaries() -> None:
+    """No ports, a port without a bit and two modules of one name are refused."""
     empty = SCNIRHierarchyInstance("empty", "empty_module", ())
     with pytest.raises(ValueError, match="has no ports"):
         build_scnir_hierarchy_modules(_document(empty), weight_literals={})
@@ -142,20 +146,22 @@ def test_hierarchy_contract_rejects_invalid_boundaries() -> None:
 
 
 def test_packed_hierarchy_literal_width_must_be_divisible() -> None:
+    """Five weights cannot share a port of 24 bits in equal parts."""
     instance = SCNIRHierarchyInstance(
         "nested",
         "nested_boundary",
-        (SCNIRHierarchyPort("packed", "output", "packed.weight", "weight", 24),),
+        (SCNIRHierarchyPort("pair", "output", "pair.weight", "weight", 24),),
     )
 
     with pytest.raises(ValueError, match="not divisible by literal count"):
         build_scnir_hierarchy_modules(
             _document(instance),
-            weight_literals={"packed.weight": (1, 2, 3, 4, 5)},
+            weight_literals={"pair.weight": (1, 2, 3, 4, 5)},
         )
 
 
 def test_hierarchy_weight_literal_lookup_rejects_unknown_and_misaligned_streams() -> None:
+    """A stream of no connection and a width that its weights do not divide are refused."""
     connection = ConnectionSpec(
         "left",
         "right",
@@ -188,6 +194,7 @@ def test_hierarchy_weight_literal_lookup_rejects_unknown_and_misaligned_streams(
 
 
 def test_hierarchy_weight_lookup_ignores_non_weight_outputs_and_inputs() -> None:
+    """Inputs and spike outputs carry no weights, so nothing is looked up for them."""
     instance = SCNIRHierarchyInstance(
         "metadata",
         "metadata_module",
@@ -202,6 +209,7 @@ def test_hierarchy_weight_lookup_ignores_non_weight_outputs_and_inputs() -> None
 
 
 def test_weight_resolution_sanitises_non_identifier_connection_names() -> None:
+    """The stream of a connection is found under the hardware form of its two names."""
     connection = ConnectionSpec(
         "12 bad/name",
         "---",
@@ -219,6 +227,7 @@ def test_weight_resolution_sanitises_non_identifier_connection_names() -> None:
 
 
 def test_direct_builder_rejects_duplicate_and_undersized_semantic_weight_ports() -> None:
+    """Two sources of one weight stream and a port too narrow for its weights are refused."""
     population = NeuronSpec("target", "lif", 1)
     base_graph = _quantised_graph([population], [])
     first = SCNIRHierarchyInstance(
