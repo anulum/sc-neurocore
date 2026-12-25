@@ -8,6 +8,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 
+import { countText } from "../countText";
 import { boundedInteger } from "../adminFormParsers";
 import type { AdminAuditArchiveModel } from "../adminShell";
 
@@ -217,7 +218,7 @@ export default function AdminAuditArchiveSection({
             <span>{entry.disposition}</span>
             <strong>{entry.archiveId}</strong>
             <small>
-              {entry.jobId} - {entry.eventCount} rows - {entry.retainedEventCount} retained -
+              {entry.jobId} - {countText(entry.eventCount, "row")} - {entry.retainedEventCount} retained -
               {" "}{entry.finishedAt}
             </small>
           </div>

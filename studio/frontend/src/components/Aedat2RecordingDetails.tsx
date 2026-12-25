@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — AEDAT 2.0 recording details
 
+import { countText } from "../countText";
 import type { Aedat2RecordingResult } from "../api/recordingsApi";
 
 const LAYOUTS = {
@@ -35,7 +36,7 @@ export default function Aedat2RecordingDetails({ detail }: { detail: Aedat2Recor
     </dl>
     <ul aria-label="Original streams">
       {detail.streams.map(stream => <li key={stream.kind}>
-        {stream.kind.toUpperCase()} · {stream.records} records · {stream.selected ? "DVS conversion scope" : "Retained in original"}
+        {stream.kind.toUpperCase()} · {countText(stream.records, "record")} · {stream.selected ? "DVS conversion scope" : "Retained in original"}
       </li>)}
     </ul>
   </section>;

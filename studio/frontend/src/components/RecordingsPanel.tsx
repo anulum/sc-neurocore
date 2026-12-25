@@ -7,6 +7,7 @@
 // SC-NeuroCore — Standalone recording workflow
 
 import { useEffect, useRef, useState } from "react";
+import { countText } from "../countText";
 import {
   cancelRecording, discardRecording, downloadRecording, loadRecordingCatalogue,
   recordingStatus, stageRecording, submitRecording,
@@ -363,7 +364,7 @@ export default function RecordingsPanel() {
               </dl>
               <ul aria-label="Original streams">
                 {job.result.aedat4.streams.map(stream => <li key={stream.stream_id}>
-                  {stream.kind} · {stream.records} records · {stream.selected ? "DVS conversion scope" : "Retained in original"}
+                  {stream.kind} · {countText(stream.records, "record")} · {stream.selected ? "DVS conversion scope" : "Retained in original"}
                 </li>)}
               </ul>
             </section>

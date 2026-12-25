@@ -87,7 +87,7 @@ it("keeps clock diagnostics and trigger edges on their own Prophesee receipt typ
   expect(rawMarkup).not.toContain("Trigger edges");
   const hdf5Markup = renderToStaticMarkup(<PropheseeRecordingDetails result={hdf5} />);
   expect(hdf5Markup).toContain("Trigger edges");
-  expect(hdf5Markup).toContain("trigger 1 · 1 records · Retained in original");
+  expect(hdf5Markup).toContain("trigger 1 · 1 record · Retained in original");
   expect(hdf5Markup).toContain(conversion.digest);
   expect(hdf5Markup).not.toContain("Clock wraps");
 });
@@ -96,12 +96,14 @@ it("shows the event table's origin and preserves CSV or archive context separate
   const preview: TabularDvsRecordingResult["tabular_dvs"] = {
     format: "CSV", layout: "time-x-y-polarity", coordinate_origin: "lower_left",
     source_unit: "microsecond", ticks_per_second: "1000000", origin_ticks: "-8", spike_count: "3",
-    retained_csv_rows: { "1": "2" },
+    retained_csv_rows: { "1": "2", "2": "1" },
     streams: [{ stream_id: "0", geometry: ["128", "128"], records: "3", source_polarity: "zero_one" }],
   };
   const csv = renderToStaticMarkup(<TabularDvsRecordingDetails detail={preview} />);
   expect(csv).toContain("Lower left");
   expect(csv).toContain("IMU stream 1 · 2 rows · Retained in original");
+  expect(csv).toContain("IMU stream 2 · 1 row · Retained in original");
+  expect(csv).toContain("Stream 0 · 128 × 128 · 3 events");
   expect(csv).not.toContain("Archive context retained");
   const npz = renderToStaticMarkup(<TabularDvsRecordingDetails detail={{
     ...preview, format: "NPZ", coordinate_origin: "upper_left", retained_csv_rows: {}, conversion,

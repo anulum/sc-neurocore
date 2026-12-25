@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — DVS event table recording preview
 
+import { countText } from "../countText";
 import type { TabularDvsRecordingResult } from "../api/recordingsApi";
 
 /**
@@ -31,10 +32,10 @@ export default function TabularDvsRecordingDetails(
       </dl>
       <ul aria-label="DVS streams and retained records">
         {detail.streams.map(stream => <li key={stream.stream_id}>
-          Stream {stream.stream_id} · {stream.geometry.join(" × ")} · {stream.records} events
+          Stream {stream.stream_id} · {stream.geometry.join(" × ")} · {countText(stream.records, "event")}
         </li>)}
         {Object.entries(detail.retained_csv_rows).map(([stream, count]) => (
-          <li key={stream}>IMU stream {stream} · {count} rows · Retained in original</li>
+          <li key={stream}>IMU stream {stream} · {countText(count, "row")} · Retained in original</li>
         ))}
         {detail.format === "NPZ" && <li>Archive context retained in original</li>}
       </ul>

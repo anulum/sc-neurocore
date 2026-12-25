@@ -40,6 +40,8 @@ describe("training evidence model", () => {
     const unnamed = { dataset: "synthetic", epochs: 12, timesteps: 25 };
     expect(buildTrainingEvidenceModel(null, "idle", unnamed, null).configSummary)
       .toBe("synthetic, 12 epochs, default surrogate, 25 steps");
+    expect(buildTrainingEvidenceModel(null, "idle", { ...unnamed, epochs: 1, timesteps: 1 }, null).configSummary)
+      .toBe("synthetic, 1 epoch, default surrogate, 1 step");
   });
 
   it("describes the pending training action-evidence contract before submission", () => {

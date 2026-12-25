@@ -117,7 +117,7 @@ describe("studioGraphTable", () => {
     const row = at(studioGraphTable([input, hidden, output], [inputToHidden, hiddenToOutput]).rows, 1);
 
     expect(row.description).toBe(
-      "Hidden: 1 inhibitory AdEx neurons, no input; " +
+      "Hidden: 1 inhibitory AdEx neuron, no input; " +
         "1 incoming from Input (w=0.5 p=0.1); " +
         "1 outgoing to Output (w=-0.4 all d=2ms).",
     );

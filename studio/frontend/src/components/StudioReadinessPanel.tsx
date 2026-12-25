@@ -5,6 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio readiness panel
+import { countText } from "../countText";
 import type { StudioReadinessModel } from "../studioReadiness";
 
 /** The operator status the readiness checklist is derived from. */
@@ -35,7 +36,7 @@ export default function StudioReadinessPanel({
           <div className="studio-readiness-headline">{model.headline}</div>
           <div className="studio-readiness-subhead">{model.subhead}</div>
         </div>
-        <span>{model.blockingCount} blockers / {model.warningCount} warnings</span>
+        <span>{countText(model.blockingCount, "blocker")} / {countText(model.warningCount, "warning")}</span>
       </div>
       <div className="studio-readiness-list">
         {model.items.map((item) => (

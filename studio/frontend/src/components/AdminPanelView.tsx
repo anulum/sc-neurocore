@@ -8,6 +8,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 
+import { countText } from "../countText";
 import type { AdminIdentityAccountModel, AdminIdentityBrowserUserModel, AdminShellModel } from "../adminShell";
 import type { StudioEvidenceBundleRequest } from "../api/client";
 import {
@@ -556,7 +557,7 @@ export default function AdminPanelView({
               <span>{job.status}</span>
               <strong>{job.kind} - {job.jobId}</strong>
               <small>
-                {job.owner} - {job.executionModel} - {job.finishedAt} - {job.artifactCount} artefacts
+                {job.owner} - {job.executionModel} - {job.finishedAt} - {countText(job.artifactCount, "artefact")}
                 {" - "}{job.evidenceArtifactCount} evidence
                 {job.error ? ` - ${job.error}` : ""}
               </small>

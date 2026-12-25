@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Recoverable background graph calculation controls
 
+import { countText } from "../countText";
 import { graphJobActive } from "../graphJobs";
 import { useGraphJobs } from "../useGraphJobs";
 import { useStudioStore } from "../stores/studio";
@@ -43,7 +44,7 @@ export default function GraphJobsPanel() {
       {jobs.selected !== null && (
         <p role="status" data-testid="selected-graph-job">
           {jobs.selected.job_id}: {jobs.selected.status} · {jobs.selected.admission.projected_neuron_steps} neuron steps
-          {jobs.artifact !== null && ` · ${jobs.artifact.result.n_spikes} spikes · backend ${jobs.artifact.result.execution.backend.selected}`}
+          {jobs.artifact !== null && ` · ${countText(jobs.artifact.result.n_spikes, "spike")} · backend ${jobs.artifact.result.execution.backend.selected}`}
           {jobs.selected.error !== null && ` · ${jobs.selected.error}`}
         </p>
       )}

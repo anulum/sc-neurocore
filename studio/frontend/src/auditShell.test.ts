@@ -178,6 +178,10 @@ describe("audit shell state contract", () => {
     });
   });
 
+  it("counts one event in the singular", () => {
+    expect(summarizeAuditExport(auditExport()).headline).toBe("1 event, 0 denied");
+  });
+
   it("names no latest event for a log that holds none, and keeps it apart from an export that never arrived", () => {
     const none = summarizeAuditExport(auditExport({ event_count: 0, events: [], retained_event_count: 0 }));
     expect(none).toEqual({ ...summarizeAuditExport(null), sinkType: "jsonl", headline: "0 events, 0 denied" });

@@ -14,6 +14,7 @@
  * callback and is a function here.
  */
 
+import { countText } from "../countText";
 import { at } from "../arrayAt";
 import type {
   CharacterizeResponse,
@@ -285,7 +286,7 @@ export function drawNetworkView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   ]);
   const { n_spikes: spikes, mean_exc_rate: exc, mean_inh_rate: inh } = networkResult;
   const { top } = writeRows(ctx, legend, textRows(ctx, [
-    { text: `${String(spikes)} spikes, mean rates E ${String(exc)} Hz and I ${String(inh)} Hz`, colour: AXIS },
+    { text: `${countText(spikes, "spike")}, mean rates E ${String(exc)} Hz and I ${String(inh)} Hz`, colour: AXIS },
   ], frame.plotWidth));
   const rasterH = Math.floor((frame.height - top - frame.bottom) * 0.6);
   const rateH = frame.height - top - frame.bottom - rasterH - 10;

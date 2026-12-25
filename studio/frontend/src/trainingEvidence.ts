@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { countText } from "./countText";
 import type { TrainingConfig, TrainingEpochMetrics } from "./api/client";
 
 /** What the evidence strip states about a training run. */
@@ -45,9 +46,9 @@ export function buildTrainingEvidenceModel(
     actionKind: "studio.training.run",
     classification: "training",
     configSummary: config === null ? "not recorded" :
-      `${config.dataset}, ${config.epochs} epochs, ${
+      `${config.dataset}, ${countText(config.epochs, "epoch")}, ${
         config.model_kind === "qcfs_conversion" ? "QCFS conversion" : config.surrogate ?? "default surrogate"
-      }, ${config.timesteps} steps`,
+      }, ${countText(config.timesteps, "step")}`,
     evidenceArtifact: submitted ? "training/evidence.json" : "pending",
     jobId: submitted ? jobId : "not submitted",
     latestEpoch: latestEpoch === null ? "none" : String(latestEpoch.epoch),

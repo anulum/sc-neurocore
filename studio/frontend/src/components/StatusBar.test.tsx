@@ -159,6 +159,16 @@ describe("StatusBar", () => {
     });
   });
 
+  it("counts one neuron, one spike and one step in the singular", async () => {
+    useStudioStore.setState({
+      isSimulating: false, activeTab: "canvas", result: null, networkResult: null,
+      graphSimResult: { success: true, n_total: 1, n_spikes: 1, n_steps: 1, dt: 0.1 },
+    });
+    await withStatusBar((host) => {
+      expect(statusRegion(host).textContent).toBe("Network: 1 neuron, 1 spike, 1 step × 0.1 ms");
+    });
+  });
+
   it("shows a count the network result does not carry as unknown, never as zero", async () => {
     useStudioStore.setState({
       isSimulating: false, activeTab: "canvas", result: null, networkResult: null, graphSimResult: { success: true },

@@ -21,6 +21,7 @@
  * could drift from it.
  */
 
+import { countText } from "./countText";
 import type { PopulationNode, ProjectionEdge } from "./api/client";
 import { studioPopulationDriveLabel, studioProjectionLabel } from "./studioGraphRequests";
 import { studioGraphIssuesById, type StudioGraphIssueLocation } from "./studioGraphValidation";
@@ -139,7 +140,7 @@ function listed(connections: readonly StudioGraphTableConnection[]): string {
  * @returns One sentence carrying everything the row carries.
  */
 function describe(row: Omit<StudioGraphTableRow, "description">): string {
-  const identity = `${row.label}: ${row.count} ${row.neuronType} ${row.model} neurons, ${row.drive}`;
+  const identity = `${row.label}: ${countText(row.count, `${row.neuronType} ${row.model} neuron`)}, ${row.drive}`;
   const incoming =
     row.incoming.length === 0
       ? "no incoming projections"

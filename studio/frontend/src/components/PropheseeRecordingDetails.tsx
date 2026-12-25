@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Prophesee Studio recording details
 
+import { countText } from "../countText";
 import type { PropheseeHdf5RecordingResult, PropheseeRawRecordingResult } from "../api/recordingsApi";
 
 /**
@@ -36,7 +37,7 @@ export default function PropheseeRecordingDetails({
     </dl>
     <ul aria-label="Original streams">
       {detail.streams.map(stream => <li key={stream.kind + ":" + stream.stream_id}>
-        {stream.kind} {stream.stream_id} · {stream.records} records · {stream.selected ? "DVS conversion scope" : "Retained in original"}
+        {stream.kind} {stream.stream_id} · {countText(stream.records, "record")} · {stream.selected ? "DVS conversion scope" : "Retained in original"}
       </li>)}
     </ul>
   </section>;

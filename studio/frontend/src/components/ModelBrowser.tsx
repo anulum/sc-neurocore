@@ -7,6 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { countText } from "../countText";
 import { shortModelLabels } from "../modelShortName";
 import { useStudioStore } from "../stores/studio";
 import {
@@ -231,7 +232,7 @@ export function CatalogueHealth({ facets }: { facets: ModelFacets | null }) {
             }}
             title={facets.invalid_models.join(", ")}
         >
-            {facets.invalid_models.length} of {facets.total} models have unreadable
+            {facets.invalid_models.length} of {facets.total} models {facets.invalid_models.length === 1 ? "has" : "have"} unreadable
             metadata and cannot be browsed: {facets.invalid_models.join(", ")}
         </div>
     );
@@ -504,7 +505,7 @@ export default function ModelBrowser() {
                             key={tag}
                             pressed={tag === behaviorFilter}
                             onPress={() => { setBehaviorFilter(tag === behaviorFilter ? "" : tag); }}
-                            title={`${count} models under the other filters declare ${tag}`}
+                            title={`${countText(count, "model")} under the other filters ${count === 1 ? "declares" : "declare"} ${tag}`}
                             colour={BEHAVIOR_COLORS[tag]}
                         >
                             {tag} {count}

@@ -26,6 +26,7 @@ import {
   useStore,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { countText } from "../countText";
 import { useStudioStore } from "../stores/studio";
 import { capabilityById } from "../capabilityShell";
 import {
@@ -164,7 +165,7 @@ export function GraphResultSummary({ result }: { result: GraphSimResult }) {
       <span>Steps: {result.n_steps} × {result.dt} ms</span>
       {populations.map((population) => (
         <span key={population.id}>
-          {population.label}: {population.n_spikes} spikes, {population.mean_rate_hz.toFixed(1)} Hz
+          {population.label}: {countText(population.n_spikes, "spike")}, {population.mean_rate_hz.toFixed(1)} Hz
         </span>
       ))}
       <span>backend: {result.execution?.backend.selected ?? "?"}

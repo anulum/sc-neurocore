@@ -24,6 +24,7 @@
  * fresh one.
  */
 
+import { countText } from "./countText";
 import type {
   StudioAuditExport,
   StudioAuditQuarantineArchivePurgeResult,
@@ -248,7 +249,7 @@ export function summarizeAuditExport(
     latestBrowserAuthAction: latestBrowserAuth?.action ?? null,
     latestIdentityLifecycleAction: latestIdentityLifecycle?.action ?? null,
     latestTimestamp: latest?.timestamp_utc ?? null,
-    headline: `${exportPayload.event_count} events, ${denied} denied`,
+    headline: `${countText(exportPayload.event_count, "event")}, ${denied} denied`,
   };
 }
 

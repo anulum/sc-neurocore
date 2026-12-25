@@ -18,6 +18,7 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 
+import { countText } from "../countText";
 import {
   candidateJobArtifact,
   candidateReviewPacket,
@@ -256,7 +257,7 @@ export default function CandidatePanel() {
         ))}
         {run !== null && (
           <p style={{ margin: 0 }}>
-            {run.spike_count} spikes in {run.steps} steps
+            {countText(run.spike_count, "spike")} in {countText(run.steps, "step")}
             ({run.profile.method}, dt {run.profile.dt} {run.profile.time_unit}
             {" "}at {run.current} {run.units.current})
             {run.diverged_at_step !== null

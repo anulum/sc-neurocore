@@ -6,6 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio words for a firing pattern
 
+import { countText } from "./countText";
+
 /**
  * The name of a firing pattern as a reader sees it.
  *
@@ -29,5 +31,5 @@ export function firingPatternText(pattern: string, spikes?: number): string {
  * @returns The number with the right form of the noun.
  */
 export function spikeCountText(spikes: number): string {
-  return `${spikes} ${spikes === 1 ? "spike" : "spikes"}`;
+  return countText(spikes, "spike");
 }

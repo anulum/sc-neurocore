@@ -49,7 +49,7 @@ describe("StudioReadinessPanel", () => {
 
     expect(html).toContain("Readiness");
     expect(html).toContain("Readiness blocked");
-    expect(html).toContain("2 blockers / 1 warnings");
+    expect(html).toContain("2 blockers / 1 warning<");
     expect(html).toContain("Route policies");
     expect(html).toContain("Enable route policies");
     expect(html).toContain("Capabilities");

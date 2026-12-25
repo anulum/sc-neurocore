@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { countText } from "../countText";
 import { firingPatternText, spikeCountText } from "../firingPatternText";
 import { useStudioStore } from "../stores/studio";
 import { unopenedModel } from "../studioAnalysisState";
@@ -45,9 +46,9 @@ export default function StatusBar() {
       parts.push(`Network: ${graphErrors.length} problem${graphErrors.length === 1 ? "" : "s"} found`);
     } else if (graphSimResult?.success) {
       // A count the result does not carry is shown as unknown, never as zero.
-      parts.push(`Network: ${graphSimResult.n_total ?? "?"} neurons`);
-      parts.push(`${graphSimResult.n_spikes ?? "?"} spikes`);
-      parts.push(`${graphSimResult.n_steps ?? "?"} steps × ${graphSimResult.dt ?? "?"} ms`);
+      parts.push(`Network: ${countText(graphSimResult.n_total ?? "?", "neuron")}`);
+      parts.push(countText(graphSimResult.n_spikes ?? "?", "spike"));
+      parts.push(`${countText(graphSimResult.n_steps ?? "?", "step")} × ${graphSimResult.dt ?? "?"} ms`);
     } else if (graphSimResult) {
       parts.push("Network run refused", ...(graphSimResult.errors ?? []));
     }
@@ -56,7 +57,7 @@ export default function StatusBar() {
   } else if (activeTab === "network") {
     if (networkResult) {
       parts.push(`E-I Network: ${networkResult.n_exc}E/${networkResult.n_inh}I`);
-      parts.push(`${networkResult.n_spikes} spikes`);
+      parts.push(countText(networkResult.n_spikes, "spike"));
       parts.push(`E: ${networkResult.mean_exc_rate}Hz`);
       parts.push(`I: ${networkResult.mean_inh_rate}Hz`);
     }
