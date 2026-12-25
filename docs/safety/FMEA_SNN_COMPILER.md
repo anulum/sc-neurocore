@@ -29,7 +29,7 @@ IR graph construction → verification → SystemVerilog emission → Yosys synt
 | F07 | SV Emit | Reset state mismatch | Verilog initial values differ from Python | First-cycle divergence | S2 | Co-sim golden-model check | Shared reset constants |
 | F08 | Synthesis | Timing violation | Critical path through weight matrix | Clock constraint failure | S3 | Yosys/Vivado STA report | Pipeline registers on MAC |
 | F09 | Synthesis | Resource overflow | Network exceeds FPGA capacity | Place-and-route failure | S3 | Resource estimation pre-check | LUT/BRAM budget calculator |
-| F10 | Runtime | Metastability | Async input crossing clock domain | Glitch on spike bus | S1 | Double-FF synchronizer | CDC lint (Spyglass/Verilator) |
+| F10 | Runtime | Metastability | Async input crossing clock domain | Glitch on spike bus | S1 | Double-FF synchroniser | CDC lint (Spyglass/Verilator) |
 | F11 | Runtime | Refractory counter underflow | Off-by-one in counter | Extra spike per burst | S1 | Property-based test (Hypothesis) | Counter ≥ 0 assertion in RTL |
 | F12 | Training | Gradient explosion | Surrogate β too large | NaN weights after export | S1 | NaN guard in `to_sc_weights()` | Gradient clipping + β schedule |
 | F13 | Runtime | Silent accumulator saturation | Mixed Q8.8/Q16.16 or block-floating MAC exceeds accumulator range | Saturated output could be mistaken for valid control signal | S1 | `overflow_vector`, same-cycle `trap_event_vector`, sticky `trap_vector`, optional `SC_NEUROCORE_ASSERTIONS` | Saturate output, raise immediate trap event, latch per-lane trap until host clear |

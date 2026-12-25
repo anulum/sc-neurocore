@@ -81,7 +81,7 @@ measurements or routed timing results.
 cd hdl/formal && sby -f async_fifo.sby
 ```
 
-The job checks both a shared reset and the chiplet bridge's two synchronizers.
+The job checks both a shared reset and the chiplet bridge's two synchronisers.
 The latter share the assertion signal and release each side on its own clock.
 The cover traces show each side coming up first and a new word reaching the reader
 after reset discarded queued data. A reset on just one side falls outside this contract.
