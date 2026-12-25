@@ -194,6 +194,22 @@ describe("drawCharacterizeView", () => {
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)).toEqual([]);
   });
 
+  it("names the parameters first that change the rate the most, and says that there are more", () => {
+    // In the order of their declaration, the first of them without a measured change.
+    const declared = Object.entries({ g_na: null, g_k: 10, g_l: 0, e_na: 5, e_k: 50, e_l: 20, c_m: 15, phi: 40 })
+      .map(([param, change]) => ({ param, status: change === null ? "refused" as const : "measured" as const, rate_change: change }));
+    const named = (count: number) => {
+      const written = labels(characterised({ ...silent, sensitivity: declared.slice(0, count) }));
+      return written.slice(written.indexOf("Parameter sensitivity") + 1, written.findIndex((label) => label.startsWith("f-I curve")));
+    };
+    expect(named(8)).toEqual([
+      "e_k: 50 Hz change", "phi: 40 Hz change", "e_l: 20 Hz change", "c_m: 15 Hz change", "g_k: 10 Hz change",
+      "the first 5 of 8 tried; all are in the data table",
+    ]);
+    // What could not be measured stands last, behind a measured change of nothing; without a rest there is no word of one.
+    expect(named(5)).toEqual(["e_k: 50 Hz change", "g_k: 10 Hz change", "e_na: 5 Hz change", "g_l: 0 Hz change", "g_na: refused"]);
+  });
+
   describe("in a panel of any size", () => {
     /** More figures than a small panel has rows for. */
     const full: CharacterizeResponse = {
@@ -217,7 +233,7 @@ describe("drawCharacterizeView", () => {
       expect(rows.map(({ text }) => text)).toEqual([
         "Model Characterisation", "Pattern: regular firing", "Sampled onset: Unverified in this legacy", "result", "Max recorded rate: 0 Hz", "Spikes: 0",
         "ISI: 5 ms (CV=0)", "State Variable Ranges", "v: [-70, -20] mean=-55", "w: [0, 2] mean=1", "Parameter sensitivity",
-        "a: failed", "b: failed", "c: failed", "d: failed", "e: failed",
+        "a: failed", "b: failed", "c: failed", "d: failed", "e: failed", "the first 5 of 6 tried; all are in the", "data table",
       ]);
       expect(rows[0]?.at[1]).toBe(18);
       expect(rows.filter(({ bold }) => bold).map(({ text, colour }) => [text, colour])).toEqual([

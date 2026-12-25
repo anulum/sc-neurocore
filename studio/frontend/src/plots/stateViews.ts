@@ -24,6 +24,7 @@ import type {
 import {
   characterisationCurrentUnit,
   characterisationDomain,
+  characterisationRanking,
   characterisationSamples,
   characterisationSegments,
   characterisationSensitivity,
@@ -184,8 +185,12 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
 }
 
+/** How many parameters the picture of a characterisation names. */
+const NAMED_PARAMETERS = 5;
+
 /**
- * Draw a model's character: its state ranges beside its f-I curve.
+ * Draw a model's character: its state ranges and the parameters that change
+ * its rate the most, beside its f-I curve.
  *
  * @param ctx - The context to draw into.
  * @param frame - Where the view may draw.
@@ -197,6 +202,7 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
   const plain = (text: string, colour = light): PlotText => ({ text, colour });
   const heading = (text: string): PlotText => ({ text, colour: blue, heading: true });
   const { max_rate: maxRate, stats } = charResult;
+  const tried = characterisationRanking(charResult.sensitivity ?? []);
   const texts = [
     heading("Model Characterisation"),
     plain(`Pattern: ${charResult.pattern.description}`),
@@ -210,7 +216,9 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
       plain(`${name}: [${String(min)}, ${String(max)}] mean=${String(mean)}`, grey)),
     plain(""),
     heading("Parameter sensitivity"),
-    ...(charResult.sensitivity ?? []).slice(0, 5).map((row) => plain(`${row.param}: ${characterisationSensitivity(row)}`, grey)),
+    ...tried.slice(0, NAMED_PARAMETERS).map((row) => plain(`${row.param}: ${characterisationSensitivity(row)}`, grey)),
+    ...(tried.length > NAMED_PARAMETERS
+      ? [plain(`the first ${String(NAMED_PARAMETERS)} of ${String(tried.length)} tried; all are in the data table`, grey)] : []),
   ];
   // The text stands left of the curve and the numbers of its axis, or above them where the plot is too narrow for both.
   const beside = frame.plotWidth >= 560;

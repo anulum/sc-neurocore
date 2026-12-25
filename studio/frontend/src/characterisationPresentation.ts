@@ -123,6 +123,18 @@ export function characterisationDomain(samples: CharacterizeSample[]): string {
 }
 
 /**
+ * Put the parameters first that change the firing rate the most.
+ *
+ * The service lists them in the order in which the model declares them.
+ *
+ * @param rows - The parameter observations.
+ * @returns The same observations, those without a measured change last.
+ */
+export function characterisationRanking(rows: readonly CharacterizeSensitivity[]): CharacterizeSensitivity[] {
+  return [...rows].sort((a, b) => (b.rate_change ?? -1) - (a.rate_change ?? -1));
+}
+
+/**
  * Describe a parameter perturbation and why it may be unmeasured.
  *
  * @param row - The parameter observation.
