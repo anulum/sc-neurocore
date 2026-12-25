@@ -22,6 +22,17 @@ from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording,
 MAX_FILES = 256
 
 
+def _file_key(path: Path) -> Path | tuple[int, int]:
+    """Compare existing files by identity and prospective files by resolved path."""
+    resolved = path.resolve()
+    try:
+        info = resolved.stat()
+    except OSError:
+        # Missing or unreadable inputs still get individual error receipts.
+        return resolved
+    return info.st_dev, info.st_ino
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Write ordered JSON receipts and return a nonzero status on any file error."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -73,8 +84,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if any("\x00" in str(path) for path in args.inputs):
             raise ValueError("input paths cannot contain null characters")
-        sources = {path.resolve() for path in args.inputs}
-        targets = {path.resolve() for path in outputs}
+        sources = {_file_key(path) for path in args.inputs}
+        targets = {_file_key(path) for path in outputs}
     except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
     if sources & targets or len(targets) != len(outputs):

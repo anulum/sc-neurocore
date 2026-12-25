@@ -179,3 +179,40 @@ def test_incomplete_pcm_in_batch(tmp_path: Path, capsys: pytest.CaptureFixture[s
     assert "18 data bytes" in rows[1]["error"] and "4 bytes per frame" in rows[1]["error"]
     assert [Path(r["output"]).exists() for r in rows] == [True, False, True]
     assert [rows[i]["file"]["rows"] for i in (0, 2)] == [4, 5]
+
+
+@pytest.mark.parametrize("mode", ["encode", "decode"])
+@pytest.mark.parametrize("linked_to", ["input", "output"])
+def test_hard_link_conflict_before_first_conversion(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    mode: str,
+    linked_to: str,
+) -> None:
+    """Reject a later hard-link collision without publishing an earlier result."""
+    inputs = [tmp_path / f"source{i}.npy" for i in range(3)]
+    for path in inputs:
+        np.save(path, np.eye(4, dtype=np.int8))
+    common = ["--output-dir", str(tmp_path), "--backend", "python"]
+    command = ["encode", *common, "--codec", "isi", "--variant", "lossless"]
+    suffix = ".sc-codec"
+    if mode == "decode":
+        assert main([*command, *map(str, inputs)]) == 0
+        inputs = [Path(row["output"]) for row in receipts(capsys)]
+        command = ["decode", *common]
+        suffix = ".npz"
+    outputs = [tmp_path / (path.name + suffix) for path in inputs]
+    other = inputs[0]
+    if linked_to == "output":
+        other = outputs[1]
+        other.write_bytes(b"existing result")
+    outputs[2].hardlink_to(other)
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    with pytest.raises(SystemExit) as error:
+        main([*command, *map(str, inputs)])
+    assert error.value.code == 2
+    captured = capsys.readouterr()
+    assert "outputs must be distinct" in captured.err
+    assert not captured.out
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+    assert outputs[2].samefile(other)

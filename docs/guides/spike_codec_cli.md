@@ -243,8 +243,10 @@ Use the same source options as for a single file, including `--rows` and
 Supply 1 to 256 inputs in order. The example processes one recording at a
 time with bounded frames. Split longer lists to fit the host command-line
 limit. Duplicate destinations, destinations overlapping input paths and
-missing output directories cause a usage error before conversion. Use
-separate batches for files with the same basename.
+missing output directories cause a usage error before conversion. This
+includes existing destinations that link to the same file as an input or
+another destination through a symbolic link or a hard link. Use separate
+batches for files with the same basename.
 
 Each completed request prints one flushed JSON line with `index` (starting
 at zero), `input`, `output` and `ok`. Success includes the selected backend
