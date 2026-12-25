@@ -206,6 +206,11 @@ A refusal is HTTP 409 with the revision that is actually current:
 }
 ```
 
+Two other cases have a sentence of their own in `reason`. When the request asked
+for a new project, `expected_revision` is `null`, and the sentence says that a
+project with this name exists. This holds for a fork, a branch and an import, too.
+When no project has the name, `actual_revision` is 0, and the sentence says so.
+
 The conflict is translated once, in the Studio API error boundary, because
 `WorkspaceConflict` is a `ValueError`: a route that forgot it would report
 "invalid input" for a save that was perfectly valid and merely arrived second.

@@ -71330,14 +71330,14 @@ Raised when a non-admin caller attempts to modify another user's workspace.
 
 
 ### Class `WorkspaceConflict`
-Raised when a save is made from a revision that is no longer current.
+Raised when a save is made from a revision that is not the current one.
 
 Attributes
 ----------
 expected : int or None
-    The revision the caller believed was current.
+    The revision the caller believed was current; None when the workspace should be new.
 actual : int
-    The revision that is current.
+    The revision that is current; 0 when there is no workspace of this name.
 code : str, default="workspace_conflict"
     The error code of the public detail.
 

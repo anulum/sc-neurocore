@@ -200,6 +200,84 @@ def test_a_deleted_project_waits_while_its_name_is_in_use(
     assert [entry["token"] for entry in waiting] == [other.json()["token"]]
 
 
+def _exported(client: TestClient) -> dict[str, object]:
+    """Return the portable document of the project ``source``."""
+    document: dict[str, object] = client.get("/api/project/source/export?revision=1").json()
+    return document
+
+
+@pytest.mark.parametrize(
+    ("route", "request_body"),
+    [
+        ("save", lambda client: {"name": "reviewed", "state": STATE}),
+        ("save", lambda client: {"name": "reviewed", "state": STATE, "expected_revision": None}),
+        ("source/fork", lambda client: {"new_name": "reviewed"}),
+        (
+            "source/branch-refused-edit",
+            lambda client: {"base_revision": 1, "state": STATE, "branch_name": "reviewed"},
+        ),
+        ("import", lambda client: {"name": "reviewed", "document": _exported(client)}),
+    ],
+    ids=["save", "save as new", "fork", "branch", "import"],
+)
+def test_new_work_under_a_name_in_use_is_told_so(
+    client: TestClient,
+    tmp_path: Path,
+    route: str,
+    request_body: Callable[[TestClient], dict[str, object]],
+) -> None:
+    """Name the project that is there, change nothing, and accept the work under a free name."""
+    _save(client, "source", STATE, None)
+    _save(client, "reviewed", LIVE, None)
+    _save(client, "reviewed", LIVE, 1)
+    body = request_body(client)
+    before = _stored(tmp_path / "projects")
+
+    refusal = client.post(f"/api/project/{route}", json=body)
+
+    assert refusal.status_code == 409
+    assert refusal.json()["detail"] == {
+        "actual_revision": 2,
+        "error": "workspace_conflict",
+        "expected_revision": None,
+        "reason": (
+            "a project with this name exists already, at revision 2. Nothing was changed. Use "
+            "another name, or open that project and go on from there."
+        ),
+    }
+    assert _stored(tmp_path / "projects") == before
+    (name,) = (key for key, value in body.items() if value == "reviewed")
+    accepted = client.post(f"/api/project/{route}", json={**body, name: "free"})
+    assert accepted.status_code == 200
+    assert client.get("/api/project/load/free").json()["state"] == STATE
+
+
+def test_a_save_on_a_project_that_is_gone_offers_a_new_one(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Say that the project is missing, not that somebody moved it to revision 0."""
+    _save(client, "reviewed", STATE, None)
+    assert client.delete("/api/project/reviewed").status_code == 200
+    before = _stored(tmp_path / "projects")
+    body = {"name": "reviewed", "state": LIVE}
+
+    refusal = client.post("/api/project/save", json={**body, "expected_revision": 1})
+
+    assert refusal.status_code == 409
+    assert refusal.json()["detail"] == {
+        "actual_revision": 0,
+        "error": "workspace_conflict",
+        "expected_revision": 1,
+        "reason": (
+            "no project has this name, so nothing was saved on its revision 1. Save the work as "
+            "a new project."
+        ),
+    }
+    assert _stored(tmp_path / "projects") == before
+    assert client.post("/api/project/save", json=body).status_code == 200
+    assert client.get("/api/project/load/reviewed").json()["state"] == LIVE
+
+
 def test_refused_branch_name_leaves_the_edit_available_for_a_named_branch(
     client: TestClient,
 ) -> None:

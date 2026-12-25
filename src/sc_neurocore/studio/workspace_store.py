@@ -95,14 +95,14 @@ class WorkspaceAccessDenied(PermissionError):
 
 
 class WorkspaceConflict(ValueError):
-    """Raised when a save is made from a revision that is no longer current.
+    """Raised when a save is made from a revision that is not the current one.
 
     Attributes
     ----------
     expected : int or None
-        The revision the caller believed was current.
+        The revision the caller believed was current; None when the workspace should be new.
     actual : int
-        The revision that is current.
+        The revision that is current; 0 when there is no workspace of this name.
     code : str, default="workspace_conflict"
         The error code of the public detail.
     """
@@ -116,7 +116,17 @@ class WorkspaceConflict(ValueError):
 
     @staticmethod
     def _reason(expected: int | None, actual: int) -> str:
-        """Return the sentence for the caller."""
+        """Return the sentence for the caller, who asked for a new workspace or a known one."""
+        if expected is None:
+            return (
+                f"a project with this name exists already, at revision {actual}. Nothing was "
+                "changed. Use another name, or open that project and go on from there."
+            )
+        if not actual:
+            return (
+                f"no project has this name, so nothing was saved on its revision {expected}. "
+                "Save the work as a new project."
+            )
         return (
             f"the workspace moved to revision {actual} while you were editing revision "
             f"{expected}; reload and reapply your change."
