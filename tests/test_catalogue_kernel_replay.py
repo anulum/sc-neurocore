@@ -17,7 +17,7 @@ import pytest
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.models.brunel_wang import BrunelWangNeuron
-from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from tests.bit_true_cosim_support import _q_input
 from tests.bit_true_drive_support import execute, kernel_words
 from tests.engine_requirement import require_engine
@@ -131,3 +131,29 @@ def test_amari_field(mode: str, current: float, tmp_path: Path) -> None:
     rows = _compare(neuron, (current,) * 64, 32, mode, tmp_path)
     assert all(row[0] == 0 and len(set(row[1:])) == 1 for row in rows)
     assert rows[-1][1] * current > 0
+
+
+@pytest.mark.parametrize("mode", ["lut-v1", "v2"])
+def test_amari_ring_with_changing_activity(mode: str, tmp_path: Path) -> None:
+    """Distinguish the opposite site from both neighbours as each site crosses zero."""
+    schema = load_schema("amari_field")
+    initial = (0.25, 0.0, -0.125, -0.0625)
+    schema["state"] = {f"u{i}": value for i, value in enumerate(initial)}
+    neuron = UniversalNeuron(schema).to_equation_neuron()
+    drives = (0.0,) * 8 + (0.5,) * 16 + (-1.0,) * 24 + (0.75,) * 16
+    rows = _compare(neuron, drives, 32, mode, tmp_path)
+
+    # Q16.16 coefficients of the periodic kernel in order of increasing offset.
+    weights = (49152, 6352, -4778, 6352)
+    state = [int(value * 65536) for value in initial]
+    for step, current in enumerate(drives):
+        active = [word > 0 for word in state]
+        for i, word in enumerate(state):
+            total = sum(weight for j, weight in enumerate(weights) if active[(i + j) % 4])
+            delta = (total >> 1) + int(current * 65536) - word
+            # Divide by tau toward zero, then apply dt with an arithmetic shift.
+            slope = (abs(delta) // 10) * (-1 if delta < 0 else 1)
+            state[i] = word + (slope >> 1)
+        assert rows[step] == [0, *state], step
+    for site in range(1, 5):
+        assert {row[site] > 0 for row in rows} == {False, True}
