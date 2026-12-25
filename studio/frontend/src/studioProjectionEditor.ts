@@ -277,6 +277,17 @@ export function studioProjectionEdit(
 }
 
 /**
+ * Name a projection by the two populations that it joins.
+ *
+ * @param projection - The projection.
+ * @param labels - The label of every population under its identifier.
+ * @returns Both labels, or the identifier of a population that is gone.
+ */
+export function studioProjectionEnds(projection: ProjectionEdge, labels: ReadonlyMap<string, string>): string {
+  return `${labels.get(projection.source) ?? projection.source} → ${labels.get(projection.target) ?? projection.target}`;
+}
+
+/**
  * Return how the editor names the projection it is editing.
  *
  * The endpoints, because that is how the canvas draws it and how a located
@@ -290,8 +301,5 @@ export function studioProjectionTitle(
   projection: ProjectionEdge,
   populations: readonly PopulationNode[],
 ): string {
-  const labels = new Map(populations.map((population) => [population.id, population.label]));
-  const source = labels.get(projection.source) ?? projection.source;
-  const target = labels.get(projection.target) ?? projection.target;
-  return `${source} → ${target}`;
+  return studioProjectionEnds(projection, new Map(populations.map((population) => [population.id, population.label])));
 }

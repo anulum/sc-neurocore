@@ -862,6 +862,9 @@ test("a projection chosen on the canvas is marked, edited and deleted alone", as
     await node(from).locator(".react-flow__handle.source").dragTo(node(to).locator(".react-flow__handle.target"));
     drawn += 1;
     await expect(edges).toHaveCount(drawn);
+    // A screen reader hears the labels, on the canvas as in the editors.
+    await expect(page.getByRole("group", { name: `Population ${from}`, exact: true })).toHaveCount(1);
+    await expect(page.getByRole("group", { name: `Projection ${from} → ${to}`, exact: true })).toHaveCount(1);
   }
   await expect(chosen).toHaveCount(0);
 
@@ -870,6 +873,7 @@ test("a projection chosen on the canvas is marked, edited and deleted alone", as
     await page.keyboard.press(choose);
     await expect(chosen).toHaveCount(1);
     await expect(editor).toBeVisible();
+    await expect(editor).toHaveAccessibleName(await chosen.getAttribute("aria-label") ?? "");
     // The line shows what the key will take.
     const line = chosen.locator(".react-flow__edge-path");
     await expect(line).toHaveCSS("stroke", "rgb(79, 195, 247)");

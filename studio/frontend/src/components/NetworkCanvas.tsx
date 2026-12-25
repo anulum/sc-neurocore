@@ -42,6 +42,7 @@ import {
   studioPopulationDriveLabel,
   studioProjectionLabel,
 } from "../studioGraphRequests";
+import { studioProjectionEnds } from "../studioProjectionEditor";
 import type { GraphSimResult } from "../api/client";
 import { saturatedPopulations, saturationWarning } from "../networkSaturation";
 import { markRender } from "../renderTiming";
@@ -250,6 +251,8 @@ export default function NetworkCanvas() {
       selected: selected.has(p.id),
       type: "population",
       position: p.position,
+      // Without a name a screen reader reads the instructions for a node, and not which one it is on.
+      ariaLabel: `Population ${p.label}`,
       data: {
         label: p.label, model: p.model, count: p.count, neuron_type: p.neuron_type,
         drive: studioPopulationDriveLabel(p.drive),
@@ -258,9 +261,14 @@ export default function NetworkCanvas() {
     [graphPopulations, selected],
   );
 
-  const edges: Edge[] = useMemo(() =>
-    graphProjections.map((e) => ({
+  // As text, so that a moved population does not build every projection again.
+  const populationLabels = JSON.stringify(graphPopulations.map(({ id, label }) => [id, label]));
+  const edges: Edge[] = useMemo(() => {
+    const labels = new Map(JSON.parse(populationLabels) as [string, string][]);
+    return graphProjections.map((e) => ({
       id: e.id,
+      // The name of its editor. The library would say the internal identifiers of both populations.
+      ariaLabel: `Projection ${studioProjectionEnds(e, labels)}`,
       selected: e.id === selectedProjectionId,
       source: e.source,
       target: e.target,
@@ -274,9 +282,8 @@ export default function NetworkCanvas() {
       // The default label plate is white, which left the muted label text
       // unreadable on it.
       labelBgStyle: { fill: "var(--bg-secondary)" },
-    })),
-    [graphProjections, selectedProjectionId],
-  );
+    }));
+  }, [graphProjections, populationLabels, selectedProjectionId]);
 
   // The render timing spec reads this mark: the network view, as canvas or as
   // table, drew the graph's current populations and projections.

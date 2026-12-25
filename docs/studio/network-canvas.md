@@ -347,9 +347,10 @@ control found using the divider token fails the suite. A one-sided
 ## Reading the graph without the canvas
 
 A node-and-edge diagram carries its meaning in positions and arrows, and
-neither survives a screen reader: the canvas reports a list of draggable boxes
-and says nothing about what is connected to what. The **Table view** toggle
-states the topology instead of drawing it.
+neither survives a screen reader: the canvas names each population and each
+projection by its labels, such as `Projection Exc 0 → Inh 1`, one after the
+other, and gives no overview of what is connected to what. The **Table view**
+toggle states the topology instead of drawing it.
 
 The table holds one row per population. The population is the row header, so a
 screen reader announces which population a cell belongs to, and the row also

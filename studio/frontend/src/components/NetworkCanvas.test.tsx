@@ -419,6 +419,22 @@ describe("NetworkCanvas population editor", () => {
     useStudioStore.setState(pristine, true);
   });
 
+  it("names every population on the canvas by its label", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const names = () => [...container.querySelectorAll(".react-flow__node")].map((node) => node.getAttribute("aria-label"));
+
+    await act(async () => { root.render(<NetworkCanvas />); });
+    expect(names()).toEqual(["Population Input", "Population Output"]);
+    await act(async () => {
+      useStudioStore.setState({ graphPopulations: POPULATIONS.map((population) => ({ ...population, label: `${population.label} 2` })) });
+    });
+    expect(names()).toEqual(["Population Input 2", "Population Output 2"]);
+    await act(async () => { root.unmount(); });
+    container.remove();
+  });
+
   it("opens the editor on the selected population and fetches its contract", async () => {
     const container = document.createElement("div");
     document.body.append(container);
