@@ -148,8 +148,8 @@ hdl/
   formal/ (94 proof jobs)     -- catalogue model checks + legacy SC cores
 ```
 
-Formal verification inventory: **94 SymbiYosys proof jobs and 634 formal
-statements (428 assert, 135 assume, 71 cover)** in `hdl/formal/` and the inline
+Formal verification inventory: **94 SymbiYosys proof jobs and 639 formal
+statements (430 assert, 135 assume, 74 cover)** in `hdl/formal/` and the inline
 top-wrapper properties (22 non-catalogue jobs + **72 catalogue jobs** under
 `hdl/formal/catalogue/`). This counts unique job configurations and statements,
 including the inline `FORMAL` block in `hdl/sc_neurocore_top.v`; it is not a
