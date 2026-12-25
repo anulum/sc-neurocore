@@ -326,6 +326,40 @@ def test_a_seed_that_a_fresh_trial_does_not_use_refuses_nothing(
         assert 0 <= result["experiment"]["randomness"]["seed"] <= 65535
 
 
+def test_a_fresh_trial_of_a_model_that_draws_nothing_runs_as_asked(client: TestClient) -> None:
+    """There is no seed to choose, so the job repeats the run of the direct route.
+
+    The check before the job reads the parameters too: a value that the constructor of such a
+    model refuses is refused by both routes with one reason.
+    """
+    payload = {
+        "name": "LapicqueNeuron",
+        "params": {"tau": 9.0},
+        "duration": 40.0,
+        "current": 2.0,
+        "trial": "fresh",
+    }
+    direct = client.post("/api/models/simulate", json=payload)
+    assert direct.status_code == 200, direct.text
+    admitted = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
+    assert admitted.status_code == 200, admitted.text
+    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    for result in (direct.json(), record["result"]):
+        randomness = result["experiment"]["randomness"]
+        assert (randomness["seed"], randomness["seed_source"]) == (None, "none")
+        assert (randomness["trial"], randomness["effective_trial"]) == ("fresh", "replay")
+        assert result["experiment"]["parameters"]["tau"] == 9.0
+    assert record["result"]["states"] == direct.json()["states"]
+    assert record["result"]["spikes"] == direct.json()["spikes"] != []
+
+    payload = {**payload, "name": "AiharaMapNeuron", "params": {"k": 1.0}}
+    direct = client.post("/api/models/simulate", json=payload)
+    refused = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
+    assert (direct.status_code, refused.status_code) == (422, 422)
+    assert _reason(refused.json()) == _reason(direct.json())
+    assert _reason(refused.json())["reason"] == CONSTRUCTOR
+
+
 def test_a_fresh_trial_is_refused_for_what_its_inputs_decide(client: TestClient) -> None:
     """The fixed seed of the check hides no other fault, and an equation needs none."""
     for payload, field in (
