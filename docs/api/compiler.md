@@ -1344,7 +1344,10 @@ control or staged-data register is modified.
 
 The status map exposes `ready`, `busy`, `update_ack`, `trap_latched`,
 `shadow_loaded`, `applied`, `rollback_ack`, `checksum_valid`, and sticky
-`checksum_mismatch`/`invalid_selection`/`read_only_bank`/`partial_write` trap bits. Generated
+`checksum_mismatch`/`invalid_selection`/`read_only_bank`/`partial_write` trap bits.
+A commit that applied a loaded word sets `update_ack` and `applied`, and a rollback sets
+`rollback_ack`; they stay set until the control register is written again. The generated
+bank carries out each request on the clock that takes it, so its `busy` stays clear. Generated
 parameter-bank RTL reserves deterministic trap lanes for staged overflow,
 staged underflow, checksum mismatch, invalid bank/entry selection, and
 read-only bank or partial-write rejection before shadow loading: if a host payload cannot be represented as either a

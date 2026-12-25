@@ -180,6 +180,7 @@ def render_axi_live_parameter_bank(
         "",
         "    reg [DATA_WIDTH-1:0] reg_control;",
         "    reg [DATA_WIDTH-1:0] reg_status;",
+        "    reg [DATA_WIDTH-1:0] reg_acknowledged;",
         "    reg [DATA_WIDTH-1:0] reg_bank_select;",
         "    reg [DATA_WIDTH-1:0] reg_entry_index;",
         "    reg [DATA_WIDTH-1:0] reg_write_data_lo;",
@@ -400,6 +401,7 @@ def render_axi_live_parameter_bank(
             "            S_AXI_RVALID <= 1'b0;",
             "            reg_control <= {DATA_WIDTH{1'b0}};",
             "            reg_status <= STATUS_READY;",
+            "            reg_acknowledged <= {DATA_WIDTH{1'b0}};",
             "            reg_bank_select <= {DATA_WIDTH{1'b0}};",
             "            reg_entry_index <= {DATA_WIDTH{1'b0}};",
             "            reg_write_data_lo <= {DATA_WIDTH{1'b0}};",
@@ -479,6 +481,7 @@ def render_axi_live_parameter_bank(
             "                case (write_address)",
             "                    ADDR_CONTROL: begin",
             "                        reg_control <= write_word;",
+            "                        reg_acknowledged <= {DATA_WIDTH{1'b0}};",
             "                        if ((write_word & CTRL_UPDATE_VALID) != {DATA_WIDTH{1'b0}}) begin",
             "                            if (checksum_valid && !staged_update_fault && bank_entry_selection_valid && bank_update_writable) begin",
             "                            update_pulse <= 1'b1;",
@@ -527,7 +530,8 @@ def render_axi_live_parameter_bank(
             "                            if (reg_shadow_loaded) begin",
             "                                apply_pulse <= 1'b1;",
             "                                reg_shadow_loaded <= 1'b0;",
-            "                                reg_status <= STATUS_READY | STATUS_UPDATE_ACK | STATUS_APPLIED | trap_status_bit;",
+            "                                reg_status <= STATUS_READY | trap_status_bit;",
+            "                                reg_acknowledged <= STATUS_UPDATE_ACK | STATUS_APPLIED;",
             "                                case (reg_shadow_bank_select)",
         ]
     )
@@ -546,14 +550,15 @@ def render_axi_live_parameter_bank(
     lines.extend(
         [
             "                                    default: begin",
-            "                                        reg_status <= STATUS_READY | trap_status_bit;",
+            "                                        reg_acknowledged <= {DATA_WIDTH{1'b0}};",
             "                                    end",
             "                                endcase",
             "                            end",
             "                        end else if ((write_word & CTRL_ROLLBACK) != {DATA_WIDTH{1'b0}}) begin",
             "                            rollback_pulse <= 1'b1;",
             "                            reg_shadow_loaded <= 1'b0;",
-            "                            reg_status <= STATUS_READY | STATUS_ROLLBACK_ACK | trap_status_bit;",
+            "                            reg_status <= STATUS_READY | trap_status_bit;",
+            "                            reg_acknowledged <= STATUS_ROLLBACK_ACK;",
             "                            case (rollback_bank_select)",
         ]
     )
@@ -572,7 +577,7 @@ def render_axi_live_parameter_bank(
     lines.extend(
         [
             "                                default: begin",
-            "                                    reg_status <= STATUS_READY | trap_status_bit;",
+            "                                    reg_acknowledged <= {DATA_WIDTH{1'b0}};",
             "                                end",
             "                            endcase",
             "                        end",
@@ -600,7 +605,7 @@ def render_axi_live_parameter_bank(
             "                S_AXI_RRESP <= 2'b00;",
             "                case (S_AXI_ARADDR)",
             "                    ADDR_CONTROL: S_AXI_RDATA <= reg_control;",
-            "                    ADDR_STATUS: S_AXI_RDATA <= reg_status | trap_status_bit;",
+            "                    ADDR_STATUS: S_AXI_RDATA <= reg_status | trap_status_bit | reg_acknowledged;",
             "                    ADDR_BANK_SEL: S_AXI_RDATA <= reg_bank_select;",
             "                    ADDR_ENTRY_IDX: S_AXI_RDATA <= reg_entry_index;",
             "                    ADDR_DATA_LO: S_AXI_RDATA <= reg_write_data_lo;",

@@ -73,6 +73,7 @@ class _Host:
         self.bank = bank
         self._addresses = spec.control_register_addresses
         self._bits = spec.control_bits
+        self._status = spec.status_bits
 
     def write(self, register: str, word: int) -> None:
         """Store a word in a register."""
@@ -85,6 +86,15 @@ class _Host:
     def control(self, *names: str) -> None:
         """Write the control register with the named bits."""
         self.write("control", sum(self._bits[name] for name in names))
+
+    def acknowledged(self) -> set[str]:
+        """Return the requests that the status register reports as carried out."""
+        word = self.read("status")
+        return {
+            name
+            for name in ("busy", "update_ack", "applied", "rollback_ack")
+            if word & self._status[name]
+        }
 
     def stage(self, bank: int, entry: int, word: int, checksum: int | None = None) -> None:
         """Select an entry and fill the data and checksum registers."""
@@ -148,6 +158,38 @@ def test_a_rollback_forgets_the_loaded_word(host: _Host) -> None:
     host.control("commit")
     assert host.bank.words == _FIRST_WORDS | 5
     assert host.bank.pulses == {"update": 2, "apply": 1, "rollback": 1}
+
+
+def test_a_request_is_acknowledged_until_the_next_one(host: _Host) -> None:
+    """The status names the last request as long as the control register is not written."""
+    assert host.acknowledged() == set()
+    host.update(_WEIGHTS, 0, 5)
+    assert host.acknowledged() == set()
+    host.control("commit")
+    assert host.acknowledged() == {"update_ack", "applied"}
+    host.write("entry_index", 2)
+    host.bank.transfer("s", 0, 0b0001)
+    host.control("commit")
+    host.bank.transfer("s", 0, 0b1111)
+    assert host.read("read_data_lo") == 0
+    assert host.acknowledged() == {"update_ack", "applied"}
+    host.control("commit")
+    assert host.acknowledged() == set()
+
+
+def test_a_rollback_is_acknowledged_for_the_entry_that_was_loaded(host: _Host) -> None:
+    """The selection of the moment counts only when nothing is loaded."""
+    host.update(_WEIGHTS, 1, 5)
+    host.write("bank_select", 3)
+    host.control("rollback")
+    assert host.acknowledged() == {"rollback_ack"}
+    host.control("rollback")
+    assert host.acknowledged() == set()
+    host.write("bank_select", _BLOCKS)
+    host.control("rollback")
+    assert host.acknowledged() == {"rollback_ack"}
+    host.update(_WEIGHTS, 1, 5, checksum=1)
+    assert host.acknowledged() == set()
 
 
 @pytest.mark.parametrize(

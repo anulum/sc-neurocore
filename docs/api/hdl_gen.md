@@ -223,6 +223,8 @@ are these lines: a strobe is taken on a clock on which the ready line is high.
 Successful shadow loads also latch the accepted bank and entry index. Apply and
 rollback use that latched identity, preventing post-load writes to `bank_select`
 or `entry_index` from redirecting an in-flight coefficient update.
+The status register acknowledges the last request, `update_ack` with `applied` for a
+commit and `rollback_ack` for a rollback, until the control register is written again.
 The local regression artefact
 `benchmarks/results/local_python_2026-06-04_live_control_updates.json` records
 the generated update-sequence timing, static RTL regeneration timing, and
