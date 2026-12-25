@@ -67890,6 +67890,28 @@ Restore one deleted workspace under its original name.
 Restoring onto a name that is in use is refused rather than performed:
 overwriting a live workspace is the loss this store exists to prevent.
 
+Parameters
+----------
+token : str
+    The recovery token of the deleted workspace.
+actor : str | None, default=None
+    Authenticated principal checked against the owner of the workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The name with its revision and ``project_id``, or an ``error`` when no accessible
+    deleted workspace has the token.
+
+Raises
+------
+ProjectNameRefused
+    The token is no recovery token.
+WorkspaceNameTaken
+    The name is in use.
+
 ### Function `branch_refused_edit(name, state, *, base_revision, branch_name, owner, actor, is_admin, project_id)`
 Keep an edit a save conflict refused, as a branch of its own.
 
@@ -70794,9 +70816,10 @@ ValueError
     The token is not a single non-hidden path segment.
 KeyError
     No accessible deleted workspace carries that token.
-WorkspaceConflict
-    A live workspace already holds the name; restoring would overwrite
-    it, which is the loss this store exists to prevent.
+WorkspaceNameTaken
+    A live workspace already holds the name, also one that was saved before
+    revisions existed and was not opened since. Restoring would overwrite or
+    hide it, which is the loss this store exists to prevent.
 
 ### Function `export_workspace(store, name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document.
@@ -71315,10 +71338,21 @@ expected : int or None
     The revision the caller believed was current.
 actual : int
     The revision that is current.
+code : str, default="workspace_conflict"
+    The error code of the public detail.
 
 - **__init__**(\*, expected, actual)
 - **to_public_detail**()
   - Return the path-free public error detail.
+
+### Class `WorkspaceNameTaken`
+Raised when a deleted workspace cannot come back because its name is in use.
+
+Attributes
+----------
+code : str, default="workspace_name_taken"
+    The error code of the public detail.
+
 
 ### Class `WorkspaceRecoveryNeeded`
 Raised when revisions are stored but nothing records which of them is current.

@@ -26,11 +26,16 @@ from sc_neurocore.studio.api.security import _studio_principal_from_headers
 from sc_neurocore.studio.platform.bootstrap import bootstrap_studio_admin_identity
 from sc_neurocore.studio.platform.identity import (
     StudioIdentityAuthenticator,
-    StudioIdentityRefused,
     add_studio_browser_user_record,
     load_studio_identity_store,
 )
-from sc_neurocore.studio.workspace_store import UNOWNED_OWNER, WorkspaceStore
+from sc_neurocore.studio.platform.identity_refusals import StudioIdentityRefused
+from sc_neurocore.studio.workspace_store import (
+    UNOWNED_OWNER,
+    WorkspaceAccessDenied,
+    WorkspaceNameTaken,
+    WorkspaceStore,
+)
 from tests.studio_identity_admin_support import _write_identity_file
 
 STATE = {"note": "saved before owner ACLs"}
@@ -86,6 +91,23 @@ def test_an_unowned_trash_entry_is_not_restored_by_a_principal_named_local(
         with pytest.raises(KeyError):
             store.restore(token, actor=actor, is_admin=False)
     assert store.restore(token, actor="admin", is_admin=True) == "legacy"
+
+
+def test_an_old_file_is_not_hidden_by_the_restore_of_a_principal(tmp_path: Path) -> None:
+    """A name that an unopened file from before revisions has is in use for everyone."""
+    store = _store(tmp_path)
+    store.save("shared", {"note": "deleted"}, owner="alice", actor="alice", is_admin=False)
+    token = store.delete("shared", actor="alice", is_admin=False).name
+    document = {"name": "shared", "saved_at": 1.0, "version": "0.3.0", "state": {"note": "old"}}
+    (store.root / "shared.json").write_text(json.dumps(document), encoding="utf-8")
+
+    with pytest.raises(WorkspaceAccessDenied):
+        store.restore(token, actor="alice", is_admin=False)
+    with pytest.raises(WorkspaceNameTaken):
+        store.restore(token, actor="admin", is_admin=True)
+
+    assert store.load("shared")["state"] == {"note": "old"}
+    assert [entry["token"] for entry in store.deleted(actor="alice", is_admin=False)] == [token]
 
 
 @pytest.mark.parametrize("principal_id", ["local", "Local", " LOCAL "])

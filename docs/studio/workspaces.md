@@ -427,6 +427,22 @@ every revision it had.
 Restoring onto a name that is live again is refused. Overwriting a live
 workspace is the loss this store exists to prevent, and a refusal leaves both
 the live workspace and the trashed one intact.
+A project that was saved before revisions existed has its name too, also when
+nobody has opened it since. The refusal is HTTP 409:
+
+```json
+{
+  "detail": {
+    "actual_revision": 2,
+    "error": "workspace_name_taken",
+    "expected_revision": null,
+    "reason": "the name of the deleted project is in use. Nothing was changed: the deleted project stays in the trash, and what has the name stays as it is. To restore the deleted project, first delete the project that has its name now; that one can be restored later, too."
+  }
+}
+```
+
+`actual_revision` is the highest stored revision of the live project, or 0 when it
+has none yet. Library callers receive `WorkspaceNameTaken`, a `WorkspaceConflict`.
 
 The Studio projects panel shows the trash under **Deleted (restorable)** with a
 restore action per entry, so recovery does not require an API call.

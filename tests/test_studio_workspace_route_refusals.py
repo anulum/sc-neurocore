@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -25,6 +27,7 @@ from sc_neurocore.studio.platform import (
     RouteVisibility,
     StudioRuntimeSettings,
 )
+from sc_neurocore.studio.workspace_lock import LOCK_DIR
 from tests.test_studio_workspace_routes import STATE, _save
 from tests.test_studio_workspace_routes import client as client
 
@@ -97,6 +100,106 @@ def test_restore_without_token_leaves_the_copy_recoverable(client: TestClient) -
     assert client.get("/api/project/load/reviewed").json()["state"] == STATE
 
 
+LIVE = {**STATE, "note": "live"}
+
+
+def _save_live(client: TestClient, root: Path) -> None:
+    """Save another project under the name of the deleted one."""
+    _save(client, "reviewed", LIVE, None)
+
+
+def _copy_an_old_file(client: TestClient, root: Path) -> None:
+    """Bring a project that was saved before revisions existed and not opened since."""
+    document = {"name": "reviewed", "saved_at": 1.0, "version": "0.3.0", "state": LIVE}
+    (root / "reviewed.json").write_text(json.dumps(document), encoding="utf-8")
+
+
+def _damage_the_head(client: TestClient, root: Path) -> None:
+    """Leave a project whose record of the current revision cannot be read."""
+    _save_live(client, root)
+    (root / "reviewed" / "head.json").write_text("{", encoding="utf-8")
+
+
+def _lose_the_head(client: TestClient, root: Path) -> None:
+    """Leave the revisions of a project without a record of the current one."""
+    _save_live(client, root)
+    (root / "reviewed" / "head.json").unlink()
+
+
+def test_a_project_that_cannot_be_listed_keeps_its_name(client: TestClient, tmp_path: Path) -> None:
+    """A deleted project waits as well while a file stands where the live one keeps its revisions."""
+    revisions = tmp_path / "projects" / "reviewed" / "revisions"
+    _save(client, "reviewed", STATE, None)
+    token = client.delete("/api/project/reviewed").json()["token"]
+    _save_live(client, tmp_path)
+    kept = revisions.rename(tmp_path / "kept")
+    revisions.write_text("", encoding="utf-8")
+
+    refusal = client.post("/api/project/restore", json={"token": token})
+
+    assert refusal.status_code == 409
+    told = refusal.json()["detail"]
+    assert (told["error"], told["actual_revision"]) == ("workspace_name_taken", 0)
+    revisions.unlink()
+    kept.rename(revisions)
+    assert client.get("/api/project/load/reviewed").json()["state"] == LIVE
+
+
+def _stored(root: Path) -> dict[str, bytes]:
+    """Return every stored file but those of the locks."""
+    files = (path.relative_to(root) for path in root.rglob("*") if path.is_file())
+    return {str(path): (root / path).read_bytes() for path in files if path.parts[0] != LOCK_DIR}
+
+
+@pytest.mark.parametrize(
+    ("occupy", "revision", "readable"),
+    [
+        (_save_live, 1, True),
+        (_copy_an_old_file, 0, True),
+        (_damage_the_head, 1, False),
+        (_lose_the_head, 1, False),
+    ],
+)
+def test_a_deleted_project_waits_while_its_name_is_in_use(
+    client: TestClient,
+    tmp_path: Path,
+    occupy: Callable[[TestClient, Path], None],
+    revision: int,
+    readable: bool,
+) -> None:
+    """Say that the name is in use, keep both projects, and restore once the name is free."""
+    root = tmp_path / "projects"
+    _save(client, "reviewed", STATE, None)
+    token = client.delete("/api/project/reviewed").json()["token"]
+    occupy(client, root)
+    before = _stored(root)
+
+    refusal = client.post("/api/project/restore", json={"token": token})
+
+    assert refusal.status_code == 409
+    assert refusal.json()["detail"] == {
+        "actual_revision": revision,
+        "error": "workspace_name_taken",
+        "expected_revision": None,
+        "reason": (
+            "the name of the deleted project is in use. Nothing was changed: the deleted project "
+            "stays in the trash, and what has the name stays as it is. To restore the deleted "
+            "project, first delete the project that has its name now; that one can be restored "
+            "later, too."
+        ),
+    }
+    assert _stored(root) == before
+    if readable:
+        assert client.get("/api/project/load/reviewed").json()["state"] == LIVE
+
+    other = client.delete("/api/project/reviewed")
+    assert other.status_code == 200
+    assert client.post("/api/project/restore", json={"token": token}).status_code == 200
+    assert client.get("/api/project/load/reviewed").json()["state"] == STATE
+    waiting = client.get("/api/project/deleted").json()["deleted"]
+    assert [entry["token"] for entry in waiting] == [other.json()["token"]]
+
+
 def test_refused_branch_name_leaves_the_edit_available_for_a_named_branch(
     client: TestClient,
 ) -> None:
@@ -108,6 +211,10 @@ def test_refused_branch_name_leaves_the_edit_available_for_a_named_branch(
         "/api/project/save", json={"name": "source", "state": unsaved, "expected_revision": 1}
     )
     assert stale.status_code == 409
+    assert stale.json()["detail"]["reason"] == (
+        "the workspace moved to revision 2 while you were editing revision 1; reload and "
+        "reapply your change."
+    )
 
     body = {"base_revision": 1, "state": unsaved}
     refusal = client.post(

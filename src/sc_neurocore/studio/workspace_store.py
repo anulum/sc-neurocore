@@ -103,24 +103,55 @@ class WorkspaceConflict(ValueError):
         The revision the caller believed was current.
     actual : int
         The revision that is current.
+    code : str, default="workspace_conflict"
+        The error code of the public detail.
     """
 
+    code: str = "workspace_conflict"
+
     def __init__(self, *, expected: int | None, actual: int) -> None:
-        super().__init__(
+        super().__init__(self._reason(expected, actual))
+        self.expected = expected
+        self.actual = actual
+
+    @staticmethod
+    def _reason(expected: int | None, actual: int) -> str:
+        """Return the sentence for the caller."""
+        return (
             f"the workspace moved to revision {actual} while you were editing revision "
             f"{expected}; reload and reapply your change."
         )
-        self.expected = expected
-        self.actual = actual
 
     def to_public_detail(self) -> dict[str, object]:
         """Return the path-free public error detail."""
         return {
             "actual_revision": self.actual,
-            "error": "workspace_conflict",
+            "error": self.code,
             "expected_revision": self.expected,
             "reason": str(self),
         }
+
+
+class WorkspaceNameTaken(WorkspaceConflict):
+    """Raised when a deleted workspace cannot come back because its name is in use.
+
+    Attributes
+    ----------
+    code : str, default="workspace_name_taken"
+        The error code of the public detail.
+    """
+
+    code: str = "workspace_name_taken"
+
+    @staticmethod
+    def _reason(expected: int | None, actual: int) -> str:
+        """Return the sentence for the caller, which needs neither number."""
+        return (
+            "the name of the deleted project is in use. Nothing was changed: the deleted project "
+            "stays in the trash, and what has the name stays as it is. To restore the deleted "
+            "project, first delete the project that has its name now; that one can be restored "
+            "later, too."
+        )
 
 
 class WorkspaceRecoveryNeeded(ValueError):
@@ -1009,6 +1040,7 @@ __all__ = [
     "TRASH_DIR",
     "WorkspaceAccessDenied",
     "WorkspaceConflict",
+    "WorkspaceNameTaken",
     "WorkspaceReplaced",
     "WorkspaceRevision",
     "WorkspaceStore",

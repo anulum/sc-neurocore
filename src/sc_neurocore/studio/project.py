@@ -381,6 +381,28 @@ def restore_project(
 
     Restoring onto a name that is in use is refused rather than performed:
     overwriting a live workspace is the loss this store exists to prevent.
+
+    Parameters
+    ----------
+    token : str
+        The recovery token of the deleted workspace.
+    actor : str | None, default=None
+        Authenticated principal checked against the owner of the workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+
+    Returns
+    -------
+    dict[str, Any]
+        The name with its revision and ``project_id``, or an ``error`` when no accessible
+        deleted workspace has the token.
+
+    Raises
+    ------
+    ProjectNameRefused
+        The token is no recovery token.
+    WorkspaceNameTaken
+        The name is in use.
     """
     try:
         clean_token = validate_trash_token(token)

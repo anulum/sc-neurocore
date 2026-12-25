@@ -36,6 +36,7 @@ from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
 from sc_neurocore.studio.workspace_records import (
     project_identity,
     recorded_time,
+    revision_numbers,
     written_number,
 )
 from sc_neurocore.studio.workspace_schema import (
@@ -117,15 +118,21 @@ def _trash_revision(head: Mapping[str, Any]) -> int | None:
         return None
 
 
-def _conflict(expected: int | None, actual: int) -> Exception:
-    """Build a workspace conflict without importing the store at module scope.
+def _name_taken(workspace: Path) -> Exception:
+    """Build the refusal of a restore without importing the store at module scope.
 
     The store imports these helpers, so binding its exception here at import
-    time would close a cycle.
+    time would close a cycle. The head of the live workspace is not read, because
+    a damaged one takes the name as well, and so does one whose revisions cannot be
+    listed: its revision is told as 0.
     """
-    from sc_neurocore.studio.workspace_store import WorkspaceConflict
+    from sc_neurocore.studio.workspace_store import WorkspaceNameTaken
 
-    return WorkspaceConflict(expected=expected, actual=actual)
+    try:
+        stored = revision_numbers(workspace / "revisions")
+    except OSError:
+        stored = []
+    return WorkspaceNameTaken(expected=None, actual=max(stored, default=0))
 
 
 def _trash_owner_allowed(owner: str, *, actor: str | None, is_admin: bool) -> bool:
@@ -413,9 +420,10 @@ def restore_workspace(
         The token is not a single non-hidden path segment.
     KeyError
         No accessible deleted workspace carries that token.
-    WorkspaceConflict
-        A live workspace already holds the name; restoring would overwrite
-        it, which is the loss this store exists to prevent.
+    WorkspaceNameTaken
+        A live workspace already holds the name, also one that was saved before
+        revisions existed and was not opened since. Restoring would overwrite or
+        hide it, which is the loss this store exists to prevent.
     """
     clean_token = validate_trash_token(token)
     trash_root = (store.root / TRASH_DIR).resolve()
@@ -432,10 +440,14 @@ def restore_workspace(
         if source.is_symlink() or not source.is_dir():
             raise KeyError(clean_token)
         destination = store.workspace_dir(name)
-        if destination.exists() or destination.is_symlink():
+        if (
+            destination.exists()
+            or destination.is_symlink()
+            or store.document_to_adopt(name) is not None
+        ):
             if not store.owner_allowed(name, actor=actor, is_admin=is_admin):
                 raise _access_denied()
-            raise _conflict(None, store.head_revision(name) or 0)
+            raise _name_taken(destination)
         shutil.move(str(source), str(destination))
         return name
 
