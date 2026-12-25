@@ -11,19 +11,20 @@
  *
  * JavaScript can throw or reject with any value, not only an Error. An Error
  * shows its message, without the internal name of its class; any other value
- * shows its string form. An Error without a message, and a value with no
- * string form, such as an object without a prototype, still get a sentence:
- * a failure is never shown as nothing, and describing one never throws inside
- * the handler that caught it.
+ * shows its string form. A text that holds nothing to see (empty, or only
+ * blanks, line breaks and invisible characters), and a value with no string
+ * form, such as an object without a prototype, still get a sentence: a failure
+ * is never shown as nothing, and describing one never throws inside the
+ * handler that caught it.
  *
  * @param failure - What was thrown or rejected.
- * @returns The Error's message, the value's string form, or a fixed sentence.
+ * @returns The Error's message or the value's string form as it stands, or a fixed sentence.
  */
 export function failureText(failure: unknown): string {
   const undescribed = "The failure has no printable description.";
-  if (failure instanceof Error) return failure.message.length > 0 ? failure.message : undescribed;
   try {
-    return String(failure);
+    const text = failure instanceof Error ? failure.message : String(failure);
+    return /[^\s\p{Cc}\p{Cf}]/u.test(text) ? text : undescribed;
   } catch {
     return undescribed;
   }

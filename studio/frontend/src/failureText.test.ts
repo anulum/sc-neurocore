@@ -35,6 +35,25 @@ describe("failureText", () => {
     expect(failureText(new RangeError())).toBe("The failure has no printable description.");
   });
 
+  it.each([
+    ["an empty string", ""],
+    ["an empty list, whose string form is empty", []],
+    ["blanks", "   "],
+    ["a line break", "\r\n"],
+    ["an Error whose message is only blanks", new Error(" \t ")],
+    ["a no-break space and a zero-width space", "\u00a0\u200b"],
+    ["a control character", "\u0000"],
+  ])("gives a sentence for %s, which would show nothing", (_name, failure) => {
+    expect(failureText(failure)).toBe("The failure has no printable description.");
+  });
+
+  it("leaves a text with something to see exactly as it stands, blanks and line breaks included", () => {
+    expect(failureText("  0\n")).toBe("  0\n");
+    expect(failureText(new Error("\u200bč. 7\r\nretry"))).toBe("\u200bč. 7\r\nretry");
+    expect(failureText([""])).toBe("The failure has no printable description.");
+    expect(failureText(["", ""])).toBe(",");
+  });
+
   it("gives a sentence for a value with no string form instead of throwing", () => {
     const bare: unknown = Object.create(null);
     expect(() => String(bare)).toThrow(TypeError);
