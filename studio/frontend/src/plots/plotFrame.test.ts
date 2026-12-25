@@ -22,6 +22,7 @@ import {
   PLOT_TOP,
   plotFrame,
   preparePlotCanvas,
+  roomAround,
 } from "./plotFrame";
 import { drawPageCanvases, type Drawing } from "./plotTestSupport";
 
@@ -54,6 +55,22 @@ describe("plotFrame", () => {
     // caller refuses the canvas instead, and this records which of the two
     // does the refusing.
     expect(plotFrame(10, 300).plotWidth).toBeLessThan(0);
+  });
+});
+
+describe("roomAround", () => {
+  it("leaves a part of the range free on both sides", () => {
+    expect(roomAround(-60, 40, 0.05)).toEqual([-65, 45]);
+  });
+
+  it.each([[0, -1, 1], [5, 4, 6], [-65, -68.25, -61.75], [1e17, 9.5e16, 1.05e17]])("gives the constant %d a range of its own size", (value, least, most) => {
+    expect(roomAround(value, value, 0.05)).toEqual([least, most]);
+  });
+
+  it.each([-1, 1])("stays finite at the greatest number there is, times %d", (sign) => {
+    const ends = roomAround(sign * Number.MAX_VALUE, sign * Number.MAX_VALUE, 0.05);
+    expect(ends.every(Number.isFinite)).toBe(true);
+    expect(ends[1]).toBeGreaterThan(ends[0]);
   });
 });
 

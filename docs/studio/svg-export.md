@@ -61,7 +61,7 @@ for numerical measurements.
 
 ## Spikes and axis labels
 
-The service exporter shows every spike of the run at its recorded time, also when the
+Both exporters show every spike of the run at its recorded time, also when the
 server omits full-resolution state arrays. Spikes that fall into the same pixel column
 share one mark, which stands at the first of them. The figure says at its lower right how
 many spikes it shows, for example `15 spikes`, or `3333 spikes, 720 marks` when some share

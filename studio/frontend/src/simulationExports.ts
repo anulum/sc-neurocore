@@ -26,10 +26,23 @@ import { downloadBrowserArtefact } from "./browserArtefactDownload";
 import { downloadCanvasPng } from "./browserCanvasExport";
 import { fullDriveTrace, fullSampleTimes, fullStateNames, fullStateTrace, fullTraceUnavailableReason } from "./simulationRaw";
 import { at } from "./arrayAt";
+import { roomAround } from "./plots/plotFrame";
 import { PLOT_AXIS } from "./simulationPlotCanvas";
 
 /** The trace colours an exported SVG uses, in order. */
 const SVG_COLORS = ["#4fc3f7", "#81c784", "#ffb74d", "#e57373", "#ce93d8"] as const;
+
+/** How far a mark of a spike reaches down from the upper edge of the plot. */
+const SVG_MARK_LENGTH = 8;
+
+/** The side of the square that shows a trace of a single sample, which has no line. */
+const SVG_SAMPLE_SIDE = 4;
+
+/** The gridlines of an exported SVG divide its vertical axis into so many equal parts. */
+const SVG_AXIS_PARTS = 4;
+
+/** The most characters a number of the vertical axis has, so that it fits in front of it. */
+const SVG_NUMBER_ROOM = 10;
 
 /** Which format a run is being exported to. */
 export type SimulationExportKind = "csv" | "json" | "svg";
@@ -236,6 +249,90 @@ function* plotIndices(values: readonly number[]): Generator<number> {
   yield values.length - 1;
 }
 
+/** An axis: what a value is multiplied by before two are subtracted, its lower end times that, and its length times that. */
+interface SvgAxis { unit: number; low: number; span: number }
+
+/**
+ * Lay an axis between two values.
+ *
+ * Two finite numbers can be further apart than any number reaches; their halves cannot.
+ *
+ * @param low - The value at its beginning.
+ * @param high - The value at its end.
+ * @returns The axis; between two equal values it has the length one.
+ */
+function svgAxis(low: number, high: number): SvgAxis {
+  const unit = Math.max(Math.abs(low), Math.abs(high)) > Number.MAX_VALUE / 2 ? 0.5 : 1;
+  return { unit, low: low * unit, span: high * unit - low * unit || 1 };
+}
+
+/**
+ * Find a value on an axis.
+ *
+ * @param axis - The axis.
+ * @param value - The value.
+ * @returns Its place, from 0 at the beginning to 1 at the end.
+ */
+function placeOn(axis: SvgAxis, value: number): number {
+  return (value * axis.unit - axis.low) / axis.span;
+}
+
+/**
+ * Number the gridlines of the vertical axis.
+ *
+ * Each number has the decimal places that tell it from its neighbours, as far as they fit in front of the axis. Very
+ * large and very small ones are written with a power of ten.
+ *
+ * @param low - The value at the lower end.
+ * @param high - The value at the upper end, above the lower one.
+ * @returns The numbers, from the lower end to the upper one.
+ */
+function axisNumbers(low: number, high: number): string[] {
+  const decade = (value: number): number => Number(value.toExponential(0).split("e")[1]);
+  const axis = svgAxis(low, high);
+  const step = axis.span / SVG_AXIS_PARTS / axis.unit;
+  const values = Array.from({ length: SVG_AXIS_PARTS + 1 }, (_, i) => {
+    // The end is given: a sum that is rounded up beside the greatest number would have no end.
+    const value = i === SVG_AXIS_PARTS ? high : (axis.low + axis.span * (i / SVG_AXIS_PARTS)) / axis.unit;
+    // What rounding leaves of a zero is not a number of its own.
+    return Math.abs(value) < step * 1e-9 ? 0 : value;
+  });
+  const greatest = Math.max(Math.abs(low), Math.abs(high));
+  const plain = greatest >= 1e-3 && greatest < 1e6;
+  const write = (digits: number): string[] => values.map((value) => {
+    if (!plain) return value === 0 ? "0" : value.toExponential(digits);
+    const text = value.toFixed(digits);
+    // A small negative number that is written as a zero has no sign.
+    return Number(text) === 0 ? text.replace("-", "") : text;
+  });
+  const wanted = plain ? 1 - decade(step) : decade(greatest) - decade(step) + 1;
+  let digits = Math.min(SVG_NUMBER_ROOM, Math.max(1, wanted));
+  while (digits > 1 && write(digits).some((text) => text.length > SVG_NUMBER_ROOM)) digits -= 1;
+  return write(digits);
+}
+
+/**
+ * Mark the spikes of a run along the upper edge of the plot.
+ *
+ * Every spike is marked at its time. Those that fall into the same column of the picture share the mark of the first
+ * of them, because more could not be told apart; the caption then says how many spikes and how many marks there are.
+ *
+ * @param places - Where they are in the picture, from its left edge, in the order of their times.
+ * @param top - The upper edge of the plot.
+ * @returns The marks and the caption.
+ */
+function svgSpikes(places: readonly number[], top: number): { marks: string; caption: string } {
+  const columns = new Map<number, number>();
+  for (const x of places) {
+    if (!columns.has(Math.floor(x))) columns.set(Math.floor(x), x);
+  }
+  const marks = Array.from(columns.values(), (x) =>
+    `<line x1="${x.toFixed(1)}" y1="${top}" x2="${x.toFixed(1)}" y2="${top + SVG_MARK_LENGTH}" stroke="#ff5252" stroke-width="1.5"/>\n`);
+  const spikes = places.length === 0 ? "no spikes" : places.length === 1 ? "1 spike" : `${places.length} spikes`;
+  const shown = marks.length === 1 ? "1 mark" : `${marks.length} marks`;
+  return { marks: marks.join(""), caption: marks.length === places.length ? spikes : `${spikes}, ${shown}` };
+}
+
 /**
  * Label the common physical unit only when every displayed trace declares it.
  *
@@ -253,7 +350,8 @@ function axisUnit(result: SimulateResponse): string {
  * A run as a standalone SVG plot.
  *
  * Self-contained: it carries its own axes, colours and labels, so it opens
- * in anything without the Studio's stylesheet.
+ * in anything without the Studio's stylesheet. It shows every spike and says
+ * how many there are, and it scales every finite value.
  *
  * @param result - The run.
  * @returns The SVG document.
@@ -277,18 +375,19 @@ export function simulationSvgText(result: SimulateResponse): string {
       yMax = Math.max(yMax, sample);
     }
   }
-  const yRange = yMax - yMin || 1;
+  // A trace that never changes would lie under the horizontal axis.
+  if (yMin === yMax) [yMin, yMax] = roomAround(yMin, yMax, 0.05);
   const xMin = at(result.time, 0);
   const xMax = at(result.time, result.time.length - 1);
-  const xRange = xMax - xMin || 1;
-  const toX = (time: number): number => padding.left + ((time - xMin) / xRange) * plotWidth;
-  const toY = (value: number): number =>
-    padding.top + (1 - (value - yMin) / yRange) * plotHeight;
+  const across = svgAxis(xMin, xMax);
+  const upwards = svgAxis(yMin, yMax);
+  const toX = (time: number): number => padding.left + placeOn(across, time) * plotWidth;
+  const toY = (value: number): number => padding.top + (1 - placeOn(upwards, value)) * plotHeight;
 
   let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 ${-extra} ${width} ${height + extra}">\n`;
   svg += `<rect y="${-extra}" width="${width}" height="${height + extra}" fill="#0d1117"/>\n`;
-  for (let index = 0; index <= 4; index++) {
-    const y = padding.top + (plotHeight * index) / 4;
+  for (let index = 0; index <= SVG_AXIS_PARTS; index++) {
+    const y = padding.top + (plotHeight * index) / SVG_AXIS_PARTS;
     svg += `<line x1="${padding.left}" y1="${y}" x2="${padding.left + plotWidth}" y2="${y}" stroke="#1a1f2a" stroke-width="0.5"/>\n`;
   }
   for (const [variableIndex, [, variableValues]] of series.entries()) {
@@ -298,23 +397,26 @@ export function simulationSvgText(result: SimulateResponse): string {
         `${toX(at(result.time, index)).toFixed(1)},${toY(at(variableValues, index)).toFixed(1)}`,
       );
     }
-    svg += `<polyline points="${points.join(" ")}" fill="none" stroke="${SVG_COLORS[variableIndex % SVG_COLORS.length]}" stroke-width="1.5"/>\n`;
+    const colour = at(SVG_COLORS, variableIndex % SVG_COLORS.length);
+    svg += `<polyline points="${points.join(" ")}" fill="none" stroke="${colour}" stroke-width="1.5"/>\n`;
+    if (variableValues.length === 1) {
+      const [x, y] = [toX(at(result.time, 0)), toY(at(variableValues, 0))].map((middle) => (middle - SVG_SAMPLE_SIDE / 2).toFixed(1));
+      svg += `<rect x="${x}" y="${y}" width="${SVG_SAMPLE_SIDE}" height="${SVG_SAMPLE_SIDE}" fill="${colour}"/>\n`;
+    }
   }
   // Current runs retain event times even when their full state arrays are omitted.
   // Older saved results carry the indices and times of their original series.
-  const spikeTimes = result.raw?.spike_times_ms.slice(0, 200)
-    ?? result.spikes.slice(0, 200).map(index => result.time[index] ?? index * result.dt);
-  for (const time of spikeTimes) {
-    const x = toX(time);
-    svg += `<line x1="${x.toFixed(1)}" y1="${padding.top}" x2="${x.toFixed(1)}" y2="${padding.top + 8}" stroke="#ff5252" stroke-width="1.5"/>\n`;
-  }
+  const spikeTimes = result.raw?.spike_times_ms ?? result.spikes.map(index => result.time[index] ?? index * result.dt);
+  const { marks, caption } = svgSpikes(spikeTimes.map(toX), padding.top);
+  svg += marks;
   svg += `<line x1="${padding.left}" y1="${padding.top}" x2="${padding.left}" y2="${padding.top + plotHeight}" stroke="${PLOT_AXIS}"/>\n`;
   svg += `<line x1="${padding.left}" y1="${padding.top + plotHeight}" x2="${padding.left + plotWidth}" y2="${padding.top + plotHeight}" stroke="${PLOT_AXIS}"/>\n`;
   svg += `<text x="${padding.left + plotWidth / 2}" y="${height - 5}" text-anchor="middle" fill="#8b949e" font-size="11" font-family="sans-serif">time (ms)</text>\n`;
+  svg += `<text x="${width - padding.right}" y="${height - 5}" text-anchor="end" fill="#8b949e" font-size="9" font-family="monospace">${caption}</text>\n`;
   svg += `<text x="12" y="${padding.top + plotHeight / 2}" text-anchor="middle" fill="#8b949e" font-size="11" font-family="sans-serif" transform="rotate(-90,12,${padding.top + plotHeight / 2})">${axisUnit(result)}</text>\n`;
-  for (let index = 0; index <= 4; index++) {
-    const value = yMin + (yRange * index) / 4;
-    svg += `<text x="${padding.left - 5}" y="${toY(value) + 3}" text-anchor="end" fill="#8b949e" font-size="9" font-family="monospace">${value.toFixed(1)}</text>\n`;
+  for (const [index, number] of axisNumbers(yMin, yMax).entries()) {
+    const y = padding.top + plotHeight * (1 - index / SVG_AXIS_PARTS);
+    svg += `<text x="${padding.left - 5}" y="${y + 3}" text-anchor="end" fill="#8b949e" font-size="9" font-family="monospace">${number}</text>\n`;
   }
   for (const [variableIndex, [variable]] of series.entries()) {
     const x = padding.left + (variableIndex % 6) * 90;

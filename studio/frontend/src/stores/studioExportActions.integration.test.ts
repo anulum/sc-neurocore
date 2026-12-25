@@ -355,4 +355,28 @@ describe("the trace", () => {
     expect(file.type.startsWith(type)).toBe(true);
     expect((await file.bytes)?.length ?? 0).toBeGreaterThan(0);
   }, 120_000);
+
+  it("shows every spike of a long run as a picture, down to the last one", async () => {
+    await chooseModel("SCLapicqueLIFNeuron");
+    get().setDt(0.1);
+    get().setCurrent(100);
+    await runFor(1000);
+    await expect.poll(() => get().result?.experiment?.protocol.current ?? null, { timeout: 30_000, interval: 50 }).toBe(100);
+    const { spike_count: count, raw, time } = get().result ?? {};
+    const spikes = raw?.spike_times_ms ?? [];
+    expect(spikes.length).toBeGreaterThan(3000);
+    expect(count).toBe(spikes.length);
+    get().exportSVG();
+    const text = await saved[0]?.bytes;
+    if (text === undefined || text === null || time === undefined) throw new Error("No picture was saved.");
+    const picture = new DOMParser().parseFromString(text, "image/svg+xml");
+    const marks = Array.from(picture.querySelectorAll('line[stroke="#ff5252"]'), (mark) => Number(mark.getAttribute("x1")));
+    // Every spike is in the column of a mark, and every mark is that of a spike.
+    const [first = 0, last = 0] = [time[0], time.at(-1)];
+    const columns = [...new Set(spikes.map((at) => Math.floor(60 + 720 * ((at - first) / (last - first)))))];
+    expect(marks.length).toBe(columns.length);
+    marks.forEach((x, i) => { expect(Math.abs(x - (columns[i] ?? 0) - 0.5)).toBeLessThanOrEqual(0.55); });
+    expect(Array.from(picture.querySelectorAll("text"), ({ textContent }) => textContent))
+      .toContain(`${String(count)} spikes, ${String(marks.length)} marks`);
+  }, 120_000);
 });

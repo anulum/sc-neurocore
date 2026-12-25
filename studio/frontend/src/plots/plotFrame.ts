@@ -67,6 +67,23 @@ export function plotFrame(width: number, height: number): PlotFrame {
 }
 
 /**
+ * Leave some room on both sides of what an axis has to show.
+ *
+ * A quantity that never changes has no range of its own. It gets one of its own
+ * size, and at least one unit on each side, so that it is drawn in the middle:
+ * one unit alone is lost in rounding beside a number of seventeen digits.
+ *
+ * @param least - The lowest value.
+ * @param most - The highest value.
+ * @param share - The room on each side, as a part of the range.
+ * @returns The ends of the axis, which stay finite.
+ */
+export function roomAround(least: number, most: number, share: number): [least: number, most: number] {
+  const room = (most - least) * share || Math.max(1, Math.abs(most) * share);
+  return [Math.max(-Number.MAX_VALUE, least - room), Math.min(Number.MAX_VALUE, most + room)];
+}
+
+/**
  * Size a canvas to its container, scale it for the display, and clear it.
  *
  * The canvas is sized in device pixels and scaled back by the device pixel

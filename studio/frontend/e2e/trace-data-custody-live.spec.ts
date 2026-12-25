@@ -221,10 +221,14 @@ test("omitted raw samples refuse CSV and STA, retain display documents, and reco
   expect(labels.map(label => label.name)).toEqual(Object.keys(result.states));
   expect(labels.every(label => label.x < 780 && label.y >= -42 && label.y < 20)).toBe(true);
   expect(svg).toContain(">State value</text>");
-  const expectedTimes = result.spikes.slice(0, 200).map(step => (step + 1) * result.dt);
-  expect(result.raw?.spike_times_ms.slice(0, 200)).toEqual(expectedTimes);
-  expect(markers).toEqual(expectedTimes.map(time =>
-    (60 + 720 * (time - result.dt) / ((result.n_steps - 1) * result.dt)).toFixed(1)));
+  const expectedTimes = result.spikes.map(step => (step + 1) * result.dt);
+  expect(result.raw?.spike_times_ms).toEqual(expectedTimes);
+  const places = expectedTimes.map(time => 60 + 720 * (time - result.dt) / ((result.n_steps - 1) * result.dt));
+  // The spikes of one column of the picture share the mark of the first.
+  const marked = places.filter((x, index) => index === 0 || Math.floor(x) !== Math.floor(places[index - 1] ?? 0));
+  expect(marked.length).toBeLessThan(places.length);
+  expect(svg).toContain(`>${String(places.length)} spikes, ${String(marked.length)} marks</text>`);
+  expect(markers).toEqual(marked.map(x => x.toFixed(1)));
   expect(downloads).toHaveLength(2);
   expect(downloads.some((filename) => filename.endsWith(".csv"))).toBe(false);
 

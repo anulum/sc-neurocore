@@ -7,6 +7,10 @@
 // SC-NeuroCore — Studio simulation export builder tests
 // @vitest-environment happy-dom
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 
 import type { ReplayPack, SimulateResponse } from "./api/client";
@@ -313,7 +317,7 @@ it("exports a single sample and an unnamed run without invalid coordinates or em
   expect(simulationJsonFilename({ ...single, model_name: "///" })).toBe("simulation_custom.json");
   const svg = simulationSvgText({ ...single, model_name: undefined });
   expect(svg).not.toContain(">undefined<");
-  expect(svg).toContain('points="60.0,360.0"');
+  expect(svg).toContain('points="60.0,190.0"');
   expect(svg).not.toMatch(/NaN|Infinity/);
 });
 
@@ -322,4 +326,158 @@ it("keeps missing legacy samples blank and projects events by step when their ti
   expect(simulationCsvText(legacy)).toBe("time,v,current\n0,-65,10\n0.1,-64,\n0.2,,");
   const svg = simulationSvgText({ ...result, time: [0, 0.2, 0.4], spikes: [3] });
   expect(svg).toContain('<line x1="600.0" y1="20" x2="600.0" y2="28" stroke="#ff5252"');
+});
+
+/**
+ * Read an exported picture.
+ *
+ * @param run - The run it shows.
+ * @returns Its marks, the caption beside the name of the time axis, the numbers of the vertical axis and the vertices of its lines.
+ */
+function picture(run: SimulateResponse) {
+  const document = new DOMParser().parseFromString(simulationSvgText(run), "image/svg+xml");
+  const texts = Array.from(document.querySelectorAll('text[font-size="9"]'), (text) => ({
+    text: text.textContent, x: Number(text.getAttribute("x")), y: Number(text.getAttribute("y")),
+  }));
+  return {
+    marks: Array.from(document.querySelectorAll('line[stroke="#ff5252"]'), (mark) =>
+      ["x1", "y1", "x2", "y2"].map((name) => Number(mark.getAttribute(name)))),
+    caption: texts.filter(({ x, y }) => x === 780 && y === 395).map(({ text }) => text),
+    axis: texts.filter(({ x }) => x === 55),
+    vertices: Array.from(document.querySelectorAll("polyline"), (line) =>
+      (line.getAttribute("points") ?? "").split(" ").map((pair) => pair.split(",").map(Number))),
+  };
+}
+
+/**
+ * A run of one trace whose plot has a column for each millisecond.
+ *
+ * @param spike_times_ms - When it fired.
+ * @returns The run, which lasts from 0 to 720 ms.
+ */
+function firing(spike_times_ms: number[]): SimulateResponse {
+  return { ...result, time: [0, 720], states: { v: [0, 0] }, dt: 720, n_steps: 2, raw: {
+    schema_version: "studio.raw-trace.v1", included: false, element_count: 1, element_budget: 0, dt: 720, n_steps: 2,
+    sample_time_ms: "(index + 1) * dt", drive_interval_ms: "[index * dt, (index + 1) * dt)", spike_indices: [], spike_times_ms,
+    vector_snapshots_only: [], reason: "Too many.",
+  } };
+}
+
+/** Numbers as they are, or those of an even row: `first + step * i`. */
+type CommonNumbers = number[] | { first: number; step: number; count: number };
+
+/** One case of the table that the service's own picture is tested with too. A field that is left out is not looked at. */
+interface CommonCase {
+  name: string;
+  time: CommonNumbers;
+  states: Record<string, CommonNumbers>;
+  spike_times_ms?: CommonNumbers;
+  caption?: string;
+  marks?: string[] | { count: number; first: string; last: string };
+  axis?: string[];
+  lines?: Record<string, [string, string][]>;
+}
+
+describe("an exported picture shows what the service's picture of the same run shows", () => {
+  const table = JSON.parse(readFileSync(join(import.meta.dirname, "../../../tests/fixtures/studio_svg_picture_cases.json"), "utf8")) as CommonCase[];
+  const numbers = (given: CommonNumbers) =>
+    Array.isArray(given) ? given : Array.from({ length: given.count }, (_, i) => given.first + given.step * i);
+
+  it.each(table.map((row) => [row.name, row] as const))("%s", (_, row) => {
+    const run = firing(numbers(row.spike_times_ms ?? []));
+    run.time = numbers(row.time);
+    run.states = Object.fromEntries(Object.entries(row.states).map(([name, values]) => [name, numbers(values)]));
+    const document = new DOMParser().parseFromString(simulationSvgText(run), "image/svg+xml");
+    const all = (selector: string, name: string) =>
+      Array.from(document.querySelectorAll(selector), (element) => element.getAttribute(name));
+    const { caption, axis } = picture(run);
+    const marks = all('line[stroke="#ff5252"]', "x1");
+    // Only what the row states is compared, and every row states something.
+    const shown = {
+      caption: caption.join(), axis: axis.map(({ text }) => text),
+      marks: Array.isArray(row.marks) ? marks : { count: marks.length, first: marks[0], last: marks.at(-1) },
+      lines: Object.fromEntries(all("polyline", "points").map((points, i) =>
+        [Object.keys(run.states)[i] ?? "", (points ?? "").split(" ").map((pair) => pair.split(","))])),
+    };
+    const { caption: said, marks: marked, axis: numbered, lines } = row;
+    const stated = Object.entries({ caption: said, marks: marked, axis: numbered, lines }).filter(([, value]) => value !== undefined);
+    expect(stated).not.toHaveLength(0);
+    expect(shown).toMatchObject(Object.fromEntries(stated));
+  });
+});
+
+describe("the spikes in an exported picture", () => {
+  it.each([[1, "1 spike"], [15, "15 spikes"], [210, "210 spikes"]])(
+    "have a mark each when there are %i", (count, said) => {
+      const times = Array.from({ length: count }, (_, i) => 3 * i + 0.5);
+      const { marks, caption } = picture(firing(times));
+      expect(marks).toEqual(times.map((time) => [60 + time, 20, 60 + time, 28]));
+      expect(caption).toEqual([said]);
+    });
+
+  it("are all there for a result that was saved before spike times were recorded", () => {
+    const { marks, caption } = picture({ ...result, time: [0, 240, 480, 720], states: { v: [0, 0, 0, 0] }, spikes: [0, 1, 3] });
+    expect(marks.map(([x]) => x)).toEqual([60, 300, 780]);
+    expect(caption).toEqual(["3 spikes"]);
+  });
+
+  it("are seen one by one although many fall together before them", () => {
+    const together = Array.from({ length: 300 }, (_, i) => 10.2 + i / 1000);
+    const { marks, caption } = picture(firing([...together, 11, 650.4, 720]));
+    // The mark stands where the first spike of its column is.
+    expect(marks.map(([x]) => x)).toEqual([70.2, 71, 710.4, 780]);
+    expect(caption).toEqual(["303 spikes, 4 marks"]);
+  });
+});
+
+describe("a run of one step in an exported picture", () => {
+  const squares = (run: SimulateResponse) => Array.from(
+    new DOMParser().parseFromString(simulationSvgText(run), "image/svg+xml").querySelectorAll('rect[width="4"]'),
+    (square) => ["x", "y", "height", "fill"].map((name) => square.getAttribute(name)),
+  );
+
+  it("is a square for each trace, in its colour, because one sample has no line", () => {
+    // The time axis has no length, so the sample stands at its beginning; -65 and -55 are the ends of the vertical axis.
+    expect(squares({ ...result, time: [0.1], states: { v: [-65], u: [-55] }, dt: 0.1, n_steps: 1, spikes: [] })).toEqual([
+      ["58.0", "358.0", "4", "#4fc3f7"], ["58.0", "18.0", "4", "#81c784"],
+    ]);
+  });
+
+  it("is painted at the recorded level of each state when the file is opened", async () => {
+    const svg = simulationSvgText({ ...result, time: [1], states: { v: [-65], w: [10] }, n_steps: 1, spikes: [] });
+    const ctx = createCanvas(800, 400).getContext("2d");
+    ctx.drawImage(await loadImage(Buffer.from(svg)), 0, 0);
+    // Beside the axes, whose own lines lie over the middle of each square and reach half a pixel to either side.
+    expect([...ctx.getImageData(61, 358, 1, 1).data]).toEqual([79, 195, 247, 255]);
+    expect([...ctx.getImageData(61, 21, 1, 1).data]).toEqual([129, 199, 132, 255]);
+  });
+
+  it("is a line without squares as soon as there are two samples", () => {
+    expect(squares({ ...result, time: [0.1, 0.2], states: { v: [-65, -60] }, dt: 0.1, n_steps: 2, spikes: [] })).toEqual([]);
+  });
+});
+
+describe("the scale of an exported picture", () => {
+  /** The picture of a run with these states over three samples. */
+  const drawn = (states: Record<string, number[]>) => picture({ ...result, states });
+  const greatest = Number.MAX_VALUE;
+
+  it.each([
+    ["a narrow range", { m: [0, 0.04, 0.01] }, ["0.000", "0.010", "0.020", "0.030", "0.040"], [360, 20, 275]],
+    ["a range across zero", { i: [-0.3, 0.1, 0] }, ["-0.30", "-0.20", "-0.10", "0.00", "0.10"], [360, 20, 105]],
+    ["the last numbers without a power of ten", { v: [0, 999_999, 0] }, ["0.0", "249999.8", "499999.5", "749999.3", "999999.0"], [360, 20, 360]],
+    ["the first with one", { v: [0, 1e6, 0] }, ["0", "2.50e+5", "5.00e+5", "7.50e+5", "1.00e+6"], [360, 20, 360]],
+    ["the smallest numbers there are", { v: [0, 4e-320, 2e-320] }, ["0", "1.0e-320", "2.0e-320", "3.0e-320", "4.0e-320"], [360, 20, 190]],
+    ["the greatest one from a value below zero", { v: [-(2 ** 970), greatest, 0] }, ["0", "4.49e+307", "8.99e+307", "1.35e+308", "1.80e+308"], [360, 20, 360]],
+  ])("tells %s apart, and each number stands at its own line", (_, states, texts, heights) => {
+    const { axis, vertices } = drawn(states);
+    expect(axis.map(({ text }) => text)).toEqual(texts);
+    expect(axis.map(({ y }) => y)).toEqual([363, 278, 193, 108, 23]);
+    expect(vertices).toEqual([heights.map((y, i) => [60 + 360 * i, y])]);
+  });
+
+  it("keeps two states apart whose difference is no number any more", () => {
+    const { vertices } = drawn({ v: [1e308, 1e308, 1e308], w: [-1e308, -1e308, -1e308] });
+    expect(vertices).toEqual([[[60, 20], [420, 20], [780, 20]], [[60, 360], [420, 360], [780, 360]]]);
+  });
 });
