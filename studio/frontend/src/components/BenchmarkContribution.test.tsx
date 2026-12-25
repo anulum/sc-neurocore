@@ -6,10 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import type { BenchmarkSubmission } from "../api/client";
-import { contributionPreview, contributionStatus } from "./BenchmarkContribution";
+import { StudioRequestError, type BenchmarkSubmission } from "../api/client";
+import { contributionFailure, contributionPreview, contributionStatus, Measurement } from "./BenchmarkContribution";
 
 const submission: BenchmarkSubmission = {
   schema_version: "scpn.benchmark.submission.v1",
@@ -41,11 +42,30 @@ describe("contributionPreview", () => {
 
 describe("contributionStatus", () => {
   it("requires a boolean storage acknowledgment before dismissing the preview", () => {
-    expect(contributionStatus({ stored: true })).toBe("saved");
-    expect(contributionStatus({ stored: false })).toBe("unconfirmed");
-    expect(contributionStatus({ stored: "false" })).toBe("unconfirmed");
-    expect(contributionStatus({})).toBe("unconfirmed");
-    expect(contributionStatus(null)).toBe("unconfirmed");
-    expect(contributionStatus("saved")).toBe("unconfirmed");
+    expect(contributionStatus({ stored: true })).toEqual({ phase: "saved", reason: null });
+    for (const receipt of [{ stored: false }, { stored: "false" }, {}, null, "saved"]) {
+      expect(contributionStatus(receipt)).toEqual({ phase: "unconfirmed", reason: "The service did not say that it was saved." });
+    }
+  });
+});
+
+describe("contributionFailure", () => {
+  it("is certain that nothing was saved only when the service blames the request", () => {
+    expect(contributionFailure(new StudioRequestError("no such field", 400, null))).toEqual({ phase: "refused", reason: "no such field" });
+    expect(contributionFailure(new StudioRequestError("too many", 499, null)).phase).toBe("refused");
+    expect(contributionFailure(new StudioRequestError("Internal error", 500, null))).toEqual({ phase: "unconfirmed", reason: "Internal error" });
+    expect(contributionFailure(new TypeError("Failed to fetch"))).toEqual({ phase: "unconfirmed", reason: "Failed to fetch" });
+  });
+});
+
+describe("Measurement", () => {
+  it("draws the fastest backend over the whole width, and says when the backends disagree", () => {
+    const agreed = renderToStaticMarkup(<Measurement result={submission} />);
+    expect(agreed).toContain("width:100%;height:100%");
+    expect(agreed).toContain("Test CPU · Linux 6 · all bit-exact");
+    const parity = { ...submission.parity, bit_exact_all: false };
+    expect(renderToStaticMarkup(<Measurement result={{ ...submission, parity }} />)).toContain("⚠ parity differs");
+    const backends = submission.backends.map((backend) => ({ ...backend, speedup_over_python: 0.5 }));
+    expect(renderToStaticMarkup(<Measurement result={{ ...submission, backends }} />)).toContain("width:50%;height:100%");
   });
 });

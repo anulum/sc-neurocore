@@ -12,20 +12,43 @@ import {
   contributeBenchmark,
   fetchDatabank,
   runBenchmark,
+  StudioRequestError,
   type BenchmarkSubmission,
   type DatabankLeaderboard,
 } from "../api/client";
 import { failureText } from "../failureText";
+import FailureNote from "./FailureNote";
+
+/** Where a contribution stands. A refusal is certain; without a clear answer nobody knows whether it was saved. */
+interface Consent {
+  phase: "ready" | "sending" | "saved" | "refused" | "unconfirmed";
+  /** Why it was not saved, or why nobody knows. */
+  reason: string | null;
+}
 
 /**
- * Interpret the server acknowledgment before hiding the consent preview.
+ * Read the service's acknowledgement before the consent preview is taken away.
  *
  * @param receipt - Untrusted JSON returned by the contribution endpoint.
  * @returns Saved only for an explicit boolean confirmation.
  */
-export function contributionStatus(receipt: unknown): "saved" | "unconfirmed" {
+export function contributionStatus(receipt: unknown): Consent {
   return typeof receipt === "object" && receipt !== null && "stored" in receipt && receipt.stored === true
-    ? "saved" : "unconfirmed";
+    ? { phase: "saved", reason: null }
+    : { phase: "unconfirmed", reason: "The service did not say that it was saved." };
+}
+
+/**
+ * Tell a refusal, which saved nothing, from a failure after which nobody knows.
+ *
+ * @param failure - What the request failed with.
+ * @returns Refused for an answer that blames the request, unconfirmed for anything else.
+ */
+export function contributionFailure(failure: unknown): Consent {
+  return {
+    phase: failure instanceof StudioRequestError && failure.status < 500 ? "refused" : "unconfirmed",
+    reason: failureText(failure),
+  };
 }
 
 /**
@@ -43,6 +66,39 @@ export function contributionPreview(submission: BenchmarkSubmission, handle: str
 }
 
 /**
+ * One measurement of this machine, backend by backend.
+ *
+ * @param props - The measurement.
+ * @param props.result - What the service measured.
+ * @returns The bars and what they were measured on.
+ */
+export function Measurement({ result }: { result: BenchmarkSubmission }) {
+  const max = Math.max(...result.backends.map((b) => b.speedup_over_python), 1);
+  return (
+    <div style={{ display: "grid", gap: 3, marginBottom: 8 }}>
+      {result.backends.map((b) => (
+        <div key={b.backend} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--fs-body)" }}>
+          <span style={{ width: 56, fontFamily: "var(--font-mono)" }}>{b.backend}</span>
+          <div style={{ flex: 1, background: "var(--bg-tertiary)", borderRadius: 2, height: 13 }}>
+            <div style={{
+              width: `${(b.speedup_over_python / max) * 100}%`, height: "100%",
+              background: "var(--success)", borderRadius: 2, minWidth: 2,
+            }} />
+          </div>
+          <span style={{ width: 96, textAlign: "right", fontFamily: "var(--font-mono)" }}>
+            {b.speedup_over_python.toFixed(1)}× · {b.median_call_ms.toFixed(3)}ms
+          </span>
+        </div>
+      ))}
+      <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)" }}>
+        {result.environment.cpu} · {result.environment.os}
+        {result.parity.bit_exact_all ? " · all bit-exact" : " · ⚠ parity differs"}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Run a benchmark, see exactly what a contribution would send, then send it.
  *
  * @returns The panel.
@@ -51,8 +107,8 @@ export default function BenchmarkContribution() {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<BenchmarkSubmission | null>(null);
   const [handle, setHandle] = useState("");
-  const [consent, setConsent] = useState<"ready" | "sending" | "saved" | "unconfirmed">("ready");
-  const sending = consent === "sending";
+  const [consent, setConsent] = useState<Consent>({ phase: "ready", reason: null });
+  const sending = consent.phase === "sending";
   /** Why the last run gave no result. */
   const [failure, setFailure] = useState<string | null>(null);
   const [board, setBoard] = useState<DatabankLeaderboard | null>(null);
@@ -78,7 +134,7 @@ export default function BenchmarkContribution() {
   /** Measure this machine, without contributing the result. */
   function run() {
     setRunning(true);
-    setConsent("ready");
+    setConsent({ phase: "ready", reason: null });
     setResult(null);
     setFailure(null);
     void runBenchmark({ n_channels: 512, n_taps: 32, repeats: 12 })
@@ -92,16 +148,15 @@ export default function BenchmarkContribution() {
    * @param measurement - Result displayed when the contributor confirmed.
    */
   function contribute(measurement: BenchmarkSubmission) {
-    setConsent("sending");
-    void contributeBenchmark(measurement, handle)
-      .then((receipt) => {
+    setConsent({ phase: "sending", reason: null });
+    contributeBenchmark(measurement, handle).then(
+      (receipt) => {
         setConsent(contributionStatus(receipt));
         loadBoard();
-      })
-      .catch(() => { setConsent("unconfirmed"); });
+      },
+      (failure: unknown) => { setConsent(contributionFailure(failure)); },
+    );
   }
-
-  const max = result ? Math.max(...result.backends.map((b) => b.speedup_over_python), 1) : 1;
 
   return (
     <div style={{ marginTop: 16, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
@@ -120,30 +175,9 @@ export default function BenchmarkContribution() {
 
       {failure !== null && <p role="alert">The benchmark gave no result: {failure}</p>}
 
-      {result && (
-        <div style={{ display: "grid", gap: 3, marginBottom: 8 }}>
-          {result.backends.map((b) => (
-            <div key={b.backend} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--fs-body)" }}>
-              <span style={{ width: 56, fontFamily: "var(--font-mono)" }}>{b.backend}</span>
-              <div style={{ flex: 1, background: "var(--bg-tertiary)", borderRadius: 2, height: 13 }}>
-                <div style={{
-                  width: `${(b.speedup_over_python / max) * 100}%`, height: "100%",
-                  background: "var(--success)", borderRadius: 2, minWidth: 2,
-                }} />
-              </div>
-              <span style={{ width: 96, textAlign: "right", fontFamily: "var(--font-mono)" }}>
-                {b.speedup_over_python.toFixed(1)}× · {b.median_call_ms.toFixed(3)}ms
-              </span>
-            </div>
-          ))}
-          <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)" }}>
-            {result.environment.cpu} · {result.environment.os}
-            {result.parity.bit_exact_all ? " · all bit-exact" : " · ⚠ parity differs"}
-          </div>
-        </div>
-      )}
+      {result && <Measurement result={result} />}
 
-      {result && consent !== "saved" && (
+      {result && consent.phase !== "saved" && (
         <details style={{ fontSize: "var(--fs-body)", color: "var(--text-secondary)" }}>
           <summary style={{ cursor: "pointer", color: "var(--accent)" }}>
             Contribute to the databank (opt-in) — review exactly what is sent
@@ -169,13 +203,16 @@ export default function BenchmarkContribution() {
               border: "1px solid var(--control-border)", borderRadius: "var(--radius)",
             }}>{sending ? "Sending…" : "Contribute"}</button>
           </div>
-          {consent === "unconfirmed" && (
-            <p role="alert">Contribution unconfirmed. Check the databank before trying again.</p>
+          {consent.phase === "refused" && (
+            <FailureNote what="The service refused the contribution. Nothing was saved." reason={consent.reason} />
+          )}
+          {consent.phase === "unconfirmed" && (
+            <FailureNote what="Contribution unconfirmed. Check the databank before trying again." reason={consent.reason} />
           )}
         </details>
       )}
 
-      {consent === "saved" && (
+      {consent.phase === "saved" && (
         <div role="status" style={{ fontSize: "var(--fs-body)", color: "var(--success)" }}>✓ contributed — thank you</div>
       )}
 

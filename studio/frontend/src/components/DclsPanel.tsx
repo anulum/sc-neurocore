@@ -16,7 +16,9 @@ import {
   type DclsEvaluation,
   type DclsInfo,
 } from "../api/client";
+import { failureText } from "../failureText";
 import BenchmarkContribution from "./BenchmarkContribution";
+import FailureNote from "./FailureNote";
 
 const BACKEND_BAR_COLOR: Record<string, string> = {
   rust: "#dea584",
@@ -88,50 +90,153 @@ function TentChart({ gates, centre }: { gates: number[]; centre: number }) {
 }
 
 /**
- * The delay-and-current-learning-synapse panel: kernel, backends, parity.
+ * What every backend made of the kernel, beside the reference.
+ *
+ * @param props - The answer.
+ * @param props.forward - The contraction on each backend.
+ * @returns The output and the table of backends.
+ */
+export function KernelParity({ forward }: { forward: DclsEvaluation["forward"] }) {
+  return (
+    <>
+      <div style={{
+        padding: "4px 8px", marginBottom: 8, borderRadius: "var(--radius)",
+        background: forward.bit_exact ? "rgba(129,199,132,0.12)" : "var(--bg-tertiary)",
+        border: `1px solid ${forward.bit_exact ? "var(--success)" : "var(--border)"}`,
+      }}>
+        output = {forward.reference_output.toFixed(3)} ({forward.reference_output_q88} Q8.8)
+        {" · "}{forward.active_tap_count} active taps
+        {forward.overflow && <span style={{ color: "var(--warning)" }}> · overflow</span>}
+      </div>
+      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-body)" }}>
+        <tbody>
+          {forward.backends.map((b) => (
+            <tr key={b.backend}>
+              <td style={{ padding: "1px 6px", fontFamily: "var(--font-mono)" }}>{b.backend}</td>
+              <td style={{ padding: "1px 6px", color: backendColor(b), fontWeight: 600 }}>
+                {backendLabel(b)}
+              </td>
+              <td style={{ padding: "1px 6px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                {b.live && b.available ? b.output?.toFixed(3) : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+/**
+ * The recorded throughput of each backend over the Python floor.
+ *
+ * @param props - The record.
+ * @param props.benchmark - The recorded benchmark.
+ * @returns The bars and what they were measured on.
+ */
+export function RecordedBenchmark({ benchmark }: { benchmark: DclsBenchmark }) {
+  // Every bar is divided by the first figure, and a recorded zero is as unusable for that as a missing one.
+  const first = benchmark.backends[0]?.speedup_over_python ?? 0;
+  const max = first > 0 ? first : 1;
+  return (
+    <div style={{ marginTop: 16, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
+      <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginBottom: 6 }}>
+        Backend throughput — recorded {benchmark.workload.n_channels.toLocaleString()} channels
+        × {benchmark.workload.n_taps} taps, speed-up over the Python floor
+      </div>
+      <div style={{ display: "grid", gap: 3 }}>
+        {benchmark.backends.map((b) => (
+          <div key={b.backend} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--fs-body)" }}>
+            <span style={{ width: 56, fontFamily: "var(--font-mono)" }}>{b.backend}</span>
+            <div style={{ flex: 1, background: "var(--bg-tertiary)", borderRadius: 2, height: 14 }}>
+              <div style={{
+                width: `${(b.speedup_over_python / max) * 100}%`, height: "100%",
+                background: BACKEND_BAR_COLOR[b.backend] ?? "var(--accent)",
+                borderRadius: 2, minWidth: 2,
+              }} />
+            </div>
+            <span style={{ width: 96, textAlign: "right", fontFamily: "var(--font-mono)" }}>
+              {b.speedup_over_python.toFixed(1)}× · {b.median_call_ms.toFixed(2)}ms
+            </span>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginTop: 5 }}>
+        {benchmark.cpu} · {benchmark.isolation_mode} ·{" "}
+        {benchmark.hardware_measurement_claimed ? "silicon" : "software measurement, not silicon"}
+        {" · "}{benchmark.date_utc.slice(0, 10)}
+      </div>
+    </div>
+  );
+}
+
+/** What a request has come to: its answer, or why there is none. */
+interface Answer<T> {
+  value: T | null;
+  failure: string | null;
+}
+
+const UNANSWERED = { value: null, failure: null };
+
+/**
+ * Hand on what a request comes to.
+ *
+ * @param request - The request on its way.
+ * @param use - Takes the answer, or the reason of the failure.
+ */
+function answered<T>(request: Promise<T>, use: (answer: Answer<T>) => void): void {
+  request.then(
+    (value) => { use({ value, failure: null }); },
+    (failure: unknown) => { use({ value: null, failure: failureText(failure) }); },
+  );
+}
+
+/**
+ * The panel of learnable delays (dilated convolution with learnable spacings): kernel, backends, parity.
  *
  * @returns The panel.
  */
 export default function DclsPanel() {
-  const [info, setInfo] = useState<DclsInfo | null>(null);
-  const [benchmark, setBenchmark] = useState<DclsBenchmark | null>(null);
-  const [evaluation, setEvaluation] = useState<DclsEvaluation | null>(null);
-  const [centre, setCentre] = useState(3.0);
-  const [sigma, setSigma] = useState(2.5);
+  const [info, setInfo] = useState<Answer<DclsInfo>>(UNANSWERED);
+  const [benchmark, setBenchmark] = useState<Answer<DclsBenchmark>>(UNANSWERED);
+  const [evaluation, setEvaluation] = useState<Answer<DclsEvaluation>>(UNANSWERED);
+  const [chosenCentre, setCentre] = useState(3.0);
+  const [chosenSigma, setSigma] = useState(2.5);
   const [nTaps, setNTaps] = useState(12);
+  // Fewer taps leave less room for the kernel; more taps give back what was chosen.
+  const centre = Math.min(chosenCentre, nTaps - 1);
+  const sigma = Math.min(chosenSigma, nTaps);
 
   useEffect(() => {
-    void fetchDclsInfo().then(setInfo).catch(() => { setInfo(null); });
-    void fetchDclsBenchmark().then(setBenchmark).catch(() => { setBenchmark(null); });
+    answered(fetchDclsInfo(), setInfo);
+    answered(fetchDclsBenchmark(), setBenchmark);
   }, []);
 
   useEffect(() => {
+    let current = true;
     const handle = window.setTimeout(() => {
-      void evaluateDcls({
+      answered(evaluateDcls({
         centre_q88: Math.round(centre * Q88),
         sigma_q88: Math.max(1, Math.round(sigma * Q88)),
         n_taps: nTaps,
-      })
-        .then(setEvaluation)
-        .catch(() => { setEvaluation(null); });
+      }), (answer) => { if (current) setEvaluation(answer); });
     }, 120);
-    return () => { window.clearTimeout(handle); };
+    // A slow answer for an earlier kernel must not replace the one that the sliders name.
+    return () => { current = false; window.clearTimeout(handle); };
   }, [centre, sigma, nTaps]);
-
-  const fwd = evaluation?.forward;
-  const liveBitExact = fwd?.bit_exact ?? false;
 
   return (
     <div style={{ flex: 1, padding: 16, overflowY: "auto", fontSize: 12 }}>
       <h2 style={{ fontSize: 15, margin: "0 0 2px", color: "var(--accent)" }}>
         Learnable synaptic delays — DCLS-max tent kernel
       </h2>
-      {info && (
+      <FailureNote what="The description of the kernel could not be loaded." reason={info.failure} />
+      {info.value && (
         <div style={{ fontSize: "var(--fs-body)", color: "var(--text-secondary)", marginBottom: 12 }}>
-          {info.provenance.authors.join(", ")} ({info.provenance.year}). {info.provenance.title}.{" "}
-          <a href={`https://doi.org/${info.provenance.doi}`} target="_blank" rel="noreferrer"
+          {info.value.provenance.authors.join(", ")} ({info.value.provenance.year}). {info.value.provenance.title}.{" "}
+          <a href={`https://doi.org/${info.value.provenance.doi}`} target="_blank" rel="noreferrer"
             style={{ color: "var(--accent)" }}>
-            {info.provenance.venue} · doi:{info.provenance.doi}
+            {info.value.provenance.venue} · doi:{info.value.provenance.doi}
           </a>
         </div>
       )}
@@ -141,8 +246,9 @@ export default function DclsPanel() {
           <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginBottom: 4 }}>
             Learnable tent weighting over delay taps
           </div>
-          {evaluation && (
-            <TentChart gates={evaluation.profile.gates} centre={evaluation.profile.centre} />
+          <FailureNote what="The kernel could not be evaluated. Move a slider to try again." reason={evaluation.failure} />
+          {evaluation.value && (
+            <TentChart gates={evaluation.value.profile.gates} centre={evaluation.value.profile.centre} />
           )}
           <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
             <Slider label="centre (delay)" value={centre} min={0} max={nTaps - 1} step={0.05}
@@ -158,90 +264,29 @@ export default function DclsPanel() {
           <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginBottom: 4 }}>
             Q8.8 contraction — cross-backend parity
           </div>
-          {fwd && (
-            <>
-              <div style={{
-                padding: "4px 8px", marginBottom: 8, borderRadius: "var(--radius)",
-                background: liveBitExact ? "rgba(129,199,132,0.12)" : "var(--bg-tertiary)",
-                border: `1px solid ${liveBitExact ? "var(--success)" : "var(--border)"}`,
-              }}>
-                output = {fwd.reference_output.toFixed(3)} ({fwd.reference_output_q88} Q8.8)
-                {" · "}{fwd.active_tap_count} active taps
-                {fwd.overflow && <span style={{ color: "var(--warning)" }}> · overflow</span>}
-              </div>
-              <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "var(--fs-body)" }}>
-                <tbody>
-                  {fwd.backends.map((b) => (
-                    <tr key={b.backend}>
-                      <td style={{ padding: "1px 6px", fontFamily: "var(--font-mono)" }}>{b.backend}</td>
-                      <td style={{ padding: "1px 6px", color: backendColor(b), fontWeight: 600 }}>
-                        {backendLabel(b)}
-                      </td>
-                      <td style={{ padding: "1px 6px", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-                        {b.live && b.available ? b.output?.toFixed(3) : ""}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </>
-          )}
+          {evaluation.value && <KernelParity forward={evaluation.value.forward} />}
         </div>
       </div>
 
-      {benchmark && (
-        <div style={{ marginTop: 16, paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-          <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginBottom: 6 }}>
-            Backend throughput — recorded {benchmark.workload.n_channels.toLocaleString()} channels
-            × {benchmark.workload.n_taps} taps, speed-up over the Python floor
-          </div>
-          <div style={{ display: "grid", gap: 3 }}>
-            {benchmark.backends.map((b) => {
-              // `||` and not `??`: a recorded speed-up of zero is as unusable as a
-      // missing one, and this value is a divisor.
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-      const max = benchmark.backends[0]?.speedup_over_python || 1;
-              return (
-                <div key={b.backend} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "var(--fs-body)" }}>
-                  <span style={{ width: 56, fontFamily: "var(--font-mono)" }}>{b.backend}</span>
-                  <div style={{ flex: 1, background: "var(--bg-tertiary)", borderRadius: 2, height: 14 }}>
-                    <div style={{
-                      width: `${(b.speedup_over_python / max) * 100}%`, height: "100%",
-                      background: BACKEND_BAR_COLOR[b.backend] ?? "var(--accent)",
-                      borderRadius: 2, minWidth: 2,
-                    }} />
-                  </div>
-                  <span style={{ width: 96, textAlign: "right", fontFamily: "var(--font-mono)" }}>
-                    {b.speedup_over_python.toFixed(1)}× · {b.median_call_ms.toFixed(2)}ms
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div style={{ fontSize: "var(--fs-body)", color: "var(--text-muted)", marginTop: 5 }}>
-            {benchmark.cpu} · {benchmark.isolation_mode} ·{" "}
-            {benchmark.hardware_measurement_claimed ? "silicon" : "software measurement, not silicon"}
-            {" · "}{benchmark.date_utc.slice(0, 10)}
-          </div>
-        </div>
-      )}
+      <FailureNote what="The recorded benchmark could not be loaded." reason={benchmark.failure} />
+      {benchmark.value && <RecordedBenchmark benchmark={benchmark.value} />}
 
       <BenchmarkContribution />
 
-      {info && (
+      {info.value && (
         <div style={{
           marginTop: 16, paddingTop: 10, borderTop: "1px solid var(--border)",
           fontSize: "var(--fs-body)", color: "var(--text-secondary)", display: "grid", gap: 3,
         }}>
           <div>
-            <b>Fixed-point</b>: weights {info.fixed_point.weight_format}, accumulator{" "}
-            {info.fixed_point.accumulator_format}, parity {info.fixed_point.parity}
+            <b>Fixed-point</b>: weights {info.value.fixed_point.weight_format}, accumulator{" "}
+            {info.value.fixed_point.accumulator_format}, parity {info.value.fixed_point.parity}
           </div>
           <div>
-            <b>RTL</b>: {info.rtl_modules.join(", ")} → {info.synthesis_target}
+            <b>RTL</b>: {info.value.rtl_modules.join(", ")} → {info.value.synthesis_target}
           </div>
           <div>
-            <b>Backends</b>: {info.backend_order.join(" → ")} (fastest-first dispatch)
+            <b>Backends</b>: {info.value.backend_order.join(" → ")} (fastest-first dispatch)
           </div>
         </div>
       )}

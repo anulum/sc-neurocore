@@ -68,3 +68,27 @@ test("a benchmark that gives no result says why, and nothing is offered for a co
   await expect(offer).toBeVisible();
   await expect(failed).toHaveCount(0);
 });
+
+test("keeps the kernel within its taps and gives the reason of a refused contribution", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await page.getByRole("tab", { name: "Synaptic delays", exact: true }).click();
+  const row = (label: string) => page.locator("label").filter({ hasText: label });
+  const bars = page.locator("rect title");
+  await row("centre (delay)").getByRole("slider").fill("11");
+  await expect(bars.filter({ hasText: "tap 11: gate 1.000" })).toHaveCount(1);
+  await row("delay taps").getByRole("slider").fill("3");
+  await expect(bars).toHaveText([/^tap 0: /u, /^tap 1: /u, "tap 2: gate 1.000"]);
+  // The browser holds a slider within its bounds, so the number beside it has to say the same.
+  await expect(row("centre (delay)").getByRole("slider")).toHaveValue("2");
+  await expect(row("centre (delay)")).toContainText("2.00");
+  await row("delay taps").getByRole("slider").fill("12");
+  await expect(row("centre (delay)").getByRole("slider")).toHaveValue("11");
+
+  await page.getByRole("button", { name: "Run on my machine", exact: true }).click();
+  await page.getByText("Contribute to the databank (opt-in) — review exactly what is sent", { exact: true }).click();
+  await page.getByPlaceholder("handle (optional)").fill("invalid/handle");
+  await page.getByRole("button", { name: "Contribute", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The service refused the contribution. Nothing was saved." }))
+    .toContainText("Reason: contributor.handle must be");
+});

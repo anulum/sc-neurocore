@@ -75,7 +75,8 @@ it("records a single consent while the contribution is being saved", async () =>
     expect(nextPreview).toContain("invalid/handle");
     await act(async () => { action("Contribute").click(); });
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain("unconfirmed");
+    expect(container.querySelector('[role="alert"]')?.textContent)
+      .toContain("The service refused the contribution. Nothing was saved. Reason: contributor.handle must be");
     expect(container.querySelector("pre")?.textContent).toBe(nextPreview);
     expect(action("Contribute").disabled).toBe(false);
     expect((await fetchDatabank()).count).toBe(1);

@@ -42,8 +42,15 @@ In the Synaptic delays view, expand **Contribute to the databank** after the
 measurement. The preview shows the full submission and optional handle as they
 will be sent. Editing the handle updates the preview before you choose
 **Contribute**. While Studio sends the request, it locks the handle and both
-buttons. If the server does not confirm storage, the preview stays open.
-Check the databank before retrying to avoid sending a duplicate.
+buttons. When the service refuses the contribution, the view gives the reason and
+nothing was saved. When no confirmation comes, the preview stays open as well:
+check the databank before retrying to avoid sending a duplicate.
+
+The view also gives the reason when a benchmark fails, or when the kernel, its
+description, the recorded benchmark or the databank could not be loaded. **Read
+them again** asks for the databank once more, a moved slider for the kernel; open
+the view again for the other parts. The centre and the half-width of the kernel
+stay within the delay taps; more taps give back what you had chosen.
 
 Schema and privacy refusals return HTTP 400 with an authored sentence in
 `detail`. Several violations are joined in validation order with a semicolon and a space.
