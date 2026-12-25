@@ -265,7 +265,8 @@ export function drawInPanel(
  * Surfacing a malformed response to the reader belongs to whoever validates
  * responses, not to a drawing primitive. A series with more samples than the
  * panel has pixels is stroked through {@link displayIndices}, and the line ends
- * at the edges of the panel.
+ * at the edges of the panel. A single pair has no segment to stroke, so
+ * mark it at the measured position without implying a duration.
  *
  * @param ctx - The canvas to draw on.
  * @param x0 - The panel's left edge, in canvas pixels.
@@ -302,10 +303,13 @@ export function drawLine(
   ctx.lineWidth = lineWidth;
   drawInPanel(ctx, x0, y0, pw, ph, () => {
     ctx.beginPath();
-    displayIndices(xData, yData, xMin, xMax, pw).forEach((i, order) => {
+    displayIndices(xData, yData, xMin, xMax, pw).forEach((i, order, indices) => {
       const x = x0 + ((at(xData, i) - xMin) / xRange) * pw;
       const y = y0 + ph - ((at(yData, i) - yMin) / yRange) * ph;
-      if (order === 0) ctx.moveTo(x, y);
+      if (indices.length === 1) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x - 2, y - 2, 4, 4);
+      } else if (order === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     });
     ctx.stroke();

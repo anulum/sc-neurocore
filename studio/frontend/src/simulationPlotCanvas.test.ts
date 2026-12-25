@@ -6,8 +6,15 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 
+import type { PrecisionResponse } from "./api/client";
+import { startCandidateTestServer } from "./candidateTestServer";
+import { hostTime } from "./hostTime";
+import { drawPrecisionView } from "./plots/comparisonViews";
+import { plotFrame } from "./plots/plotFrame";
+import { PLOT_ROW } from "./plots/plotText";
 import { plotCanvas, type Area, type Drawing } from "./plots/plotTestSupport";
 import {
   displayIndices,
@@ -135,6 +142,48 @@ describe("drawAxes", () => {
 });
 
 describe("drawLine", () => {
+  it("marks a single paired sample at its coordinates without extending it across time", () => {
+    const ctx = createCanvas(160, 120).getContext("2d");
+    ctx.fillStyle = "#123456";
+    drawLine(ctx as unknown as CanvasRenderingContext2D, 20, 10, 100, 80, [3], [1], 2, 6, 0, 4, "#4fc3f7");
+    // A quarter of the time span, a quarter of the way up from the bottom.
+    expect([...ctx.getImageData(45, 70, 1, 1).data]).toEqual([79, 195, 247, 255]);
+    expect(ctx.getImageData(55, 70, 1, 1).data[3]).toBe(0);
+    expect(ctx.fillStyle).toBe("#123456");
+  });
+
+  it("shows both compiled and reference samples for a one-step precision run", async () => {
+    const server = await startCandidateTestServer();
+    try {
+      const response = await fetch(server.origin + "/api/precision", {
+        method: "POST", headers: { "Content-Type": "application/json", Origin: server.origin },
+        body: JSON.stringify({
+          equations: ["dv/dt = I"], init: { v: 0 }, current: 1 + 2 ** -25,
+          dt: 1, duration: 1, q_format: "Q8.24",
+        }),
+      });
+      expect(response.status).toBe(200);
+      const result = await response.json() as PrecisionResponse;
+      expect(result.float_result.states.v).toEqual([1 + 2 ** -25]);
+      expect(result.fixed_result.states.v).toEqual([1]);
+      const frame = plotFrame(1100, 500);
+      const ctx = createCanvas(frame.width, frame.height).getContext("2d");
+      drawPrecisionView(ctx as unknown as CanvasRenderingContext2D, frame, result);
+      // The one timestamp lies on the left edge. Higher voltage must be above lower voltage.
+      const column = ctx.getImageData(frame.left, 0, 1, frame.height).data;
+      const colours = Array.from({ length: frame.height }, (_, y) => column.slice(4 * y, 4 * y + 4).join(","));
+      // Skip the single legend row and the labels between the panels.
+      const top = frame.top + PLOT_ROW;
+      const reference = colours.indexOf("79,195,247,255", top);
+      const compiled = colours.indexOf("255,82,82,255", top);
+      expect(reference).toBeGreaterThanOrEqual(top);
+      expect(compiled).toBeGreaterThan(reference);
+      expect(colours.indexOf("255,183,77,255", frame.height / 2)).toBeGreaterThan(compiled);
+    } finally {
+      await server.stop();
+    }
+  }, hostTime(60_000));
+
   it("keeps a flat trace on its baseline when all measured voltages agree", () => {
     const { ctx, drawn } = plotCanvas(400, 200);
     drawAxes(ctx, 10, 20, 200, 100, 0, 2, -65, -65);

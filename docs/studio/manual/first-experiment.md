@@ -55,6 +55,9 @@ result to investigate, not an automatic software failure.
 - Open **Data table** for a text/table representation of the displayed result.
 - Check which variables are recorded and whether raw traces are included.
 
+A trace with just one sample shows a square at the recorded time and value.
+For a one-step simulation, look at the left edge of the plot.
+
 The plotted projection is bounded for display. Full-resolution raw traces and
 state snapshots, when available, travel with the JSON result. A figure alone
 is insufficient to reconstruct a run.

@@ -212,6 +212,8 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
   const curMax = curs[curs.length - 1] ?? curMin + 1;
   drawAxes(ctx, fiX, fiY, fiW, fiH, curMin, curMax, 0, rMax, { x: `I (${characterisationCurrentUnit(charResult)})` });
   for (const segment of characterisationSegments(samples)) {
+    // The loop below marks each measurement once, including isolated points.
+    if (segment.length < 2) continue;
     drawLine(ctx, fiX, fiY, fiW, fiH, segment.map(([x]) => x), segment.map(([, rate]) => rate),
       curMin, curMax, 0, rMax, "#4fc3f7", 2);
   }
