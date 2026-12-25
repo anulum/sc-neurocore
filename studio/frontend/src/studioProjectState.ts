@@ -107,6 +107,12 @@ export interface StudioProjectRevisionPointer {
    * its name, beginning with revision 1 again.
    */
   projectId: string | null;
+  /**
+   * The digest of the state that was opened or saved; null when the service
+   * did not say. The file of a revision can be repaired or replaced by hand,
+   * so the number alone does not tell what was read.
+   */
+  stateSha256: string | null;
 }
 
 /** A save succeeded: the revision it wrote and when. */
@@ -130,11 +136,15 @@ export interface StudioProjectDeletedListedStatePatch {
   deletedProjects: DeletedProjectSummary[];
 }
 
-/** The person signed out: the lists of the stored workspaces, readable only when signed in, are gone, and a notice that names one. */
+/**
+ * The person signed out: the lists of the stored workspaces, readable only when signed in, are gone, and so are a
+ * notice that names one and the comments that were being written on them.
+ */
 export interface StudioProjectSignedOutStatePatch {
   deletedProjects: [];
   deletedProjectsError: null;
   projectOpenNotice: null;
+  reviewDrafts: Record<string, never>;
   serverProjects: [];
   serverProjectsError: null;
 }
@@ -199,6 +209,7 @@ export function studioProjectSavedState(
       name: projectSaveResult.name,
       revision: projectSaveResult.revision,
       projectId: projectSaveResult.project_id,
+      stateSha256: projectSaveResult.state_sha256,
     },
     projectSaveResult,
   };
@@ -234,6 +245,16 @@ export function isReplacedProject(error: unknown): boolean {
 }
 
 /**
+ * Whether the service refused a comment because the revision holds another state than the one it is about.
+ *
+ * @param error - Whatever the request threw or rejected with.
+ * @returns Whether the revision has to be opened again before anything can be said about it.
+ */
+export function isChangedRevision(error: unknown): boolean {
+  return error instanceof StudioRequestError && recordValue(error.detail).error === "workspace_review_state_changed";
+}
+
+/**
  * Whether the service refused to branch an edit because what it was made from is not there any more: the
  * name holds another project, or neither the project nor its revision is found.
  *
@@ -255,11 +276,14 @@ export function studioProjectRevisionFromLoadResponse(
   response: unknown,
   name: string,
 ): StudioProjectRevisionPointer | null {
-  const { revision, project_id: projectId } = recordValue(response);
+  const { revision, project_id: projectId, state_sha256: stateSha256 } = recordValue(response);
   if (typeof revision !== "number" || !Number.isInteger(revision) || revision < 1) {
     return null;
   }
-  return { name, revision, projectId: typeof projectId === "string" ? projectId : null };
+  return {
+    name, revision, projectId: typeof projectId === "string" ? projectId : null,
+    stateSha256: typeof stateSha256 === "string" ? stateSha256 : null,
+  };
 }
 
 /**
@@ -328,14 +352,16 @@ export function studioProjectDeletedListedState(
 }
 
 /**
- * Forget the names of the stored workspaces, kept and deleted, when the person signs out.
+ * Forget the names of the stored workspaces, kept and deleted, and unsent comments, when the person signs out.
  *
  * The service names them only to a person who is signed in. The work on screen stays.
  *
  * @returns The patch.
  */
 export function studioProjectSignedOutState(): StudioProjectSignedOutStatePatch {
-  return { deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null, serverProjects: [], serverProjectsError: null };
+  return {
+    deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null, reviewDrafts: {}, serverProjects: [], serverProjectsError: null,
+  };
 }
 
 /**

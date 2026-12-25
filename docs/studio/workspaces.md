@@ -386,7 +386,9 @@ checked against its revision as it is read: `revision_status` is `matches`,
 at, or `missing` when the revision is gone — so a comment is never shown as if
 it applied to something else. The **Review** view shows the comments on the
 revision the editor opened or last saved, threads replies under the comment
-they answer, and adds comments and replies.
+they answer, and adds comments and replies. It offers no reply to a comment whose
+revision does not match, and lists a record that belongs to no thread apart, as
+damage.
 
 An empty or oversized comment, invalid UTF-8 text, invalid project name or
 reply to another revision receives HTTP 422 with the refusal's explanation.

@@ -14,6 +14,7 @@ import { createStudioRunActions } from "./studioRunActions";
 import { createStudioHardwareActions } from "./studioHardwareActions";
 import { createStudioSessionAndShareActions } from "./studioSessionAndShareActions";
 import { createStudioProjectActions } from "./studioProjectActions";
+import { createStudioReviewActions } from "./studioReviewActions";
 import { createStudioAuthActions } from "./studioAuthActions";
 import { createStudioAdminActions } from "./studioAdminActions";
 import { createStudioTrainingActions } from "./studioTrainingActions";
@@ -91,6 +92,7 @@ export function createStudioStoreActions(
   ...createStudioExportActions(set, get, versions),
 
   ...createStudioProjectActions(set, get, runRestoredExperiment, versions),
+  ...createStudioReviewActions(set, get),
 
   ...createStudioGraphActions(set, get),
 

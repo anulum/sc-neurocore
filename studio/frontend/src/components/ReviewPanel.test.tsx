@@ -53,8 +53,8 @@ afterAll(async () => {
  *
  * @param saved - What the service answered to the save.
  */
-function open({ name, revision, project_id: projectId }: Awaited<ReturnType<typeof saveProject>>): void {
-  useStudioStore.setState({ projectRevision: { name, revision, projectId } });
+function open({ name, revision, project_id: projectId, state_sha256: stateSha256 }: Awaited<ReturnType<typeof saveProject>>): void {
+  useStudioStore.setState({ projectRevision: { name, revision, projectId, stateSha256 } });
 }
 
 /** What the panel says is wrong, or nothing. */
@@ -148,7 +148,7 @@ it("does not comment on another project that took the name of the one under revi
   expect(button("Add comment").disabled).toBe(true);
 
   // A view that was never told which project it opened is judged by the name, as before.
-  useStudioStore.setState({ projectRevision: { name, revision: 1, projectId: null } });
+  useStudioStore.setState({ projectRevision: { name, revision: 1, projectId: null, stateSha256: null } });
   await expect.poll(shown).toEqual(["Meant for the second project"]);
   expect(alert()).toBe("");
 }, 65_000);

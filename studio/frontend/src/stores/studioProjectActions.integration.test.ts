@@ -158,7 +158,11 @@ describe("saving against a revision", () => {
       { name: "stated", expected_revision: 1, project_id: ids[0] },
       { name: "stated-other", expected_revision: null, project_id: null },
     ]);
-    expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1, projectId: ids[1] });
+    const { state_sha256: digest } = await loadProject("stated-other");
+    expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1, projectId: ids[1], stateSha256: digest });
+    // Opened again, it is the same state.
+    await get().loadProjectFromServer("stated-other");
+    expect(get().projectRevision).toEqual({ name: "stated-other", revision: 1, projectId: ids[1], stateSha256: digest });
   }, 60_000);
 
   it("keeps a stale save's edit so that it can be branched, and branches it", async () => {
@@ -225,7 +229,7 @@ describe("saving against a revision", () => {
     await get().saveProjectToServer("conflicting");
     const conflict = get().projectSaveNotice;
     expect(conflict?.name).toBe("conflicting");
-    useStudioStore.setState({ error: "An unrelated simulation failed.", projectRevision: { name: "busy", revision: 1, projectId: null } });
+    useStudioStore.setState({ error: "An unrelated simulation failed.", projectRevision: { name: "busy", revision: 1, projectId: null, stateSha256: null } });
     await get().saveProjectToServer("busy");
     expect(get().projectRevision).toMatchObject({ name: "busy", revision: 2 });
     expect(get().error).toBe("An unrelated simulation failed.");

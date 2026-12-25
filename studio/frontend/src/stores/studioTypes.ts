@@ -49,6 +49,7 @@ import type { TrainingConversionResult } from "../trainingConversion";
 import type { GuidedFlowStepKey } from "../guidedFlowState";
 import type { SpikeTriggeredAverage } from "../plots/analysisViews";
 import type { StudioResultInputs } from "../studioResultInputs";
+import type { StudioReviewDraft, StudioReviewDrafts, StudioReviewRefusal } from "../studioReviewDiscussion";
 import type { StudioStageFailure } from "./studioStageFailure";
 import type { StudioSettledEquations } from "../studioEquationWork";
 
@@ -347,6 +348,8 @@ export interface StudioState extends StudioSettledEquations {
   keepingRefusedEdit: boolean;
   /** Outcome of the last attempt to save a refused edit as a separate project. */
   projectBranchMessage: string | null;
+  /** The review comments that are being written or sent, or what became of the last ones, by what each is about. */
+  reviewDrafts: StudioReviewDrafts;
   /**
    * Why a share or model link could not be applied. Kept apart from `error`,
    * which every run clears on starting: the startup simulation wiped the
@@ -494,6 +497,17 @@ export interface StudioState extends StudioSettledEquations {
    * conflict adds: there is nothing to keep otherwise.
    */
   keepRefusedEdit: (submission: number, branchName?: string) => Promise<void>;
+  /** Write a comment on the revision that is open, or choose what it answers. Nothing changes while it is on its way. */
+  writeReviewComment: (patch: Partial<Pick<StudioReviewDraft, "body" | "replyTo">>) => void;
+  /** Send that comment, once. After a lost answer it waits until the discussion was read again. */
+  sendReviewComment: () => Promise<void>;
+  /**
+   * Take note that the discussion was read.
+   *
+   * @param about - Whose discussion, of which revision.
+   * @param refusal - What the page said of the comment on it when the reading began.
+   */
+  noteReviewRead: (about: string, refusal: StudioReviewRefusal | null) => void;
   /** Offer a refused edit no longer; it is held nowhere else. A no-op while an edit is being kept. */
   discardRefusedEdit: (submission: number) => void;
   /**

@@ -320,7 +320,7 @@ describe("Studio project state helpers", () => {
     }];
 
     expect(studioProjectSavedState(saved)).toEqual({
-      projectRevision: { name: saved.name, revision: 3, projectId: "c".repeat(64) },
+      projectRevision: { name: saved.name, revision: 3, projectId: "c".repeat(64), stateSha256: "b".repeat(64) },
       projectSaveResult: saved,
     });
     expect(studioProjectListLoadedState(summaries)).toEqual({ serverProjects: summaries });
@@ -337,7 +337,7 @@ describe("Studio project state helpers", () => {
 });
 
 describe("the revision and the project an editor saves from", () => {
-  const opened = { name: "demo", revision: 4, projectId: "c".repeat(64) };
+  const opened = { name: "demo", revision: 4, projectId: "c".repeat(64), stateSha256: "b".repeat(64) };
 
   it("are the ones it loaded, for the workspace it loaded", () => {
     expect(studioProjectSavedFrom(opened, "demo")).toBe(opened);
@@ -353,11 +353,13 @@ describe("the revision and the project an editor saves from", () => {
     expect(studioProjectSavedFrom(null, "demo")).toBeNull();
   });
 
-  it("come back from a load response, the project only when the response names it", () => {
-    expect(studioProjectRevisionFromLoadResponse({ revision: 7, project_id: "c".repeat(64), state: {} }, "demo"))
-      .toEqual({ name: "demo", revision: 7, projectId: "c".repeat(64) });
-    for (const answer of [{ revision: 7 }, { revision: 7, project_id: null }, { revision: 7, project_id: 7 }]) {
-      expect(studioProjectRevisionFromLoadResponse(answer, "demo")).toEqual({ name: "demo", revision: 7, projectId: null });
+  it("come back from a load response, the project and the digest of the state only when the response names them", () => {
+    const project = "c".repeat(64), state = "b".repeat(64), of = (answer: unknown) => studioProjectRevisionFromLoadResponse(answer, "demo");
+    expect(of({ revision: 7, project_id: project, state_sha256: state, state: {} }))
+      .toEqual({ name: "demo", revision: 7, projectId: project, stateSha256: state });
+    for (const missing of [undefined, null, 7]) {
+      expect(of({ revision: 7, project_id: missing, state_sha256: state })).toEqual({ name: "demo", revision: 7, projectId: null, stateSha256: state });
+      expect(of({ revision: 7, project_id: project, state_sha256: missing })).toEqual({ name: "demo", revision: 7, projectId: project, stateSha256: null });
     }
   });
 
@@ -470,6 +472,7 @@ describe("the project names at sign-out", () => {
       serverProjectsError: "The projects could not be listed.",
       deletedProjectsError: "The deleted projects could not be listed.",
       projectOpenNotice: 'The project "demo" was not opened.',
+      reviewDrafts: { "alice demo 3": { body: "Not sent yet" } },
     };
 
     expect({ ...signedIn, ...studioProjectSignedOutState() }).toEqual({
@@ -479,6 +482,7 @@ describe("the project names at sign-out", () => {
       serverProjectsError: null,
       deletedProjectsError: null,
       projectOpenNotice: null,
+      reviewDrafts: {},
     });
   });
 });

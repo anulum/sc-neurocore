@@ -11,7 +11,14 @@
  * what they answer, and both come back when the project is opened again.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
 import { expect, test, type Page } from "@playwright/test";
+
+/** Where the service, which has the environment of this process, keeps its projects. */
+const PROJECTS = process.env.SC_NEUROCORE_STUDIO_PROJECT_ROOT ?? join(homedir(), ".sc-neurocore", "studio", "projects");
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -64,6 +71,66 @@ test("a saved revision is reviewed, replied to, and the thread survives reopenin
   await expect(review.getByRole("textbox")).toHaveValue("");
   await expect(review.getByRole("button", { name: "Add comment" })).toBeDisabled();
   await expect(comments).toHaveCount(0);
+});
+
+test("a comment that was refused is still there after a look at another view, and is corrected", async ({ page }) => {
+  await page.goto("./");
+  await page.getByLabel("Save project", { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Save project" });
+  await dialog.getByLabel("Project name").fill(`kept-${Date.now()}`);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  const review = page.getByRole("region", { name: "Review" });
+  const field = page.getByLabel("Comment on this revision", { exact: true });
+  await expect(review).toContainText("No comments on this revision yet.");
+  const long = "Too long. ".repeat(401);
+  await field.fill(long);
+  await review.getByRole("button", { name: "Add comment", exact: true }).click();
+  const refusal = "The comment was not saved: a comment holds 1 to 4000 characters";
+  await expect(review.getByRole("alert")).toHaveText(refusal);
+
+  await page.getByRole("tab", { name: "Trace", exact: true }).click();
+  await expect(review).toHaveCount(0);
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  await expect(field).toHaveValue(long);
+  await expect(review.getByRole("alert")).toHaveText(refusal);
+  await field.fill("Short enough.");
+  await review.getByRole("button", { name: "Add comment", exact: true }).click();
+  await expect(review.getByRole("list", { name: "Comments" })).toContainText("Short enough.");
+  await expect(review.getByRole("alert")).toHaveCount(0);
+  await expect(field).toHaveValue("");
+});
+
+test("a comment on a revision whose file was changed since is refused, stays, and is about what is opened again", async ({ page }) => {
+  const name = `repaired-${Date.now()}`;
+  await page.goto("./");
+  await page.getByRole("tab", { name: "Review", exact: true }).click();
+  const review = page.getByRole("region", { name: "Review" });
+  // The first revision gives the project its identity, so the second one is changed.
+  for (const revision of ["1", "2"]) {
+    await page.getByLabel("Save project", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save project" });
+    await dialog.getByLabel("Project name").fill(name);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(review.getByRole("heading")).toHaveText(`Review of ${name}, revision ${revision}`);
+  }
+  const file = join(PROJECTS, name, "revisions", "2.json");
+  const stored = JSON.parse(await readFile(file, "utf-8")) as { state: Record<string, unknown> };
+  await writeFile(file, JSON.stringify({ ...stored, state: { ...stored.state, note: "repaired by hand" } }));
+
+  const field = page.getByLabel("Comment on this revision", { exact: true });
+  await field.fill("I agree with what I read.");
+  await review.getByRole("button", { name: "Add comment", exact: true }).click();
+  await expect(review.getByRole("alert")).toContainText("revision 2 no longer holds the state that this comment is about");
+  await expect(field).toHaveValue("I agree with what I read.");
+  await expect(review.getByRole("list", { name: "Comments" })).toHaveCount(0);
+
+  await review.getByRole("button", { name: "Open revision 2 again", exact: true }).click();
+  await expect(review.getByRole("alert")).toHaveCount(0);
+  await expect(field).toHaveValue("I agree with what I read.");
+  await review.getByRole("button", { name: "Add comment", exact: true }).click();
+  await expect(review.getByRole("list", { name: "Comments" })).toContainText("I agree with what I read.");
+  await expect(field).toHaveValue("");
 });
 
 test("a tab whose project was deleted does not write into the one that took its name", async ({ page, context }) => {

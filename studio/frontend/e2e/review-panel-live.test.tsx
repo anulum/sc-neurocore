@@ -10,7 +10,7 @@
 import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { addReviewComment, listReviewComments, saveProject } from "../src/api/projectApi";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import ReviewPanel from "../src/components/ReviewPanel";
@@ -26,9 +26,20 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  /** The identity the service gave each project. */
+  const ids = new Map<string, string | null>();
+  /** The digest of each state that was saved. */
+  const states = new Map<string, string>();
+  const save = async (name: string, current: number, revision: number | null = null) => {
+    const saved = await saveProject(name, { current }, revision, ids.get(name) ?? null);
+    ids.set(name, saved.project_id);
+    states.set(`${name} ${String(saved.revision)}`, saved.state_sha256);
+  };
   const open = (name: string, revision = 1) => {
-    act(() => { useStudioStore.setState({ projectRevision: { name, revision, projectId: null } }); });
+    act(() => { useStudioStore.setState({ projectRevision: {
+      name, revision, projectId: ids.get(name) ?? null, stateSha256: states.get(`${name} ${String(revision)}`) ?? null,
+    } }); });
   };
   const settle = async () => {
     await act(async () => { await dom.happyDOM.waitUntilComplete(); });
@@ -59,9 +70,9 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
     dom.happyDOM.setURL(server.origin);
     settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/,
       headers: { "sec-fetch-site": "same-origin" } }];
-    await saveProject("alpha", { current: 1 });
-    await saveProject("alpha", { current: 2 }, 1);
-    await saveProject("beta", { current: 3 });
+    await save("alpha", 1);
+    await save("alpha", 2, 1);
+    await save("beta", 3);
     await addReviewComment("alpha", 1, "Check the drive", null);
     await addReviewComment("beta", 1, "Check the seed", null);
     act(() => { root.render(<ReviewPanel />); });
@@ -97,6 +108,8 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
       },
     };
     open("alpha");
+    // What was written on this revision is still here.
+    expect(field().value).toBe("Only for revision one");
     await expect.poll(() => held).toBe(true);
     open("beta");
     await act(async () => { await expect.poll(() => receivedBeta).toBe(true); });
@@ -146,7 +159,7 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
     await settle();
     expect(host.querySelector('[role="alert"]')?.textContent).toMatch(/^(?!\w*(?:Error|Exception): )\S/);
     expect(host.textContent).not.toContain("No comments");
-    await saveProject("later", { current: 4 });
+    await save("later", 4);
     await addReviewComment("later", 1, "First", null);
     await addReviewComment("later", 1, "Second", null);
     click("Retry");
@@ -165,7 +178,7 @@ it("keeps discussions, draft replies and delayed requests on their saved revisio
     settings.requestHeaders = headers;
     host.remove();
     useStudioStore.setState(initial, true);
-    vi.unstubAllGlobals();
+    Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     await server.stop();
   }
 }, 90_000);

@@ -71,16 +71,31 @@ Comment on the revision itself, in the **Review** view or with
 `POST /api/project/{name}/revisions/{revision}/comments`
 ([Workspaces](workspaces.md#reviewing-a-revision)).
 
-Send your comment before switching projects, saving another revision or
-changing accounts. Each change opens a fresh discussion and clears the unsent
-draft. A refused comment stays in the editor for correction. If the discussion
-cannot load, choose **Retry** to fetch it again without resending a comment.
+A comment that you have not sent stays with the revision that you wrote it on.
+You can look at other views, revisions and projects and find it again when you
+come back. It is kept in the open page only: signing out or reloading the page
+discards it.
+
+The view says what became of a comment that you sent:
+
+- A refused comment stays in the editor for correction, with the reason.
+- If the comment was saved but the discussion could not be read afterwards, the
+  view says so. **Retry** reads the discussion and sends nothing.
+- If no answer came, the service may have the comment all the same. You can send
+  it again as it is: the service knows it and stores it only once. To change it,
+  choose **Retry** first; the discussion shows whether the comment arrived.
 
 - **What a comment records:** the revision number, the digest of that
   revision's state, and the author. The author is the authenticated principal,
   or `local` in the single-user lab profile.
+- **What you have open:** the view sends the digest of the state that you
+  opened. If the file of that revision was repaired or replaced since, the
+  comment is refused and nothing is added. What you wrote stays, and the view
+  offers to open the revision again. This replaces the work on the page.
 - **Replies:** a reply must answer a comment on the same revision while that
-  revision still holds the state of the comment, so a thread never mixes two states.
+  revision still holds the state of the comment, so a thread never mixes two
+  states. The view marks a comment on another state than the one you have open
+  and offers no reply to it.
 - **Revisions that change:** comments are appended and never rewritten. When
   comments are listed, each revision is checked again:
   - `revision_status` is `matches` while the revision still has the digest the

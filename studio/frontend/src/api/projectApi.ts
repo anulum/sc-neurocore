@@ -176,12 +176,16 @@ export const listReviewComments = (name: string, revision: number) =>
  * @param body - The comment.
  * @param replyTo - The comment answered, on the same revision, or `null`.
  * @param projectId - The project reviewed, or `null` for whichever has the name.
+ * @param stateSha256 - The digest of the state that was read, or `null` for whatever the revision holds. The service
+ *   refuses a comment on a state that the revision does not hold any more.
+ * @param submissionKey - The key of this comment, or `null`. Sent again with the same key, it is stored only once.
  * @returns The stored comment.
  */
 export const addReviewComment = (
   name: string, revision: number, body: string, replyTo: string | null, projectId: string | null = null,
+  stateSha256: string | null = null, submissionKey: string | null = null,
 ) =>
   post<ReviewComment>(
     `/project/${encodeURIComponent(name)}/revisions/${encodeURIComponent(String(revision))}/comments`,
-    { body, reply_to: replyTo, project_id: projectId },
+    { body, reply_to: replyTo, project_id: projectId, state_sha256: stateSha256, submission_key: submissionKey },
   );

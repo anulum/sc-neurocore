@@ -348,9 +348,11 @@ describe("signing out", () => {
     useStudioStore.setState({
       serverProjectsError: "The list is out of date.", deletedProjectsError: "So is this one.", projectOpenNotice: 'The project "kept" was not opened.',
     });
+    get().writeReviewComment({ body: "Not sent yet" });
+    expect(Object.values(get().reviewDrafts)).toMatchObject([{ body: "Not sent yet" }]);
     await get().logoutBrowserUser();
     expect(get()).toMatchObject({
-      serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null,
+      serverProjects: [], serverProjectsError: null, deletedProjects: [], deletedProjectsError: null, projectOpenNotice: null, reviewDrafts: {},
     });
   }, 60_000);
 

@@ -27,7 +27,7 @@ const catalogue: RecordingCatalogue = {
   dataset_attachment_available: true, dataset_export_available: true,
 };
 const recordings = "/api/recordings";
-const project = { name: "Saved recording", projectId: "e".repeat(64), revision: 7 };
+const project = { name: "Saved recording", projectId: "e".repeat(64), revision: 7, stateSha256: null };
 const datasets = "/api/project/Saved%20recording/datasets";
 const uploadId = "c".repeat(48);
 const jobId = "sj_0123456789abcdef";
