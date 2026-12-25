@@ -220,13 +220,19 @@ class FICurveRequest(BaseModel):
 
 
 class DclsEvaluateRequest(BaseModel):
-    """Request body for DCLS kernel parity evaluation."""
+    """Request body for DCLS kernel parity evaluation.
 
-    centre_q88: int = Field(default=512, ge=0, le=65535)
-    sigma_q88: int = Field(default=512, gt=0, le=65535)
+    The centre, the width and the weights are signed 16-bit Q8.8 words. A vector that is given
+    decides the number of taps; ``n_taps`` may be left out then and has to agree if it is stated.
+    """
+
+    centre_q88: int = Field(default=512, ge=0, le=32767)
+    sigma_q88: int = Field(default=512, gt=0, le=32767)
     n_taps: int = Field(default=8, ge=1, le=256)
-    spikes: list[int] | None = None
-    weights_q88: list[int] | None = None
+    spikes: list[int] | None = Field(default=None, min_length=1, max_length=256)
+    weights_q88: list[Annotated[int, Field(ge=-32768, le=32767)]] | None = Field(
+        default=None, min_length=1, max_length=256
+    )
 
 
 class BenchmarkRunRequest(BaseModel):

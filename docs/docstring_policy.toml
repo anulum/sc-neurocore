@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6084
+expected_file_count = 6085
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24367,3 +24367,7 @@ rationale = "The DCLS-max tent kernel: every backend reads the same spike flags 
 [[file]]
 path = "tests/test_dcls_tent_kernel_words.py"
 rationale = "Spike flags with a zero low byte, values outside a word and random words, on every backend that is built."
+
+[[file]]
+path = "tests/test_studio_dcls_requests.py"
+rationale = "Words, vectors and tap counts that the DCLS evaluation admits or refuses, over HTTP."

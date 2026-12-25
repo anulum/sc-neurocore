@@ -2640,6 +2640,7 @@ jobs:
             tests/test_studio_dcls.py::test_api_dcls_info_endpoint \
             tests/test_studio_dcls.py::test_api_dcls_evaluate_endpoint \
             tests/test_studio_dcls.py::test_api_dcls_evaluate_rejects_mismatched_vectors \
+            tests/test_studio_dcls_requests.py \
             tests/test_studio_endpoints_models.py::TestModelEndpoints::test_model_detail \
             tests/test_studio_endpoints_models.py::TestModelEndpoints::test_model_detail_not_found \
             tests/test_studio_jobs_refusals.py::test_catalogue_job_http_preserves_real_queue_refusal \

@@ -62,6 +62,22 @@ from sc_neurocore.studio.platform.jobs_models import StudioJobRefused, StudioJob
 from sc_neurocore.studio.templates import get_template, list_templates
 
 
+def _evaluate_dcls(request: DclsEvaluateRequest) -> dict[str, Any]:
+    """Return the tent profile and the contraction of the taps that the request gives."""
+    given = request.spikes or request.weights_q88
+    n_taps = request.n_taps if given is None else len(given)
+    spikes = request.spikes or [1] * n_taps
+    weights = request.weights_q88 or [256] * n_taps
+    if len(spikes) != len(weights):
+        raise HTTPException(400, "spikes and weights_q88 must have equal length")
+    if "n_taps" in request.model_fields_set and n_taps != request.n_taps:
+        raise HTTPException(400, f"n_taps is {request.n_taps}, but the vectors hold {n_taps} taps")
+    centre, sigma = request.centre_q88, request.sigma_q88
+    profile = dcls_tent_profile(centre, sigma, n_taps)
+    forward = dcls_forward_parity(spikes, weights, centre, sigma)
+    return {"profile": profile, "forward": forward}
+
+
 def build_catalogue_router(context: StudioApiContext) -> APIRouter:
     """Build the catalogue and benchmark router over shared Studio runtime state."""
     router = APIRouter()
@@ -247,28 +263,7 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/dcls/evaluate")
     def api_dcls_evaluate(dcls_request: DclsEvaluateRequest) -> Any:
-        def _evaluate() -> dict[str, Any]:
-            profile = dcls_tent_profile(
-                dcls_request.centre_q88, dcls_request.sigma_q88, dcls_request.n_taps
-            )
-            spikes = (
-                dcls_request.spikes
-                if dcls_request.spikes is not None
-                else [1] * dcls_request.n_taps
-            )
-            weights = (
-                dcls_request.weights_q88
-                if dcls_request.weights_q88 is not None
-                else [256] * len(spikes)
-            )
-            if len(spikes) != len(weights):
-                raise HTTPException(400, "spikes and weights_q88 must have equal length")
-            forward = dcls_forward_parity(
-                spikes, weights, dcls_request.centre_q88, dcls_request.sigma_q88
-            )
-            return {"profile": profile, "forward": forward}
-
-        return _safe(_evaluate)
+        return _safe(lambda: _evaluate_dcls(dcls_request))
 
     @router.get("/api/models/{name}")
     def api_model(name: str) -> Any:

@@ -217,13 +217,8 @@ def dcls_forward_parity(
     if sigma_q88 <= 0:
         raise ValueError(f"sigma_q88 must be positive, got {sigma_q88}")
 
-    spike_arr = np.asarray(spikes, dtype=np.int16)
-    weight_arr = np.asarray(weights_q88, dtype=np.int16)
-    centres = np.asarray([centre_q88], dtype=np.int16)
-    sigmas = np.asarray([sigma_q88], dtype=np.int16)
-
     reference = dcls_max_forward_batch(
-        spike_arr, weight_arr, centres, sigmas, n_taps, backend="python"
+        spikes, weights_q88, [centre_q88], [sigma_q88], n_taps, backend="python"
     )
     ref_out = int(reference.outputs_q88[0])
 
@@ -241,7 +236,7 @@ def dcls_forward_parity(
             )
             continue
         result = dcls_max_forward_batch(
-            spike_arr, weight_arr, centres, sigmas, n_taps, backend=name
+            spikes, weights_q88, [centre_q88], [sigma_q88], n_taps, backend=name
         )
         out = int(result.outputs_q88[0])
         per_backend.append(
