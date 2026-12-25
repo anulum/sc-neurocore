@@ -343,6 +343,7 @@ class TrainingJob:
 
         import torch
 
+        from sc_neurocore.studio.training_convergence import require_converging_network
         from sc_neurocore.training import (
             SpikeMonitor,
             SpikingNet,
@@ -483,6 +484,7 @@ class TrainingJob:
                 if max_grad_norm:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), max_grad_norm)
                 optimizer.step()
+                require_converging_network(model)
                 self._accumulate_spike_counts(monitor, layer_counts)
 
                 epoch_loss += loss.item() * targets.shape[0]

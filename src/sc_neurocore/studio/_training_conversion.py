@@ -102,27 +102,28 @@ def train_qcfs_conversion(
 
     Parameters
     ----------
-    resolved : ResolvedTrainingConfig
+    resolved : Any
         A configuration whose ``model_kind`` is ``qcfs_conversion``.
-    context : StudioJobContext or None
+    context : Any
         Job sandbox the conversion report is sealed into; ``None`` for a
         direct in-process run, which keeps the report on the outcome only.
     job_id : str
         Identifier published in the configuration event.
-    emit : callable
+    emit : Callable[[str, dict[str, Any]], None]
         Event sink of the supervising job.
-    stop_requested : callable
+    stop_requested : Callable[[], bool]
         Cooperative cancellation probe.
 
     Returns
     -------
-    ConversionOutcome or None
+    ConversionOutcome | None
         The finished run, or ``None`` after a ``stopped`` event.
     """
     import torch
 
     from sc_neurocore.conversion import convert, measure_conversion_loss
     from sc_neurocore.conversion.checkpoint_network import build_qcfs_classifier
+    from sc_neurocore.studio.training_convergence import require_converging_network
     from sc_neurocore.studio.training_resume import dataset_fingerprint
     from sc_neurocore.training import auto_device, model_info
 
@@ -166,6 +167,7 @@ def train_qcfs_conversion(
             if resolved.max_grad_norm:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), resolved.max_grad_norm)
             optimiser.step()
+            require_converging_network(model)
             loss_sum += float(loss.detach()) * len(targets)
             correct += int((logits.argmax(1) == targets).sum())
             total += len(targets)

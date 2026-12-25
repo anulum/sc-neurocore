@@ -68260,6 +68260,27 @@ list of dict
 
 ---
 
+## Module `studio.training_convergence`
+
+### Function `require_converging_network(network)`
+Refuse to go on with a network whose weights or thresholds have left their range.
+
+Spikes are counted, so a network whose weights are all NaN still has a finite loss: it
+counts no spikes at all. A run therefore asks this after every step of the optimiser.
+
+Parameters
+----------
+network : torch.nn.Module
+    The network in training. A parameter named ``theta`` is a threshold, and one named
+    ``_threshold_log`` is the logarithm of a threshold.
+
+Raises
+------
+TrainingRefusal
+    A parameter is not finite, or a threshold is not finite and above zero.
+
+---
+
 ## Module `studio.training_preregistration`
 
 ### Class `TrainingPreregistration`

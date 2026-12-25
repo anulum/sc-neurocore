@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from sc_neurocore.cli.commands.train import EXIT_CRITERION_MISSED
-from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
+from sc_neurocore.studio.training_refusals import TRAINING_WEIGHT_DIVERGED
 from tests.cli_test_support import run_cli
 
 torch = pytest.importorskip("torch")
@@ -93,7 +93,7 @@ def test_a_missed_criterion_has_its_own_exit_status(
 def test_a_failed_run_exits_one_with_its_reason(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A run whose training diverges fails in its worker, exits 1 and prints no metrics."""
+    """A run whose training diverges exits 1, says so and prints no metrics."""
     request = {**_RUN, "lr": 1e30}
     status = run_cli(
         "train", str(_request(tmp_path, request)), "--job-root", str(tmp_path / "jobs")
@@ -101,7 +101,7 @@ def test_a_failed_run_exits_one_with_its_reason(
     outcome = _outcome(capsys)
     assert status == 1
     assert outcome["status"] == "failed"
-    assert outcome["error"] == GENERIC_JOB_FAILURE
+    assert outcome["error"] == TRAINING_WEIGHT_DIVERGED
     assert outcome["final_metrics"] is None
 
 

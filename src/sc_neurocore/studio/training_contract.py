@@ -84,6 +84,10 @@ CONVERSION_DATASETS: tuple[str, ...] = ("synthetic", "mnist")
 #: Largest QCFS step budget every QCFS runtime accepts.
 _QCFS_STEP_LIMIT = 2**32 - 1
 
+#: Largest learning rate a run can start with. The first step of Adam divides the rate by
+#: ``1 - 0.9``, and a 32-bit weight holds no step above 3.4e38.
+LARGEST_LEARNING_RATE = 3.4e37
+
 #: Keys that configure spiking cells, which the conversion route does not build.
 _SPIKING_ONLY = ("surrogate", "learn_beta", "learn_threshold")
 
@@ -248,7 +252,7 @@ def resolve_training_config(payload: Mapping[str, Any]) -> ResolvedTrainingConfi
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, Any]
         The request as received. Absent keys take their default; unknown keys
         are refused rather than ignored, because a silently dropped ``hiddens``
         is a request nobody honoured.
@@ -319,7 +323,7 @@ def resolve_training_config(payload: Mapping[str, Any]) -> ResolvedTrainingConfi
         dataset=dataset,
         epochs=_positive_int(payload, "epochs"),
         batch_size=batch_size,
-        learning_rate=_positive_float(payload, "lr"),
+        learning_rate=_learning_rate(payload),
         hidden_widths=_hidden_widths(payload),
         timesteps=timesteps,
         surrogate=surrogate,
@@ -463,6 +467,17 @@ def _positive_float(payload: Mapping[str, Any], key: str) -> float:
     return number
 
 
+def _learning_rate(payload: Mapping[str, Any]) -> float:
+    """Return a learning rate whose first optimiser step a 32-bit weight can hold."""
+    rate = _positive_float(payload, "lr")
+    if rate > LARGEST_LEARNING_RATE:
+        raise TrainingConfigError(
+            "lr",
+            f"must be at most {LARGEST_LEARNING_RATE:g}; no 32-bit weight can hold a larger step.",
+        )
+    return rate
+
+
 def _non_negative_float(payload: Mapping[str, Any], key: str) -> float:
     """Return a finite value at or above zero.
 
@@ -521,6 +536,7 @@ def _hidden_widths(payload: Mapping[str, Any]) -> tuple[int, ...]:
 
 __all__ = [
     "CONVERSION_DATASETS",
+    "LARGEST_LEARNING_RATE",
     "SUPPORTED_CELL_TYPES",
     "SUPPORTED_DATASETS",
     "SUPPORTED_MODEL_KINDS",

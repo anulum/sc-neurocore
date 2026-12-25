@@ -8,12 +8,22 @@
 
 """Mark deliberate training admission and weight lifecycle refusals."""
 
+from __future__ import annotations
+
 from typing import Literal
 
 from sc_neurocore.refusals import AuthoredRefusal
 
 TRAINING_SPLIT_EMPTY = "The training split served no samples; a run cannot be fitted on none."
 VALIDATION_SPLIT_EMPTY = "The validation split served no samples; a run cannot be judged on none."
+TRAINING_WEIGHT_DIVERGED = (
+    "The training diverged: a weight of the network is no longer a finite number. "
+    "Start again with a lower learning rate."
+)
+TRAINING_THRESHOLD_DIVERGED = (
+    "The training diverged: a firing threshold of the network is no longer a finite number "
+    "above zero. Start again with a lower learning rate."
+)
 
 
 class TrainingRefusal(AuthoredRefusal):

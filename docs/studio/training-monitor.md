@@ -283,7 +283,7 @@ the supported set — it is never substituted.
 | `surrogate` | `fast_sigmoid`, `superspike`, `atan_surrogate`, `sigmoid_surrogate`, `straight_through`, `triangular` |
 | `hidden` | A list of hidden-layer widths, each a positive integer. `[]` builds the direct input-to-output layer |
 | `epochs`, `batch_size`, `timesteps` | Positive integers |
-| `lr` | A positive finite number |
+| `lr` | A positive number up to `3.4e37`. The first step of the optimiser is ten times as large, and a 32-bit weight holds no larger one |
 | `max_grad_norm` | A finite number at or above zero; `0` clips every gradient, running the loop without learning |
 | `learn_beta`, `learn_threshold` | `true` or `false` |
 | `seed` | An integer in `[0, 2**32)`, applied to the Python, NumPy and Torch generators |
@@ -295,6 +295,16 @@ samples.
 
 A field nobody reads is refused too: a request carrying `hiddens` is a request
 whose architecture nobody honoured, so it is rejected rather than ignored.
+
+### A run that diverges fails
+
+A learning rate that is too large can drive the network out of the range of its
+numbers. Spikes are counted, so the loss of a network whose weights are all NaN
+stays finite: it counts no spikes. The run therefore looks at the weights and the
+firing thresholds after every step of the optimiser. When a weight is no longer
+finite, or a threshold is no longer finite and above zero, the run ends as
+`failed`, its `error` names which of the two happened and advises a lower learning
+rate, and it leaves no weights. This holds for spiking and for conversion runs.
 
 ### Every hidden width is honoured
 

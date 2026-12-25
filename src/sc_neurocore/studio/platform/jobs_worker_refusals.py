@@ -11,7 +11,7 @@
 Workers may select a finite code; its public wording belongs to this source.
 Unknown codes, legacy output and arbitrary text never acquire authored status.
 Cross-domain failures outside this vocabulary use the fixed fallback while
-their diagnostic text remains in custody. Two training reasons that tell the
+their diagnostic text remains in custody. The training reasons that tell the
 caller how to start the run again are part of the vocabulary; no other
 training reason crosses the process boundary.
 """
@@ -23,7 +23,12 @@ from sc_neurocore.studio.platform.jobs_failures import (
 )
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES
-from sc_neurocore.studio.training_refusals import TRAINING_SPLIT_EMPTY, VALIDATION_SPLIT_EMPTY
+from sc_neurocore.studio.training_refusals import (
+    TRAINING_SPLIT_EMPTY,
+    TRAINING_THRESHOLD_DIVERGED,
+    TRAINING_WEIGHT_DIVERGED,
+    VALIDATION_SPLIT_EMPTY,
+)
 
 WORKER_FAILURE_SCHEMA = "studio.worker.failure.v1"
 SPIKE_LOG_UNAVAILABLE = "Spike Log inspection is unavailable in this Studio installation."
@@ -110,6 +115,8 @@ _MESSAGES = {
     ),
     "training_split_empty": TRAINING_SPLIT_EMPTY,
     "training_validation_empty": VALIDATION_SPLIT_EMPTY,
+    "training_weight_diverged": TRAINING_WEIGHT_DIVERGED,
+    "training_threshold_diverged": TRAINING_THRESHOLD_DIVERGED,
 }
 _CODES = {message: code for code, message in _MESSAGES.items()}
 
