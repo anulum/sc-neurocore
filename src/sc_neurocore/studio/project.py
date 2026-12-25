@@ -545,11 +545,34 @@ def project_revisions(
     actor: str | None = None,
     is_admin: bool = True,
 ) -> list[dict[str, Any]]:
-    """Return every stored revision of one workspace, oldest first."""
-    return [
-        revision.to_public_dict()
-        for revision in _store().revisions(_safe_name(name), actor=actor, is_admin=is_admin)
-    ]
+    """Return every stored revision of one workspace that can be read, oldest first.
+
+    Parameters
+    ----------
+    name : str
+        Workspace name.
+    actor : str | None, default=None
+        The account that asks, or None for the local user.
+    is_admin : bool, default=True
+        Whether the account may read every workspace.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        The public fields of each revision. It is empty when the workspace is stored and
+        none of its revisions can be read.
+
+    Raises
+    ------
+    KeyError
+        Nothing is stored under the name, or the account may not read it.
+    """
+    safe = _safe_name(name)
+    store = _store()
+    revisions = store.revisions(safe, actor=actor, is_admin=is_admin)
+    if not revisions and store.project_id(safe) is None and not store.exists(safe):
+        raise KeyError(safe)
+    return [revision.to_public_dict() for revision in revisions]
 
 
 def review_comments(

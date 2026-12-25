@@ -2092,6 +2092,7 @@ jobs:
             tests/test_studio_workspace_portability.py \
             tests/test_studio_workspace_lost_owner.py \
             tests/test_studio_workspace_project_identity.py \
+            tests/test_studio_workspace_absent_history.py \
             tests/test_studio_workspace_catalogue_recovery.py \
             tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
             tests/test_studio_workspace_security.py \

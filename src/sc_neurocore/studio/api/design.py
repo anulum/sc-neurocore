@@ -206,7 +206,10 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
     @router.get("/api/project/{name}/revisions")
     def api_project_revisions(name: str, request: Request) -> Any:
-        """List every stored revision of one workspace, oldest first."""
+        """List every stored revision of one workspace, oldest first.
+
+        The answer is HTTP 404 when nothing is stored under the name, for every account.
+        """
         actor, is_admin = _project_access(request)
 
         def run() -> Any:

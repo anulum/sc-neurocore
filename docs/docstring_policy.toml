@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5982
+expected_file_count = 5983
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23959,3 +23959,7 @@ rationale = "A comment is on the disk when it is reported, or its file is as it 
 [[file]]
 path = "tests/test_studio_workspace_review_changed_state.py"
 rationale = "A comment and its replies are about one state of a revision, also when its file was changed."
+
+[[file]]
+path = "tests/test_studio_workspace_absent_history.py"
+rationale = "A project that is not stored has no history, and a damaged one is kept apart from it."

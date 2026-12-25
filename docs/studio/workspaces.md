@@ -112,6 +112,10 @@ and so is the digest of a state that holds a number JSON cannot express. A
 pre-revision project without a usable save time gets the time at which it is
 first opened.
 
+A name under which nothing is stored has no history: the answer is HTTP 404 for
+every account, as it is for loading. An empty history means that the project is
+stored and none of its revisions can be read.
+
 ## Values that JSON cannot carry
 
 JSON has no infinity. A number such as `1e400` in a stored revision would reach

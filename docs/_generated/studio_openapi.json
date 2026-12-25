@@ -9376,7 +9376,7 @@
     },
     "/api/project/{name}/revisions": {
       "get": {
-        "description": "List every stored revision of one workspace, oldest first.",
+        "description": "List every stored revision of one workspace, oldest first.\n\nThe answer is HTTP 404 when nothing is stored under the name, for every account.",
         "operationId": "api_project_revisions_api_project__name__revisions_get",
         "parameters": [
           {
