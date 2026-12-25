@@ -13,6 +13,7 @@ import { createServer } from "node:net";
 import type { Window } from "happy-dom";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { fetchModelDetail } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { studioExperimentKey } from "../studioExperimentKey";
@@ -283,13 +284,14 @@ describe("the number format", () => {
   }, 60_000);
 });
 
-// This model counts its step in seconds, so a run at a step of 0.01 reports 10 ms between its samples.
+// This model counts its step in seconds, so a run at a step of 0.01 has 10 ms between its samples, whether one has told or not.
 it.each([
   ["the step a run of the same settings reported", "kept", 50],
-  ["the step that is set, when that run did not report one", "unreported", 200],
-  ["the step that is set, when there is no run", "none", 200],
+  ["the step that is set, when that run did not report one", "unreported", 50],
+  ["the step that is set, when there is no run", "none", 50],
 ] as const)("bounds a frequency sweep by %s", async (_, run_, limit) => {
-  useStudioStore.setState({ sourceMode: "model", selectedModelName: "JansenRitUnit", modelParams: {}, duration: 2000, dt: 0.01 });
+  const modelDetail = await fetchModelDetail("JansenRitUnit");
+  useStudioStore.setState({ sourceMode: "model", selectedModelName: "JansenRitUnit", modelDetail, modelParams: {}, duration: 2000, dt: 0.01 });
   await get().runSimulation();
   const { result, error } = get();
   if (result === null) throw new Error(`No run: ${String(error)}`);

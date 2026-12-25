@@ -138,7 +138,8 @@ voltage column such as `v`, `vm`, `voltage`, or `voltage_mv`. Use
 increasing. The original timestamps are used even when their spacing is
 irregular. A headerless two-column trace is interpreted as time in milliseconds
 followed by voltage. A single voltage column, or a table with a sample index
-in place of a clock, starts at zero with the editor's current timestep.
+in place of a clock, starts at zero and takes the time that one sample of the
+open experiment lasts.
 
 The overlay uses samples inside the visible time window. Its voltage axis
 includes both the simulated and imported values. Zoom out to see more of the

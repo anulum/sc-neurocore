@@ -17,7 +17,7 @@
 import { canonicalSealText } from "./evidenceSeal";
 import { studioComparisonKey, type StudioComparisonSource } from "./studioComparison";
 import { studioAnalysisKey, studioExperimentKey, studioKeyOrNull, studioPrecisionKey, type StudioSweepAxes } from "./studioExperimentKey";
-import { milliseconds } from "./studioRunSteps";
+import { networkStep } from "./studioOpenNetwork";
 import { studioOtherModelConfig } from "./studioSimulationConfig";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import type { SimulationExportKind } from "./simulationExports";
@@ -92,7 +92,7 @@ const SHOWN_IN: Partial<Record<StudioState["activeTab"], StudioResultName>> = {
 export function studioNetworkRequest(
   { dt, duration, modelDetail, networkParams, sourceMode }: StudioResultInputsSource,
 ): StudioState["networkParams"] & { dt: number; duration: number } {
-  return { ...networkParams, duration, dt: sourceMode === "model" && modelDetail?.clock?.unit === "s" ? milliseconds(dt) : dt };
+  return { ...networkParams, duration, dt: networkStep({ dt, modelDetail, sourceMode }) };
 }
 
 /**

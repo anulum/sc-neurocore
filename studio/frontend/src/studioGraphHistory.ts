@@ -43,6 +43,7 @@ export const STUDIO_GRAPH_HISTORY_LIMIT = 50;
 
 /** What a run of the graph is set to. */
 export interface StudioGraphRunSettings {
+  /** In milliseconds, whatever the unit of the model that was open. */
   dt: number;
   duration: number;
   seed: SimulationSeedInput | null;

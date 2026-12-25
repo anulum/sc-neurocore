@@ -40,7 +40,6 @@ import {
   studioGraphFailureState,
   studioGraphImportedState,
   studioGraphModelsLoadedState,
-  studioGraphRequest,
   studioGraphSimulationCompletedState,
   studioGraphSimulationStartState,
   studioGraphWithout,
@@ -54,6 +53,7 @@ import {
 import { studioGraphValidatedState, studioGraphValidationLocatedState } from "../studioGraphValidation";
 import { studioDuplicatePlan, studioDuplicateSummary } from "../studioGraphDuplicate";
 import { downloadBrowserArtefact } from "../browserArtefactDownload";
+import { networkStep, openNetworkRequest, stepOfNetwork } from "../studioOpenNetwork";
 import { askedNow, forWhoAsked } from "../personAtPage";
 import {
   networkNirExportNotice,
@@ -84,8 +84,8 @@ function studioGraphSnapshotFrom(state: {
  * @returns The snapshot.
  */
 function studioGraphRunSnapshotFrom(state: StudioState): StudioGraphSnapshot {
-  const { dt, duration, seed } = state;
-  return { ...studioGraphSnapshotFrom(state), settings: { dt, duration, seed } };
+  const { duration, seed } = state;
+  return { ...studioGraphSnapshotFrom(state), settings: { dt: networkStep(state), duration, seed } };
 }
 
 /**
@@ -109,9 +109,10 @@ function studioGraphEditRecordedFrom(state: {
  * The state patch that reinstates one recorded graph.
  *
  * @param step - The history step to reinstate.
+ * @param open - The experiment that is open, in whose unit the step is set.
  * @returns The patch: the graph as it was, with the settings the step brings back, and the history that produced it.
  */
-function studioGraphRestoredState(step: StudioGraphHistoryStep): Partial<StudioGraphRunSettings> & {
+function studioGraphRestoredState(step: StudioGraphHistoryStep, open: StudioState): Partial<StudioGraphRunSettings> & {
   graphHistory: StudioGraphHistory;
   graphPopulations: PopulationNode[];
   graphProjections: ProjectionEdge[];
@@ -120,6 +121,7 @@ function studioGraphRestoredState(step: StudioGraphHistoryStep): Partial<StudioG
   selectedProjectionId: null;
   graphNotice: null;
 } {
+  const { settings } = step.snapshot;
   return {
     selectedPopulationIds: [],
     selectedPopulationId: null,
@@ -128,7 +130,7 @@ function studioGraphRestoredState(step: StudioGraphHistoryStep): Partial<StudioG
     graphHistory: step.history,
     graphPopulations: step.snapshot.populations,
     graphProjections: step.snapshot.projections,
-    ...step.snapshot.settings,
+    ...(settings === undefined ? {} : { ...settings, dt: stepOfNetwork(settings.dt, open) }),
   };
 }
 
@@ -206,7 +208,7 @@ export function createStudioGraphActions(
   ): Promise<void> => {
     const s = get(), here = networkAsked();
     const ofTheOneLeft = (text: string) => ({ graphNotice: `About the network you left: ${text}` });
-    await forWhoAsked(() => ask(studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed)), (made) => {
+    await forWhoAsked(() => ask(openNetworkRequest(s)), (made) => {
       const said = save(made);
       set(here() ? { graphNotice: said } : ofTheOneLeft(said));
     }, (e) => {
@@ -292,14 +294,14 @@ export function createStudioGraphActions(
   undoGraphEdit: () => {
     set((s) => {
       const step = graphUndone(s.graphHistory, studioGraphRunSnapshotFrom(s));
-      return step === null ? {} : studioGraphRestoredState(step);
+      return step === null ? {} : studioGraphRestoredState(step, s);
     });
   },
 
   redoGraphEdit: () => {
     set((s) => {
       const step = graphRedone(s.graphHistory, studioGraphRunSnapshotFrom(s));
-      return step === null ? {} : studioGraphRestoredState(step);
+      return step === null ? {} : studioGraphRestoredState(step, s);
     });
   },
 
@@ -313,7 +315,7 @@ export function createStudioGraphActions(
       return;
     }
     try {
-      const proj = await apiCreateProj(studioDefaultProjectionRequest(sourceId, targetId, source.neuron_type, get().dt));
+      const proj = await apiCreateProj(studioDefaultProjectionRequest(sourceId, targetId, source.neuron_type, networkStep(get())));
       if (!awaited()) return;
       if (!populationOf(sourceId) || !populationOf(targetId)) {
         // An edit made while the server answered took an end away, and a projection without it cannot run.
@@ -461,13 +463,7 @@ export function createStudioGraphActions(
     }
     let patch: Partial<StudioState>;
     try {
-      const graph = studioGraphRequest(
-        s.graphPopulations,
-        s.graphProjections,
-        s.duration,
-        s.dt,
-        s.seed,
-      );
+      const graph = openNetworkRequest(s);
       const validation = await apiValidateGraph(graph);
       patch = studioGraphValidatedState(validation, s.graphPopulations, s.graphProjections);
     } catch (e) {
@@ -494,7 +490,7 @@ export function createStudioGraphActions(
       set(obsolete ? { isSimulating: false } : patch);
     };
     try {
-      const graph = studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed);
+      const graph = openNetworkRequest(s);
       const validation = await apiValidateGraph(graph);
       if (!validation.valid) {
         finish(studioGraphValidationLocatedState(validation, s.graphPopulations, s.graphProjections));
@@ -535,8 +531,10 @@ export function createStudioGraphActions(
       const imported = await apiImportNIR(request);
       if (!wanted()) return;
       imports += 1;
+      const { dt } = imported.graph;
       set((prev) => ({
         ...studioGraphImportedState(imported.graph),
+        ...(dt === undefined ? {} : { dt: stepOfNetwork(dt, prev) }),
         graphNotice: networkNirImportNotice(imported),
         // The file brings its own timestep, duration and seed, and Undo gives back those it replaced.
         graphHistory: graphEditRecorded(prev.graphHistory, studioGraphRunSnapshotFrom(prev)),
@@ -561,7 +559,7 @@ export function createStudioGraphActions(
         ? patch : { pipelineRunning: false, isSimulating: false });
     };
     try {
-      const graph = studioGraphRequest(s.graphPopulations, s.graphProjections, s.duration, s.dt, s.seed);
+      const graph = openNetworkRequest(s);
       const pipelineResult = await apiRunPipeline(graph, s.synthTarget);
       finish(studioPipelineCompletedState(pipelineResult));
     } catch (e) {

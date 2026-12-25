@@ -8,10 +8,11 @@
 
 import type { StateCreator } from "zustand";
 import { at } from "./arrayAt";
+import { networkStep } from "./studioOpenNetwork";
 import type { StudioState } from "./stores/studioTypes";
 
 const simulationFields = [
-  "graphWorkspaceId", "graphContextToken", "graphProjections", "duration", "dt", "seed",
+  "graphWorkspaceId", "graphContextToken", "graphProjections", "duration", "seed",
 ] as const;
 
 /**
@@ -23,6 +24,8 @@ const simulationFields = [
  */
 export function graphInputsChanged(before: StudioState, patch: Partial<StudioState>): boolean {
   if (simulationFields.some((field) => field in patch && patch[field] !== before[field])) return true;
+  // Another model can count its step in another unit, so that the same number is another time.
+  if (networkStep({ ...before, ...patch }) !== networkStep(before)) return true;
   const populations = patch.graphPopulations;
   if (!populations || populations === before.graphPopulations) return false;
   return populations.length !== before.graphPopulations.length || populations.some((node, index) => {

@@ -22,7 +22,7 @@ import {
   loadGraphJobRecovery, prepareGraphJobRecovery, readGraphJobRecovery, storeGraphJobRecovery,
   type GraphJobRecovery,
 } from "./graphJobRecovery";
-import { studioGraphRequest } from "./studioGraphRequests";
+import { openNetworkRequest } from "./studioOpenNetwork";
 import { useStudioStore } from "./stores/studio";
 import { failureText } from "./failureText";
 
@@ -32,8 +32,7 @@ import { failureText } from "./failureText";
  * @returns Current graph and shared duration, timestep and seed.
  */
 function currentGraph() {
-  const state = useStudioStore.getState();
-  return studioGraphRequest(state.graphPopulations, state.graphProjections, state.duration, state.dt, state.seed);
+  return openNetworkRequest(useStudioStore.getState());
 }
 
 /** Observations owned by one account and restored workspace lifetime. */

@@ -87,8 +87,9 @@ record when a UI default and a model default might differ.
   The result reports the sample interval in milliseconds. Check
   `effective_inputs.dt` for the native value and `effective_inputs.step_ms`
   for elapsed time per sample. Run these four models as standalone
-  experiments. The network canvas passes its shared step in milliseconds
-  and refuses populations that would interpret that value as seconds.
+  experiments. The network canvas runs in milliseconds: while one of these
+  models is open, it takes the time that the step lasts, 0.1 ms for 0.0001 s.
+  It refuses populations that would interpret that value as seconds.
   For Wong–Wang set `sigma` to zero. Studio cannot replay the model’s
   unrecorded noise and refuses a nonzero value.
 - Duration determines the observed interval. A short run can miss adaptation,

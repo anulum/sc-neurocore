@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { milliseconds, runSteps, runStepsText, stepMilliseconds } from "./studioRunSteps";
+import { milliseconds, runSteps, runStepsText, seconds, stepMilliseconds } from "./studioRunSteps";
 
 describe("runSteps", () => {
   it.each([
@@ -31,6 +31,13 @@ describe("runStepsText", () => {
     expect(runStepsText(1000, 0.01)).toBe(most);
     expect(runStepsText(1000.01, 0.01)).toBe(`${(100_001).toLocaleString()} · a run may take ${most}`);
     expect(runStepsText(0.05, 0.1)).toBe("0 · the run is shorter than one step");
+  });
+});
+
+describe("seconds", () => {
+  it("is the way back from milliseconds", () => {
+    expect([4.1, 0.1, 10, 0.3].map(seconds)).toEqual([0.0041, 0.0001, 0.01, 0.0003]);
+    expect([0.0041, 0.0049, 0.0001].map((step) => seconds(milliseconds(step)))).toEqual([0.0041, 0.0049, 0.0001]);
   });
 });
 

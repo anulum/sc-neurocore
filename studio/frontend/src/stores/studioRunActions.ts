@@ -41,6 +41,7 @@ import {
 import { computeStudioSTA } from "./studioTraceActions";
 import { runStoreCharacterize } from "./studioCharacterize";
 import { networkParamState } from "../studioInputState";
+import { stepMilliseconds } from "../studioRunSteps";
 import { runStoreDirectAnalysis } from "./studioDirectAnalysis";
 import { runStoreHeavyAnalysis, simulationConfigInput } from "./studioHeavyAnalysis";
 import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "../studioAutoSimulation";
@@ -51,6 +52,16 @@ import { studioOtherModelRequest } from "../studioOtherModelRequest";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 import { askedNow } from "../personAtPage";
+
+/**
+ * Give the time between two samples of the experiment that is open, as it is set.
+ *
+ * @param state - The store as it stands.
+ * @returns The time in milliseconds.
+ */
+function setStep({ dt, modelDetail, sourceMode }: StudioState): number {
+  return stepMilliseconds(dt, sourceMode === "model" ? modelDetail : null);
+}
 
 /**
  * The pending auto-simulation, if one is scheduled.
@@ -173,7 +184,7 @@ export function createStudioRunActions(
     const generation = ++importGeneration;
     const theirs = askedNow();
     try {
-      const importedTrace = await importTrace(studioTraceImportRequest(csv, get().dt));
+      const importedTrace = await importTrace(studioTraceImportRequest(csv, setStep(get())));
       if (generation !== importGeneration || !theirs()) return;
       const error = get().error;
       set({ ...studioImportedTraceState(importedTrace), error: error === importError ? null : error });
@@ -224,7 +235,7 @@ export function createStudioRunActions(
     const cfg = studioSimulationConfig(input);
     const observedStep = studioResultIsCurrent(s.resultExperimentKey, studioExperimentKey(input))
       ? s.result?.observation?.dt : undefined;
-    const freqResult = await fetchFreqResponse(studioFrequencyResponseRequest(cfg, s.current, observedStep));
+    const freqResult = await fetchFreqResponse(studioFrequencyResponseRequest(cfg, s.current, observedStep ?? setStep(s)));
     return studioFrequencyResultState(freqResult);
   }, "freq"),
 

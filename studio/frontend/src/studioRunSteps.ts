@@ -12,6 +12,18 @@ import type { ModelDetail } from "./api/client";
 export const MOST_RUN_STEPS = 100_000;
 
 /**
+ * Move the decimal point of a number.
+ *
+ * @param value - The number.
+ * @param places - How far to the right.
+ * @returns The moved number.
+ */
+function pointMoved(value: number, places: number): number {
+  const [mantissa, exponent] = value.toExponential().split("e");
+  return Number(`${mantissa}e${Number(exponent) + places}`);
+}
+
+/**
  * Turn seconds into milliseconds by moving the decimal point, as the service does.
  *
  * Multiplying by 1000 can miss the decimal number: 0.0041 s would become 4.1000000000000005 ms.
@@ -20,8 +32,17 @@ export const MOST_RUN_STEPS = 100_000;
  * @returns The same time in milliseconds.
  */
 export function milliseconds(seconds: number): number {
-  const [mantissa, exponent] = seconds.toExponential().split("e");
-  return Number(`${mantissa}e${Number(exponent) + 3}`);
+  return pointMoved(seconds, 3);
+}
+
+/**
+ * Turn milliseconds into seconds in the same way.
+ *
+ * @param milliseconds - A time in milliseconds.
+ * @returns The same time in seconds.
+ */
+export function seconds(milliseconds: number): number {
+  return pointMoved(milliseconds, -3);
 }
 
 /**
