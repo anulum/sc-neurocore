@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6001
+expected_file_count = 6003
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24035,3 +24035,11 @@ rationale = "Write the circuit of a live parameter bank with its registers and t
 [[file]]
 path = "tests/test_live_parameter_bank_rtl.py"
 rationale = "Simulate the live parameter bank behind both of its buses."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/_pcie_live_parameter_bank.py"
+rationale = "Put a PCIe register window in front of the live parameter bank."
+
+[[file]]
+path = "tests/test_bus_interface_live_control.py"
+rationale = "Hold the options that the live parameter bank takes and refuses."

@@ -36,7 +36,7 @@ def render_pcie_live_parameter_bank(
         Validated PCIe live-control contract.
     module_name : str
         SystemVerilog module identifier for the generated adapter.
-    addr_width : int or None
+    addr_width : int | None
         Optional MMIO address width override.
     bus_data_width : int
         MMIO data width. The maintained adapter requires 32 bits.
@@ -49,7 +49,7 @@ def render_pcie_live_parameter_bank(
         PCIe adapter source followed by its generated AXI4-Lite core.
     """
     module = _validate_sv_identifier(module_name, "module_name")
-    adw = addr_width or spec.address_width_bits
+    adw = spec.address_width_bits if addr_width is None else addr_width
     if adw < 8 or adw > 64:
         raise ValueError("addr_width must be between 8 and 64")
     if bus_data_width != 32:

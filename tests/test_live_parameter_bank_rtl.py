@@ -225,6 +225,14 @@ def test_a_partial_write_is_refused_before_it_changes_a_register(host: _Host) ->
     assert (host.bank.seen.refused, host.bank.traps) == (0, 0)
 
 
+def test_a_partial_request_is_no_attempt_to_write_the_bank(host: _Host) -> None:
+    """A refused control word leaves the range of the staged word unjudged."""
+    host.stage(_WEIGHTS, 0, 0x1_0000)
+    host.bank.transfer("s", 0, 0b0001)
+    host.control("update_valid")
+    assert host.bank.traps == _PARTIAL
+
+
 @pytest.mark.parametrize("register", ["read_data_lo", "read_data_hi"])
 def test_reading_an_entry_that_is_not_there_is_an_error(host: _Host, register: str) -> None:
     """The bus reports an error and the trap stays; a valid entry reads without one."""
@@ -259,3 +267,70 @@ def test_reports_of_the_datapath_stay_until_they_are_cleared(host: _Host) -> Non
     host.write("trap_clear", _UNDERFLOW)
     assert host.read("trap_status") == _OVERFLOW | _PARTIAL
     assert host.bank.pulses == {"trap_clear": 1}
+
+
+@pytest.mark.parametrize("bus", ["axi4_lite", "pcie"])
+def test_a_large_bank_and_a_word_of_64_bits_keep_every_bit(tmp_path: Path, bus: str) -> None:
+    """The last entry of a block memory is reached, and a full word can never misfit."""
+    spec = MMIOUpdateSpec(
+        bus_protocol=bus,
+        control_base_address_bytes=0x100,
+        banks=(
+            ParameterBankSpec(
+                bank_name="phases",
+                start_address_bytes=0x2000,
+                parameter_count=128,
+                parameter_names=("p",),
+                q_format="Q16.16",
+                reset_value=-1,
+            ),
+            ParameterBankSpec(
+                bank_name="full",
+                start_address_bytes=0x3000,
+                parameter_count=2,
+                parameter_names=("a", "b"),
+                q_format="Q32.32",
+            ),
+        ),
+    )
+    with LiveBank(tmp_path, spec) as bank:
+        host = _Host(bank, spec)
+        start = (1 << 32 * 128) - 1
+        for select, entry, word, place in (
+            (0, 127, 0x8000_0001, 32 * 127),
+            (1, 1, 0x8000_0000_0000_0001, 32 * 128 + 64),
+            (1, 0, 0x7FFF_FFFF_FFFF_FFFF, 32 * 128),
+        ):
+            width = 32 if select == 0 else 64
+            start = start & ~(((1 << width) - 1) << place) | word << place
+            host.update(select, entry, word)
+            host.control("commit")
+            assert (bank.words, bank.traps, bank.seen.overflow, bank.seen.underflow) == (
+                start,
+                0,
+                0,
+                0,
+            )
+            assert host.read("read_data_lo") | host.read("read_data_hi") << 32 == word
+
+
+@pytest.mark.parametrize("eager", [0, 1], ids=["waits", "ready"])
+@pytest.mark.parametrize("order", [0, 1, 2], ids=["together", "address-first", "data-first"])
+def test_axi_transfers_follow_the_handshake(tmp_path: Path, order: int, eager: int) -> None:
+    """A host may take answers at once or late, and send address and data apart."""
+    spec = _spec("axi4_lite")
+    with LiveBank(tmp_path, spec) as bank:
+        host = _Host(bank, spec)
+        bank.transfer("e", 0, eager)
+        bank.transfer("o", 0, order)
+        for word in (_WIDE, 0x1234):
+            host.update(_BLOCKS, 0, word)
+            host.control("commit")
+            assert (bank.words, bank.traps) == (_FIRST_WORDS | word << 32, 0)
+            assert host.read("read_data_lo") == word & 0xFFFF_FFFF
+        bank.transfer("s", 0, 0b0001)
+        host.write("write_data_lo", 9)
+        assert bank.seen.refused == 1
+        bank.transfer("s", 0, 0b1111)
+        assert (host.read("write_data_lo"), bank.seen.refused) == (0x1234, 0)
+        assert bank.pulses == {"update": 2, "apply": 2, "partial_write": 1}

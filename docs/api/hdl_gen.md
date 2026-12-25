@@ -216,6 +216,10 @@ matching the default `supports_partial_write=False` schema contract.
 Invalid active-readback bank or entry selections return a bus error and latch
 the sticky `invalid_selection` trap, preventing host verification code from
 confusing an invalid readback with a committed zero-valued coefficient.
+The bank takes the write address and the write data in any order and answers
+after it has both. Its ready lines are high while it is idle and low until its last
+answer is taken. Behind PCIe, `pcie_mmio_write_ready` and `pcie_mmio_read_ready`
+are these lines: a strobe is taken on a clock on which the ready line is high.
 Successful shadow loads also latch the accepted bank and entry index. Apply and
 rollback use that latched identity, preventing post-load writes to `bank_select`
 or `entry_index` from redirecting an in-flight coefficient update.

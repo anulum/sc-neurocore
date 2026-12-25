@@ -30,27 +30,52 @@ _AXI_LITE = """
 reg [31:0] aw = 0, ar = 0; reg awv = 0, wv = 0, arv = 0, br = 0, rr = 0; reg [31:0] wd = 0;
 wire awr, wr, bv, arr, rv; wire [1:0] bresp, rresp; wire [31:0] rd;
 %(circuit)s dut(
-  .S_AXI_ACLK(clk), .S_AXI_ARESETN(!reset), .S_AXI_AWADDR(aw[%(top)d:0]), .S_AXI_AWVALID(awv),
-  .S_AXI_AWREADY(awr), .S_AXI_WDATA(wd), .S_AXI_WSTRB(strobe), .S_AXI_WVALID(wv),
+  .S_AXI_ACLK(clk), .S_AXI_ARESETN(!reset), .S_AXI_AWADDR(awv ? aw[%(top)d:0] : {%(top)d + 1{1'bx}}), .S_AXI_AWVALID(awv),
+  .S_AXI_AWREADY(awr), .S_AXI_WDATA(wv ? wd : 32'bx), .S_AXI_WSTRB(wv ? strobe : 4'bx), .S_AXI_WVALID(wv),
   .S_AXI_WREADY(wr), .S_AXI_BRESP(bresp), .S_AXI_BVALID(bv), .S_AXI_BREADY(br),
-  .S_AXI_ARADDR(ar[%(top)d:0]), .S_AXI_ARVALID(arv), .S_AXI_ARREADY(arr), .S_AXI_RDATA(rd),
+  .S_AXI_ARADDR(arv ? ar[%(top)d:0] : {%(top)d + 1{1'bx}}), .S_AXI_ARVALID(arv), .S_AXI_ARREADY(arr), .S_AXI_RDATA(rd),
   .S_AXI_RRESP(rresp), .S_AXI_RVALID(rv), .S_AXI_RREADY(rr), %(others)s);
+reg eager = 0; reg [1:0] order = 0;
+reg addressed = 0, filled = 0, asked = 0, owed = 0, due = 0;
+always @(posedge clk) begin
+  if ((bv && !(addressed && filled)) || (rv && !asked)) $fatal(1, "answer before the handshake");
+  if ((owed && !bv) || (due && !rv)) $fatal(1, "answer withdrawn before it was taken");
+  if ((addressed && awr) || (filled && wr) || (asked && arr)) $fatal(1, "taken twice");
+  owed = bv && !br; due = rv && !rr;
+  if (bv && br) begin addressed = 0; filled = 0; end
+  if (rv && rr) asked = 0;
+  if (awv && awr) addressed = 1;
+  if (wv && wr) filled = 1;
+  if (arv && arr) asked = 1;
+end
+task pass;
+begin
+  @(posedge clk); taken = {arr, wr, awr};
+  @(negedge clk); if (taken[0]) awv = 0; if (taken[1]) wv = 0; if (taken[2]) arv = 0;
+end endtask
+reg [2:0] taken;
 task store(input [31:0] address, input [31:0] word);
 begin
-  aw = address; wd = word; awv = 1; wv = 1;
-  @(negedge clk); while (!(awr && wr)) @(negedge clk);
-  @(negedge clk); awv = 0; wv = 0;
+  aw = address; wd = word; br = eager;
+  awv = order != 2; wv = order != 1;
+  while (awv || wv) pass;
+  awv = order == 2; wv = order == 1;
+  while (awv || wv) pass;
   while (!bv) @(negedge clk);
-  response = bresp; br = 1; @(negedge clk); br = 0;
+  response = bresp; br = 1; @(negedge clk); br = eager;
 end endtask
 task load(input [31:0] address);
 begin
-  ar = address; arv = 1;
-  @(negedge clk); while (!arr) @(negedge clk);
-  @(negedge clk); arv = 0;
+  ar = address; arv = 1; rr = eager;
+  while (arv) pass;
   while (!rv) @(negedge clk);
-  answer = rd; response = rresp; rr = 1; @(negedge clk); rr = 0;
+  answer = rd; response = rresp; rr = 1; @(negedge clk); rr = eager;
 end endtask
+"""
+
+_MASTER = """
+      "e": eager = word[0];
+      "o": order = word[1:0];
 """
 
 _PCIE = """
@@ -64,13 +89,17 @@ wire wr, bv, be, arr, rv, re; wire [31:0] rd;
   .pcie_mmio_read_data_valid(rv), .pcie_mmio_read_error(re), %(others)s);
 task store(input [31:0] address, input [31:0] word);
 begin
+  if (!wr) $fatal(1, "an idle window takes no write");
   wa = address; wd = word; wv = 1; @(negedge clk); wv = 0;
+  if (wr) $fatal(1, "a write is taken before the last one is answered");
   while (!bv) @(negedge clk);
   response = be; @(negedge clk);
 end endtask
 task load(input [31:0] address);
 begin
+  if (!arr) $fatal(1, "an idle window takes no read");
   ra = address; arv = 1; @(negedge clk); arv = 0;
+  if (arr) $fatal(1, "a read is taken before the last one is answered");
   while (!rv) @(negedge clk);
   answer = rd; response = re; @(negedge clk);
 end endtask
@@ -103,6 +132,11 @@ integer file, count;
 reg [7:0] command; reg [31:0] address, word, answer;
 reg [3:0] strobe = 4'hF; reg [1:0] response = 0;
 always #2 clk = !clk;
+integer clocks = 0, limit = 1000;
+always @(posedge clk) begin
+  clocks = clocks + 1;
+  if (clocks > limit) $fatal(1, "no answer within the clocks of a command");
+end
 %(circuit)s
 initial begin
   file = $fopen("/dev/stdin", "r");
@@ -110,7 +144,7 @@ initial begin
   %(start)s
   count = $fscanf(file, " %%c %%h %%h", command, address, word);
   while (count == 3) begin
-    answer = 0; response = 0;
+    answer = 0; response = 0; clocks = 0; limit = 1000 + (command == "t" ? word : 0);
     case (command)
       "w": if (address >= 32'd%(base)d) store(address - 32'd%(base)d, word);
       "r": if (address >= 32'd%(base)d) load(address - 32'd%(base)d);
@@ -164,6 +198,7 @@ class SimulatedBus:
     ) -> None:
         """End the simulation by the end of its input."""
         self._process.communicate(timeout=60)
+        assert kind is not None or self._process.returncode == 0
 
     def transfer(self, command: str, address: int, word: int) -> int:
         """Run one command of the bench: ``w`` stores, ``r`` loads, ``t`` waits, ``s`` sets strobes."""
@@ -171,7 +206,9 @@ class SimulatedBus:
         assert self._process.stdout is not None
         self._process.stdin.write(f"{command} {address:x} {word:x}\n")
         self._process.stdin.flush()
-        self.report = [int(number) for number in self._process.stdout.readline().split()]
+        line = self._process.stdout.readline()
+        assert line[:1].isdigit(), line + self._process.stdout.read()
+        self.report = [int(number) for number in line.split()]
         return self.report[0]
 
     def read(self, address: int) -> int:
@@ -341,7 +378,8 @@ class LiveBank(SimulatedBus):
             f"{side % circuit}",
             "start": "",
             "base": base_address,
-            "command": f'"x": begin raised = word[{width - 1}:0]; @(negedge clk) raised = 0; end',
+            "command": f'"x": begin raised = word[{width - 1}:0]; @(negedge clk) raised = 0; end'
+            + ("" if spec.bus_protocol == "pcie" else _MASTER),
             "report": '"%0d %0d %0d %0d %0d %0d %0d' + " %0d" * count + '", answer, response != 0,'
             " words, latched, shadow, over, under, "
             + ", ".join(f"pulses[{index}]" for index in range(count)),
