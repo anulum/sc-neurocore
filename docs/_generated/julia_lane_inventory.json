@@ -1,7 +1,7 @@
 {
   "generator": "tools/julia_lane_inventory.py",
   "julia": {
-    "version": "1.13.5",
+    "version": "1.13.4",
     "parse_method": "Meta.parseall; every :error and :incomplete node is a refusal; nothing is evaluated"
   },
   "counts": {
@@ -2573,7 +2573,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/export/onnx_exporter.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "78/107",
+      "verbatim_line_share": "44/107",
       "transcription_candidates": []
     },
     {
@@ -3242,7 +3242,7 @@
     },
     {
       "path": "src/sc_neurocore/accel/julia/model_zoo/model_zoo.jl",
-      "sha256": "6bc38dde14ef883beffbb6b8bcc05affde1a166837f211e133152a88c3dc308d",
+      "sha256": "ad659255b42dcfd491e82b26daf6fc032735d658eb72ca41c1b931f60907ed6a",
       "parses": false,
       "authoritative": false,
       "loaded": false,
@@ -3251,7 +3251,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/model_zoo/model_zoo.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "265/398",
+      "verbatim_line_share": "209/398",
       "transcription_candidates": []
     },
     {
@@ -3363,7 +3363,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/network/export.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "6/17",
+      "verbatim_line_share": "5/17",
       "transcription_candidates": []
     },
     {
@@ -6167,7 +6167,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/nir_bridge/node_map.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "171/495",
+      "verbatim_line_share": "169/495",
       "transcription_candidates": []
     },
     {
@@ -7409,7 +7409,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/studio/analysis.py",
       "transcription_rule": "header",
-      "verbatim_line_share": "60/263",
+      "verbatim_line_share": "55/263",
       "transcription_candidates": []
     },
     {

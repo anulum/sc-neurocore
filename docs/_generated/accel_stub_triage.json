@@ -4063,7 +4063,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/onnx_exporter.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "90/100",
+          "verbatim_line_share": "51/100",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -4072,7 +4072,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/export/onnx_exporter.jl",
           "rule": "header",
-          "verbatim_line_share": "78/107",
+          "verbatim_line_share": "44/107",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -5515,7 +5515,7 @@
           "lane": "mojo",
           "path": "src/sc_neurocore/accel/mojo/kernels/model_zoo.mojo",
           "rule": "header_stem",
-          "verbatim_line_share": "230/260",
+          "verbatim_line_share": "211/260",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5524,7 +5524,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/model_zoo/model_zoo.jl",
           "rule": "header",
-          "verbatim_line_share": "265/398",
+          "verbatim_line_share": "209/398",
           "loaders": [],
           "named_by": [],
           "declared": "mirror"
@@ -5768,7 +5768,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/network/export.jl",
           "rule": "header",
-          "verbatim_line_share": "6/17",
+          "verbatim_line_share": "5/17",
           "loaders": [],
           "named_by": [],
           "declared": null
@@ -7058,7 +7058,7 @@
           "numpy calls",
           "multiplicative operators"
         ],
-        "operators": 53,
+        "operators": 54,
         "basis": "a"
       },
       "stubs": [
@@ -7075,7 +7075,7 @@
           "lane": "julia",
           "path": "src/sc_neurocore/accel/julia/nir_bridge/node_map.jl",
           "rule": "header",
-          "verbatim_line_share": "171/495",
+          "verbatim_line_share": "169/495",
           "loaders": [],
           "named_by": [],
           "declared": null

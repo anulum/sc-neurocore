@@ -212,6 +212,7 @@
           "analysis": {
             "enum": [
               "fi_curve",
+              "frequency_response",
               "bifurcation",
               "heatmap",
               "sensitivity",
@@ -1002,11 +1003,11 @@
         "type": "object"
       },
       "DclsEvaluateRequest": {
-        "description": "Request body for DCLS kernel parity evaluation.",
+        "description": "Request body for DCLS kernel parity evaluation.\n\nThe centre, the width and the weights are signed 16-bit Q8.8 words. A vector that is given\ndecides the number of taps; ``n_taps`` may be left out then and has to agree if it is stated.",
         "properties": {
           "centre_q88": {
             "default": 512,
-            "maximum": 65535.0,
+            "maximum": 32767.0,
             "minimum": 0.0,
             "title": "Centre Q88",
             "type": "integer"
@@ -1021,7 +1022,7 @@
           "sigma_q88": {
             "default": 512,
             "exclusiveMinimum": 0.0,
-            "maximum": 65535.0,
+            "maximum": 32767.0,
             "title": "Sigma Q88",
             "type": "integer"
           },
@@ -1031,6 +1032,8 @@
                 "items": {
                   "type": "integer"
                 },
+                "maxItems": 256,
+                "minItems": 1,
                 "type": "array"
               },
               {
@@ -1043,8 +1046,12 @@
             "anyOf": [
               {
                 "items": {
+                  "maximum": 32767.0,
+                  "minimum": -32768.0,
                   "type": "integer"
                 },
+                "maxItems": 256,
+                "minItems": 1,
                 "type": "array"
               },
               {
@@ -2167,11 +2174,11 @@
         "properties": {
           "operation": {
             "enum": [
+              "simulate",
               "fi_curve",
               "bifurcation",
               "heatmap",
-              "sensitivity",
-              "simulate"
+              "sensitivity"
             ],
             "title": "Operation",
             "type": "string"
@@ -2200,11 +2207,11 @@
               "anyOf": [
                 {
                   "enum": [
+                    "simulate",
                     "fi_curve",
                     "bifurcation",
                     "heatmap",
-                    "sensitivity",
-                    "simulate"
+                    "sensitivity"
                   ],
                   "type": "string"
                 },
@@ -3820,6 +3827,17 @@
               }
             ],
             "title": "State Sha256"
+          },
+          "submission_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submission Key"
           }
         },
         "required": [
@@ -5638,7 +5656,7 @@
     },
     "/api/codegen": {
       "post": {
-        "description": "Export Python that runs this exact experiment somewhere else.\n\nThe request is resolved through the effective experiment contract\nbefore any code is written, so the script inherits the run's timestep,\ndrive protocol, initial state, parameter overrides and randomness\ninstead of restating a guess about the model's constructor. A drawn\nstochastic seed is pinned, so the exported script replays the trial it\nwas exported from. The script refuses to report a result if the\ninstalled package resolves a different experiment. A request the\ncontract rejects is refused here too (HTTP 422), never exported as\ncode that would fail or, worse, quietly run something else.",
+        "description": "Export Python that runs this exact experiment somewhere else.\n\nThe request is resolved through the effective experiment contract\nbefore any code is written, so the script inherits the run's timestep,\ndrive protocol, initial state, parameter overrides and randomness\ninstead of restating a guess about the model's constructor. A drawn\nstochastic seed is pinned, so the exported script replays the trial it\nwas exported from. The script refuses to report a result if the\ninstalled package resolves a different experiment. A request the\ncontract rejects is refused here too (HTTP 422), never exported as\ncode that would fail or, worse, quietly run something else. Equations\nwhose first step cannot be computed and models that cannot be built are\nrefused with the run's reason. Nothing but that step is computed here,\nso a run may be as long as the run of a job.",
         "operationId": "api_codegen_api_codegen_post",
         "requestBody": {
           "content": {
@@ -9416,7 +9434,7 @@
     },
     "/api/project/{name}/revisions/{revision}/comments": {
       "post": {
-        "description": "Comment on one immutable revision; the author is the request's principal.",
+        "description": "Comment on one immutable revision; the author is the request's principal.\n\nA request whose answer was lost can be sent again with the same ``submission_key``:\nthe answer is then the comment that the first one stored.",
         "operationId": "api_project_comment_api_project__name__revisions__revision__comments_post",
         "parameters": [
           {

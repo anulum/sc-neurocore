@@ -4785,28 +4785,46 @@ Seamless factory configuring a unified ArcaneZenith primitive running entirely c
 ## Module `asic_flow.constraints`
 
 ### Class `CDCCheckGenerator`
-Generates clock-domain crossing lint scripts.
+Generates the check of signals that cross from one clock to another.
 
-- **generate**(design, clock_domains)
-  - Render CDC checks for explicit domains or the design clock.
+- **generate**(design, clock_domains, pdk, \*, gray_coded, held, independent)
+  - Render the script that judges every register input that another clock reaches.
+- **evaluate_report**(report)
+  - Judge the crossings that the script found.
 
 ### Class `IRDropGenerator`
-Generates IR drop analysis scripts for OpenROAD.
+Generates the static analysis of the supply grid for OpenROAD.
 
-- **generate**(pdk, design, toggle_rate)
-  - Render OpenROAD power-grid analysis at an input toggle fraction.
+- **generate**(pdk, design, toggle_rate, minimum_supply_v)
+  - Render the script that measures the supply voltage of every cell after routing.
+- **evaluate_report**(report)
+  - Judge the values that the supply analysis measured.
 
 ### Class `IOPin`
-Specification for one IO pad.
+Place of one port on the edge of the die.
+
+Attributes
+----------
+name : str
+    Port of the design; a bit of a bus as ``name&#91;3&#93;``.
+direction : str
+    ``input``, ``output`` or ``inout``, which the port has to be, or an empty text when
+    the design decides.
+side : str, default="N"
+    ``N``, ``S``, ``E`` or ``W``.
+offset_um : float, default=0.0
+    Distance in micrometres along the edge, from its left or its lower end.
+layer : str, default="met3"
+    Metal layer whose wires meet the edge at a right angle.
 
 
 ### Class `IOConstraintGenerator`
-Generates IO placement constraint files.
+Generates the script that puts ports at stated places on the edge of the die.
 
 - **generate**(pins, design)
-  - Render one OpenROAD ``place_pin`` command per supplied IO pin.
-- **auto_assign**(signal_names, sides)
-  - Auto-assign pins to die edges round-robin.
+  - Render the script that places the given pins and checks where they are.
+- **auto_assign**(signal_names, sides, design, pdk)
+  - Give the signals places on the sides in turn.
 
 ### Class `LECGenerator`
 Generates the proof that routing kept the function of a synthesised netlist.
@@ -4828,13 +4846,13 @@ Generates the Tcl script that synthesises a design with Yosys.
 Generates OpenROAD floorplan TCL scripts.
 
 - **generate**(pdk, design)
-  - Render the OpenROAD floorplan and optional two-net power grid.
+  - Render the script that lays out the core, its power grid and the ports.
 
 ### Class `PlaceRouteGenerator`
 Generates OpenROAD place-and-route TCL scripts.
 
 - **generate**(pdk, design)
-  - Render the OpenROAD placement, clock-tree, and routing script.
+  - Render the script that places and routes the design and extracts its wires.
 
 ### Class `SDCGenerator`
 Generates Synopsys Design Constraints (SDC) for STA.
@@ -4843,10 +4861,10 @@ Generates Synopsys Design Constraints (SDC) for STA.
   - Render the constraints on clock, inputs, outputs, reset, slopes and loads.
 
 ### Class `GDSIIExporter`
-Generates GDSII stream-out scripts.
+Generate the script that writes the masks of the routed design.
 
 - **generate**(pdk, design)
-  - Render open-PDK stream-out commands or a vendor-tool boundary.
+  - Render the shell script that writes ``<top>.gds`` with KLayout.
 
 ---
 
@@ -5013,6 +5031,194 @@ Check whether the resolved open-source PDK files are present locally.
 
 ---
 
+## Module `asic_flow.physical`
+
+### Class `RoutingTracks`
+Position of the routing tracks of one layer, in micrometres.
+
+Attributes
+----------
+layer : str
+    Name of the layer in the technology LEF.
+offset_um : float
+    Distance of the first track from the left and lower edge of the die.
+pitch_um : float
+    Distance between two tracks.
+
+
+### Class `PowerStraps`
+Repeated pairs of a power and a ground strap on one layer, in micrometres.
+
+Attributes
+----------
+layer : str
+    Name of the layer in the technology LEF.
+width_um : float
+    Width of each strap.
+spacing_um : float
+    Gap between the power strap and the ground strap of a pair.
+offset_um : float
+    Distance of the first strap from the edge of the core.
+pitch_um : float
+    Distance between two pairs.
+
+
+### Class `WireProperties`
+What a wire on one layer adds to its net for each micrometre.
+
+Attributes
+----------
+layer : str
+    Name of the layer in the technology LEF.
+resistance_ohm_per_um : float
+    Resistance in ohms for each micrometre.
+capacitance_ff_per_um : float
+    Capacitance in femtofarads for each micrometre, the neighbours included.
+
+
+### Class `RuleDeck`
+Design rules of a process as a KLayout script, and how that script is called.
+
+Attributes
+----------
+script : str
+    File with the rules.
+settings : Tuple&#91;Tuple&#91;str, str&#93;, ...&#93;
+    Name and value of each variable that the script needs beside the ones below.
+expected_rules : Tuple&#91;str, ...&#93;
+    Rules that the report has to name, one at least of every group that the settings
+    switch on. A script that skips a group ends without an error.
+left_out : str
+    What the settings leave unchecked, in words for the report.
+masks_setting : str, default="input"
+    Variable that takes the path of the masks.
+report_setting : str, default="report"
+    Variable that takes the path of the report.
+top_setting : str, default="top_cell"
+    Variable that takes the name of the top cell.
+threads_setting : str, default="threads"
+    Variable that takes the number of threads.
+
+
+### Class `CircuitDevice`
+One kind of device, as the cell library and as a comparison deck describe it.
+
+Attributes
+----------
+model : str
+    Model in the circuits of the cell library.
+letter : str
+    First letter that the deck expects in the name of such a device.
+deck_model : str
+    Model by which the deck knows it.
+sizes : Tuple&#91;Tuple&#91;str, str, float&#93;, ...&#93;
+    Each size in the library, its name for the deck, and the factor that turns the number
+    of the library into metres or square metres.
+
+
+### Class `ComparisonDeck`
+KLayout script that finds the circuit in the masks and compares it with a netlist.
+
+Attributes
+----------
+script : str
+    File with the script.
+cell_circuits : str
+    SPICE file with the circuit of every cell.
+devices : Tuple&#91;CircuitDevice, ...&#93;
+    Every kind of device that these circuits hold and the script finds.
+settings : Tuple&#91;Tuple&#91;str, str&#93;, ...&#93;
+    Name and value of each variable that the script needs beside the ones below.
+left_out : str
+    What the comparison does not see, in words for the report.
+unseen : Tuple&#91;str, ...&#93;, default=()
+    Models of the cell library that the script does not find in the masks.
+markers : Tuple&#91;Tuple&#91;Tuple&#91;int, int&#93;, Tuple&#91;int, int&#93;&#93;, ...&#93;, default=()
+    Layer and purpose of a marker in the cell library, and those under which the deck
+    looks for it. The deck gets a copy of the masks with both.
+masks_setting : str, default="input"
+    Variable that takes the path of the masks.
+netlist_setting : str, default="schematic"
+    Variable that takes the path of the netlist.
+report_setting : str, default="report"
+    Variable that takes the path of the result.
+top_setting : str, default="topcell"
+    Variable that takes the name of the top cell.
+threads_setting : str, default=""
+    Variable that takes the number of threads; empty for a script without one.
+ground_setting : str, default=""
+    Variable that takes the net of the substrate; empty for a script without one.
+
+
+### Class `PhysicalRules`
+Names and numbers of a process that place-and-route needs.
+
+Cell names are complete; those of fill cells may hold ``*`` for any characters.
+
+Attributes
+----------
+site : str
+    Placement site of the cells.
+pin_layers : Tuple&#91;str, str&#93;
+    Layer of the ports on the left and right edge, then of those on the other two.
+signal_layers : Tuple&#91;str, str&#93;
+    Lowest and highest layer for signals.
+clock_layers : Tuple&#91;str, str&#93;
+    Lowest and highest layer for the clock.
+wire_estimate_layers : Tuple&#91;str, str&#93;
+    Layers whose resistance and capacitance stand for a signal and for a clock wire
+    until the wires exist.
+power_pins : Tuple&#91;str, ...&#93;
+    Pins that every cell connects to the supply, the supply rail first.
+ground_pins : Tuple&#91;str, ...&#93;
+    Pins that every cell connects to ground, the ground rail first.
+rail_layer : str
+    Layer of the rails along the rows of cells.
+rail_width_um : float
+    Width of these rails in micrometres.
+straps : Tuple&#91;PowerStraps, ...&#93;
+    Straps above the rails, the lower layer first.
+tie_high : str
+    Cell and pin that give a constant one, as ``cell/pin``.
+tie_low : str
+    Cell and pin that give a constant zero, as ``cell/pin``.
+clock_root_buffer : str
+    Buffer at the root of the clock tree.
+clock_buffers : Tuple&#91;str, ...&#93;
+    Buffers in the rest of the clock tree.
+antenna_diode : str
+    Cell that protects a gate from the charge of a long wire.
+fill_cells : Tuple&#91;str, ...&#93;
+    Cells for the gaps between the others.
+extraction_rules : Tuple&#91;str, ...&#93;
+    Files with the rules that give the wires their resistance and capacitance. The
+    first one that is installed is used.
+end_cap : str, default=""
+    Cell at both ends of each row; empty for a process without one.
+well_tap : str, default=""
+    Cell that connects the wells; empty when every cell does so itself.
+well_tap_distance_um : float, default=0.0
+    Greatest distance from a cell to its well tap in micrometres.
+tracks : Tuple&#91;RoutingTracks, ...&#93;, default=()
+    Tracks of every routing layer; empty when the technology LEF states them.
+wires : Tuple&#91;WireProperties, ...&#93;, default=()
+    Resistance and capacitance that the estimate takes for each layer. When it is empty
+    the technology LEF gives them, which leaves out what a wire shares with its
+    neighbours.
+cell_masks : str, default=""
+    GDSII file with the drawing of every cell; without it no masks are written.
+layer_map : str, default=""
+    File that gives each layer of the LEF its numbers in a GDSII file, in the form that
+    KLayout reads; without it no masks are written.
+rule_deck : Optional&#91;RuleDeck&#93;, default=None
+    Design rules of the process for KLayout; without them the masks are not checked.
+comparison_deck : Optional&#91;ComparisonDeck&#93;, default=None
+    Script of the process that finds the circuit in the masks; without it they are not
+    compared with the netlist.
+
+
+---
+
 ## Module `asic_flow.readiness`
 
 ### Class `TapeOutChecklist`
@@ -5038,12 +5244,18 @@ Result of one signoff check.
 ### Class `SignoffGenerator`
 Generates signoff scripts and evaluates results.
 
-- **generate_sta_script**(pdk, design)
+- **generate_sta_script**(pdk, design, ocv)
   - Render the OpenSTA script that measures and judges the timing of the netlist.
 - **generate_drc_script**(pdk, design)
-  - Generate DRC check script (KLayout-based for open PDKs).
+  - Render the script that checks the masks with the design rules of the process.
+- **evaluate_drc_report**(report)
+  - Judge the report of the design rules.
+- **drc_violations**(report)
+  - Return the broken rules that a report of the design rules names.
 - **generate_lvs_script**(pdk, design)
-  - Generate LVS check script.
+  - Render the script that compares the circuit in the masks with the netlist.
+- **evaluate_lvs_report**(report)
+  - Judge the report of the comparison between masks and netlist.
 - **evaluate_timing**(wns, tns, clock_period_ns)
   - Evaluate one kind of check from its worst and its total negative slack.
 - **evaluate_timing_report**(report, clock_period_ns)
@@ -5056,16 +5268,41 @@ Generates signoff scripts and evaluates results.
 ### Class `MultiCornerAnalysis`
 Generates multi-corner STA scripts for verified PVT corners.
 
-- **generate**(pdk, design, corners)
+- **generate**(pdk, design, corners, ocv)
   - Render the OpenSTA script that measures and judges every selected PVT corner.
 - **worst_slack**(per_corner_wns)
   - Return the corner with the smallest worst slack.
 
 ### Class `OCVConfig`
-On-Chip Variation derating factors.
+Factors for the delays of cells and wires that differ across one chip.
+
+A setup check takes the late factors for the signal and the clock that launches it, and
+the early ones for the clock that captures it. A hold check takes them the other way
+round. The part of the clock tree that both share is not counted twice. The setup and
+hold times of the registers keep the values of the library.
+
+Attributes
+----------
+data_cell_early : float, default=0.95
+    Early factor for the cells on the way of a signal, a register from its clock to its
+    output included.
+data_cell_late : float, default=1.05
+    Late factor for the same cells.
+data_net_early : float, default=0.95
+    Early factor for the wires on the way of a signal.
+data_net_late : float, default=1.05
+    Late factor for the same wires.
+clock_cell_early : float, default=0.97
+    Early factor for the cells of the clock tree.
+clock_cell_late : float, default=1.03
+    Late factor for the same cells.
+clock_net_early : float, default=0.97
+    Early factor for the wires of the clock tree.
+clock_net_late : float, default=1.03
+    Late factor for the same wires.
 
 - **generate_sdc_fragment**()
-  - Render early and late cell/net derates as an SDC fragment.
+  - Render the constraints that apply every factor in OpenSTA and OpenROAD.
 - **conservative**()
   - Return wider early/late derates for screening runs.
 
@@ -5077,7 +5314,7 @@ One DRC rule violation.
 Structured signoff summary with pass/fail per check.
 
 - **drc_clean**()
-  - Return whether no counted error-severity DRC violation exists.
+  - Return whether the design rules were checked and none is broken.
 - **all_pass**()
   - Return whether timing, power, area, DRC, and LVS all pass.
 - **to_dict**()
@@ -8420,12 +8657,12 @@ Open binary BCI telemetry with explicitly supplied time-by-channel geometry.
 
 Parameters
 ----------
-path
+path : Path
     File written by the legacy one-dimensional BCI spike codec.
 rows, channels
     Positive time rows and channel count. The old format stores only
     their product. A single channel mask has one time row.
-sample_rate_hz
+sample_rate_hz : int | None
     Optional acquisition rate in Hz supplied by the caller.
 
 Yields
@@ -8435,7 +8672,7 @@ SampleInput
 
 Raises
 ------
-ValueError
+RecordingRefusal
     If the geometry, encoded length, runs or end of input disagree.
     Empty legacy buffers cannot be imported as a non-empty recording.
 
@@ -8506,23 +8743,23 @@ Encode a sequence of bounded sample windows as one recording.
 
 Parameters
 ----------
-destination
+destination : Path
     File in which to publish the complete recording.
-header
+header : CodecFileHeader
     Codec and expected geometry, including the final window size.
-windows
+windows : Iterable&#91;Samples&#93;
     Consecutive sample windows in the exact order and sizes declared by
     the header. A shape or count mismatch aborts publication.
-source
+source : Path | None, default=None
     Optional on-disk input, for refusing input/output aliasing.
-backend
+backend : str, default="auto"
     Backend selector forwarded to the declared codec.
-overwrite
+overwrite : bool, default=False
     Replace an existing destination atomically after successful encoding.
-progress
+progress : Progress | None, default=None
     Optional callback called after encoding each window. Raising leaves
     the previous destination intact.
-max_output_bytes
+max_output_bytes : int | None, default=None
     Optional positive bound on the completed file size.
 
 Returns
@@ -8532,8 +8769,10 @@ EncodedRecording
 
 Raises
 ------
+RecordingRefusal
+    The dimensions or a window violate the file contract.
 ValueError
-    The dimensions, codec options or a window violate the file contract.
+    The codec options violate it.
 
 ### Function `decode_recording(source, destination, *, backend, field_name, overwrite, progress, preview)`
 Verify every packet and optionally export decoded fields atomically.
@@ -8543,15 +8782,15 @@ Parameters
 source, destination
     Framed packet file and optional NPY or NPZ output. Omit the output
     to verify the file without writing an export.
-backend
+backend : str, default="auto"
     Runtime backend selector for decoding.
-field_name
+field_name : str, default="all"
     Exported field or "all" for every available field.
-overwrite
+overwrite : bool, default=False
     Permit atomic replacement of an existing destination after success.
-progress
+progress : Progress | None, default=None
     Optional callback with processed and total input rows.
-preview
+preview : Preview | None, default=None
     Optional callback with the input row offset and read-only views of
     the decoded fields. Collect only the preview needed. The file is
     unverified until this function returns. Raising in either callback
@@ -8585,7 +8824,6 @@ reason : RecordingReason
     The reason given at construction.
 
 - **__init__**(reason, message)
-  - Keep the reason beside the diagnostic.
 - **fault_type**()
   - Type name of the fault behind the refusal, ``ValueError`` without one.
 
@@ -8596,7 +8834,7 @@ Parameters
 ----------
 reason : RecordingReason
     The reason given to a fault that does not carry one yet.
-*faults : type of Exception
+*faults : type&#91;Exception&#93;
     Types that count as a refusal in addition to ``ValueError``.
 
 Yields
@@ -8857,7 +9095,7 @@ top_module : str
     Top-module name.
 cfg : dict&#91;str, str&#93;
     Device family, part, package, and tool configuration.
-sources : Sequence&#91;str&#93; or None, optional
+sources : Sequence&#91;str&#93; | None, default=None
     Verilog files to read, relative to ``output_dir``. ``None`` reads the
     deployment layout that ``deploy`` writes: every ``hdl/*.v`` plus
     ``<top_module>.sv``. ``compile`` passes the one ``<module>.v`` it writes.
@@ -9593,7 +9831,7 @@ fraction : int
 
 Returns
 -------
-list of str
+list&#91;str&#93;
     Source lines. The functions need no mathematics library.
 
 ---
@@ -9887,44 +10125,44 @@ Parameters
 ----------
 neuron : EquationNeuron
     The neuron defined by arbitrary ODE strings.
-module_name : str
+module_name : str, default="sc_equation_neuron"
     Name of the generated Verilog module.
-data_width : int
+data_width : int, default=16
     Bit width for fixed-point arithmetic (default 16 = Q8.8).
-fraction : int
+fraction : int, default=8
     Number of fractional bits (default 8).
-signed : bool
+signed : bool, default=True
     Must be ``True``. Unsigned emission is rejected because the expression
     and derivative datapaths use signed fixed-point arithmetic.
-overflow : str
+overflow : str, default="saturate"
     Overflow mode: ``"saturate"`` (default), ``"wrap"``, or ``"trap"``.
-rounding : str
+rounding : str, default="truncate"
     Rounding mode: ``"truncate"`` (default), ``"nearest"``,
     or ``"bankers"``. ``"stochastic"`` is rejected because the generated
     datapath has no caller-owned product-rounding LFSR.
-pipeline_stages : int
+pipeline_stages : int, default=0
     ``0`` disables global pipelining; any positive value registers multiply
     outputs. Must be non-negative and cannot be combined with
     ``pipeline_points``.
-pipeline_points : list&#91;str&#93;, optional
+pipeline_points : list&#91;str&#93; | None, default=None
     Unique intermediate multiply names to register instead of enabling the
     global pipeline.
-function_lowering : str, optional
+function_lowering : str, default="lut-v1"
     The header records the mode and Q format. ``"lut-v1"`` (default) reads
     a fixed table. ``"v2"`` uses range reduction and quadratic tables from
     :mod:`sc_neurocore.compiler.function_units`. See the measured errors
     in ``docs/validation/lut_accuracy_v1.md`` and
     ``docs/validation/function_units_v2_accuracy.md``, respectively.
-random_precision : str, optional
+random_precision : str, default="standard"
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``
     (:mod:`sc_neurocore.compiler.exact_normal`).
-control_ports : bool, optional
+control_ports : bool, default=False
     ``False`` (default) gives the module the active-low reset ``rst_n``.
     ``True`` gives it the ports that the generated wrappers drive: the
     active-high reset ``rst`` and the enable ``en``. A clock without ``en``
     changes no state and ends a spike pulse. The arithmetic is the same.
     :func:`sc_neurocore.compiler.neuron_ports.neuron_ports` lists the ports.
-param_ports : sequence of str, optional
+param_ports : Sequence&#91;str&#93;, default=()
     Names of parameters and constants that become signed inputs
     ``P_<NAME>``, for instance to be written over a bus. The others stay
     Verilog parameters with the value of the model.
@@ -10267,19 +10505,19 @@ Parameters
 ----------
 module_name : str
     Top-level module name.
-target_freq_mhz : float
+target_freq_mhz : float, default=100.0
     Target clock frequency in MHz.
-format : str
+format : Literal&#91;"xdc", "sdc"&#93;, default="xdc"
     ``"xdc"`` for Xilinx Vivado, ``"sdc"`` for Intel Quartus and tools that
     read Synopsys design constraints.
-clock_port : str
+clock_port : str, default="clk"
     Name of the clock input port.
-reset_port : str
+reset_port : str, default="rst"
     Name of the reset input port. Its paths are excluded from the analysis.
-data_width : int
+data_width : int, default=16
     Has no effect: a delay covers all bits of its port. The argument stays for
     callers that pass it.
-verilog : str, optional
+verilog : str | None, default=None
     Source that declares ``module_name``. Every port of its header then gets a
     delay. Without it the text names ``I_t``, ``en`` and ``spike_out``.
 
@@ -10815,28 +11053,28 @@ dut_top, ref_top : str
     Module names under verification (must differ).
 dut_params, ref_params : dict&#91;str, int&#93;, optional
     Per-instance parameter overrides.
-depth : int
+depth : int, default=6
     BMC / induction depth in clock cycles. A bounded check compares the outputs
     from ``reset_cycles + 2`` on, so it needs at least that depth.
-engine : str
+engine : str, default="z3"
     SMT engine (``"z3"`` by default; the ``smtbmc`` backend).
-mode : {"bmc", "prove"}
+mode : Literal&#91;"bmc", "prove"&#93;, default="bmc"
     Bounded model checking or k-induction.
-reset_cycles : int
+reset_cycles : int, default=2
     Leading clocks to hold reset before comparing.
 clock, reset_n : str
     Clock and active-low reset port names.
-timeout_s : float
+timeout_s : float, default=300.0
     Wall-clock limit for the ``sby`` process.
-workdir : str or Path, optional
+workdir : str | Path | None, default=None
     Directory for the generated sources and ``sby`` run tree. A temporary
     directory is created and left in place if omitted (caller cleans up).
-flatten : bool, default False
+flatten : bool, default=False
     Flatten the design before proof so shared logic across instances can be
     simplified together.
-abc_bmc : bool, default False
+abc_bmc : bool, default=False
     Use the Yosys ABC bounded checker for a BMC proof.
-synthesis_dut : bool, default False
+synthesis_dut : bool, default=False
     Define SYNTHESIS while reading the DUT to compare its synthesised interface.
 
 Returns
@@ -10883,7 +11121,7 @@ verilog : str
     Verilog source containing the module.
 top : str
     Module name whose interface to parse.
-params : dict&#91;str, int&#93;, optional
+params : dict&#91;str, int&#93; | None, default=None
     Values for any parameters used in port width expressions (e.g.
     ``{"DATA_WIDTH": 16}``). Widths that reference an unlisted parameter
     raise :class:`ValueError`.
@@ -10910,12 +11148,12 @@ dut_top, ref_top : str
 io_ports : list&#91;MiterPort&#93;
     The shared interface. Must contain ``clock`` and ``reset_n`` inputs and
     at least one output.
-miter_name : str
+miter_name : str, default="equiv_miter"
     Name of the generated miter module.
 dut_params, ref_params : dict&#91;str, int&#93;, optional
     Parameter overrides applied to the respective instance (the two modules
     may take different parameter sets).
-reset_cycles : int
+reset_cycles : int, default=2
     Number of leading clocks to hold reset asserted before comparing, 1 to 255.
 clock, reset_n : str
     Port names of the clock and active-low reset.
@@ -11057,7 +11295,7 @@ float
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If the mean is not a compile-time constant: the unit's thresholds are
     computed from it when the unit is built.
 
@@ -11101,7 +11339,7 @@ bound_names : collection of str
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If a supported function call resolves to a numeric binding in Python.
 
 ### Function `check_call_arguments(fname, node, *, bound_names)`
@@ -11119,7 +11357,7 @@ bound_names : collection of str, optional
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If the call passes keyword arguments, or its positional-argument count is
     outside :data:`FUNCTION_ARITY` for ``fname``. Every backend lowers only
     positional arguments, so a keyword or an extra argument would otherwise be
@@ -11648,6 +11886,11 @@ Returns
 -------
 tuple of EquationNeuron and str
     The Python model and the generated Verilog source.
+
+Raises
+------
+RtlCompileRefusal
+    No text holds an equation, so the module would compute nothing.
 
 ---
 
@@ -13000,17 +13243,17 @@ module_name : str
     Neuron module name.
 params : dict&#91;str, int&#93;
     Parameter names and bit widths.
-language : str
+language : Literal&#91;"python", "c"&#93;, default="python"
     ``"python"`` or ``"c"``.
-bus : str
+bus : Literal&#91;"axi_lite", "wishbone"&#93;, default="axi_lite"
     Bus protocol.
-base_address : int
+base_address : int, default=0x4000_0000
     Memory-mapped base address.
-data_width : int
+data_width : int, default=16
     Fixed-point data width, 1 to 32 bits: a register has 32.
-fraction : int
+fraction : int, default=8
     Fractional bits.
-live_update_spec : MMIOUpdateSpec, optional
+live_update_spec : MMIOUpdateSpec | None, default=None
     Live-control bank contract. When provided, generated drivers include
     CRC-guarded live-parameter update, trap check, and committed readback
     helpers for each named bank entry.
@@ -13035,9 +13278,9 @@ module : str
     Name of the neuron module.
 data_width : int
     Bit width of ``I_t`` and of every state output.
-states : tuple of str
+states : tuple&#91;str, ...&#93;
     State names, without ``_out``.
-params : mapping of str to int
+params : Mapping&#91;str, int&#93;
     Bit width of every parameter input.
 
 - **word**()
@@ -13056,13 +13299,13 @@ module_name : str
     Name of the neuron module.
 data_width : int
     Bit width of the current and the states.
-state_vars : iterable of str or None
+state_vars : Iterable&#91;str&#93; | None
     State names; ``None`` stands for the single state ``v``.
-params : mapping of str to int or None
+params : Mapping&#91;str, int&#93; | None
     Bit width by parameter input.
-own : iterable of str
+own : Iterable&#91;str&#93;
     Ports, signals and instances that the wrapper declares itself.
-suffixes : iterable of str
+suffixes : Iterable&#91;str&#93;
     Suffixes that it passes to :meth:`WrappedNeuron.instance`.
 
 Returns
@@ -14638,14 +14881,14 @@ module_name : str
     Name of a neuron module compiled with ``control_ports=True``.
 equations : dict&#91;str, str&#93;
     Right-hand side by state. The keys are the states that the wrapper puts out.
-data_width : int
+data_width : int, default=16
     Data width of the inner module.
-target : str
+target : str, default="artix7"
     Platform whose highest frequency chooses ``stages``.
-stages : int, optional
+stages : int | None, default=None
     Registers before the inputs, at least one; 0 gives one. Left out, the number of
     multiplies and divides in a row that do not fit one clock of ``target`` sets it.
-params : mapping of str to int, optional
+params : Mapping&#91;str, int&#93; | None, default=None
     Bit width of every parameter input of the module, as
     ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs and
     delays them with the current, so a sample meets the parameters of its own clock.
@@ -14755,19 +14998,19 @@ Parameters
 ----------
 module_name : str
     Name of a neuron module compiled with ``control_ports=True``.
-data_width : int
+data_width : int, default=16
     Data width of the inner module.
-state_vars : list&#91;str&#93;, optional
+state_vars : list&#91;str&#93; | None, default=None
     States that the wrapper puts out, as
     :class:`~sc_neurocore.compiler.neuron_ports.NeuronPorts` lists them. Defaults to
     ``&#91;"v"&#93;``.
-always_on_signals : list&#91;str&#93;, optional
+always_on_signals : list&#91;str&#93; | None, default=None
     Outputs that logic outside the gated clock drives. ``&#91;"spike_out"&#93;``, the
     default, is the only choice.
-wakeup_cycles : int
+wakeup_cycles : int, default=4
     Rising clock edges without ``power_down`` before the neuron may step again, at
     least 1. The wait also follows a reset.
-params : mapping of str to int, optional
+params : Mapping&#91;str, int&#93; | None, default=None
     Bit width of every parameter input of the module, as
     ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs.
 
@@ -15426,15 +15669,15 @@ Parameters
 ----------
 module_name : str
     Name of a neuron module compiled with ``control_ports=True``.
-data_width : int
+data_width : int, default=16
     Data width of the inner module.
-state_vars : list&#91;str&#93;, optional
+state_vars : list&#91;str&#93; | None, default=None
     States to vote on, as :class:`~sc_neurocore.compiler.neuron_ports.NeuronPorts`
     lists them. Defaults to ``&#91;"v"&#93;``.
-voter : str
+voter : str, default="majority"
     Voter type for the states: ``"majority"`` (each bit 2-of-3) or ``"median"``
     (middle value). The spike is voted by majority in both.
-params : mapping of str to int, optional
+params : Mapping&#91;str, int&#93; | None, default=None
     Bit width of every parameter input of the module, as
     ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs.
 
@@ -17134,15 +17377,34 @@ with registered products adds ``latency``; the generated wrappers use neither.
 
 Attributes
 ----------
-data_width, fraction : int
-    Width and fractional bits of ``I_t``, the parameters and the states.
-states : tuple of str
+data_width : int
+    Width of ``I_t``, the parameters and the states.
+fraction : int
+    Number of fractional bits in each of them.
+states : tuple&#91;str, ...&#93;
     State names as the output ports carry them, without ``_out``.
-parameters : mapping of str to int
+parameters : Mapping&#91;str, int&#93;
     The model's own value of each parameter port as an unsigned register word.
 
 - **parameter_widths**()
   - Bit width by parameter port, as the bus wrapper generator takes it.
+
+### Class `ControlText`
+Verilog in which a module for a wrapper differs from a standalone one.
+
+Attributes
+----------
+ports : tuple&#91;str, ...&#93;
+    Lines that declare the reset and the enable.
+reset_edge : str
+    Edge of the reset in the sensitivity list of a register.
+in_reset : str
+    Condition under which a register takes its reset value.
+running : str
+    Line that opens the branch of a clock step.
+idle : tuple&#91;str, ...&#93;
+    Lines of the branch for a clock without the enable.
+
 
 ### Function `parameter_ports(neuron)`
 Return the Verilog name ``P_<NAME>`` of every parameter and constant.
@@ -17158,7 +17420,7 @@ neuron : EquationNeuron
 
 Returns
 -------
-dict of str to str
+dict&#91;str, str&#93;
     Verilog name by model name, in the order of the module.
 
 ### Function `checked_param_ports(neuron, param_ports)`
@@ -17168,12 +17430,12 @@ Parameters
 ----------
 neuron : EquationNeuron
     The model given to the compiler.
-param_ports : sequence of str
+param_ports : Sequence&#91;str&#93;
     Names of its parameters and constants.
 
 Returns
 -------
-tuple of str
+tuple&#91;str, ...&#93;
     The names in the given order.
 
 Raises
@@ -17183,6 +17445,24 @@ TypeError
 ValueError
     If a name appears twice or is not a parameter of the model.
 
+### Function `control_text(control_ports, data_width, *, graded)`
+Write the reset and the enable of a compiled neuron.
+
+Parameters
+----------
+control_ports : bool
+    Whether a wrapper drives the module: ``rst`` is active high and ``en`` starts a step.
+    A standalone module has the active-low reset ``rst_n`` and steps on every clock.
+data_width : int
+    Bit width of the spike value.
+graded : bool
+    Whether a spike carries a value.
+
+Returns
+-------
+ControlText
+    The texts. A clock without the enable ends a spike pulse and changes no state.
+
 ### Function `neuron_ports(neuron, data_width, fraction, *, param_ports)`
 Describe the module ``compile_to_verilog(..., control_ports=True)`` writes.
 
@@ -17190,9 +17470,11 @@ Parameters
 ----------
 neuron : EquationNeuron
     The model given to the compiler.
-data_width, fraction : int, optional
-    The fixed-point format given to the compiler.
-param_ports : sequence of str, optional
+data_width : int, default=16
+    The width given to the compiler.
+fraction : int, default=8
+    The number of fractional bits given to the compiler.
+param_ports : Sequence&#91;str&#93;, default=()
     The parameters given to the compiler as inputs.
 
 Returns
@@ -18439,7 +18721,7 @@ tuple&#91;int, ...&#93;
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If ``lam`` is not a finite number in ``&#91;0, MAX_POISSON_LAMBDA&#93;``.
 
 ### Function `poisson_count(word, lam)`
@@ -18639,13 +18921,13 @@ module_name : str
     Neuron module name.
 params : dict&#91;str, int&#93;
     Parameter names and bit widths.
-base_address : int
+base_address : int, default=0x4000_0000
     MMIO base address.
-data_width : int
+data_width : int, default=16
     Fixed-point data width, 1 to 32 bits: a register has 32.
-fraction : int
+fraction : int, default=8
     Fractional bits.
-rtos : str
+rtos : Literal&#91;"freertos", "zephyr", "baremetal"&#93;, default="baremetal"
     ``"baremetal"``, ``"freertos"``, or ``"zephyr"``.
 
 Returns
@@ -26724,7 +27006,7 @@ success : bool
     Whether the stage produced its text.
 output : Any
     The text, or the reason why there is none.
-metadata : dict of str to Any
+metadata : Dict&#91;str, Any&#93;, default=field(default_factory=dict)
     What the text was made from.
 
 
@@ -26733,10 +27015,16 @@ Texts of all stages. A stage that failed leaves its text empty.
 
 Attributes
 ----------
-stages : list of PipelineStageResult
+stages : List&#91;PipelineStageResult&#93;, default=field(default_factory=list)
     The lookup of the model and one stage per format that was asked for.
-verilog, onnx_json, relay_text, mlir_text : str
-    Text in each format, or ``""``.
+verilog : str, default=""
+    Verilog of the network, or ``""``.
+onnx_json : str, default=""
+    Text in the ONNX format, or ``""``.
+relay_text : str, default=""
+    Text in the Relay format, or ``""``.
+mlir_text : str, default=""
+    Text in the MLIR format, or ``""``.
 
 - **success**()
   - Return whether every stage produced its text.
@@ -26748,13 +27036,13 @@ Write a layer of equal neurons from a plugin of the model zoo.
 
 Parameters
 ----------
-registry : PluginRegistry, optional
+registry : Optional&#91;PluginRegistry&#93;, default=None
     Plugins that can be exported; the built-in ones by default.
-target : TargetSchedule, optional
+target : Optional&#91;TargetSchedule&#93;, default=None
     Device for TVM Relay. No model reaches that format at present.
-bit_width : int
+bit_width : int, default=32
     Width of the current and of every state in the circuit.
-frac_bits : int
+frac_bits : int, default=16
     Fraction bits among them. The default Q16.16 holds every built-in model.
 
 Examples
@@ -28708,7 +28996,7 @@ addr_width : int
     AXI address width.
 bus_data_width : int
     AXI register data width (8, 16, 32, or 64).
-reset_values : mapping of str to int, optional
+reset_values : Mapping&#91;str, int&#93; | None, default=None
     Unsigned register word by parameter name after a bus reset; the rest take zero.
 
 Returns
@@ -28731,7 +29019,7 @@ addr_width : int
     Wishbone address width.
 bus_data_width : int
     Wishbone register data width (8, 16, 32, or 64).
-reset_values : mapping of str to int, optional
+reset_values : Mapping&#91;str, int&#93; | None, default=None
     Unsigned register word by parameter name after a bus reset; the rest take zero.
 
 Returns
@@ -28743,6 +29031,30 @@ str
 
 ## Module `hdl_gen._ident`
 
+### Class `HardwareNameRefused`
+A name that generated hardware source cannot carry, with the reason for its author.
+
+
+### Function `comment_text(text)`
+Return a text of the caller so that it stays inside a comment of generated source.
+
+Parameters
+----------
+text : str
+    Any text, such as the name of a node in a file that somebody sent.
+
+Returns
+-------
+str
+    The text on one line. For a line break, another character without a printed form or
+    a backslash stand a backslash, an ``x`` and the hexadecimal code. A blank parts the
+    two characters that would end a block comment.
+
+Notes
+-----
+Write a word of your own in front of the text. Synthesis and lint tools read a comment
+that begins with certain words, such as ``synthesis``, as an instruction.
+
 ### Function `sanitize_ident(name, context)`
 Validate an HDL identifier and return it unchanged.
 
@@ -28753,7 +29065,7 @@ name : str
     be a letter or underscore; the rest may also be digits. Names in
     the generator's reserved-word set are refused.
 context : str, default="identifier"
-    Description included in the ``ValueError`` message, such as
+    Description included in the message of the refusal, such as
     ``"state variable"`` or ``"module name"``.
 
 Returns
@@ -28763,8 +29075,9 @@ str
 
 Raises
 ------
-ValueError
-    If the name is outside the accepted syntax or is reserved.
+HardwareNameRefused
+    If the name is outside the accepted syntax or is reserved. It is a
+    ``ValueError``, and its text is written for the author of the name.
 
 Notes
 -----
@@ -28783,13 +29096,13 @@ Parameters
 ----------
 spec : MMIOUpdateSpec
     Validated live-control register and parameter-bank contract.
-module_name : str
+module_name : str, default="sc_live_parameter_bank"
     SystemVerilog module identifier for the generated core.
-addr_width : int or None
+addr_width : int | None, default=None
     Optional AXI address width override.
-bus_data_width : int
+bus_data_width : int, default=32
     AXI data width. The maintained core requires 32 bits.
-block_ram_threshold_bits : int
+block_ram_threshold_bits : int, default=1024
     Minimum bank capacity that receives a block-RAM style hint.
 
 Returns
@@ -28810,7 +29123,7 @@ spec : MMIOUpdateSpec
     Validated PCIe live-control contract.
 module_name : str
     SystemVerilog module identifier for the generated adapter.
-addr_width : int or None
+addr_width : int | None
     Optional MMIO address width override.
 bus_data_width : int
     MMIO data width. The maintained adapter requires 32 bits.
@@ -28966,17 +29279,17 @@ inner_module : str
     Name of the inner Verilog neuron module (for example, ``"sc_lif"``).
 params : dict&#91;str, int&#93;
     Mapping from Verilog parameter name to bit width.
-bus : BusProtocol
+bus : BusProtocol, default="axi_lite"
     Bus protocol: ``"axi_lite"`` or ``"wishbone"``.
-data_width : int
+data_width : int, default=16
     Neuron fixed-point data width.
-addr_width : int
+addr_width : int, default=8
     Address bus width.
-bus_data_width : int
+bus_data_width : int, default=32
     Bus register data width.
-base_address : int
+base_address : int, default=0
     Reserved documentation address retained for API compatibility.
-reset_values : mapping of str to int, optional
+reset_values : Mapping&#91;str, int&#93; | None, default=None
     Unsigned word by parameter name that the register holds after a bus reset. A
     parameter that is not named starts at zero, so software has to write it before
     it enables the neuron. The reset bit of the control register keeps them all.
@@ -29059,21 +29372,27 @@ Parameters
 ----------
 module_name : str
     Neuron module compiled with ``control_ports=True``; also the name of the IP.
-vendor, library, version : str
-    Rest of the identity under which the catalogue lists the IP.
-data_width : int
+vendor : str, default="anulum.li"
+    Vendor in the identity under which the catalogue lists the IP.
+library : str, default="sc_neurocore"
+    Library in that identity.
+version : str, default="1.0"
+    Version in that identity.
+data_width : int, default=16
     Bit width of ``I_t`` and of the state outputs.
-params : dict of str to int, optional
+params : dict&#91;str, int&#93; | None, default=None
     Bit width by parameter input of the neuron, as the bus wrapper takes them.
-bus : {"none", "axi_lite", "wishbone"}
+bus : Literal&#91;"axi_lite", "wishbone", "none"&#93;, default="none"
     Wrapper to describe; ``"none"`` describes the neuron itself. Vivado has no
     Wishbone interface, so the ports of that bus stay single ports.
-state_vars : iterable of str, optional
+state_vars : Iterable&#91;str&#93; | None, default=None
     State names, each an output ``<state>_out``; the single state ``v`` by default.
     A bus wrapper does not lead them out.
-addr_width, bus_data_width : int
-    Widths of the bus, as given to the wrapper.
-families : iterable of str
+addr_width : int, default=8
+    Width of the bus address, as given to the wrapper.
+bus_data_width : int, default=32
+    Width of a bus word, as given to the wrapper.
+families : Iterable&#91;str&#93;, default=FPGA_FAMILIES
     Device families, by Vivado's names, for which Vivado offers the IP. It refuses
     the block for a part of any other family.
 
@@ -32154,9 +32473,9 @@ Compile the equations of a plugin into a synthesisable circuit.
 
 Parameters
 ----------
-bit_width : int
+bit_width : int, default=16
     Width of the current and of every state in bits.
-frac_bits : int
+frac_bits : int, default=8
     Fraction bits among them. The rest, with the sign, are integer bits.
 
 - **__init__**(bit_width, frac_bits)
@@ -32183,30 +32502,30 @@ Time runs in milliseconds and ``I`` is the input current. A plugin may
 compute in other units, volts for instance, which would vanish in a word
 with few fraction bits; ``scales`` says how the two are related.
 
-Parameters
+Attributes
 ----------
-derivatives : mapping of str to str
+derivatives : Mapping&#91;str, str&#93;
     Right-hand side of ``d<state>/dt`` for every state, in the order of the
     states of the plugin. All are evaluated before any state changes.
 threshold : str
     Condition on the new states under which the neuron fires.
-parameters : mapping of str to float
+parameters : Mapping&#91;str, float&#93;
     Values of the names in the expressions.
-initial : mapping of str to float
+initial : Mapping&#91;str, float&#93;
     States after a reset of the circuit.
 integer_bits : int
     Least number of integer bits, with the sign, in which no intermediate
     result that matters leaves the word.
 dt : float
     Time step in seconds for which a circuit is generated by default.
-largest_dt : float
+largest_dt : float, default=math.inf
     Largest time step in seconds for which the equations agree with
     ``NeuronPlugin.simulate``.
-reset : mapping of str to str
+reset : Mapping&#91;str, str&#93;, default=field(default_factory=dict)
     New value of every state that a spike changes.
-units : mapping of str to str
+units : Mapping&#91;str, str&#93;, default=field(default_factory=dict)
     Unit of ``I`` and of every state, for the header of the circuit.
-scales : mapping of str to float
+scales : Mapping&#91;str, float&#93;, default=field(default_factory=dict)
     Value here for one unit of the plugin, for ``I`` and the states; 1 for
     a name that is left out.
 
@@ -32344,19 +32663,19 @@ and ``.sby`` script, and SymbiYosys runs there: nothing is written into
 
 Parameters
 ----------
-dut_verilog : str
+dut_verilog : str, default="sc_lif_neuron"
     DUT module name; a Verilog identifier.
-ref_verilog : str
+ref_verilog : str, default="sc_lif_reference"
     Reference module name; a Verilog identifier different from the DUT's.
-depth : int
+depth : int, default=30
     BMC depth (number of clock cycles to check); at least 5, because the reset
     takes the first ones and the outputs are compared after it.
-run : bool
+run : bool, default=False
     If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
     If False, nothing runs and the status is ``"NOT_RUN"``.
 data_width, fraction : int
     Fixed-point width and fraction bits passed to both modules.
-timeout_s : int
+timeout_s : int, default=300
     Time limit SymbiYosys enforces on the proof; at least 1.
 dut_dir, ref_dir : Path, optional
     Directories holding the DUT and reference sources.
@@ -34261,6 +34580,10 @@ validation before the expressions are compiled for runtime.
 ### Function `from_equations(*equation_strings, threshold, reset, params, init, constants, dt, method, units, input_unit, detection, noise_rng, rng_seed, random_stream, spike_value)`
 Build an EquationNeuron from Brian2-style equation strings.
 
+Each text is read whole or refused with :class:`EquationRefusal`: every equation is
+``d<var>/dt = <expr>`` for a variable of its own, and ``reset`` holds assignments
+``<var> = <expr>`` separated by semicolons, at most one for each variable.
+
 ``noise_rng`` seeds the diffusion-noise symbol ``xi``; without it the
 process-global ``numpy.random`` stream is used. ``rng_seed`` and
 ``random_stream`` key the counter-based ``rand()``, ``randn()`` and
@@ -34335,6 +34658,77 @@ EquationEvaluationFailure
     If evaluation or conversion fails in an expected value category.
 EquationRefusal
     If an existing authored function-domain guard refuses the value.
+
+---
+
+## Module `neurons.equation_names`
+
+### Function `name_as_read(name)`
+Return the spelling under which an equation reads ``name``.
+
+Parameters
+----------
+name : str
+    Name of a parameter, a constant or a state variable.
+
+Returns
+-------
+str
+    The name after the normalisation that Python applies to every identifier. A text that
+    is no identifier, such as ``x¹``, is returned as it is: no equation can hold it, and the
+    normalisation would make the name ``x1`` of it.
+
+### Function `names_as_read(values, kind)`
+Return the values under the names that an equation reads.
+
+Parameters
+----------
+values : dict&#91;str, _Value&#93;
+    Values by the names that were typed.
+kind : str
+    What the names stand for, such as ``"parameter"``; a refusal says it.
+
+Returns
+-------
+dict&#91;str, _Value&#93;
+    ``values`` itself when an equation reads every name as it was typed, else the same
+    values in the same order under the names that it reads.
+
+Raises
+------
+EquationRefusal
+    Two of the names are one name to an equation.
+
+### Function `require_one_value_per_name(**names)`
+Refuse a name that stands for two values.
+
+An equation reads one value under a name. The other one would be ignored: a parameter
+``v`` beside the state ``v``, or a state ``I`` beside the input current.
+
+Parameters
+----------
+**names : Iterable&#91;str&#93;
+    The names in use, by what they stand for.
+
+Raises
+------
+EquationRefusal
+    One name is in two of the groups, or a group names the input current ``I``.
+
+### Function `require_states(targets, state)`
+Refuse a reset of a name that is no state variable.
+
+Parameters
+----------
+targets : Iterable&#91;str&#93;
+    The names that the reset assigns.
+state : Container&#91;str&#93;
+    The state variables.
+
+Raises
+------
+EquationRefusal
+    A reset would write a value that nothing integrates and nothing records.
 
 ---
 
@@ -34530,6 +34924,46 @@ without having passed this gate.
   - Refuse a text longer than the length limit, without parsing or repeating it.
 - **checked_tree**(expr)
   - Parse an expression, apply every rule and return the checked tree.
+
+---
+
+## Module `neurons.equation_text`
+
+### Function `read_equations(texts)`
+Return the right-hand side of each equation under its variable.
+
+Parameters
+----------
+texts : Iterable&#91;str&#93;
+    One text ``d<var>/dt = <expr>`` for each state variable.
+
+Returns
+-------
+dict&#91;str, str&#93;
+    The expressions in the order of the texts.
+
+Raises
+------
+EquationRefusal
+    A text is no equation, or two texts state the change of one variable.
+
+### Function `read_reset(text)`
+Return the right-hand side of each reset assignment under its variable.
+
+Parameters
+----------
+text : str | None
+    Assignments ``<var> = <expr>`` separated by semicolons; none for ``None``.
+
+Returns
+-------
+dict&#91;str, str&#93;
+    The expressions in the order of the text.
+
+Raises
+------
+EquationRefusal
+    A part is no assignment, or two parts assign one variable.
 
 ---
 
@@ -42440,6 +42874,31 @@ list of str
 
 ---
 
+## Module `nir_bridge.delay_steps`
+
+### Function `whole_delay_steps(delay, connection)`
+Return the delay as ``int``, whichever numbers it was written in.
+
+Parameters
+----------
+delay : Any
+    A number, or a sequence or array of numbers.
+connection : str
+    The name of the connection in the text of a refusal.
+
+Returns
+-------
+int | tuple&#91;int, ...&#93;
+    The steps; a sequence or an array becomes a tuple.
+
+Raises
+------
+NirRefusal
+    A number is no whole number of steps. A circuit would hold back a spike for a
+    shorter time than the network that was written down.
+
+---
+
 ## Module `nir_bridge.execution_metadata`
 
 ### Class `ExecutionSettings`
@@ -43000,6 +43459,12 @@ Return the Philox stream of one neuron: the template's base plus its global inde
 Every neuron of the network draws from its own stream with the same seed, so two
 neurons of one population never draw the same numbers.
 
+### Function `first_population_stream(pop, global_index)`
+Return the Philox stream of a population's first neuron when all of them fit.
+
+The folded network adds the neuron's index to this number in 32 bits, so the
+stream of the last neuron has to fit as well.
+
 ### Function `check_shared_templates(pops)`
 Refuse two populations of one neuron type whose templates define different neurons.
 
@@ -43458,7 +43923,8 @@ weights : numpy.ndarray
 bias : numpy.ndarray or None
     Optional destination bias vector with shape ``(n_dst,)``.
 delay_steps : int or tuple&#91;int, ...&#93;
-    Scalar delay or one explicit delay per source column.
+    Scalar delay or one explicit delay per source column, in whole steps. NumPy
+    numbers and arrays are taken as well and held as ``int``.
 source_threshold : numpy.ndarray or None
     Optional threshold applied before the weight matrix.
 destination_threshold : numpy.ndarray or None
@@ -43467,6 +43933,13 @@ plasticity : STDPRule or None
     Optional trace-based STDP on the connection's synapses (its non-zero
     initial weights); see :mod:`sc_neurocore.nir_bridge.stdp`.
 
+Raises
+------
+NirRefusal
+    A delay is no whole number of steps.
+
+- **__post_init__**()
+  - Hold the delay in the one form that every reader takes.
 
 ### Class `HierarchyInstanceSpec`
 Preserve provenance for a nested graph flattened into hardware IR.
@@ -43730,6 +44203,42 @@ Convert a single NIR node to its SC-NeuroCore equivalent.
 
 ---
 
+## Module `nir_bridge.node_parameters`
+
+### Function `require_real_numbers(values, label)`
+Refuse an array of complex numbers, texts or objects, part of which would be lost.
+
+Parameters
+----------
+values : np.ndarray&#91;Any, Any&#93;
+    The values of one parameter.
+label : str
+    The name of the parameter in the text of the refusal.
+
+Raises
+------
+NirRefusal
+    The array has another kind than truth values, integers and floats.
+
+### Function `require_usable_parameters(name, node)`
+Refuse a node that holds a value outside the domain of its equation.
+
+Parameters
+----------
+name : str
+    Name of the node in its graph.
+node : Any
+    The ``nir.NIRNode`` as NIR read it.
+
+Raises
+------
+NirRefusal
+    A parameter holds something else than real numbers, is infinite without being a
+    threshold or a time constant, a time constant is not positive, or a delay is
+    negative or without end.
+
+---
+
 ## Module `nir_bridge.parser`
 
 ### Class `SCSubgraphNode`
@@ -43884,10 +44393,44 @@ It is a ``ValueError``, as the faults it replaces were.
 ### Class `SiliconMappingConfig`
 Configuration for NIR silicon mapping report generation.
 
+Attributes
+----------
+targets : tuple&#91;str, ...&#93;, default=_DEFAULT_TARGETS
+    Names of the hardware profiles to report on.
+bitstream_length : int, default=256
+    Length of the stochastic bitstreams the network runs with.
+event_rate_hz : float, default=1000.0
+    Assumed event rate, copied into the report.
+noise_observations : Mapping&#91;str, Mapping&#91;str, float&#93;&#93;, default=field(default_factory=dict)
+    Measured noise by target and channel.
+artefact_name : str, default="nir_silicon_mapping_report.json"
+    File name of the written report.
+
 - **__post_init__**()
+  - Refuse an empty or unknown target and a length or rate without a meaning.
 
 ### Function `build_silicon_mapping_report(source, config)`
-Build a deterministic target-mapping report for a parsed NIR network.
+Build a deterministic target-mapping report for a NIR network.
+
+Parameters
+----------
+source : Any
+    A ``nir.NIRGraph``, which is parsed first, a parsed network, or a mapping of node
+    names to nodes. A node may be one of NIR, one of a parsed network, or a mapping with
+    ``node_type`` and its sizes.
+config : SiliconMappingConfig | None, default=None
+    Targets, bitstream length and measured noise; the default covers every target.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The report. ``abstract_neurons`` counts one lane for every value a node hands on,
+    inputs and outputs included; ``model_neurons`` counts only neurons.
+
+Raises
+------
+TypeError
+    The source is neither a network nor a mapping.
 
 ### Function `write_silicon_mapping_report(output_dir, source, config)`
 Write `nir_silicon_mapping_report.json` in deterministic form.
@@ -48679,8 +49222,8 @@ DclsForwardResult
 Raises
 ------
 ValueError
-    If the inputs are empty, length-mismatched or ``sigma_q88`` is not
-    positive.
+    If the inputs are empty, length-mismatched, a weight, the centre or the
+    width is no signed Q8.8 word, or ``sigma_q88`` is not positive.
 
 ### Function `dcls_max_forward_batch_q88(spikes, weights_q88, centres_q88, sigmas_q88, n_taps)`
 Pure-Python batched DCLS-max contraction — the bit-true floor reference.
@@ -48691,7 +49234,8 @@ through a tent kernel with channel-specific learnable ``centre``/``sigma``.
 Parameters
 ----------
 spikes : array_like
-    Flattened ``n_channels * n_taps`` spike flags (row-major per channel).
+    Flattened ``n_channels * n_taps`` spike flags (row-major per channel);
+    any non-zero entry marks an active tap.
 weights_q88 : array_like
     Flattened ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
 centres_q88 : array_like
@@ -48709,7 +49253,8 @@ DclsBatchResult
 Raises
 ------
 ValueError
-    If shapes are inconsistent or any ``sigma`` is non-positive.
+    If shapes are inconsistent, a weight, centre or sigma is no signed Q8.8
+    word, or any ``sigma`` is non-positive.
 
 ### Function `available_backends()`
 Probe which acceleration backends can run the DCLS batch kernel.
@@ -48740,7 +49285,8 @@ DclsBatchResult
 Raises
 ------
 ValueError
-    If ``backend`` is not a known name.
+    If ``backend`` is not a known name, or a weight, centre or sigma is no
+    signed Q8.8 word.
 ImportError
     If an explicitly requested accelerator backend is unavailable.
 
@@ -52431,21 +52977,21 @@ Run the conversion route to completion, or stop at a batch boundary.
 
 Parameters
 ----------
-resolved : ResolvedTrainingConfig
+resolved : Any
     A configuration whose ``model_kind`` is ``qcfs_conversion``.
-context : StudioJobContext or None
+context : Any
     Job sandbox the conversion report is sealed into; ``None`` for a
     direct in-process run, which keeps the report on the outcome only.
 job_id : str
     Identifier published in the configuration event.
-emit : callable
+emit : Callable&#91;&#91;str, dict&#91;str, Any&#93;&#93;, None&#93;
     Event sink of the supervising job.
-stop_requested : callable
+stop_requested : Callable&#91;&#91;&#93;, bool&#93;
     Cooperative cancellation probe.
 
 Returns
 -------
-ConversionOutcome or None
+ConversionOutcome | None
     The finished run, or ``None`` after a ``stopped`` event.
 
 ---
@@ -52685,6 +53231,11 @@ dict
     ``insufficient_samples``), ``variable``, ``protocol`` and the
     metric contract.
 
+Raises
+------
+ModelInputError
+    When no run of the sweep records ``variable``, or any scalar state.
+
 ### Function `sensitivity_analysis(simulate_fn, base_config, param_names, perturbation)`
 Rate elasticity of each parameter under a symmetric relative perturbation.
 
@@ -52712,6 +53263,72 @@ dict
     metric contract; each row carries ``sensitivity`` (or ``null``),
     ``reason`` when undefined, ``rate_minus`` / ``rate_plus`` when
     computed.
+
+### Function `heatmap_axes(param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps)`
+Return the values of both axes of a heatmap.
+
+Parameters
+----------
+param_x : str
+    Parameter of the x axis.
+x_min : float
+    First value of the x axis.
+x_max : float
+    Last value of the x axis.
+x_steps : int
+    Number of values of the x axis.
+param_y : str
+    Parameter of the y axis.
+y_min : float
+    First value of the y axis.
+y_max : float
+    Last value of the y axis.
+y_steps : int
+    Number of values of the y axis.
+
+Returns
+-------
+tuple&#91;list&#91;float&#93;, list&#91;float&#93;&#93;
+    The values of the x axis and of the y axis.
+
+Raises
+------
+HeatmapRefused
+    The axes sweep one parameter, or an axis is empty or not finite.
+
+### Function `heatmap_diagonal(simulate_fn, base_config, param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps)`
+Run every value of both axes of a heatmap once, and pass on the first refusal.
+
+A grid is refused as a whole when one point is, so these runs find a value that no
+grid can hold with as many runs as the longer axis has values.
+
+Parameters
+----------
+simulate_fn : Callable&#91;..., dict&#91;str, Any&#93;&#93;
+    Runs one point from the configuration and its ``params``.
+base_config : dict&#91;str, Any&#93;
+    Run configuration shared by every point.
+param_x : str
+    Parameter of the x axis.
+x_min : float
+    First value of the x axis.
+x_max : float
+    Last value of the x axis.
+x_steps : int
+    Number of values of the x axis.
+param_y : str
+    Parameter of the y axis.
+y_min : float
+    First value of the y axis.
+y_max : float
+    Last value of the y axis.
+y_steps : int
+    Number of values of the y axis.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The number of runs, ``points``.
 
 ### Function `heatmap_2d(simulate_fn, base_config, param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps, *, progress)`
 Measure rates indexed by y row and x column under the selected drive.
@@ -52741,7 +53358,7 @@ spikes : Sequence&#91;int&#93;
     Steps at which the run spiked.
 dt : float
     Length of a step in milliseconds.
-window_ms : float
+window_ms : float, default=20.0
     Requested width of the whole window in milliseconds.
 
 Returns
@@ -52916,23 +53533,99 @@ Equation grids use their single configured timestep.
 ### Function `guard_heatmap_budget(budget, request)`
 Bound each synchronous heatmap cell by the highest projected cost.
 
-### Function `run_fi_curve_analysis(request)`
+### Function `run_fi_curve_analysis(request, *, max_steps)`
 Resolve one trial for the sweep and reset to it at each current.
 
-### Function `run_sensitivity_analysis(request)`
+Parameters
+----------
+request : FICurveRequest
+    The validated request.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The measured analysis with its trial and its metadata.
+
+### Function `run_sensitivity_analysis(request, *, max_steps)`
 Hold the resolved seed and drive fixed while estimating parameter elasticity.
 
-### Function `run_frequency_response_analysis(request)`
+Parameters
+----------
+request : SensitivityRequest
+    The validated request.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The measured analysis with its trial and its metadata.
+
+### Function `run_frequency_response_analysis(request, *, max_steps)`
 Measure each admitted frequency from the same resolved trial and clock.
+
+Parameters
+----------
+request : FreqResponseRequest
+    The validated request.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The measured analysis with its trial and its metadata.
 
 ### Function `validate_parameter_sweep_trial(request, *axes)`
 Return whether a seed is swept and refuse any competing trial inputs.
 
-### Function `run_bifurcation_analysis(request)`
+### Function `run_bifurcation_analysis(request, *, max_steps)`
 Measure seeded late-trace extrema for each point of the requested axis.
 
-### Function `run_heatmap_analysis(request, progress)`
+Parameters
+----------
+request : BifurcationRequest
+    The validated request.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The measured analysis with its trial and its metadata.
+
+### Function `run_heatmap_analysis(request, progress, *, max_steps)`
 Measure a grid with one resolved trial, or a seed specified by an axis.
+
+Parameters
+----------
+request : dict&#91;str, Any&#93;
+    The validated request.
+progress : HeatmapProgress | None, default=None
+    Told the number of finished points before each run.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The measured analysis with its trial and its metadata.
+
+### Function `require_first_steps(request, *, max_steps)`
+Compute the first step of the runs of an analysis, and pass on what they refuse.
+
+A name that a model does not have, a value that its constructor refuses and an equation
+that cannot be computed fail in the first step of a run. Every value of a swept axis is
+tried once; nothing of it is a measurement, so nothing is returned.
+
+Parameters
+----------
+request : SweepRequest
+    The validated request.
+max_steps : int, default=MAX_STEPS
+    Steps that one run may take: the synchronous limit, or the limit of a job.
 
 ---
 
@@ -52941,9 +53634,20 @@ Measure a grid with one resolved trial, or a seed specified by an axis.
 ### Class `AnalysisJobValidationError`
 Raised when an analysis job request payload is invalid.
 
-- **__init__**(code)
+Parameters
+----------
+code : str
+    Stable code of the refusal, which is also the text of the exception.
+model : str | None, default=None
+    The model that the refusal is about.
+field : str | None, default=None
+    The refused field of the payload.
+reason : str | None, default=None
+    Authored explanation, as the direct route of the analysis gives it.
+
+- **__init__**(code, \*, model, field, reason)
 - **to_public_detail**()
-  - Return a path-free public error detail.
+  - Return the path-free code with every part of the reason that is known.
 
 ### Function `validate_analysis_job_request(req)`
 Validate the job request and return kind, payload dump, and cost hints.
@@ -52960,8 +53664,47 @@ AnalysisJobValidationError
 ExperimentRejected
     When a trial cannot run on the selected source or conflicts with a seed axis.
 
+### Function `require_analysis_starts(analysis, payload_dump)`
+Refuse an analysis whose runs fail before or in their first step.
+
+A worker reports a refusal only by a sentence of its fixed vocabulary, so the refusals
+that the inputs alone decide are found here, before a job is admitted. The steps replay
+the default seed, because the seed of a fresh trial is drawn by the worker alone.
+
+Parameters
+----------
+analysis : AnalysisKind
+    The kind of the analysis.
+payload_dump : dict&#91;str, Any&#93;
+    The validated payload.
+
+Raises
+------
+AnalysisJobValidationError
+    A run refuses its inputs, with the reason that the direct route gives.
+
 ### Function `run_analysis_job_task(analysis, payload_dump, _job_context)`
 Execute one validated analysis payload and return a public result dict.
+
+Parameters
+----------
+analysis : AnalysisKind
+    The kind of the analysis.
+payload_dump : dict&#91;str, Any&#93;
+    The validated payload.
+_job_context : StudioJobContext
+    Context of the worker, which no analysis needs.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    The result as the direct route gives it.
+
+Raises
+------
+WorkerRunRefused
+    A run refuses its inputs or cannot compute a finite result. The caller reads a
+    sentence that says which; the diagnostic stays in custody.
 
 ### Function `execute_analysis_process_task(job_context, payload)`
 Validate a named worker request and run the existing analysis implementation.
@@ -53134,9 +53877,10 @@ Answer a model compile the compiler would refuse with its reason, before any job
 
 The worker resolves the same request and refuses it the same way, but a
 failed job is answered HTTP 500 "studio_job_failed", so a caller could not
-tell a wrong parameter from a server fault. An authored refusal here is the caller's input: HTTP 422
-with its text. Anything else the resolver raises is a fault in the
-server's own compile configuration or code, not the caller's input. It is
+tell a wrong parameter from a server fault. An authored refusal here is
+the caller's input: HTTP 422 with its text. Anything else the resolver
+raises is a fault in the server's own compile configuration or code, not
+the caller's input. It is
 left to the job, which meets it again and records it as before; it must
 not reach the request boundary, which would answer a ``KeyError`` or a
 ``TypeError`` 422 "Invalid input", as if the caller had sent it.
@@ -53335,9 +54079,9 @@ Invalid writer inputs or records raise ``ValueError`` without dropping fields.
 
 Parameters
 ----------
-inputs : mapping
+inputs : Mapping&#91;str, object&#93;
     Every original writer input category, excluding executable callbacks.
-records : sequence of StudioJobRecord
+records : Sequence&#91;StudioJobRecord&#93;
     Complete source snapshots; declared artifact sizes contribute to the cap.
 max_input_bytes : int
     Positive aggregate byte ceiling for encoded metadata and all seed copies.
@@ -53363,7 +54107,7 @@ Parameters
 ----------
 context : StudioJobContext
     Registered worker's bounded seed and output context.
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     Exact inputs, complete records and API-selected max_input_bytes.
 
 Returns
@@ -53727,7 +54471,7 @@ Build the preset and default-flow router over shared Studio runtime state.
 ## Module `studio.api.project_datasets`
 
 ### Class `AttachDatasetRequest`
-Choose only the already admitted job and the revision it should attach to.
+Choose only the already admitted job, and the project and revision it attaches to.
 
 
 ### Function `build_project_dataset_router(context)`
@@ -53764,7 +54508,7 @@ ended : StudioJobRecord
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     The result of the worker, ``job_id``, and the public digest of every artifact.
 
 Raises
@@ -53853,6 +54597,9 @@ Constant-current firing-rate sweep sharing one resolved trial across levels.
 
 ### Class `DclsEvaluateRequest`
 Request body for DCLS kernel parity evaluation.
+
+The centre, the width and the weights are signed 16-bit Q8.8 words. A vector that is given
+decides the number of taps; ``n_taps`` may be left out then and has to agree if it is stated.
 
 
 ### Class `BenchmarkRunRequest`
@@ -54080,6 +54827,23 @@ Export request for one equation-playground experiment.
 Identical to :class:`SimulateRequest` plus the ``mode`` discriminator.
 
 
+### Function `require_axis_span(axis, lower, upper)`
+Refuse a sweep axis with equal bounds, which would run every point on one value.
+
+Parameters
+----------
+axis : str
+    Name of the axis in the refusal.
+lower : float
+    First value of the axis.
+upper : float
+    Last value of the axis.
+
+Raises
+------
+ValueError
+    The bounds are equal.
+
 ---
 
 ## Module `studio.api.security`
@@ -54114,11 +54878,13 @@ context : StudioApiContext
 
 ## Module `studio.api.simulation`
 
-### Function `run_catalogue_simulation(request, analysis_budget)`
+### Function `run_catalogue_simulation(request, analysis_budget, *, has_job)`
 Resolve and run the same catalogue experiment for JSON and SVG consumers.
 
 A replay can reuse the sealed result. A fresh run uses the synchronous
 admission budget and the simulator's structured HTTP refusal contract.
+A run above a limit is referred to a job unless the caller needs an answer
+that no job gives.
 
 ### Function `build_simulation_router(context)`
 Build the simulation and analysis router over shared Studio runtime state.
@@ -55072,8 +55838,10 @@ A measured rate or the authored domain or numerical refusal.
 Characterise a simulation on one baseline protocol and sampled domain.
 
 Use nullable rates for uncomputed points and a measured onset interval
-instead of an exact rheobase. A callback may observe work or cancel it
-between individual simulations. Unexpected simulator failures propagate.
+instead of an exact rheobase. The parameters of the request are varied in
+their order up to ``CHARACTERIZE_MAX_PARAMS``; ``sensitivity_untried`` names
+those behind it. A callback may observe work or cancel it between individual
+simulations. Unexpected simulator failures propagate.
 
 ### Function `characterize_catalogue(request, *, progress)`
 Measure one recorded trial across the baseline, sweep and perturbations.
@@ -55114,7 +55882,7 @@ Returns
 -------
 str
     Python source that verifies, runs and judges the pack, and exits
-    0 for reproduction, 1 for mismatch or 2 for refusal before execution.
+    0 for reproduction, 1 for mismatch or 2 for a refused pack or experiment.
     Refusal details are JSON on standard error, matching the public CLI.
 
 ### Function `generate_oneliner(spec, request)`
@@ -55123,8 +55891,8 @@ Generate a copy-paste one-liner that runs the same experiment.
 Parameters
 ----------
 spec : ExperimentSpec
-    The resolved experiment. Its source decides nothing here; the request
-    carries everything the contract needs.
+    The resolved experiment, whose step limit the line repeats. Its source
+    decides nothing here; the request carries everything else.
 request : dict
     The request fields that re-resolve to ``spec``.
 
@@ -56548,7 +57316,7 @@ reason : str
 source : str
     Argument of the bundle writer that holds the record, or an empty string if
     several records contradict each other.
-index : int, optional
+index : int | None, default=None
     Position of the record in that argument, if it is a list.
 
 - **__init__**(reason, \*, source, index)
@@ -56743,7 +57511,7 @@ stochastic trial.
 ### Function `run_model_analysis_sample(request)`
 Execute a sweep point with the ordinary model and its validated randomness.
 
-### Function `resolve_model_experiment(request, *, max_steps, legacy_clock)`
+### Function `resolve_model_experiment(request, *, max_steps, legacy_clock, has_job)`
 Resolve a catalogue-model request into its effective experiment.
 
 Parameters
@@ -56753,9 +57521,12 @@ request : mapping
     ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
 max_steps : int
     Positive integer step limit for this caller. A larger run is rejected
-    with ``execution_mode = job_required``.
+    with ``execution_mode = job_required`` when a job can answer the request.
 legacy_clock : bool
     Restore the sampling convention of a sealed v1 or v2 replay only.
+has_job : bool, default=True
+    Whether a job can answer the request, so that a run above ``max_steps`` is
+    referred to it.
 
 Raises
 ------
@@ -56780,7 +57551,7 @@ Floating-point drives are built during execution. Integer-drive models
 still validate their sampled drive before admission because its integrality
 depends on the step count and protocol.
 
-### Function `resolve_ode_experiment(request, *, max_steps, legacy_clock)`
+### Function `resolve_ode_experiment(request, *, max_steps, legacy_clock, has_job)`
 Resolve an equation-playground request into its effective experiment.
 
 Initial values without differential equations declare held state. Omitted
@@ -56795,14 +57566,17 @@ max_steps : int
     Positive integer limit on the number of complete time steps.
 legacy_clock : bool
     Restore the sampling convention of a sealed v1 or v2 replay only.
+has_job : bool, default=True
+    Whether a job can answer the request, so that a run above ``max_steps`` is
+    referred to it.
 
 Raises
 ------
 ExperimentRejected
-    Unparsable equation, seed on noise-free equations, no complete step
-    or an oversized run.
+    Unparsable equation, two names that an equation reads as one, seed on
+    noise-free equations, no complete step or an oversized run.
 
-### Function `resolve_experiment(request, *, max_steps, legacy_clock)`
+### Function `resolve_experiment(request, *, max_steps, legacy_clock, has_job)`
 Resolve a model or equation request into its effective experiment.
 
 Parameters
@@ -56813,11 +57587,51 @@ max_steps : int
     Positive integer limit on the number of complete time steps.
 legacy_clock : bool
     Restore the sampling convention of a sealed v1 or v2 replay only.
+has_job : bool, default=True
+    Whether a job can answer the request, so that a run above ``max_steps`` is
+    referred to it.
 
 Returns
 -------
 ExperimentSpec
     Validated numerical settings and execution inputs.
+
+### Function `first_step_arguments(spec)`
+Return the arguments of a run that computes only the first step of an experiment.
+
+The step gets the first sample of the run's own drive. The duration stays, so that a
+sweep of the time step refuses a step that no longer fits into it.
+
+Parameters
+----------
+spec : ExperimentSpec
+    The resolved experiment.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The run arguments of the experiment, stopped after one step of that drive.
+
+### Function `require_first_step(spec)`
+Compute the first step of a run, and pass on what it refuses.
+
+An equation that cannot be read, or that names a value nobody gave, fails in the first
+step of every run, and a catalogue model checks its parameters together only when it is
+constructed for one.
+
+Parameters
+----------
+spec : ExperimentSpec
+    The resolved experiment.
+
+Raises
+------
+EquationRefusal
+    An equation, the threshold or the reset cannot be read.
+ModelInputError
+    The constructor of the model refuses the parameters.
+ModelSimulationFailure
+    The first step cannot be computed.
 
 ### Function `run_experiment(spec)`
 Execute a resolved experiment and attach its specification to the result.
@@ -58798,6 +59612,8 @@ params:
     Parameter values.
 var_names:
     The two swept variables ``(x, y)``; both must be equation variables.
+    Every name is taken as an equation reads it, so a micro sign and the
+    Greek mu are one letter here, in ``ranges`` and in ``held``.
 ranges:
     Inclusive ``(low, high)`` range per swept variable; a missing range
     falls back to :data:`DEFAULT_RANGES`.
@@ -58822,8 +59638,32 @@ Raises
 ------
 ModelInputError
     When fewer than two variables are given, a swept variable is not an
-    equation variable, a held name is not an equation variable, a range
-    is degenerate, or an expression references an unknown symbol.
+    equation variable, a held name is not an equation variable, an equation
+    reads two names of ``held`` or of ``ranges`` as one, a range is
+    degenerate, or an expression references an unknown symbol.
+
+---
+
+## Module `studio.parameter_range_ends`
+
+### Function `refused_range_ends(name)`
+Return the ends of every declared range that the model refuses.
+
+A declared range bounds one parameter alone. The model may exclude an end of it, as a
+conductance that must be positive excludes zero, or refuse it beside the values of its
+other parameters, as a reset above the threshold. Each end is tried in one step of the
+model, while every other parameter keeps its default.
+
+Parameters
+----------
+name : str
+    Registered model identity.
+
+Returns
+-------
+dict&#91;str, list&#91;str&#93;&#93; | None
+    ``min`` and ``max`` as far as they are refused, for every parameter with a declared
+    range, or None when the model has no descriptor or does not run with its defaults.
 
 ---
 
@@ -59957,12 +60797,12 @@ Write a path-confined Studio evidence bundle into a job context.
 
 Parameters
 ----------
-context:
+context : StudioJobContext
     Studio job context that owns the bundle files and enforces artifact
     path confinement, byte ceilings, and SHA-256 manifests.
-project_payload:
+project_payload : Mapping&#91;str, object&#93; | None, default=None
     Optional saved Studio project payload from ``load_project``.
-simulation_payloads:
+simulation_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional Studio simulation responses carrying run metadata. Both
     ``studio.simulation-run.v2``, which the Studio emits, and
     ``studio.simulation-run.v1``, which older exports carry, are accepted:
@@ -59971,42 +60811,42 @@ simulation_payloads:
     ``raw_sha256`` over the full-resolution block and
     ``state_custody_complete`` — so a v1 payload in a bundle records a run
     whose custody was never established, and says so by their absence.
-analysis_payloads:
+analysis_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional Studio analysis responses carrying ``studio.analysis-result.v1``
     analysis metadata.
-model_scan_payloads:
+model_scan_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional Studio model-scan responses carrying ``studio.model-scan.v1``
     scan metadata classified as analysis evidence.
-weight_restore_payloads:
+weight_restore_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional Studio training weight-restore responses carrying
     ``studio.training.weight-restore.v1`` materialization evidence classified
     as training evidence.
-weight_restore_attach_payloads:
+weight_restore_attach_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional Studio training weight-restore attach responses carrying
     ``studio.training.weight-restore-attach.v1`` evidence classified as
     training evidence.
-default_flow_runs:
+default_flow_runs : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional guided default-flow run responses carrying reproducibility
     fingerprints.
-default_flow_attestations:
+default_flow_attestations : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
     Optional guided default-flow attestations for the supplied run
     responses.
-job_records:
+job_records : Sequence&#91;StudioJobRecord&#93;, default=()
     Completed or failed Studio job records to preserve with their declared
     artifacts. Artifacts ending in ``evidence.json`` must carry the
     ``studio.action-evidence.v1`` contract and are classified as
     first-class action evidence in the bundle manifest.
-artifact_reader:
+artifact_reader : StudioArtifactReader | None, default=None
     Reader used to fetch verified job artifact bytes. Required when
     ``job_records`` contains artifacts. Returned metadata and bytes are
     checked against the captured source record before copying; a newer
     or substituted declaration cannot silently change that snapshot.
-audit_export:
+audit_export : Mapping&#91;str, object&#93; | None, default=None
     Optional path-free audit export payload.
-command_replay:
+command_replay : Mapping&#91;str, object&#93; | None, default=None
     Optional JSON replay metadata, such as API method, route, request
     digest, and operator note.
-clock:
+clock : Callable&#91;&#91;&#93;, datetime&#93; | None, default=None
     Optional UTC clock for deterministic tests.
 
 Returns
@@ -60030,7 +60870,7 @@ ValueError
 ### Class `SealedEvidenceRecord`
 A checked record as it goes into the bundle.
 
-Parameters
+Attributes
 ----------
 entry_type : str
     Kind of the record in the manifest of the bundle.
@@ -60038,7 +60878,7 @@ path : str
     Path of the record in the bundle.
 classification : str
     Evidence class of the record.
-payload : dict
+payload : _Payload
     The record with its evidence receipt.
 
 
@@ -60047,17 +60887,27 @@ Check every classified record of a bundle and give it a receipt.
 
 Parameters
 ----------
-project_payload, simulation_payloads, analysis_payloads, model_scan_payloads
-    Records as :func:`write_studio_evidence_bundle` takes them.
-weight_restore_payloads, weight_restore_attach_payloads
-    Records of restored training weights, likewise.
-default_flow_runs, default_flow_attestations
-    Records of guided flows, likewise. An attestation is compared with the run of
-    the same preset and flow, if that run is among the records.
+project_payload : Mapping&#91;str, object&#93; | None, default=None
+    The project, as :func:`write_studio_evidence_bundle` takes it.
+simulation_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of simulations, likewise.
+analysis_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of analyses.
+model_scan_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of model scans.
+weight_restore_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of restored training weights.
+weight_restore_attach_payloads : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of weights that a training run took over.
+default_flow_runs : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Records of guided flows.
+default_flow_attestations : Sequence&#91;Mapping&#91;str, object&#93;&#93;, default=()
+    Attestations of guided flows. One is compared with the run of the same preset and
+    flow, if that run is among the records.
 
 Returns
 -------
-tuple of SealedEvidenceRecord
+tuple&#91;SealedEvidenceRecord, ...&#93;
     The records in the order in which the bundle lists them.
 
 Raises
@@ -60070,14 +60920,14 @@ Return an unclassified part of the bundle as portable JSON.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, object&#93;
     The audit excerpt or the replay metadata.
-source : {"audit_export", "command_replay"}
+source : str
     Argument of the bundle writer that holds it.
 
 Returns
 -------
-dict
+_Payload
     The same values.
 
 Raises
@@ -60103,7 +60953,7 @@ Refuse records that the bundle writer would refuse, before a job is started.
 
 Parameters
 ----------
-inputs : mapping
+inputs : Mapping&#91;str, object&#93;
     Arguments of the bundle writer without job records and readers.
 
 Raises
@@ -60302,15 +61152,15 @@ The raw bearer-token SHA-256 digest is preserved and never returned.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
-principal_id:
+principal_id : str
     Existing service-account identifier to update.
-roles:
+roles : Sequence&#91;str&#93;
     Replacement role set. The set must be non-empty.
-active:
+active : bool
     Replacement active flag.
-expires_at_utc:
+expires_at_utc : str | None | StoredExpiry, default=StoredExpiry.KEEP
     Replacement UTC expiry timestamp, or ``None`` for an account that never
     expires. Left out, the stored expiry stays.
 
@@ -60334,15 +61184,15 @@ returned.
 
 Parameters
 ----------
-path:
+path : Path
     Persistent identity JSON file.
-username:
+username : str
     Existing browser-login username to update.
-roles:
+roles : Sequence&#91;str&#93;
     Replacement role set. The set must be non-empty.
-active:
+active : bool
     Replacement active flag.
-expires_at_utc:
+expires_at_utc : str | None | StoredExpiry, default=StoredExpiry.KEEP
     Replacement UTC expiry timestamp, or ``None`` for an account that never
     expires. Left out, the stored expiry stays.
 
@@ -61646,6 +62496,21 @@ Signal a wire-reader refusal with its observed bounded byte position.
 
 - **__init__**(offset)
   - Retain the position from the native wire cursor.
+
+### Class `WorkerRunRefused`
+Pair a sentence of the worker vocabulary with the diagnostic that it stands for.
+
+The sentence is what a caller reads; the text of the exception is the diagnostic,
+which stays in the custody of the job.
+
+Parameters
+----------
+sentence : str
+    A sentence of the reviewed vocabulary.
+diagnostic : str
+    The refusal or failure of the run itself.
+
+- **__init__**(sentence, \*, diagnostic)
 
 ### Function `worker_refusal_code(error)`
 Encode only a typed authored refusal in the reviewed worker vocabulary.
@@ -66168,7 +67033,7 @@ dictionary.
 
 Parameters
 ----------
-payload:
+payload : bytes
     Raw bytes of a ``studio.training.torch-state-dict.v1`` checkpoint that
     was produced by the Studio Training Monitor and already passed digest
     verification.
@@ -66195,7 +67060,7 @@ so this guarantee survives.
 
 Parameters
 ----------
-payload:
+payload : bytes
     Raw bytes of a checkpoint that already passed digest verification.
 
 Returns
@@ -66597,7 +67462,8 @@ Raises
 ------
 ModelInputError
     For an unsupported format or mode, an unrepresentable value, an
-    invalid protocol, or a run exceeding the complete trace budget.
+    invalid protocol, a state whose name no circuit can carry, or a run
+    exceeding the complete trace budget.
 ModelSimulationFailure
     When the float64 reference run fails numerically.
 NativeToolUnavailable
@@ -66687,7 +67553,7 @@ Fail-closed configuration for a streamed two-parameter heatmap sweep.
 An authored refusal of a name outside the local project namespace.
 
 
-### Function `save_project(name, state, *, expected_revision, owner, actor, is_admin)`
+### Function `save_project(name, state, *, expected_revision, owner, actor, is_admin, project_id)`
 Save full Studio state as a new immutable revision.
 
 Parameters
@@ -66708,12 +67574,15 @@ actor : str | None, default=None
     workspace owner when ``is_admin`` is false.
 is_admin : bool, default=True
     Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller edited, as its load or last save reported it.
+    ``None`` compares the revision number alone.
 
 Returns
 -------
 dict&#91;str, Any&#93;
-    Path-free evidence metadata, including the revision written and the
-    revision it descends from.
+    Path-free evidence metadata, including the revision written, the
+    revision it descends from and the ``project_id``.
 
 Raises
 ------
@@ -66722,10 +67591,12 @@ ValueError
     identifier that would later interpolate into HDL or MLIR source.
 WorkspaceAccessDenied
     A non-admin attempted to modify a workspace owned by another actor.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 WorkspaceConflict
     The workspace moved on while the caller was editing.
 
-### Function `load_project(name, *, revision, actor, is_admin)`
+### Function `load_project(name, *, revision, actor, is_admin, project_id)`
 Load one revision of a saved workspace, defaulting to the current one.
 
 Parameters
@@ -66739,15 +67610,20 @@ actor : str | None, default=None
     Authenticated principal requesting the read.
 is_admin : bool, default=True
     Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller means. ``None`` takes whatever has the name now.
 
 Returns
 -------
 dict&#91;str, Any&#93;
-    The stored document, or ``{"error": ...}`` when the workspace or the
-    requested revision does not exist or is not accessible.
+    The stored document with its ``project_id`` and the digest ``state_sha256`` of its
+    state, or ``{"error": ...}`` when the workspace or the requested revision does not
+    exist or is not accessible.
 
 Raises
 ------
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 WorkspaceValueNotPortable
     The revision holds a value that would not arrive as it is.
 ValueError
@@ -66762,12 +67638,34 @@ revision rather than omitted, so a corrupt store is visible instead of
 looking empty. No workspace is held, so one that another writer holds is
 listed as well and the list does not wait for it.
 
-### Function `delete_project(name, *, actor, is_admin)`
+### Function `delete_project(name, *, actor, is_admin, project_id)`
 Move a workspace to the recoverable trash.
 
 Nothing is erased: the workspace and its whole revision history move
 aside, and :func:`restore_project` brings them back. The returned token
 identifies the deleted copy.
+
+Parameters
+----------
+name : str
+    Workspace name.
+actor : str | None, default=None
+    Authenticated principal requesting the deletion.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller means. ``None`` takes whatever has the name now.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    ``deleted`` name, ``recoverable`` and ``token``; or an ``error`` when there is no
+    such workspace.
+
+Raises
+------
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 
 ### Function `list_deleted_projects(*, actor, is_admin)`
 List the accessible workspaces waiting in the recoverable trash, newest first.
@@ -66778,7 +67676,7 @@ Restore one deleted workspace under its original name.
 Restoring onto a name that is in use is refused rather than performed:
 overwriting a live workspace is the loss this store exists to prevent.
 
-### Function `branch_refused_edit(name, state, *, base_revision, branch_name, owner, actor, is_admin)`
+### Function `branch_refused_edit(name, state, *, base_revision, branch_name, owner, actor, is_admin, project_id)`
 Keep an edit a save conflict refused, as a branch of its own.
 
 A conflicting save is refused so it cannot overwrite the other editor's
@@ -66794,28 +67692,86 @@ state : Mapping&#91;str, Any&#93;
     The refused Studio state.
 base_revision : int
     Revision the editor was working from.
-branch_name : str, optional
+branch_name : str | None, default=None
     Name for the branch; defaults to one naming the source and revision.
 owner : str, default="local"
     Principal recorded as owner of the newly branched workspace.
-actor : str or None, optional
+actor : str | None, default=None
     Authenticated principal requesting the branch.
 is_admin : bool, default=True
     Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project the edit was made against; ``None`` takes whatever has the name now.
 
 Returns
 -------
-dict
-    ``branched`` name, the source ``from``, and ``base_revision``; or an
-    ``error`` when the source workspace or revision does not exist.
+dict&#91;str, Any&#93;
+    ``branched`` name, the source ``from``, ``base_revision``, and the ``revision`` and
+    ``project_id`` of the branch; or an ``error`` when the source workspace or revision
+    does not exist.
 
-### Function `fork_project(name, new_name, *, revision, owner, actor, is_admin)`
+Raises
+------
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+
+### Function `fork_project(name, new_name, *, revision, owner, actor, is_admin, project_id)`
 Copy one revision of a workspace into a new one.
 
 The source workspace is untouched; the fork starts at revision 1.
 
+Parameters
+----------
+name : str
+    Workspace to copy from.
+new_name : str
+    Name of the copy.
+revision : int | None, default=None
+    Revision to copy; None copies the current one.
+owner : str, default="local"
+    Owner recorded on the copy.
+actor : str | None, default=None
+    Authenticated principal checked against the source workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project to copy from; None takes whatever has the name now.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The names of both workspaces with the revision and the ``project_id`` of the copy, or
+    an ``error`` when the source or its revision does not exist or is not accessible.
+
+Raises
+------
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+WorkspaceConflict
+    A workspace of the new name already exists.
+
 ### Function `project_revisions(name, *, actor, is_admin)`
-Return every stored revision of one workspace, oldest first.
+Return every stored revision of one workspace that can be read, oldest first.
+
+Parameters
+----------
+name : str
+    Workspace name.
+actor : str | None, default=None
+    The account that asks, or None for the local user.
+is_admin : bool, default=True
+    Whether the account may read every workspace.
+
+Returns
+-------
+list&#91;dict&#91;str, Any&#93;&#93;
+    The public fields of each revision. It is empty when the workspace is stored and
+    none of its revisions can be read.
+
+Raises
+------
+KeyError
+    Nothing is stored under the name, or the account may not read it.
 
 ### Function `review_comments(name, *, revision, actor, is_admin)`
 Return a workspace's review comments, each checked against its revision.
@@ -66825,22 +67781,79 @@ Raises
 KeyError
     The workspace does not exist or is not accessible.
 
-### Function `comment_on_revision(name, revision, *, author, body, reply_to, actor, is_admin)`
+### Function `comment_on_revision(name, revision, *, author, body, reply_to, actor, is_admin, project_id, state_sha256, submission_key)`
 Append a review comment bound to one immutable revision.
+
+Parameters
+----------
+name : str
+    Workspace name.
+revision : int
+    Number of the revision that the comment is about.
+author : str
+    Principal who wrote the comment.
+body : str
+    Text of the comment.
+reply_to : str | None, default=None
+    Id of the comment that this one answers.
+actor : str | None, default=None
+    Authenticated principal checked against the workspace's owner.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the author read; ``None`` takes whatever has the name now.
+state_sha256 : str | None, default=None
+    Digest of the state that the author read; ``None`` does not compare it.
+submission_key : str | None, default=None
+    Name of this submission; sent again, it returns the comment that it stored.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The stored comment.
 
 Raises
 ------
 KeyError
     The workspace or the revision does not exist or is not accessible.
 WorkspaceReviewRefused
-    The comment is empty or too long, or replies to a comment on another revision.
+    The comment is empty or too long, replies to a comment on another revision, or its
+    submission key belongs to another comment of this author.
 ProjectNameRefused
     The project name cannot address one local workspace.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+WorkspaceReviewStateChanged
+    The revision does not hold the state any more that the comment is about.
 WorkspaceReviewStorageError
     Saved review or revision data cannot be read safely.
 
-### Function `export_project(name, *, revision, actor, is_admin)`
+### Function `export_project(name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document for transfer.
+
+Parameters
+----------
+name : str
+    Workspace to export.
+revision : int | None, default=None
+    Revision to export; None exports the current one.
+actor : str | None, default=None
+    Authenticated principal checked against the workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project to export; None takes whatever has the name now.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The document, or an ``error`` when the workspace or its revision does not exist or is
+    not accessible.
+
+Raises
+------
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 
 ### Function `import_project(name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
@@ -66856,8 +67869,44 @@ No signed conversion approval is configured for this Studio installation.
 ### Function `approved_datasets_available()`
 Advertise dataset attachment only with an optional verifier and configured selection.
 
-### Function `attach_recording_dataset(project, revision, *, actor, is_admin, job)`
+### Function `attach_recording_dataset(project, revision, *, actor, is_admin, job, project_id)`
 Attach only a completed owned import whose exact approved signature verifies.
+
+Parameters
+----------
+project : str
+    Workspace name.
+revision : int
+    Revision that must be the current one.
+actor : str
+    Authenticated principal checked against the workspace and the recording.
+is_admin : bool
+    Whether the caller holds administrative privilege.
+job : StudioJobRecord
+    The completed import of an event recording.
+project_id : str | None, default=None
+    The project that the caller opened; None takes whatever has the name now. It is
+    judged first, whatever else speaks against the request.
+
+Returns
+-------
+ProjectDataset
+    The stored record.
+
+Raises
+------
+KeyError
+    The workspace or the recording does not exist or is not accessible to ``actor``.
+StudioJobArtifactRefused
+    The import has not completed, or its recording differs from its receipt.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+WorkspaceConflict
+    ``revision`` is not the current one.
+DatasetApprovalUnavailable
+    This installation has no verifier or no selected catalogue.
+ValueError
+    The job is no such import, or its signature does not verify.
 
 ---
 
@@ -67139,12 +68188,12 @@ Parameters
 ----------
 context : StudioJobContext
     Work folder, cancellation and publication of the running job.
-payload : Mapping
+payload : Mapping&#91;str, object&#93;
     The admitted task: the request and the size limit of the authority.
 
 Returns
 -------
-dict
+dict&#91;str, object&#93;
     Public result of the action.
 
 Raises
@@ -67214,12 +68263,13 @@ dict
 ## Module `studio.replay_pack`
 
 ### Class `ReplayRejected`
-Raised when a pack cannot be replayed, before anything is executed.
+Raised when a pack cannot be replayed, so that there is no result to compare.
 
 Parameters
 ----------
-stage : {"schema", "request", "identity", "revision", "runtime"}
-    Which admission step refused.
+stage : {"schema", "request", "identity", "revision", "runtime", "run"}
+    Which admission step refused, before anything was executed, or ``run`` where the
+    admitted experiment could not be built or stopped before its last step.
 reason : str
     Deliberately authored explanation; never generated exception text.
 differences : sequence of str, optional
@@ -67324,8 +68374,8 @@ Parameters
 request : mapping
     A Studio simulate request (catalogue model or equation playground).
 max_steps : int
-    Largest synchronous step count; a larger run is refused by the
-    experiment contract with ``execution_mode = job_required``.
+    Largest step count; a larger run is refused by the experiment
+    contract, because no job builds a pack.
 
 Returns
 -------
@@ -67422,7 +68472,8 @@ dict
 Raises
 ------
 ReplayRejected
-    From :func:`verify_replay_pack`, before the experiment runs.
+    From :func:`verify_replay_pack`, before the experiment runs, or with the stage
+    ``run`` and the sentence of the refusal if the experiment itself is refused.
 
 ### Function `load_replay_pack(path)`
 Read a replay pack from a regular file.
@@ -67448,7 +68499,25 @@ ReplayRejected
 Replay a pack from the command line.
 
 Exit code 0 means the experiment reproduced, 1 that it did not, and 2 that
-the pack was refused before it ran.
+the pack or its experiment was refused, so that there is nothing to compare.
+
+---
+
+## Module `studio.request_faults`
+
+### Function `first_fault(error)`
+Return the field and the explanation of the first fault of a request.
+
+Parameters
+----------
+error : ValidationError
+    The refusal of the request by its schema.
+
+Returns
+-------
+tuple&#91;str, str&#93;
+    The dotted place of the fault, which is empty for a fault of the whole request, and
+    the text of its rule. The refused value is part of neither.
 
 ---
 
@@ -68121,6 +69190,34 @@ to label the common unit of the displayed variables. The description is not
 drawn: it stands in the ``desc`` element of the figure, for a reader who has
 only the file.
 
+Parameters
+----------
+time : list&#91;float&#93;
+    Times of the samples in milliseconds, in ascending order.
+states : dict&#91;str, list&#91;float&#93;&#93;
+    Value of each variable at these times.
+spikes : list&#91;int&#93; | None, default=None
+    Positions of the spikes in ``time``, used without ``spike_times_ms``.
+model_name : str, default=""
+    Name of the model, for the title.
+dt : float, default=0.1
+    Step of the simulation in milliseconds, for the title.
+width : int, default=800
+    Width of the figure in pixels.
+height : int, default=400
+    Height of the figure in pixels.
+spike_times_ms : list&#91;float&#93; | None, default=None
+    Recorded times of the spikes in milliseconds.
+state_units : dict&#91;str, str&#93; | None, default=None
+    Unit of each variable.
+description : str, default=""
+    Description of the figure for a reader who has only the file.
+
+Returns
+-------
+str
+    The figure as a complete SVG document.
+
 Raises
 ------
 ValueError
@@ -68697,9 +69794,9 @@ config : dict&#91;str, Any&#93;
     Target training configuration.
 job_manager : StudioJobService
     Bounded manager owning artifact reads and process submission.
-expected_config_sha256 : str or None, optional
+expected_config_sha256 : str | None, default=None
     Optional digest that the source configuration must match.
-mode : str, optional
+mode : str, default="warm_start"
     ``"warm_start"`` (default) or ``"exact_resume"``.
 
 Returns
@@ -68898,7 +69995,7 @@ Resolve a training request, refusing anything the Studio cannot run.
 
 Parameters
 ----------
-payload : mapping
+payload : Mapping&#91;str, Any&#93;
     The request as received. Absent keys take their default; unknown keys
     are refused rather than ignored, because a silently dropped ``hiddens``
     is a request nobody honoured.
@@ -68936,7 +70033,7 @@ counts no spikes at all. A run therefore asks this after every step of the optim
 
 Parameters
 ----------
-network : torch.nn.Module
+network : Module
     The network in training. A parameter named ``theta`` is a threshold, and one named
     ``_threshold_log`` is the logarithm of a threshold.
 
@@ -69196,8 +70293,35 @@ The selected stored recording exceeds the operator's export limit.
 Private storage and the exact project identity observed before verification.
 
 
-### Function `project_dataset_stage(project, revision, *, actor, is_admin)`
+### Function `project_dataset_stage(project, revision, *, actor, is_admin, project_id)`
 Check the selected revision and allocate an isolated same-volume staging directory.
+
+Parameters
+----------
+project : str
+    Workspace name.
+revision : int
+    Revision that must be the current one.
+actor : str
+    Authenticated principal checked against the workspace.
+is_admin : bool
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller opened; None takes whatever has the name now.
+
+Yields
+------
+DatasetStage
+    The private directory with the identity of the project that was selected.
+
+Raises
+------
+KeyError
+    The workspace does not exist or is not accessible to ``actor``.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+WorkspaceConflict
+    ``revision`` is not the current one.
 
 ### Function `publish_project_dataset(project, revision, *, actor, is_admin, job_id, source_kind, approval, stage)`
 Publish the staged bundle only if the authorized revision is still current.
@@ -69205,8 +70329,31 @@ Publish the staged bundle only if the authorized revision is still current.
 Identical conversions on the same revision share a stable actor-owned
 record. The existing project lock serializes publication, saves and deletion.
 
-### Function `list_project_datasets(project, actor, *, is_admin)`
+### Function `list_project_datasets(project, actor, *, is_admin, project_id)`
 Read the actor's server-owned associations even after saving another revision.
+
+Parameters
+----------
+project : str
+    Workspace name.
+actor : str
+    Authenticated principal whose datasets are listed.
+is_admin : bool
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller opened; None takes whatever has the name now.
+
+Returns
+-------
+tuple&#91;ProjectDataset, ...&#93;
+    The records in the order of their identities. They do not state the project.
+
+Raises
+------
+KeyError
+    The workspace does not exist or is not accessible to ``actor``.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 
 ### Function `select_project_dataset_export(project, actor, dataset_id, revision, max_bytes, *, is_admin)`
 Verify the actor's exact saved revision and stored recording before admission.
@@ -69237,18 +70384,44 @@ ValueError
     If ``token`` is empty, traverses parents, starts with a dot, or
     contains separators, drive colons, or control characters.
 
-### Function `fork_workspace(store, name, new_name, *, revision, owner, actor, is_admin)`
+### Function `fork_workspace(store, name, new_name, *, revision, owner, actor, is_admin, project_id)`
 Copy one revision into a new workspace as its first revision.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store holding the source workspace.
+name : str
+    Workspace to copy from.
+new_name : str
+    Name of the copy.
+revision : int | None, default=None
+    Revision to copy; None copies the current one.
+owner : str, default="local"
+    Owner recorded on the copy.
+actor : str | None, default=None
+    Authenticated actor checked against the source workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project to copy from; None takes whatever has the name now.
+
+Returns
+-------
+WorkspaceRevision
+    The first revision of the copy.
 
 Raises
 ------
 KeyError
     The source workspace or revision does not exist or is not accessible.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 WorkspaceConflict
     The destination workspace already exists; forking never
     overwrites one.
 
-### Function `branch_conflicting_edit(store, name, state, *, base_revision, branch_name, owner, actor, is_admin)`
+### Function `branch_conflicting_edit(store, name, state, *, base_revision, branch_name, owner, actor, is_admin, project_id)`
 Keep an edit that lost a save conflict, instead of asking for it again.
 
 Parameters
@@ -69261,14 +70434,16 @@ state : Mapping&#91;str, Any&#93;
     The refused Studio state, exactly as the editor had it.
 base_revision : int
     The revision the editor was working from.
-branch_name : str, optional
+branch_name : str | None, default=None
     Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
 owner : str, default="local"
     Owner recorded on the newly created branch workspace.
-actor : str or None, optional
+actor : str | None, default=None
     Authenticated actor checked against the source workspace.
 is_admin : bool, default=True
     Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project the edit was made against; None takes whatever has the name now.
 
 Returns
 -------
@@ -69280,28 +70455,61 @@ Raises
 KeyError
     The source workspace or ``base_revision`` does not exist or is not
     accessible.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 WorkspaceConflict
     A workspace of that name already exists; branching never overwrites one.
 
-### Function `delete_workspace(store, name, *, actor, is_admin)`
+### Function `delete_workspace(store, name, *, actor, is_admin, project_id)`
 Move a workspace aside so it can be restored.
 
 Validates the workspace name and checks existence before taking any lock so
 probes for nonexistent names never create lock files or retain registry
 entries.
 
+Parameters
+----------
+store : WorkspaceStore
+    Store holding the workspace.
+name : str
+    Workspace to delete.
+actor : str | None, default=None
+    Authenticated actor checked against the workspace's owner.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project that the caller means; None takes whatever has the name now.
+
 Returns
 -------
-pathlib.Path
+Path
     Where the workspace now lives.
 
 Raises
 ------
 KeyError
     The workspace does not exist or is not accessible to ``actor``.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 
 ### Function `deleted_workspaces(store, *, actor, is_admin)`
 Return the workspaces waiting in the trash accessible to ``actor``, newest first.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store whose trash is listed.
+actor : str | None, default=None
+    Authenticated principal requesting the listing.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+
+Returns
+-------
+tuple&#91;dict&#91;str, object&#93;, ...&#93;
+    ``name``, ``token`` and ``deleted_at`` of each workspace, and what tells two of one
+    name apart: ``project_id``, the current ``revision`` and its ``saved_at``. Each of
+    these is None when the stored files do not say it.
 
 ### Function `restore_workspace(store, token, *, actor, is_admin)`
 Bring one deleted workspace back under its original name.
@@ -69316,8 +70524,36 @@ WorkspaceConflict
     A live workspace already holds the name; restoring would overwrite
     it, which is the loss this store exists to prevent.
 
-### Function `export_workspace(store, name, *, revision, actor, is_admin)`
+### Function `export_workspace(store, name, *, revision, actor, is_admin, project_id)`
 Return one revision as a self-contained document.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store holding the workspace.
+name : str
+    Workspace to export.
+revision : int | None, default=None
+    Revision to export; None exports the current one.
+actor : str | None, default=None
+    Authenticated actor checked against the workspace.
+is_admin : bool, default=True
+    Whether the caller holds administrative privilege.
+project_id : str | None, default=None
+    The project to export; None takes whatever has the name now.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The stored document with the time of the export and the names of its state blocks.
+    It is no project of this store, so it states no ``project_id``.
+
+Raises
+------
+KeyError
+    The workspace or revision does not exist or is not accessible.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
 
 ### Function `import_workspace(store, name, document, *, owner, actor, is_admin)`
 Create a workspace from an exported document.
@@ -69348,10 +70584,11 @@ is_admin : bool, default=True
 Returns
 -------
 tuple&#91;dict&#91;str, object&#93;, ...&#93;
-    ``name``, ``revision``, ``revision_count`` and ``saved_at`` of each workspace.
+    ``name``, ``project_id``, ``revision``, ``revision_count`` and ``saved_at`` of each
+    workspace.
     ``revision`` and ``saved_at`` are ``None`` when the current revision cannot be
     read. A pre-revision file is listed as the revision 1 that its first opening makes
-    of it; the listing itself writes nothing.
+    of it; the listing itself writes nothing, so that project has no ``project_id`` yet.
 
 ---
 
@@ -69525,6 +70762,27 @@ tuple&#91;int, dict&#91;str, Any&#93;&#93;
     A revision number and its document at the current schema version. There is none when
     the directory does not exist.
 
+### Function `project_identity(directory, *, workspace)`
+Return what tells this workspace from another one that has its name later.
+
+It is the digest of the oldest stored revision file, which holds the first state and the
+time of its save and is never written again. Nothing is stored for it, so it is the same
+for a workspace that another release wrote or continues, and it goes with the directory
+to the trash and back.
+
+Parameters
+----------
+directory : Path
+    The directory of the revisions.
+workspace : int | None, default=None
+    Descriptor of an open directory that ``directory`` is relative to.
+
+Returns
+-------
+str | None
+    SHA-256 of the bytes of the file with the lowest number, whatever they hold. None
+    when there is no such file or the system refuses to read it.
+
 ### Function `recorded_time(document)`
 Return when a document was saved, or None when it records no usable time.
 
@@ -69551,16 +70809,61 @@ An authored explanation of invalid comment text or a reply target.
 The requested workspace or revision is absent, rather than unreadable.
 
 
+### Class `WorkspaceReviewStateChanged`
+The revision does not hold the state any more that the comment is about.
+
+No save changes a stored revision, but a file can be repaired or replaced by hand.
+
+- **__init__**(revision)
+- **to_public_detail**()
+  - Return the public error detail.
+
 ### Class `WorkspaceReviewStorageError`
 Stored review or revision data cannot support a trustworthy comment.
 
+Its text names the damaged place and never what is stored there.
+
+- **to_public_detail**()
+  - Return the public error detail, which holds no path and no stored text.
 
 ### Class `ReviewComment`
 One comment on one revision.
 
+- **public**()
+  - Return the comment without the key of its submission, which is its author's own.
 
-### Function `add_comment(store, name, revision, *, author, body, reply_to)`
-Append a comment on ``name`` at ``revision``.
+### Function `add_comment(store, name, revision, *, author, body, reply_to, project_id, state_sha256, submission_key)`
+Append a comment on ``name`` at ``revision``, or return the one this submission stored.
+
+Parameters
+----------
+store : WorkspaceStore
+    Store holding the workspace.
+name : str
+    Workspace name.
+revision : int
+    Number of the revision that the comment is about.
+author : str
+    Principal who wrote the comment.
+body : str
+    Text of the comment; blanks around it are dropped.
+reply_to : str | None, default=None
+    Id of the comment that this one answers.
+project_id : str | None, default=None
+    The project that the author read; None takes whatever has the name now.
+state_sha256 : str | None, default=None
+    Digest of the state that the author read, as the history reports it. None does not
+    compare it.
+submission_key : str | None, default=None
+    Name of this submission, chosen by the caller for one intent and kept for a retry.
+    If the author stored this comment under it before, that comment is returned and
+    nothing is added. It has 16 to 64 ASCII letters, digits and hyphens, such as a
+    UUID. None adds a comment every time.
+
+Returns
+-------
+ReviewComment
+    The stored comment.
 
 Raises
 ------
@@ -69568,19 +70871,27 @@ WorkspaceReviewMissing
     The workspace or the revision does not exist.
 WorkspaceReviewRefused
     The body is empty or longer than :data:`MAX_COMMENT_CHARS`, comment
-    text or author is not UTF-8, or the reply is not on the same revision.
+    text or author is not UTF-8, the reply is not on the same revision, or
+    ``submission_key`` is malformed or belongs to another comment of the author.
+WorkspaceReplaced
+    The name does not hold the project ``project_id`` any more.
+WorkspaceReviewStateChanged
+    The revision holds another state than ``state_sha256``, or than the comment that
+    this one answers was written about.
 WorkspaceReviewStorageError
-    Persisted review or revision data is unreadable; nothing is appended.
+    Persisted review or revision data is damaged; nothing is appended.
+OSError
+    The comment could not be stored; the file is as it was before.
 
 ### Function `list_comments(store, name, *, revision)`
-Return a workspace's comments, each checked against its revision.
+Return a workspace's comments, each checked against its revision, and its ``project_id``.
 
 Raises
 ------
 WorkspaceReviewMissing
     The workspace does not exist.
 WorkspaceReviewStorageError
-    Existing review records or their saved revisions cannot be read safely.
+    Existing review records or their saved revisions are damaged.
 
 ---
 
@@ -69615,6 +70926,21 @@ WorkspaceSchemaError
 ### Function `dump_canonical(document)`
 Serialise a workspace document deterministically.
 
+### Function `flush_directory(directory)`
+Make a new name in a directory survive a power loss.
+
+A filesystem that reports that it cannot do this is accepted.
+
+Parameters
+----------
+directory : Path
+    Directory in which a file was created or replaced.
+
+Raises
+------
+OSError
+    The directory cannot be opened, or its synchronisation failed.
+
 ### Function `write_atomic(path, payload)`
 Write one file so a reader never sees a partial one.
 
@@ -69627,7 +70953,7 @@ and removes the temporary one.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     Target file. Its parent directory must exist.
 payload : str
     Complete file contents.
@@ -69740,6 +71066,16 @@ revisions : tuple&#91;int, ...&#93;
 - **to_public_detail**()
   - Return the path-free public error detail.
 
+### Class `WorkspaceReplaced`
+Raised when a name no longer holds the project that the caller opened.
+
+A project can be deleted and another one saved under its name. Both begin at revision 1,
+so the revision number alone does not tell them apart.
+
+- **__init__**()
+- **to_public_detail**()
+  - Return the path-free public error detail.
+
 ### Class `WorkspaceRevision`
 One immutable saved revision of a workspace.
 
@@ -69757,6 +71093,9 @@ state_sha256 : str | None
     that is not finite, which that JSON cannot express. No save writes such a state.
 parent : int | None
     The revision this one was saved from.
+project_id : str | None, default=None
+    What tells the workspace from another one that has its name later; see
+    :func:`~sc_neurocore.studio.workspace_records.project_identity`.
 
 - **to_public_dict**()
   - Return a path-free JSON representation of this revision.
@@ -69794,26 +71133,32 @@ lock_timeout : float, optional
   - Return whether a workspace has at least one revision.
 - **head_revision**(name)
   - Return the current revision number, or ``None`` for a new workspace.
-- **save**(name, state, \*, expected_revision, owner, actor, is_admin)
+- **project_id**(name)
+  - Return what tells the project from another one that has its name later.
+- **require_project**(name, project_id)
+  - Refuse a request that was meant for another project of the same name.
+- **save**(name, state, \*, expected_revision, owner, actor, is_admin, project_id)
   - Append one revision, refusing a save made from a stale one.
-- **load**(name, \*, revision, actor, is_admin)
+- **load**(name, \*, revision, actor, is_admin, project_id)
   - Return one revision's document, defaulting to the current one.
+- **load_project**(name, \*, revision, actor, is_admin, project_id)
+  - Return one revision and the project that it belongs to.
 - **revisions**(name, \*, actor, is_admin)
   - Return every stored revision of one workspace, oldest first.
 - **list_workspaces**(\*, actor, is_admin)
   - Return one summary per workspace accessible to ``actor``; see ``workspace_listing``.
-- **fork**(name, new_name, \*, revision, owner, actor, is_admin)
+- **fork**(name, new_name, \*, revision, owner, actor, is_admin, project_id)
   - Copy one revision into a new workspace; see ``workspace_lifecycle``.
-- **branch_conflicting_edit**(name, state, \*, base_revision, branch_name, owner, actor, is_admin)
+- **branch_conflicting_edit**(name, state, \*, base_revision, branch_name, owner, actor, is_admin, project_id)
   - Keep an edit refused by a save conflict; see ``workspace_lifecycle``.
-- **delete**(name, \*, actor, is_admin)
+- **delete**(name, \*, actor, is_admin, project_id)
   - Move a workspace aside so it can be restored.
 - **deleted**(\*, actor, is_admin)
   - Return the workspaces waiting in the trash, newest first.
 - **restore**(token, \*, actor, is_admin)
   - Bring one deleted workspace back under its original name.
-- **export_document**(name, \*, revision, actor, is_admin)
-  - Return one revision as a self-contained document.
+- **export_document**(name, \*, revision, actor, is_admin, project_id)
+  - Return one revision as a self-contained document; see ``workspace_lifecycle``.
 - **import_document**(name, document, \*, owner, actor, is_admin)
   - Create a workspace from an exported document.
 

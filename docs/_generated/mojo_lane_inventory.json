@@ -2846,7 +2846,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/model_zoo/model_zoo.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "230/260",
+      "verbatim_line_share": "211/260",
       "transcription_candidates": []
     },
     {
@@ -3121,7 +3121,7 @@
       "loaders": [],
       "transcribed_module": "src/sc_neurocore/export/onnx_exporter.py",
       "transcription_rule": "header_stem",
-      "verbatim_line_share": "90/100",
+      "verbatim_line_share": "51/100",
       "transcription_candidates": []
     },
     {
