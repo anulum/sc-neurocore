@@ -26593,6 +26593,39 @@ Export SC-IR graph-like objects to strict SSA MLIR text.
 
 ---
 
+## Module `export.neuron_layer`
+
+### Function `neuron_layer(neuron_verilog, neuron, layer, count)`
+Return a module with ``count`` independent copies of a neuron.
+
+All copies share the clock and the reset. Every other port of the neuron
+becomes a vector with one word per copy; neuron 0 has the lowest bits.
+
+Parameters
+----------
+neuron_verilog : str
+    Verilog source of the neuron, from ``compile_to_verilog``.
+neuron : str
+    Name of the neuron module in that source.
+layer : str
+    Name of the module to write.
+count : int
+    Number of neurons.
+
+Returns
+-------
+str
+    Source of the neuron followed by the source of the layer.
+
+Raises
+------
+ValueError
+    If ``count`` is not a positive integer, if a vector would be longer than
+    the 65536 bits that every tool has to accept, or if both modules have
+    one name.
+
+---
+
 ## Module `export.onnx_export`
 
 ### Class `ONNXTensorType`
@@ -26677,31 +26710,61 @@ Export SC networks to ONNX protobuf or legacy JSON.
 ## Module `export.pipeline`
 
 ### Class `PipelineStageResult`
-Result from a single pipeline stage.
+Result of one stage of the pipeline.
 
-`output` accepts strings (verilog / relay / mlir text) and the
-richer ONNXGraph object so each stage can store its native
-representation without stringifying.
+Attributes
+----------
+stage : str
+    ``"model_zoo"`` or one of ``FORMATS``.
+success : bool
+    Whether the stage produced its text.
+output : Any
+    The text, or the reason why there is none.
+metadata : dict of str to Any
+    What the text was made from.
 
 
 ### Class `PipelineResult`
-Full pipeline result.
+Texts of all stages. A stage that failed leaves its text empty.
+
+Attributes
+----------
+stages : list of PipelineStageResult
+    The lookup of the model and one stage per format that was asked for.
+verilog, onnx_json, relay_text, mlir_text : str
+    Text in each format, or ``""``.
 
 - **success**()
+  - Return whether every stage produced its text.
 - **summary**()
+  - Return one line per stage: the length of its text or why it failed.
 
 ### Class `ExportPipeline`
-End-to-end: NeuronPlugin → ONNX → TVM → MLIR → Verilog.
+Write a layer of equal neurons from a plugin of the model zoo.
 
-Usage::
+Parameters
+----------
+registry : PluginRegistry, optional
+    Plugins that can be exported; the built-in ones by default.
+target : TargetSchedule, optional
+    Device for TVM Relay. No model reaches that format at present.
+bit_width : int
+    Width of the current and of every state in the circuit.
+frac_bits : int
+    Fraction bits among them. The default Q16.16 holds every built-in model.
 
-    pipeline = ExportPipeline()
-    result = pipeline.run("LIF", n_neurons=64, bitstream_length=256)
-    print(result.verilog)
+Examples
+--------
+>>> pipeline = ExportPipeline()
+>>> result = pipeline.run("LIF", n_neurons=64, formats=&#91;"verilog"&#93;)
+>>> result.success
+True
+>>> "module sc_exported_network (" in result.verilog
+True
 
-- **__init__**(registry, target)
-- **run**(neuron_name, n_neurons, bitstream_length, module_name)
-  - Execute the full export pipeline for a neuron model.
+- **__init__**(registry, target, \*, bit_width, frac_bits)
+- **run**(neuron_name, n_neurons, bitstream_length, module_name, \*, formats)
+  - Export a layer of ``n_neurons`` independent neurons.
 
 ---
 

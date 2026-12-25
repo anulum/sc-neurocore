@@ -226,7 +226,9 @@ The function returns a plain dict, trivially JSON-serialisable. The
 contract with downstream tooling is: "two layers deep, neuron /
 synapse / error sections keyed by node id". The SC Compiler's
 `export/pipeline.py` (§7 of [`pipeline.md`](pipeline.md)) consumes
-this dict verbatim.
+this dict verbatim. (Correction, 2026-12-22: it does not. The export
+pipeline writes digital circuits and never reads this dict; no other
+module of the package does either.)
 
 ## 5. Event-driven interface
 
@@ -460,7 +462,9 @@ call at the AER boundary between the chip and the host.
 
 - **SC Compiler** — `sc_neurocore.compiler` produces the node list
   consumed by `emit_analog_config`. The bridge's JSON dict lands in
-  the manifest produced by `export/pipeline.py`.
+  the manifest produced by `export/pipeline.py`. (Correction,
+  2026-12-22: `export/pipeline.py` writes no manifest, and the compiler
+  has no function that returns such a node list. The caller builds it.)
 - **Evolutionary substrate** — `sc_neurocore.evo_substrate` can evolve
   synaptic probabilities against a fitness function that includes
   `errors[synapse_id]` from the bridge, penalising configurations

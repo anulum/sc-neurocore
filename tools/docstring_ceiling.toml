@@ -526,7 +526,6 @@
 "src/sc_neurocore/explainability/explainability.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 13, DOC203 = 7, DOC601 = 3, DOC602 = 4, DOC603 = 7, DOC605 = 5 }
 "src/sc_neurocore/export/compiler_export.py" = { DOC301 = 1 }
 "src/sc_neurocore/export/onnx_export.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC601 = 3, DOC603 = 3 }
-"src/sc_neurocore/export/pipeline.py" = { D102 = 2 }
 "src/sc_neurocore/export/tvm_lowering.py" = { D101 = 3, D102 = 4, D401 = 1 }
 "src/sc_neurocore/fault_injection/resilience_mode.py" = { D105 = 3 }
 "src/sc_neurocore/fault_injection/resilience_policy.py" = { D105 = 3 }

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6028
+expected_file_count = 6032
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24143,3 +24143,19 @@ rationale = "Provide a plugin of a user that states no equations."
 [[file]]
 path = "tests/test_model_zoo/test_model_zoo_neuron_equations.py"
 rationale = "Compare the equations of every built-in plugin with its own simulation."
+
+[[file]]
+path = "src/sc_neurocore/export/pipeline.py"
+rationale = "Write the circuit of a layer of neurons from a plugin of the model zoo."
+
+[[file]]
+path = "src/sc_neurocore/export/neuron_layer.py"
+rationale = "Put copies of a compiled neuron side by side in one module."
+
+[[file]]
+path = "tests/test_export/test_pipeline_contract.py"
+rationale = "Export neurons of the model zoo and simulate the layer that comes out."
+
+[[file]]
+path = "tests/test_export/test_neuron_layer.py"
+rationale = "Build layers around a compiled neuron and let a synthesis tool read their ports."
