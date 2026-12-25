@@ -56018,31 +56018,31 @@ str
 ### Class `StudioCompileTraceability`
 Path-free source-to-RTL provenance for a Studio compile result.
 
-Parameters
+Attributes
 ----------
-equations:
+equations : tuple&#91;str, ...&#93;
     ODE equation strings submitted by the operator.
-threshold:
+threshold : str | None
     Optional spike-threshold expression.
-reset:
+reset : str | None
     Optional reset expression.
-params:
+params : dict&#91;str, float&#93;
     Numeric parameter overrides used by the compiler.
-init:
+init : dict&#91;str, float&#93;
     Initial state values supplied with the request.
-module_name:
+module_name : str
     RTL module name requested by the operator.
-verilog:
+verilog : str
     Generated Verilog/SystemVerilog source.
-source:
+source : str, default="ode"
     Stable source-kind label for the compile request.
-output_language:
+output_language : str, default="verilog"
     RTL language emitted by the backend compiler.
-evidence_classification:
+evidence_classification : StudioEvidenceClassification, default="compile"
     Evidence lane label consumed by Studio evidence bundles.
-status:
+status : StudioEvidenceStatus, default="completed"
     Terminal status for this compile traceability object.
-source_payload_override:
+source_payload_override : dict&#91;str, JsonValue&#93; | None, default=None
     Optional path-free payload for non-ODE sources such as catalogue models.
 
 - **to_public_dict**()
@@ -56053,19 +56053,19 @@ Build path-free traceability for an equation-to-RTL compile result.
 
 Parameters
 ----------
-equations:
+equations : Sequence&#91;str&#93;
     ODE equation strings submitted by the operator.
-threshold:
+threshold : str | None
     Optional spike-threshold expression.
-reset:
+reset : str | None
     Optional reset expression.
-params:
+params : FloatMap | None
     Numeric parameter overrides used by the compiler.
-init:
+init : FloatMap | None
     Initial state values supplied with the request.
-module_name:
+module_name : str
     RTL module name requested by the operator.
-verilog:
+verilog : str
     Generated Verilog/SystemVerilog source.
 
 Returns
@@ -56091,7 +56091,7 @@ Check the internal consistency of a successful co-simulation report.
 
 Parameters
 ----------
-report : Mapping
+report : Mapping&#91;str, object&#93;
     Requested traces and optional stress evidence from the same simulation.
 
 Returns
@@ -56101,7 +56101,7 @@ str
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If the success claim lacks matching evidence for any reported run.
 
 ---
@@ -68883,6 +68883,34 @@ ForeignRuntimeError
 
 ---
 
+## Module `studio.selected_rtl_evidence`
+
+### Function `selected_rtl_chain(verilog_source, *, compile_traceability, cosim_parity)`
+Return the digests that bind an RTL source to its compile and co-simulation records.
+
+Parameters
+----------
+verilog_source : str
+    The RTL that is to be synthesised.
+compile_traceability : Mapping&#91;str, object&#93;
+    The record of the compiler for this source, ``studio.compile-traceability.v1``.
+cosim_parity : Mapping&#91;str, object&#93;
+    The report of its bit-exact co-simulation, ``studio.cosim-parity.v1``.
+
+Returns
+-------
+dict&#91;str, object&#93;
+    Digests of the source, the compile input, both records and the common trace, with
+    the names of the model and the module.
+
+Raises
+------
+AuthoredRefusal
+    The source is no encodable text, or a record is malformed, incomplete, altered or
+    belongs to another source.
+
+---
+
 ## Module `studio.setting_limits`
 
 ### Function `require_duration(seconds, name)`
@@ -69378,13 +69406,13 @@ ValueError
 ### Class `EdaProcessLimits`
 Optional process resource limits for external Studio EDA commands.
 
-Parameters
+Attributes
 ----------
-cpu_seconds:
+cpu_seconds : float | None, default=None
     Maximum CPU seconds allowed for the child process on hosts that expose
     POSIX ``RLIMIT_CPU``. ``None`` leaves CPU accounting to the existing
     wall-clock timeout.
-address_space_bytes:
+address_space_bytes : int | None, default=None
     Maximum address space bytes allowed for the child process on hosts that
     expose POSIX ``RLIMIT_AS``. ``None`` leaves memory unconstrained by this
     helper.
@@ -69407,14 +69435,14 @@ Run Yosys synthesis and return resource usage.
 
 Parameters
 ----------
-verilog_source:
+verilog_source : str
     SystemVerilog or Verilog source text to synthesise.
-target:
+target : str, default="ice40"
     Studio synthesis target identifier.
-process_limits:
+process_limits : EdaProcessLimits | None, default=None
     Optional host-supported CPU and address-space ceilings for the Yosys
     child process.
-tool_status:
+tool_status : ToolStatusMap | None, default=None
     Optional path-free EDA tool status snapshot. When omitted, the backend
     captures a fresh snapshot for this result.
 
@@ -69423,6 +69451,11 @@ Returns
 dict&#91;str, Any&#93;
     Path-free synthesis result with success state, target, resource counts,
     capacity metadata, utilisation, or a bounded error message.
+
+Raises
+------
+ValueError
+    The source is no text, blank or above 2 MiB, or the target is unknown.
 
 ### Function `run_synthesis_terminal(verilog_source, target, *, compile_traceability, cosim_parity, process_limits)`
 Run digest-bound synthesis and PnR for one parity-verified model RTL source.
@@ -69438,9 +69471,9 @@ Run synthesis on all supported targets and return a comparison.
 
 Parameters
 ----------
-verilog_source:
+verilog_source : str
     SystemVerilog or Verilog source text to synthesise.
-process_limits:
+process_limits : EdaProcessLimits | None, default=None
     Optional host-supported CPU and address-space ceilings applied to every
     Yosys child process.
 
@@ -69448,6 +69481,11 @@ Returns
 -------
 dict&#91;str, Any&#93;
     Mapping with per-target synthesis results and the supported target list.
+
+Raises
+------
+ValueError
+    The source is no text, blank or above 2 MiB.
 
 ### Function `validate_pnr_job_id(job_id)`
 Validate an opaque Studio synthesis job identifier for place-and-route.
@@ -69464,7 +69502,7 @@ str
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If ``job_id`` is not a single opaque alphanumeric/underscore/hyphen token.
 
 ### Function `pnr_netlist_relative_path_for_job(job_id)`
@@ -69495,28 +69533,29 @@ str
 
 Raises
 ------
-ValueError
+AuthoredRefusal
     If the path is absolute, traverses parents, references hidden segments,
-    uses control characters or backslashes, or does not end in ``.json``.
+    uses control characters, half of a surrogate pair or backslashes, or does not
+    end in ``.json``.
 
 ### Function `run_pnr(json_path, target, *, process_limits, allowed_root, output_dir)`
 Run nextpnr place-and-route and return timing report.
 
 Parameters
 ----------
-json_path:
+json_path : str
     Path to a Yosys JSON netlist. When ``allowed_root`` is supplied, the
     path must be a confined relative POSIX path below ``allowed_root`` and
     is opened segment-by-segment with ``O_NOFOLLOW``.
-target:
+target : str, default="ice40"
     Studio target identifier with nextpnr support.
-process_limits:
+process_limits : EdaProcessLimits | None, default=None
     Optional host-supported CPU and address-space ceilings for the nextpnr
     child process.
-allowed_root:
+allowed_root : Path | None, default=None
     Optional root directory confining netlist reads. Studio HTTP and worker
     callers always supply the Studio jobs root.
-output_dir:
+output_dir : Path | None, default=None
     Optional private scratch directory for retaining the routed design. When
     omitted, nextpnr writes only inside a fresh ephemeral temporary
     directory so pre-existing sibling files are never overwritten.

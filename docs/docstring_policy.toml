@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6124
+expected_file_count = 6126
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24527,3 +24527,11 @@ rationale = "Extract Control features from verified decoded recording windows."
 [[file]]
 path = "tests/test_studio_codegen_export.py"
 rationale = "Exported scripts run in a fresh process and reproduce the run they were written for."
+
+[[file]]
+path = "src/sc_neurocore/studio/selected_rtl_evidence.py"
+rationale = "The compile and co-simulation records of a selected RTL source are judged field by field."
+
+[[file]]
+path = "tests/test_studio_synthesis_admission.py"
+rationale = "Requests that the synthesis routes refuse get their reason and leave no job behind."

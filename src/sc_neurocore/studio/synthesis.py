@@ -30,7 +30,8 @@ import subprocess  # nosec B404
 import tempfile
 from pathlib import Path
 
-from sc_neurocore.studio.compile_traceability import validated_cosim_trace_digest
+from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.selected_rtl_evidence import selected_rtl_chain
 from sc_neurocore.studio.setting_limits import require_address_space, require_duration
 from sc_neurocore.studio.synthesis_capacity import (
     capacity_device_name as capacity_device_name,
@@ -64,13 +65,13 @@ _PNR_MAX_PATH_SEGMENTS = 16
 class EdaProcessLimits:
     """Optional process resource limits for external Studio EDA commands.
 
-    Parameters
+    Attributes
     ----------
-    cpu_seconds:
+    cpu_seconds : float | None, default=None
         Maximum CPU seconds allowed for the child process on hosts that expose
         POSIX ``RLIMIT_CPU``. ``None`` leaves CPU accounting to the existing
         wall-clock timeout.
-    address_space_bytes:
+    address_space_bytes : int | None, default=None
         Maximum address space bytes allowed for the child process on hosts that
         expose POSIX ``RLIMIT_AS``. ``None`` leaves memory unconstrained by this
         helper.
@@ -206,14 +207,14 @@ def run_synthesis(
 
     Parameters
     ----------
-    verilog_source:
+    verilog_source : str
         SystemVerilog or Verilog source text to synthesise.
-    target:
+    target : str, default="ice40"
         Studio synthesis target identifier.
-    process_limits:
+    process_limits : EdaProcessLimits | None, default=None
         Optional host-supported CPU and address-space ceilings for the Yosys
         child process.
-    tool_status:
+    tool_status : ToolStatusMap | None, default=None
         Optional path-free EDA tool status snapshot. When omitted, the backend
         captures a fresh snapshot for this result.
 
@@ -222,6 +223,11 @@ def run_synthesis(
     dict[str, Any]
         Path-free synthesis result with success state, target, resource counts,
         capacity metadata, utilisation, or a bounded error message.
+
+    Raises
+    ------
+    ValueError
+        The source is no text, blank or above 2 MiB, or the target is unknown.
     """
     if not isinstance(verilog_source, str):
         raise ValueError("verilog_source must be a string")
@@ -268,7 +274,7 @@ def run_synthesis_terminal(
     if _TARGETS[target]["pnr"] is None:
         raise ValueError(f"Target {target!r} has no place-and-route terminal.")
 
-    source_chain = _validate_selected_rtl_chain(
+    source_chain = selected_rtl_chain(
         verilog_source,
         compile_traceability=compile_traceability,
         cosim_parity=cosim_parity,
@@ -485,110 +491,6 @@ def _yosys_failure_message(log: str) -> str:
     return f"Synthesis failed. Log:\n{log[-500:]}"
 
 
-def _validate_selected_rtl_chain(
-    verilog_source: str,
-    *,
-    compile_traceability: Mapping[str, object],
-    cosim_parity: Mapping[str, object],
-) -> dict[str, object]:
-    """Validate selected-model compile and bit-exact parity evidence against RTL bytes."""
-    actual_rtl_sha256 = _sha256_bytes(verilog_source.encode("utf-8"))
-    if compile_traceability.get("schema_version") != "studio.compile-traceability.v1":
-        raise ValueError("Selected RTL terminal requires studio.compile-traceability.v1 evidence.")
-    source = compile_traceability.get("source")
-    if source not in ("model", "authored-equation"):
-        raise ValueError(
-            "Selected RTL terminal requires catalogue-model or authored-equation compile evidence."
-        )
-    if compile_traceability.get("status") != "completed":
-        raise ValueError("Selected RTL compile evidence is not completed.")
-    output = compile_traceability.get("output")
-    source_payload = compile_traceability.get("source_payload")
-    if not isinstance(output, Mapping) or not isinstance(source_payload, Mapping):
-        raise ValueError("Selected RTL compile evidence is malformed.")
-    if output.get("rtl_sha256") != actual_rtl_sha256:
-        raise ValueError("Selected RTL does not match the compile output digest.")
-    digest_source_payload = (
-        _browser_stable_model_source_payload(source_payload)
-        if source == "model"
-        else source_payload
-    )
-    if compile_traceability.get("input_sha256") != _sha256_json(digest_source_payload):
-        raise ValueError("Selected RTL compile input digest is invalid.")
-    trace_payload = dict(compile_traceability)
-    claimed_trace_sha256 = trace_payload.pop("traceability_sha256", None)
-    trace_payload["source_payload"] = digest_source_payload
-    if claimed_trace_sha256 != _sha256_json(trace_payload):
-        raise ValueError("Selected RTL compile traceability digest is invalid.")
-
-    trace_digest = validated_cosim_trace_digest(cosim_parity)
-    rtl = cosim_parity.get("rtl")
-    configuration = cosim_parity.get("configuration")
-    if not isinstance(rtl, Mapping) or not isinstance(configuration, Mapping):
-        raise ValueError("Selected RTL co-simulation evidence is malformed.")
-    if rtl.get("source_sha256") != actual_rtl_sha256:
-        raise ValueError("Selected RTL does not match the co-simulated source digest.")
-    if source == "model":
-        _require_matching_model_configuration(configuration, source_payload)
-    elif configuration.get("compile_input_sha256") != compile_traceability["input_sha256"]:
-        raise ValueError("Selected authored RTL compile/co-simulation inputs do not match.")
-    if cosim_parity.get("module_name") != output.get("module_name"):
-        raise ValueError("Selected RTL compile/co-simulation module does not match.")
-
-    return {
-        "compile_input_sha256": compile_traceability["input_sha256"],
-        "compile_traceability_sha256": claimed_trace_sha256,
-        "cosim_reference_trace_sha256": trace_digest,
-        "cosim_rtl_trace_sha256": trace_digest,
-        "model_name": source_payload.get("model_name"),
-        "module_name": output.get("module_name"),
-        "rtl_sha256": actual_rtl_sha256,
-    }
-
-
-def _require_matching_model_configuration(
-    configuration: Mapping[str, object], source_payload: Mapping[str, object]
-) -> None:
-    """Require the full selected catalogue configuration to match both records."""
-    for key in (
-        "dt",
-        "integrator",
-        "model_name",
-        "q_format",
-        "rng_seed",
-        "schema_name",
-        "schema_sha256",
-    ):
-        if configuration.get(key) != source_payload.get(key):
-            raise ValueError(f"Selected RTL compile/co-simulation field {key!r} does not match.")
-
-
-def _browser_stable_model_source_payload(
-    source_payload: Mapping[str, object],
-) -> dict[str, object]:
-    """Restore model float fields after a standards-compliant browser JSON round trip."""
-    dt = source_payload.get("dt")
-    params = source_payload.get("params")
-    if isinstance(dt, bool) or not isinstance(dt, (int, float)):
-        raise ValueError("Selected RTL compile source dt is invalid.")
-    if not isinstance(params, Mapping):
-        raise ValueError("Selected RTL compile source parameters are invalid.")
-    canonical_params: dict[str, float] = {}
-    for key, value in params.items():
-        if (
-            not isinstance(key, str)
-            or isinstance(value, bool)
-            or not isinstance(value, (int, float))
-        ):
-            raise ValueError("Selected RTL compile source parameters are invalid.")
-        canonical_params[key] = float(value)
-    return {
-        **source_payload,
-        "dt": float(dt),
-        "params": canonical_params,
-    }
-
-
 def _terminal_report(
     *,
     source_chain: Mapping[str, object],
@@ -617,16 +519,6 @@ def _terminal_report(
     }
 
 
-def _sha256_json(payload: Mapping[str, object]) -> str:
-    encoded = json.dumps(
-        dict(payload),
-        allow_nan=False,
-        separators=(",", ":"),
-        sort_keys=True,
-    ).encode("utf-8")
-    return _sha256_bytes(encoded)
-
-
 def _sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
@@ -646,13 +538,18 @@ def _parse_yosys_json(
         The netlist Yosys wrote.
     target : str
         Target identifier, selecting the family's cell table.
-    require_design : bool
+    require_design : bool, default=False
         Reject empty and library-only results from a synthesis run.
 
     Returns
     -------
     tuple[dict[str, int], dict[str, int]]
         The counted resources, and the cells whose cost is unknown by type.
+
+    Raises
+    ------
+    ValueError
+        A level of the netlist is malformed, or a required design is missing.
     """
     with open(json_path, encoding="utf-8") as f:
         data = json.load(f)
@@ -739,9 +636,9 @@ def multi_target_synthesis(
 
     Parameters
     ----------
-    verilog_source:
+    verilog_source : str
         SystemVerilog or Verilog source text to synthesise.
-    process_limits:
+    process_limits : EdaProcessLimits | None, default=None
         Optional host-supported CPU and address-space ceilings applied to every
         Yosys child process.
 
@@ -749,6 +646,11 @@ def multi_target_synthesis(
     -------
     dict[str, Any]
         Mapping with per-target synthesis results and the supported target list.
+
+    Raises
+    ------
+    ValueError
+        The source is no text, blank or above 2 MiB.
     """
     if not isinstance(verilog_source, str):
         raise ValueError("verilog_source must be a string")
@@ -791,11 +693,11 @@ def validate_pnr_job_id(job_id: object) -> str:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If ``job_id`` is not a single opaque alphanumeric/underscore/hyphen token.
     """
     if not isinstance(job_id, str) or _PNR_JOB_ID_RE.fullmatch(job_id) is None:
-        raise ValueError("PnR job_id must be a single opaque identifier")
+        raise AuthoredRefusal("PnR job_id must be a single opaque identifier")
     return job_id
 
 
@@ -830,28 +732,31 @@ def validate_pnr_relative_path(raw_path: object) -> str:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If the path is absolute, traverses parents, references hidden segments,
-        uses control characters or backslashes, or does not end in ``.json``.
+        uses control characters, half of a surrogate pair or backslashes, or does not
+        end in ``.json``.
     """
     if (
         not isinstance(raw_path, str)
         or not raw_path
         or len(raw_path) > _PNR_MAX_RELATIVE_PATH_LENGTH
     ):
-        raise ValueError("PnR relative path is invalid")
+        raise AuthoredRefusal("PnR relative path is invalid")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in raw_path):
-        raise ValueError("PnR relative path contains forbidden control characters")
+        raise AuthoredRefusal("PnR relative path contains forbidden control characters")
+    if any(0xD800 <= ord(ch) <= 0xDFFF for ch in raw_path):
+        raise AuthoredRefusal("PnR relative path holds half of a surrogate pair")
     if "\\" in raw_path or raw_path.startswith(("/", "~")) or ":" in raw_path:
-        raise ValueError("PnR path must be a confined relative POSIX path")
+        raise AuthoredRefusal("PnR path must be a confined relative POSIX path")
     segments = raw_path.split("/")
     if len(segments) > _PNR_MAX_PATH_SEGMENTS:
-        raise ValueError("PnR relative path exceeds maximum depth")
+        raise AuthoredRefusal("PnR relative path exceeds maximum depth")
     for segment in segments:
         if not segment or segment in {".", ".."} or segment.startswith("."):
-            raise ValueError("PnR relative path contains a forbidden segment")
+            raise AuthoredRefusal("PnR relative path contains a forbidden segment")
     if not segments[-1].lower().endswith(".json"):
-        raise ValueError("PnR input must be a .json netlist file")
+        raise AuthoredRefusal("PnR input must be a .json netlist file")
     return "/".join(segments)
 
 
@@ -1002,19 +907,19 @@ def run_pnr(
 
     Parameters
     ----------
-    json_path:
+    json_path : str
         Path to a Yosys JSON netlist. When ``allowed_root`` is supplied, the
         path must be a confined relative POSIX path below ``allowed_root`` and
         is opened segment-by-segment with ``O_NOFOLLOW``.
-    target:
+    target : str, default="ice40"
         Studio target identifier with nextpnr support.
-    process_limits:
+    process_limits : EdaProcessLimits | None, default=None
         Optional host-supported CPU and address-space ceilings for the nextpnr
         child process.
-    allowed_root:
+    allowed_root : Path | None, default=None
         Optional root directory confining netlist reads. Studio HTTP and worker
         callers always supply the Studio jobs root.
-    output_dir:
+    output_dir : Path | None, default=None
         Optional private scratch directory for retaining the routed design. When
         omitted, nextpnr writes only inside a fresh ephemeral temporary
         directory so pre-existing sibling files are never overwritten.

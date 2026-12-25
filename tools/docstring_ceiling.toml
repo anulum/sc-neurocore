@@ -961,7 +961,6 @@
 "src/sc_neurocore/studio/candidate_units.py" = { DOC105 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/catalogue_query.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/catalogue_readiness.py" = { DOC105 = 1, DOC203 = 2, DOC301 = 1 }
-"src/sc_neurocore/studio/compile_traceability.py" = { DOC105 = 2, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/compile_work_bound.py" = { DOC105 = 3 }
 "src/sc_neurocore/studio/constructor_buffer_budget.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/dcls.py" = { DOC105 = 1, DOC203 = 1 }
@@ -1127,7 +1126,6 @@
 "src/sc_neurocore/studio/simulation_manifest.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/spike_log_evidence.py" = { DOC503 = 1 }
 "src/sc_neurocore/studio/state_layout.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC601 = 3, DOC603 = 3 }
-"src/sc_neurocore/studio/synthesis.py" = { DOC105 = 4, DOC109 = 3, DOC110 = 3, DOC501 = 3, DOC503 = 3, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/studio/synthesis_capacity.py" = { DOC105 = 1 }
 "src/sc_neurocore/studio/synthesis_cell_costs.py" = { DOC203 = 1 }
 "src/sc_neurocore/studio/synthesis_profiles.py" = { DOC203 = 1 }

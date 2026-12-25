@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5959
+    "test_files": 5960
   },
   "documentation": {
     "public_pages": [
@@ -8643,6 +8643,7 @@
       "tests/test_studio_svg_export_contrast.py",
       "tests/test_studio_svg_picture_cases.py",
       "tests/test_studio_sweep_span_refusals.py",
+      "tests/test_studio_synthesis_admission.py",
       "tests/test_studio_synthesis_capacity_split.py",
       "tests/test_studio_synthesis_capacity_verdict.py",
       "tests/test_studio_synthesis_device_capacity.py",

@@ -14,10 +14,12 @@ import copy
 import os
 import threading
 import time
-from typing import Any
+from collections.abc import Callable
+from typing import Any, ParamSpec, TypeVar
 
 from fastapi import APIRouter, HTTPException
 
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.api.common import _safe
 from sc_neurocore.studio.api.runtime import StudioApiContext
 from sc_neurocore.studio.api.schemas import SynthesisTerminalRequest
@@ -27,6 +29,7 @@ from sc_neurocore.studio.platform.synthesis_process import (
     SYNTHESIS_RUN_PROCESS_TASK,
     SYNTHESIS_TERMINAL_PROCESS_TASK,
 )
+from sc_neurocore.studio.selected_rtl_evidence import selected_rtl_chain
 from sc_neurocore.studio.synthesis import (
     check_tools,
     estimate_resources,
@@ -36,6 +39,8 @@ from sc_neurocore.studio.synthesis import (
 )
 
 
+_Input = ParamSpec("_Input")
+_Value = TypeVar("_Value")
 _TOOLS_STATUS_CACHE_TTL_SECONDS = 30.0
 _MAX_ESTIMATE_IR_OPS = 10_000_000
 _TOOLS_STATUS_LOCK = threading.Lock()
@@ -68,13 +73,27 @@ def _cached_tools_status() -> dict[str, Any]:
     return copy.deepcopy(fresh)
 
 
+def _checked(
+    check: Callable[_Input, _Value], *args: _Input.args, **kwargs: _Input.kwargs
+) -> _Value:
+    """Return the result of a check, or answer HTTP 422 with its reason before a job exists."""
+    try:
+        return check(*args, **kwargs)
+    except AuthoredRefusal as refusal:
+        raise HTTPException(422, str(refusal)) from None
+
+
 def _validate_synthesis_verilog(verilog: Any) -> str:
     """Return validated Verilog source for bounded synthesis worker routes."""
     if not isinstance(verilog, str):
         raise HTTPException(422, "verilog source must be a string")
     if not verilog.strip():
         raise HTTPException(422, "verilog source required")
-    if len(verilog.encode("utf-8")) > 2 * 1024 * 1024:
+    try:
+        size = len(verilog.encode("utf-8"))
+    except UnicodeEncodeError:
+        raise HTTPException(422, "verilog source holds half of a surrogate pair") from None
+    if size > 2 * 1024 * 1024:
         raise HTTPException(422, "verilog source exceeds 2 MiB size limit")
     return verilog
 
@@ -137,6 +156,12 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
     def api_synth_terminal(req: SynthesisTerminalRequest) -> Any:
         verilog = _validate_synthesis_verilog(req.verilog)
         target = _validate_synthesis_target(req.target)
+        _checked(
+            selected_rtl_chain,
+            verilog,
+            compile_traceability=req.compile_traceability,
+            cosim_parity=req.cosim_parity,
+        )
         return _safe(
             lambda: run_studio_process_job_sync(
                 kind="synthesis",
@@ -172,10 +197,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
         if raw_job_id is not None and raw_json_path is not None:
             raise HTTPException(422, "provide either job_id or json_path, not both")
         if raw_job_id is not None:
-            try:
-                job_id = validate_pnr_job_id(raw_job_id)
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from None
+            job_id = _checked(validate_pnr_job_id, raw_job_id)
             target = _validate_synthesis_target(data.get("target", "ice40"))
             payload: dict[str, Any] = {
                 "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,
@@ -186,10 +208,7 @@ def build_synthesis_router(context: StudioApiContext) -> APIRouter:
         else:
             if not isinstance(raw_json_path, str) or not raw_json_path.strip():
                 raise HTTPException(422, "job_id or confined relative json_path required")
-            try:
-                confined_path = validate_pnr_relative_path(raw_json_path)
-            except ValueError as exc:
-                raise HTTPException(422, str(exc)) from None
+            confined_path = _checked(validate_pnr_relative_path, raw_json_path)
             target = _validate_synthesis_target(data.get("target", "ice40"))
             payload = {
                 "eda_process_cpu_seconds": eda_process_limits.cpu_seconds,

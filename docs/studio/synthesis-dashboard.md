@@ -335,6 +335,11 @@ must have matching SHA-256 digests for the requested run and separately
 for any reported stress run. A recorded mismatch blocks synthesis even
 when the report claims success.
 
+Records that do not fit are answered with HTTP 422 and one sentence that
+names the fault, for example `Selected RTL co-simulation is not bit-exact
+and completed.` The check runs before a job is admitted, so a refused
+request leaves nothing in the job history.
+
 The path-free `studio.silicon-terminal.v1` response contains the
 validated source-chain digests, exact Yosys resource result, nextpnr timing
 result, target/tool provenance, and SHA-256 digests for the retained Yosys JSON

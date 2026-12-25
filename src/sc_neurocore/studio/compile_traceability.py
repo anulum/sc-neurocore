@@ -17,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TypeAlias, cast
 
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.evidence_classification import (
     StudioEvidenceClassification,
     StudioEvidenceStatus,
@@ -35,31 +36,31 @@ FloatMap: TypeAlias = Mapping[str, float]
 class StudioCompileTraceability:
     """Path-free source-to-RTL provenance for a Studio compile result.
 
-    Parameters
+    Attributes
     ----------
-    equations:
+    equations : tuple[str, ...]
         ODE equation strings submitted by the operator.
-    threshold:
+    threshold : str | None
         Optional spike-threshold expression.
-    reset:
+    reset : str | None
         Optional reset expression.
-    params:
+    params : dict[str, float]
         Numeric parameter overrides used by the compiler.
-    init:
+    init : dict[str, float]
         Initial state values supplied with the request.
-    module_name:
+    module_name : str
         RTL module name requested by the operator.
-    verilog:
+    verilog : str
         Generated Verilog/SystemVerilog source.
-    source:
+    source : str, default="ode"
         Stable source-kind label for the compile request.
-    output_language:
+    output_language : str, default="verilog"
         RTL language emitted by the backend compiler.
-    evidence_classification:
+    evidence_classification : StudioEvidenceClassification, default="compile"
         Evidence lane label consumed by Studio evidence bundles.
-    status:
+    status : StudioEvidenceStatus, default="completed"
         Terminal status for this compile traceability object.
-    source_payload_override:
+    source_payload_override : dict[str, JsonValue] | None, default=None
         Optional path-free payload for non-ODE sources such as catalogue models.
     """
 
@@ -120,19 +121,19 @@ def build_compile_traceability(
 
     Parameters
     ----------
-    equations:
+    equations : Sequence[str]
         ODE equation strings submitted by the operator.
-    threshold:
+    threshold : str | None
         Optional spike-threshold expression.
-    reset:
+    reset : str | None
         Optional reset expression.
-    params:
+    params : FloatMap | None
         Numeric parameter overrides used by the compiler.
-    init:
+    init : FloatMap | None
         Initial state values supplied with the request.
-    module_name:
+    module_name : str
         RTL module name requested by the operator.
-    verilog:
+    verilog : str
         Generated Verilog/SystemVerilog source.
 
     Returns
@@ -223,11 +224,11 @@ def _sha256_json(payload: Mapping[str, JsonValue]) -> str:
 def _matching_trace_digest(reference: object, rtl: object, run: str) -> str:
     """Return the shared lowercase SHA-256 of the two traces for one run."""
     if not isinstance(reference, str) or not re.fullmatch("[0-9a-f]{64}", reference):
-        raise ValueError(f"Invalid {run} reference evidence digest.")
+        raise AuthoredRefusal(f"Invalid {run} reference evidence digest.")
     if not isinstance(rtl, str) or not re.fullmatch("[0-9a-f]{64}", rtl):
-        raise ValueError(f"Invalid {run} RTL evidence digest.")
+        raise AuthoredRefusal(f"Invalid {run} RTL evidence digest.")
     if reference != rtl:
-        raise ValueError(f"The {run} trace digests disagree.")
+        raise AuthoredRefusal(f"The {run} trace digests disagree.")
     return reference
 
 
@@ -236,7 +237,7 @@ def validated_cosim_trace_digest(report: Mapping[str, object]) -> str:
 
     Parameters
     ----------
-    report : Mapping
+    report : Mapping[str, object]
         Requested traces and optional stress evidence from the same simulation.
 
     Returns
@@ -246,17 +247,17 @@ def validated_cosim_trace_digest(report: Mapping[str, object]) -> str:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If the success claim lacks matching evidence for any reported run.
     """
     if report.get("schema_version") != "studio.cosim-parity.v1":
-        raise ValueError("Expected co-simulation schema studio.cosim-parity.v1.")
+        raise AuthoredRefusal("Expected co-simulation schema studio.cosim-parity.v1.")
     if (
         report.get("status") != "completed"
         or report.get("bit_exact") is not True
         or report.get("first_mismatch") is not None
     ):
-        raise ValueError("Selected RTL co-simulation is not bit-exact and completed.")
+        raise AuthoredRefusal("Selected RTL co-simulation is not bit-exact and completed.")
     if "stress" in report:
         stress = report["stress"]
         if (
@@ -264,7 +265,7 @@ def validated_cosim_trace_digest(report: Mapping[str, object]) -> str:
             or stress.get("bit_exact") is not True
             or stress.get("first_mismatch") is not None
         ):
-            raise ValueError("Inconsistent stress evidence.")
+            raise AuthoredRefusal("Inconsistent stress evidence.")
         _matching_trace_digest(
             stress.get("reference_trace_sha256"), stress.get("rtl_trace_sha256"), "stress"
         )
