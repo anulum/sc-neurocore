@@ -96,7 +96,9 @@ export default function MultiModelPicker() {
           );
         })}
         {choices.length === 0 && (
-          <p className="panel-note" style={{ margin: "2px 4px" }}>No model name contains “{filter}”.</p>
+          <p className="panel-note" style={{ margin: "2px 4px" }}>
+            {models.length === 0 ? "The list of models is not loaded." : `No model name contains “${filter}”.`}
+          </p>
         )}
       </div>
       <Btn
