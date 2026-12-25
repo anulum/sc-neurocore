@@ -20,8 +20,8 @@ const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
-/** An equation the live service admits whose analysis job then fails: the logarithm of a negative state. */
-const FAILING = { equation: "dv/dt = log(v)", v: -1 };
+/** The live service can compute the first step of this equation, so it admits an analysis, whose job then fails. */
+const FAILING = { equation: "dv/dt = log(v)", v: 0.5 };
 /** The store's refusal code for a Sweep X parameter the current source does not have; the page words it for the reader. */
 const STALE_SWEEP = "analysis_selection_sweep_param_missing";
 let server: CandidateTestServer | undefined;

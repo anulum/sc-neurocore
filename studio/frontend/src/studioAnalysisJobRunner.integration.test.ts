@@ -30,10 +30,12 @@ const original = { headers: settings.requestHeaders, interceptor: settings.inter
 const curve: StudioAnalysisJobRunnerInput = {
   simulation: { ...useStudioStore.getState(), sourceMode: "ode" }, selection: { analysis: "fi_curve" },
 };
-/** The service admits this equation, and its job then fails: the logarithm of a negative state. */
-const failing: StudioAnalysisJobRunnerInput = {
-  ...curve, simulation: { ...curve.simulation, equations: ["dv/dt = log(v)"], odeInit: { v: -1 } },
-};
+/** The curve of an equation that has no value once the state is negative. */
+const logarithm = (v: number): StudioAnalysisJobRunnerInput => ({
+  ...curve, simulation: { ...curve.simulation, equations: ["dv/dt = log(v)"], odeInit: { v } },
+});
+/** The service admits this one, because its first step can be computed, and its job then fails. */
+const failing = logarithm(0.5);
 const START = studioAnalysisStartState("fi-curve");
 let server: CandidateTestServer | undefined;
 /** The same service with a limit of one second for a job; the curve takes longer. */
@@ -154,6 +156,17 @@ describe("runStudioAnalysisJob", () => {
     expect(outcome.state).toMatchObject({ phase: verdict, result: null });
     expect(patches).toEqual([START, failurePatch]);
     await expectSilence();
+  }, 120_000);
+
+  it("says why the service starts no job for a run that fails in its first step", async () => {
+    const outcome = await run(logarithm(-1));
+    const error = "'v' became non-finite (nan) after a euler step", failurePatch = studioAnalysisFailureState(error);
+    expect(outcome).toEqual({
+      ok: false, error, stage: "session", kind: "fi_curve", state: states.at(-1), startPatch: START, failurePatch,
+    });
+    expect(outcome.state).toMatchObject({ phase: "failed", jobId: null, result: null });
+    expect(patches).toEqual([START, failurePatch]);
+    expect(requests).toEqual(["POST /api/analysis/jobs"]);
   }, 120_000);
 
   it("ends when an operator cancels the job", async () => {
