@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import numpy.testing as npt
 import pytest
@@ -20,8 +22,9 @@ from sc_neurocore.scpn.dcls_tent_kernel import (
     available_backends,
     dcls_max_forward_batch,
     dcls_max_forward_batch_q88,
-    DclsBatchResult,
 )
+from tests.studio_linked_installation import linked_installation
+from tests.studio_reduced_interpreter import reduced_interpreter, run_in_reduced_interpreter
 
 
 class TestDispatch:
@@ -63,32 +66,50 @@ class TestDispatch:
         assert status["python"] is True
         assert set(status) == set(kernel.FASTEST_FIRST_BACKENDS)
 
-    def test_auto_falls_back_to_python(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Without a native backend the call falls back to Python."""
 
-        # Force every accelerator to fail so the auto loop exhausts and lands on
-        # the Python floor.
-        def _boom(*_args: object, **_kwargs: object) -> DclsBatchResult:
-            raise ImportError("forced unavailable")
+#: Prints which backends run and whether the automatic choice gives the reference's words.
+WITHOUT_BACKENDS = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import numpy as np
+from sc_neurocore.scpn.dcls_tent_kernel import (
+    available_backends, dcls_max_forward_batch, dcls_max_forward_batch_q88
+)
+rng = np.random.default_rng(3)
+arguments = (
+    rng.integers(0, 2, 512, dtype=np.uint8), rng.integers(-2048, 2048, 512, dtype=np.int16),
+    rng.integers(-128, 2048, 32, dtype=np.int16), rng.integers(1, 2048, 32, dtype=np.int16), 16
+)
+chosen, reference = (
+    run(*arguments) for run in (dcls_max_forward_batch, dcls_max_forward_batch_q88)
+)
+print(json.dumps({
+    "status": available_backends(),
+    "chosen": chosen.accumulators_q16_16.tolist(),
+    "reference": reference.accumulators_q16_16.tolist(),
+}))
+"""
 
-        patched = dict(kernel._BACKEND_DISPATCH)
-        for name in ("rust", "mojo", "julia", "go"):
-            patched[name] = _boom
-        monkeypatch.setattr(kernel, "_BACKEND_DISPATCH", patched)
-        spikes, weights, centres, sigmas, n_taps = self._workload()
-        ref = dcls_max_forward_batch_q88(spikes, weights, centres, sigmas, n_taps)
-        out = dcls_max_forward_batch(spikes, weights, centres, sigmas, n_taps, backend="auto")
-        npt.assert_array_equal(out.outputs_q88, ref.outputs_q88)
 
-    def test_available_backends_marks_failure(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """A failing backend is reported unavailable."""
-
-        def _boom(*_args: object, **_kwargs: object) -> DclsBatchResult:
-            raise OSError("library missing")
-
-        patched = dict(kernel._BACKEND_DISPATCH)
-        patched["go"] = _boom
-        monkeypatch.setattr(kernel, "_BACKEND_DISPATCH", patched)
-        status = available_backends()
-        assert status["go"] is False
-        assert status["python"] is True
+def test_without_a_compiled_backend_the_reference_answers(tmp_path: Path) -> None:
+    """No engine and no Julia are installed, one library is not built and one is no library."""
+    lanes = [f"accel/{name}/dcls_tent" for name in ("go", "mojo")]
+    source = linked_installation(
+        tmp_path / "package",
+        real_files=[f"{lane}/__init__.py" for lane in lanes],
+        withheld=[f"{lane}/libdcls_tent.so" for lane in lanes],
+    )
+    (source / "sc_neurocore" / lanes[0] / "libdcls_tent.so").write_text("no library")
+    python = reduced_interpreter(
+        tmp_path / "environment", withheld=["sc-neurocore-engine", "juliacall"]
+    )
+    answer = run_in_reduced_interpreter(python, WITHOUT_BACKENDS, str(source))
+    assert answer["status"] == {
+        "rust": False,
+        "mojo": False,
+        "julia": False,
+        "go": False,
+        "python": True,
+    }
+    assert answer["chosen"] == answer["reference"]
+    assert len(set(answer["reference"])) > 16

@@ -115,6 +115,22 @@ class DclsBatchResult:
     max_gates_q88: npt.NDArray[np.int16]
 
 
+def _active_taps(spikes: npt.ArrayLike) -> npt.NDArray[np.uint8]:
+    """Return one flag per tap: any spike entry other than zero marks an active tap."""
+    given = np.asarray(spikes).reshape(-1)
+    return given if given.dtype == np.uint8 else (given != 0).astype(np.uint8)
+
+
+def _q88_words(name: str, values: npt.ArrayLike) -> npt.NDArray[np.int16]:
+    """Return the values as the signed 16-bit words that every backend computes with."""
+    given = np.asarray(values).reshape(-1)
+    if given.dtype == np.int16:
+        return given
+    if not np.all((given >= _I16_MIN) & (given <= _I16_MAX)):
+        raise ValueError(f"DCLS {name} must be signed Q8.8 words, from {_I16_MIN} to {_I16_MAX}")
+    return given.astype(np.int16)
+
+
 def tent_gate_q88(tap_index: int, centre_q88: int, sigma_q88: int) -> int:
     """Return the Q8.8 triangular tent gate for a delay tap.
 
@@ -191,11 +207,12 @@ def dcls_max_forward_q88(
     Raises
     ------
     ValueError
-        If the inputs are empty, length-mismatched or ``sigma_q88`` is not
-        positive.
+        If the inputs are empty, length-mismatched, a weight, the centre or the
+        width is no signed Q8.8 word, or ``sigma_q88`` is not positive.
     """
-    spike_arr = np.ascontiguousarray(spikes, dtype=np.int64).reshape(-1)
-    weight_arr = np.ascontiguousarray(weights_q88, dtype=np.int64).reshape(-1)
+    spike_arr = _active_taps(spikes)
+    weight_arr = _q88_words("weights", weights_q88)
+    _q88_words("centre and sigma", [centre_q88, sigma_q88])
     if spike_arr.size == 0:
         raise ValueError("DCLS forward pass requires at least one tap")
     if spike_arr.size != weight_arr.size:
@@ -227,10 +244,10 @@ def dcls_max_forward_q88(
 
 
 def _validate_batch(
-    spikes: npt.NDArray[np.int64],
-    weights: npt.NDArray[np.int64],
-    centres: npt.NDArray[np.int64],
-    sigmas: npt.NDArray[np.int64],
+    spikes: npt.NDArray[np.uint8],
+    weights: npt.NDArray[np.int16],
+    centres: npt.NDArray[np.int16],
+    sigmas: npt.NDArray[np.int16],
     n_taps: int,
 ) -> int:
     """Validate batch shapes and return the channel count ``B``."""
@@ -267,7 +284,8 @@ def dcls_max_forward_batch_q88(
     Parameters
     ----------
     spikes : array_like
-        Flattened ``n_channels * n_taps`` spike flags (row-major per channel).
+        Flattened ``n_channels * n_taps`` spike flags (row-major per channel);
+        any non-zero entry marks an active tap.
     weights_q88 : array_like
         Flattened ``n_channels * n_taps`` Q8.8 weights (row-major per channel).
     centres_q88 : array_like
@@ -285,12 +303,13 @@ def dcls_max_forward_batch_q88(
     Raises
     ------
     ValueError
-        If shapes are inconsistent or any ``sigma`` is non-positive.
+        If shapes are inconsistent, a weight, centre or sigma is no signed Q8.8
+        word, or any ``sigma`` is non-positive.
     """
-    spike_arr = np.ascontiguousarray(spikes, dtype=np.int64).reshape(-1)
-    weight_arr = np.ascontiguousarray(weights_q88, dtype=np.int64).reshape(-1)
-    centre_arr = np.ascontiguousarray(centres_q88, dtype=np.int64).reshape(-1)
-    sigma_arr = np.ascontiguousarray(sigmas_q88, dtype=np.int64).reshape(-1)
+    spike_arr = _active_taps(spikes)
+    weight_arr = _q88_words("weights", weights_q88)
+    centre_arr = _q88_words("centres", centres_q88)
+    sigma_arr = _q88_words("sigmas", sigmas_q88)
     n_channels = _validate_batch(spike_arr, weight_arr, centre_arr, sigma_arr, n_taps)
 
     outputs = np.empty(n_channels, dtype=np.int16)
@@ -477,24 +496,30 @@ def dcls_max_forward_batch(
     Raises
     ------
     ValueError
-        If ``backend`` is not a known name.
+        If ``backend`` is not a known name, or a weight, centre or sigma is no
+        signed Q8.8 word.
     ImportError
         If an explicitly requested accelerator backend is unavailable.
     """
+    words = (
+        _active_taps(spikes),
+        _q88_words("weights", weights_q88),
+        _q88_words("centres", centres_q88),
+        _q88_words("sigmas", sigmas_q88),
+    )
     if backend != "auto":
         if backend not in _BACKEND_DISPATCH:
             raise ValueError(
                 f"unknown backend {backend!r}; choose from {('auto', *FASTEST_FIRST_BACKENDS)}"
             )
-        return _BACKEND_DISPATCH[backend](spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
-    for name in select_backend_order("dcls_max_forward_batch_q88"):
-        if name == "python":
-            break
+        return _BACKEND_DISPATCH[backend](*words, n_taps)
+    *compiled, _floor = select_backend_order("dcls_max_forward_batch_q88")
+    for name in compiled:
         try:
-            return _BACKEND_DISPATCH[name](spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
+            return _BACKEND_DISPATCH[name](*words, n_taps)
         except (ImportError, OSError, RuntimeError, FileNotFoundError):
             continue
-    return _backend_python(spikes, weights_q88, centres_q88, sigmas_q88, n_taps)
+    return _backend_python(*words, n_taps)
 
 
 __all__ = [

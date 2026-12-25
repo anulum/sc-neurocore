@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6082
+expected_file_count = 6084
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24359,3 +24359,11 @@ rationale = "Texts, names and resets that once ran as another model are refused 
 [[file]]
 path = "tests/test_bit_true_kernel_names.py"
 rationale = "The kernel of a whole neuron and the RTL refuse the same names, and a kernel of one expression takes them."
+
+[[file]]
+path = "src/sc_neurocore/scpn/dcls_tent_kernel.py"
+rationale = "The DCLS-max tent kernel: every backend reads the same spike flags and signed Q8.8 words."
+
+[[file]]
+path = "tests/test_dcls_tent_kernel_words.py"
+rationale = "Spike flags with a zero low byte, values outside a word and random words, on every backend that is built."
