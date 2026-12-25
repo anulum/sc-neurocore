@@ -206,7 +206,9 @@ def test_the_module_says_what_it_computes(plugin: NeuronPlugin, name: str, step:
     verilog = VerilogGenerator(32, 16).generate(plugin)
     assert f"\nmodule sc_neuron_{name} #(" in verilog
     assert f"\n// One clock computes {step}" in verilog
+    # REUSE-IgnoreStart
     assert verilog.startswith("// SPDX-License-Identifier: AGPL-3.0-or-later\n")
+    # REUSE-IgnoreEnd
 
 
 def test_parameters_can_be_changed_where_the_module_is_used() -> None:
