@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+import re
 import textwrap
 from dataclasses import dataclass
 from typing import List, Optional
@@ -19,6 +20,7 @@ from sc_neurocore.asic_flow.decks import _refusal
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.liberty_corners import _PDK_DEFAULT_CORNERS
 from sc_neurocore.asic_flow.pdk import PDKConfig
+from sc_neurocore.asic_flow.physical import SKY130_PHYSICAL_RULES
 from sc_neurocore.asic_flow.signoff import SignoffCheckResult, _measured_values
 
 #: Values that the supply analysis measures and :meth:`IRDropGenerator.evaluate_report` needs.
@@ -234,37 +236,271 @@ if {{$cells == 0 || $unmeasured || $too_low}} {{
 
 @dataclass
 class IOPin:
-    """Specification for one IO pad."""
+    """Place of one port on the edge of the die.
+
+    Attributes
+    ----------
+    name : str
+        Port of the design; a bit of a bus as ``name[3]``.
+    direction : str
+        ``input``, ``output`` or ``inout``, which the port has to be, or an empty text when
+        the design decides.
+    side : str, default="N"
+        ``N``, ``S``, ``E`` or ``W``.
+    offset_um : float, default=0.0
+        Distance in micrometres along the edge, from its left or its lower end.
+    layer : str, default="met3"
+        Metal layer whose wires meet the edge at a right angle.
+    """
 
     name: str
-    direction: str  # "input", "output", "inout"
-    side: str = "N"  # N, S, E, W
+    direction: str
+    side: str = "N"
     offset_um: float = 0.0
     layer: str = "met3"
 
 
+_PLACE_PINS = """\
+proc place_stated_pins {top pins} {
+    set report pins_$top.txt
+    file delete $report
+    set block [ord::get_db_block]
+    set units [$block getDbUnitsPerMicron]
+    set die [$block getDieArea]
+
+    # Find the track of every pin and all faults before the first pin is placed
+    set faults {}
+    set places {}
+    set taken [dict create]
+    set asked [dict create]
+    foreach pin $pins {
+        lassign $pin name direction side layer_name offset
+        set port [$block findBTerm $name]
+        set layer [[ord::get_db_tech] findLayer $layer_name]
+        if {$port eq "NULL"} {
+            lappend faults "the design has no port $name"
+            continue
+        }
+        set actual [string tolower [$port getIoType]]
+        if {$direction ni [list "" $actual]} {
+            lappend faults "port $name is of type $actual, not $direction"
+        }
+        if {$layer eq "NULL"} {
+            lappend faults "the process has no layer $layer_name for pin $name"
+            continue
+        }
+        set upright [expr {$side in {N S}}]
+        if {[$layer getDirection] ne ($upright ? "VERTICAL" : "HORIZONTAL")} {
+            lappend faults "wires on $layer_name run along side $side of pin $name"
+            continue
+        }
+        if {$upright} {
+            set tracks [[$block findTrackGrid $layer] getGridX]
+            set first [$die xMin]
+            set last [$die xMax]
+        } else {
+            set tracks [[$block findTrackGrid $layer] getGridY]
+            set first [$die yMin]
+            set last [$die yMax]
+        }
+        # A pin is as wide as a wire and lies inside the die
+        set half [expr {[$layer getWidth] / 2}]
+        set usable {}
+        foreach track $tracks {
+            if {$track - $half >= $first && $track + $half <= $last} { lappend usable $track }
+        }
+        dict incr asked "$side $layer_name"
+        dict set holds "$side $layer_name" [llength $usable]
+
+        set wanted [expr {$first + round($offset * $units)}]
+        set nearest ""
+        foreach track $usable {
+            if {$nearest eq "" || abs($track - $wanted) < abs($nearest - $wanted)} {
+                set nearest $track
+            }
+        }
+        if {$nearest eq "" || 2 * abs($nearest - $wanted) > [$layer getPitch]} {
+            lappend faults "side $side has no track on $layer_name at $offset um for pin $name"
+            continue
+        }
+        if {[dict exists $taken "$side $layer_name $nearest"]} {
+            set other [dict get $taken "$side $layer_name $nearest"]
+            lappend faults "pins $other and $name need the same track on side $side"
+            continue
+        }
+        dict set taken "$side $layer_name $nearest" $name
+        lappend places [list $name $side $layer_name $offset $nearest]
+    }
+    dict for {edge count} $asked {
+        if {$count > [dict get $holds $edge]} {
+            lassign $edge side layer_name
+            set room [dict get $holds $edge]
+            set faults [linsert $faults 0 \
+                "side $side has $room tracks on $layer_name for $count pins"]
+        }
+    }
+    if {[llength $faults]} {
+        foreach fault $faults { puts stderr "error: $fault" }
+        exit 1
+    }
+
+    foreach place $places {
+        lassign $place name side layer_name offset track
+        set along [expr {double($track) / $units}]
+        switch $side {
+            N { set location [list $along [expr {double([$die yMax]) / $units}]] }
+            S { set location [list $along [expr {double([$die yMin]) / $units}]] }
+            E { set location [list [expr {double([$die xMax]) / $units}] $along] }
+            W { set location [list [expr {double([$die xMin]) / $units}] $along] }
+        }
+        place_pin -pin_name $name -layer $layer_name -location $location -force_to_die_boundary
+    }
+
+    # The tool moves a pin that meets something else, so look where each one is
+    set output [open $report w]
+    foreach place $places {
+        lassign $place name side layer_name offset track
+        set shapes {}
+        foreach pin [[$block findBTerm $name] getBPins] { lappend shapes {*}[$pin getBoxes] }
+        set shape [lindex $shapes 0]
+        switch $side {
+            N { set at_edge [expr {[$shape yMax] == [$die yMax]}] }
+            S { set at_edge [expr {[$shape yMin] == [$die yMin]}] }
+            E { set at_edge [expr {[$shape xMax] == [$die xMax]}] }
+            W { set at_edge [expr {[$shape xMin] == [$die xMin]}] }
+        }
+        if {$side in {N S}} {
+            set middle [expr {([$shape xMin] + [$shape xMax]) / 2}]
+        } else {
+            set middle [expr {([$shape yMin] + [$shape yMax]) / 2}]
+        }
+        set on_layer [expr {[[$shape getTechLayer] getName] eq $layer_name}]
+        if {[llength $shapes] != 1 || !$at_edge || !$on_layer || $middle != $track} {
+            lappend faults "the place of pin $name on side $side is not free"
+        }
+        puts $output "$name $side $layer_name $offset [expr {double($track) / $units}]"
+    }
+    close $output
+    if {[llength $faults]} {
+        file delete $report
+        foreach fault $faults { puts stderr "error: $fault" }
+        exit 1
+    }
+}
+"""
+
+
 @dataclass
 class IOConstraintGenerator:
-    """Generates IO placement constraint files."""
+    """Generates the script that puts ports at stated places on the edge of the die."""
 
     @staticmethod
     def generate(pins: List[IOPin], design: DesignParams) -> str:
-        """Render one OpenROAD ``place_pin`` command per supplied IO pin."""
-        lines = [f"# IO Constraints for {design.top_module}"]
+        """Render the script that places the given pins and checks where they are.
+
+        Write it as ``pins.tcl`` beside the scripts of the flow. The floorplan step runs it
+        and then finds a place for every other port. Each pin gets the track nearest to its
+        offset. The script writes name, side, layer, offset and track of each pin to
+        ``pins_<top>.txt``, both places in micrometres.
+
+        It ends with an error before it places anything when a side has fewer tracks than
+        pins, when two pins need the same track, when no track lies within half a pitch of
+        an offset, when the wires of a layer run along the side instead of to it, or when a
+        port does not exist or has another direction. It also ends with an error when a pin
+        does not get its place, for example because a supply strap ends there.
+
+        Parameters
+        ----------
+        pins : List[IOPin]
+            The ports with a place.
+        design : DesignParams
+            Name of the design.
+
+        Returns
+        -------
+        str
+            Tcl for OpenROAD with the floorplan loaded.
+
+        Raises
+        ------
+        ValueError
+            A pin is stated twice, or its name, direction, side, offset or layer cannot
+            describe a place.
+        """
+        rows = []
+        names = set()
         for pin in pins:
-            lines.append(
-                f"place_pin -pin_name {pin.name} -layer {pin.layer} "
-                f"-location {{{pin.offset_um} 0}} -side {pin.side}"
+            for text in (pin.name, pin.layer):
+                if not re.fullmatch(r"[^\s{}\\\"$;]+", text):
+                    raise ValueError(f"{text!r} is not the name of a port or a layer")
+            if pin.name in names:
+                raise ValueError(f"pin {pin.name} is stated twice")
+            names.add(pin.name)
+            if pin.direction not in ("", "input", "output", "inout"):
+                raise ValueError(f"pin {pin.name} has the direction {pin.direction!r}")
+            if pin.side not in ("N", "S", "E", "W"):
+                raise ValueError(f"pin {pin.name} is on side {pin.side!r}, not N, S, E or W")
+            if not math.isfinite(pin.offset_um) or pin.offset_um < 0:
+                raise ValueError(f"pin {pin.name} is {pin.offset_um} um from the end of its side")
+            rows.append(
+                f"    {{{pin.name} {{{pin.direction}}} {pin.side} {pin.layer} {pin.offset_um:g}}}\n"
             )
-        return "\n".join(lines) + "\n"
+        return f"""\
+# SC-NeuroCore pins of {design.top_module} — OpenROAD, run by floorplan.tcl
+{_PLACE_PINS}
+# Name, direction, side, layer, and distance along the side in micrometres
+place_stated_pins {design.top_module} {{
+{"".join(rows)}}}
+"""
 
     @staticmethod
-    def auto_assign(signal_names: List[str], sides: str = "NSEW") -> List[IOPin]:
-        """Auto-assign pins to die edges round-robin."""
+    def auto_assign(
+        signal_names: List[str],
+        sides: str = "NSEW",
+        design: Optional[DesignParams] = None,
+        pdk: Optional[PDKConfig] = None,
+    ) -> List[IOPin]:
+        """Give the signals places on the sides in turn.
+
+        Parameters
+        ----------
+        signal_names : List[str]
+            Ports of the design.
+        sides : str, default="NSEW"
+            The sides to use, each as one letter of ``NSEW``.
+        design : Optional[DesignParams], default=None
+            Design whose die the pins share evenly, side by side. Without it, each signal is
+            10 um further along its side than the signal before it on the other sides.
+        pdk : Optional[PDKConfig], default=None
+            Process whose ``physical_rules`` name the layer for each side. Without it the
+            layers are those of SKY130.
+
+        Returns
+        -------
+        List[IOPin]
+            One pin for each signal, in the same order, without a direction.
+
+        Raises
+        ------
+        ValueError
+            ``sides`` is empty or holds another letter, or the process has no
+            ``physical_rules``.
+        """
+        if not sides or not set(sides) <= set("NSEW"):
+            raise ValueError(f"sides must be letters of NSEW, got {sides!r}")
+        rules = SKY130_PHYSICAL_RULES if pdk is None else pdk.physical_rules
+        if rules is None:
+            raise ValueError("the process has no physical_rules to name the layers of the pins")
+        beside, across = rules.pin_layers
+        placed = [sides[i % len(sides)] for i in range(len(signal_names))]
         pins = []
-        for i, name in enumerate(signal_names):
-            side = sides[i % len(sides)]
-            pins.append(IOPin(name=name, direction="input", side=side, offset_um=float(i * 10)))
+        for i, (name, side) in enumerate(zip(signal_names, placed)):
+            offset = i * 10.0
+            if design is not None:
+                edge = design.die_width_um if side in "NS" else design.die_height_um
+                offset = edge * (placed[:i].count(side) + 1) / (placed.count(side) + 1)
+            layer = across if side in "NS" else beside
+            pins.append(IOPin(name=name, direction="", side=side, offset_um=offset, layer=layer))
         return pins
 
 

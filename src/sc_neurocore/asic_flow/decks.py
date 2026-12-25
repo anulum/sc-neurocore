@@ -221,6 +221,8 @@ insert_tiecells {rules.tie_high}
 insert_tiecells {rules.tie_low}
 {f"tapcell{row_cells}" if row_cells else ""}
 {FloorplanGenerator._power_grid(rules, design.power_nets)}
+# Ports with a stated place first
+if {{[file exists pins.tcl]}} {{ source pins.tcl }}
 place_pins -hor_layers {rules.pin_layers[0]} -ver_layers {rules.pin_layers[1]}
 write_db {design.top_module}_floorplan.odb
 """

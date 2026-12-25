@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6063
+expected_file_count = 6064
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24283,3 +24283,7 @@ rationale = "A recorded run with the real tools states what ran, on what, and wi
 [[file]]
 path = "tests/test_asic_flow/test_supply_with_openroad.py"
 rationale = "Each test says which fault of a supply grid the analysis has to find."
+
+[[file]]
+path = "tests/test_asic_flow/test_pins_with_openroad.py"
+rationale = "Each test states where a pin has to be, or why the step has to refuse it."

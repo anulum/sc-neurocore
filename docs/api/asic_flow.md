@@ -189,6 +189,48 @@ floorplan script stopped at the first path of the process, never loaded the cell
 and saved nothing. The next script started without a design. The numbers in both were those
 of SKY130 for every process.
 
+### State where the pins go
+
+The floorplan step finds a place for every port. State the places yourself when the block
+has to fit to its neighbours:
+
+```python
+from pathlib import Path
+
+from sc_neurocore.asic_flow.asic_flow import DesignParams, IOConstraintGenerator, IOPin
+
+pins = [
+    IOPin("clk", "input", side="N", offset_um=100.0, layer="met2"),
+    IOPin("spike_out", "output", side="E", offset_um=40.0, layer="met3"),
+]
+script = IOConstraintGenerator.generate(pins, DesignParams(top_module="sc_neurocore_top"))
+Path("pins.tcl").write_text(script, encoding="utf-8")
+```
+
+`make floorplan` runs `pins.tcl` when it lies beside the other scripts, and then places the
+remaining ports. An offset counts from the left end of the sides `N` and `S` and from the
+lower end of `E` and `W`. Each pin gets the nearest routing track, at most half a pitch
+away. `pins_<top>.txt` states both places.
+
+The wires of a layer run in one direction, and those of a pin have to meet its side at a
+right angle. For SKY130 that is `met2` for `N` and `S`, and `met3` for `E` and `W`. The
+step does not choose another layer or side for you. It ends with an error, before it places
+any pin, when
+
+- the design has no such port, or the port has another direction;
+- the wires of the layer run along the side;
+- no track lies at the offset, or two pins need the same one;
+- a side has fewer tracks than pins.
+
+It also fails when a pin did not get its place, for example because another shape is there.
+
+`IOConstraintGenerator.auto_assign` gives a list of ports places on the four sides in turn.
+With the design and the process it shares each side of the die evenly and takes the layers
+of the process.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 did not run, because OpenROAD
+refuses the option it used for the side.
+
 ## Check the timing
 
 `constraints.sdc` states the clock, a budget of a quarter of the period for every input
