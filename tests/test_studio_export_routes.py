@@ -63,7 +63,29 @@ def _svg_oracle(client: TestClient, request: dict[str, Any]) -> str:
         spikes=result["raw"]["spike_indices"],
         model_name=result["model_name"],
         dt=result["dt"],
+        description=(
+            f"{result['model_name']}, time step {result['dt']} ms, {_seed_words(result)}, "
+            f"experiment {result['run_metadata']['experiment_sha256']}"
+        ),
     )
+
+
+def _seed_words(result: dict[str, Any]) -> str:
+    """Say which seed the model ran with, or that it draws no random number."""
+    seed = result["experiment"]["randomness"]["seed"]
+    return "no random input" if seed is None else f"seed {seed}"
+
+
+def _seed_of(figure: str) -> int:
+    """Read the seed that a figure states about itself."""
+    stated = re.search(r"<desc>[^<]*, seed (\d+), experiment [0-9a-f]{64}</desc>", figure)
+    assert stated is not None, figure[:400]
+    return int(stated[1])
+
+
+def _drawn(figure: str) -> str:
+    """Return a figure without the sentence that names its experiment."""
+    return re.sub(r"<desc>[^<]*</desc>\n?", "", figure, count=1)
 
 
 def test_svg_export_applies_every_sine_request_input(tmp_path: Path) -> None:
@@ -123,33 +145,37 @@ def test_svg_markers_follow_raw_spike_times(tmp_path: Path, duration: int, metho
     assert markers == expected
 
 
-def test_svg_export_replays_seeds_and_respects_fresh_trial(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Real stochastic traces follow their requested seed or fresh entropy draw."""
+def test_svg_export_replays_seeds_and_respects_fresh_trial(tmp_path: Path) -> None:
+    """A figure states its seed, and that seed gives the same figure again."""
     client = _client(tmp_path)
     inputs = {"model_name": "PoissonNeuron", "params": {"rate_hz": 100.0}, "duration": 60.0}
-    first_seed, next_seed = 43, 79
-    replay = {**inputs, "seed": first_seed, "trial": "replay"}
+    replay = {**inputs, "seed": 43, "trial": "replay"}
     first = client.post("/api/export/svg", json=replay)
     repeat = client.post("/api/export/svg", json=replay)
     assert first.status_code == repeat.status_code == 200
     assert ">integer</text>" in first.text
     assert first.text == repeat.text == _svg_oracle(client, replay)
+    assert _seed_of(first.text) == 43
 
-    # Supply deterministic entropy at the draw boundary while exercising the
-    # real experiment resolution, fixed-step model, HTTP route and renderer.
-    draws = iter((next_seed, first_seed))
-    monkeypatch.setattr(
-        "sc_neurocore.studio.experiment_spec.secrets.randbelow", lambda _bound: next(draws)
-    )
-    fresh = {**inputs, "trial": "fresh"}
-    for seed in (next_seed, first_seed):
-        response = client.post("/api/export/svg", json=fresh)
-        assert response.status_code == 200, response.text
-        expected = _svg_oracle(client, {**inputs, "seed": seed})
-        assert response.text == expected
-        assert (response.text == first.text) is (seed == first_seed)
+    seeds = set()
+    for _trial in range(5):
+        fresh = client.post("/api/export/svg", json={**inputs, "trial": "fresh"})
+        assert fresh.status_code == 200, fresh.text
+        seed = _seed_of(fresh.text)
+        again = client.post("/api/export/svg", json={**inputs, "seed": seed, "trial": "replay"})
+        assert (
+            _drawn(again.text)
+            == _drawn(fresh.text)
+            == _drawn(_svg_oracle(client, {**inputs, "seed": seed}))
+        )
+        seeds.add(seed)
+    assert len(seeds) > 1
+
+
+def test_a_figure_of_a_deterministic_model_says_so(tmp_path: Path) -> None:
+    """A model without random numbers has no seed to state."""
+    figure = _client(tmp_path).post("/api/export/svg", json={"name": "LapicqueNeuron"}).text
+    assert "<desc>LapicqueNeuron, time step 1.0 ms, no random input, experiment " in figure
 
 
 @pytest.mark.parametrize(

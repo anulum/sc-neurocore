@@ -6029,7 +6029,7 @@
     },
     "/api/export/svg": {
       "post": {
-        "description": "Render the bounded scalar trace of the admitted catalogue experiment.",
+        "description": "Render the scalar trace of the catalogue experiment, and say which run it shows.",
         "operationId": "export_svg_api_export_svg_post",
         "requestBody": {
           "content": {

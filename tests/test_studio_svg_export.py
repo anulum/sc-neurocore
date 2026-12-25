@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from xml.etree import ElementTree
+
 import pytest
 
 from sc_neurocore.studio.svg_export import traces_to_svg
@@ -69,6 +71,16 @@ class TestTracesToSVG:
         time, states, spikes = sample_trace
         svg = traces_to_svg(time, states, spikes, model_name="AdExNeuron")
         assert "AdExNeuron" in svg
+
+    def test_description_is_text_of_the_document(self, sample_trace: Trace) -> None:
+        """Markup in a description stays text, and no description leaves no element."""
+        time, states, spikes = sample_trace
+        said = 'a < b & "c" </desc><rect/>'
+        figure = ElementTree.fromstring(traces_to_svg(time, states, spikes, description=said))
+        stated = figure.findall("{http://www.w3.org/2000/svg}desc")
+        assert [element.text for element in stated] == [said]
+        assert len(stated[0]) == 0
+        assert "<desc>" not in traces_to_svg(time, states, spikes)
 
     def test_no_model_name_omits_watermark(self, sample_trace: Trace) -> None:
         """Without a model name the drawing carries no watermark."""

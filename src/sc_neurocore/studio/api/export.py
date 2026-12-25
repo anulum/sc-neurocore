@@ -55,8 +55,14 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
         },
     )
     def export_svg(req: ModelSimulateRequest) -> Response:
-        """Render the bounded scalar trace of the admitted catalogue experiment."""
+        """Render the scalar trace of the catalogue experiment, and say which run it shows."""
         result = run_catalogue_simulation(req, context.analysis_budget)
+        seed = result["experiment"]["randomness"]["seed"]
+        shown = (
+            f"{result['model_name']}, time step {result['dt']} ms, "
+            f"{'no random input' if seed is None else f'seed {seed}'}, "
+            f"experiment {result['run_metadata']['experiment_sha256']}"
+        )
         svg = _safe(
             lambda: traces_to_svg(
                 time=result["time"],
@@ -68,6 +74,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
                 spike_times_ms=result["raw"]["spike_times_ms"],
                 model_name=result["model_name"],
                 dt=result["dt"],
+                description=shown,
             )
         )
         return Response(content=svg, media_type="image/svg+xml")

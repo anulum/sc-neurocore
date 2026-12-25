@@ -77,6 +77,11 @@ Content-Type: application/json
 }
 ```
 
+The figure says in its `<desc>` element, which is not drawn, which run it shows: the
+model, the time step, the seed and the digest of the experiment. The same request
+with this seed and `"trial": "replay"` gives the same figure, also for one that was
+exported with `"trial": "fresh"`.
+
 The route uses the same experiment resolution and synchronous limits as
 `POST /api/models/simulate`. It renders the bounded scalar display projection and
 returns `image/svg+xml`. A scripted request must send an origin allowed by
@@ -98,16 +103,17 @@ The SVG generator is also available as a Python function:
 from sc_neurocore.studio.svg_export import traces_to_svg
 
 svg = traces_to_svg(
-    time=[0.0, 0.1, 0.2, ...],
-    states={"v": [-65.0, -64.8, ...], "w": [0.0, 0.01, ...]},
-    spikes=[42, 87, 134],
+    time=[0.1, 0.2, 0.3, 0.4],
+    states={"v": [-65.0, -52.0, -58.0, -64.0], "w": [0.0, 0.01, 0.03, 0.02]},
+    spikes=[1],
     model_name="AdExNeuron",
     dt=0.1,
     width=800,
     height=400,
+    description="AdExNeuron, time step 0.1 ms",
 )
 
-with open("figure.svg", "w") as f:
+with open("figure.svg", "w", encoding="utf-8") as f:
     f.write(svg)
 ```
 
@@ -122,6 +128,7 @@ Parameters:
 | `state_units` | `dict[str, str]` | `None` | Declared unit by state name |
 | `model_name` | `str` | `""` | Watermark text (top right) |
 | `dt` | `float` | `0.1` | Timestep for spike index fallback |
+| `description` | `str` | `""` | What the figure shows, for its `<desc>` element |
 | `width` | `int` | `800` | SVG width in pixels |
 | `height` | `int` | `400` | SVG height in pixels |
 

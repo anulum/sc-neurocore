@@ -59,6 +59,11 @@ def _plot_indices(values: list[float]) -> Iterator[int]:
     yield len(values) - 1
 
 
+def _described(description: str) -> list[str]:
+    """Write the description of a figure, for a reader who has only the file."""
+    return [f"<desc>{description.translate(_ENTITIES)}</desc>"] if description else []
+
+
 def traces_to_svg(
     time: list[float],
     states: dict[str, list[float]],
@@ -70,6 +75,7 @@ def traces_to_svg(
     *,
     spike_times_ms: list[float] | None = None,
     state_units: dict[str, str] | None = None,
+    description: str = "",
 ) -> str:
     """Generate publication-quality SVG from simulation traces.
 
@@ -77,7 +83,9 @@ def traces_to_svg(
     and colour-coded polylines. Supply recorded event times in milliseconds for
     a projected trace. The positional spike indices refer to the supplied time
     series when recorded event times are absent. Supply state_units by name
-    to label the common unit of the displayed variables.
+    to label the common unit of the displayed variables. The description is not
+    drawn: it stands in the ``desc`` element of the figure, for a reader who has
+    only the file.
     """
     pad_top, pad_right, pad_bottom, pad_left = 20, 20, 40, 60
     if (
@@ -129,6 +137,7 @@ def traces_to_svg(
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" '
         f'height="{height}" viewBox="0 {-extra} {width} {height + extra}">'
     )
+    lines.extend(_described(description))
     lines.append(
         f'<rect y="{-extra}" width="{width}" height="{height + extra}" fill="{BACKGROUND}"/>'
     )

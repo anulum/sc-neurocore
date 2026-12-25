@@ -67414,14 +67414,16 @@ without declaring ``rng_state`` is not accounted for, and is reported.
 
 ## Module `studio.svg_export`
 
-### Function `traces_to_svg(time, states, spikes, model_name, dt, width, height, *, spike_times_ms, state_units)`
+### Function `traces_to_svg(time, states, spikes, model_name, dt, width, height, *, spike_times_ms, state_units, description)`
 Generate publication-quality SVG from simulation traces.
 
 Returns a complete SVG string with axes, grid, legend, spike markers,
 and colour-coded polylines. Supply recorded event times in milliseconds for
 a projected trace. The positional spike indices refer to the supplied time
 series when recorded event times are absent. Supply state_units by name
-to label the common unit of the displayed variables.
+to label the common unit of the displayed variables. The description is not
+drawn: it stands in the ``desc`` element of the figure, for a reader who has
+only the file.
 
 ---
 
