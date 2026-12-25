@@ -1679,7 +1679,7 @@ jobs:
           export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
           export SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT="$namespace/jobs"
           export SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH="$namespace/audit.jsonl"
-          export SC_NEUROCORE_STUDIO_PROJECT_ROOT="$namespace/projects"
+          export SC_NEUROCORE_STUDIO_LIVE_PROJECT_ROOT="$namespace/projects"
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-native-browsers"
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.live.config.ts equation-ir-live.spec.ts \
@@ -1707,7 +1707,7 @@ jobs:
           export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
           export SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT="$namespace/jobs"
           export SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH="$namespace/audit.jsonl"
-          export SC_NEUROCORE_STUDIO_PROJECT_ROOT="$namespace/projects"
+          export SC_NEUROCORE_STUDIO_LIVE_PROJECT_ROOT="$namespace/projects"
           export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/studio-native-browsers"
           export PLAYWRIGHT_JSON_OUTPUT_FILE="$namespace/scan.json"
           npm run test:e2e:live -- accessibility-scan-live.spec.ts --reporter=github,json \

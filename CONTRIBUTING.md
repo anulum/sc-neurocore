@@ -379,6 +379,13 @@ own configuration, which starts the servers it needs:
 | `playwright.export.config.ts` | experiment export | frontend job |
 | `playwright.timing.config.ts` | render timing | frontend job |
 
+Each run of the export, graph, live and timing configurations stores its
+projects in a folder of its own below the temporary folder and removes it at
+the end. A `SC_NEUROCORE_STUDIO_PROJECT_ROOT` of your own is left alone. To
+keep what a live run stores, name a fresh directory in
+`SC_NEUROCORE_STUDIO_LIVE_PROJECT_ROOT`. `npm run test:browser-run-folder`
+checks this for every configuration that starts the service.
+
 The event suite needs two settings that nothing else sets. It previews the
 built bundle, so run `npm run build` first:
 
@@ -427,8 +434,7 @@ SC_NEUROCORE_STUDIO_LIVE_BUILT=1 npm run test:e2e:live -- accessibility-scan-liv
 npm run test:accessibility-baseline
 ```
 
-The built-browser configuration uses an isolated project store. When supplying
-`SC_NEUROCORE_STUDIO_PROJECT_ROOT`, use a fresh directory for the scan.
+The scan uses a project store of its own, like every browser run above.
 
 Each baseline entry identifies one existing finding by view or dialogue,
 axe rule and rendered target. A new finding fails the check. A resolved

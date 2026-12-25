@@ -7,6 +7,8 @@
     "e2e/accessibilityBaseline.ts",
     "e2e/accessibilityBaseline.node-test.ts",
     "e2e/accessibilityScan.ts",
+    "e2e/browserRunFolder.ts",
+    "e2e/browserRunFolder.node-test.ts",
     "e2e/accessibility-scan-live.spec.ts",
     "e2e/admin-operator-audit-archive.spec.ts",
     "e2e/admin-operator-capabilities.spec.ts",

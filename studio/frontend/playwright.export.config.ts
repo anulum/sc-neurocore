@@ -6,10 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — built-bundle browser-to-server-to-replay export contract
 
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
+
+import { browserRunFolder } from "./e2e/browserRunFolder.ts";
 
 /**
  * Return a port from the environment, refusing anything that is not one.
@@ -38,7 +39,7 @@ const uiPort = configuredPort("SC_NEUROCORE_STUDIO_EXPORT_UI_PORT", 15_176);
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const uiOrigin = `http://127.0.0.1:${uiPort}`;
 const auditLogPath = process.env.SC_NEUROCORE_STUDIO_EXPORT_AUDIT_LOG_PATH
-  ?? join(tmpdir(), `sc-neurocore-studio-export-audit-${process.pid}.jsonl`);
+  ?? join(browserRunFolder(), "audit.jsonl");
 
 // The export receipt runs against the built bundle served by `vite preview`,
 // which proxies /api to a real Studio backend. Run `npm run build` first; the
@@ -68,6 +69,7 @@ export default defineConfig({
       command: `python -m uvicorn sc_neurocore.studio.app:create_app --factory --host 127.0.0.1 --port ${apiPort} --log-level warning`,
       env: {
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
+        SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(browserRunFolder(), "projects"),
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
       },

@@ -6,10 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — live FastAPI-to-browser catalogue-to-silicon contract
 
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
+
+import { browserRunFolder } from "./e2e/browserRunFolder.ts";
 
 /**
  * Read a port from the environment, refusing anything that is not one.
@@ -38,12 +39,12 @@ const uiPort = configuredPort("SC_NEUROCORE_STUDIO_LIVE_UI_PORT", 15_174);
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
 const uiOrigin = `http://127.0.0.1:${uiPort}`;
 const jobRoot = process.env.SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT
-  ?? join(tmpdir(), `sc-neurocore-studio-live-e2e-${process.pid}`);
-const projectRoot = process.env.SC_NEUROCORE_STUDIO_PROJECT_ROOT
-  ?? join(tmpdir(), `sc-neurocore-studio-live-projects-${process.pid}`);
+  ?? join(browserRunFolder(), "jobs");
+const projectRoot = process.env.SC_NEUROCORE_STUDIO_LIVE_PROJECT_ROOT
+  ?? join(browserRunFolder(), "projects");
 const auditLogPath = process.env.SC_NEUROCORE_STUDIO_LIVE_AUDIT_LOG_PATH
-  ?? join(tmpdir(), `sc-neurocore-studio-live-e2e-audit-${process.pid}.jsonl`);
-const benchmarkDatabankPath = join(tmpdir(), `sc-neurocore-studio-live-e2e-benchmarks-${process.pid}.jsonl`);
+  ?? join(browserRunFolder(), "audit.jsonl");
+const benchmarkDatabankPath = join(browserRunFolder(), "benchmarks.jsonl");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -87,7 +88,7 @@ export default defineConfig({
         SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: auditLogPath,
         SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: benchmarkDatabankPath,
         SC_NEUROCORE_STUDIO_JOB_ROOT: jobRoot,
-        ...(built ? { SC_NEUROCORE_STUDIO_PROJECT_ROOT: projectRoot } : {}),
+        SC_NEUROCORE_STUDIO_PROJECT_ROOT: projectRoot,
       },
       reuseExistingServer: false,
       timeout: 120_000,

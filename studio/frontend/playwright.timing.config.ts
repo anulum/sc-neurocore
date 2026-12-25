@@ -6,7 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — render timing measurement of the built Studio against the real backend
 
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
+
+import { browserRunFolder } from "./e2e/browserRunFolder.ts";
 
 /**
  * Return a port from the environment, refusing anything that is not one.
@@ -58,6 +62,7 @@ export default defineConfig({
     {
       command: `python -m uvicorn sc_neurocore.studio.app:create_app --factory --host 127.0.0.1 --port ${apiPort} --log-level warning`,
       env: {
+        SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(browserRunFolder(), "projects"),
         SC_NEUROCORE_STUDIO_CORS_ORIGINS: [apiOrigin, uiOrigin].join(","),
         SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: [apiOrigin, uiOrigin].join(","),
       },

@@ -12,13 +12,14 @@
  */
 
 import { readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-/** Where the service, which has the environment of this process, keeps its projects. */
-const PROJECTS = process.env.SC_NEUROCORE_STUDIO_PROJECT_ROOT ?? join(homedir(), ".sc-neurocore", "studio", "projects");
+import { browserRunFolder } from "./browserRunFolder";
+
+/** Where the service that this run started keeps its projects. */
+const PROJECTS = join(browserRunFolder(), "projects");
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {

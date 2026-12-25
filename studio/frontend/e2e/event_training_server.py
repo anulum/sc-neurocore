@@ -21,10 +21,10 @@ import uvicorn
 from sc_neurocore.datasets.encoders import EventBinning
 from sc_neurocore.datasets.manifest import build_manifest
 from sc_neurocore.datasets.splits import group_split
-from sc_neurocore.studio import project
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.event_training_contract import EventTrainingContract
 from sc_neurocore.studio.platform import build_default_studio_runtime_settings
+from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from tests.event_dataset_support import write_nmnist
 
 
@@ -51,8 +51,8 @@ def main() -> None:
     )
     (root / "event_data.json").write_text(json.dumps(contract.to_dict()), encoding="utf-8")
     os.environ["SC_NEUROCORE_STUDIO_DATASET_ROOT"] = str(recordings)
-    # Only the existing storage path is isolated; routes and workspace logic stay real.
-    project._PROJECTS_DIR = str(root / "projects")
+    # Set for this process, so that a folder the operator exported does not receive the projects.
+    os.environ[PROJECT_ROOT_ENV] = str(root / "projects")
     app = create_app(
         replace(build_default_studio_runtime_settings(), job_root_path=str(root / "jobs"))
     )
