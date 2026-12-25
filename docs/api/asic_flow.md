@@ -606,9 +606,12 @@ for removed code.
 
 ## Verification and benchmark evidence
 
-The focused suite contains 244 tests and covers all 663 statements and 98 branches
-across the 13 package files. Its synthesis and equivalence tests run Yosys, its timing
-tests OpenSTA. It locks the historical facade, exclusive symbol ownership, the real
+With Yosys, OpenSTA, OpenROAD and KLayout installed, the focused suite of 707 tests covers
+all 929 statements and 160 branches across the 14 package files. Synthesis and equivalence
+run in Yosys, timing in OpenSTA, placement, routing and supply in OpenROAD, and the masks and
+their checks in KLayout. Tests whose tool is missing are skipped.
+
+The suite locks the historical facade, exclusive symbol ownership, the real
 import DAG, pickle paths, package API, removed false mirrors, clock-port SDC exclusion,
 verified per-PDK Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals,
 and live benchmark hashes.
@@ -616,9 +619,9 @@ and live benchmark hashes.
 `benchmarks/bench_asic_flow.py` compares the package with an earlier commit over 30 interleaved cold processes (`--allow-output-change`,
 `evidence_class: local_source_behaviour_change_diagnostics`). The committed
 capture takes `286381c12`, the last published commit before the flow reached
-checked masks. The candidate emits a deterministic 54,468-byte
+checked masks. The candidate emits a deterministic 55,143-byte
 canonical payload at SHA-256
-`8fa98f25917048f5a50750b2e778fa61335ac6a35a69c874096dd0c3403ede64` against the
+`76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855` against the
 10,535-byte baseline of that commit
 (`7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25`).
 The committed capture used CPU affinity without exclusive isolation while the

@@ -3886,7 +3886,7 @@
       "expected_values": {
         "comparison.baseline_generated_sha256": "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25",
         "comparison.generated_output_byte_identical": false,
-        "comparison.generated_sha256": "8fa98f25917048f5a50750b2e778fa61335ac6a35a69c874096dd0c3403ede64",
+        "comparison.generated_sha256": "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855",
         "configuration.iterations": 30,
         "configuration.warmups": 2,
         "evidence_class": "local_source_behaviour_change_diagnostics",
@@ -3901,7 +3901,7 @@
         "polyglot_applicability.rust": "removed_nonfunctional_generated_mirror",
         "schema_version": "sc-neurocore.asic-flow-modularisation-benchmark.v1",
         "source_file_count": 14,
-        "source_sha256": "67d8422a4cf6932d646b8e9b3523afd3a6f07f1f4a470d577faa95b4a990d7e7"
+        "source_sha256": "5a6a92d938b1df4de2d062d8e6d46f904fe673e127249276ba2a75137f9a1d80"
       },
       "id": "asic-flow-modularisation-local-diagnostics",
       "required_numbers": [

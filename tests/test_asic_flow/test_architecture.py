@@ -260,5 +260,5 @@ def test_benchmark_evidence_is_bound_to_live_sources() -> None:
         "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25"
     )
     assert comparison["generated_sha256"] == (
-        "8fa98f25917048f5a50750b2e778fa61335ac6a35a69c874096dd0c3403ede64"
+        "76245f7c68e5939c63425de01c5daf7a627a0fbce498c36df4a0a0ef97c22855"
     )
