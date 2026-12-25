@@ -1673,7 +1673,8 @@ jobs:
         run: |
           namespace="$RUNNER_TEMP/studio-equation-browser"
           mkdir -p "$namespace"/{tmp,config,data,state,cache}
-          export TMPDIR="$namespace/tmp"
+          TMPDIR="$(mktemp -d "$namespace/tmp/run.XXXXXXXX")"
+          export TMPDIR
           export XDG_CONFIG_HOME="$namespace/config" XDG_DATA_HOME="$namespace/data"
           export XDG_STATE_HOME="$namespace/state" XDG_CACHE_HOME="$namespace/cache"
           export SC_NEUROCORE_STUDIO_LIVE_JOB_ROOT="$namespace/jobs"
@@ -1683,7 +1684,8 @@ jobs:
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.live.config.ts equation-ir-live.spec.ts \
             hardware-catalogue-live.spec.ts catalogue-to-silicon-live.spec.ts \
-            analysis-plot-live.spec.ts candidate-authoring-live.spec.ts candidate-jobs-live.spec.ts \
+            benchmark-contribution-live.spec.ts analysis-plot-live.spec.ts \
+            candidate-authoring-live.spec.ts candidate-jobs-live.spec.ts \
             training-preregistration-live.spec.ts training-conversion-live.spec.ts \
             --output="$namespace/playwright"
 

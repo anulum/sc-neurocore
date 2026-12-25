@@ -394,7 +394,13 @@ npx playwright test --config playwright.event.config.ts
 Playwright invocations with the configurations they name and the file lists
 they pass. It fails when a live spec runs under no configuration that starts
 its backend, when the mocked default run selects one, and when the event suite
-runs without those two settings.
+runs without those two settings. The live job uses a fresh temporary directory
+for the benchmark consent test so that a previous contribution cannot affect
+the leaderboard. Before the installed browser run, both release workflows
+also compare Playwright's unfiltered case list with the actual workflow
+selections, including filters forwarded through npm. The inventory lists
+manual render timings separately. Discovery checks selection only. The
+browser reports record which cases passed.
 
 ### Studio accessibility scan
 

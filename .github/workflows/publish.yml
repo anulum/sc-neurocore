@@ -172,6 +172,9 @@ jobs:
           mkdir -p "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT"
           sha256sum ../../dist/sc_neurocore-*.whl > "$SC_NEUROCORE_STUDIO_INSTALLED_TEST_ROOT/wheel.sha256"
           npx playwright install --with-deps chromium
+          SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT="$(mktemp -d "$RUNNER_TEMP/event-discovery.XXXXXXXX")"
+          export SC_NEUROCORE_STUDIO_EVENT_TEST_ROOT
+          "$SC_NEUROCORE_STUDIO_INSTALLED_PYTHON" -I ../../tests/test_tools/test_ci_live_browser_specs_contract.py
           npx playwright test --config playwright.installed.config.ts
       - name: Verify every required installed browser journey passed
         if: always() && steps.installed_browser.outcome != 'skipped'
