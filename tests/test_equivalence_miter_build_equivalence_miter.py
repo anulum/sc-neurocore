@@ -45,12 +45,52 @@ class TestBuildEquivalenceMiter:
     def test_reset_counter_holds_reset_then_releases(self) -> None:
         """A reset counter holds reset for the given cycles, then releases it."""
         miter = build_equivalence_miter("dut_mod", "ref_mod", _lif_ports(), reset_cycles=3)
-        assert "localparam integer RESET_CYCLES = 3;" in miter
+        assert "localparam [7:0] RESET_CYCLES = 8'd3;" in miter
         assert "reg [7:0] rst_cnt = 0;" in miter
         assert "wire rst_n = (rst_cnt >= RESET_CYCLES);" in miter
         # No simulation-only constructs that would over-constrain the checker.
         assert "initial" not in miter
         assert "#5" not in miter
+
+    @pytest.mark.skipif(shutil.which("iverilog") is None, reason="Icarus runs the reset trace")
+    def test_reset_width_and_release_through_saturation(self, tmp_path: Path) -> None:
+        """Each legal duration releases once and stays released after counter saturation."""
+        source = ["`timescale 1ns / 1ps"]
+        for name in ("left", "right"):
+            source.append(
+                f"module {name}(input clk, input rst_n, output spike); "
+                "assign spike = rst_n; endmodule"
+            )
+        ports = parse_module_interface(source[1], "left")
+        instances = []
+        for clocks in range(1, 256):
+            source.append(
+                build_equivalence_miter(
+                    "left", "right", ports, miter_name=f"pair_{clocks}", reset_cycles=clocks
+                )
+            )
+            instances.append(
+                f"pair_{clocks} p{clocks}(clk);\n"
+                f"initial if ($bits(p{clocks}.RESET_CYCLES) != $bits(p{clocks}.rst_cnt)) "
+                f'$fatal(1, "reset width at {clocks}");\n'
+                f"always @(negedge clk) if (p{clocks}.rst_n !== (elapsed >= {clocks})) "
+                f'$fatal(1, "reset at {clocks} after %d clocks", elapsed);'
+            )
+        source.append("module bench; reg clk = 0; integer elapsed = 0;")
+        source.extend(instances)
+        source.append(
+            "initial repeat (258) begin #1; clk = 1; #1; elapsed = elapsed + 1; clk = 0; end "
+            "endmodule"
+        )
+        (tmp_path / "reset.sv").write_text("\n".join(source), encoding="utf-8")
+        for command in (
+            ["iverilog", "-g2012", "-s", "bench", "-o", "sim", "reset.sv"],
+            ["vvp", "sim"],
+        ):
+            result = subprocess.run(
+                command, cwd=tmp_path, capture_output=True, text=True, timeout=time_limit(60)
+            )
+            assert result.returncode == 0, result.stdout + result.stderr
 
     def test_asserts_every_output_pair_after_reset(self) -> None:
         """Every output pair is asserted equal once reset is released."""

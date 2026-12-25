@@ -64,8 +64,9 @@ modules are compared only once both have been driven into their reset state.
 
 The first comparison lies at depth `reset_cycles + 2`. A bounded check that ends
 earlier would compare nothing and pass for any two modules, so `prove_equivalence`
-refuses it with `ValueError`. The counter stops at 255, the largest `reset_cycles`
-that `build_equivalence_miter` accepts.
+refuses it with `ValueError`. The counter and the reset duration are both unsigned eight-bit values.
+The counter stops at 255, the largest `reset_cycles` that
+`build_equivalence_miter` accepts.
 
 ### Bounded user IR equivalence
 

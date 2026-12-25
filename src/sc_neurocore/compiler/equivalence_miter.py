@@ -401,7 +401,7 @@ def build_equivalence_miter(
         "`timescale 1ns / 1ps\n"
         "\n"
         f"module {miter_name}(\n    {header}\n);\n"
-        f"    localparam integer {reset_length} = {reset_cycles};\n"
+        f"    localparam [7:0] {reset_length} = 8'd{reset_cycles:d};\n"
         f"    reg [7:0] {reset_count} = 0;\n"
         f"    always @(posedge {clock}) if ({reset_count} < 8'hFF) "
         f"{reset_count} <= {reset_count} + 8'd1;\n"
