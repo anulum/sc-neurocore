@@ -631,6 +631,15 @@ class TestTheReplayThatJudgesARequest:
         with pytest.raises(ExperimentRejected, match="pass a seed for a replay"):
             _spec(**replay_without_a_draw(request))
 
+    def test_a_model_that_draws_nothing_is_judged_as_it_was_asked(self) -> None:
+        """A deterministic model has no seed to choose, so only the trial becomes a replay."""
+        request = {"name": "LapicqueNeuron", "duration": 4.0, "params": {"tau": 9.0}}
+        fresh = replay_without_a_draw({**request, "trial": "fresh"})
+        assert fresh == {**request, "trial": "replay", "seed": None}
+        judged, asked = _spec(**fresh), _spec(**request)
+        assert judged["experiment_sha256"] == asked["experiment_sha256"]
+        assert judged["randomness"]["seed"] is None
+
     def test_equations_need_no_model(self) -> None:
         """The noise of equations has a default seed of its own."""
         request = {"equations": NOISY, "init": {"v": 0.0}, "duration": 4.0, "dt": 0.1}
