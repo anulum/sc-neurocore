@@ -113,6 +113,7 @@ describe("ViewTabs", () => {
     await act(async () => { root?.unmount(); await Promise.resolve(); });
     root = createRoot(container);
     performance.clearMarks();
+    // A page without User Timing has no such method; this DOM has it. The case above reads its real marks.
     Object.defineProperty(performance, "mark", { configurable: true, value: undefined });
     try {
       await show("trace");

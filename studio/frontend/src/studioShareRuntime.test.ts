@@ -86,6 +86,9 @@ describe("copying a link", () => {
     expect(await clipboard.readText()).toBe("something else");
   });
 
+  // A page over plain http has no clipboard, and a page around the Studio may have replaced it. This DOM always has
+  // one that works, so the others are put in its place. The cases above use the real one, and
+  // share-link-live.spec.ts uses that of a browser.
   it.each(links.flatMap((link) => [
     { ...link, offer: "no clipboard", value: undefined },
     { ...link, offer: "a clipboard that is null", value: null },
@@ -98,6 +101,7 @@ describe("copying a link", () => {
   });
 
   it("offers no clipboard where the page is given no navigator", () => {
+    // No browser is without a navigator, so none can be opened for this. The cases above use the real one.
     const { navigator: own } = globalThis;
     Object.defineProperty(globalThis, "navigator", { configurable: true, value: undefined });
     try {

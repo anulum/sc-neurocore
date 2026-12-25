@@ -166,6 +166,7 @@ describe("the mark for the first drawing of the catalogue", () => {
     await told(() => host.textContent).toContain(`${String(catalogue.length)}/${String(catalogue.length)} models`);
     const usual = drawn();
     performance.clearMarks();
+    // A page without User Timing has no such method; this DOM has it. The case above reads its real marks.
     Object.defineProperty(performance, "mark", { configurable: true, value: undefined });
     try {
       await reopen();

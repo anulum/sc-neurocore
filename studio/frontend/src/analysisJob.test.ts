@@ -179,6 +179,18 @@ describe("reduceAnalysisJob", () => {
     },
   );
 
+  it.each([
+    ["no result", null, "analysis_result_not_object"],
+    ["a result that does not say what it is", { schema_version: "nope" }, "analysis_metadata_missing"],
+    ["fewer rates than currents", { ...fiResult, rates: [0] }, "fi_curve_length_mismatch"],
+  ] as const)("shows nothing of a completed job that brings %s", (_name, result, error) => {
+    let state = reduceAnalysisJob(initialAnalysisJobState(), { type: "submit_started", analysis: "fi_curve" });
+    state = reduceAnalysisJob(state, { type: "submit_succeeded", receipt: receipt() });
+    state = reduceAnalysisJob(state, { type: "poll", record: jobRecord({ status: "completed", result }) });
+    expect(state).toMatchObject({ phase: "malformed", error, result: null });
+    expect(canSubmitAnalysisJob(state)).toBe(true);
+  });
+
   it("rejects poll id/kind mismatch as malformed without success result", () => {
     let state = reduceAnalysisJob(initialAnalysisJobState(), {
       type: "submit_started",

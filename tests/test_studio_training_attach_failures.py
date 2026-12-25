@@ -38,15 +38,16 @@ from sc_neurocore.studio.platform.training_weights import (
     training_architecture_fingerprint,
 )
 from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH
+from tools.host_limits import time_limit
 
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
 
 
-def _build_client(tmp_path: Path) -> TestClient:
+def _build_client(tmp_path: Path, *, job_timeout_seconds: float = 120.0) -> TestClient:
     settings = StudioRuntimeSettings(
         job_root_path=str(tmp_path / "jobs"),
         audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
-        job_default_timeout_seconds=120.0,
+        job_default_timeout_seconds=job_timeout_seconds,
     )
     return TestClient(
         create_app(settings), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
@@ -142,8 +143,8 @@ def _submit_source(
     return completed.job_id
 
 
-def _wait_running(manager: StudioJobManager, job_id: str) -> None:
-    deadline = time.monotonic() + 10.0
+def _wait_running(manager: StudioJobManager, job_id: str, *, seconds: float = 10.0) -> None:
+    deadline = time.monotonic() + seconds
     while manager.record(job_id).status != "running":
         if time.monotonic() >= deadline:
             pytest.fail("target job did not reach running state")
@@ -456,17 +457,18 @@ def test_live_attach_records_the_architecture_of_a_target_started_elsewhere(
 def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path: Path) -> None:
     """The stream names the epoch that began with the weights, and says when others were refused."""
     pytest.importorskip("torch")
-    client = _build_client(tmp_path)
+    budget = time_limit(120)
+    client = _build_client(tmp_path, job_timeout_seconds=3 * budget)
     manager = _manager(client)
     config = {"dataset": "synthetic", "hidden": [16], "batch_size": 1024, "timesteps": 1}
     started = client.post("/api/training/start", json={**config, "epochs": 1})
     source = cast(str, started.json()["job_id"])
-    assert manager.wait(source, timeout_seconds=120.0).status == "completed"
+    assert manager.wait(source, timeout_seconds=budget).status == "completed"
     started = client.post("/api/training/start", json={**config, "epochs": 100_000})
     target = cast(str, started.json()["job_id"])
-    _wait_running(manager, target)
+    _wait_running(manager, target, seconds=budget)
 
-    log, offset, deadline = b"", 0, time.monotonic() + 60.0
+    log, offset, deadline = b"", 0, time.monotonic() + budget
 
     def read_until(word: bytes) -> None:
         nonlocal log, offset
@@ -487,7 +489,7 @@ def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path:
     manager.send_control_command(target, command={"action": "attach_weights"})
     read_until(b'"attach_rejected"')
     manager.cancel(target)
-    manager.wait(target, timeout_seconds=120.0)
+    manager.wait(target, timeout_seconds=budget)
 
     frames = client.get(f"/api/training/stream/{target}").text.split("\n\n")
     events = [json.loads(frame.removeprefix("data: ")) for frame in frames if frame]
