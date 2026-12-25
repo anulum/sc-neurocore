@@ -19,6 +19,7 @@ from typing import Any
 
 from sc_neurocore.neurons.descriptor_tiers import SILICON_RUNGS, completeness_tiers, is_perfect
 from sc_neurocore.neurons.equation_builder import SUPPORTED_METHODS
+from sc_neurocore.neurons.model_catalogue import descriptor_snapshot
 from sc_neurocore.neurons.model_identity import identity_registry
 from sc_neurocore.neurons.model_descriptor import (
     ModelDescriptor,
@@ -733,7 +734,8 @@ def list_models() -> list[dict[str, Any]]:
         return cached
     with _models_build_lock:
         if _models_cache is None:
-            _models_cache = _build_model_list()
+            with descriptor_snapshot():
+                _models_cache = _build_model_list()
         return _models_cache
 
 

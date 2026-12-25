@@ -20,6 +20,10 @@ drifts from the implementation.
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -37,6 +41,25 @@ DESCRIPTOR_DIR = Path(__file__).resolve().parent / "model_descriptors"
 _DESCRIPTOR_PATHS = {
     name: DESCRIPTOR_DIR / f"{canonical_model_name(name)}.toml" for name in _CLASS_TO_MODULE
 }
+
+
+_build_payloads: ContextVar[dict[Path, dict[str, Any] | None] | None] = ContextVar(
+    "descriptor_build_payloads", default=None
+)
+
+
+@contextmanager
+def descriptor_snapshot() -> Iterator[None]:
+    """Read each descriptor once while assembling a synchronous catalogue.
+
+    Readers receive independent payloads. The first successful read or absence
+    holds only for this build. A parse or I/O failure still reaches its caller.
+    """
+    token = _build_payloads.set({})
+    try:
+        yield
+    finally:
+        _build_payloads.reset(token)
 
 
 def descriptor_path(class_name: str) -> Path:
@@ -89,6 +112,16 @@ def load_descriptor_payload(class_name: str) -> dict[str, Any] | None:
     path = _DESCRIPTOR_PATHS.get(class_name)
     if path is None:
         return None
+    snapshot = _build_payloads.get()
+    if snapshot is None:
+        return _read_payload(path)
+    if path not in snapshot:
+        snapshot[path] = _read_payload(path)
+    return deepcopy(snapshot[path])
+
+
+def _read_payload(path: Path) -> dict[str, Any] | None:
+    """Read one installed descriptor, allowing an absent file."""
     if not path.is_file():
         return None
     with path.open("rb") as handle:

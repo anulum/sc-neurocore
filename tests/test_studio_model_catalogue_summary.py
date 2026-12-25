@@ -8,6 +8,11 @@
 
 """Focused descriptor-backed model catalogue contracts."""
 
+from pathlib import Path
+
+from sc_neurocore.neurons.model_catalogue import descriptor_snapshot, load_descriptor_payload
+from tests.studio_linked_installation import run_in_installation
+from tests.studio_model_descriptor_installation import installation_with_descriptors
 from sc_neurocore.studio.models import _introspected_summary
 from typing import cast
 from sc_neurocore.studio.models import get_model_detail
@@ -239,3 +244,51 @@ def test_detail_verified_block_names_every_facet_status() -> None:
     assert facets["synthesis"]["status"] == "located"
     assert facets["ppa"]["status"] == "not-declared"
     assert facets["class_validated"]["declared"] is True
+
+
+_BUILD = """
+import json
+import sys
+from pathlib import Path
+
+from sc_neurocore.studio.model_catalogue import get_model_detail, list_models, ModelMetadataError
+
+descriptor = Path(sys.argv[1])
+reads: list[str] = []
+
+def observe(event: str, args: tuple[object, ...]) -> None:
+    '''Count real descriptor reads in the isolated interpreter.'''
+    if event == "open" and args[0] == str(descriptor) and args[1] == "r":
+        reads.append(str(descriptor))
+
+sys.addaudithook(observe)
+row = next(item for item in list_models() if item["name"] == "AdExNeuron")
+build_reads = len(reads)
+descriptor.write_text("[metadata", encoding="utf-8")
+try:
+    get_model_detail("AdExNeuron")
+except ModelMetadataError:
+    print(json.dumps({"row": row, "reads": build_reads}))
+else:
+    raise AssertionError("A detail request reused the old descriptor")
+"""
+
+
+def test_catalogue_reads_descriptor_once_and_detail_detects_later_damage(tmp_path: Path) -> None:
+    """A listed model keeps its clock and identity, and a fresh detail detects damage."""
+    source, descriptor = installation_with_descriptors(tmp_path / "installation", "AdExNeuron")
+    result = run_in_installation(source, _BUILD, str(descriptor))
+    assert result["row"]["module"] == "adex"
+    assert result["row"]["dt"] == 0.1
+    assert result["reads"] == 1
+
+
+def test_descriptor_readers_keep_independent_metadata() -> None:
+    """One reader editing nested metadata cannot change another reader's model identity."""
+    with descriptor_snapshot():
+        first = load_descriptor_payload("AdExNeuron")
+        assert first is not None
+        first["metadata"]["module"] = "other"
+        second = load_descriptor_payload("AdExNeuron")
+        assert second is not None
+        assert second["metadata"]["module"] == "adex"

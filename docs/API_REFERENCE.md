@@ -35567,6 +35567,12 @@ fully_curated_parameters:
 - **to_public_dict**()
   - Return a JSON-compatible coverage summary.
 
+### Function `descriptor_snapshot()`
+Read each descriptor once while assembling a synchronous catalogue.
+
+Readers receive independent payloads. The first successful read or absence
+holds only for this build. A parse or I/O failure still reaches its caller.
+
 ### Function `descriptor_path(class_name)`
 Return the committed descriptor path for a model class.
 
