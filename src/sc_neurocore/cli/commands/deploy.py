@@ -294,7 +294,7 @@ def run_auto_synthesis(
         Top-module name.
     cfg : dict[str, str]
         Device family, part, package, and tool configuration.
-    sources : Sequence[str] or None, optional
+    sources : Sequence[str] | None, default=None
         Verilog files to read, relative to ``output_dir``. ``None`` reads the
         deployment layout that ``deploy`` writes: every ``hdl/*.v`` plus
         ``<top_module>.sv``. ``compile`` passes the one ``<module>.v`` it writes.
@@ -339,7 +339,7 @@ def run_auto_synthesis(
         return False
     if result.returncode != 0:
         print("  Yosys synthesis failed:")
-        _print_stderr_tail(result.stderr)
+        _print_tool_errors(result.stderr)
         return False
     for line in result.stdout.splitlines():
         if any(k in line for k in ("Number of cells", "Number of wires", "LUT", "SB_")):
@@ -376,7 +376,7 @@ def run_auto_synthesis(
         return False
     if pnr_result.returncode != 0:
         print("  PnR failed (nextpnr error). Synthesis JSON still available.")
-        _print_stderr_tail(pnr_result.stderr)
+        _print_tool_errors(pnr_result.stderr)
         return False
     print(f"  PnR succeeded: {placed_file}")
 
@@ -397,7 +397,7 @@ def run_auto_synthesis(
     bin_path = os.path.join(output_dir, bitstream_file)
     if pack_result.returncode != 0 or not os.path.exists(bin_path):
         print(f"  Bitstream packing failed ({pack_tool} wrote no {bitstream_file}).")
-        _print_stderr_tail(pack_result.stderr)
+        _print_tool_errors(pack_result.stderr)
         return False
     size_kb = os.path.getsize(bin_path) / 1024
     print(f"  Bitstream: {bin_path} ({size_kb:.1f} KB)")
@@ -439,9 +439,14 @@ def _run_flow_step(
         return None
 
 
-def _print_stderr_tail(stderr: str | None) -> None:
-    """Print the last five lines of a tool's standard error."""
-    for line in (stderr or "").splitlines()[-5:]:
+def _print_tool_errors(stderr: str | None) -> None:
+    """Print the first five errors a tool names, or its last five lines if it names none.
+
+    nextpnr writes a histogram of the timing slack after its errors, so the end of
+    its output does not say why it failed.
+    """
+    lines = (stderr or "").splitlines()
+    for line in [line for line in lines if "ERROR:" in line][:5] or lines[-5:]:
         print(f"    {line}")
 
 

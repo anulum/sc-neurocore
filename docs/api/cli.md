@@ -606,6 +606,13 @@ Supported targets are `ice40`, `ecp5`, `artix7`, `zynq`, and `web`. The first
 two emit Yosys/nextpnr build files, Artix-7/Zynq emit a Vivado Tcl project, and
 `web` delegates to the browser-deployment builder.
 
+With Yosys installed, `deploy` also synthesises an `ice40` or `ecp5` project,
+and with nextpnr it places and routes it. A step that fails is shown with the
+error its tool names, the project is kept, and the command exits with status 1.
+nextpnr asks for a clock of 12 MHz by default. On `ice40` the generated neuron
+meets it with Yosys 0.70 and misses it with Yosys 0.33, the version of Ubuntu
+24.04, which writes a larger circuit for the division by the time constant.
+
 Collect synthesis evidence:
 
 ```bash
