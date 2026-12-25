@@ -15,6 +15,11 @@ revision no longer has the digest it was written against, is marked, never
 silently shown as if it still applied. Comments are appended to one line-per-
 comment file beside the workspace's revisions and are never rewritten; a reply
 names the comment it answers, which must be on the same revision.
+
+The whole file is judged before it is shown and before a comment is appended.
+Every line must hold one comment with an id of its own, and a reply must answer
+an earlier comment on its revision; otherwise a comment would be shown twice, or
+not at all. A damaged file is refused as a whole and kept as it is.
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.workspace_schema import flush_directory
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 
 REVIEW_SCHEMA_VERSION = "studio.workspace-review.v1"
@@ -44,7 +50,17 @@ class WorkspaceReviewMissing(KeyError):
 
 
 class WorkspaceReviewStorageError(RuntimeError):
-    """Stored review or revision data cannot support a trustworthy comment."""
+    """Stored review or revision data cannot support a trustworthy comment.
+
+    Its text names the damaged place and never what is stored there.
+    """
+
+    def to_public_detail(self) -> dict[str, str]:
+        """Return the public error detail, which holds no path and no stored text."""
+        return {
+            "error": "workspace_review_damaged",
+            "reason": f"{self}. No comment was shown or added, and the file is unchanged.",
+        }
 
 
 @dataclass(frozen=True)
@@ -65,14 +81,15 @@ def _path(store: WorkspaceStore, name: str) -> Path:
     return store.workspace_dir(name) / REVIEW_FILE
 
 
-def _read_comment(line: str) -> ReviewComment:
+def _read_comment(line: str, number: int) -> ReviewComment:
     """Validate persisted fields before they become a public review record."""
+    invalid = f"line {number} of {REVIEW_FILE} holds no complete comment"
     try:
         record: object = json.loads(line)
-    except json.JSONDecodeError as exc:
-        raise WorkspaceReviewStorageError("Unreadable workspace review record") from exc
+    except (ValueError, RecursionError) as exc:
+        raise WorkspaceReviewStorageError(invalid) from exc
     if not isinstance(record, dict):
-        raise WorkspaceReviewStorageError("Invalid workspace review record")
+        raise WorkspaceReviewStorageError(invalid)
     comment_id: object = record.get("comment_id")
     revision: object = record.get("revision")
     digest: object = record.get("state_sha256")
@@ -99,29 +116,70 @@ def _read_comment(line: str) -> ReviewComment:
         or (reply_to is not None and not isinstance(reply_to, str))
         or "reply_to" not in record
     ):
-        raise WorkspaceReviewStorageError("Invalid workspace review record")
+        raise WorkspaceReviewStorageError(invalid)
     try:
         for text in (comment_id, author, body, reply_to or ""):
             text.encode("utf-8")
     except UnicodeEncodeError as exc:
-        raise WorkspaceReviewStorageError("Invalid workspace review text") from exc
+        raise WorkspaceReviewStorageError(invalid) from exc
     return ReviewComment(comment_id, revision, digest, author, float(created_at), body, reply_to)
 
 
 def _read(store: WorkspaceStore, name: str) -> list[ReviewComment]:
-    """Read LF-delimited JSON review records, treating a missing file as empty."""
+    """Read and judge the LF-delimited review records, treating a missing file as empty."""
     path = _path(store, name)
     comments: list[ReviewComment] = []
+    revisions: dict[str, int] = {}
     try:
         with path.open(encoding="utf-8", newline="\n") as handle:
-            for line in handle:
-                if line.strip():
-                    comments.append(_read_comment(line))
+            for number, line in enumerate(handle, start=1):
+                if not line.strip():
+                    continue
+                comment = _read_comment(line, number)
+                if comment.comment_id in revisions:
+                    raise WorkspaceReviewStorageError(
+                        f"line {number} of {REVIEW_FILE} repeats the id of an earlier comment"
+                    )
+                if (
+                    comment.reply_to is not None
+                    and revisions.get(comment.reply_to) != comment.revision
+                ):
+                    raise WorkspaceReviewStorageError(
+                        f"line {number} of {REVIEW_FILE} answers no earlier comment on its revision"
+                    )
+                revisions[comment.comment_id] = comment.revision
+                comments.append(comment)
     except FileNotFoundError:
         return []
     except (OSError, UnicodeError) as exc:
-        raise WorkspaceReviewStorageError("Unreadable workspace review file") from exc
+        raise WorkspaceReviewStorageError(f"{REVIEW_FILE} cannot be read") from exc
     return comments
+
+
+def _append(path: Path, line: str) -> None:
+    """Add one line to the file, or leave the file as it was when that fails.
+
+    A last line without its line feed is completed first, so that two records never share
+    a line.
+    """
+    with path.open("a+b", buffering=0) as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(size - 1, 0))
+        joint = "\n" if handle.read(1) not in (b"", b"\n") else ""
+        rest = memoryview(f"{joint}{line}\n".encode())
+        try:
+            while rest:
+                rest = rest[handle.write(rest) :]
+            os.fsync(handle.fileno())
+            if not size:
+                flush_directory(path.parent)
+        except OSError:
+            handle.truncate(size)
+            raise
+
+
+def _unreadable_revision(revision: int) -> str:
+    return f"revision {revision}, which the review is about, cannot be read"
 
 
 def add_comment(
@@ -163,7 +221,9 @@ def add_comment(
     WorkspaceReplaced
         The name does not hold the project ``project_id`` any more.
     WorkspaceReviewStorageError
-        Persisted review or revision data is unreadable; nothing is appended.
+        Persisted review or revision data is damaged; nothing is appended.
+    OSError
+        The comment could not be stored; the file is as it was before.
     """
     text = body.strip()
     if not text or len(text) > MAX_COMMENT_CHARS:
@@ -183,7 +243,7 @@ def add_comment(
         except KeyError as exc:
             raise WorkspaceReviewMissing(name) from exc
         except (ValueError, TypeError, OverflowError) as exc:
-            raise WorkspaceReviewStorageError("Unreadable workspace review revision") from exc
+            raise WorkspaceReviewStorageError(_unreadable_revision(revision)) from exc
         comments = _read(store, name)
         if reply_to is not None and not any(
             comment.comment_id == reply_to and comment.revision == revision for comment in comments
@@ -199,11 +259,7 @@ def add_comment(
             body=text,
             reply_to=reply_to,
         )
-        path = _path(store, name)
-        with path.open("a", encoding="utf-8", newline="\n") as handle:
-            handle.write(json.dumps(asdict(comment), sort_keys=True, ensure_ascii=False) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
+        _append(_path(store, name), json.dumps(asdict(comment), sort_keys=True, ensure_ascii=False))
     return comment
 
 
@@ -217,7 +273,7 @@ def list_comments(
     WorkspaceReviewMissing
         The workspace does not exist.
     WorkspaceReviewStorageError
-        Existing review records or their saved revisions cannot be read safely.
+        Existing review records or their saved revisions are damaged.
     """
     if not store.exists(name):
         raise WorkspaceReviewMissing(name)
@@ -236,7 +292,7 @@ def list_comments(
                     digests[comment.revision] = None
                 except (ValueError, TypeError, OverflowError) as exc:
                     raise WorkspaceReviewStorageError(
-                        "Unreadable workspace review revision"
+                        _unreadable_revision(comment.revision)
                     ) from exc
             current = digests[comment.revision]
             entries.append(

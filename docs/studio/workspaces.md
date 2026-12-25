@@ -357,16 +357,33 @@ they answer, and adds comments and replies.
 
 An empty or oversized comment, invalid UTF-8 text, invalid project name or
 reply to another revision receives HTTP 422 with the refusal's explanation.
-A missing workspace or requested revision receives HTTP 404. An unreadable
-review file, malformed stored comment or unreadable saved revision receives
-HTTP 500 with `{"detail":"Internal error"}`. Corrupt storage is preserved for
-recovery; a new comment is not appended to it. A writer that cannot acquire
-the workspace lock receives the retryable `workspace_busy` HTTP 503 response.
+A missing workspace or requested revision receives HTTP 404. A writer that cannot
+acquire the workspace lock receives the retryable `workspace_busy` HTTP 503 response.
+
+Studio reads all comments of a project before it shows them or adds one. Each line
+of `review.jsonl` must hold a complete comment with an id of its own, and a reply
+must answer an earlier comment on the same revision. If a line does not, or if a
+reviewed revision cannot be read, listing and commenting are refused with HTTP 500,
+which names the place:
+
+```json
+{
+  "detail": {
+    "error": "workspace_review_damaged",
+    "reason": "line 3 of review.jsonl answers no earlier comment on its revision. No comment was shown or added, and the file is unchanged."
+  }
+}
+```
+
+Repair that line or restore the file from a backup; the other comments are intact.
+A last line that is complete but lacks its line feed is not damage: the next comment
+starts on a line of its own. If the disk refuses a new comment, the file stays as it
+was.
 
 Library callers can distinguish `WorkspaceReviewRefused` and
 `ProjectNameRefused` (both `ValueError` subclasses), `WorkspaceReviewMissing`
 (`KeyError`) and `WorkspaceReviewStorageError` (`RuntimeError`). Only the
-deliberate refusals become explanatory HTTP 422 responses; decoder and
+deliberate refusals become explanatory HTTP 422 responses; stored text, decoder and
 filesystem diagnostics remain internal.
 
 ## Deleting and restoring

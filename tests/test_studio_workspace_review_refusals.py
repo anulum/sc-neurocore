@@ -11,7 +11,6 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
 from pathlib import Path
 from threading import Event, Thread
 
@@ -19,37 +18,37 @@ import pytest
 from starlette.testclient import TestClient
 
 from sc_neurocore.refusals import AuthoredRefusal
-from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.project import comment_on_revision, review_comments
-from sc_neurocore.studio.project_paths import PROJECT_ROOT_ENV
 from sc_neurocore.studio.workspace_lock import DEFAULT_LOCK_TIMEOUT
 from sc_neurocore.studio.workspace_review import MAX_COMMENT_CHARS, REVIEW_FILE
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
+from tests.test_studio_workspace_listing import client as client
+from tests.test_studio_workspace_listing import root as root
 
 STATE = {"sourceMode": "model", "selectedModelName": "AdExNeuron"}
+FIRST_LINE = "line 1 of review.jsonl holds no complete comment"
+
+
+def _damaged(place: str) -> dict[str, dict[str, str]]:
+    """Return the public answer for a damaged place in the stored review data."""
+    reason = f"{place}. No comment was shown or added, and the file is unchanged."
+    return {"detail": {"error": "workspace_review_damaged", "reason": reason}}
+
+
 POST = "/api/project/study/revisions/1/comments"
 GET = "/api/project/study/comments"
 
 
 @pytest.fixture
-def workspace(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, Path]]:
+def workspace(client: TestClient, root: Path) -> tuple[TestClient, Path]:
     """Save two real revisions through the app in an isolated project directory."""
-    root = tmp_path / "projects"
-    monkeypatch.setenv(PROJECT_ROOT_ENV, str(root))
-    with TestClient(
-        create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
-    ) as client:
-        for revision, state in enumerate([STATE, {**STATE, "selectedModelName": "LIFNeuron"}]):
-            response = client.post(
-                "/api/project/save",
-                json={
-                    "name": "study",
-                    "state": state,
-                    "expected_revision": revision or None,
-                },
-            )
-            assert response.status_code == 200, response.text
-        yield client, root / "study"
+    for revision, state in enumerate([STATE, {**STATE, "selectedModelName": "LIFNeuron"}]):
+        response = client.post(
+            "/api/project/save",
+            json={"name": "study", "state": state, "expected_revision": revision or None},
+        )
+        assert response.status_code == 200, response.text
+    return client, root / "study"
 
 
 @pytest.mark.parametrize(
@@ -124,14 +123,30 @@ def test_actual_missing_target_keeps_404(
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
 @pytest.mark.parametrize(
-    "payload",
-    [b"{PRIVATE-REVIEW-FAULT\n", b"{}\n", b"[]\n", b"null\n", b"\xffPRIVATE-REVIEW-FAULT\n"],
-    ids=["malformed-json", "missing-fields", "array", "null", "invalid-utf8"],
+    ("payload", "place"),
+    [
+        (b"{PRIVATE-REVIEW-FAULT\n", FIRST_LINE),
+        (b"{}\n", FIRST_LINE),
+        (b"[]\n", FIRST_LINE),
+        (b"null\n", FIRST_LINE),
+        (b'{"revision": ' + b"9" * 5000 + b"}\n", FIRST_LINE),
+        (b"[" * 100_000 + b"\n", FIRST_LINE),
+        (b"\xffPRIVATE-REVIEW-FAULT\n", "review.jsonl cannot be read"),
+    ],
+    ids=[
+        "malformed-json",
+        "missing-fields",
+        "array",
+        "null",
+        "endless-number",
+        "endless-nesting",
+        "invalid-utf8",
+    ],
 )
-def test_unreadable_comment_storage_is_a_generic_internal_error(
-    workspace: tuple[TestClient, Path], method: str, payload: bytes
+def test_unreadable_comment_storage_names_only_its_place(
+    workspace: tuple[TestClient, Path], method: str, payload: bytes, place: str
 ) -> None:
-    """Real corrupt bytes produce safe 500s and are retained for recovery."""
+    """Real corrupt bytes give a 500 without the stored text and are kept for recovery."""
     client, directory = workspace
     path = directory / REVIEW_FILE
     path.write_bytes(payload)
@@ -141,7 +156,7 @@ def test_unreadable_comment_storage_is_a_generic_internal_error(
         json={"body": "Reply", "reply_to": "unknown-comment"} if method == "POST" else None,
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged(place)
     assert path.read_bytes() == payload
     with pytest.raises(RuntimeError, match="review") as raised:
         review_comments("study")
@@ -188,7 +203,7 @@ def test_malformed_stored_record_never_becomes_a_public_comment(
         json={"body": "Reply", "reply_to": "unknown-comment"} if method == "POST" else None,
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged(FIRST_LINE)
     assert path.read_bytes() == payload
 
 
@@ -206,7 +221,7 @@ def test_directory_at_review_file_is_an_error(
         json={"body": "Comment"} if method == "POST" else None,
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged("review.jsonl cannot be read")
     assert path.is_dir() and not list(path.iterdir())
 
 
@@ -232,7 +247,7 @@ def test_corrupt_saved_revision_is_not_a_comment_refusal(
         json={"body": "A valid review."} if method == "POST" else None,
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged("revision 1, which the review is about, cannot be read")
     assert path.read_bytes() == payload
     assert (review_path.read_bytes() if review_path.exists() else None) == before
 
@@ -277,7 +292,7 @@ def test_a_new_root_comment_cannot_append_to_corrupt_history(
     path.write_bytes(before)
     response = client.post(POST, json={"body": "A new root."})
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged(FIRST_LINE)
     assert path.read_bytes() == before
 
 
@@ -310,7 +325,7 @@ def test_required_nullable_reply_field_and_forward_compatible_extra_field(
     path.write_bytes(payload)
     response = client.get(GET)
     assert response.status_code == 500
-    assert response.json() == {"detail": "Internal error"}
+    assert response.json() == _damaged(FIRST_LINE)
     assert path.read_bytes() == payload
 
 

@@ -30,6 +30,7 @@ from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
 from sc_neurocore.studio.workspace_portability import WorkspaceValueNotPortable
+from sc_neurocore.studio.workspace_review import WorkspaceReviewStorageError
 from sc_neurocore.studio.workspace_store import (
     WorkspaceConflict,
     WorkspaceRecoveryNeeded,
@@ -61,6 +62,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
     A :class:`WorkspaceValueNotPortable` becomes HTTP 422 with the place of the value that a
     project cannot carry, so that it can be found and repaired.
 
+    A :class:`WorkspaceReviewStorageError` becomes HTTP 500 with the damaged place, because
+    the caller can neither cause nor avoid it but must know why the comments are missing.
+
     A :class:`WorkspaceLockTimeout` becomes HTTP 503: another writer held the
     workspace for the whole bounded wait, nothing was written, and the same
     request can be retried. It is translated here rather than left to the
@@ -88,6 +92,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
     except WorkspaceLockTimeout as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
+    except WorkspaceReviewStorageError as exc:
+        logger.error("Stored review data is damaged: %s", exc)
+        raise HTTPException(status_code=500, detail=exc.to_public_detail()) from None
     except (
         WorkspaceValueNotPortable,
         TrainingConfigError,

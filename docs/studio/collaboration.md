@@ -96,7 +96,7 @@ back with the revision number and `state_sha256` they are bound to, so that the
 author can match them to their own revision.
 
 If a review cannot be read because its stored records or saved revision are
-damaged, the API reports `Internal error` and retains the files for recovery.
+damaged, the API names the damaged place and retains the files for recovery.
 It does not present corrupt history as an empty review or a missing revision.
 Correctable comment and reply refusals retain their explanation; see the
 [workspace error contract](workspaces.md#reviewing-a-revision).

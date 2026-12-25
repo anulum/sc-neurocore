@@ -131,6 +131,31 @@ def dump_canonical(document: Mapping[str, Any]) -> str:
     return json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True, allow_nan=False)
 
 
+def flush_directory(directory: Path) -> None:
+    """Make a new name in a directory survive a power loss.
+
+    A filesystem that reports that it cannot do this is accepted.
+
+    Parameters
+    ----------
+    directory : Path
+        Directory in which a file was created or replaced.
+
+    Raises
+    ------
+    OSError
+        The directory cannot be opened, or its synchronisation failed.
+    """
+    descriptor = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP):
+            raise
+    finally:
+        os.close(descriptor)
+
+
 def write_atomic(path: Path, payload: str) -> None:
     """Write one file so a reader never sees a partial one.
 
@@ -143,7 +168,7 @@ def write_atomic(path: Path, payload: str) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Target file. Its parent directory must exist.
     payload : str
         Complete file contents.
@@ -166,14 +191,7 @@ def write_atomic(path: Path, payload: str) -> None:
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
-    directory_fd = os.open(directory, os.O_RDONLY)
-    try:
-        os.fsync(directory_fd)
-    except OSError as exc:
-        if exc.errno not in (errno.EINVAL, errno.ENOSYS, errno.ENOTSUP, errno.EOPNOTSUPP):
-            raise
-    finally:
-        os.close(directory_fd)
+    flush_directory(directory)
 
 
 def parse_document(path: Path, *, directory: int | None = None) -> Any:

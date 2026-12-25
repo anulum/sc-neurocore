@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5979
+expected_file_count = 5981
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23947,3 +23947,11 @@ rationale = "The service's average around spikes keeps the window rule that the 
 [[file]]
 path = "tests/test_studio_workspace_project_identity.py"
 rationale = "A view of a deleted project does not write into the project that has its name now."
+
+[[file]]
+path = "tests/test_studio_workspace_review_storage.py"
+rationale = "A comment is appended on a line of its own, and only to a history that can be read."
+
+[[file]]
+path = "tests/studio_workspace_review_durability.py"
+rationale = "A comment is on the disk when it is reported, or its file is as it was before."

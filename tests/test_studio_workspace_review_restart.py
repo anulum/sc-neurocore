@@ -168,7 +168,7 @@ def test_restarted_backend_preserves_unreadable_history_for_recovery(
         for operation, endpoint, payload in (("GET", COMMENTS, None), ("POST", post, reply)):
             refused = second.request(operation, endpoint, headers=owner, json=payload)
             assert refused.status_code == 500
-            assert refused.json() == {"detail": "Internal error"}
+            assert refused.json()["detail"]["error"] == "workspace_review_damaged"
             assert review_file.read_bytes() == truncated
         review_file.write_bytes(backup)
         continued = second.post(post, headers=owner, json=reply)

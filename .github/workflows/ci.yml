@@ -2079,6 +2079,7 @@ jobs:
           python -m coverage run \
             -m pytest --no-cov -q --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
             tests/studio_workspace_durability.py \
+            tests/studio_workspace_review_durability.py \
             tests/test_studio_workspace_routes.py \
             tests/test_studio_integration_project.py \
             tests/test_studio_project_manifest.py \
@@ -2793,6 +2794,7 @@ jobs:
             tests/test_studio_workspace_review.py \
             tests/test_studio_workspace_review_refusals.py \
             tests/test_studio_workspace_review_restart.py \
+            tests/test_studio_workspace_review_storage.py \
             --basetemp="$namespace/pytest"
           python -m coverage combine
           python -m coverage report
