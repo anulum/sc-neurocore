@@ -55,6 +55,19 @@ HEATMAP: dict[str, Any] = {
     "y_steps": 3,
 }
 
+STREAMED: dict[str, Any] = {
+    "model_name": "AdExNeuron",
+    "param_x": "a",
+    "x_min": 1.0,
+    "x_max": 4.0,
+    "x_steps": 3,
+    "param_y": "b",
+    "y_min": 1.0,
+    "y_max": 4.0,
+    "y_steps": 3,
+    "duration": 5.0,
+}
+
 
 @pytest.fixture
 def studio(tmp_path: Path) -> Iterator[tuple[TestClient, Path]]:
@@ -148,3 +161,46 @@ def test_descending_heatmap_axes_are_a_grid_and_run(studio: tuple[TestClient, Pa
     body = response.json()
     assert body["x_values"] == pytest.approx([-55.0, -65.0, -75.0])
     assert body["y_values"] == pytest.approx([-70.0, -75.0, -80.0])
+
+
+def _streamed(client: TestClient, config: dict[str, Any]) -> dict[str, Any]:
+    """Return the last frame of a heatmap on the live connection."""
+    with client.websocket_connect(
+        "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+    ) as socket:
+        socket.send_json({"op": "heatmap", "config": config})
+        while (frame := socket.receive_json())["type"] in ("progress", "heartbeat"):
+            pass
+    return dict(frame)
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_a_streamed_heatmap_axis_without_span_is_refused(
+    studio: tuple[TestClient, Path], axis: str
+) -> None:
+    """The live connection names the axis as the route does and starts no point."""
+    client, _ = studio
+    config = {**STREAMED, f"{axis}_min": 2.0, f"{axis}_max": 2.0}
+    frame = _streamed(client, config)
+    assert (frame["type"], frame["msg"]) == ("error", "Invalid request")
+    assert frame["detail"] == {
+        "error": "invalid_request",
+        "reason": (
+            f"{axis} axis bounds must differ: equal minimum and maximum would run "
+            f"every point of the {axis} axis on one parameter value"
+        ),
+    }
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_a_streamed_axis_of_one_step_needs_no_span(
+    studio: tuple[TestClient, Path], axis: str
+) -> None:
+    """One value repeats nothing: the stream measures the row or column of the other axis."""
+    client, _ = studio
+    config = {**STREAMED, f"{axis}_min": 2.0, f"{axis}_max": 2.0, f"{axis}_steps": 1}
+    frame = _streamed(client, config)
+    assert frame["type"] == "complete", frame
+    result = frame["result"]
+    assert result[f"{axis}_values"] == [2.0]
+    assert result["total_points"] == 3

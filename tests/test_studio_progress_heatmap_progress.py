@@ -668,6 +668,7 @@ def test_bad_parameter_cannot_complete_as_silence(client: TestClient) -> None:
     _, frame = _stream(client, body)
     assert frame["type"] == "error"
     assert frame["detail"] == detail
+    assert frame["msg"] == detail["reason"] == "Heatmap sweep failed for 12/12 points."
     assert detail["failed_points"] == detail["total_points"] == 12
     assert detail["failure_rate"] == 1.0
     assert len(detail["failures"]) == 8
@@ -675,7 +676,7 @@ def test_bad_parameter_cannot_complete_as_silence(client: TestClient) -> None:
         "grid_index": [0, 0],
         "param_x_value": 0.01,
         "param_y_value": -8.0,
-        "reason": "Invalid simulation input",
+        "reason": "params.unknown_param: unknown parameter",
     }
     assert "result" not in frame
     job = client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": body})

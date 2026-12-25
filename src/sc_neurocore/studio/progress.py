@@ -19,7 +19,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
 from fastapi import HTTPException, WebSocketDisconnect
 from pydantic import (
@@ -30,6 +30,7 @@ from pydantic import (
     StrictInt,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
 from sc_neurocore.neurons.seed_domain import SeedOutOfDomain
@@ -47,6 +48,7 @@ from sc_neurocore.studio.api.schemas import (
     PositiveFiniteFloat,
     StudioProtocol,
     StudioTrial,
+    require_axis_span,
 )
 from sc_neurocore.studio.characterize import (
     CHARACTERIZE_MAX_PARAMS,
@@ -58,6 +60,7 @@ from sc_neurocore.studio.experiment_spec import ExperimentRejected
 from sc_neurocore.studio.firing_pattern import classify_firing_pattern
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.platform import AnalysisBudget, StudioRuntimeSettings
+from sc_neurocore.studio.request_faults import first_fault
 
 logger = logging.getLogger("sc_neurocore.studio.progress")
 
@@ -186,6 +189,15 @@ class WsHeatmapConfig(BaseModel):
         """Validate sweep endpoints and current as finite numbers."""
         return _require_finite_number(value)
 
+    @model_validator(mode="after")
+    def _refuse_an_axis_without_span(self) -> Self:
+        """Refuse equal bounds as the route does; an axis of one value has no span to state."""
+        if self.x_steps > 1:
+            require_axis_span("x", self.x_min, self.x_max)
+        if self.y_steps > 1:
+            require_axis_span("y", self.y_min, self.y_max)
+        return self
+
 
 def _is_cancelled(cancel_event: threading.Event | None) -> bool:
     """Return whether a worker has been signalled to stop."""
@@ -225,8 +237,32 @@ def _public_progress_error(exc: Exception) -> str:
         return "Invalid simulation input"
     if isinstance(exc, ModelSimulationFailure):
         return "Simulation failed"
+    if isinstance(exc, HeatmapRefused):
+        return str(exc)
     logger.exception("Studio WebSocket progress worker failed")
     return "Progress operation failed"
+
+
+def _error_frame(exc: Exception) -> dict[str, Any]:
+    """Return the last frame of a failed operation.
+
+    A refusal carries the detail that the direct route answers with, so that both name the
+    same field and reason.
+    """
+    frame: dict[str, Any] = {"type": "error", "msg": _public_progress_error(exc)}
+    if isinstance(
+        exc, (ExperimentRejected, HeatmapRefused, ModelInputError, ModelSimulationFailure)
+    ):
+        frame["detail"] = exc.to_public_detail()
+    return frame
+
+
+def _invalid_request_frame(error: ValidationError) -> dict[str, Any]:
+    """Return the frame that names the first wrong field of a configuration."""
+    field, reason = first_fault(error)
+    place = {"field": field} if field else {}
+    detail = {"error": "invalid_request", **place, "reason": reason}
+    return {"type": "error", "msg": "Invalid request", "detail": detail}
 
 
 class _ProgressStopped(Exception):
@@ -262,7 +298,7 @@ def _characterize_with_progress(
     except _ProgressStopped:
         return
     except Exception as exc:
-        emit(q, {"type": "error", "msg": _public_progress_error(exc)})
+        emit(q, _error_frame(exc))
 
 
 class _HeatmapStopped(Exception):
@@ -301,14 +337,8 @@ def _heatmap_with_progress(
         emit({"type": "complete", "pct": 100, "result": result})
     except _HeatmapStopped:
         return
-    except HeatmapRefused as exc:
-        emit({"type": "error", "msg": str(exc), "detail": exc.to_public_detail()})
-    except ExperimentRejected as exc:
-        emit(
-            {"type": "error", "msg": _public_progress_error(exc), "detail": exc.to_public_detail()}
-        )
     except Exception as exc:
-        emit({"type": "error", "msg": _public_progress_error(exc)})
+        emit(_error_frame(exc))
 
 
 def _scan_with_progress(
@@ -396,7 +426,7 @@ def _scan_with_progress(
     except Exception as exc:
         _emit_progress(
             q,
-            {"type": "error", "msg": _public_progress_error(exc)},
+            _error_frame(exc),
             cancel_event,
             put_timeout=put_timeout,
             max_wait=max_wait,
@@ -569,12 +599,8 @@ async def ws_progress_handler(
             return
         try:
             char_cfg = WsCharacterizeConfig.model_validate(raw_config)
-        except ValidationError:
-            await _send_error_and_close(
-                websocket,
-                {"type": "error", "msg": "Invalid request"},
-                code=1008,
-            )
+        except ValidationError as refusal:
+            await _send_error_and_close(websocket, _invalid_request_frame(refusal), code=1008)
             return
         param_count = min(len(char_cfg.params or {}), CHARACTERIZE_MAX_PARAMS)
         try:
@@ -609,12 +635,8 @@ async def ws_progress_handler(
             return
         try:
             heat_cfg = WsHeatmapConfig.model_validate(raw_config)
-        except ValidationError:
-            await _send_error_and_close(
-                websocket,
-                {"type": "error", "msg": "Invalid request"},
-                code=1008,
-            )
+        except ValidationError as refusal:
+            await _send_error_and_close(websocket, _invalid_request_frame(refusal), code=1008)
             return
         heat_request = {
             "equations": None,

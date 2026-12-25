@@ -59,6 +59,7 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
     WorkerRunRefused,
 )
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
+from sc_neurocore.studio.request_faults import first_fault
 
 AnalysisKind = Literal["fi_curve", "bifurcation", "heatmap", "sensitivity", "simulate"]
 _SWEEP_REQUESTS: dict[
@@ -109,11 +110,8 @@ class AnalysisJobValidationError(ValueError):
 def _explained(refusal: Exception) -> dict[str, str | None]:
     """Return the model, the field and the reason of a refused payload."""
     if isinstance(refusal, ValidationError):
-        first = refusal.errors(include_url=False, include_context=False, include_input=False)[0]
-        return {
-            "field": ".".join(str(part) for part in first["loc"]),
-            "reason": first["msg"].removeprefix("Value error, "),
-        }
+        field, reason = first_fault(refusal)
+        return {"field": field, "reason": reason}
     if isinstance(refusal, ModelInputError):
         return {"model": refusal.model, "field": refusal.field, "reason": refusal.reason}
     if isinstance(refusal, ModelSimulationFailure):

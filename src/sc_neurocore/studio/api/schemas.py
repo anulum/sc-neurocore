@@ -326,11 +326,28 @@ class SynthesisTerminalRequest(BaseModel):
     verilog: str = Field(min_length=1, max_length=2 * 1024 * 1024)
 
 
-#: Refusal of a parameter sweep whose bounds are equal, for one axis.
-_NO_SPAN = (
-    "{axis} axis bounds must differ: equal minimum and maximum would run every point of the "
-    "{axis} axis on one parameter value"
-)
+def require_axis_span(axis: str, lower: float, upper: float) -> None:
+    """Refuse a sweep axis with equal bounds, which would run every point on one value.
+
+    Parameters
+    ----------
+    axis : str
+        Name of the axis in the refusal.
+    lower : float
+        First value of the axis.
+    upper : float
+        Last value of the axis.
+
+    Raises
+    ------
+    ValueError
+        The bounds are equal.
+    """
+    if lower == upper:
+        raise ValueError(
+            f"{axis} axis bounds must differ: equal minimum and maximum would run every point of "
+            f"the {axis} axis on one parameter value"
+        )
 
 
 class BifurcationRequest(BaseModel):
@@ -364,8 +381,7 @@ class BifurcationRequest(BaseModel):
     @model_validator(mode="after")
     def _refuse_a_sweep_without_span(self) -> Self:
         """Refuse equal bounds, which would run every point on one configuration."""
-        if self.sweep_min == self.sweep_max:
-            raise ValueError(_NO_SPAN.format(axis="sweep"))
+        require_axis_span("sweep", self.sweep_min, self.sweep_max)
         return self
 
 
@@ -764,9 +780,8 @@ class HeatmapRequest(BaseModel):
     @model_validator(mode="after")
     def _refuse_an_axis_without_span(self) -> Self:
         """Refuse an axis with equal bounds, which would repeat one row or column."""
-        for axis, lower, upper in (("x", self.x_min, self.x_max), ("y", self.y_min, self.y_max)):
-            if lower == upper:
-                raise ValueError(_NO_SPAN.format(axis=axis))
+        require_axis_span("x", self.x_min, self.x_max)
+        require_axis_span("y", self.y_min, self.y_max)
         return self
 
 

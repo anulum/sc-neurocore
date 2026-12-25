@@ -17,11 +17,10 @@ import numpy as np
 import pytest
 
 from sc_neurocore.studio.analysis import HeatmapRefused
-from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
+from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.models import simulate_model
 from sc_neurocore.studio.simulation import current_trace
 from tests.studio_analysis_support import (
-    _make_current_trace,
     frequency_response,
     heatmap_2d,
     simulate,
@@ -64,14 +63,14 @@ class TestSimulationProtocols:
 
     def test_sine_protocol_trace_has_ac_current(self) -> None:
         """A sine protocol swings between about -2 and 2 from zero."""
-        trace = _make_current_trace("sine", 2.0, 1000, dt=1.0, frequency_hz=10.0)
+        trace = current_trace("sine", 2.0, 1000, dt=1.0, frequency_hz=10.0)
         assert trace[0] == pytest.approx(0.0)
         assert max(trace) == pytest.approx(2.0, rel=0.02)
         assert min(trace) == pytest.approx(-2.0, rel=0.02)
 
     def test_a_biased_sine_oscillates_about_its_bias(self) -> None:
         """A biased sine swings between about 5 and 15 from its bias of 10."""
-        trace = _make_current_trace("sine", 5.0, 1000, dt=1.0, frequency_hz=10.0, bias=10.0)
+        trace = current_trace("sine", 5.0, 1000, dt=1.0, frequency_hz=10.0, bias=10.0)
         assert trace[0] == pytest.approx(10.0)
         assert max(trace) == pytest.approx(15.0, rel=0.02)
         assert min(trace) == pytest.approx(5.0, rel=0.02)
@@ -122,7 +121,7 @@ class TestSimulationProtocols:
     def test_a_bias_is_refused_for_any_protocol_but_the_sine(self) -> None:
         """A bias on a protocol other than the sine is rejected with ValueError."""
         with pytest.raises(ValueError, match="sine protocol only"):
-            _make_current_trace("constant", 5.0, 10, bias=1.0)
+            current_trace("constant", 5.0, 10, bias=1.0)
 
     def test_frequency_response_drives_a_biased_sine_on_a_real_run(self) -> None:
         """The frequency response drives a biased sine and reports positive rates and gains."""
@@ -150,50 +149,37 @@ class TestSimulationProtocols:
         assert result["contract"]["domain"] == "complete"
 
     def test_heatmap_2d_returns_failure_metadata_on_success(self) -> None:
-        """A complete heatmap sweep reports no failed points and the expected rates."""
-
-        def fake_simulate(**cfg: Any) -> dict[str, Any]:
-            """Stand in for a simulation and return a synthetic rate."""
-            params = cfg["params"]
-            return {"stats": {"rate_hz": float(params["ix"] + params["iy"])}}
-
+        """An integrator needs 1 / (rise * gain) steps, so every rate of the grid is known."""
         result = heatmap_2d(
-            fake_simulate,
-            base_config={"params": {"baseline": 1.0}},
-            param_x="ix",
-            x_min=1.0,
-            x_max=2.0,
+            simulate,
+            base_config={
+                "equations": ["dv/dt = rise * gain * scale"],
+                "threshold": "v >= 1",
+                "reset": "v = 0",
+                "params": {"scale": 1.0},
+                "dt": 1.0,
+                "duration": 16.0,
+            },
+            param_x="rise",
+            x_min=0.25,
+            x_max=0.5,
             x_steps=2,
-            param_y="iy",
-            y_min=10.0,
-            y_max=20.0,
+            param_y="gain",
+            y_min=0.5,
+            y_max=1.0,
             y_steps=2,
         )
         assert result["failed_points"] == 0
         assert result["total_points"] == 4
         assert result["failure_rate"] == 0.0
-        assert result["rates"] == [[11.0, 12.0], [21.0, 22.0]]
+        assert result["rates"] == [[125.0, 250.0], [250.0, 500.0]]
 
     def test_heatmap_2d_fails_closed_with_diagnostics(self) -> None:
-        """A heatmap sweep with a failing point raises with its diagnostics."""
-
-        def fake_simulate(**cfg: Any) -> dict[str, Any]:
-            """Stand in for a simulation and return a synthetic rate."""
-            params = cfg["params"]
-            if params["ix"] == 2.0 and params["iy"] == 20.0:
-                raise ModelSimulationFailure(
-                    model="Izhikevich2007Neuron",
-                    backend="python",
-                    step=1,
-                    time_ms=0.1,
-                    diagnostic="Non-finite state v",
-                )
-            return {"stats": {"rate_hz": 1.0}}
-
+        """One pair of values divides by zero, and the grid names that point and the reason."""
         with pytest.raises(HeatmapRefused) as exc_info:
             heatmap_2d(
-                fake_simulate,
-                base_config={"params": {}},
+                simulate,
+                base_config={"equations": ["dv/dt = 1 / (40 - ix * iy)"], "duration": 1.0},
                 param_x="ix",
                 x_min=1.0,
                 x_max=2.0,
@@ -215,29 +201,39 @@ class TestSimulationProtocols:
                 "grid_index": [1, 1],
                 "param_x_value": 2.0,
                 "param_y_value": 20.0,
-                "reason": "Simulation failed",
+                "reason": "the equation divides by zero",
             }
         ]
 
     def test_heatmap_checks_numeric_grid_before_using_the_simulator(self) -> None:
-        """An empty axis has no measurements and cannot reach the simulator."""
-
-        def no_simulation(**_: Any) -> dict[str, Any]:
-            pytest.fail("An empty heatmap axis must be rejected before simulation")
-            return {}
-
+        """An empty axis is refused as such, although no point of it could be simulated."""
         with pytest.raises(HeatmapRefused, match="at least one point"):
-            heatmap_2d(no_simulation, {}, "a", 0.0, 1.0, 0, "b", 0.0, 1.0, 2)
+            heatmap_2d(simulate, {}, "a", 0.0, 1.0, 0, "b", 0.0, 1.0, 2)
+        with pytest.raises(TypeError, match="equations"):
+            heatmap_2d(simulate, {}, "a", 0.0, 1.0, 2, "b", 0.0, 1.0, 2)
 
-    @pytest.mark.parametrize("invalid_rate", [-1.0, float("nan")])
-    def test_invalid_rates_abort_heatmap_without_a_result(self, invalid_rate: float) -> None:
-        """A malformed numerical result is a terminal fault."""
+    @pytest.mark.parametrize(("drive", "measure"), [(0.5, "change"), (0.0, "ratio")])
+    def test_invalid_rates_abort_heatmap_without_a_result(self, drive: float, measure: str) -> None:
+        """A change of a rate can be negative and a ratio undefined; neither is a rate."""
 
-        def invalid_observation(**_: Any) -> dict[str, Any]:
-            return {"stats": {"rate_hz": invalid_rate}}
+        def compared(**config: Any) -> dict[str, Any]:
+            """Compare a real run with a run at twice its drive."""
+            slow, fast = (
+                np.float64(simulate(**config, current=level)["stats"]["rate_hz"])
+                for level in (drive, 2.0 * drive)
+            )
+            with np.errstate(invalid="ignore"):
+                return {"stats": {"rate_hz": slow - fast if measure == "change" else slow / fast}}
 
+        config = {
+            "equations": ["dv/dt = a * b * I"],
+            "threshold": "v >= 1",
+            "reset": "v = 0",
+            "dt": 1.0,
+            "duration": 16.0,
+        }
         with pytest.raises(RuntimeError, match="invalid firing rate"):
-            heatmap_2d(invalid_observation, {}, "a", 0.0, 1.0, 2, "b", 0.0, 1.0, 2)
+            heatmap_2d(compared, config, "a", 0.5, 1.0, 2, "b", 0.5, 1.0, 2)
 
     def test_stats_have_isi_histogram(self) -> None:
         """Simulation statistics include an ISI histogram with counts."""
@@ -251,6 +247,5 @@ class TestSimulationProtocols:
             duration=200.0,
             current=30.0,
         )
-        if r["spike_count"] >= 3:
-            assert r["stats"]["isi_histogram"] is not None
-            assert "counts" in r["stats"]["isi_histogram"]
+        assert r["spike_count"] >= 3
+        assert sum(r["stats"]["isi_histogram"]["counts"]) == r["spike_count"] - 1

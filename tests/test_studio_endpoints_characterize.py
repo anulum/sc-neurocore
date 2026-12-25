@@ -231,7 +231,78 @@ class TestCharacterizeEndpoint:
             "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
         ) as socket:
             socket.send_json({"op": "characterize", "config": request})
-            assert socket.receive_json() == {"type": "error", "msg": "Invalid simulation input"}
+            assert socket.receive_json() == {
+                "type": "error",
+                "msg": "Invalid simulation input",
+                "detail": response.json()["detail"],
+            }
+
+    @pytest.mark.parametrize(
+        ("changes", "field"),
+        [
+            ({"name": "WangBuzsakiNeuron", "dt": 0.5}, "dt"),
+            ({"params": {"nope": 1.0}}, "params.nope"),
+            ({"name": "NoSuchNeuron"}, "name"),
+            ({"duration": 0.01}, "duration"),
+        ],
+    )
+    def test_the_live_connection_names_the_reason_of_the_route(
+        self, client: TestClient, changes: dict[str, Any], field: str
+    ) -> None:
+        """A refused characterisation ends its stream with the detail that the route answers."""
+        request = {"name": "AdExNeuron", **changes}
+        response = client.post("/api/characterize", json=request)
+        assert response.status_code == 422, response.text
+        detail = response.json()["detail"]
+        assert detail["field"] == field and detail["reason"]
+        assert _stream(client, request)["detail"] == detail
+
+    @pytest.mark.parametrize(
+        ("operation", "config", "detail"),
+        [
+            (
+                "characterize",
+                {"name": "AdExNeuron", "duration": "long"},
+                {
+                    "error": "invalid_request",
+                    "field": "duration",
+                    "reason": "Input should be a valid number",
+                },
+            ),
+            (
+                "heatmap",
+                {
+                    "name": "AdExNeuron",
+                    "param_x": "a",
+                    "x_min": 1.0,
+                    "x_max": 1.0,
+                    "param_y": "b",
+                    "y_min": 1.0,
+                    "y_max": 2.0,
+                },
+                {
+                    "error": "invalid_request",
+                    "reason": (
+                        "x axis bounds must differ: equal minimum and maximum would run every "
+                        "point of the x axis on one parameter value"
+                    ),
+                },
+            ),
+        ],
+    )
+    def test_a_wrong_configuration_is_named_before_the_stream_starts(
+        self, client: TestClient, operation: str, config: dict[str, Any], detail: dict[str, str]
+    ) -> None:
+        """The frame names the wrong field, or the rule that the whole request breaks."""
+        with client.websocket_connect(
+            "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+        ) as socket:
+            socket.send_json({"op": operation, "config": config})
+            assert socket.receive_json() == {
+                "type": "error",
+                "msg": "Invalid request",
+                "detail": detail,
+            }
 
     def test_numerical_faults_in_actual_model_samples_do_not_become_silence(
         self, client: TestClient
@@ -268,6 +339,7 @@ class TestCharacterizeEndpoint:
         assert _stream(client, {**request, "current": failed_currents[-1]}) == {
             "type": "error",
             "msg": "Simulation failed",
+            "detail": detail,
         }
 
     @pytest.mark.parametrize(("protocol", "expected"), [("sine", 3), ("constant", 7)])

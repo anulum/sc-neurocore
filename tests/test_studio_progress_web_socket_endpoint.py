@@ -122,27 +122,35 @@ class TestWebSocketEndpoint:
             assert frame == {
                 "type": "error",
                 "msg": "seed: the model accepts integers in [0, 65535]",
+                "detail": detail,
             }
 
     def test_ws_characterize_keeps_other_seed_rejections_generic(self, client: TestClient) -> None:
         """Supplying two valid seeds is a request error without a declared-range explanation."""
+        config = {
+            "name": "PoissonNeuron",
+            "params": {"seed": 42, "rate_hz": 100},
+            "seed": 43,
+            "duration": 20,
+        }
+        refused = client.post("/api/models/simulate", json=config)
+        assert refused.status_code == 422
         with client.websocket_connect("/ws/progress") as ws:
             ws.send_json(
                 {
                     "op": "characterize",
-                    "config": {
-                        "name": "PoissonNeuron",
-                        "params": {"seed": 42, "rate_hz": 100},
-                        "seed": 43,
-                        "duration": 20,
-                    },
+                    "config": config,
                 }
             )
             for _ in range(12):
                 frame = ws.receive_json()
                 if frame["type"] in ("complete", "error"):
                     break
-            assert frame == {"type": "error", "msg": "Invalid simulation input"}
+            assert frame == {
+                "type": "error",
+                "msg": "Invalid simulation input",
+                "detail": refused.json()["detail"],
+            }
 
     def test_ws_rejects_unconfigured_origin(self) -> None:
         """An unconfigured origin is closed with 1008."""

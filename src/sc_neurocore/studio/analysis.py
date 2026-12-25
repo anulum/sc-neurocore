@@ -542,9 +542,9 @@ def heatmap_2d(
                             "grid_index": [j, i],
                             "param_x_value": xv,
                             "param_y_value": yv,
-                            "reason": "Invalid simulation input"
+                            "reason": str(exc)
                             if isinstance(exc, ModelInputError)
-                            else "Simulation failed",
+                            else exc.diagnostic,
                         }
                     )
         rates.append(row)

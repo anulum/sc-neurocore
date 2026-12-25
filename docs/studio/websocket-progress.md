@@ -54,6 +54,12 @@ never requires tokens in query strings.
 | `error` | msg, optional detail | Operation failed |
 | `heartbeat` | — | Connection alive, worker still running |
 
+A refused characterisation or heatmap ends with an `error` frame whose `detail`
+is the one that the HTTP route answers for the same request: the model, the
+`field` and the `reason`. A configuration with a wrong field is answered with
+`Invalid request`, and its `detail` names the first wrong `field` and the
+`reason`; the refused value itself is not repeated.
+
 A catalogue seed outside its declared range returns a terminal error with the
 accepted integer bounds in `msg`. The message uses the model's declaration.
 
@@ -130,9 +136,10 @@ A measured 0 Hz records a simulation with no spikes.
 
 If a grid point is refused or fails, the operation sends a terminal error.
 The detail gives the total number of requested and failed points, the
-failure rate and the first eight failed coordinates in row-major order.
-The same details accompany an HTTP heatmap refusal. Invalid axes return an
-error before simulation starts.
+failure rate and the first eight failed coordinates in row-major order, each
+with the `reason` of the model or the equation. The same details accompany an
+HTTP heatmap refusal. Invalid axes return an error before simulation starts, and
+so does an axis whose bounds are equal, unless it has one step only.
 
 Heatmap current, duration, timestep and grid limits must fit finite
 floating-point numbers. A value outside that range returns an

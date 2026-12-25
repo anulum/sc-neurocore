@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6100
+expected_file_count = 6101
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24431,3 +24431,7 @@ rationale = "Names the ends of declared parameter ranges that a catalogue model 
 [[file]]
 path = "tests/test_studio_parameter_range_ends.py"
 rationale = "Refused range ends in the model details agree with real sweeps over whole ranges."
+
+[[file]]
+path = "src/sc_neurocore/studio/request_faults.py"
+rationale = "Names the first wrong field of a request that its schema refuses."
