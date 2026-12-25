@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
@@ -70,6 +71,7 @@ from sc_neurocore.studio.codegen import (
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.experiment_spec import (
+    JOB_MAX_STEPS,
     ExperimentRejected,
     ExperimentSpec,
     require_first_step,
@@ -99,14 +101,30 @@ def _resolve_or_422(request: dict[str, Any]) -> ExperimentSpec:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 
 
-def _resolve_or_422_model(request: dict[str, Any]) -> ExperimentSpec:
+def _resolve_or_422_model(
+    request: dict[str, Any],
+    *,
+    resolve: Callable[[dict[str, Any]], ExperimentSpec] = resolve_experiment,
+) -> ExperimentSpec:
     """Resolve a catalogue-model experiment; contract errors become the public 422."""
     try:
-        return resolve_experiment(request)
+        return resolve(request)
     except ExperimentRejected as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
     except ModelInputError as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
+
+
+def _resolve_for_script(request: dict[str, Any]) -> ExperimentSpec:
+    """Resolve the experiment of a script, which may be as long as the run of a job.
+
+    A run within the synchronous limit keeps the digest of the simulation route, and a
+    longer one gets the digest of its job.
+    """
+    try:
+        return resolve_experiment(request)
+    except ExperimentRejected:
+        return resolve_experiment(request, max_steps=JOB_MAX_STEPS)
 
 
 def _request_payload(req: Any) -> dict[str, Any]:
@@ -433,10 +451,12 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         installed package resolves a different experiment. A request the
         contract rejects is refused here too (HTTP 422), never exported as
         code that would fail or, worse, quietly run something else. Equations
-        whose first step cannot be computed are refused with the run's reason.
+        whose first step cannot be computed and models that cannot be built are
+        refused with the run's reason. Nothing but that step is computed here,
+        so a run may be as long as the run of a job.
         """
         payload = _request_payload(req)
-        spec = _resolve_or_422_model(payload)
+        spec = _resolve_or_422_model(payload, resolve=_resolve_for_script)
         _safe(lambda: require_first_step(spec))
         sealed = pinned_request(payload, spec)
         return {

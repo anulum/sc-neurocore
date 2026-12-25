@@ -67,6 +67,11 @@ the reason that a run would give: a text that cannot be read, or a name
 without a value. A run that fails at a later step is exported, and its
 script reports the same failure.
 
+A script may be as long as the run of a job, 2 000 000 steps. Beyond the
+100 000 steps of the simulation routes it states that limit as `max_steps`, and
+its digest is the one of the job. A replay pack holds the computed run, so it
+keeps the limit of the simulation routes.
+
 The script is short on purpose:
 
 ```python

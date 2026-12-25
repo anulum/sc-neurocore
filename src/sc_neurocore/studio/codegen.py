@@ -30,6 +30,7 @@ from pprint import pformat
 from typing import Any
 
 from sc_neurocore.studio.experiment_spec import ExperimentSpec
+from sc_neurocore.studio.simulation import MAX_STEPS
 
 _HEADER = '''"""Reproduce one SC-NeuroCore Studio experiment.
 
@@ -47,7 +48,7 @@ from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experime
 _FOOTER = """
 EXPERIMENT_SHA256 = {digest!r}
 
-spec = resolve_experiment(REQUEST)
+spec = resolve_experiment(REQUEST{limit})
 if spec.experiment_sha256 != EXPERIMENT_SHA256:
     raise SystemExit(
         "This installation resolves a different experiment than the one exported "
@@ -72,6 +73,12 @@ def _request_literal(request: dict[str, Any]) -> str:
     return "REQUEST = " + pformat(request, sort_dicts=True)
 
 
+def _limit_argument(spec: ExperimentSpec) -> str:
+    """Return the argument that a run longer than the default limit resolves with."""
+    limit = spec.public["steps"]["synchronous_limit"]
+    return "" if limit == MAX_STEPS else f", max_steps={limit}"
+
+
 def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) -> str:
     """Generate a standalone script that reproduces one resolved experiment.
 
@@ -92,7 +99,7 @@ def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) ->
         spike count, the effective time step and the final state.
     """
     body = _request_literal(request)
-    footer = _FOOTER.format(digest=spec.experiment_sha256)
+    footer = _FOOTER.format(digest=spec.experiment_sha256, limit=_limit_argument(spec))
     return f"{_HEADER}\n\n{body}\n{footer}"
 
 
@@ -131,8 +138,8 @@ def generate_oneliner(spec: ExperimentSpec, request: dict[str, Any]) -> str:
     Parameters
     ----------
     spec : ExperimentSpec
-        The resolved experiment. Its source decides nothing here; the request
-        carries everything the contract needs.
+        The resolved experiment, whose step limit the line repeats. Its source
+        decides nothing here; the request carries everything else.
     request : dict
         The request fields that re-resolve to ``spec``.
 
@@ -146,7 +153,7 @@ def generate_oneliner(spec: ExperimentSpec, request: dict[str, Any]) -> str:
     literal = pformat(request, sort_dicts=True).replace("\n", " ")
     return (
         "from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experiment; "
-        f"r = run_experiment(resolve_experiment({literal})); "
+        f"r = run_experiment(resolve_experiment({literal}{_limit_argument(spec)})); "
         "print(r['spike_count'], 'spikes in', r['n_steps'], 'steps')"
     )
 

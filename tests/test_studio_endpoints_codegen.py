@@ -11,14 +11,20 @@
 from __future__ import annotations
 
 import json
+import runpy
+from pathlib import Path
+from typing import Any
 
 import pytest
 from starlette.testclient import TestClient
 
+from sc_neurocore.studio.app import create_app
+from sc_neurocore.studio.platform import StudioRuntimeSettings
 from tests.studio_endpoints_support import (
     MODEL,
 )
 from tests.studio_endpoints_support import client as client
+from tests.test_studio_analysis_jobs import _poll_job_completed
 
 
 class TestCodegenEndpoint:
@@ -140,6 +146,79 @@ class TestCodegenEndpoint:
         assert data["request"]["equations"] == ["dv/dt = I"]
         assert data["request"]["init"] == {"v": 0.0}
         assert "script" in data
+
+    @pytest.mark.parametrize(
+        ("mode", "request_body"),
+        [
+            (
+                "ode",
+                {
+                    "equations": ["dv/dt = 0.01 * I"],
+                    "threshold": "v > 1",
+                    "reset": "v = 0",
+                    "duration": 10_000.1,
+                    "dt": 0.1,
+                    "current": 1.0,
+                },
+            ),
+            (
+                "model",
+                {"name": "GatedLIFNeuron", "duration": 100_001.0, "dt": 1.0, "current": 3.0},
+            ),
+        ],
+    )
+    def test_the_long_run_of_a_job_is_exported(
+        self, tmp_path: Path, mode: str, request_body: dict[str, Any]
+    ) -> None:
+        """The script and the line for a notebook compute the experiment that the job ran."""
+        with TestClient(
+            create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+            base_url="http://127.0.0.1",
+            headers={"sec-fetch-site": "none"},
+        ) as studio:
+            job = studio.post(
+                "/api/analysis/jobs", json={"analysis": "simulate", "payload": request_body}
+            )
+            assert job.status_code == 200, job.text
+            record = _poll_job_completed(studio, job.json()["status_route"], timeout_s=60.0)
+            answer = studio.post("/api/codegen", json={"mode": mode, **request_body})
+        assert answer.status_code == 200, answer.text
+        exported, measured = answer.json(), record["result"]
+        assert exported["experiment_sha256"] == measured["cache"]["key"]
+        script, line = tmp_path / "script.py", tmp_path / "line.py"
+        script.write_text(exported["script"], encoding="utf-8")
+        line.write_text(exported["oneliner"], encoding="utf-8")
+        for rerun in (runpy.run_path(str(script))["result"], runpy.run_path(str(line))["r"]):
+            assert rerun["n_steps"] == measured["n_steps"] == 100_001
+            assert rerun["spike_count"] == measured["spike_count"] > 0
+            assert rerun["final_state"] == measured["final_state"]
+
+    def test_a_run_within_the_limit_keeps_the_digest_of_the_simulation(
+        self, client: TestClient
+    ) -> None:
+        """An ordinary script resolves without a stated limit, as the simulation route does."""
+        request = {"equations": ["dv/dt = I"], "duration": 5.0, "dt": 0.1, "current": 1.0}
+        run = client.post("/api/simulate", json=request).json()
+        exported = client.post("/api/codegen", json={"mode": "ode", **request}).json()
+        assert exported["experiment_sha256"] == run["cache"]["key"]
+        assert "resolve_experiment(REQUEST)" in exported["script"]
+        assert "max_steps" not in exported["script"] + exported["oneliner"]
+
+    def test_codegen_refuses_a_run_that_not_even_a_job_computes(self, client: TestClient) -> None:
+        """The limit of a job is the limit of a script, and no route is recommended."""
+        request = {"equations": ["dv/dt = I"], "duration": 200_000.1, "dt": 0.1}
+        refused = client.post("/api/codegen", json={"mode": "ode", **request})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"] == {
+            "error": "experiment_rejected",
+            "field": "duration",
+            "reason": (
+                "2000001 steps exceed the limit of 2000000 for one run of a job; "
+                "the run is not shortened, reduce duration or increase dt"
+            ),
+            "execution_mode": "refused",
+            "recommended_route": None,
+        }
 
     def test_codegen_requires_the_mode_discriminator(self, client: TestClient) -> None:
         """An export without its mode is rejected with 422."""
