@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 import struct
+import tracemalloc
 from pathlib import Path
 from typing import Any
 
@@ -317,6 +318,25 @@ def test_one_block_for_every_chunk_is_refused(tmp_path: Path, compression: str |
         from_nir(path)
 
 
+@pytest.mark.parametrize("compression", [None, "gzip"])
+def test_a_file_is_longer_than_its_stored_blocks(tmp_path: Path, compression: str | None) -> None:
+    """Blocks that are together as long as the file leave no room for its head."""
+    path = indexes.one_block_for_64_chunks(tmp_path / "graph.nir", compression=compression)
+    sizes: list[int] = []
+
+    def measure(_name: str, member: h5py.Group | h5py.Dataset) -> None:
+        if isinstance(member, h5py.Dataset) and member.chunks is not None:
+            sizes.append(member.id.get_storage_size())
+
+    with h5py.File(path) as handle:
+        handle["node"].visititems(measure)
+    os.truncate(path, sum(sizes))
+    with pytest.raises(NirRefusal, match="^this NIR file states more stored bytes than it has$"):
+        admit_nir_file(path)
+    os.truncate(path, sum(sizes) + 1)
+    admit_nir_file(path)
+
+
 def test_one_block_for_many_datasets_is_refused(tmp_path: Path) -> None:
     """The stored bytes are counted for the whole file and not for each dataset."""
     path = indexes.one_block_for_64_datasets(tmp_path / "graph.nir")
@@ -325,6 +345,19 @@ def test_one_block_for_many_datasets_is_refused(tmp_path: Path) -> None:
     assert len(values) == 1
     with pytest.raises(NirRefusal, match="^this NIR file states more stored bytes than it has$"):
         from_nir(path)
+
+
+def test_a_block_is_not_inflated_beyond_its_chunk(tmp_path: Path) -> None:
+    """Fifty million zeros in a short block take no memory before the file is refused."""
+    path = files.changed_graph(tmp_path / "graph.nir", files.long_gzip)
+    tracemalloc.start()
+    try:
+        with pytest.raises(NirRefusal, match="has a stored block that does not fill its chunk$"):
+            from_nir(path)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 10_000_000
 
 
 @pytest.mark.parametrize("compression", [None, "gzip"])

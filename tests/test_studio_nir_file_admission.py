@@ -30,6 +30,7 @@ from sc_neurocore.studio.network_nir import (
     MAX_NIR_EXPORT_WEIGHTS,
     STUDIO_METADATA_KEY,
     NIRMappingRefused,
+    decode_nir_upload,
     graph_to_nir_file,
     nir_file_to_graph,
 )
@@ -191,6 +192,19 @@ def test_an_import_has_the_size_limit_of_a_compile_upload() -> None:
         nir_file_to_graph(_base64(content))
     with pytest.raises(NIRMappingRefused, match=f"larger than {MAX_NIR_UPLOAD_BYTES} bytes$"):
         nir_file_to_graph(_base64(content + b"\0"))
+    higher = 2 * MAX_NIR_UPLOAD_BYTES
+    assert decode_nir_upload(_base64(content), max_bytes=higher) == content
+    with pytest.raises(NIRMappingRefused, match=f"larger than {MAX_NIR_UPLOAD_BYTES} bytes$"):
+        decode_nir_upload(_base64(content + b"\0"), max_bytes=higher)
+
+
+@pytest.mark.parametrize("extra", ["!", "\n"])
+def test_a_character_that_is_not_base64_is_not_skipped(tmp_path: Path, extra: str) -> None:
+    """The text of a good file is refused with one character too many, not read without it."""
+    text = _base64(files.write_graph(tmp_path / "graph.nir").read_bytes())
+    assert decode_nir_upload(text).startswith(b"\x89HDF")
+    with pytest.raises(NIRMappingRefused, match="^the NIR import is not valid base64$"):
+        decode_nir_upload(text[:8] + extra + text[8:])
 
 
 def _full_network(projections: int) -> dict[str, Any]:

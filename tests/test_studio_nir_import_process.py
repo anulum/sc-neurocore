@@ -13,23 +13,36 @@ from __future__ import annotations
 import base64
 import threading
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from types import CodeType, FrameType
+from typing import Any, cast
 
 import h5py
 import numpy as np
 import pytest
+from fastapi import FastAPI
 from starlette.testclient import TestClient
 
 from sc_neurocore.studio.app import create_app
-from sc_neurocore.studio.platform import StudioRuntimeSettings
+from sc_neurocore.studio.network_nir import NIRMappingRefused
+from sc_neurocore.studio.platform import StudioJobManager, StudioRuntimeSettings
 from sc_neurocore.studio.platform.jobs import StudioJobContext
-from sc_neurocore.studio.platform.jobs_models import STUDIO_SEED_INPUT_DIR
+from sc_neurocore.studio.platform.jobs_ledger_schema import TERMINAL_STATUSES
+from sc_neurocore.studio.platform.jobs_models import (
+    STUDIO_SEED_INPUT_DIR,
+    StudioJobRecord,
+    StudioJobStatus,
+)
+from sc_neurocore.studio.platform.jobs_worker_registration import start_worker_registration
 from sc_neurocore.studio.platform.nir_import_process import (
+    NIR_IMPORT_PROCESS_TASK,
     NIR_IMPORT_SEED,
+    imported_nir_graph,
     run_nir_import_process_task,
 )
+from sc_neurocore.studio.platform.storage_named_tasks import resolve_named_studio_task
 from tests import nir_file_support as files
 from tests import nir_index_support as indexes
 from tests.studio_seccomp_support import run_child
@@ -61,9 +74,17 @@ def _jobs(client: TestClient) -> list[dict[str, Any]]:
 
 
 def _children() -> set[str]:
-    """Return the processes that this one has started and not collected."""
-    tasks = Path("/proc/self/task").iterdir()
-    return {child for task in tasks for child in (task / "children").read_text().split()}
+    """Return the processes that this one has started and not collected.
+
+    A thread that ends while they are read leaves its children to another thread, which may
+    have been read before, so all are read again.
+    """
+    while True:
+        tasks = Path("/proc/self/task").iterdir()
+        try:
+            return {child for task in tasks for child in (task / "children").read_text().split()}
+        except (FileNotFoundError, ProcessLookupError):
+            continue
 
 
 def _long_names(path: Path) -> Path:
@@ -123,6 +144,16 @@ def test_the_service_outlives_a_damaged_file(
         assert [item["weight"] for item in imported.json()["graph"]["projections"]] == [0.5]
 
 
+def test_the_catalogue_of_tasks_describes_the_job_of_the_route(tmp_path: Path) -> None:
+    """Isolated storage admits the import by its row there, so the row has to name this job."""
+    row = resolve_named_studio_task("graph.import_nir", authorized_route="/api/graph/import-nir")
+    with _studio(tmp_path) as client:
+        assert _import(client, files.write_graph(tmp_path / "graph.nir")).status_code == 200
+        (job,) = _jobs(client)
+    assert (job["kind"], job["owner"]) == (row.kind, row.owner)
+    assert row.task_path == NIR_IMPORT_PROCESS_TASK
+
+
 def test_an_index_with_needless_levels_is_read(tmp_path: Path) -> None:
     """Such a file holds all its values; only a walk over its index would never end."""
     with _studio(tmp_path) as client:
@@ -145,6 +176,58 @@ def test_an_import_that_takes_too_long_is_refused(tmp_path: Path) -> None:
         }
         (job,) = _jobs(client)
         assert job["status"] == "timed_out"
+        assert _children() <= before
+
+
+@contextmanager
+def _supervisor_held_in(code: CodeType) -> Iterator[threading.Event]:
+    """Hold the thread that supervises a job where it enters a function; the event says when."""
+    entered, released = threading.Event(), threading.Event()
+    previous = threading.getprofile()
+
+    def hold(frame: FrameType, event: str, argument: object) -> None:
+        if event == "call" and frame.f_code is code:
+            entered.set()
+            released.wait(60.0)
+
+    threading.setprofile(hold)
+    try:
+        yield entered
+    finally:
+        released.set()
+        threading.setprofile(previous)
+
+
+@pytest.mark.parametrize(
+    ("status", "held_in"),
+    [
+        ("pending", StudioJobManager._run_process_supervised),
+        ("running", start_worker_registration),
+        ("cancelling", StudioJobManager._run_process_supervised),
+    ],
+)
+def test_an_import_that_has_not_ended_is_no_fault_of_the_file(
+    tmp_path: Path, status: str, held_in: Any
+) -> None:
+    """The caller may try again; "ended without a graph" would blame the file."""
+    before = _children()
+    path = files.write_graph(tmp_path / "graph.nir")
+    with _studio(tmp_path, job_default_timeout_seconds=3.0) as client:
+        with ThreadPoolExecutor(1) as caller, _supervisor_held_in(held_in.__code__) as held:
+            answer = caller.submit(_import, client, path)
+            assert held.wait(60.0)
+            (job,) = _jobs(client)
+            if status == "cancelling":
+                stopped = client.post(f"/api/studio/jobs/{job['job_id']}/cancel")
+                assert stopped.json()["status"] == "cancelling"
+            response = answer.result(60.0)
+            assert (response.status_code, response.json()) == (
+                503,
+                {"detail": "studio_job_wait_exceeded"},
+            )
+            assert [item["status"] for item in _jobs(client)] == [status]
+        manager = cast(StudioJobManager, cast(FastAPI, client.app).state.studio_job_manager)
+        assert manager.wait(job["job_id"], timeout_seconds=60.0).status in TERMINAL_STATUSES
         assert _children() <= before
 
 
@@ -183,6 +266,27 @@ def test_the_task_returns_the_graph_or_the_reason(tmp_path: Path) -> None:
     assert run_nir_import_process_task(_job_with(bad, content[:9000]), {}) == {
         "refused": "the file is not a readable NIR graph"
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "result"), [("failed", {"graph": {}}), ("completed", None)], ids=["failed", "empty"]
+)
+def test_only_a_completed_record_with_a_result_has_a_graph(
+    status: StudioJobStatus, result: dict[str, object] | None
+) -> None:
+    """Neither the status nor the result alone says that there is a graph."""
+    record = StudioJobRecord(
+        job_id="nir-import",
+        kind="analysis",
+        owner="studio-nir-import",
+        request_id=None,
+        status=status,
+        execution_model="process",
+        created_at_utc="2026-12-25T00:00:00Z",
+        result=result,
+    )
+    with pytest.raises(NIRMappingRefused, match="ended without a graph$"):
+        imported_nir_graph(record)
 
 
 def test_the_task_refuses_a_file_that_its_memory_does_not_hold(tmp_path: Path) -> None:

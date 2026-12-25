@@ -18,6 +18,7 @@ import nir
 import numpy as np
 import pytest
 
+from sc_neurocore._host_memory import host_memory_share
 from sc_neurocore.cli import main
 from sc_neurocore.nir_bridge import SCNetwork, from_nir, from_scnetwork
 from sc_neurocore.nir_bridge.fpga_compiler import MAX_SYNTHESISABLE_SYNAPSES
@@ -143,6 +144,15 @@ def test_the_matrices_and_the_connections_share_the_memory_of_the_host() -> None
     stated = DenseRoom(300)
     stated.zeros("wide", 10, 20)
     assert (stated.left, stated.for_connections().left) == (100, 300)
+
+
+def test_the_weights_of_one_network_fill_no_more_than_the_share_of_the_host() -> None:
+    """The limit counts weights, and the share of the memory is stated in bytes."""
+    of_the_host = DenseRoom(None)
+    first = of_the_host.zeros("first", 1, 1)
+    of_the_host.take("the rest", (host_memory_share() // first.nbytes - 1,))
+    with pytest.raises(NirRefusal, match="^one more becomes 1 weights, .* may hold 0 more$"):
+        of_the_host.take("one more", (1,))
 
 
 @pytest.mark.parametrize(
