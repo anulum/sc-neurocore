@@ -8629,7 +8629,7 @@ InterposerLink
 Record the packet family, independent frame geometry and decoder options.
 
 - **__post_init__**()
-  - Reject dimensions outside the file reader's allocation bounds.
+  - Check the wire types before applying the reader's allocation bounds.
 - **frame_sizes**()
   - Yield expected source row counts, including the final partial frame.
 

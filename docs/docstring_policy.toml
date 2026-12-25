@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6104
+expected_file_count = 6105
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -335,6 +335,10 @@ rationale = "Exercise cli serve behaviour through the public CLI."
 [[file]]
 path = "tests/test_clock_crossing_primitives.py"
 rationale = "Hold the clock-crossing primitives, and every design built from them, to one rule."
+
+[[file]]
+path = "tests/test_codec_recording_metadata.py"
+rationale = "Verify that recording writers only publish metadata their readers accept."
 
 [[file]]
 path = "tests/test_compiler_report_estimates.py"

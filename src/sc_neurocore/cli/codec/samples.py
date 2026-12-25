@@ -138,6 +138,8 @@ def _open_pcm(path: Path, sample_rate_hz: int | None) -> Iterator[SampleInput]:
                 f"{data_bytes} declared, {frame_bytes} bytes per frame",
             )
         rate = reader.getframerate()
+        if sample_rate_hz is not None and type(sample_rate_hz) is not int:
+            raise ValueError("invalid codec file metadata types")
         if sample_rate_hz is not None and rate != sample_rate_hz:
             raise RecordingRefusal(
                 "wav_sample_rate", "specified sample rate disagrees with the WAV header"

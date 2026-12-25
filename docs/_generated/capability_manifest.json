@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5950
+    "test_files": 5951
   },
   "documentation": {
     "public_pages": [
@@ -4581,6 +4581,7 @@
       "tests/test_codec_file_recovery.py",
       "tests/test_codec_lossless_format_limits.py",
       "tests/test_codec_recording.py",
+      "tests/test_codec_recording_metadata.py",
       "tests/test_codec_registry_codec_registry.py",
       "tests/test_codec_registry_recommend_codec.py",
       "tests/test_codemeta.py",

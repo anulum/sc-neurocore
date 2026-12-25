@@ -45,7 +45,15 @@ class CodecFileHeader:
     options: dict[str, str | int]
 
     def __post_init__(self) -> None:
-        """Reject dimensions outside the file reader's allocation bounds."""
+        """Check the wire types before applying the reader's allocation bounds."""
+        if (
+            not isinstance(self.codec, str)
+            or not isinstance(self.variant, str)
+            or any(type(item) is not int for item in (self.rows, self.channels, self.frame_rows))
+            or (self.sample_rate_hz is not None and type(self.sample_rate_hz) is not int)
+        ):
+            raise ValueError("invalid codec file metadata types")
+        _check_options(self.options)
         if self.rows < 1 or self.rows > sys.maxsize // max(self.channels, 1) // 8:
             raise RecordingRefusal("geometry_limits", "invalid recording row count")
         if not 1 <= self.channels <= 65535:
@@ -86,6 +94,14 @@ def unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _check_options(options: object) -> None:
+    """Require string keys and string or integer values on both sides of the wire."""
+    if not isinstance(options, dict) or any(
+        not isinstance(key, str) or type(value) not in (str, int) for key, value in options.items()
+    ):
+        raise ValueError("invalid codec file metadata types")
+
+
 def _header(data: bytes) -> CodecFileHeader:
     with refused_as("codec_file_metadata"):
         payload: object = json.loads(data, object_pairs_hook=unique_json_fields)
@@ -99,22 +115,8 @@ def _header(data: bytes) -> CodecFileHeader:
         "options",
     }:
         raise RecordingRefusal("codec_file_metadata", "invalid codec file metadata fields")
-    codec, variant = payload["codec"], payload["variant"]
-    rows, channels, frame_rows = payload["rows"], payload["channels"], payload["frame_rows"]
-    rate, options = payload["sample_rate_hz"], payload["options"]
-    if (
-        not isinstance(codec, str)
-        or not isinstance(variant, str)
-        or any(type(item) is not int for item in (rows, channels, frame_rows))
-        or (rate is not None and type(rate) is not int)
-        or not isinstance(options, dict)
-        or any(
-            not isinstance(key, str) or type(value) not in (str, int)
-            for key, value in options.items()
-        )
-    ):
-        raise RecordingRefusal("codec_file_metadata", "invalid codec file metadata types")
-    return CodecFileHeader(codec, variant, rows, channels, frame_rows, rate, options)
+    with refused_as("codec_file_metadata"):
+        return CodecFileHeader(**payload)
 
 
 def read_codec_header(stream: BinaryIO) -> tuple[CodecFileHeader, bytes]:
@@ -149,6 +151,8 @@ def iter_codec_packets(
 
 def write_codec_file(stream: BinaryIO, header: CodecFileHeader, packets: Iterable[bytes]) -> str:
     """Write framed packets and return the digest covering metadata and payload."""
+    # The frozen header still holds a mutable dictionary.
+    _check_options(header.options)
     metadata = json.dumps(asdict(header), separators=(",", ":"), sort_keys=True).encode("utf-8")
     prefix = _MAGIC + _LENGTH.pack(_bounded_size(len(metadata), _MAX_HEADER, "header")) + metadata
     digest = hashlib.sha256(prefix)

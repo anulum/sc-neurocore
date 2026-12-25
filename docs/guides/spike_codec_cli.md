@@ -136,6 +136,16 @@ and verify the same files. The recording functions support per-window
 progress and read-only preview callbacks. A preview becomes verified
 when the complete decode operation succeeds.
 
+When calling the Python recording API, use integers for row and channel
+counts, frame length and sample rate. Pass `None` for an unspecified rate.
+A Boolean such as `True` becomes a JSON Boolean even though Python accepts it
+as a count. The writer rejects it before replacing an existing recording,
+even when a WAV file declares a rate of 1 Hz.
+
+The windowed writer copies the codec options before it reads the first
+window. Changing the original options in a progress callback leaves the
+saved header and the returned recording metadata unchanged.
+
 For every framed codec, the last progress callback can report every row
 before the reader checks the file digest and the end of input. For example,
 a file can contain all the expected samples and still have an incomplete

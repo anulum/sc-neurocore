@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import AbstractContextManager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -236,6 +236,8 @@ def encode_recording_windows(
     ):
         raise ValueError("recording output limit must be a positive integer")
     packet_overhead = _LENGTH.size + hashlib.sha256().digest_size
+    # Caller-owned options can change during iteration or in a progress callback.
+    header = replace(header, options=dict(header.options))
     encoder = make_file_encoder(header, backend)
 
     def packets() -> Iterator[bytes]:
