@@ -434,23 +434,16 @@ export default function SynthesisDashboard() {
       {/* Tool status */}
       {toolsAvailable && (
         <div style={{
-          padding: "4px 12px", fontSize: "var(--fs-meta)", display: "flex", gap: 12,
+          padding: "4px 12px", fontSize: "var(--fs-meta)", display: "flex", flexWrap: "wrap", gap: "2px 12px",
           borderBottom: "1px solid var(--border)", color: "var(--text-muted)",
         }}>
           {Object.entries(toolsAvailable).map(([name, info]) => (
             <span key={name} style={{ display: "flex", alignItems: "center", gap: 3 }}>
-              <span
-                role="img"
-                aria-label={`${name} ${info.available ? "available" : "unavailable"}`}
-                style={{
-                  width: 6, height: 6, borderRadius: "50%",
-                  background: info.available ? "#81c784" : "#616161",
-                }}
-              />
-              {name}
-              {info.version && (
-                <span style={{ fontSize: "var(--fs-meta)", color: "var(--text-muted)" }}> ({info.version})</span>
-              )}
+              <span aria-hidden="true" style={{
+                width: 6, height: 6, flex: "none", borderRadius: "50%",
+                background: info.available ? "var(--success)" : "var(--text-muted)",
+              }} />
+              {`${name} ${info.available ? "available" : "unavailable"}${info.version ? ` (${info.version})` : ""}`}
             </span>
           ))}
         </div>

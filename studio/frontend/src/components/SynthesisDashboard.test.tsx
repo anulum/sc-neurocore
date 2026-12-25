@@ -336,9 +336,8 @@ async function submitSynthesis(panel: HTMLElement, label: string) {
 
 it("reports missing synthesis tools and explains why a valid design cannot be built", async () => {
   await withSynthesisPanel("module wiretap(input a, output y); assign y = a; endmodule", async panel => {
-    for (const name of ["yosys", "nextpnr_ice40", "nextpnr_ecp5", "firtool"]) {
-      expect(panel.querySelector(`[role="img"][aria-label="${name} unavailable"]`)).not.toBeNull();
-    }
+    expect([...panel.querySelectorAll("span")].map((tool) => tool.textContent).filter((text) => text.includes("available")))
+      .toEqual(["yosys unavailable", "nextpnr_ice40 unavailable", "nextpnr_ecp5 unavailable", "firtool unavailable"]);
     await submitSynthesis(panel, "Synthesise");
     expect(useStudioStore.getState().synthResult?.success).toBe(false);
     expect(panel.textContent).toContain("yosys not found");
@@ -349,7 +348,7 @@ it("reports missing synthesis tools and explains why a valid design cannot be bu
 it("compares a synthesised XOR across targets and shows a subsequent estimate without losing the job", async () => {
   await withSynthesisPanel("module parity(input a, b, output y); assign y = a ^ b; endmodule", async panel => {
     const get = useStudioStore.getState;
-    expect(panel.querySelector('[role="img"][aria-label="yosys available"]')).not.toBeNull();
+    expect(panel.textContent).toContain("yosys available (Yosys ");
     await submitSynthesis(panel, "Synthesise");
     expect(get().synthResult?.success, get().synthResult?.error).toBe(true);
     expect(get().synthResult?.resources.luts).toBe(1);

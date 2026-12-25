@@ -817,6 +817,20 @@ test("the signs on the buttons that zoom the network canvas stand out from their
   }
 });
 
+test("the dots beside the synthesis tools stay round however long the versions are", async ({ page }) => {
+  // So narrow that one tool with its version fills more than a line.
+  await page.setViewportSize({ width: 400, height: 900 });
+  await openWorkbench(page);
+  await page.getByRole("tab", { name: "FPGA synthesis", exact: true }).click();
+  const tools = page.getByText(/^(yosys|nextpnr_ice40|nextpnr_ecp5|firtool) (un)?available/);
+  await expect(tools).toHaveCount(4);
+  const sizes = await tools.evaluateAll((found) => found.map((tool) => {
+    const { width, height } = tool.firstElementChild?.getBoundingClientRect() ?? { width: 0, height: 0 };
+    return [Math.round(width), Math.round(height)];
+  }));
+  expect(sizes).toEqual([[6, 6], [6, 6], [6, 6], [6, 6]]);
+});
+
 test("the administration shows the whole names of recorded actions, evidence and job states", async ({ page }) => {
   // Only a service with accounts records what was asked of it.
   const password = randomBytes(32).toString("base64url"), server = await startCandidateTestServer(password, ["studio.admin"]);

@@ -107,8 +107,8 @@ it("navigates the saved design, chooses hardware without launching tools and run
     expect(get().toolsAvailable?.yosys?.available).toBe(true);
     expect(get().toolsAvailable?.nextpnr_ecp5).toEqual({ available: false, version: null });
     const tools = host.querySelectorAll("#studio-view-panel span");
-    const unavailable = Array.from(tools).find(item => item.textContent.trim() === "nextpnr_ecp5");
-    const installed = Array.from(tools).find(item => item.textContent.startsWith("yosys ("));
+    const unavailable = Array.from(tools).find(item => item.textContent.trim() === "nextpnr_ecp5 unavailable");
+    const installed = Array.from(tools).find(item => item.textContent.startsWith("yosys available ("));
     expect(installed?.textContent).toContain(get().toolsAvailable?.yosys?.version);
     expect(unavailable?.firstElementChild).toBeInstanceOf(HTMLElement);
     expect(unavailable?.firstElementChild?.getAttribute("style"))
