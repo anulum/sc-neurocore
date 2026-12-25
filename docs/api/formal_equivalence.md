@@ -62,6 +62,11 @@ checker honours) holds the active-low reset asserted for `reset_cycles` clocks,
 and the equivalence assertions are gated on the post-reset window so the two
 modules are compared only once both have been driven into their reset state.
 
+The first comparison lies at depth `reset_cycles + 2`. A bounded check that ends
+earlier would compare nothing and pass for any two modules, so `prove_equivalence`
+refuses it with `ValueError`. The counter stops at 255, the largest `reset_cycles`
+that `build_equivalence_miter` accepts.
+
 ### Bounded user IR equivalence
 
 `sc-neurocore compile-ir --equivalence-depth DEPTH GRAPH.ir` checks the actual
@@ -261,7 +266,7 @@ if formal_tools_available():
         print(f"counterexample: {result.counterexample}\ntrace: {result.trace_path}")
 ```
 
-`parse_module_interface` also accepts an explicit `list[MiterPort]` if you prefer
+`prove_equivalence` also accepts a `list[MiterPort]` of your own if you prefer
 not to parse the header; `build_equivalence_miter` returns the miter Verilog
 directly for inspection or a custom flow.
 

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6021
+expected_file_count = 6022
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24115,3 +24115,7 @@ rationale = "Write a wrapper that stops the clock of a neuron while it is idle o
 [[file]]
 path = "src/sc_neurocore/compiler/intelligence/pipeline_wrapper.py"
 rationale = "Write a wrapper that puts registers before and behind a compiled neuron."
+
+[[file]]
+path = "tests/test_equivalence_check_vacuous_proofs.py"
+rationale = "Hold that an equivalence proof compares its modules before it reports a pass."

@@ -10812,7 +10812,8 @@ dut_top, ref_top : str
 dut_params, ref_params : dict&#91;str, int&#93;, optional
     Per-instance parameter overrides.
 depth : int
-    BMC / induction depth in clock cycles.
+    BMC / induction depth in clock cycles. A bounded check compares the outputs
+    from ``reset_cycles + 2`` on, so it needs at least that depth.
 engine : str
     SMT engine (``"z3"`` by default; the ``smtbmc`` backend).
 mode : {"bmc", "prove"}
@@ -10845,7 +10846,8 @@ RuntimeError
     If the formal tools are absent, the ``sby`` run errors out (a tool or
     setup failure, distinct from a ``FAIL`` disproof), or times out.
 ValueError
-    If ABC bounded checking is requested with the unbounded proof mode.
+    If ABC bounded checking is requested with the unbounded proof mode, or a
+    bounded check would end before the first comparison.
 
 ---
 
@@ -10910,7 +10912,7 @@ dut_params, ref_params : dict&#91;str, int&#93;, optional
     Parameter overrides applied to the respective instance (the two modules
     may take different parameter sets).
 reset_cycles : int
-    Number of leading clocks to hold reset asserted before comparing.
+    Number of leading clocks to hold reset asserted before comparing, 1 to 255.
 clock, reset_n : str
     Port names of the clock and active-low reset.
 
@@ -10918,6 +10920,12 @@ Returns
 -------
 str
     The complete miter Verilog module.
+
+Raises
+------
+ValueError
+    If the two names are equal, ``reset_cycles`` is outside its range, or the
+    interface lacks the clock, the reset or an output.
 
 ---
 

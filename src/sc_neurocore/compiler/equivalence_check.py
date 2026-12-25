@@ -208,27 +208,28 @@ def prove_equivalence(
         Module names under verification (must differ).
     dut_params, ref_params : dict[str, int], optional
         Per-instance parameter overrides.
-    depth : int
-        BMC / induction depth in clock cycles.
-    engine : str
+    depth : int, default=6
+        BMC / induction depth in clock cycles. A bounded check compares the outputs
+        from ``reset_cycles + 2`` on, so it needs at least that depth.
+    engine : str, default="z3"
         SMT engine (``"z3"`` by default; the ``smtbmc`` backend).
-    mode : {"bmc", "prove"}
+    mode : Literal["bmc", "prove"], default="bmc"
         Bounded model checking or k-induction.
-    reset_cycles : int
+    reset_cycles : int, default=2
         Leading clocks to hold reset before comparing.
     clock, reset_n : str
         Clock and active-low reset port names.
-    timeout_s : float
+    timeout_s : float, default=300.0
         Wall-clock limit for the ``sby`` process.
-    workdir : str or Path, optional
+    workdir : str | Path | None, default=None
         Directory for the generated sources and ``sby`` run tree. A temporary
         directory is created and left in place if omitted (caller cleans up).
-    flatten : bool, default False
+    flatten : bool, default=False
         Flatten the design before proof so shared logic across instances can be
         simplified together.
-    abc_bmc : bool, default False
+    abc_bmc : bool, default=False
         Use the Yosys ABC bounded checker for a BMC proof.
-    synthesis_dut : bool, default False
+    synthesis_dut : bool, default=False
         Define SYNTHESIS while reading the DUT to compare its synthesised interface.
 
     Returns
@@ -242,10 +243,16 @@ def prove_equivalence(
         If the formal tools are absent, the ``sby`` run errors out (a tool or
         setup failure, distinct from a ``FAIL`` disproof), or times out.
     ValueError
-        If ABC bounded checking is requested with the unbounded proof mode.
+        If ABC bounded checking is requested with the unbounded proof mode, or a
+        bounded check would end before the first comparison.
     """
     if abc_bmc and mode != "bmc":
         raise ValueError("ABC bounded checking requires BMC mode")
+    if mode == "bmc" and depth < reset_cycles + 2:
+        raise ValueError(
+            f"a bounded check of depth {depth} ends before the first comparison: "
+            f"{reset_cycles} reset clocks need a depth of at least {reset_cycles + 2}"
+        )
     executable = "yosys-abc" if abc_bmc else engine
     if not formal_tools_available(executable):
         solver_kind = "solver" if abc_bmc else "SMT solver"

@@ -47,6 +47,7 @@ _PORT_RE = re.compile(
     r"\s+(?P<name>[A-Za-z_]\w*)"
 )
 
+_LAST_COUNT = 0xFF  # of the 8-bit register that counts the clocks of the reset
 _ANSI_NAME = re.compile(r"[A-Za-z_]\w*")
 _SOURCE_COMMENTS = re.compile(r"//[^\n]*|/\*[\s\S]*?\*/")
 
@@ -274,6 +275,17 @@ def _instance(top: str, inst: str, params: dict[str, int] | None, connections: l
     return f"    {top}{_params_block(params)} {inst} (\n        {conn}\n    );"
 
 
+def _check_reset_cycles(reset_cycles: int) -> None:
+    """Refuse a reset that the counter of the miter cannot end."""
+    if reset_cycles < 1:
+        raise ValueError("reset_cycles must be at least 1")
+    if reset_cycles > _LAST_COUNT:
+        raise ValueError(
+            f"reset_cycles must be at most {_LAST_COUNT}, where the counter of the miter stops: "
+            f"a reset of {reset_cycles} clocks would never end and nothing would be compared"
+        )
+
+
 def build_equivalence_miter(
     dut_top: str,
     ref_top: str,
@@ -302,13 +314,13 @@ def build_equivalence_miter(
     io_ports : list[MiterPort]
         The shared interface. Must contain ``clock`` and ``reset_n`` inputs and
         at least one output.
-    miter_name : str
+    miter_name : str, default="equiv_miter"
         Name of the generated miter module.
     dut_params, ref_params : dict[str, int], optional
         Parameter overrides applied to the respective instance (the two modules
         may take different parameter sets).
-    reset_cycles : int
-        Number of leading clocks to hold reset asserted before comparing.
+    reset_cycles : int, default=2
+        Number of leading clocks to hold reset asserted before comparing, 1 to 255.
     clock, reset_n : str
         Port names of the clock and active-low reset.
 
@@ -316,11 +328,16 @@ def build_equivalence_miter(
     -------
     str
         The complete miter Verilog module.
+
+    Raises
+    ------
+    ValueError
+        If the two names are equal, ``reset_cycles`` is outside its range, or the
+        interface lacks the clock, the reset or an output.
     """
     if dut_top == ref_top:
         raise ValueError("dut_top and ref_top must differ to co-elaborate")
-    if reset_cycles < 1:
-        raise ValueError("reset_cycles must be at least 1")
+    _check_reset_cycles(reset_cycles)
 
     names = {p.name for p in io_ports}
     if clock not in names:
