@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6096
+expected_file_count = 6097
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24415,3 +24415,7 @@ rationale = "The hand-off packages of a real network and what their pages admit.
 [[file]]
 path = "tests/test_nir_silicon_mapping.py"
 rationale = "Counts of real graphs, parsed and not, and sizes that are refused."
+
+[[file]]
+path = "tests/test_network_random_streams.py"
+rationale = "NumPy docstrings for the comparison of a network's random streams"

@@ -32,7 +32,7 @@ from .fpga_neuron_rtl import (
     cross_population_varying_params,
     plan_population_modules,
     population_graded,
-    population_stream,
+    first_population_stream,
     same_type_timesteps_match,
 )
 from .fpga_direct_interconnect import (
@@ -898,7 +898,7 @@ def build_folded_interconnect(
                 [
                     (
                         f"pidx == {pidx_w}'d{pi}",
-                        f"(32'd{population_stream(pops[pi], spike_offsets[pops[pi].name])}"
+                        f"(32'd{first_population_stream(pops[pi], spike_offsets[pops[pi].name])}"
                         f" + {{{{{32 - idx_w}{{1'b0}}}}, nidx}})",
                     )
                     for pi in same_type

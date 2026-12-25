@@ -54,13 +54,20 @@ def _neuron_param_override(
     the same parameterised module with each neuron's own quantised parameters. The
     literal is the unsigned two's-complement bit pattern, matching how the module
     declares each parameter default (negative fixed-point values included).
+
+    Defaults that a caller states without one of the population's parameters are
+    refused: the neuron would run with the module's value instead of its own.
     """
     mask = (1 << data_width) - 1
-    defaults = type_defaults.get(pop.neuron_type if module_key is None else module_key, {})
+    key = pop.neuron_type if module_key is None else module_key
+    defaults = type_defaults.get(key, {})
     fragments: list[str] = []
     for pname in sorted(pop.params):
         if pname not in defaults:
-            continue
+            raise ValueError(
+                f"population {pop.name!r}: the defaults of module {key!r} do not name "
+                f"its parameter {pname!r}"
+            )
         arr = np.atleast_1d(np.asarray(pop.params[pname]).reshape(-1))
         raw = int(arr[neuron_idx]) if arr.shape[0] == pop.n_neurons else int(arr[0])
         qval = raw & mask
@@ -193,6 +200,16 @@ def population_stream(pop: NeuronSpec, global_index: int) -> int:
     if not 0 <= stream < 1 << 32:
         raise ValueError(f"population {pop.name!r}: stream {stream} is outside 32 bits")
     return stream
+
+
+def first_population_stream(pop: NeuronSpec, global_index: int) -> int:
+    """Return the Philox stream of a population's first neuron when all of them fit.
+
+    The folded network adds the neuron's index to this number in 32 bits, so the
+    stream of the last neuron has to fit as well.
+    """
+    population_stream(pop, global_index + pop.n_neurons - 1)
+    return population_stream(pop, global_index)
 
 
 def _resolved_population_params(neuron_type: str, pop: NeuronSpec) -> dict[str, float]:

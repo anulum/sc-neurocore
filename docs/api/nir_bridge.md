@@ -44,7 +44,10 @@ equations, threshold, reset, method, initial values, detection, spike value and
 seed; a second definition under the same type name is refused before any RTL is
 emitted, by `compile_network_to_fpga()` and by the folded builder. Give each
 definition its own type name. The random stream may differ: each instance
-receives its own `P_RNG_STREAM` (`tests/test_shared_type_templates.py`).
+receives its own `P_RNG_STREAM` (`tests/test_shared_type_templates.py`), the
+template's `random_stream` plus the neuron's index in the network, whichever
+interconnect is chosen. A network whose last neuron would need a stream of 2^32
+or more is refused (`tests/test_network_random_streams.py`).
 
 `compile_network_to_fpga(..., random_precision="exact")` lowers `randn()` in
 every neuron module and folded processing element with the exact 60-bit unit

@@ -19,7 +19,12 @@ from .fpga_connection_routing import (
     _external_input_layout,
     _signed_hex,
 )
-from .fpga_neuron_rtl import _neuron_param_override, plan_population_modules
+from .fpga_neuron_rtl import (
+    _neuron_param_override,
+    plan_population_modules,
+    population_draws,
+    population_stream,
+)
 from .fpga_scnir_hierarchy import (
     build_scnir_hierarchy_instance_block,
     _hierarchy_output_wires_by_stream,
@@ -206,13 +211,16 @@ def build_aer_interconnect(
             f"    // Population {pop_index[pop.name]}: {pop.name} "
             f"({pop.neuron_type} x {pop.n_neurons})"
         )
+        draws = population_draws(pop)
         for neuron_idx in range(pop.n_neurons):
             prefix = neuron_prefix(pop, neuron_idx)
+            stream = population_stream(pop, pop_offsets[pop.name] + neuron_idx) if draws else None
             override = _neuron_param_override(
                 pop,
                 neuron_idx,
                 resolved_defaults,
                 data_width,
+                rng_stream=stream,
                 module_key=mod_key,
             )
             lines.extend(
