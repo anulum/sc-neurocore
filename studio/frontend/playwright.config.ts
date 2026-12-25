@@ -45,6 +45,7 @@ export default defineConfig({
     "render-timing-live.spec.ts",
     "recording-form-live.spec.ts",
     "review-live.spec.ts",
+    "saved-sessions-live.spec.ts",
     "share-link-live.spec.ts",
     "sign-out-live.spec.ts",
     "training-conversion-live.spec.ts",
