@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6047
+expected_file_count = 6050
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24219,3 +24219,15 @@ rationale = "An exporter that cannot write its file says so."
 [[file]]
 path = "tests/test_studio_recordings_without_bridge.py"
 rationale = "Tests for Studio recordings without the Spike Format Bridge."
+
+[[file]]
+path = "tests/package_copy.py"
+rationale = "Copy of the package for isolated tests, as Git holds it."
+
+[[file]]
+path = "tests/test_package_copy.py"
+rationale = "A copy of the package holds what Git holds and nothing a developer built beside it."
+
+[[file]]
+path = "tests/test_conversion_qcfs_julia.py"
+rationale = "Managed Julia QCFS across shutdown, import order and a skewed package."

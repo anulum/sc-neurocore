@@ -31,7 +31,6 @@ import inspect
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
 from collections.abc import Iterator
@@ -41,8 +40,7 @@ from typing import Any
 import pytest
 
 from sc_neurocore.neurons.model_registry import MODEL_MODULES
-
-REPOSITORY = Path(__file__).resolve().parents[1]
+from tests.package_copy import copy_package
 
 _CHILD = """
 import json, sys
@@ -74,12 +72,7 @@ CONDUCTANCE = "COBALIFNeuron"
 def without_descriptors(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str, Any]]:
     """Import a package copy whose descriptor files are removed and read the public catalogue."""
     root = tmp_path_factory.mktemp("package")
-    package = root / "src" / "sc_neurocore"
-    shutil.copytree(
-        REPOSITORY / "src" / "sc_neurocore",
-        package,
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
+    package = copy_package(root / "src" / "sc_neurocore")
     descriptors = sorted((package / "neurons" / "model_descriptors").glob("*.toml"))
     assert descriptors, "the copied package carries the descriptor corpus"
     for descriptor in descriptors:

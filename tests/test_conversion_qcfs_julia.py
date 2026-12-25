@@ -8,10 +8,10 @@
 
 """Exercise the Julia QCFS module across real shutdown, import order and a skewed package."""
 
-import shutil
 from pathlib import Path
 
-from tests.test_conversion_qcfs_native import ROOT, qcfs_environment, run_probe
+from tests.package_copy import copy_package
+from tests.test_conversion_qcfs_native import qcfs_environment, run_probe
 from tests.test_conversion_qcfs_native import _MEASURE as MEASURE
 
 __all__ = ["qcfs_environment"]
@@ -105,11 +105,7 @@ def test_julia_module_from_another_abi_is_refused(
     while its Python admits one.
     """
     skewed = tmp_path / "abi-mismatch"
-    shutil.copytree(
-        ROOT / "src/sc_neurocore",
-        skewed / "sc_neurocore",
-        ignore=shutil.ignore_patterns("__pycache__", "target"),
-    )
+    copy_package(skewed / "sc_neurocore")
     module = skewed / "sc_neurocore/accel/julia/conversion/qcfs.jl"
     text = module.read_text()
     assert text.count("sc_qcfs_abi_version()::UInt32 = 1") == 1

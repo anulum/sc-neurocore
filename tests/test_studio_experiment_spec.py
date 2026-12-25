@@ -22,7 +22,6 @@ import hashlib
 import json
 import math
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,6 +45,7 @@ from sc_neurocore.studio.experiment_spec import (
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.simulation import MAX_STEPS, simulate
 from sc_neurocore._version import VERSION
+from tests.package_copy import copy_package
 from tests.studio_linked_installation import linked_installation, run_in_installation
 
 ATIF = "AdaptiveThresholdIFNeuron"
@@ -104,12 +104,7 @@ class TestEffectiveConfiguration:
         self, tmp_path: Path
     ) -> None:
         """Bind the actual JSON schema bytes and preserve the model's spike observations."""
-        package = tmp_path / "legacy-studio" / "src" / "sc_neurocore"
-        shutil.copytree(
-            Path(__file__).resolve().parents[1] / "src" / "sc_neurocore",
-            package,
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
+        package = copy_package(tmp_path / "legacy-studio" / "src" / "sc_neurocore")
         schemas = package / "neurons" / "model_schemas"
         (schemas / "adaptive_threshold_if.toml").unlink()
         (package / "neurons" / "model_descriptors" / descriptor_path(ATIF).name).unlink()

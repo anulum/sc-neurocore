@@ -27,6 +27,7 @@ from tools.coverage_scope import (
     read_scope,
     render,
     replace_block,
+    repository_files,
     source_files,
 )
 
@@ -317,6 +318,24 @@ def test_inventory_includes_pending_sources_but_not_ignored_environments(tmp_pat
     # A new ignore rule must never hide a file that is already in the index.
     (tmp_path / ".gitignore").write_text(".pixi/\nmodel_simulate.py\n", encoding="utf-8")
     assert source_files(tmp_path, "src", include_untracked=True) == [pending, tracked]
+
+
+def test_the_files_of_a_repository_include_what_is_not_python(tmp_path: Path) -> None:
+    """Every tracked file is listed, or every file but the caches without a Git work tree."""
+    root = _tree(tmp_path)
+    package = root / "src/pkg"
+    named = ["cli.py", "core.py", "heavy/big.py", "heavy/small.py", "notes.txt"]
+    assert repository_files(root, "src/pkg") == [package / name for name in named]
+
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=30)
+    subprocess.run(
+        ["git", "-C", str(root), "add", "src/pkg/notes.txt", "src/pkg/core.py"],
+        check=True,
+        timeout=30,
+    )
+    tracked = [package / "core.py", package / "notes.txt"]
+    assert repository_files(root, "src/pkg") == tracked
+    assert source_files(root, "src/pkg") == tracked[:1]
 
 
 def test_the_source_root_variable_is_read_as_a_leading_wildcard(tmp_path: Path) -> None:

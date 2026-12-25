@@ -134,27 +134,26 @@ def portable(pattern: str) -> str:
     return pattern
 
 
-def source_files(root: Path, directory: str, *, include_untracked: bool = False) -> list[Path]:
-    """List the Python source files of the package that belong to the repository.
+def repository_files(root: Path, directory: str, *, include_untracked: bool = False) -> list[Path]:
+    """List the files under a directory that belong to the repository.
 
     Parameters
     ----------
     root : Path
         Repository root.
     directory : str
-        Source directory of the package, relative to the root.
-    include_untracked : bool, optional
-        Include new, non-ignored files for the inline exclusion audit. Leave
-        this off for the published counts, which describe the Git index.
+        Directory to list, relative to the root.
+    include_untracked : bool, default=False
+        Include new, non-ignored files beside the tracked ones.
 
     Returns
     -------
-    list of Path
-        When the root is the top of its own Git work tree, the tracked ``.py``
-        files under the directory plus any requested untracked files. Ignore
-        rules never remove tracked files. Outside a checkout, even inside
-        another repository's work tree, every ``.py`` file under the directory
-        except interpreter caches.
+    list[Path]
+        When the root is the top of its own Git work tree, the tracked files
+        under the directory plus any requested untracked files. Ignore rules
+        never remove tracked files. Outside a checkout, even inside another
+        repository's work tree, every file under the directory except
+        interpreter caches.
     """
     top = subprocess.run(
         ["git", "-C", str(root), "rev-parse", "--show-toplevel"],
@@ -173,11 +172,34 @@ def source_files(root: Path, directory: str, *, include_untracked: bool = False)
             check=True,
             timeout=60,
         )
-        names = [name for name in listed.stdout.decode("utf-8").split("\0") if name]
-        return sorted(root / name for name in names if name.endswith(".py"))
+        return sorted(root / name for name in listed.stdout.decode("utf-8").split("\0") if name)
     return sorted(
-        path for path in (root / directory).rglob("*.py") if "__pycache__" not in path.parts
+        path
+        for path in (root / directory).rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
     )
+
+
+def source_files(root: Path, directory: str, *, include_untracked: bool = False) -> list[Path]:
+    """List the Python source files of the package that belong to the repository.
+
+    Parameters
+    ----------
+    root : Path
+        Repository root.
+    directory : str
+        Source directory of the package, relative to the root.
+    include_untracked : bool, default=False
+        Include new, non-ignored files for the inline exclusion audit. Leave
+        this off for the published counts, which describe the Git index.
+
+    Returns
+    -------
+    list[Path]
+        The ``.py`` files among :func:`repository_files`.
+    """
+    files = repository_files(root, directory, include_untracked=include_untracked)
+    return [path for path in files if path.suffix == ".py"]
 
 
 def render(scope: Scope) -> str:
