@@ -62,6 +62,8 @@ def _build_neuron(
 ) -> EquationNeuron:
     try:
         return from_equations(*equations, params=dict(params), init=dict(held) or None, dt=0.01)
+    except EquationRefusal as refusal:
+        raise _input_error("equations", str(refusal)) from refusal
     except (ValueError, TypeError, SyntaxError, KeyError) as exc:
         raise _input_error("equations", "equations could not be parsed") from exc
 

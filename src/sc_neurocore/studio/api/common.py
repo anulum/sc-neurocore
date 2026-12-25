@@ -22,6 +22,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from sc_neurocore.compiler.precision_search import PrecisionTargetUnreachable
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.studio.benchmark_databank import BenchmarkDatabankCapacityError
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nir_dependency import NIRDependencyUnavailable
@@ -85,6 +86,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
     422, including missing full traces and the export byte limit.
     The NIR installation precondition carries its own HTTP 422 code and remedy.
 
+    An :class:`EquationRefusal` becomes HTTP 422 with its text, which is written for the
+    author of the equation and names the part to repair.
+
     A :class:`StudioJobQueueFull` passes through to :func:`job_queue_full_handler`.
     It is a ``ValueError`` as well, and the request it refuses is valid.
     """
@@ -116,6 +120,8 @@ def _safe(fn: Callable[..., Any]) -> Any:
         ModelSimulationFailure,
     ) as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
+    except EquationRefusal as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     except (ValueError, TypeError, KeyError):
         raise HTTPException(status_code=422, detail="Invalid input") from None
     except Exception:

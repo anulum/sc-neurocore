@@ -25,7 +25,8 @@ from sc_neurocore.studio.nullclines import NULLCLINE_SCHEMA_VERSION, nullclines_
 @pytest.mark.parametrize(
     ("expression", "reason"),
     [
-        ("(", "equations could not be parsed"),
+        ("(", "Invalid equation syntax: '('"),
+        ("open(v)", "Blocked function 'open' in equation: 'open(v)'"),
         ("caller_text_xyz", "equations reference an unknown symbol"),
     ],
 )
@@ -53,6 +54,17 @@ def test_parser_and_symbol_faults_have_authored_http_reasons(
         }
     }
     assert "caller_text_xyz" not in response.text
+
+
+def test_a_value_that_no_request_can_hold_gets_a_fixed_reason() -> None:
+    """A caller of the library reads no interpreter text for a name that is no text."""
+    params: dict[Any, float] = {1: 2.0}
+    with pytest.raises(ModelInputError) as refused:
+        nullclines_2d(["dv/dt = v", "dw/dt = w"], params, ["v", "w"], {}, grid_size=20)
+    assert (refused.value.field, refused.value.reason) == (
+        "equations",
+        "equations could not be parsed",
+    )
 
 
 @pytest.fixture

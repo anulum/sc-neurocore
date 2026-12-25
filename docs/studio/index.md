@@ -67,6 +67,10 @@ Studio names every such field and the rule it breaks, for example
 `dt: Input should be greater than 0`. Several faults are separated by
 semicolons. A place inside a field is written with dots, as in `params.tau`.
 
+An equation, threshold or reset that the reader refuses is answered with the
+reason and the text to repair, for example
+`Invalid equation syntax: 'v >'`. Every route that runs equations gives it.
+
 ## Share links
 
 **Share link** copies a link carrying the selected model, the current, the duration
