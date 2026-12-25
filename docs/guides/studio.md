@@ -648,8 +648,9 @@ Click **Characterize** to run a one-click analysis that produces:
 - Threshold current (rheobase estimate)
 - f-I curve
 - The five parameters that change the firing rate the most, of the first 15 of the
-  request; the data table has all that were tried, and the answer names the others
-  in `sensitivity_untried`
+  request; the dashboard says how many others were not tried, and the data table has
+  all of them by name, tried or not; in the answer, `sensitivity_untried` names those
+  that were not
 - State variable ranges
 
 ### E-I Network

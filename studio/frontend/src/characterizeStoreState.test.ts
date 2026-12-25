@@ -88,6 +88,12 @@ describe("characterisation store state helpers", () => {
     const perturbations = [{ param: "g", status: "measured", rate_change: 0 }];
     expect(characterizeProgressMessageState({ type: "complete", result: { ...result, sensitivity: perturbations } }))
       .toEqual(characterizeCompleteState({ ...result, sensitivity: [{ param: "g", status: "measured", rate_change: 0 }] }));
+    const untried = { ...result, sensitivity_untried: ["c", "d"] };
+    expect(characterizeProgressMessageState({ type: "complete", result: untried })).toEqual(characterizeCompleteState(untried));
+    for (const names of ["c", null, ["c", 4]]) {
+      expect(characterizeProgressMessageState({ type: "complete", result: { ...result, sensitivity_untried: names } }))
+        .toEqual(characterizeFailureState("Malformed characterisation result"));
+    }
     const contract = { ...result.contract, units: {} };
     expect(characterizeProgressMessageState({ type: "complete", result: { ...result, contract } })).toEqual(
       characterizeFailureState("Malformed characterisation result"),

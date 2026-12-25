@@ -339,6 +339,23 @@ describe("describeCharacterization", () => {
     expect(describeCharacterization(failed).sentence).toContain("highest recorded rate unavailable");
   });
 
+  it("names every parameter that was not tried, and says nothing of them when all were", () => {
+    const char: CharacterizeResponse = {
+      pattern: { pattern: "silent", description: "No spikes detected" }, fi_curve: { currents: [], rates: [] },
+      threshold_current: null, max_rate: 0, state_ranges: {}, top_sensitivities: [], spike_count: 0,
+      sensitivity: [{ param: "g_na", status: "measured", rate_change: 5 }],
+      stats: { rate_hz: 0, isi_mean_ms: null, isi_cv: null, isi_histogram: null },
+    };
+    const changes = (of: CharacterizeResponse) => describeCharacterization(of).table.rows.filter(([name]) => name?.startsWith("Rate change"));
+    const partial = { ...char, sensitivity_untried: ["e_k", "phi"] };
+    expect(changes(partial)).toEqual([
+      ["Rate change for g_na", "5 Hz change"], ["Rate change for e_k", "not tried"], ["Rate change for phi", "not tried"],
+    ]);
+    expect(describeCharacterization(partial).sentence).toMatch(/0 spikes in the base run; the rate change for 2 parameters was not tried\.$/);
+    expect(changes(char)).toHaveLength(1);
+    expect(describeCharacterization({ ...char, sensitivity_untried: [] }).sentence).toMatch(/0 spikes in the base run\.$/);
+  });
+
   it("lists the seed of a seeded characterisation and no seed row without one", () => {
     const char = {
       pattern: { pattern: "silent", description: "No spikes detected" }, fi_curve: { currents: [], rates: [] },

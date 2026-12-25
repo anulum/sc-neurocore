@@ -210,6 +210,15 @@ describe("drawCharacterizeView", () => {
     expect(named(5)).toEqual(["e_k: 50 Hz change", "g_k: 10 Hz change", "e_na: 5 Hz change", "g_l: 0 Hz change", "g_na: refused"]);
   });
 
+  it("says how many parameters were not tried, and nothing of them when all were", () => {
+    const rows = (untried?: string[]) => labels(characterised({ ...silent, ...(untried && { sensitivity_untried: untried }) }))
+      .filter((label) => label.startsWith("not tried"));
+    expect(rows(["e_k", "phi"])).toEqual(["not tried: 2 more parameters; the data table names them"]);
+    expect(rows(["phi"])).toEqual(["not tried: 1 more parameter; the data table names them"]);
+    expect(rows([])).toEqual([]);
+    expect(rows()).toEqual([]);
+  });
+
   describe("in a panel of any size", () => {
     /** More figures than a small panel has rows for. */
     const full: CharacterizeResponse = {

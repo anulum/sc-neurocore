@@ -358,7 +358,7 @@ export function describeCharacterization(char: CharacterizeResponse): ViewDescri
   const domain = characterisationDomain(samples);
   const maxRate = char.max_rate === null ? "unavailable" : `${characterisationNumber(char.max_rate)} Hz`;
   const driveUnit = characterisationCurrentUnit(char);
-  const seed = char.randomness?.seed;
+  const seed = char.randomness?.seed, untried = char.sensitivity_untried ?? [];
   const rows: string[][] = [
     ["Firing pattern", char.pattern.description],
     ["Sampled onset", threshold],
@@ -379,10 +379,12 @@ export function describeCharacterization(char: CharacterizeResponse): ViewDescri
       `${name} range`, `${r(range.min)} to ${r(range.max)} (mean ${r(range.mean)})`,
     ]),
     ...(char.sensitivity ?? []).map((row) => [`Rate change for ${row.param}`, characterisationSensitivity(row)]),
+    ...untried.map((name) => [`Rate change for ${name}`, "not tried"]),
   ];
   return {
     sentence: `${char.pattern.description}; sampled onset: ${threshold}; ${domain}; ` +
-      `highest recorded rate ${maxRate}; ${count(char.spike_count, "spike")} in the base run.`,
+      `highest recorded rate ${maxRate}; ${count(char.spike_count, "spike")} in the base run` +
+      `${untried.length === 0 ? "" : `; the rate change for ${count(untried.length, "parameter")} was not tried`}.`,
     table: { caption: "Characterisation", columns: ["Quantity", "Value"], rows },
   };
 }

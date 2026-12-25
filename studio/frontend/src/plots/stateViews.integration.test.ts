@@ -13,6 +13,7 @@ import type { CharacterizeResponse, ModelDetail } from "../api/types";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
 import { plotFrame } from "./plotFrame";
 import { plotCanvas } from "./plotTestSupport";
+import { describeCharacterization } from "../viewDescriptions";
 import { drawCharacterizeView } from "./stateViews";
 
 let studio: CandidateTestServer | undefined;
@@ -57,4 +58,24 @@ it("names the parameters of a real model that change its rate the most", async (
   expect(written[from + 5]).toBe(`the first 5 of ${String(tried.length)} tried; all are in the data table`);
   // The model declares others first.
   expect(tried.slice(0, 5).map(({ param }) => param)).not.toEqual(largest);
+}, 90_000);
+
+it("says which parameters of a real model were not tried", async () => {
+  const name = "BertramPhantomBurster";
+  const model = await ask(`models/${name}`) as ModelDetail;
+  const result = await ask("characterize", {
+    model_name: name, params: Object.fromEntries(model.params.map((param) => [param.name, param.default])),
+    duration: 1, dt: 0.1, current: 0,
+  }) as CharacterizeResponse;
+  const names = model.params.map((param) => param.name);
+  const tried = (result.sensitivity ?? []).map(({ param }) => param);
+  const untried = names.filter((param) => !tried.includes(param));
+  expect(untried.length).toBeGreaterThan(1);
+
+  const canvas = plotCanvas(900, 600);
+  drawCharacterizeView(canvas.ctx, plotFrame(900, 600), result);
+  expect(canvas.drawn().texts.map(({ text }) => text))
+    .toContain(`not tried: ${String(untried.length)} more parameters; the data table names them`);
+  expect(describeCharacterization(result).table.rows.filter(([, value]) => value === "not tried").map(([label]) => label))
+    .toEqual(untried.map((param) => `Rate change for ${param}`));
 }, 90_000);

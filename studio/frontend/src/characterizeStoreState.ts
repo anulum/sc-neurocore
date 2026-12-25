@@ -221,6 +221,7 @@ function isCharacterizeResponse(value: unknown): value is CharacterizeResponse {
     && validThreshold(record.threshold)
     && validCharacterisationContract(record.contract)
     && validSensitivity(record.sensitivity)
+    && validUntried(record.sensitivity_untried)
     && finiteNumber(record.spike_count)
     && isSpikeStats(record.stats, record.spike_count);
 }
@@ -306,6 +307,16 @@ function validSensitivity(value: unknown): boolean {
       && (row.reason === undefined || typeof row.reason === "string")
       && validPerturbation(row.lower) && validPerturbation(row.upper);
   });
+}
+
+/**
+ * Validate the names of the parameters that were not varied, when the producer states them.
+ *
+ * @param value - The response field.
+ * @returns Whether its shape is supported.
+ */
+function validUntried(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.every((name) => typeof name === "string"));
 }
 
 /**

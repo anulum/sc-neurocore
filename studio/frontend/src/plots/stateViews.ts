@@ -203,7 +203,7 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
   const plain = (text: string, colour = light): PlotText => ({ text, colour });
   const heading = (text: string): PlotText => ({ text, colour: blue, heading: true });
   const { max_rate: maxRate, stats } = charResult;
-  const tried = characterisationRanking(charResult.sensitivity ?? []);
+  const tried = characterisationRanking(charResult.sensitivity ?? []), untried = charResult.sensitivity_untried ?? [];
   const texts = [
     heading("Model Characterisation"),
     plain(`Pattern: ${charResult.pattern.description}`),
@@ -220,6 +220,7 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
     ...tried.slice(0, NAMED_PARAMETERS).map((row) => plain(`${row.param}: ${characterisationSensitivity(row)}`, grey)),
     ...(tried.length > NAMED_PARAMETERS
       ? [plain(`the first ${String(NAMED_PARAMETERS)} of ${String(tried.length)} tried; all are in the data table`, grey)] : []),
+    ...(untried.length > 0 ? [plain(`not tried: ${countText(untried.length, "more parameter")}; the data table names them`, grey)] : []),
   ];
   // The text stands left of the curve and the numbers of its axis, or above them where the plot is too narrow for both.
   const beside = frame.plotWidth >= 560;

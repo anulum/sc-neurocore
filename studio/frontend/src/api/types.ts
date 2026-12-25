@@ -1727,6 +1727,8 @@ export interface CharacterizeResponse {
   state_ranges: Record<string, { min: number; max: number; mean: number }>;
   top_sensitivities: { param: string; rate_change: number }[];
   sensitivity?: CharacterizeSensitivity[];
+  /** The parameters of the request that were not varied: the service stops after a fixed count. */
+  sensitivity_untried?: string[];
   contract?: MetricContract;
   randomness?: SimulationRandomness;
   spike_count: number;
