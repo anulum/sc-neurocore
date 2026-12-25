@@ -585,6 +585,7 @@ def comment_on_revision(
     actor: str | None = None,
     is_admin: bool = True,
     project_id: str | None = None,
+    state_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Append a review comment bound to one immutable revision.
 
@@ -606,6 +607,8 @@ def comment_on_revision(
         Whether the caller holds administrative privilege.
     project_id : str | None, default=None
         The project that the author read; ``None`` takes whatever has the name now.
+    state_sha256 : str | None, default=None
+        Digest of the state that the author read; ``None`` does not compare it.
 
     Returns
     -------
@@ -622,6 +625,8 @@ def comment_on_revision(
         The project name cannot address one local workspace.
     WorkspaceReplaced
         The name does not hold the project ``project_id`` any more.
+    WorkspaceReviewStateChanged
+        The revision does not hold the state any more that the comment is about.
     WorkspaceReviewStorageError
         Saved review or revision data cannot be read safely.
     """
@@ -641,6 +646,7 @@ def comment_on_revision(
         body=body,
         reply_to=reply_to,
         project_id=project_id,
+        state_sha256=state_sha256,
     )
     return asdict(comment)
 

@@ -79,8 +79,8 @@ cannot load, choose **Retry** to fetch it again without resending a comment.
 - **What a comment records:** the revision number, the digest of that
   revision's state, and the author. The author is the authenticated principal,
   or `local` in the single-user lab profile.
-- **Replies:** a reply must answer a comment on the same revision, so a thread
-  never mixes two states.
+- **Replies:** a reply must answer a comment on the same revision while that
+  revision still holds the state of the comment, so a thread never mixes two states.
 - **Revisions that change:** comments are appended and never rewritten. When
   comments are listed, each revision is checked again:
   - `revision_status` is `matches` while the revision still has the digest the

@@ -362,6 +362,17 @@ they answer, and adds comments and replies.
 
 An empty or oversized comment, invalid UTF-8 text, invalid project name or
 reply to another revision receives HTTP 422 with the refusal's explanation.
+No save changes a stored revision, but its file can be repaired or replaced by hand.
+A reply to a comment on the former state is then refused with HTTP 409 and
+`workspace_review_state_changed`, so a thread is about one state. A new comment is
+possible.
+
+A comment is also meant for the state that its author has open. Loading a project
+answers with the digest `state_sha256` of that state, and so do a save and, for each
+revision, the history. State it with a comment: if the file of the revision was changed
+since then, the comment is refused in the same way, the first one as well as a later one,
+and nothing is added. A comment without the digest is stored for the state that is there.
+
 A missing workspace or requested revision receives HTTP 404. A writer that cannot
 acquire the workspace lock receives the retryable `workspace_busy` HTTP 503 response.
 

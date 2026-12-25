@@ -3809,6 +3809,17 @@
               }
             ],
             "title": "Reply To"
+          },
+          "state_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Sha256"
           }
         },
         "required": [

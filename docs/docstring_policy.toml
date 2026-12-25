@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5981
+expected_file_count = 5982
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23955,3 +23955,7 @@ rationale = "A comment is appended on a line of its own, and only to a history t
 [[file]]
 path = "tests/studio_workspace_review_durability.py"
 rationale = "A comment is on the disk when it is reported, or its file is as it was before."
+
+[[file]]
+path = "tests/test_studio_workspace_review_changed_state.py"
+rationale = "A comment and its replies are about one state of a revision, also when its file was changed."

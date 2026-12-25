@@ -14,7 +14,7 @@ recomputes each revision's digest: a comment whose revision has gone, or whose
 revision no longer has the digest it was written against, is marked, never
 silently shown as if it still applied. Comments are appended to one line-per-
 comment file beside the workspace's revisions and are never rewritten; a reply
-names the comment it answers, which must be on the same revision.
+names the comment it answers, which must be on the same revision and the same state.
 
 The whole file is judged before it is shown and before a comment is appended.
 Every line must hold one comment with an id of its own, and a reply must answer
@@ -47,6 +47,23 @@ class WorkspaceReviewRefused(AuthoredRefusal):
 
 class WorkspaceReviewMissing(KeyError):
     """The requested workspace or revision is absent, rather than unreadable."""
+
+
+class WorkspaceReviewStateChanged(ValueError):
+    """The revision does not hold the state any more that the comment is about.
+
+    No save changes a stored revision, but a file can be repaired or replaced by hand.
+    """
+
+    def __init__(self, revision: int) -> None:
+        super().__init__(
+            f"revision {revision} no longer holds the state that this comment is about; open "
+            "it again and write a new comment. Nothing was added."
+        )
+
+    def to_public_detail(self) -> dict[str, str]:
+        """Return the public error detail."""
+        return {"error": "workspace_review_state_changed", "reason": str(self)}
 
 
 class WorkspaceReviewStorageError(RuntimeError):
@@ -191,6 +208,7 @@ def add_comment(
     body: str,
     reply_to: str | None = None,
     project_id: str | None = None,
+    state_sha256: str | None = None,
 ) -> ReviewComment:
     """Append a comment on ``name`` at ``revision``.
 
@@ -210,6 +228,9 @@ def add_comment(
         Id of the comment that this one answers.
     project_id : str | None, default=None
         The project that the author read; None takes whatever has the name now.
+    state_sha256 : str | None, default=None
+        Digest of the state that the author read, as the history reports it. None does not
+        compare it.
 
     Raises
     ------
@@ -220,6 +241,9 @@ def add_comment(
         text or author is not UTF-8, or the reply is not on the same revision.
     WorkspaceReplaced
         The name does not hold the project ``project_id`` any more.
+    WorkspaceReviewStateChanged
+        The revision holds another state than ``state_sha256``, or than the comment that
+        this one answers was written about.
     WorkspaceReviewStorageError
         Persisted review or revision data is damaged; nothing is appended.
     OSError
@@ -244,12 +268,21 @@ def add_comment(
             raise WorkspaceReviewMissing(name) from exc
         except (ValueError, TypeError, OverflowError) as exc:
             raise WorkspaceReviewStorageError(_unreadable_revision(revision)) from exc
-        comments = _read(store, name)
-        if reply_to is not None and not any(
-            comment.comment_id == reply_to and comment.revision == revision for comment in comments
-        ):
-            display_id = reply_to.encode("utf-8", errors="backslashreplace").decode("utf-8")
-            raise WorkspaceReviewRefused(f"{display_id} is not a comment on revision {revision}")
+        about = [] if state_sha256 is None else [state_sha256]
+        answered = {
+            comment.comment_id: comment.state_sha256
+            for comment in _read(store, name)
+            if comment.revision == revision
+        }
+        if reply_to is not None:
+            if reply_to not in answered:
+                display_id = reply_to.encode("utf-8", errors="backslashreplace").decode("utf-8")
+                raise WorkspaceReviewRefused(
+                    f"{display_id} is not a comment on revision {revision}"
+                )
+            about.append(answered[reply_to])
+        if any(state != digest for state in about):
+            raise WorkspaceReviewStateChanged(revision)
         comment = ReviewComment(
             comment_id=secrets.token_hex(8),
             revision=revision,
@@ -322,6 +355,7 @@ __all__ = [
     "ReviewComment",
     "WorkspaceReviewMissing",
     "WorkspaceReviewRefused",
+    "WorkspaceReviewStateChanged",
     "WorkspaceReviewStorageError",
     "add_comment",
     "list_comments",

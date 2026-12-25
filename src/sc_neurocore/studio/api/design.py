@@ -69,6 +69,7 @@ class ReviewCommentBody(BaseModel):
     body: str
     reply_to: str | None = None
     project_id: str | None = None
+    state_sha256: str | None = None
 
 
 def _stated_project(data: dict[str, Any]) -> str | None:
@@ -259,6 +260,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     actor=actor,
                     is_admin=is_admin,
                     project_id=comment.project_id,
+                    state_sha256=comment.state_sha256,
                 )
             except WorkspaceReviewMissing:
                 raise HTTPException(404, f"Project '{name}' has no revision {revision}") from None

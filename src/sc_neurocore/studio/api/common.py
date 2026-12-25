@@ -30,7 +30,10 @@ from sc_neurocore.studio.replay_pack import ReplayRejected
 from sc_neurocore.studio.training_contract import TrainingConfigError
 from sc_neurocore.studio.workspace_lock import WorkspaceLockTimeout
 from sc_neurocore.studio.workspace_portability import WorkspaceValueNotPortable
-from sc_neurocore.studio.workspace_review import WorkspaceReviewStorageError
+from sc_neurocore.studio.workspace_review import (
+    WorkspaceReviewStateChanged,
+    WorkspaceReviewStorageError,
+)
 from sc_neurocore.studio.workspace_store import (
     WorkspaceConflict,
     WorkspaceRecoveryNeeded,
@@ -58,6 +61,9 @@ def _safe(fn: Callable[..., Any]) -> Any:
 
     A :class:`WorkspaceReplaced` becomes HTTP 409 as well: the project that the caller opened
     was deleted, and the name is free or belongs to another one.
+
+    A :class:`WorkspaceReviewStateChanged` becomes HTTP 409 too: the comment is about a state
+    that the revision does not hold any more.
 
     A :class:`WorkspaceValueNotPortable` becomes HTTP 422 with the place of the value that a
     project cannot carry, so that it can be found and repaired.
@@ -88,7 +94,12 @@ def _safe(fn: Callable[..., Any]) -> Any:
         raise
     except BenchmarkDatabankCapacityError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from None
-    except (WorkspaceConflict, WorkspaceRecoveryNeeded, WorkspaceReplaced) as exc:
+    except (
+        WorkspaceConflict,
+        WorkspaceRecoveryNeeded,
+        WorkspaceReplaced,
+        WorkspaceReviewStateChanged,
+    ) as exc:
         raise HTTPException(status_code=409, detail=exc.to_public_detail()) from None
     except WorkspaceLockTimeout as exc:
         raise HTTPException(status_code=503, detail=exc.to_public_detail()) from None
