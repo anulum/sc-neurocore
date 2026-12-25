@@ -4,7 +4,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — publication and link of the open model, on a running service
+// SC-NeuroCore — what the panel of the open model says, with models of a running service
 
 // @vitest-environment happy-dom
 
@@ -79,8 +79,57 @@ async function press(name: string): Promise<void> {
   await act(async () => { button.click(); await new Promise((resolve) => { setTimeout(resolve, 20); }); });
 }
 
+/** One line of the contract: its label and what stands beside it. */
+const line = (id: string) => host.querySelector(`[data-testid="model-${id}"]`)?.textContent;
+/** All lines without a name of their own, as label and value. */
+const lines = () => Object.fromEntries([...host.querySelectorAll(".info-item")].map((item) =>
+  [item.querySelector(".info-label")?.textContent ?? "", item.querySelector(".info-value")?.textContent ?? ""]));
 /** What the panel announces. */
 const announced = () => [...host.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent).filter((text) => text !== "");
+const byHand = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Citation for manual copying"]');
+
+describe("the contract of the open model", () => {
+  it.each(["AdExNeuron", "EscapeRateNeuron"])("is told as the descriptor of %s states it", async (name) => {
+    const model = await open(name);
+    expect(model.terminal_silicon_tier).toMatch(/^H[1-5]$/);
+    expect([line("validation-metric"), line("integration-method"), line("terminal-reason")]).toEqual([
+      `validation:${model.validation_metric}`, `integrator:${model.integration_method}`,
+      `terminal:${model.terminal_silicon_tier} — ${model.terminal_reason}`]);
+    expect([model.validation_metric, model.integration_method, model.terminal_reason]).not.toContain("");
+    expect(lines()).toMatchObject({
+      "vars:": model.state_vars.map((state) => state.name).join(", "), "params:": String(model.params.length), "dt:": String(model.dt),
+      "steps:": Math.floor(get().duration / get().dt).toLocaleString(),
+    });
+    expect(host.textContent).toContain(model.docstring);
+    expect([host.textContent.includes(model.family), host.textContent.includes(model.maturity)]).toEqual([true, true]);
+  }, 60_000);
+
+  it("calls a perfection that no receipt verifies a declared one", async () => {
+    const { readiness } = await open("AdExNeuron");
+    expect([readiness?.is_perfect, readiness?.is_perfect_verified]).toEqual([true, false]);
+    expect(host.querySelector('[data-testid="perfect-badge"]')?.textContent).toBe("declared perfect · unverified");
+  }, 60_000);
+
+  it("says that no silicon target is declared, or why there is none", async () => {
+    expect(await open("HuberBraunNeuron")).toMatchObject({ terminal_silicon_tier: "", terminal_reason: "" });
+    expect(line("terminal-reason")).toBe("terminal:none — no terminal silicon target declared");
+    const reasoned = await open("HillTononiNeuron");
+    expect(reasoned.terminal_reason).not.toBe("");
+    expect(line("terminal-reason")).toBe(`terminal:none — ${reasoned.terminal_reason}`);
+  }, 60_000);
+
+  it("gives way to the reader's own equations, and counts no more steps than a run takes", () => {
+    act(() => {
+      useStudioStore.setState({
+        sourceMode: "ode", equations: ["dv/dt = -v + a*u", "du/dt = -u + b + c"], odeParams: { a: 1, b: 2, c: 3 }, odeInit: { v: 0, u: 0 },
+        dt: 0.1, duration: 25,
+      });
+    });
+    expect(lines()).toEqual({ "eqs:": "2", "vars:": "v, u", "params:": "3", "steps:": "250" });
+    act(() => { useStudioStore.setState({ dt: 0.001, duration: 4000 }); });
+    expect(lines()["steps:"]).toBe((100_000).toLocaleString());
+  });
+});
 
 describe("the publication of a model", () => {
   it("is named with its link, and its citation is copied", async () => {
@@ -89,8 +138,14 @@ describe("the publication of a model", () => {
     expect(host.textContent).toContain("Lapicque, L. (1907)");
     const link = host.querySelector("a");
     expect([link?.textContent, link?.getAttribute("href")]).toEqual([`doi:${String(provenance?.doi)}`, `https://doi.org/${String(provenance?.doi)}`]);
+    expect(announced()).toEqual([]);
+
     await press("How to cite");
     expect(await navigator.clipboard.readText()).toBe(citation);
+    expect([announced(), byHand()]).toEqual([["Citation copied"], null]);
+    // Nothing of this is said about the next model.
+    await open("AdExNeuron");
+    expect([announced(), byHand()]).toEqual([[], null]);
   }, 60_000);
 
   it("has authors without a link where it has no number", async () => {
@@ -105,6 +160,28 @@ describe("the publication of a model", () => {
   it("is left out for a model that has none", async () => {
     expect((await open("ArcaneNeuron")).provenance).toBeNull();
     expect([host.querySelector("a"), host.textContent.includes("How to cite")]).toEqual([null, false]);
+  }, 60_000);
+
+  it.each([
+    ["the reader forbids it", () => allow("denied")],
+    ["this page has no clipboard", () => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+      return Promise.resolve();
+    }],
+  ])("is shown to be copied by hand when %s", async (_name, forbid) => {
+    const { provenance } = await open("AdExNeuron");
+    try {
+      await forbid();
+      await press("How to cite");
+    } finally { Reflect.deleteProperty(navigator, "clipboard"); }
+    expect(announced()).toEqual(["Clipboard unavailable. Copy the citation below."]);
+    expect([byHand()?.value, byHand()?.readOnly]).toEqual([formatCitation(provenance, "AdExNeuron"), true]);
+    expect(await navigator.clipboard.readText()).toBe("what the reader had copied before");
+
+    // Allowed now, the same button does it.
+    await allow("granted");
+    await press("How to cite");
+    expect([announced(), byHand()]).toEqual([["Citation copied"], null]);
   }, 60_000);
 });
 

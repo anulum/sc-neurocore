@@ -9,6 +9,7 @@
 import { useState } from "react";
 import { useStudioStore } from "../stores/studio";
 import { formatCitation } from "../citation";
+import CopyCitation from "./CopyCitation";
 import EvidenceTierBadge, { DualAxisBadge } from "./EvidenceTierBadge";
 import ModelCapabilitiesStrip from "./ModelCapabilities";
 import { perfectBadge, verifiedTiers, verifiedTiersSource } from "../modelReadinessBadge";
@@ -21,21 +22,10 @@ import { copyModelLinkInRuntime } from "../studioShareRuntime";
  */
 export default function ModelInfo() {
   const { sourceMode, modelDetail, equations, odeParams, odeInit, dt, duration } = useStudioStore();
-  const [copied, setCopied] = useState(false);
   const [linkStatus, setLinkStatus] = useState<string | null>(null);
   const badge = perfectBadge(modelDetail?.readiness ?? undefined);
 
   const citation = modelDetail ? formatCitation(modelDetail.provenance, modelDetail.name) : "";
-  /** Copy the model's citation, where the browser allows it. */
-  function copyCitation() {
-    if (!citation) return;
-    // `clipboard` is typed as always present and is absent outside a secure
-    // context; the guard is real and the rule cannot see it.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-    void navigator.clipboard?.writeText(citation);
-    setCopied(true);
-    window.setTimeout(() => { setCopied(false); }, 1500);
-  }
 
   const nSteps = Math.min(Math.floor(duration / dt), 100_000);
 
@@ -122,7 +112,7 @@ export default function ModelInfo() {
               {prov.authors.join(", ")}
               {prov.year ? ` (${prov.year})` : ""}
             </div>
-            <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 2 }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", marginTop: 2 }}>
               {prov.doi && (
                 <a href={`https://doi.org/${prov.doi}`} target="_blank" rel="noreferrer"
                   title="Open the cited paper"
@@ -130,16 +120,7 @@ export default function ModelInfo() {
                   doi:{prov.doi}
                 </a>
               )}
-              {citation && (
-                <button type="button" onClick={copyCitation} title={citation}
-                  style={{
-                    fontSize: "var(--fs-meta)", padding: "0 5px", cursor: "pointer",
-                    background: "var(--bg-secondary)", color: "var(--text-secondary)",
-                    border: "1px solid var(--control-border)", borderRadius: "var(--radius)",
-                  }}>
-                  {copied ? "✓ copied" : "⧉ How to cite"}
-                </button>
-              )}
+              {citation && <CopyCitation key={citation} citation={citation} />}
             </div>
           </div>
         )}

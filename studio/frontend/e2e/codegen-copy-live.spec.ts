@@ -4,12 +4,12 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Notebook command recovery under host clipboard policy
+// SC-NeuroCore — Copying a command and a citation under host clipboard policy
 
 import { expect, test } from "@playwright/test";
 import type { CodegenResponse } from "../src/api/types";
 
-test("a blocked clipboard leaves the full notebook command available for manual copying", async ({ page }) => {
+test.beforeEach(async ({ page }) => {
   // Serve the real built page under a host policy that disallows clipboard writes.
   await page.route("**/studios/sc-neurocore/", async route => {
     const response = await route.fetch();
@@ -18,6 +18,22 @@ test("a blocked clipboard leaves the full notebook command available for manual 
   await page.addInitScript(() => {
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");
   });
+});
+
+test("a blocked clipboard leaves the citation of a model available for manual copying", async ({ page }) => {
+  await page.goto("./#model=LapicqueNeuron");
+  const cite = page.getByRole("button", { name: "How to cite" });
+  const citation = await cite.getAttribute("title");
+  expect(citation).toContain("Lapicque, L. (1907)");
+  await cite.click();
+  const manual = page.getByRole("textbox", { name: "Citation for manual copying" });
+  await expect(manual).toHaveValue(citation ?? "");
+  await expect(manual).not.toBeEditable();
+  await expect(page.getByText("Clipboard unavailable. Copy the citation below.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Citation copied", { exact: true })).toHaveCount(0);
+});
+
+test("a blocked clipboard leaves the full notebook command available for manual copying", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "ODE", exact: true }).click();
   const [response] = await Promise.all([

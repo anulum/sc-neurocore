@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Notebook command for the current experiment
 
-import { useState } from "react";
+import { useClipboardCopy } from "../useClipboardCopy";
 
 /**
  * Offer the complete command even when the browser refuses clipboard writes.
@@ -16,18 +16,7 @@ import { useState } from "react";
  * @returns A copy button and accessible feedback for the current attempt.
  */
 export default function PythonOneLiner({ line }: { line: string }) {
-  const [status, setStatus] = useState<"idle" | "copying" | "copied" | "manual">("idle");
-
-  /** Handle both an unavailable clipboard and an asynchronous permission refusal. */
-  async function copy() {
-    setStatus("copying");
-    try {
-      await navigator.clipboard.writeText(line);
-      setStatus("copied");
-    } catch {
-      setStatus("manual");
-    }
-  }
+  const { status, copy } = useClipboardCopy(line);
 
   return (
     <div>
