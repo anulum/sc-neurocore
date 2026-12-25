@@ -21,20 +21,19 @@
  * editor is incomplete.
  */
 
-import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type { PopulationModelContract, PopulationNode } from "../api/client";
-import type { StudioGraphIssueLocation } from "../studioGraphValidation";
+import { studioGraphIssuesWithoutInput, type StudioGraphIssueLocation } from "../studioGraphValidation";
 import {
   studioPopulationDriveFields,
   studioPopulationEdit,
-  studioPopulationFieldErrors,
   studioPopulationFields,
   studioPopulationParameterFields,
   studioPopulationUnsupported,
   type StudioPopulationFieldModel,
 } from "../studioPopulationEditor";
+import { useFieldDrafts, type FieldDraft } from "../useFieldDrafts";
 
 const row: CSSProperties = { display: "flex", flexDirection: "column", gap: 2, padding: "3px 0" };
 const labelStyle: CSSProperties = { color: "var(--text-primary)", fontSize: "var(--fs-body)", fontWeight: 600 };
@@ -92,18 +91,16 @@ export interface PopulationEditorProps {
 function Field({
   model,
   draft,
-  reason,
   onEdit,
 }: {
   model: StudioPopulationFieldModel;
-  draft: string | undefined;
-  reason: string | undefined;
+  draft: FieldDraft | undefined;
   onEdit: (field: string, raw: string) => void;
 }) {
   const id = elementId(model.field);
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
-  const messages = reason === undefined ? model.errors : [reason, ...model.errors];
+  const messages = draft === undefined || draft.reason === null ? model.errors : [draft.reason, ...model.errors];
   const described = messages.length > 0 ? `${helpId} ${errorId}` : helpId;
   return (
     <div style={row}>
@@ -130,7 +127,7 @@ function Field({
           id={id}
           type="text"
           inputMode={model.kind === "number" ? "decimal" : "text"}
-          value={draft ?? model.value}
+          value={draft?.text ?? model.value}
           aria-describedby={described}
           aria-invalid={messages.length > 0}
           onChange={(event) => { onEdit(model.field, event.target.value); }}
@@ -162,32 +159,28 @@ export default function PopulationEditor({
   onChange,
   onValidate,
 }: PopulationEditorProps) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-
   // A different population is a different set of values; so is a different
   // model, whose parameters are not the previous one's.
-  useEffect(() => {
-    setDrafts({});
-    setReasons({});
-  }, [population.id, population.model]);
+  const drafts = useFieldDrafts(`${population.id} ${population.model}`);
 
   const identity = studioPopulationFields(population, models, issues);
   const drive = studioPopulationDriveFields(population, issues);
   const parameters = studioPopulationParameterFields(population, contract, issues);
   const unsupported = studioPopulationUnsupported(contract);
-  const wholePopulation = studioPopulationFieldErrors(issues, population.id).get("") ?? [];
+  const withoutInput = studioGraphIssuesWithoutInput(
+    issues, { kind: "population", id: population.id }, [...identity, ...drive, ...parameters].map(({ field }) => field),
+  );
+  const valuesOf = (of: PopulationNode) => new Map([
+    ...studioPopulationFields(of, models), ...studioPopulationDriveFields(of), ...studioPopulationParameterFields(of, contract),
+  ].map(({ field, value }) => [field, value]));
 
   const onEdit = (field: string, raw: string): void => {
-    setDrafts((current) => ({ ...current, [field]: raw }));
     const edit = studioPopulationEdit(population, field, raw);
     if (!edit.ok) {
-      setReasons((current) => ({ ...current, [field]: edit.reason }));
+      drafts.keep(field, { text: raw, reason: edit.reason, value: valuesOf(population).get(field) });
       return;
     }
-    setReasons((current) =>
-      Object.fromEntries(Object.entries(current).filter(([name]) => name !== field)),
-    );
+    drafts.keep(field, { text: raw, reason: null, value: valuesOf({ ...population, ...edit.update }).get(field) });
     onChange(population.id, edit.update);
     onValidate();
   };
@@ -196,8 +189,7 @@ export default function PopulationEditor({
     <Field
       key={model.field}
       model={model}
-      draft={drafts[model.field]}
-      reason={reasons[model.field]}
+      draft={drafts.draftOf(model.field, model.value)}
       onEdit={onEdit}
     />
   );
@@ -216,9 +208,9 @@ export default function PopulationEditor({
       }}
     >
       <h3 style={{ fontSize: 12, margin: 0 }}>{population.label}</h3>
-      {wholePopulation.length > 0 && (
+      {withoutInput.length > 0 && (
         <span style={errorStyle} role="alert">
-          {wholePopulation.join(" ")}
+          {withoutInput.join(" ")}
         </span>
       )}
       {identity.map(render)}

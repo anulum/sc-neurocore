@@ -69,6 +69,29 @@ function projectionSubject(
 }
 
 /**
+ * What was refused about a population or a projection beside the fields its editor shows.
+ *
+ * A refusal can concern the object as a whole, all its parameters together, or
+ * a field that the editor does not offer now. No input can carry it then.
+ *
+ * @param issues - Located failures for the whole graph.
+ * @param object - Whether it is a population or a projection, and its id.
+ * @param object.kind - What the object is.
+ * @param object.id - Which one it is.
+ * @param shown - The attributes that have an input now.
+ * @returns The messages without an input, in the order the server reported them.
+ */
+export function studioGraphIssuesWithoutInput(
+  issues: readonly StudioGraphIssueLocation[],
+  object: { kind: "population" | "projection"; id: string },
+  shown: readonly string[],
+): string[] {
+  return issues
+    .filter(({ attribute, id, kind }) => kind === object.kind && id === object.id && !shown.includes(attribute))
+    .map(({ message }) => message);
+}
+
+/**
  * Resolve every reported failure to the object its field names.
  *
  * @param issues - Failures as the server reported them, in its own order.

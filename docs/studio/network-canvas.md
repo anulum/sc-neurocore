@@ -172,7 +172,8 @@ The external input follows the specification's shapes: a drive of kind `none`
 carries no fields, `constant` carries a current, `poisson` carries a rate, an
 event weight and an optional seed. Changing the kind replaces the drive with
 one carrying only that kind's fields, because a drive carrying a foreign field
-is refused.
+is refused. Its numbers start at 0 then, also when you return to the
+kind you had before, and the editor shows that 0.
 
 ## Editing a projection
 
@@ -194,6 +195,8 @@ the browser would be a copy free to drift from the one that runs.
 
 Each edit that parses is applied to the graph and validated, so the refusal
 appears against the input that caused it, and disappears when it is fixed.
+A refusal that no single input causes, such as parameters the model cannot
+accept together, stands at the top of the editor.
 While a refusal is shown, every change of the network or of the run's duration,
 time step and seed has the graph validated again, because it may be what fixes
 it: an edit, an undo, a deletion, an import, a setting or a chosen model. Moving
@@ -201,7 +204,8 @@ a population changes nothing the refusal is about. Only the answer to the last
 request counts. An empty canvas shows no refusal, and a
 reopened session or project starts without those of the network before it.
 Switching the rule to `all_to_all` drops the probability rather than sending
-one the specification refuses. Deleting a projection — or the population it
+one the specification refuses; back at `random` the field is empty and asks for
+one. Deleting a projection — or the population it
 touches — closes the editor rather than leaving it writing into nothing.
 
 ## The browser contract

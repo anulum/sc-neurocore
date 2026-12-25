@@ -21,19 +21,18 @@
  * asked whether that value is admissible.
  */
 
-import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 
 import type { PopulationNode, ProjectionEdge } from "../api/client";
-import type { StudioGraphIssueLocation } from "../studioGraphValidation";
+import { studioGraphIssuesWithoutInput, type StudioGraphIssueLocation } from "../studioGraphValidation";
 import {
   studioProjectionEdit,
-  studioProjectionFieldErrors,
   studioProjectionFields,
   studioProjectionTitle,
   type StudioProjectionField,
   type StudioProjectionFieldModel,
 } from "../studioProjectionEditor";
+import { useFieldDrafts, type FieldDraft } from "../useFieldDrafts";
 
 const row: CSSProperties = { display: "flex", flexDirection: "column", gap: 2, padding: "4px 0" };
 const labelStyle: CSSProperties = { color: "var(--text-primary)", fontSize: "var(--fs-body)", fontWeight: 600 };
@@ -77,17 +76,15 @@ export interface ProjectionEditorProps {
 function Field({
   model,
   draft,
-  reason,
   onEdit,
 }: {
   model: StudioProjectionFieldModel;
-  draft: string | undefined;
-  reason: string | undefined;
+  draft: FieldDraft | undefined;
   onEdit: (field: StudioProjectionField, raw: string | boolean) => void;
 }) {
   const helpId = `projection-${model.field}-help`;
   const errorId = `projection-${model.field}-error`;
-  const messages = reason === undefined ? model.errors : [reason, ...model.errors];
+  const messages = draft === undefined || draft.reason === null ? model.errors : [draft.reason, ...model.errors];
   const described = messages.length > 0 ? `${helpId} ${errorId}` : helpId;
   return (
     <div style={row}>
@@ -125,7 +122,7 @@ function Field({
           id={`projection-${model.field}`}
           type="text"
           inputMode="decimal"
-          value={draft ?? model.value}
+          value={draft?.text ?? model.value}
           disabled={!model.applies}
           aria-describedby={described}
           aria-invalid={messages.length > 0}
@@ -157,32 +154,24 @@ export default function ProjectionEditor({
   onChange,
   onValidate,
 }: ProjectionEditorProps) {
-  const [drafts, setDrafts] = useState<Partial<Record<StudioProjectionField, string>>>({});
-  const [reasons, setReasons] = useState<Partial<Record<StudioProjectionField, string>>>({});
-
   // A different projection is a different set of values; carrying the previous
   // one's half-typed text into it would show one edge the other's numbers.
-  useEffect(() => {
-    setDrafts({});
-    setReasons({});
-  }, [projection.id]);
+  const drafts = useFieldDrafts(projection.id);
 
   const source = populations.find((population) => population.id === projection.source);
   const models = studioProjectionFields(projection, source, issues);
-  const wholeProjection = studioProjectionFieldErrors(issues, projection.id).get("") ?? [];
+  const withoutInput = studioGraphIssuesWithoutInput(
+    issues, { kind: "projection", id: projection.id }, models.map(({ field }) => field),
+  );
+  const valuesOf = (of: ProjectionEdge) => new Map(studioProjectionFields(of, source).map(({ field, value }) => [field, value]));
 
   const onEdit = (field: StudioProjectionField, raw: string | boolean): void => {
-    if (typeof raw === "string") {
-      setDrafts((current) => ({ ...current, [field]: raw }));
-    }
     const edit = studioProjectionEdit(field, raw);
     if (!edit.ok) {
-      setReasons((current) => ({ ...current, [field]: edit.reason }));
+      drafts.keep(field, { text: String(raw), reason: edit.reason, value: valuesOf(projection).get(field) });
       return;
     }
-    setReasons((current) =>
-      Object.fromEntries(Object.entries(current).filter(([name]) => name !== field)),
-    );
+    drafts.keep(field, { text: String(raw), reason: null, value: valuesOf({ ...projection, ...edit.update }).get(field) });
     onChange(projection.id, edit.update);
     onValidate();
   };
@@ -203,17 +192,16 @@ export default function ProjectionEditor({
       <h3 style={{ fontSize: 12, margin: 0 }}>
         {studioProjectionTitle(projection, populations)}
       </h3>
-      {wholeProjection.length > 0 && (
+      {withoutInput.length > 0 && (
         <span style={errorStyle} role="alert">
-          {wholeProjection.join(" ")}
+          {withoutInput.join(" ")}
         </span>
       )}
       {models.map((model) => (
         <Field
           key={model.field}
           model={model}
-          draft={drafts[model.field]}
-          reason={reasons[model.field]}
+          draft={drafts.draftOf(model.field, model.value)}
           onEdit={onEdit}
         />
       ))}

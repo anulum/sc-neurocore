@@ -427,6 +427,52 @@ test("a refused value carries the server's own message to the input that caused 
   await expect(page.locator("#population-count-error")).toContainText("count must be at least 1");
 });
 
+test("an editor shows what the network runs with, and all that the server refuses", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  await openTableView(page);
+  await page.getByLabel("Projection source population", { exact: true }).selectOption({ index: 1 });
+  await page.getByLabel("Projection target population", { exact: true }).selectOption({ index: 2 });
+  await page.getByTestId("graph-connect-submit").click();
+
+  await graphTable(page).getByRole("button", { name: /^Edit projection / }).first().click();
+  const probability = page.locator("#projection-probability");
+  await probability.fill("0.30");
+  await page.locator("#projection-rule").selectOption("all_to_all");
+  await expect(probability).toBeDisabled();
+  await page.locator("#projection-rule").selectOption("random");
+  await expect(probability).toHaveValue("");
+  await expect(page.locator("#projection-probability-error")).toContainText("needs an explicit probability");
+  await probability.fill("0.25");
+  await expect(probability).toHaveAttribute("aria-invalid", "false");
+
+  await graphTable(page).getByRole("button", { name: /^Edit population / }).first().click();
+  const editor = page.getByRole("region", { name: /^Population / });
+  const current = page.locator("#population-drive-current");
+  await current.fill("1.50");
+  await expect(current).toHaveValue("1.50");
+  await page.locator("#population-drive-kind").selectOption("none");
+  await expect(current).toHaveCount(0);
+  await page.locator("#population-drive-kind").selectOption("constant");
+  await expect(current).toHaveValue("0");
+
+  const simulated = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/graph/simulate");
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  const response = await simulated;
+  expect(response.ok()).toBe(true);
+  const sent = response.request().postDataJSON() as {
+    populations: { drive?: unknown }[]; projections: { probability?: number }[];
+  };
+  expect([sent.populations[0]?.drive, sent.projections[0]?.probability]).toEqual([{ kind: "constant", current: 0 }, 0.25]);
+
+  // What the server refuses of several parameters together belongs to no single input.
+  await page.locator("#population-model").selectOption("GammaMotorNeuron");
+  await page.locator("#population-params-v_reset").fill("0");
+  await expect(editor.getByRole("alert")).toContainText("the model cannot accept these parameters");
+  await page.locator("#population-params-v_reset").fill("-70");
+  await expect(editor.getByRole("alert")).toHaveCount(0);
+});
+
 test("every editor input is reachable by keyboard alone", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

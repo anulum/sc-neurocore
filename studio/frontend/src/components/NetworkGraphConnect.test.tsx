@@ -7,10 +7,8 @@
 // SC-NeuroCore — Source/config provenance header
 
 // @vitest-environment happy-dom
-import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { PopulationNode } from "../api/client";
 import NetworkGraphConnect from "./NetworkGraphConnect";
@@ -75,44 +73,5 @@ describe("NetworkGraphConnect", () => {
     expect(markup).toContain(
       'aria-label="Connect the chosen source population to the chosen target population"',
     );
-  });
-  it("hands the chosen identities to the same action the canvas drag calls", async () => {
-    const container = document.createElement("div");
-    document.body.append(container);
-    const root = createRoot(container);
-    const onConnect = vi.fn();
-
-    await act(async () => {
-      root.render(
-        <NetworkGraphConnect
-          populations={[population("p1", "Excitatory"), population("p2", "Inhibitory")]}
-          onConnect={onConnect}
-        />,
-      );
-    });
-
-    const [source, target] = Array.from(container.querySelectorAll("select"));
-    const button = container.querySelector<HTMLButtonElement>(
-      '[data-testid="graph-connect-submit"]',
-    );
-    if (!source || !target || !button) throw new Error("connect controls did not render");
-
-    expect(button.disabled).toBe(true);
-
-    await act(async () => {
-      source.value = "p1";
-      source.dispatchEvent(new Event("change", { bubbles: true }));
-      target.value = "p2";
-      target.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-
-    expect(button.disabled).toBe(false);
-
-    await act(async () => { button.click(); });
-
-    expect(onConnect).toHaveBeenCalledWith("p1", "p2");
-
-    await act(async () => { root.unmount(); });
-    container.remove();
   });
 });

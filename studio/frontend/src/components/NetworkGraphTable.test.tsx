@@ -21,7 +21,7 @@ import { at } from "../arrayAt";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "../api/client";
 import NetworkGraphTable from "./NetworkGraphTable";
@@ -190,38 +190,6 @@ describe("NetworkGraphTable", () => {
     expect(html).toContain(
       "Validation refused it: Population Output count must be a positive integer",
     );
-  });
-
-  it("acts on the object each control names, and on nothing else", async () => {
-    const container = document.createElement("div");
-    const root = createRoot(container);
-    const handlers = {
-      onEditPopulation: vi.fn(),
-      onEditProjection: vi.fn(),
-      onRemovePopulation: vi.fn(),
-      onRemoveProjection: vi.fn(),
-    };
-
-    await act(async () => {
-      root.render(
-        <NetworkGraphTable populations={populations} projections={projections} {...handlers} />,
-      );
-    });
-    const named = (name: string): HTMLButtonElement => {
-      const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`);
-      if (found === null) throw new Error(`no control named ${name}`);
-      return found;
-    };
-    named("Delete population Output and its 1 projection").click();
-    named("Edit population Input").click();
-    named("Edit projection Input to Output (w=0.5 p=0.1)").click();
-    named("Delete projection Input to Output (w=0.5 p=0.1)").click();
-
-    expect(handlers.onRemovePopulation).toHaveBeenCalledExactlyOnceWith("output");
-    expect(handlers.onEditPopulation).toHaveBeenCalledExactlyOnceWith("input");
-    expect(handlers.onEditProjection).toHaveBeenCalledExactlyOnceWith("p1");
-    expect(handlers.onRemoveProjection).toHaveBeenCalledExactlyOnceWith("p1");
-    await act(async () => { root.unmount(); });
   });
 
   it("gives a projection its controls once, at its source, not again at its target", async () => {
