@@ -16,6 +16,45 @@ Every compiled neuron is a standalone Verilog module. To integrate it into a
 real SoC (Zynq, Nios, RISC-V), it needs a bus wrapper that maps parameters
 to memory-mapped registers.
 
+### A Neuron That Fits the Wrapper
+
+The wrapper drives the inputs `clk`, `rst` (active high), `en`, `I_t` and one
+input per parameter, and reads `spike_out`. A module has these ports when it is
+compiled with `control_ports=True`; `param_ports` names the parameters that
+become registers. `neuron_ports` describes that module, so the wrapper and the
+driver take the widths, the format and the words of the model from it:
+
+```python
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog
+from sc_neurocore.compiler.neuron_ports import neuron_ports
+from sc_neurocore.neurons.equation_builder import from_equations
+
+neuron = from_equations(
+    "dv/dt = -(v - v_rest)/tau_m + I",
+    threshold="v > v_thresh",
+    reset="v = v_rest",
+    params={"v_rest": -65.0, "v_thresh": -50.0, "tau_m": 10.0},
+    init={"v": -65.0},
+    dt=1.0,
+)
+registers = ("v_rest", "v_thresh", "tau_m")
+ports = neuron_ports(neuron, data_width=16, fraction=8, param_ports=registers)
+params = ports.parameter_widths
+# → {'P_V_REST': 16, 'P_V_THRESH': 16, 'P_TAU_M': 16}
+
+with open("sc_lif.v", "w") as f:
+    f.write(
+        compile_to_verilog(
+            neuron,
+            "sc_lif",
+            data_width=16,
+            fraction=8,
+            control_ports=True,
+            param_ports=registers,
+        )
+    )
+```
+
 ### AXI4-Lite (Xilinx / AMD)
 
 ```python
@@ -23,9 +62,10 @@ from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
 
 axi = generate_bus_wrapper(
     "sc_lif",
-    params={"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params=params,
     bus="axi_lite",
-    data_width=16,
+    data_width=ports.data_width,
+    reset_values=ports.parameters,
 )
 
 with open("sc_lif_axi_lite.v", "w") as f:
@@ -37,11 +77,20 @@ with open("sc_lif_axi_lite.v", "w") as f:
 ```python
 wb = generate_bus_wrapper(
     "sc_lif",
-    params={"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params=params,
     bus="wishbone",
-    data_width=16,
+    data_width=ports.data_width,
+    reset_values=ports.parameters,
 )
+
+with open("sc_lif_wb.v", "w") as f:
+    f.write(wb)
 ```
+
+`reset_values` gives each parameter register the word of the model at a bus
+reset, so the neuron runs with the parameters above as soon as software enables
+it. Without it the registers start at zero. A model that divides by a parameter,
+such as `tau_m` here, then has no defined result until software has written it.
 
 ### Register Map
 
@@ -63,13 +112,13 @@ word, so the offsets double (`0x00`, `0x08`, `0x10`, ...). Pass the same
 from sc_neurocore.hdl_gen.bus_interface import generate_register_map
 
 rmap = generate_register_map(
-    {"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params,
     base_address=0x4000_0000,
 )
 # → {'CTRL': 0x40000000, 'I_T': 0x40000004, 'SPIKE_COUNT': 0x40000008, ...}
 
 rmap64 = generate_register_map(
-    {"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params,
     base_address=0x4000_0000,
     bus_data_width=64,
 )
@@ -79,7 +128,9 @@ rmap64 = generate_register_map(
 ### Features
 
 - **Spike interrupt**: `irq_spike` output — connect to GIC/NVIC
-- **Control register**: enable/disable/reset via software
+- **Control register**: enable/disable/reset via software. The reset bit returns
+  the neuron to its first state and clears the spike counter; the parameter
+  registers keep their words
 - **Spike counter**: auto-incrementing, read-only, reset-clearable
 
 ---
@@ -151,11 +202,11 @@ from sc_neurocore.compiler.deployment import generate_host_driver
 
 drv = generate_host_driver(
     "sc_lif",
-    params={"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params=params,
     language="python",
     base_address=0x4000_0000,
-    data_width=16,
-    fraction=8,
+    data_width=ports.data_width,
+    fraction=ports.fraction,
 )
 
 with open("sc_lif_driver.py", "w") as f:

@@ -17,7 +17,7 @@ from typing import NamedTuple, Self
 
 from sc_neurocore.compiler.equation_compiler import compile_to_verilog
 from sc_neurocore.compiler.live_control import MMIOUpdateSpec
-from sc_neurocore.compiler.neuron_ports import neuron_ports
+from sc_neurocore.compiler.neuron_ports import NeuronPorts, neuron_ports
 from sc_neurocore.hdl_gen.bus_interface import (
     BusProtocol,
     generate_bus_wrapper,
@@ -107,7 +107,7 @@ end endtask
 
 _WISHBONE = """
 reg [31:0] adr = 0; reg we = 0, stb = 0; reg [31:0] wd = 0; wire ack; wire [31:0] rd;
-neuron_wb dut(
+%(circuit)s dut(
   .wb_clk_i(clk), .wb_rst_i(reset), .wb_adr_i(adr[7:0]), .wb_dat_i(wd), .wb_dat_o(rd),
   .wb_we_i(we), .wb_stb_i(stb), .wb_cyc_i(stb), .wb_ack_o(ack), .irq_spike(irq));
 task store(input [31:0] address, input [31:0] word);
@@ -250,11 +250,75 @@ class Seen(NamedTuple):
     differences: int
 
 
-class WrappedNeuron(SimulatedBus):
-    """A compiled neuron behind a generated bus wrapper, simulated beside a reference.
+class BusNeuron(SimulatedBus):
+    """A neuron module and its bus wrapper as they were written, beside a reference.
 
     The module ``reference`` steps on every clock that the wrapper enables, from the
     same reset and with the same current.
+
+    Parameters
+    ----------
+    directory : Path
+        Folder for the files of the simulation.
+    name : str
+        Name of the neuron module, from which the wrapper takes its own.
+    ports : NeuronPorts
+        Format and states of the neuron module.
+    wrapper, module : str
+        Verilog sources of the wrapper and of the neuron module.
+    reference : EquationNeuron
+        Model of the standalone module that must agree on every clock.
+    bus : {"axi_lite", "wishbone"}
+        Bus of the wrapper.
+    base_address : int
+        Address of its first register; a transfer below it reaches nothing.
+    """
+
+    def __init__(
+        self,
+        directory: Path,
+        name: str,
+        ports: NeuronPorts,
+        wrapper: str,
+        module: str,
+        reference: EquationNeuron,
+        bus: BusProtocol = "axi_lite",
+        base_address: int = 0,
+    ) -> None:
+        self.ports = ports
+        compared = compile_to_verilog(reference, "reference", ports.data_width, ports.fraction)
+        side = (
+            _AXI_LITE % {"circuit": f"{name}_axi_lite", "top": 7, "others": ".irq_spike(irq)"}
+            if bus == "axi_lite"
+            else _WISHBONE % {"circuit": f"{name}_wb"}
+        )
+        state = f"{ports.states[0]}_out"
+        bench = _SERVER % {
+            "circuit": f"wire irq;\n{side}\n{_reference(ports.data_width, state)}",
+            "start": "steps = 0; spikes = 0; differences = 0;",
+            "base": base_address,
+            "command": '"z": begin reset = 1; @(negedge clk) reset = 0; @(negedge clk); end',
+            "report": '"%0d %0d %0d %0d %0d", answer, reference_state, steps, spikes, differences',
+        }
+        super().__init__(directory, bench, wrapper, module, compared)
+
+    def reset_bus(self) -> None:
+        """Hold the reset line of the bus for one clock."""
+        self.transfer("z", 0, 0)
+
+    @property
+    def seen(self) -> Seen:
+        """What the bench reported after the last command."""
+        return Seen(*self.report)
+
+    def wait(self, clocks: int) -> Seen:
+        """Let ``clocks`` pass without a transfer and return the report."""
+        self.transfer("t", 0, clocks)
+        return self.seen
+
+
+class WrappedNeuron(BusNeuron):
+    """A neuron that is compiled and wrapped here, simulated beside a reference.
 
     Parameters
     ----------
@@ -272,6 +336,8 @@ class WrappedNeuron(SimulatedBus):
         Bus of the wrapper.
     base_address : int
         Address of its first register; a transfer below it reaches nothing.
+    loaded : bool
+        Whether a bus reset gives the registers the values of the model, not zero.
     """
 
     def __init__(
@@ -284,39 +350,20 @@ class WrappedNeuron(SimulatedBus):
         fraction: int = 9,
         bus: BusProtocol = "axi_lite",
         base_address: int = 0,
+        loaded: bool = False,
     ) -> None:
-        self.ports = neuron_ports(neuron, data_width, fraction, param_ports=param_ports)
+        ports = neuron_ports(neuron, data_width, fraction, param_ports=param_ports)
         module = compile_to_verilog(
             neuron, "neuron", data_width, fraction, control_ports=True, param_ports=param_ports
         )
         wrapper = generate_bus_wrapper(
-            "neuron", self.ports.parameter_widths, bus=bus, data_width=data_width
+            "neuron",
+            ports.parameter_widths,
+            bus=bus,
+            data_width=data_width,
+            reset_values=ports.parameters if loaded else None,
         )
-        compared = compile_to_verilog(reference, "reference", data_width, fraction)
-        side = (
-            _AXI_LITE % {"circuit": "neuron_axi_lite", "top": 7, "others": ".irq_spike(irq)"}
-            if bus == "axi_lite"
-            else _WISHBONE
-        )
-        state = f"{self.ports.states[0]}_out"
-        bench = _SERVER % {
-            "circuit": f"wire irq;\n{side}\n{_reference(data_width, state)}",
-            "start": "steps = 0; spikes = 0; differences = 0;",
-            "base": base_address,
-            "command": "",
-            "report": '"%0d %0d %0d %0d %0d", answer, reference_state, steps, spikes, differences',
-        }
-        super().__init__(directory, bench, wrapper, module, compared)
-
-    @property
-    def seen(self) -> Seen:
-        """What the bench reported after the last command."""
-        return Seen(*self.report)
-
-    def wait(self, clocks: int) -> Seen:
-        """Let ``clocks`` pass without a transfer and return the report."""
-        self.transfer("t", 0, clocks)
-        return self.seen
+        super().__init__(directory, "neuron", ports, wrapper, module, reference, bus, base_address)
 
 
 _PULSES = (

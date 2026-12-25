@@ -28489,7 +28489,7 @@ Returns
 int
     4 for 8-, 16- and 32-bit buses, 8 for a 64-bit bus.
 
-### Function `render_axi_lite_wrapper(inner_module, params, data_width, addr_width, bus_data_width)`
+### Function `render_axi_lite_wrapper(inner_module, params, data_width, addr_width, bus_data_width, reset_values)`
 Render an AXI4-Lite slave wrapper around a neuron module.
 
 Parameters
@@ -28504,13 +28504,15 @@ addr_width : int
     AXI address width.
 bus_data_width : int
     AXI register data width (8, 16, 32, or 64).
+reset_values : mapping of str to int, optional
+    Unsigned register word by parameter name after a bus reset; the rest take zero.
 
 Returns
 -------
 str
     Complete SystemVerilog wrapper source.
 
-### Function `render_wishbone_wrapper(inner_module, params, data_width, addr_width, bus_data_width)`
+### Function `render_wishbone_wrapper(inner_module, params, data_width, addr_width, bus_data_width, reset_values)`
 Render a Wishbone B4 slave wrapper around a neuron module.
 
 Parameters
@@ -28525,6 +28527,8 @@ addr_width : int
     Wishbone address width.
 bus_data_width : int
     Wishbone register data width (8, 16, 32, or 64).
+reset_values : mapping of str to int, optional
+    Unsigned register word by parameter name after a bus reset; the rest take zero.
 
 Returns
 -------
@@ -28744,8 +28748,13 @@ str
 
 ## Module `hdl_gen.bus_interface`
 
-### Function `generate_bus_wrapper(inner_module, params, *, bus, data_width, addr_width, bus_data_width, base_address)`
+### Function `generate_bus_wrapper(inner_module, params, *, bus, data_width, addr_width, bus_data_width, base_address, reset_values)`
 Generate a bus-attached wrapper around a compiled neuron module.
+
+The module must have the inputs ``clk``, ``rst``, ``en``, ``I_t`` and one per entry
+of ``params``, and the output ``spike_out``. The equation compiler writes them with
+``control_ports=True``, and ``neuron_ports`` returns ``params`` and ``reset_values``
+for that module.
 
 Parameters
 ----------
@@ -28763,11 +28772,20 @@ bus_data_width : int
     Bus register data width.
 base_address : int
     Reserved documentation address retained for API compatibility.
+reset_values : mapping of str to int, optional
+    Unsigned word by parameter name that the register holds after a bus reset. A
+    parameter that is not named starts at zero, so software has to write it before
+    it enables the neuron. The reset bit of the control register keeps them all.
 
 Returns
 -------
 str
     Complete SystemVerilog source for the bus wrapper module.
+
+Raises
+------
+ValueError
+    If a name, a width or a reset value does not fit the registers.
 
 ### Function `generate_register_map(params, *, base_address, bus_data_width)`
 Return the register map of the wrapper generated for the same bus width.

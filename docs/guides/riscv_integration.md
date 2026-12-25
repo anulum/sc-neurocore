@@ -207,36 +207,49 @@ This generates:
 ### 4.4 Full Integration Example
 
 ```python
-from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.compiler.deployment import generate_constraints, generate_riscv_driver
 from sc_neurocore.compiler.equation_compiler import compile_to_verilog
-from sc_neurocore.compiler.deployment import (
-    generate_riscv_driver,
-    generate_constraints,
-    estimate_resources,
-)
+from sc_neurocore.compiler.neuron_ports import neuron_ports
+from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
+from sc_neurocore.neurons.equation_builder import from_equations
 
-# 1. Define and compile neuron
+# 1. Define and compile neuron with one input per register
 neuron = from_equations(
     "dv/dt = -(v - E_L)/tau_m + I/C",
     threshold="v > -50", reset="v = -65",
     params=dict(E_L=-65, tau_m=10, C=1),
     init=dict(v=-65),
 )
-verilog = compile_to_verilog(neuron, module_name="sc_lif")
+registers = ("E_L", "tau_m", "C")
+verilog = compile_to_verilog(
+    neuron, module_name="sc_lif", control_ports=True, param_ports=registers
+)
+ports = neuron_ports(neuron, param_ports=registers)
 
-# 2. Generate driver for PolarFire SoC with FreeRTOS
+# 2. Generate the AXI4-Lite wrapper; its registers start with the values above
+wrapper = generate_bus_wrapper(
+    "sc_lif",
+    ports.parameter_widths,
+    bus="axi_lite",
+    data_width=ports.data_width,
+    reset_values=ports.parameters,
+)
+
+# 3. Generate driver for PolarFire SoC with FreeRTOS; the registers keep their order
 driver = generate_riscv_driver(
     "sc_lif",
-    params={"E_L": 16, "tau_m": 16, "C": 16},
+    params=dict.fromkeys(registers, ports.data_width),
     rtos="freertos",
 )
 
-# 3. Generate constraints
-constraints = generate_constraints("sc_lif", freq_mhz=250)
+# 4. Generate constraints
+constraints = generate_constraints("sc_lif", target_freq_mhz=250)
 
-# 4. Write all artefacts
+# 5. Write all artefacts
 with open("sc_lif.v", "w") as f:
     f.write(verilog)
+with open("sc_lif_axi_lite.v", "w") as f:
+    f.write(wrapper)
 with open("sc_lif_riscv.h", "w") as f:
     f.write(driver)
 with open("sc_lif.xdc", "w") as f:

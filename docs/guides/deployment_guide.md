@@ -303,49 +303,66 @@ mk = generate_oss_makefile(
 
 A typical deployment flow using all the tools:
 
-```bash
-# 1. Compile neuron to Verilog
-python -c "
-from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+```python
+from pathlib import Path
+
+from sc_neurocore.compiler.deployment import generate_constraints, generate_host_driver
+from sc_neurocore.compiler.intelligence import generate_tcl_project
+from sc_neurocore.compiler.neuron_ports import neuron_ports
 from sc_neurocore.compiler.platforms import get_profile
-
-profile = get_profile('artix7')
-neuron = UniversalNeuron.from_schema('lif')
-v = neuron.to_verilog(module_name='sc_lif',
-    data_width=profile.data_width, fraction=profile.fraction)
-open('sc_lif.v', 'w').write(v)
-"
-
-# 2. Generate AXI wrapper
-python -c "
 from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
-v = generate_bus_wrapper('sc_lif', {'P_V_REST': 16}, bus='axi_lite')
-open('sc_lif_axi_lite.v', 'w').write(v)
-"
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+# 1. Compile neuron to Verilog, with the ports that the wrapper drives
+profile = get_profile("artix7")
+neuron = UniversalNeuron.from_schema("lif")
+verilog = neuron.to_verilog(
+    module_name="sc_lif",
+    data_width=profile.data_width,
+    fraction=profile.fraction,
+    control_ports=True,
+    param_ports=["v_rest"],
+)
+Path("sc_lif.v").write_text(verilog)
+ports = neuron_ports(
+    neuron.to_equation_neuron(), profile.data_width, profile.fraction, param_ports=["v_rest"]
+)
+
+# 2. Generate AXI wrapper; its register P_V_REST starts with the value of the model
+wrapper = generate_bus_wrapper(
+    "sc_lif",
+    ports.parameter_widths,
+    bus="axi_lite",
+    data_width=ports.data_width,
+    reset_values=ports.parameters,
+)
+Path("sc_lif_axi_lite.v").write_text(wrapper)
 
 # 3. Generate constraints
-python -c "
-from sc_neurocore.compiler.deployment import generate_constraints
-xdc = generate_constraints('sc_lif', format='xdc', target_freq_mhz=100)
-open('sc_lif.xdc', 'w').write(xdc)
-"
+xdc = generate_constraints("sc_lif", format="xdc", target_freq_mhz=100)
+Path("sc_lif.xdc").write_text(xdc)
 
 # 4. Generate Vivado project
-python -c "
-from sc_neurocore.compiler.intelligence import generate_tcl_project
-tcl = generate_tcl_project('sc_lif_axi_lite', part='xc7a35tcpg236-1',
-    verilog_files=['sc_lif.v', 'sc_lif_axi_lite.v'],
-    constraint_file='sc_lif.xdc')
-open('build.tcl', 'w').write(tcl)
-"
+tcl = generate_tcl_project(
+    "sc_lif_axi_lite",
+    part="xc7a35tcpg236-1",
+    verilog_files=["sc_lif.v", "sc_lif_axi_lite.v"],
+    constraint_file="sc_lif.xdc",
+)
+Path("build.tcl").write_text(tcl)
 
-# 5. Generate host driver
-python -c "
-from sc_neurocore.compiler.deployment import generate_host_driver
-drv = generate_host_driver('sc_lif', {'P_V_REST': 16}, language='python')
-open('sc_lif_driver.py', 'w').write(drv)
-"
+# 5. Generate host driver for the same registers and the same number format
+driver = generate_host_driver(
+    "sc_lif",
+    ports.parameter_widths,
+    language="python",
+    data_width=ports.data_width,
+    fraction=ports.fraction,
+)
+Path("sc_lif_driver.py").write_text(driver)
+```
 
+```bash
 # 6. Build
 vivado -mode batch -source build.tcl
 ```

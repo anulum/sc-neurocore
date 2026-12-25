@@ -183,7 +183,12 @@ one-way and responsibility-bounded:
   bus the register at `0x04` would sit on lanes `[63:32]`, which the wrapper
   never reads. The low address bits within a slot are ignored, and
   `generate_register_map(..., bus_data_width=...)` publishes the same
-  addresses;
+  addresses. The neuron needs the inputs `clk`, `rst`, `en`, `I_t` and one per
+  parameter, which `compile_to_verilog(..., control_ports=True, param_ports=...)`
+  writes; `neuron_ports(...)` returns the widths for `params` and the words for
+  `reset_values`. A register named there holds its word after a bus reset, any
+  other one zero. The reset bit of `CTRL` keeps the parameters. An unknown name,
+  a negative word or one wider than its parameter is refused;
 - `_live_parameter_bank.py` renders the validated AXI4-Lite live-control core;
 - `_pcie_live_parameter_bank.py` adapts that core to the decoded PCIe MMIO
   register window; and

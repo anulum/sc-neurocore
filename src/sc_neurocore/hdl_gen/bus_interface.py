@@ -16,6 +16,7 @@ stable.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Literal
 
 from sc_neurocore.compiler.live_control import MMIOUpdateSpec
@@ -52,8 +53,14 @@ def generate_bus_wrapper(
     addr_width: int = 8,
     bus_data_width: int = 32,
     base_address: int = 0,
+    reset_values: Mapping[str, int] | None = None,
 ) -> str:
     """Generate a bus-attached wrapper around a compiled neuron module.
+
+    The module must have the inputs ``clk``, ``rst``, ``en``, ``I_t`` and one per entry
+    of ``params``, and the output ``spike_out``. The equation compiler writes them with
+    ``control_ports=True``, and ``neuron_ports`` returns ``params`` and ``reset_values``
+    for that module.
 
     Parameters
     ----------
@@ -61,21 +68,30 @@ def generate_bus_wrapper(
         Name of the inner Verilog neuron module (for example, ``"sc_lif"``).
     params : dict[str, int]
         Mapping from Verilog parameter name to bit width.
-    bus : BusProtocol
+    bus : BusProtocol, default="axi_lite"
         Bus protocol: ``"axi_lite"`` or ``"wishbone"``.
-    data_width : int
+    data_width : int, default=16
         Neuron fixed-point data width.
-    addr_width : int
+    addr_width : int, default=8
         Address bus width.
-    bus_data_width : int
+    bus_data_width : int, default=32
         Bus register data width.
-    base_address : int
+    base_address : int, default=0
         Reserved documentation address retained for API compatibility.
+    reset_values : Mapping[str, int] | None, default=None
+        Unsigned word by parameter name that the register holds after a bus reset. A
+        parameter that is not named starts at zero, so software has to write it before
+        it enables the neuron. The reset bit of the control register keeps them all.
 
     Returns
     -------
     str
         Complete SystemVerilog source for the bus wrapper module.
+
+    Raises
+    ------
+    ValueError
+        If a name, a width or a reset value does not fit the registers.
     """
     if bus == "axi_lite":
         return _render_axi_lite_wrapper(
@@ -84,6 +100,7 @@ def generate_bus_wrapper(
             data_width,
             addr_width,
             bus_data_width,
+            reset_values,
         )
     if bus == "wishbone":
         return _render_wishbone_wrapper(
@@ -92,6 +109,7 @@ def generate_bus_wrapper(
             data_width,
             addr_width,
             bus_data_width,
+            reset_values,
         )
     raise ValueError(f"Unsupported bus protocol: {bus!r}. Use 'axi_lite' or 'wishbone'.")
 

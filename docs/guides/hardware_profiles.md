@@ -378,20 +378,33 @@ RISC-V SoCs. Parameters become memory-mapped registers; spike output becomes
 an interrupt line.
 
 ```python
+from sc_neurocore.compiler.neuron_ports import neuron_ports
 from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
+from sc_neurocore.neurons.universal_dsl import UniversalNeuron
+
+# The wrapper drives a module with control ports and one input per register
+neuron = UniversalNeuron.from_schema("lif")
+registers = ("v_rest", "tau_m")
+verilog = neuron.to_verilog("sc_lif", control_ports=True, param_ports=registers)
+ports = neuron_ports(neuron.to_equation_neuron(), param_ports=registers)
 
 # AXI4-Lite for Xilinx Zynq
 axi = generate_bus_wrapper("sc_lif",
-    params={"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params=ports.parameter_widths,
     bus="axi_lite",
+    reset_values=ports.parameters,
 )
 
 # Wishbone B4 for LiteX / RISC-V
 wb = generate_bus_wrapper("sc_lif",
-    params={"P_V_REST": 16, "P_V_THRESH": 16, "P_TAU_M": 16},
+    params=ports.parameter_widths,
     bus="wishbone",
+    reset_values=ports.parameters,
 )
 ```
+
+The [SoC Integration Guide](soc_integration_guide.md) shows the register map and
+the drivers for such a wrapper.
 
 ## Mixed-Precision Per Variable
 

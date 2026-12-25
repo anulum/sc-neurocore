@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from numbers import Integral
 
 from ._ident import sanitize_ident
@@ -85,6 +86,21 @@ def _validate_wrapper_args(
     return safe_inner, validated_params, ndw, adw, bdw, adw - shift, shift
 
 
+def _reset_words(params: dict[str, int], reset_values: Mapping[str, int] | None) -> list[str]:
+    """Return the Verilog word that each parameter register takes at a bus reset."""
+    given = dict(reset_values or {})
+    unknown = sorted(given.keys() - params.keys())
+    if unknown:
+        raise ValueError(f"reset_values names no parameter of the wrapper: {unknown}")
+    words = []
+    for name, width in params.items():
+        word = _require_int(given.get(name, 0), f"reset value of {name!r}")
+        if not 0 <= word < 1 << width:
+            raise ValueError(f"reset value of {name!r} must be a word of {width} bits")
+        words.append(f"{width}'d{word}" if word else "{DATA_WIDTH{1'b0}}")
+    return words
+
+
 def _slice_reg(reg_name: str, width: int, bus_data_width: int) -> str:
     if width == bus_data_width:
         return reg_name
@@ -99,6 +115,7 @@ def render_axi_lite_wrapper(
     data_width: int,
     addr_width: int,
     bus_data_width: int,
+    reset_values: Mapping[str, int] | None = None,
 ) -> str:
     """Render an AXI4-Lite slave wrapper around a neuron module.
 
@@ -114,6 +131,8 @@ def render_axi_lite_wrapper(
         AXI address width.
     bus_data_width : int
         AXI register data width (8, 16, 32, or 64).
+    reset_values : Mapping[str, int] | None, default=None
+        Unsigned register word by parameter name after a bus reset; the rest take zero.
 
     Returns
     -------
@@ -132,7 +151,8 @@ def render_axi_lite_wrapper(
         f"        .{p}({_slice_reg(f'reg_{p.lower()}', pw, bdw)})," for p, pw in param_items
     ]
     param_resets = [
-        f"            reg_{p.lower()} <= {{DATA_WIDTH{{1'b0}}}};" for p, _ in param_items
+        f"            reg_{p.lower()} <= {word};"
+        for (p, _), word in zip(param_items, _reset_words(params, reset_values))
     ]
     param_writes = [
         f"                    {wadw}'d{3 + idx}: "
@@ -320,6 +340,7 @@ def render_wishbone_wrapper(
     data_width: int,
     addr_width: int,
     bus_data_width: int,
+    reset_values: Mapping[str, int] | None = None,
 ) -> str:
     """Render a Wishbone B4 slave wrapper around a neuron module.
 
@@ -335,6 +356,8 @@ def render_wishbone_wrapper(
         Wishbone address width.
     bus_data_width : int
         Wishbone register data width (8, 16, 32, or 64).
+    reset_values : Mapping[str, int] | None, default=None
+        Unsigned register word by parameter name after a bus reset; the rest take zero.
 
     Returns
     -------
@@ -349,7 +372,8 @@ def render_wishbone_wrapper(
         f"        .{p}({_slice_reg(f'reg_{p.lower()}', pw, bdw)})," for p, pw in param_items
     ]
     param_resets = [
-        f"            reg_{p.lower()} <= {{DATA_WIDTH{{1'b0}}}};" for p, _ in param_items
+        f"            reg_{p.lower()} <= {word};"
+        for (p, _), word in zip(param_items, _reset_words(params, reset_values))
     ]
     param_writes = [
         f"                        {wadw}'d{3 + idx}: reg_{p.lower()} <= wb_dat_i;"

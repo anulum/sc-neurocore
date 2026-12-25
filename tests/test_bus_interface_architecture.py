@@ -47,7 +47,8 @@ _EXPECTED_SIGNATURES = {
         "(inner_module: 'str', params: 'dict[str, int]', *, "
         "bus: 'BusProtocol' = 'axi_lite', data_width: 'int' = 16, "
         "addr_width: 'int' = 8, bus_data_width: 'int' = 32, "
-        "base_address: 'int' = 0) -> 'str'"
+        "base_address: 'int' = 0, "
+        "reset_values: 'Mapping[str, int] | None' = None) -> 'str'"
     ),
     "generate_register_map": (
         "(params: 'dict[str, int]', *, base_address: 'int' = 0, "
