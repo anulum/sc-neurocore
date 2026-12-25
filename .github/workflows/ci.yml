@@ -2897,7 +2897,7 @@ jobs:
           COVERAGE_FILE=.coverage-studio-policy python -m coverage run \
             --rcfile=/dev/null --branch \
             --include='src/sc_neurocore/studio/platform/policy*.py' \
-            -m pytest tests/test_studio_policy_*.py -q
+            -m pytest tests/test_studio_policy_*.py tests/test_studio_audit_log_waiting.py -q
           COVERAGE_FILE=.coverage-studio-policy python -m coverage report \
             --rcfile=/dev/null \
             --include='src/sc_neurocore/studio/platform/policy*.py' \

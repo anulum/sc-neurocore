@@ -14,35 +14,13 @@ short, and the next one fails, as on a disk that is full.
 
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.studio.platform.policy import JsonlAuditSink
-from tests.studio_audit_lock_support import EVENT
-
-ROOT = Path(__file__).resolve().parents[1]
-RECORD_WITHOUT_ROOM = """
-import resource, sys
-from pathlib import Path
 from sc_neurocore.studio.platform.policy import AuditSinkError, JsonlAuditSink
 from tests.studio_audit_lock_support import EVENT
-
-path, room, rotation = Path(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
-sink = JsonlAuditSink(path, rotation_bytes=rotation)
-unlimited = resource.getrlimit(resource.RLIMIT_FSIZE)
-resource.setrlimit(resource.RLIMIT_FSIZE, (room, unlimited[1]))
-try:
-    sink.record(EVENT)
-except AuditSinkError:
-    print("refused", sink.status().last_error, *sorted(p.name for p in path.parent.glob("*.jsonl*")))
-resource.setrlimit(resource.RLIMIT_FSIZE, unlimited)
-sink.record(EVENT)
-print("recorded", sink.status().last_error)
-"""
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows has no limit of a file's size")
@@ -52,31 +30,22 @@ def test_an_event_without_room_leaves_no_part_of_itself(
     tmp_path: Path, room: int, rotates: bool
 ) -> None:
     """It is refused by name, no log moves, and the next one that fits continues the chain."""
+    from tests.resource_limits_support import file_size_limit
+
     path = tmp_path / "audit.jsonl"
     JsonlAuditSink(path).record(EVENT)
     held = path.stat().st_size
     size_limit, rotation = (room, held) if rotates else (held + room, held + 1)
+    sink = JsonlAuditSink(path, rotation_bytes=rotation)
 
-    child = subprocess.run(
-        [
-            sys.executable,
-            "-P",
-            "-c",
-            RECORD_WITHOUT_ROOM,
-            str(path),
-            str(size_limit),
-            str(rotation),
-        ],
-        cwd=ROOT,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join((str(ROOT / "src"), str(ROOT)))},
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    with file_size_limit(size_limit), pytest.raises(AuditSinkError, match="append failed"):
+        sink.record(EVENT)
 
-    refused = "refused OSError audit.jsonl audit.jsonl.lock"
-    assert child.stdout.splitlines() == [refused, "recorded None"], child.stderr
+    assert sink.status().last_error == "OSError"
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["audit.jsonl", "audit.jsonl.lock"]
+    assert path.stat().st_size == held
+    sink.record(EVENT)
+    assert sink.status().last_error is None
     status = JsonlAuditSink(path).status()
     assert (status.integrity_verified, status.retained_event_count) == (True, 2)
     assert path.with_name("audit.jsonl.1").exists() is rotates
