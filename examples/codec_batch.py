@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import wave
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -35,6 +36,15 @@ def _file_key(path: Path) -> Path | tuple[int, int]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Write ordered JSON receipts and return a nonzero status on any file error."""
+    try:
+        return _run_batch(argv)
+    except KeyboardInterrupt:
+        print(json.dumps({"error": "codec batch interrupted"}), file=sys.stderr)
+        return 130
+
+
+def _run_batch(argv: Sequence[str] | None) -> int:
+    """Validate all paths before processing the inputs in order."""
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     encode = modes.add_parser("encode", help="write one framed recording per input")

@@ -283,7 +283,16 @@ and file header. Errors include `type` and `error`. A damaged input or existing
 destination fails that file and processing continues. Each output is published
 atomically without overwriting an existing file. A failure leaves prior
 successes in place. Retry only failed inputs after resolving the cause.
-After an interruption, check outputs without receipts before retrying.
+
+During conversion, Ctrl+C stops the batch with exit status 130 and writes
+`{"error": "codec batch interrupted"}` to standard error. Keep the complete
+JSON lines already written to standard output. Publication can finish
+before a receipt reaches the caller. Check any output without a receipt
+before retrying the remaining inputs. For example, if the first file
+succeeded and the second has no output, resume with the second file.
+If the second output exists, verify it against the source first. Once it
+matches, resume with the third file. A new batch starts counting at zero.
+
 Exit status is 0 for success, 1 for file errors and 2 for argument errors.
 
 ## Verify several recordings in one process

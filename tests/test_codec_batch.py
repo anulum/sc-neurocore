@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import sys
 import wave
 from typing import Any
@@ -20,7 +21,10 @@ from typing import Any
 import numpy as np
 import pytest
 
+from tools.host_limits import time_limit
+
 from examples.codec_batch import main
+import sc_neurocore
 
 SCRIPT = Path(__file__).resolve().parents[1] / "examples/codec_batch.py"
 
@@ -30,6 +34,96 @@ def receipts(capsys: pytest.CaptureFixture[str]) -> list[dict[str, Any]]:
     captured = capsys.readouterr()
     assert not captured.err
     return [json.loads(line) for line in captured.out.splitlines()]
+
+
+@pytest.mark.parametrize("mode", ["encode", "decode"])
+@pytest.mark.parametrize("published", [False, True], ids=["before-link", "after-link"])
+def test_interrupt_at_second_publication(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: str, published: bool
+) -> None:
+    """Stop at publication, keep the flushed prefix and retry the remaining inputs."""
+    arrays = [np.eye(7, dtype=np.int8, k=i) for i in range(3)]
+    inputs = [tmp_path / f"{i}.npy" for i in range(3)]
+    for path, array in zip(inputs, arrays, strict=True):
+        np.save(path, array)
+    common = ["--output-dir", str(tmp_path), "--backend", "python"]
+    encode = ["encode", *common, "--codec", "isi", "--variant", "lossless"]
+    command = encode
+    suffix = ".sc-codec"
+    if mode == "decode":
+        assert main([*encode, *map(str, inputs)]) == 0
+        inputs = [Path(row["output"]) for row in receipts(capsys)]
+        command = ["decode", *common]
+        suffix = ".npz"
+    files = [path.with_name(path.name + suffix) for path in inputs]
+    # Interrupt the real link call at entry or on return, before the next receipt.
+    # Keep signal handlers and the audit hook confined to the child process.
+    child = """import os
+import runpy
+import signal
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+target = Path(sys.argv[2])
+published = sys.argv[3] == "True"
+sys.argv = sys.argv[4:]
+
+
+def after_link(frame, event, function):
+    if event == "c_return" and function is os.link and target.exists():
+        sys.setprofile(None)
+        signal.raise_signal(signal.SIGINT)
+
+
+def interrupt(event, args):
+    if event == "os.link" and Path(args[1]) == target:
+        assert Path(args[0]).stat().st_size > 0
+        signal.raise_signal(signal.SIGINT)
+
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+if published:
+    sys.setprofile(after_link)
+else:
+    sys.addaudithook(interrupt)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+    package = Path(sc_neurocore.__file__).resolve().parent.parent
+    process = subprocess.run(
+        [
+            sys.executable,
+            "-IB",
+            "-c",
+            child,
+            str(package),
+            str(files[1]),
+            str(published),
+            str(SCRIPT),
+            *command,
+            *map(str, inputs),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+    )
+    assert process.returncode == 130, process.stderr
+    assert json.loads(process.stderr) == {"error": "codec batch interrupted"}
+    first = json.loads(process.stdout)
+    assert first["index"] == 0 and first["ok"] and Path(first["output"]) == files[0]
+    resume = 2 if published else 1
+    originals = {path: path.read_bytes() for path in files[:resume]}
+    assert not any(path.exists() for path in files[resume:])
+    assert not list(tmp_path.glob(".sc-neurocore-codec-*"))
+    assert main([*command, *map(str, inputs[resume:])]) == 0
+    assert [Path(row["output"]) for row in receipts(capsys)] == files[resume:]
+    assert all(path.read_bytes() == data for path, data in originals.items())
+    if mode == "encode":
+        assert main(["decode", *common, *map(str, files)]) == 0
+        files = [Path(row["output"]) for row in receipts(capsys)]
+    for path, expected in zip(files, arrays, strict=True):
+        with np.load(path, allow_pickle=False) as decoded:
+            np.testing.assert_array_equal(decoded["raster"], expected)
 
 
 def test_recovery(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
