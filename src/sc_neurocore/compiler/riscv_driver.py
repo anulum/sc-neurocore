@@ -16,6 +16,8 @@ from __future__ import annotations
 
 from typing import Literal
 
+from ._driver_words import c_word_functions, validate_driver_format
+
 
 def generate_riscv_driver(
     module_name: str,
@@ -40,7 +42,7 @@ def generate_riscv_driver(
     base_address : int, default=0x4000_0000
         MMIO base address.
     data_width : int, default=16
-        Fixed-point data width.
+        Fixed-point data width, 1 to 32 bits: a register has 32.
     fraction : int, default=8
         Fractional bits.
     rtos : Literal["freertos", "zephyr", "baremetal"], default="baremetal"
@@ -49,8 +51,19 @@ def generate_riscv_driver(
     Returns
     -------
     str
-        Complete RISC-V C driver with optional RTOS integration.
+        Complete RISC-V C driver with optional RTOS integration. Its setters round a
+        value as the compiler does; for one that the register cannot hold they return
+        -1 and leave the register as it was.
+
+    Raises
+    ------
+    ValueError
+        If a width is outside 1 to 32 bits, the fraction leaves no sign bit or the
+        address is negative.
     """
+    validate_driver_format(
+        params, base_address=base_address, data_width=data_width, fraction=fraction
+    )
     guard = module_name.upper() + "_RISCV_H"
     upper = module_name.upper()
 
@@ -81,9 +94,7 @@ def generate_riscv_driver(
             "#define MMIO_RD(a)   (*(volatile uint32_t*)(a))",
             "#endif",
             "",
-            f"static inline int32_t {module_name}_encode(float v) {{",
-            f"    return (int32_t)(v * (1 << {upper}_FRAC));",
-            "}",
+            *c_word_functions(f"{module_name}_fits", f"{module_name}_encode", fraction),
             "",
             f"static inline void {module_name}_enable(void)  {{ MMIO_WR({upper}_CTRL, 0x01); }}",
             f"static inline void {module_name}_disable(void) {{ MMIO_WR({upper}_CTRL, 0x00); }}",
@@ -93,8 +104,10 @@ def generate_riscv_driver(
             f"    MMIO_WR({upper}_CTRL, 0x00);",
             "}",
             "",
-            f"static inline void {module_name}_set_current(float I) {{",
+            f"static inline int {module_name}_set_current(double I) {{",
+            f"    if (!{module_name}_fits(I, {data_width})) return -1;",
             f"    MMIO_WR({upper}_I_T, (uint32_t){module_name}_encode(I));",
+            "    return 0;",
             "}",
             "",
             f"__attribute__((weak)) float {module_name}_read_current(void) {{",
@@ -107,12 +120,14 @@ def generate_riscv_driver(
         ]
     )
 
-    for pname in params:
+    for pname, width in params.items():
         lines.extend(
             [
                 "",
-                f"static inline void {module_name}_set_{pname.lower()}(float v) {{",
+                f"static inline int {module_name}_set_{pname.lower()}(double v) {{",
+                f"    if (!{module_name}_fits(v, {width})) return -1;",
                 f"    MMIO_WR({upper}_{pname.upper()}, (uint32_t){module_name}_encode(v));",
+                "    return 0;",
                 "}",
             ]
         )

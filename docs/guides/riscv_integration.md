@@ -44,13 +44,10 @@ $$
 Q(x) = \text{round}(x \cdot 2^f)
 $$
 
-The C encoder function:
-
-```c
-static inline int32_t encode(float v) {
-    return (int32_t)(v * (1 << FRAC));
-}
-```
+Of two equally near words the even one is taken, as in the compiler, so a value
+written by the driver is the same word as the value of the compiled model. A
+setter returns 0. For a value that has no word of the register's width, such as
+`300.0` in Q8.8, it returns -1 and the register keeps its former word.
 
 ### 1.3 Real-Time Tick Period
 
@@ -306,17 +303,28 @@ riscv32-unknown-elf-gcc \
 #define SC_LIF_CTRL    (SC_LIF_BASE + 0x00)
 #define SC_LIF_I_T     (SC_LIF_BASE + 0x04)
 #define SC_LIF_SPIKES  (SC_LIF_BASE + 0x08)
-#define SC_LIF_E_L     (SC_LIF_BASE + 0x0C)
-#define SC_LIF_TAU_M   (SC_LIF_BASE + 0x10)
-#define SC_LIF_C       (SC_LIF_BASE + 0x14)
+#define SC_LIF_E_L  (SC_LIF_BASE + 0x0C)
+#define SC_LIF_TAU_M  (SC_LIF_BASE + 0x10)
+#define SC_LIF_C  (SC_LIF_BASE + 0x14)
 
 #ifndef MMIO_WR
 #define MMIO_WR(a,v) (*(volatile uint32_t*)(a) = (v))
 #define MMIO_RD(a)   (*(volatile uint32_t*)(a))
 #endif
 
-static inline int32_t sc_lif_encode(float v) {
-    return (int32_t)(v * (1 << SC_LIF_FRAC));
+static inline int sc_lif_fits(double value, int width) {
+    double limit = (double)(1ULL << (width - 1));
+    double scaled = value * 256.0;
+    return scaled >= -limit - 0.5 && scaled < limit - 0.5;
+}
+
+static inline int32_t sc_lif_encode(double value) {
+    double scaled = value * 256.0;
+    int32_t word = (int32_t)scaled;
+    double rest = scaled - (double)word;
+    if (rest > 0.5 || (rest == 0.5 && (word & 1) != 0)) return word + 1;
+    if (rest < -0.5 || (rest == -0.5 && (word & 1) != 0)) return word - 1;
+    return word;
 }
 
 static inline void sc_lif_enable(void)  { MMIO_WR(SC_LIF_CTRL, 0x01); }
@@ -327,24 +335,36 @@ static inline void sc_lif_reset(void) {
     MMIO_WR(SC_LIF_CTRL, 0x00);
 }
 
-static inline void sc_lif_set_current(float I) {
+static inline int sc_lif_set_current(double I) {
+    if (!sc_lif_fits(I, 16)) return -1;
     MMIO_WR(SC_LIF_I_T, (uint32_t)sc_lif_encode(I));
+    return 0;
+}
+
+__attribute__((weak)) float sc_lif_read_current(void) {
+    return 0.0f;
 }
 
 static inline uint32_t sc_lif_get_spikes(void) {
     return MMIO_RD(SC_LIF_SPIKES);
 }
 
-static inline void sc_lif_set_e_l(float v) {
+static inline int sc_lif_set_e_l(double v) {
+    if (!sc_lif_fits(v, 16)) return -1;
     MMIO_WR(SC_LIF_E_L, (uint32_t)sc_lif_encode(v));
+    return 0;
 }
 
-static inline void sc_lif_set_tau_m(float v) {
+static inline int sc_lif_set_tau_m(double v) {
+    if (!sc_lif_fits(v, 16)) return -1;
     MMIO_WR(SC_LIF_TAU_M, (uint32_t)sc_lif_encode(v));
+    return 0;
 }
 
-static inline void sc_lif_set_c(float v) {
+static inline int sc_lif_set_c(double v) {
+    if (!sc_lif_fits(v, 16)) return -1;
     MMIO_WR(SC_LIF_C, (uint32_t)sc_lif_encode(v));
+    return 0;
 }
 
 #endif /* SC_LIF_RISCV_H */

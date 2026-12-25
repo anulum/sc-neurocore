@@ -9552,6 +9552,48 @@ Round both axes with the same sign and tie handling.
 
 ---
 
+## Module `compiler._driver_words`
+
+### Function `validate_driver_format(params, *, base_address, data_width, fraction)`
+Refuse a format that the 32-bit registers of a driver cannot carry.
+
+Parameters
+----------
+params : dict&#91;str, int&#93;
+    Parameter names and their register widths in bits.
+base_address : int
+    Address of the first register.
+data_width : int
+    Width of the neuron's words.
+fraction : int
+    Fraction bits of the words.
+
+Raises
+------
+ValueError
+    If a width is outside 1 to 32 bits, the fraction leaves no sign bit or the
+    address is negative.
+
+### Function `c_word_functions(fits, encode, fraction)`
+Write the C functions that check and encode a value.
+
+Parameters
+----------
+fits : str
+    Name of the function that tells whether a value has a word of a given width.
+encode : str
+    Name of the function that returns the nearest word, the even one of two
+    equally near. It is defined for values that fit 32 bits.
+fraction : int
+    Fraction bits of the words.
+
+Returns
+-------
+list of str
+    Source lines. The functions need no mathematics library.
+
+---
+
 ## Module `compiler._ir_equivalence_models`
 
 ### Function `q816_word(value)`
@@ -12936,7 +12978,7 @@ bus : str
 base_address : int
     Memory-mapped base address.
 data_width : int
-    Fixed-point data width.
+    Fixed-point data width, 1 to 32 bits: a register has 32.
 fraction : int
     Fractional bits.
 live_update_spec : MMIOUpdateSpec, optional
@@ -12947,7 +12989,9 @@ live_update_spec : MMIOUpdateSpec, optional
 Returns
 -------
 str
-    Complete driver source code.
+    Complete driver source code. Its setters round a value as the compiler does
+    and refuse one that the register cannot hold: Python raises ``ValueError``,
+    C returns -1 and leaves the register as it was.
 
 ---
 
@@ -18457,7 +18501,7 @@ params : dict&#91;str, int&#93;
 base_address : int
     MMIO base address.
 data_width : int
-    Fixed-point data width.
+    Fixed-point data width, 1 to 32 bits: a register has 32.
 fraction : int
     Fractional bits.
 rtos : str
@@ -18466,7 +18510,15 @@ rtos : str
 Returns
 -------
 str
-    Complete RISC-V C driver with optional RTOS integration.
+    Complete RISC-V C driver with optional RTOS integration. Its setters round a
+    value as the compiler does; for one that the register cannot hold they return
+    -1 and leave the register as it was.
+
+Raises
+------
+ValueError
+    If a width is outside 1 to 32 bits, the fraction leaves no sign bit or the
+    address is negative.
 
 ---
 

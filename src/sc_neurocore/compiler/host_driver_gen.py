@@ -16,13 +16,8 @@ from __future__ import annotations
 import re
 from typing import Literal, NamedTuple
 
+from ._driver_words import c_word_functions, validate_driver_format
 from .live_control import MMIOUpdateSpec
-
-# Fail-closed bounds for driver generation: data_width must fit a hardware-plausible
-# fixed-point datapath and fraction must leave an integer or sign bit; each memory-mapped
-# parameter register has a positive, bounded bit width; the base address is non-negative.
-_MAX_DRIVER_DATA_WIDTH = 64
-_MAX_PARAMETER_WIDTH_BITS = 4096
 
 
 class _ParameterBinding(NamedTuple):
@@ -31,34 +26,6 @@ class _ParameterBinding(NamedTuple):
     source_name: str
     register_identifier: str
     setter_identifier: str
-
-
-def _validate_driver_inputs(
-    params: dict[str, int], *, base_address: int, data_width: int, fraction: int
-) -> None:
-    """Reject malformed driver inputs before any code is generated.
-
-    ``data_width``/``fraction`` must form a valid signed Q-format (mirroring the FPGA
-    compiler guard), the memory-mapped ``base_address`` must be non-negative, and every
-    parameter register width must be positive and bounded — a zero, negative or absurd width
-    would emit a driver whose runtime ``1 << width`` masks are degenerate or unbounded.
-    """
-    if not 1 <= data_width <= _MAX_DRIVER_DATA_WIDTH:
-        raise ValueError(
-            f"data_width {data_width} is outside the supported range [1, {_MAX_DRIVER_DATA_WIDTH}]"
-        )
-    if not 0 <= fraction < data_width:
-        raise ValueError(
-            f"fraction {fraction} must satisfy 0 <= fraction < data_width ({data_width})"
-        )
-    if base_address < 0:
-        raise ValueError(f"base_address {base_address} must be non-negative")
-    for name, width in params.items():
-        if not 1 <= width <= _MAX_PARAMETER_WIDTH_BITS:
-            raise ValueError(
-                f"parameter {name!r} width {width} is outside the range "
-                f"[1, {_MAX_PARAMETER_WIDTH_BITS}]"
-            )
 
 
 def generate_host_driver(
@@ -80,17 +47,17 @@ def generate_host_driver(
         Neuron module name.
     params : dict[str, int]
         Parameter names and bit widths.
-    language : str
+    language : Literal["python", "c"], default="python"
         ``"python"`` or ``"c"``.
-    bus : str
+    bus : Literal["axi_lite", "wishbone"], default="axi_lite"
         Bus protocol.
-    base_address : int
+    base_address : int, default=0x4000_0000
         Memory-mapped base address.
-    data_width : int
-        Fixed-point data width.
-    fraction : int
+    data_width : int, default=16
+        Fixed-point data width, 1 to 32 bits: a register has 32.
+    fraction : int, default=8
         Fractional bits.
-    live_update_spec : MMIOUpdateSpec, optional
+    live_update_spec : MMIOUpdateSpec | None, default=None
         Live-control bank contract. When provided, generated drivers include
         CRC-guarded live-parameter update, trap check, and committed readback
         helpers for each named bank entry.
@@ -98,10 +65,12 @@ def generate_host_driver(
     Returns
     -------
     str
-        Complete driver source code.
+        Complete driver source code. Its setters round a value as the compiler does
+        and refuse one that the register cannot hold: Python raises ``ValueError``,
+        C returns -1 and leaves the register as it was.
     """
     module_identifier = _module_identifier(module_name)
-    _validate_driver_inputs(
+    validate_driver_format(
         params, base_address=base_address, data_width=data_width, fraction=fraction
     )
     if language == "python":
@@ -234,6 +203,7 @@ def _gen_python_driver(
             f'    """Memory-mapped driver for {module_identifier}."""',
             "",
             f"    BASE = 0x{base_address:08X}",
+            f"    WIDTH = {data_width}",
             f"    FRACTION = {fraction}",
             "",
             "    # Register offsets",
@@ -386,13 +356,24 @@ def _gen_python_driver(
 
     lines.extend(
         [
-            "    def encode_q(self, value: float) -> int:",
-            '        """Encode a float to Q-format integer."""',
-            "        return int(round(value * (1 << self.FRACTION)))",
+            "    def encode_q(self, value: float, width: int = WIDTH) -> int:",
+            '        """Encode a float to the nearest signed word of ``width`` bits.',
+            "",
+            "        A value that rounds to no word of the format raises ``ValueError``.",
+            '        """',
+            "        scaled = value * (1 << self.FRACTION)",
+            "        limit = 1 << (width - 1)",
+            "        if not -limit - 0.5 <= scaled < limit - 0.5:",
+            "            raise ValueError(",
+            '                f"{value} does not fit {width} bits with {self.FRACTION} fraction bits"',
+            "            )",
+            "        return int(round(scaled))",
             "",
             "    def decode_q(self, raw: int) -> float:",
-            '        """Decode a Q-format integer to float."""',
-            "        return raw / (1 << self.FRACTION)",
+            '        """Decode a word or the register that holds it to float."""',
+            "        sign = 1 << (self.WIDTH - 1)",
+            "        word = ((raw & (2 * sign - 1)) ^ sign) - sign",
+            "        return word / (1 << self.FRACTION)",
             "",
             "    # ── Control ─────────────────────────────────────────────",
             "",
@@ -423,14 +404,14 @@ def _gen_python_driver(
         ]
     )
 
-    for binding in param_bindings:
+    for binding, width in zip(param_bindings, params.values(), strict=True):
         register_name = binding.register_identifier.upper()
         lines.extend(
             [
                 "",
                 f"    def set_{binding.setter_identifier}(self, value: float) -> None:",
                 f'        """Set register {register_name}."""',
-                f"        self._wr(self.REG_{register_name}, self.encode_q(value))",
+                f"        self._wr(self.REG_{register_name}, self.encode_q(value, {width}))",
             ]
         )
 
@@ -636,9 +617,9 @@ def _gen_c_driver(
 
     lines.extend(
         [
-            f"static inline int32_t {module_identifier}_encode_q(float val) {{",
-            f"    return (int32_t)(val * (1 << {fraction}));",
-            "}",
+            *c_word_functions(
+                f"{module_identifier}_fits_q", f"{module_identifier}_encode_q", fraction
+            ),
             "",
             f"static inline void {module_identifier}_enable(void) {{",
             f"    mmio_write({module_macro}_BASE + REG_CTRL, 0x01);",
@@ -649,9 +630,11 @@ def _gen_c_driver(
             f"    mmio_write({module_macro}_BASE + REG_CTRL, 0x00);",
             "}",
             "",
-            f"static inline void {module_identifier}_set_current(float I) {{",
+            f"static inline int {module_identifier}_set_current(double I) {{",
+            f"    if (!{module_identifier}_fits_q(I, {data_width})) return -1;",
             f"    mmio_write({module_macro}_BASE + REG_I_T, "
             f"(uint32_t){module_identifier}_encode_q(I));",
+            "    return 0;",
             "}",
             "",
             f"static inline uint32_t {module_identifier}_get_spikes(void) {{",
@@ -660,14 +643,16 @@ def _gen_c_driver(
         ]
     )
 
-    for binding in param_bindings:
+    for binding, width in zip(param_bindings, params.values(), strict=True):
         register_name = binding.register_identifier.upper()
         lines.extend(
             [
                 "",
-                f"static inline void {module_identifier}_set_{binding.setter_identifier}(float value) {{",
+                f"static inline int {module_identifier}_set_{binding.setter_identifier}(double value) {{",
+                f"    if (!{module_identifier}_fits_q(value, {width})) return -1;",
                 f"    mmio_write({module_macro}_BASE + REG_{register_name}, "
                 f"(uint32_t){module_identifier}_encode_q(value));",
+                "    return 0;",
                 "}",
             ]
         )

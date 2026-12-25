@@ -1568,7 +1568,10 @@ print(f"LUTs: {res.estimated_luts}, DSPs: {res.estimated_dsps}")
 Generated Python and C host drivers sanitize module and parameter names before
 emitting source. Module identifiers that sanitize to empty fail closed, and
 parameter names that collide after sanitization are rejected instead of
-generating ambiguous register constants or setter functions. Hardware-style
+generating ambiguous register constants or setter functions. Every setter rounds
+its value to the word that the compiler uses. A value without a word of the
+register's width is refused: the Python method raises `ValueError`, the C function
+returns -1, and the register keeps its former word. Hardware-style
 parameter names such as `P_V_REST` keep their `REG_P_V_REST` constants while
 Python and C setter names use `set_v_rest`/`sc_lif_set_v_rest` suffixes.
 

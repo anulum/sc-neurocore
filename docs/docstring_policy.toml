@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6004
+expected_file_count = 6007
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24047,3 +24047,15 @@ rationale = "Hold the options that the live parameter bank takes and refuses."
 [[file]]
 path = "tests/test_ultrascale_plus_dense_folding.py"
 rationale = "Hold the plan of a folded dense layer and simulate its circuit clock by clock."
+
+[[file]]
+path = "src/sc_neurocore/compiler/_driver_words.py"
+rationale = "Check the format of a generated driver and write its fixed-point words in C."
+
+[[file]]
+path = "tests/driver_support.py"
+rationale = "Load a generated Python driver and run C programs with a generated header."
+
+[[file]]
+path = "tests/deployment_support.py"
+rationale = "Verilog text whose resources the deployment estimator counts."

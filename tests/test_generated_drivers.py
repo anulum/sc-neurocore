@@ -9,11 +9,12 @@
 
 from __future__ import annotations
 
-import shutil
-import subprocess
+import math
+import random
 from collections.abc import Callable
+from fractions import Fraction
+from functools import partial
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -21,29 +22,14 @@ from sc_neurocore.compiler.deployment import generate_host_driver, generate_risc
 from sc_neurocore.hdl_gen.bus_interface import BusProtocol
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from tests.bus_rtl_support import WrappedNeuron
+from tests.driver_support import needs_cc, python_driver, run_c
 from tests.neuron_rtl_support import needs_icarus
 
-needs_cc = pytest.mark.skipif(shutil.which("cc") is None, reason="a C compiler builds the driver")
 WIDTH, FRACTION = 18, 9
 Step = tuple[str] | tuple[str, float]
 NAMES = ("rest", "tau", "gain")
-
-_BUS_BY_PIPE = """
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-static uint32_t transfer(char command, uint32_t address, uint32_t word) {
-    unsigned answer;
-    printf("%c %x %x\\n", command, (unsigned)address, (unsigned)word);
-    fflush(stdout);
-    if (scanf("%x", &answer) != 1) exit(2);
-    return answer;
-}
-void mmio_write(uint32_t address, uint32_t word) { transfer('w', address, word); }
-uint32_t mmio_read(uint32_t address) { return transfer('r', address, 0); }
-#define MMIO_WR(address, word) mmio_write((address), (word))
-#define MMIO_RD(address) mmio_read(address)
-"""
+_HOST = partial(generate_host_driver, base_address=0, data_width=WIDTH, fraction=FRACTION)
+_CORE = partial(generate_riscv_driver, base_address=0, data_width=WIDTH, fraction=FRACTION)
 
 
 def _leaky(rest: float, tau: float, gain: float) -> EquationNeuron:
@@ -59,90 +45,51 @@ def _leaky(rest: float, tau: float, gain: float) -> EquationNeuron:
 
 
 def _python(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
-    """Call the methods of the Python driver and return the counts they read."""
-    source = generate_host_driver(
-        "cell",
-        cell.ports.parameter_widths,
-        base_address=0,
-        data_width=WIDTH,
-        fraction=FRACTION,
-    )
-    names: dict[str, Any] = {}
-    exec(compile(source, str(directory / "cell_driver.py"), "exec"), names)
-    driver = names["CellDriver"](read_fn=cell.read, write_fn=cell.write)
-    counts = []
+    """Take the steps in Python: 0 or -1 for each value, then the counts as they are read."""
+    driver = python_driver(_HOST("cell", cell.ports.parameter_widths), cell)
+    answers = []
     for name, *values in steps:
         if name == "wait":
             cell.wait(int(values[0]))
         elif name == "get_spikes":
-            counts.append(driver.get_spike_count())
+            answers.append(driver.get_spike_count())
+        elif not values:
+            getattr(driver, name)()
         else:
-            getattr(driver, name)(*values)
-    return counts
+            try:
+                getattr(driver, name)(*values)
+                answers.append(0)
+            except ValueError as error:
+                assert "does not fit 18 bits with 9 fraction bits" in str(error)
+                answers.append(-1)
+    return answers
 
 
 def _program(directory: Path, cell: WrappedNeuron, header: str, steps: list[Step]) -> list[int]:
-    """Build a C program that takes the steps, and carry its transfers to the neuron."""
-    lines = []
+    """Take the steps in a C program with ``header``."""
+    statements = []
     for name, *values in steps:
         if name == "wait":
-            lines.append(f"transfer('t', 0, {int(values[0])});")
+            statements.append(f"transfer('t', 0, {int(values[0])});")
         elif name == "get_spikes":
-            lines.append('printf("= %u\\n", (unsigned)cell_get_spikes());')
+            statements.append("SHOW(cell_get_spikes());")
+        elif not values:
+            statements.append(f"cell_{name}();")
         else:
-            lines.append(f"cell_{name}({', '.join(map(repr, values))});")
-    source = directory / "program.c"
-    source.write_text(
-        f"{_BUS_BY_PIPE}\n{header}\nint main(void) {{\n{chr(10).join(lines)}\nreturn 0;\n}}\n",
-        encoding="utf-8",
-    )
-    program = directory / "program"
-    subprocess.run(
-        ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", str(program), str(source)],
-        check=True,
-        timeout=60,
-    )
-    counts = []
-    with subprocess.Popen(
-        [str(program)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
-    ) as running:
-        assert running.stdin is not None
-        assert running.stdout is not None
-        for line in running.stdout:
-            command, *numbers = line.split()
-            if command == "=":
-                counts.append(int(numbers[0]))
-                continue
-            address, word = (int(number, 16) for number in numbers)
-            running.stdin.write(f"{cell.transfer(command, address, word):x}\n")
-            running.stdin.flush()
-    assert running.returncode == 0
-    return counts
+            value = {math.inf: "INFINITY", -math.inf: "-INFINITY"}.get(values[0], repr(values[0]))
+            statements.append(f"SHOW(cell_{name}({value.replace('nan', 'NAN')}));")
+    return run_c(directory, cell, header, statements)
 
 
 def _c(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
     """Take the steps in C with the header of the host driver."""
-    header = generate_host_driver(
-        "cell",
-        cell.ports.parameter_widths,
-        language="c",
-        base_address=0,
-        data_width=WIDTH,
-        fraction=FRACTION,
-    )
+    header = _HOST("cell", cell.ports.parameter_widths, language="c")
     return _program(directory, cell, header, steps)
 
 
 def _riscv(directory: Path, cell: WrappedNeuron, steps: list[Step]) -> list[int]:
     """Take the steps in C with the header for a RISC-V core and a bus of its own."""
-    header = generate_riscv_driver(
-        "cell",
-        dict.fromkeys(NAMES, WIDTH),
-        base_address=0,
-        data_width=WIDTH,
-        fraction=FRACTION,
-    )
-    return _program(directory, cell, header, steps)
+    return _program(directory, cell, _CORE("cell", dict.fromkeys(NAMES, WIDTH)), steps)
 
 
 Driver = Callable[[Path, WrappedNeuron, list[Step]], list[int]]
@@ -161,11 +108,11 @@ def test_the_start_of_the_guide_runs_the_model_with_its_parameters(
     model = _leaky(0.25, 4.0, 2.0)
     steps = [("reset",), *_PARAMETERS, ("enable",), ("set_current", 1.5), ("wait", 200)]
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION, bus) as cell:
-        counts = take(tmp_path, cell, [*steps, ("get_spikes",)])
+        *accepted, count = take(tmp_path, cell, [*steps, ("get_spikes",)])
         seen = cell.wait(0)
     assert seen.steps > 200
-    assert counts[0] > 20
-    assert (seen.spikes - counts[0] <= 2, seen.differences) == (True, 0)
+    assert (accepted, seen.differences) == ([0, 0, 0, 0], 0)
+    assert 20 < count <= seen.spikes <= count + 2
 
 
 @needs_icarus
@@ -177,10 +124,125 @@ def test_a_reset_leaves_the_neuron_at_its_start_until_it_is_enabled(
     model = _leaky(0.25, 4.0, 2.0)
     running = [*_PARAMETERS, ("set_current", 1.5), ("enable",), ("wait", 50), ("get_spikes",)]
     with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
-        counts = take(tmp_path, cell, [*running, ("reset",), ("wait", 50), ("get_spikes",)])
+        answers = take(tmp_path, cell, [*running, ("reset",), ("wait", 50), ("get_spikes",)])
         stopped = cell.wait(0)
         assert cell.wait(20) == stopped
         # Neither held in reset nor enabled: the control register is clear.
         assert cell.read(0) == 0
-    assert counts[0] > 5
-    assert (counts[1], stopped.state, stopped.differences) == (0, 0, 0)
+    assert answers[-2] > 5
+    assert (answers[-1], stopped.state, stopped.differences) == (0, 0, 0)
+
+
+def _word(value: float) -> int:
+    """Return the nearest word, the even one of two equally near, as a register keeps it."""
+    return round(Fraction(value) * (1 << FRACTION)) % (1 << 32)
+
+
+@needs_icarus
+@pytest.mark.parametrize("take", _DRIVERS)
+def test_a_value_reaches_its_register_as_the_nearest_word(tmp_path: Path, take: Driver) -> None:
+    """Random values, ties and both ends of the format arrive as the compiler encodes them."""
+    draw = random.Random(5)
+    step, top = 2.0**-FRACTION, 2.0 ** (WIDTH - 1 - FRACTION)
+    values = [draw.uniform(-top, top - step) for _ in range(30)]
+    values += [(k + 0.5) * step for k in (-3, -2, -1, 0, 1, 2)]
+    values += [top - step, top - 0.6 * step, -top, -top - 0.5 * step, 0.1, -0.1]
+    model = _leaky(0.25, 4.0, 2.0)
+    with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
+        registers = (("set_current", 4), ("set_rest", 12), ("set_tau", 16), ("set_gain", 20))
+        for start in range(0, len(values), len(registers)):
+            chosen = list(zip(registers, values[start:], strict=False))
+            steps: list[Step] = [(name, value) for (name, _), value in chosen]
+            assert take(tmp_path, cell, steps) == [0] * len(chosen)
+            for (_, address), value in chosen:
+                assert cell.read(address) == _word(value)
+
+
+@needs_icarus
+@pytest.mark.parametrize("take", _DRIVERS)
+def test_a_value_outside_the_format_is_refused(tmp_path: Path, take: Driver) -> None:
+    """Nothing is written for a value that has no word; the register keeps the former one."""
+    step, top = 2.0**-FRACTION, 2.0 ** (WIDTH - 1 - FRACTION)
+    values = [top, top - 0.5 * step, -top - 0.6 * step, 1e300, math.inf, -math.inf, math.nan]
+    model = _leaky(0.25, 4.0, 2.0)
+    with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
+        for name, address in (("set_current", 4), ("set_tau", 16)):
+            refused: list[Step] = [(name, value) for value in values]
+            assert take(tmp_path, cell, [(name, 1.5), *refused]) == [0] + [-1] * len(values)
+            assert cell.read(address) == _word(1.5)
+
+
+@pytest.mark.parametrize("value", [-65.0, -0.001953125, 0.0, 255.998046875, -256.0])
+def test_the_python_driver_reads_a_register_as_its_value(tmp_path: Path, value: float) -> None:
+    """A negative word comes back negative, from its encoding, the register and its bits alone."""
+    model = _leaky(0.25, 4.0, 2.0)
+    with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
+        driver = python_driver(_HOST("cell", {"rest": WIDTH}), cell)
+        driver.set_rest(value)
+        assert driver.decode_q(cell.read(12)) == value
+        assert driver.decode_q(driver.encode_q(value)) == value
+        assert driver.decode_q(cell.read(12) & ((1 << WIDTH) - 1)) == value
+
+
+@pytest.mark.parametrize("generate", [generate_host_driver, generate_riscv_driver])
+@pytest.mark.parametrize(
+    ("params", "options", "reason"),
+    [
+        ({}, {"data_width": 33}, r"data_width 33 is outside the supported range \[1, 32\]"),
+        ({}, {"data_width": 0, "fraction": 0}, "data_width 0 is outside"),
+        ({}, {"data_width": 16, "fraction": 16}, "0 <= fraction < data_width"),
+        ({}, {"fraction": -1}, "0 <= fraction < data_width"),
+        ({}, {"base_address": -1}, "base_address -1 must be non-negative"),
+        ({"tau": 0}, {}, "parameter 'tau' width 0 is outside"),
+        ({"tau": 33}, {}, "parameter 'tau' width 33 is outside"),
+    ],
+)
+def test_a_format_that_no_register_carries_is_refused(
+    generate: Callable[..., str], params: dict[str, int], options: dict[str, int], reason: str
+) -> None:
+    """A driver writes 32-bit registers, so a wider word has none."""
+    with pytest.raises(ValueError, match=reason):
+        generate("cell", params, **options)
+
+
+@needs_icarus
+@needs_cc
+def test_a_parameter_has_the_range_of_its_own_width(tmp_path: Path) -> None:
+    """The width of the parameter decides what fits, not the width of the neuron."""
+    model = _leaky(0.25, 4.0, 2.0)
+    highest = 4.0 - 2.0**-FRACTION
+    with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
+        driver = python_driver(_HOST("cell", {"rest": 12}), cell)
+        driver.set_rest(highest)
+        with pytest.raises(ValueError, match=r"4\.0 does not fit 12 bits"):
+            driver.set_rest(4.0)
+        driver.set_current(4.0)
+        assert [cell.read(4), cell.read(12)] == [_word(4.0), _word(highest)]
+        for header in (_HOST("cell", {"rest": 12}, language="c"), _CORE("cell", {"rest": 12})):
+            cell.write(12, 0)
+            body = [f"SHOW(cell_set_rest({value}));" for value in (highest, 4.0)]
+            assert run_c(tmp_path, cell, header, body) == [0, -1]
+            assert cell.read(12) == _word(highest)
+
+
+@needs_icarus
+@needs_cc
+def test_a_format_without_fraction_bits_takes_whole_numbers(tmp_path: Path) -> None:
+    """The nearest whole number is written, the even one of two."""
+    model = _leaky(0.25, 4.0, 2.0)
+    with WrappedNeuron(tmp_path, model, model, NAMES, WIDTH, FRACTION) as cell:
+        driver = python_driver(_HOST("cell", {"rest": WIDTH}, fraction=0), cell)
+        for value, word in ((2.5, 2), (3.5, 4), (6.75, 7)):
+            driver.set_rest(value)
+            assert cell.read(12) == word
+        header = _CORE("cell", {"rest": WIDTH}, fraction=0)
+        assert run_c(tmp_path, cell, header, ["SHOW(cell_set_rest(3.5));"]) == [0]
+        assert cell.read(12) == 4
+
+
+def test_the_guide_lists_the_header_that_is_generated() -> None:
+    """The listing of the RISC-V guide is the text of the generator for its example."""
+    guide = Path(__file__).parents[1] / "docs" / "guides" / "riscv_integration.md"
+    _, _, example = guide.read_text(encoding="utf-8").partition("### 6.1 Bare-Metal Driver Example")
+    listing = example.split("```c\n", 1)[1].split("```", 1)[0]
+    assert listing == generate_riscv_driver("sc_lif", {"E_L": 16, "tau_m": 16, "C": 16})

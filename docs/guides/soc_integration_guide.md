@@ -202,6 +202,9 @@ sc_lif_enable();
 uint32_t spikes = sc_lif_get_spikes();
 ```
 
+Each setter returns 0, or -1 for a value that has no word of the register's width.
+The register then keeps its former word. The Python methods raise `ValueError`.
+
 ---
 
 ## IP-XACT Packaging (Vivado IP Integrator)
