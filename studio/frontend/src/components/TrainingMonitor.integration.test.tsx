@@ -111,6 +111,17 @@ it("announces each state of a run once, from the start to the stop", async () =>
   expect(state?.querySelector(".visually-hidden")?.textContent).toBe("Training ");
 }, 120_000);
 
+it("tells a layer that hardly fires from a silent one, and a small loss from none", async () => {
+  const epoch = {
+    epoch: 0, train_loss: 0.0000312, train_accuracy: 0.0004, val_loss: 0, val_accuracy: 0.9375,
+    layer_spike_rates: { "lifs.0": 0.1674, "lifs.1": 0.00031, "lifs.2": 0 }, param_snapshot: { "lifs.0.beta": 0.00042 },
+  };
+  useStudioStore.setState({ trainingEpochs: [epoch] });
+  await shows(() => host.textContent.includes("Layer Spike Rates"));
+  for (const text of ["lifs.016.7%", "lifs.10.03%", "lifs.20.0%", "beta: 0.00042", "Train Loss: 0.0000312", "Val Loss: 0.0000",
+    "Train Acc: 0.04%", "Val Acc: 93.8%"]) expect(host.textContent).toContain(text);
+}, 60_000);
+
 it("neither stops nor replaces a run of which nobody knows whether it goes on", async () => {
   expect([...picker().options].find(({ value }) => value === lost)?.textContent).toBe(`${lost} · unknown`);
   picker().value = lost;

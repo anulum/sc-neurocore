@@ -24,6 +24,7 @@ import {
   PLOT_AXIS as AXIS,
   PLOT_COLORS as COLORS,
 } from "../simulationPlotCanvas";
+import { measuredText } from "../measuredText";
 import { formatReading, multiModelDriveNote, OWN_DEFAULTS_NOTE, runName } from "../plotAccessibility";
 import { roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
@@ -41,16 +42,6 @@ export function stateDivergence(step: number | null | undefined): { label: strin
   if (step === undefined) return { label: "state divergence step not reported", cell: "not reported" };
   if (step === null) return { label: "state error never exceeds ½ LSB", cell: "none" };
   return { label: `state error first exceeds ½ LSB at step ${String(step)}`, cell: String(step) };
-}
-
-/**
- * Keep small errors visible even when four decimal places would show zero.
- *
- * @param value - An absolute or root mean square error.
- * @returns A compact measurement for the legend.
- */
-function errorReading(value: number): string {
-  return value > 0 && value < 0.0001 ? formatReading(value) : value.toFixed(4);
 }
 
 /**
@@ -85,13 +76,13 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   const events = precResult.comparison?.bit_true.events;
   const said: PlotText[] = [{
     colour: "#ffb74d",
-    text: `|float64 − bit-true| (max=${errorReading(precResult.error.max_error)}, rms=${errorReading(precResult.error.rms_error)}, `
+    text: `|float64 − bit-true| (max=${measuredText(precResult.error.max_error, 4)}, rms=${measuredText(precResult.error.rms_error, 4)}, `
       + `${stateDivergence(precResult.error.first_divergence_step).label})`,
   }];
   if (paramError) {
     said.push({
       colour: "#b39ddb",
-      text: `|float64 − quantised-parameter float64| (max=${errorReading(paramError.max_abs_error)}, rms=${errorReading(paramError.rms_error)})`,
+      text: `|float64 − quantised-parameter float64| (max=${measuredText(paramError.max_abs_error, 4)}, rms=${measuredText(paramError.rms_error, 4)})`,
     });
   }
   if (events) {

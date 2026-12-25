@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import TrainingConfiguration from "./TrainingConfiguration";
 import TrainingPreregistrationVerdict from "./TrainingPreregistrationVerdict";
 import TrainingConversionResult from "./TrainingConversionResult";
+import { measuredText, percentText } from "../measuredText";
 import type {
   TrainingJobSummary,
   TrainingWeightAttachResult,
@@ -157,7 +158,7 @@ function LayerRateBar({ name, rate }: { name: string; rate: number }) {
         <div style={{ height: "100%", width: `${pct}%`, background: "#80cbc4", borderRadius: 3, transition: "width 0.3s" }} />
       </div>
       <span style={{ fontSize: "var(--fs-meta)", fontFamily: "var(--font-mono)", color: "var(--text-muted)", width: 36, textAlign: "right" }}>
-        {(rate * 100).toFixed(1)}%
+        {percentText(rate)}
       </span>
     </div>
   );
@@ -712,7 +713,7 @@ export default function TrainingMonitor() {
                   fontSize: "var(--fs-body)", fontFamily: "var(--font-mono)", color: "var(--text-muted)",
                 }}>
                   {Object.entries(latestEpoch.param_snapshot).map(([name, val]) => (
-                    <div key={name}>{name.split(".").pop()}: {val.toFixed(4)}</div>
+                    <div key={name}>{name.split(".").pop()}: {measuredText(val, 4)}</div>
                   ))}
                 </div>
               </div>
@@ -726,10 +727,10 @@ export default function TrainingMonitor() {
                 color: "var(--text-secondary)",
                 display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 4,
               }}>
-                <div>Train Loss: {latestEpoch.train_loss.toFixed(4)}</div>
-                <div>Val Loss: {latestEpoch.val_loss.toFixed(4)}</div>
-                <div>Train Acc: {(latestEpoch.train_accuracy * 100).toFixed(1)}%</div>
-                <div>Val Acc: {(latestEpoch.val_accuracy * 100).toFixed(1)}%</div>
+                <div>Train Loss: {measuredText(latestEpoch.train_loss, 4)}</div>
+                <div>Val Loss: {measuredText(latestEpoch.val_loss, 4)}</div>
+                <div>Train Acc: {percentText(latestEpoch.train_accuracy)}</div>
+                <div>Val Acc: {percentText(latestEpoch.val_accuracy)}</div>
               </div>
             )}
           </>

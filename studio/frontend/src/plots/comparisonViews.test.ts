@@ -295,7 +295,7 @@ describe("drawPrecisionView", () => {
       const result = await integrate(1 + 2 ** -25);
       const drawing = draw(drawPrecisionView, result, plotFrame(1100, 500));
       const text = labels(drawing).join(" ");
-      expect(text).toContain("max=1.192e-7, rms=8.162e-8");
+      expect(text).toContain("max=1.19e-7, rms=8.16e-8");
       expect(text).toContain("state error first exceeds ½ LSB at step 1");
       expect(text).toContain("quantised-parameter float64| (max=0.0000, rms=0.0000)");
       const lower = panels(drawing)[1];

@@ -45,6 +45,11 @@ describe("conversion result display", () => {
     expect(await rendered(result)).toContain("rounded for the target: 75.0%");
   });
 
+  it("names a drop of one sample in ten thousand", async () => {
+    expect(await rendered({ val_accuracy: 0.9123, source_val_accuracy: 0.9124, conversion_accuracy_drop: 0.0001 }))
+      .toContain("91.2% validation accuracy (source ANN 91.2%, drop 0.01%)");
+  });
+
   it("shows nothing for a spiking run", async () => {
     expect(await rendered(null)).toBe("");
   });

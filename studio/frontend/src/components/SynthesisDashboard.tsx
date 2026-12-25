@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
+import { percentText } from "../measuredText";
 import { hasCosimParity } from "../cosimVerdict";
 import { useEffect, useState } from "react";
 import { useStudioStore } from "../stores/studio";
@@ -38,7 +39,7 @@ export function ResourceBar({ label, used, total, color }: {
       <div style={{ display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)", marginBottom: 2 }}>
         <span style={{ color: "var(--text-secondary)" }}>{label}</span>
         <span style={{ color: over ? "var(--error)" : "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-          {used} / {total} ({share === null ? (used > 0 ? "device has none" : "none used") : `${share.toFixed(1)}%`})
+          {used} / {total} ({share === null ? (used > 0 ? "device has none" : "none used") : percentText(used / total)})
           {over ? " over capacity" : ""}
         </span>
       </div>

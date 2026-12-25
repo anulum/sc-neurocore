@@ -6,17 +6,8 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Conversion run result display
 
+import { percentText } from "../measuredText";
 import type { TrainingConversionResult as Result } from "../trainingConversion";
-
-/**
- * Format a fraction as a percentage with one decimal.
- *
- * @param value - A fraction.
- * @returns The percentage text.
- */
-function percent(value: number): string {
-  return `${(value * 100).toFixed(1)}%`;
-}
 
 /**
  * State how the converted network did on the validation split, beside its source.
@@ -27,10 +18,10 @@ function percent(value: number): string {
 export default function TrainingConversionResult({ result, target }: { result: Result | null; target?: string }) {
   if (result === null) return null;
   return <p role="status" aria-label="Conversion result" style={{ padding: "0 12px", fontSize: "var(--fs-body)" }}>
-    <strong>Converted network: {percent(result.val_accuracy)} validation accuracy</strong>
-    {` (source ANN ${percent(result.source_val_accuracy)}, drop ${percent(result.conversion_accuracy_drop)}). `}
+    <strong>Converted network: {percentText(result.val_accuracy)} validation accuracy</strong>
+    {` (source ANN ${percentText(result.source_val_accuracy)}, drop ${percentText(result.conversion_accuracy_drop)}). `}
     Measured on the validation split and sealed in training/conversion_report.json.
     {result.target_accuracy !== undefined && ` With coefficients rounded for ${target ?? "the target"}: `
-      + `${percent(result.target_accuracy)}, sealed in training/target_report.json.`}
+      + `${percentText(result.target_accuracy)}, sealed in training/target_report.json.`}
   </p>;
 }

@@ -211,6 +211,15 @@ it("leaves blank time outside the run unlabelled and never borrows a missing sta
   expect(host.textContent).toContain("step=500 ");
 });
 
+it("shows the time at the run's step and a small state at its size", () => {
+  // The calcium of a Purkinje cell stays below 0.0001 while its potential is some tens of millivolts.
+  const time = Array.from({ length: 1001 }, (_, i) => (i + 1) * 0.05);
+  const states = { v: time.map(() => -61.0234), ca: time.map(() => 0.0000871), w: time.map(() => 0) };
+  act(() => { useStudioStore.setState({ result: { ...ramp(), dt: 0.05, time, states, current_trace: time.map(() => 1) } }); });
+  gesture("mousemove", 240);
+  expect(host.textContent).toContain("t=25.05 step=500 v=-61.02 ca=0.0000871 w=0.00");
+});
+
 it("keeps a one-step interval readable and ignores gestures without a time axis", () => {
   const result = { ...ramp(), time: [1, 2], n_steps: 2, states: { v: [4, 7] }, current_trace: [1, 1] };
   act(() => { useStudioStore.setState({ result }); });

@@ -22,6 +22,7 @@ import type {
 } from "../api/client";
 import { buildAnalysisEvidenceItems, buildSimulationEvidenceItems } from "../plotEvidence";
 import { at } from "../arrayAt";
+import { measuredText, sampleTimeText } from "../measuredText";
 import { displayPositionAtTime, rawStepAtTime } from "../simulationRaw";
 import { PLOT_AXIS as AXIS } from "../simulationPlotCanvas";
 import {
@@ -275,12 +276,12 @@ export default function SimulationPlot() {
     const sampleTime = at(result.time, position);
     const step = rawStepAtTime(result, sampleTime);
     const vals = Object.entries(result.states).map(([name, values]) =>
-      `${name}=${values[position]?.toFixed(2) ?? "unavailable"}`,
+      `${name}=${position in values ? measuredText(at(values, position), 2) : "unavailable"}`,
     ).join(" ");
     crosshairRef.current = e.clientX - rect.left;
     setTooltip({
       place: besidePointer(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height),
-      text: `t=${sampleTime.toFixed(1)} step=${step} ${vals}`,
+      text: `t=${sampleTimeText(sampleTime, result.dt)} step=${step} ${vals}`,
     });
     draw();
   }

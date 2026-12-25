@@ -109,10 +109,11 @@ test("a long trace retains raw sample custody through reduction, pointer interac
     const step = Number(match[1]);
     const position = display.sample_index.indexOf(step);
     expect(position).toBeGreaterThanOrEqual(0);
+    // A value of one or more has two decimals; a smaller one keeps three significant digits.
     expect(text).toBe(`t=${((step + 1) * result.dt).toFixed(1)} step=${step} ${names.map((name) => {
       const value = states[name]?.[step];
       if (value === undefined) throw new Error(`Missing ${name} at raw step ${step}`);
-      return `${name}=${value.toFixed(2)}`;
+      return `${name}=${value === 0 || Math.abs(value) >= 1 ? value.toFixed(2) : String(Number(value.toPrecision(3)))}`;
     }).join(" ")}`);
     return text;
   };

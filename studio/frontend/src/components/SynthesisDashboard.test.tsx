@@ -168,6 +168,13 @@ describe("ResourceBar and FitVerdict", () => {
     expect(html).not.toContain("(100.0%)");
   });
 
+  it("does not call a small share of a large device none", async () => {
+    const { ResourceBar } = await import("./SynthesisDashboard");
+    const share = (used: number) => renderToStaticMarkup(<ResourceBar label="LUTs" used={used} total={53200} color="#4fc3f7" />);
+    expect(share(24)).toContain("24 / 53200 (0.05%)");
+    expect(share(0)).toContain("0 / 53200 (0.0%)");
+  });
+
   it("says whether the named device holds the design, naming what it lacks", async () => {
     const { FitVerdict } = await import("./SynthesisDashboard");
     const over = renderToStaticMarkup(

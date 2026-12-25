@@ -7,6 +7,7 @@
 // SC-NeuroCore — Studio frontend API
 // HTTP transport for Studio /api (auth token, JSON helpers).
 
+import { measuredText } from "../measuredText";
 import { parseStudioJson, stringifyStudioJson } from "../studioJson";
 import { refusalText, tryAgainText } from "./refusalText";
 
@@ -127,7 +128,7 @@ export function errorMessage(detail: unknown, status: number): string {
       const model = typeof record.model === "string" ? record.model : "The model";
       const backend = typeof record.backend === "string" ? ` (${record.backend})` : "";
       const step = typeof record.step === "number" ? ` at step ${String(record.step)}` : "";
-      const time = typeof record.time_ms === "number" ? ` (${record.time_ms.toFixed(1)} ms)` : "";
+      const time = typeof record.time_ms === "number" ? ` (${measuredText(record.time_ms, 1)} ms)` : "";
       const why = typeof record.diagnostic === "string" && record.diagnostic.length > 0
         ? `: ${record.diagnostic}` : "";
       return `${model}${backend} simulation failed${step}${time}${why}.`;

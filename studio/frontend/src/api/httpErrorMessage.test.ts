@@ -26,6 +26,15 @@ describe("server error sentences", () => {
     );
   });
 
+  it("says the time of a failure that came within the first millisecond", () => {
+    // The answer of the service to a sweep of the leak potential below what the model takes.
+    const early = { error: "model_simulation_failed", model: "AlphaMotorNeuron", backend: "python", diagnostic: "model step could not produce a finite result" };
+    expect(errorMessage({ ...early, step: 46, time_ms: 0.46 }, 422))
+      .toBe("AlphaMotorNeuron (python) simulation failed at step 46 (0.46 ms): model step could not produce a finite result.");
+    expect(errorMessage({ ...early, step: 1, time_ms: 0.01 }, 422)).toContain("at step 1 (0.01 ms)");
+    expect(errorMessage({ ...early, step: 0, time_ms: 0 }, 422)).toContain("at step 0 (0.0 ms)");
+  });
+
   it("keeps what it can when fields are missing", () => {
     expect(errorMessage({ error: "model_simulation_failed" }, 422)).toBe("The model simulation failed.");
   });
