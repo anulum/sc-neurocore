@@ -57,9 +57,9 @@ reviewed advisory adapter before they can enter a passing audit. The response
 must cover the complete validated package count, with integer counters for all
 severities. A zero exit status or a clean-looking total alone is insufficient.
 
-The Studio lock selects `source-map-js` 1.2.2 for
-[GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q).
-The update retains the remaining dependency graph. Its npm audit still includes
+The Studio lock selects `source-map-js` 1.3.0. Release 1.2.2 repaired
+[GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q), and the
+lock has not gone below it since. The npm audit of this lock includes
 development, optional and peer dependencies; a passing npm result does not
 qualify the other ecosystem jobs or the whole security packet.
 
