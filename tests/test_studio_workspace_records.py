@@ -279,6 +279,7 @@ def test_a_deleted_project_names_its_time_only_if_the_store_wrote_it(
 ) -> None:
     """Keep the list of deleted projects when a directory in it has another name."""
     _save(client, "demo", "first", None)
+    listed = _listed(client, "demo")
     (root / ".trash").mkdir()
     (root / "demo").rename(root / ".trash" / f"demo.{stamp}")
 
@@ -286,7 +287,14 @@ def test_a_deleted_project_names_its_time_only_if_the_store_wrote_it(
 
     assert response.status_code == 200, response.text
     assert response.json()["deleted"] == [
-        {"deleted_at": deleted_at, "name": "demo", "token": f"demo.{stamp}"}
+        {
+            "deleted_at": deleted_at,
+            "name": "demo",
+            "project_id": listed["project_id"],
+            "revision": 1,
+            "saved_at": listed["saved_at"],
+            "token": f"demo.{stamp}",
+        }
     ]
 
 

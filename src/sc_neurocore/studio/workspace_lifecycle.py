@@ -33,10 +33,15 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
-from sc_neurocore.studio.workspace_records import written_number
+from sc_neurocore.studio.workspace_records import (
+    project_identity,
+    recorded_time,
+    written_number,
+)
 from sc_neurocore.studio.workspace_schema import (
     WORKSPACE_STATE_BLOCKS,
     WorkspaceSchemaError,
+    head_revision,
     migrate_document,
     read_document,
     write_atomic,
@@ -86,17 +91,30 @@ def validate_trash_token(token: object) -> str:
     return token
 
 
-def _trash_entry_owner(directory: Path) -> str:
-    """Return the recorded owner of a trashed workspace, defaulting to ``local``."""
+def _trash_head(directory: Path) -> Mapping[str, Any]:
+    """Return the head of a trashed workspace, or an empty one when it cannot be read."""
     head_path = directory / "head.json"
+    empty: Mapping[str, Any] = {"state": {}}
     if not head_path.is_file() or head_path.is_symlink():
-        return "local"
+        return empty
     try:
-        document = read_document(head_path)
+        return read_document(head_path)
     except WorkspaceSchemaError:
-        return "local"
-    owner = document.get("owner")
+        return empty
+
+
+def _trash_entry_owner(head: Mapping[str, Any]) -> str:
+    """Return the owner that the head of a trashed workspace records, or ``local``."""
+    owner = head.get("owner")
     return owner if isinstance(owner, str) and owner else "local"
+
+
+def _trash_revision(head: Mapping[str, Any]) -> int | None:
+    """Return the current revision of a trashed workspace, or None when its head names none."""
+    try:
+        return head_revision(head)
+    except WorkspaceSchemaError:
+        return None
 
 
 def _conflict(expected: int | None, actual: int) -> Exception:
@@ -151,18 +169,47 @@ def fork_workspace(
     owner: str = "local",
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> WorkspaceRevision:
     """Copy one revision into a new workspace as its first revision.
+
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store holding the source workspace.
+    name : str
+        Workspace to copy from.
+    new_name : str
+        Name of the copy.
+    revision : int | None, default=None
+        Revision to copy; None copies the current one.
+    owner : str, default="local"
+        Owner recorded on the copy.
+    actor : str | None, default=None
+        Authenticated actor checked against the source workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project to copy from; None takes whatever has the name now.
+
+    Returns
+    -------
+    WorkspaceRevision
+        The first revision of the copy.
 
     Raises
     ------
     KeyError
         The source workspace or revision does not exist or is not accessible.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceConflict
         The destination workspace already exists; forking never
         overwrites one.
     """
-    document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
+    document = store.load(
+        name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
+    )
     return store.save(
         new_name,
         document["state"],
@@ -183,6 +230,7 @@ def branch_conflicting_edit(
     owner: str = "local",
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> WorkspaceRevision:
     """Keep an edit that lost a save conflict, instead of asking for it again.
 
@@ -196,14 +244,16 @@ def branch_conflicting_edit(
         The refused Studio state, exactly as the editor had it.
     base_revision : int
         The revision the editor was working from.
-    branch_name : str, optional
+    branch_name : str | None, default=None
         Name for the branch. Defaults to ``"<name> (from revision <n>)"``.
     owner : str, default="local"
         Owner recorded on the newly created branch workspace.
-    actor : str or None, optional
+    actor : str | None, default=None
         Authenticated actor checked against the source workspace.
     is_admin : bool, default=True
         Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project the edit was made against; None takes whatever has the name now.
 
     Returns
     -------
@@ -215,10 +265,12 @@ def branch_conflicting_edit(
     KeyError
         The source workspace or ``base_revision`` does not exist or is not
         accessible.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceConflict
         A workspace of that name already exists; branching never overwrites one.
     """
-    store.load(name, revision=base_revision, actor=actor, is_admin=is_admin)
+    store.load(name, revision=base_revision, actor=actor, is_admin=is_admin, project_id=project_id)
     target = branch_name or f"{name} (from revision {base_revision})"
     return store.save(
         target,
@@ -236,6 +288,7 @@ def delete_workspace(
     *,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> Path:
     """Move a workspace aside so it can be restored.
 
@@ -243,15 +296,30 @@ def delete_workspace(
     probes for nonexistent names never create lock files or retain registry
     entries.
 
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store holding the workspace.
+    name : str
+        Workspace to delete.
+    actor : str | None, default=None
+        Authenticated actor checked against the workspace's owner.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller means; None takes whatever has the name now.
+
     Returns
     -------
-    pathlib.Path
+    Path
         Where the workspace now lives.
 
     Raises
     ------
     KeyError
         The workspace does not exist or is not accessible to ``actor``.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     """
     lock_path(store.root, name)
     candidate_dir = store.workspace_dir(name)
@@ -265,6 +333,7 @@ def delete_workspace(
             raise KeyError(name)
         if not store.owner_allowed(name, actor=actor, is_admin=is_admin):
             raise KeyError(name)
+        store.require_project(name, project_id)
         trash = store.root / TRASH_DIR
         trash.mkdir(parents=True, exist_ok=True)
         destination = trash / f"{name}.{int(store.now() * 1000)}-{uuid4().hex}"
@@ -280,27 +349,53 @@ def deleted_workspaces(
     actor: str | None = None,
     is_admin: bool = True,
 ) -> tuple[dict[str, object], ...]:
-    """Return the workspaces waiting in the trash accessible to ``actor``, newest first."""
+    """Return the workspaces waiting in the trash accessible to ``actor``, newest first.
+
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store whose trash is listed.
+    actor : str | None, default=None
+        Authenticated principal requesting the listing.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+
+    Returns
+    -------
+    tuple[dict[str, object], ...]
+        ``name``, ``token`` and ``deleted_at`` of each workspace, and what tells two of one
+        name apart: ``project_id``, the current ``revision`` and its ``saved_at``. Each of
+        these is None when the stored files do not say it.
+    """
     trash = store.root / TRASH_DIR
     if not trash.is_dir():
         return ()
-    entries: list[dict[str, object]] = []
+    entries: list[tuple[float, str, dict[str, object]]] = []
     for directory in trash.iterdir():
         if directory.is_symlink() or not directory.is_dir():
             continue
-        owner = _trash_entry_owner(directory)
+        head = _trash_head(directory)
+        owner = _trash_entry_owner(head)
         if not _trash_owner_allowed(owner, actor=actor, is_admin=is_admin):
             continue
         name, _, stamp = directory.name.rpartition(".")
         milliseconds = written_number(stamp.partition("-")[0])
+        deleted_at = None if milliseconds is None else milliseconds / 1000
         entries.append(
-            {
-                "deleted_at": None if milliseconds is None else milliseconds / 1000,
-                "name": name or directory.name,
-                "token": directory.name,
-            }
+            (
+                deleted_at or 0.0,
+                directory.name,
+                {
+                    "deleted_at": deleted_at,
+                    "name": name or directory.name,
+                    "project_id": project_identity(directory / "revisions"),
+                    "revision": _trash_revision(head),
+                    "saved_at": recorded_time(head["state"]),
+                    "token": directory.name,
+                },
+            )
         )
-    return tuple(sorted(entries, key=lambda entry: str(entry["token"]), reverse=True))
+    return tuple(entry for *_, entry in sorted(entries, key=lambda row: row[:2], reverse=True))
 
 
 def restore_workspace(
@@ -330,7 +425,7 @@ def restore_workspace(
     name, _, _stamp = clean_token.rpartition(".")
     name = name or clean_token
     lock_path(store.root, name)
-    trash_owner = _trash_entry_owner(source)
+    trash_owner = _trash_entry_owner(_trash_head(source))
     if not _trash_owner_allowed(trash_owner, actor=actor, is_admin=is_admin):
         raise KeyError(clean_token)
     with store.lock(name):
@@ -352,9 +447,41 @@ def export_workspace(
     revision: int | None = None,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
-    """Return one revision as a self-contained document."""
-    document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
+    """Return one revision as a self-contained document.
+
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store holding the workspace.
+    name : str
+        Workspace to export.
+    revision : int | None, default=None
+        Revision to export; None exports the current one.
+    actor : str | None, default=None
+        Authenticated actor checked against the workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project to export; None takes whatever has the name now.
+
+    Returns
+    -------
+    dict[str, Any]
+        The stored document with the time of the export and the names of its state blocks.
+        It is no project of this store, so it states no ``project_id``.
+
+    Raises
+    ------
+    KeyError
+        The workspace or revision does not exist or is not accessible.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
+    """
+    document = store.load(
+        name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
+    )
     blocks = document.get("state") or {}
     return {
         **document,

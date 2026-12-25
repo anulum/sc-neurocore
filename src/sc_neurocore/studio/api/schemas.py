@@ -558,6 +558,7 @@ class StudioEvidenceBundleRequest(BaseModel):
 
     project_name: str | None = Field(default=None, min_length=1, max_length=128)
     project_revision: int | None = Field(default=None, strict=True, ge=1)
+    project_id: str | None = Field(default=None, max_length=128)
     simulation_results: list[dict[str, Any]] = Field(default_factory=list, max_length=16)
     analysis_results: list[dict[str, Any]] = Field(default_factory=list, max_length=16)
     model_scan_results: list[dict[str, Any]] = Field(default_factory=list, max_length=16)
@@ -572,9 +573,11 @@ class StudioEvidenceBundleRequest(BaseModel):
 
     @model_validator(mode="after")
     def _named_revision(self) -> Self:
-        """Require a named workspace to identify a saved revision."""
+        """Require a named workspace to identify a saved revision or a project."""
         if self.project_revision is not None and self.project_name is None:
             raise ValueError("project_revision requires project_name")
+        if self.project_id is not None and self.project_name is None:
+            raise ValueError("project_id requires project_name")
         return self
 
 

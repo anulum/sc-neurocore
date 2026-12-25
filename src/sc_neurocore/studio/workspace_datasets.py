@@ -65,14 +65,16 @@ def _project(
     actor: str,
     is_admin: bool,
     expected: int | None = None,
+    project_id: str | None = None,
 ) -> Path:
-    """Check workspace access and revision while the workspace is locked."""
+    """Check workspace access, project and revision while the workspace is locked."""
     workspace = store.workspace_dir(name)
     if workspace.is_symlink() or not store.owner_allowed(name, actor=actor, is_admin=is_admin):
         raise KeyError(name)
     current = store.head_revision(name)
     if current is None:
         raise KeyError(name)
+    store.require_project(name, project_id)
     if expected is not None and expected != current:
         raise WorkspaceConflict(expected=expected, actual=current)
     return _directory(workspace)
@@ -112,13 +114,43 @@ def _revision_digest(store: WorkspaceStore, name: str, revision: int) -> str:
 
 @contextmanager
 def project_dataset_stage(
-    project: str, revision: int, *, actor: str, is_admin: bool
+    project: str, revision: int, *, actor: str, is_admin: bool, project_id: str | None = None
 ) -> Iterator[DatasetStage]:
-    """Check the selected revision and allocate an isolated same-volume staging directory."""
+    """Check the selected revision and allocate an isolated same-volume staging directory.
+
+    Parameters
+    ----------
+    project : str
+        Workspace name.
+    revision : int
+        Revision that must be the current one.
+    actor : str
+        Authenticated principal checked against the workspace.
+    is_admin : bool
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller opened; None takes whatever has the name now.
+
+    Yields
+    ------
+    DatasetStage
+        The private directory with the identity of the project that was selected.
+
+    Raises
+    ------
+    KeyError
+        The workspace does not exist or is not accessible to ``actor``.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
+    WorkspaceConflict
+        ``revision`` is not the current one.
+    """
     name = _safe_name(project)
     store = _store()
     with store.lock(name):
-        workspace = _project(store, name, actor=actor, is_admin=is_admin, expected=revision).stat()
+        workspace = _project(
+            store, name, actor=actor, is_admin=is_admin, expected=revision, project_id=project_id
+        ).stat()
         digest = _revision_digest(store, name, revision)
     intake = _directory(store.root / ".dataset-intake", create=True)
     with TemporaryDirectory(prefix="approved-", dir=intake) as directory:
@@ -188,13 +220,37 @@ def publish_project_dataset(
 
 
 def list_project_datasets(
-    project: str, actor: str, *, is_admin: bool
+    project: str, actor: str, *, is_admin: bool, project_id: str | None = None
 ) -> tuple[ProjectDataset, ...]:
-    """Read the actor's server-owned associations even after saving another revision."""
+    """Read the actor's server-owned associations even after saving another revision.
+
+    Parameters
+    ----------
+    project : str
+        Workspace name.
+    actor : str
+        Authenticated principal whose datasets are listed.
+    is_admin : bool
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller opened; None takes whatever has the name now.
+
+    Returns
+    -------
+    tuple[ProjectDataset, ...]
+        The records in the order of their identities. They do not state the project.
+
+    Raises
+    ------
+    KeyError
+        The workspace does not exist or is not accessible to ``actor``.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
+    """
     name = _safe_name(project)
     store = _store()
     with store.lock(name):
-        workspace = _project(store, name, actor=actor, is_admin=is_admin)
+        workspace = _project(store, name, actor=actor, is_admin=is_admin, project_id=project_id)
         actor_root = workspace / "datasets" / sha256(actor.encode()).hexdigest()
         try:
             _directory(workspace / "datasets")

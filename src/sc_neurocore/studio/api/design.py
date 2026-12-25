@@ -68,6 +68,15 @@ class ReviewCommentBody(BaseModel):
 
     body: str
     reply_to: str | None = None
+    project_id: str | None = None
+
+
+def _stated_project(data: dict[str, Any]) -> str | None:
+    """Return the project that a request says it was made for, or None when it does not say."""
+    project_id = data.get("project_id")
+    if project_id is not None and not isinstance(project_id, str):
+        raise HTTPException(422, "project_id must be the text that the project was opened with")
+    return project_id
 
 
 def _project_access(request: Request) -> tuple[str, bool]:
@@ -149,6 +158,8 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         claims the workspace is new; saving from a revision that is no longer
         current is refused by the error boundary with HTTP 409 and the revision
         that is current, so a second editor is told rather than overwritten.
+        ``project_id`` is the one the caller loaded. It is refused with HTTP 409
+        when the name belongs to another project by now.
         """
         name = data.get("name", "")
         state = data.get("state", {})
@@ -157,6 +168,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         expected = data.get("expected_revision")
         if expected is not None and (isinstance(expected, bool) or not isinstance(expected, int)):
             raise HTTPException(422, "expected_revision must be an integer revision number")
+        project_id = _stated_project(data)
         actor, is_admin = _project_access(request)
         return _safe(
             lambda: _run_project_call(
@@ -167,6 +179,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     owner=actor,
                     actor=actor,
                     is_admin=is_admin,
+                    project_id=project_id,
                 )
             )
         )
@@ -245,6 +258,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     reply_to=comment.reply_to,
                     actor=actor,
                     is_admin=is_admin,
+                    project_id=comment.project_id,
                 )
             except WorkspaceReviewMissing:
                 raise HTTPException(404, f"Project '{name}' has no revision {revision}") from None
@@ -255,13 +269,18 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
 
     @router.post("/api/project/{name}/fork")
     def api_project_fork(name: str, data: dict[str, Any], request: Request) -> Any:
-        """Copy one revision of a workspace into a new one, leaving the source alone."""
+        """Copy one revision of a workspace into a new one, leaving the source alone.
+
+        ``project_id`` in the body is the project to copy from. Nothing is copied, with
+        HTTP 409, when the name belongs to another project by now.
+        """
         new_name = data.get("new_name", "")
         if not new_name:
             raise HTTPException(422, "new_name required")
         revision = data.get("revision")
         if revision is not None and (isinstance(revision, bool) or not isinstance(revision, int)):
             raise HTTPException(422, "revision must be an integer revision number")
+        project_id = _stated_project(data)
         actor, is_admin = _project_access(request)
         result = _safe(
             lambda: _run_project_call(
@@ -272,6 +291,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     owner=actor,
                     actor=actor,
                     is_admin=is_admin,
+                    project_id=project_id,
                 )
             )
         )
@@ -298,6 +318,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         branch_name = data.get("branch_name")
         if branch_name is not None and not isinstance(branch_name, str):
             raise HTTPException(422, "branch_name must be a string")
+        project_id = _stated_project(data)
         actor, is_admin = _project_access(request)
         result = _safe(
             lambda: _run_project_call(
@@ -309,6 +330,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     owner=actor,
                     actor=actor,
                     is_admin=is_admin,
+                    project_id=project_id,
                 )
             )
         )
@@ -317,11 +339,17 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         return result
 
     @router.delete("/api/project/{name}")
-    def api_project_delete(name: str, request: Request) -> Any:
-        """Move a workspace to the recoverable trash; nothing is erased."""
+    def api_project_delete(name: str, request: Request, project_id: str | None = None) -> Any:
+        """Move a workspace to the recoverable trash; nothing is erased.
+
+        ``project_id`` is the one the caller was shown. The deletion is refused with HTTP 409
+        when the name belongs to another project by now.
+        """
         actor, is_admin = _project_access(request)
         result = _safe(
-            lambda: _run_project_call(lambda: delete_project(name, actor=actor, is_admin=is_admin))
+            lambda: _run_project_call(
+                lambda: delete_project(name, actor=actor, is_admin=is_admin, project_id=project_id)
+            )
         )
         if "error" in result:
             raise HTTPException(404, result["error"])
@@ -350,12 +378,24 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
         return result
 
     @router.get("/api/project/{name}/export")
-    def api_project_export(name: str, request: Request, revision: int | None = None) -> Any:
-        """Export one revision as a self-contained transfer document."""
+    def api_project_export(
+        name: str, request: Request, revision: int | None = None, project_id: str | None = None
+    ) -> Any:
+        """Export one revision as a self-contained transfer document.
+
+        ``project_id`` is the project to export. The request is refused with HTTP 409 when
+        the name belongs to another project by now.
+        """
         actor, is_admin = _project_access(request)
         result = _safe(
             lambda: _run_project_call(
-                lambda: export_project(name, revision=revision, actor=actor, is_admin=is_admin)
+                lambda: export_project(
+                    name,
+                    revision=revision,
+                    actor=actor,
+                    is_admin=is_admin,
+                    project_id=project_id,
+                )
             )
         )
         if "error" in result:

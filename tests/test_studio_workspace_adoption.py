@@ -40,8 +40,16 @@ from tests.test_studio_workspace_listing import client as client
 from tests.test_studio_workspace_listing import root as root
 
 _NEW = {"note": "new"}
+
+
+def _listed_entry(store: WorkspaceStore) -> dict[str, object]:
+    """Return the only listed project without its id, which follows from the stored bytes."""
+    (entry,) = store.list_workspaces()
+    return {field: value for field, value in entry.items() if field != "project_id"}
+
+
 _OPERATIONS: dict[str, Callable[[WorkspaceStore], object]] = {
-    "list": lambda store: store.list_workspaces()[0],
+    "list": _listed_entry,
     "exists": lambda store: store.exists("demo"),
     "owner": lambda store: store.owner_allowed("demo", actor="alice", is_admin=False),
     "adopt": lambda store: store.adopt_legacy("demo"),

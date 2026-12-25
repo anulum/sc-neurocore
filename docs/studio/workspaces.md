@@ -201,6 +201,64 @@ The conflict is translated once, in the Studio API error boundary, because
 `WorkspaceConflict` is a `ValueError`: a route that forgot it would report
 "invalid input" for a save that was perfectly valid and merely arrived second.
 
+### Which project a name holds
+
+A project can be deleted and another one saved under its name. Both begin at
+revision 1, so the number alone does not show that a view was opened on the first
+one. Saving, loading, listing, forking, importing, branching and restoring
+therefore answer with a `project_id`, and so do the history and the comments of a
+project. State it in a later request that changes the project or copies from it:
+
+| Request | Where `project_id` goes |
+|---|---|
+| `POST /api/project/save` | request body |
+| `POST /api/project/{name}/revisions/{revision}/comments` | request body |
+| `POST /api/project/{name}/branch-refused-edit` | request body |
+| `POST /api/project/{name}/fork` | request body |
+| `POST /api/project/{name}/datasets` | request body |
+| `POST /api/studio/evidence/bundle` | request body, beside `project_name` |
+| `DELETE /api/project/{name}` | query parameter |
+| `GET /api/project/{name}/export` | query parameter |
+| `GET /api/project/{name}/datasets` | query parameter |
+
+When the name belongs to another project by then, the request is refused with HTTP
+409. Nothing is changed or copied:
+
+```json
+{
+  "detail": {
+    "error": "workspace_replaced",
+    "reason": "this name no longer holds the project that was opened; save the work under another name, or open the project again. Nothing was changed."
+  }
+}
+```
+
+When no project has the name any more, a save is refused in the same way, and the
+other requests receive HTTP 404. A request that does not state the `project_id`, or
+states `null`, is judged by the name and the revision number, as before.
+
+Some requests do not take a `project_id`. The answers to loading, the history and the
+comments name their project, so the caller can compare it. A restore names one deleted
+project by its token. An import writes only to a name that is free, and its document
+comes from the caller. The recording of a dataset is chosen by a digest of its content.
+
+The `project_id` is the SHA-256 digest of the oldest stored revision file: the bytes
+of the lowest number in `revisions/`, whether Studio can read that revision or not.
+Nothing is stored for it, so older projects and projects saved by release 4.3.0 have
+one too, and a project that is restored from the trash or a backup keeps its own.
+Three consequences follow:
+
+- If the oldest file is repaired or removed, the project has another `project_id`.
+  Open views are refused once and must open the project again.
+- If the system cannot read the oldest file, the `project_id` is `null` and every
+  stated one is refused.
+- A project from before revisions is listed with `null` until it is first opened.
+
+Two projects of one name share a `project_id` only if their first revisions are equal
+to the last byte, including the time of the save.
+
+### In the editor
+
 The Studio frontend carries the revision it loaded or last wrote and sends it
 with every save. It does **not** adopt the revision a conflict reports —
 saving again with the state it still holds is exactly the lost update the
@@ -315,8 +373,10 @@ filesystem diagnostics remain internal.
 
 `DELETE /api/project/{name}` moves the workspace, with its whole history, into
 the trash and returns `recoverable: true`. `GET /api/project/deleted` lists
-what is waiting, newest first, each with a `token`; `POST /api/project/restore`
-takes that token and brings the workspace back under its original name with
+what is waiting, newest first, each with a `token`, the time of the deletion, the
+current `revision` and its `saved_at`, and the `project_id`, so that two deleted
+projects of one name can be told apart. `POST /api/project/restore`
+takes the token and brings the workspace back under its original name with
 every revision it had.
 
 Restoring onto a name that is live again is refused. Overwriting a live

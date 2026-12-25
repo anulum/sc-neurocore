@@ -10,20 +10,26 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Never
-
-
-if TYPE_CHECKING:
-    from starlette.testclient import TestClient
-
-import pytest
 import base64
+from pathlib import Path
+from typing import TYPE_CHECKING
 
+from tests.studio_model_descriptor_installation import (
+    ask_installation,
+    installation_with_descriptors,
+)
 from tests.studio_network_canvas_support import (
     create_population,
     create_projection,
 )
 from tests.studio_network_canvas_support import client as client
+from tests.test_studio_workspace_listing import client as projects
+from tests.test_studio_workspace_listing import root as root
+
+if TYPE_CHECKING:
+    from starlette.testclient import TestClient
+
+__all__ = ["client", "projects", "root"]
 
 
 class TestEndpoints:
@@ -35,19 +41,18 @@ class TestEndpoints:
         assert r.status_code == 200
         assert isinstance(r.json(), list)
 
-    def test_models_endpoint_surfaces_discovery_failure(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A model discovery failure gives 500."""
-        import sc_neurocore.studio.api.design as design_routes
+    def test_models_endpoint_surfaces_discovery_failure(self, tmp_path: Path) -> None:
+        """An installation with a damaged model module gives 500 and names no file."""
+        module = "neurons/models/aihara_map_neuron.py"
+        source, _descriptor = installation_with_descriptors(
+            tmp_path / "installation", "AiharaMapNeuron", real_files=(module,)
+        )
+        (source / "sc_neurocore" / module).write_text("raise OSError('damaged')\n")
 
-        def _boom() -> Never:
-            raise RuntimeError("catalog failed")
+        answer = ask_installation(source, "/api/graph/models", tmp_path)
 
-        monkeypatch.setattr(design_routes, "graph_available_models", _boom)
-        r = client.get("/api/graph/models")
-        assert r.status_code == 500
-        assert r.json()["detail"] == "Internal error"
+        assert (answer["status"], answer["body"]) == (500, {"detail": "Internal error"})
+        assert "damaged" in answer["log"]
 
     def test_create_population_endpoint(self, client: TestClient) -> None:
         """The population endpoint returns the requested label and count."""
@@ -204,59 +209,21 @@ class TestEndpoints:
             "reason": "Graph envelope edge 0 source must be a non-empty string"
         }
 
-    def test_project_load_endpoint_returns_loaded_state(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """The project adapter returns a successful load result unchanged."""
-        import sc_neurocore.studio.api.design as design_routes
+    def test_a_project_is_loaded_deleted_and_then_missing(self, projects: TestClient) -> None:
+        """The three routes answer with the state, the confirmation and the reason."""
+        saved = projects.post("/api/project/save", json={"name": "example", "state": {"zoom": 2}})
+        assert saved.status_code == 200
 
-        monkeypatch.setattr(
-            design_routes,
-            "load_project",
-            lambda name, *, revision=None, actor=None, is_admin=True: {
-                "name": name,
-                "state": {"zoom": 2},
-            },
+        loaded = projects.get("/api/project/load/example")
+        deleted = projects.delete("/api/project/example")
+        missing = projects.delete("/api/project/example")
+
+        assert (loaded.status_code, loaded.json()["state"]) == (200, {"zoom": 2})
+        assert (deleted.status_code, deleted.json()["deleted"]) == (200, "example")
+        assert (missing.status_code, missing.json()) == (
+            404,
+            {"detail": "Project 'example' not found"},
         )
-
-        response = client.get("/api/project/load/example")
-
-        assert response.status_code == 200
-        assert response.json() == {"name": "example", "state": {"zoom": 2}}
-
-    def test_project_delete_endpoint_maps_missing_project(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A missing project maps to the established not-found response."""
-        import sc_neurocore.studio.api.design as design_routes
-
-        monkeypatch.setattr(
-            design_routes,
-            "delete_project",
-            lambda name, *, actor=None, is_admin=True: {"error": f"Project not found: {name}"},
-        )
-
-        response = client.delete("/api/project/missing")
-
-        assert response.status_code == 404
-        assert response.json()["detail"] == "Project not found: missing"
-
-    def test_project_delete_endpoint_returns_deleted_project(
-        self, client: TestClient, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        """A successful project deletion returns its public confirmation."""
-        import sc_neurocore.studio.api.design as design_routes
-
-        monkeypatch.setattr(
-            design_routes,
-            "delete_project",
-            lambda name, *, actor=None, is_admin=True: {"deleted": name},
-        )
-
-        response = client.delete("/api/project/example")
-
-        assert response.status_code == 200
-        assert response.json() == {"deleted": "example"}
 
     def test_create_projection_endpoint_filters_unknown_fields(self, client: TestClient) -> None:
         """Build, validate and simulate a directed connection with optional editor metadata."""

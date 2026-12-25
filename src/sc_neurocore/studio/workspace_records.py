@@ -16,15 +16,18 @@ revision use the same directory. They follow the rules of this module, so they a
 * the file must state that it is revision ``N`` of this workspace. One copied from another
   number or another workspace is not taken for what its place says;
 * a revision that cannot be read is left out, and the others stay;
-* a save time that is not a finite number is no time.
+* a save time that is not a finite number is no time;
+* the oldest stored revision tells one workspace from another that has its name later.
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 import re
 from collections.abc import Iterator, Mapping
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +166,44 @@ def readable_revisions(
         os.close(revisions)
 
 
+def project_identity(directory: Path, *, workspace: int | None = None) -> str | None:
+    """Return what tells this workspace from another one that has its name later.
+
+    It is the digest of the oldest stored revision file, which holds the first state and the
+    time of its save and is never written again. Nothing is stored for it, so it is the same
+    for a workspace that another release wrote or continues, and it goes with the directory
+    to the trash and back.
+
+    Parameters
+    ----------
+    directory : Path
+        The directory of the revisions.
+    workspace : int | None, default=None
+        Descriptor of an open directory that ``directory`` is relative to.
+
+    Returns
+    -------
+    str | None
+        SHA-256 of the bytes of the file with the lowest number, whatever they hold. None
+        when there is no such file or the system refuses to read it.
+    """
+    try:
+        revisions = os.open(directory, _DIRECTORY, dir_fd=workspace)
+    except OSError:
+        return None
+    try:
+        numbers = revision_numbers(revisions)
+        if not numbers:
+            return None
+        oldest = f"{numbers[0]}{REVISION_SUFFIX}"
+        with open(oldest, "rb", opener=partial(os.open, dir_fd=revisions)) as stored:
+            return hashlib.file_digest(stored, "sha256").hexdigest()
+    except OSError:
+        return None
+    finally:
+        os.close(revisions)
+
+
 def recorded_time(document: Mapping[str, Any]) -> float | None:
     """Return when a document was saved, or None when it records no usable time.
 
@@ -189,6 +230,7 @@ def recorded_time(document: Mapping[str, Any]) -> float | None:
 
 __all__ = [
     "REVISION_SUFFIX",
+    "project_identity",
     "read_revision",
     "readable_revisions",
     "recorded_time",

@@ -27,7 +27,12 @@ import stat
 from pathlib import Path
 
 from sc_neurocore.studio.workspace_lock import LOCK_DIR, lock_path
-from sc_neurocore.studio.workspace_records import read_revision, readable_revisions, recorded_time
+from sc_neurocore.studio.workspace_records import (
+    project_identity,
+    read_revision,
+    readable_revisions,
+    recorded_time,
+)
 from sc_neurocore.studio.workspace_schema import (
     WorkspaceSchemaError,
     head_revision,
@@ -104,6 +109,7 @@ def _stored_entry(
             pass
     return {
         "name": name,
+        "project_id": project_identity(Path(REVISIONS_DIR), workspace=workspace),
         "revision": revision,
         "revision_count": _revision_count(name, workspace),
         "saved_at": saved_at,
@@ -142,6 +148,7 @@ def _entry(
             return None
         return {
             "name": name,
+            "project_id": None,
             "revision": 1,
             "revision_count": 1,
             "saved_at": recorded_time(document),
@@ -174,10 +181,11 @@ def list_stored_workspaces(
     Returns
     -------
     tuple[dict[str, object], ...]
-        ``name``, ``revision``, ``revision_count`` and ``saved_at`` of each workspace.
+        ``name``, ``project_id``, ``revision``, ``revision_count`` and ``saved_at`` of each
+        workspace.
         ``revision`` and ``saved_at`` are ``None`` when the current revision cannot be
         read. A pre-revision file is listed as the revision 1 that its first opening makes
-        of it; the listing itself writes nothing.
+        of it; the listing itself writes nothing, so that project has no ``project_id`` yet.
     """
     names: set[str] = set()
     for path in store.root.iterdir():

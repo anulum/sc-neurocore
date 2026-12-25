@@ -159,6 +159,7 @@ def save_project(
     owner: str = "local",
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Save full Studio state as a new immutable revision.
 
@@ -180,12 +181,15 @@ def save_project(
         workspace owner when ``is_admin`` is false.
     is_admin : bool, default=True
         Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller edited, as its load or last save reported it.
+        ``None`` compares the revision number alone.
 
     Returns
     -------
     dict[str, Any]
-        Path-free evidence metadata, including the revision written and the
-        revision it descends from.
+        Path-free evidence metadata, including the revision written, the
+        revision it descends from and the ``project_id``.
 
     Raises
     ------
@@ -194,6 +198,8 @@ def save_project(
         identifier that would later interpolate into HDL or MLIR source.
     WorkspaceAccessDenied
         A non-admin attempted to modify a workspace owned by another actor.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceConflict
         The workspace moved on while the caller was editing.
     """
@@ -212,6 +218,7 @@ def save_project(
         owner=owner,
         actor=actor,
         is_admin=is_admin,
+        project_id=project_id,
     )
     # A save records its time; only a revision read from the disk may lack one.
     saved_at = cast(float, revision.saved_at)
@@ -230,6 +237,7 @@ def save_project(
     public = manifest.to_public_dict()
     public["revision"] = revision.revision
     public["parent_revision"] = revision.parent
+    public["project_id"] = revision.project_id
     return public
 
 
@@ -239,6 +247,7 @@ def load_project(
     revision: int | None = None,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Load one revision of a saved workspace, defaulting to the current one.
 
@@ -253,15 +262,19 @@ def load_project(
         Authenticated principal requesting the read.
     is_admin : bool, default=True
         Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller means. ``None`` takes whatever has the name now.
 
     Returns
     -------
     dict[str, Any]
-        The stored document, or ``{"error": ...}`` when the workspace or the
+        The stored document with its ``project_id``, or ``{"error": ...}`` when the workspace or the
         requested revision does not exist or is not accessible.
 
     Raises
     ------
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceValueNotPortable
         The revision holds a value that would not arrive as it is.
     ValueError
@@ -271,7 +284,9 @@ def load_project(
     name = _safe_name(name)
     store = _store()
     try:
-        document = store.load(name, revision=revision, actor=actor, is_admin=is_admin)
+        document, project_id = store.load_project(
+            name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
+        )
     except KeyError:
         target = "" if revision is None else f" revision {revision}"
         return {"error": f"Project '{name}'{target} not found"}
@@ -280,7 +295,7 @@ def load_project(
     except WorkspaceSchemaError as exc:
         raise ValueError(f"Invalid project payload: {exc}") from exc
     _validate_hdl_identifiers(document)
-    return document
+    return {**document, "project_id": project_id}
 
 
 def list_projects(*, actor: str | None = None, is_admin: bool = True) -> list[dict[str, Any]]:
@@ -303,17 +318,40 @@ def delete_project(
     *,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Move a workspace to the recoverable trash.
 
     Nothing is erased: the workspace and its whole revision history move
     aside, and :func:`restore_project` brings them back. The returned token
     identifies the deleted copy.
+
+    Parameters
+    ----------
+    name : str
+        Workspace name.
+    actor : str | None, default=None
+        Authenticated principal requesting the deletion.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the caller means. ``None`` takes whatever has the name now.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``deleted`` name, ``recoverable`` and ``token``; or an ``error`` when there is no
+        such workspace.
+
+    Raises
+    ------
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     """
     name = _safe_name(name)
     store = _store()
     try:
-        destination = store.delete(name, actor=actor, is_admin=is_admin)
+        destination = store.delete(name, actor=actor, is_admin=is_admin, project_id=project_id)
     except KeyError:
         return {"error": f"Project '{name}' not found"}
     return {"deleted": name, "recoverable": True, "token": destination.name}
@@ -346,7 +384,11 @@ def restore_project(
         name = store.restore(clean_token, actor=actor, is_admin=is_admin)
     except KeyError:
         return {"error": "Deleted project not found"}
-    return {"restored": name, "revision": store.head_revision(name)}
+    return {
+        "restored": name,
+        "revision": store.head_revision(name),
+        "project_id": store.project_id(name),
+    }
 
 
 def branch_refused_edit(
@@ -358,6 +400,7 @@ def branch_refused_edit(
     owner: str = "local",
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Keep an edit a save conflict refused, as a branch of its own.
 
@@ -374,20 +417,28 @@ def branch_refused_edit(
         The refused Studio state.
     base_revision : int
         Revision the editor was working from.
-    branch_name : str, optional
+    branch_name : str | None, default=None
         Name for the branch; defaults to one naming the source and revision.
     owner : str, default="local"
         Principal recorded as owner of the newly branched workspace.
-    actor : str or None, optional
+    actor : str | None, default=None
         Authenticated principal requesting the branch.
     is_admin : bool, default=True
         Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project the edit was made against; ``None`` takes whatever has the name now.
 
     Returns
     -------
-    dict
-        ``branched`` name, the source ``from``, and ``base_revision``; or an
-        ``error`` when the source workspace or revision does not exist.
+    dict[str, Any]
+        ``branched`` name, the source ``from``, ``base_revision``, and the ``revision`` and
+        ``project_id`` of the branch; or an ``error`` when the source workspace or revision
+        does not exist.
+
+    Raises
+    ------
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     """
     name = _safe_name(name)
     store = _store()
@@ -401,6 +452,7 @@ def branch_refused_edit(
             owner=owner,
             actor=actor,
             is_admin=is_admin,
+            project_id=project_id,
         )
     except KeyError:
         return {"error": f"Project '{name}' revision {base_revision} not found"}
@@ -409,6 +461,7 @@ def branch_refused_edit(
         "from": name,
         "base_revision": base_revision,
         "revision": created.revision,
+        "project_id": created.project_id,
     }
 
 
@@ -420,10 +473,41 @@ def fork_project(
     owner: str = "local",
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Copy one revision of a workspace into a new one.
 
     The source workspace is untouched; the fork starts at revision 1.
+
+    Parameters
+    ----------
+    name : str
+        Workspace to copy from.
+    new_name : str
+        Name of the copy.
+    revision : int | None, default=None
+        Revision to copy; None copies the current one.
+    owner : str, default="local"
+        Owner recorded on the copy.
+    actor : str | None, default=None
+        Authenticated principal checked against the source workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project to copy from; None takes whatever has the name now.
+
+    Returns
+    -------
+    dict[str, Any]
+        The names of both workspaces with the revision and the ``project_id`` of the copy, or
+        an ``error`` when the source or its revision does not exist or is not accessible.
+
+    Raises
+    ------
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
+    WorkspaceConflict
+        A workspace of the new name already exists.
     """
     name = _safe_name(name)
     new_name = _safe_name(new_name)
@@ -436,10 +520,16 @@ def fork_project(
             owner=owner,
             actor=actor,
             is_admin=is_admin,
+            project_id=project_id,
         )
     except KeyError:
         return {"error": f"Project '{name}' not found"}
-    return {"forked": new_name, "from": name, "revision": created.revision}
+    return {
+        "forked": new_name,
+        "from": name,
+        "revision": created.revision,
+        "project_id": created.project_id,
+    }
 
 
 def project_revisions(
@@ -487,8 +577,33 @@ def comment_on_revision(
     reply_to: str | None = None,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Append a review comment bound to one immutable revision.
+
+    Parameters
+    ----------
+    name : str
+        Workspace name.
+    revision : int
+        Number of the revision that the comment is about.
+    author : str
+        Principal who wrote the comment.
+    body : str
+        Text of the comment.
+    reply_to : str | None, default=None
+        Id of the comment that this one answers.
+    actor : str | None, default=None
+        Authenticated principal checked against the workspace's owner.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project that the author read; ``None`` takes whatever has the name now.
+
+    Returns
+    -------
+    dict[str, Any]
+        The stored comment.
 
     Raises
     ------
@@ -498,6 +613,8 @@ def comment_on_revision(
         The comment is empty or too long, or replies to a comment on another revision.
     ProjectNameRefused
         The project name cannot address one local workspace.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceReviewStorageError
         Saved review or revision data cannot be read safely.
     """
@@ -509,7 +626,15 @@ def comment_on_revision(
     store = _store()
     if not store.owner_allowed(safe, actor=actor, is_admin=is_admin):
         raise WorkspaceReviewMissing(safe)
-    comment = add_comment(store, safe, revision, author=author, body=body, reply_to=reply_to)
+    comment = add_comment(
+        store,
+        safe,
+        revision,
+        author=author,
+        body=body,
+        reply_to=reply_to,
+        project_id=project_id,
+    )
     return asdict(comment)
 
 
@@ -519,11 +644,39 @@ def export_project(
     revision: int | None = None,
     actor: str | None = None,
     is_admin: bool = True,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
-    """Return one revision as a self-contained document for transfer."""
+    """Return one revision as a self-contained document for transfer.
+
+    Parameters
+    ----------
+    name : str
+        Workspace to export.
+    revision : int | None, default=None
+        Revision to export; None exports the current one.
+    actor : str | None, default=None
+        Authenticated principal checked against the workspace.
+    is_admin : bool, default=True
+        Whether the caller holds administrative privilege.
+    project_id : str | None, default=None
+        The project to export; None takes whatever has the name now.
+
+    Returns
+    -------
+    dict[str, Any]
+        The document, or an ``error`` when the workspace or its revision does not exist or is
+        not accessible.
+
+    Raises
+    ------
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
+    """
     name = _safe_name(name)
     try:
-        return _store().export_document(name, revision=revision, actor=actor, is_admin=is_admin)
+        return _store().export_document(
+            name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
+        )
     except KeyError:
         return {"error": f"Project '{name}' not found"}
 
@@ -546,4 +699,8 @@ def import_project(
     except WorkspaceSchemaError:
         logger.exception("Studio workspace import rejected for %s", name)
         return {"error": "Invalid workspace document"}
-    return {"imported": name, "revision": created.revision}
+    return {
+        "imported": name,
+        "revision": created.revision,
+        "project_id": created.project_id,
+    }

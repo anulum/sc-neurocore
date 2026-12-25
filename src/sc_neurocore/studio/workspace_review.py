@@ -132,8 +132,26 @@ def add_comment(
     author: str,
     body: str,
     reply_to: str | None = None,
+    project_id: str | None = None,
 ) -> ReviewComment:
     """Append a comment on ``name`` at ``revision``.
+
+    Parameters
+    ----------
+    store : WorkspaceStore
+        Store holding the workspace.
+    name : str
+        Workspace name.
+    revision : int
+        Number of the revision that the comment is about.
+    author : str
+        Principal who wrote the comment.
+    body : str
+        Text of the comment; blanks around it are dropped.
+    reply_to : str | None, default=None
+        Id of the comment that this one answers.
+    project_id : str | None, default=None
+        The project that the author read; None takes whatever has the name now.
 
     Raises
     ------
@@ -142,6 +160,8 @@ def add_comment(
     WorkspaceReviewRefused
         The body is empty or longer than :data:`MAX_COMMENT_CHARS`, comment
         text or author is not UTF-8, or the reply is not on the same revision.
+    WorkspaceReplaced
+        The name does not hold the project ``project_id`` any more.
     WorkspaceReviewStorageError
         Persisted review or revision data is unreadable; nothing is appended.
     """
@@ -156,6 +176,7 @@ def add_comment(
     if not store.exists(name):
         raise WorkspaceReviewMissing(name)
     with store.lock(name):
+        store.require_project(name, project_id)
         try:
             document = store.load(name, revision=revision)
             digest = state_digest(document.get("state") or {})
@@ -189,7 +210,7 @@ def add_comment(
 def list_comments(
     store: WorkspaceStore, name: str, *, revision: int | None = None
 ) -> dict[str, Any]:
-    """Return a workspace's comments, each checked against its revision.
+    """Return a workspace's comments, each checked against its revision, and its ``project_id``.
 
     Raises
     ------
@@ -201,6 +222,7 @@ def list_comments(
     if not store.exists(name):
         raise WorkspaceReviewMissing(name)
     with store.lock(name):
+        project_id = store.project_id(name)
         digests: dict[int, str | None] = {}
         entries: list[dict[str, Any]] = []
         for comment in _read(store, name):
@@ -229,7 +251,12 @@ def list_comments(
                     ),
                 }
             )
-    return {"schema_version": REVIEW_SCHEMA_VERSION, "workspace": name, "comments": entries}
+    return {
+        "schema_version": REVIEW_SCHEMA_VERSION,
+        "workspace": name,
+        "project_id": project_id,
+        "comments": entries,
+    }
 
 
 __all__ = [

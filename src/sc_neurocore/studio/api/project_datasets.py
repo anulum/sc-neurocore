@@ -39,18 +39,23 @@ from sc_neurocore.studio.workspace_datasets import (
     list_project_datasets,
     select_project_dataset_export,
 )
-from sc_neurocore.studio.workspace_store import WorkspaceConflict, WorkspaceRecoveryNeeded
+from sc_neurocore.studio.workspace_store import (
+    WorkspaceConflict,
+    WorkspaceRecoveryNeeded,
+    WorkspaceReplaced,
+)
 
 _DATASETS = "/api/project/{name}/datasets"
 
 
 class AttachDatasetRequest(BaseModel):
-    """Choose only the already admitted job and the revision it should attach to."""
+    """Choose only the already admitted job, and the project and revision it attaches to."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
     job_id: Annotated[str, Field(pattern=r"^sj_[0-9a-f]{16}$")]
     expected_revision: Revision
+    project_id: str | None = None
 
 
 _DATASET_ERRORS = (
@@ -72,7 +77,7 @@ def _dataset_error(error: Exception) -> HTTPException:
         return HTTPException(404, "Project, recording or dataset not found.")
     if isinstance(error, WorkspaceConflict):
         return HTTPException(409, f"The project is now at revision {error.actual}.")
-    if isinstance(error, WorkspaceRecoveryNeeded):
+    if isinstance(error, (WorkspaceRecoveryNeeded, WorkspaceReplaced)):
         return HTTPException(409, error.to_public_detail())
     if isinstance(error, (DatasetStorageConflict, StudioJobArtifactUnavailable)):
         return HTTPException(409, "The selected recording or dataset conflicts with this request.")
@@ -91,7 +96,11 @@ def build_project_dataset_router(context: StudioApiContext) -> APIRouter:
 
     @router.post(_DATASETS)
     def attach(name: str, target: AttachDatasetRequest, request: Request) -> ProjectDataset:
-        """Verify and persist an owned event recording in an existing revision."""
+        """Verify and persist an owned event recording in an existing revision.
+
+        ``project_id`` is the project that the caller opened. Nothing is attached, with
+        HTTP 409, when the name belongs to another project by now.
+        """
         actor, is_admin = _project_access(request)
         try:
             return attach_recording_dataset(
@@ -100,16 +109,23 @@ def build_project_dataset_router(context: StudioApiContext) -> APIRouter:
                 actor=actor,
                 is_admin=is_admin,
                 job=context.studio_job_manager.record(target.job_id),
+                project_id=target.project_id,
             )
         except _DATASET_ERRORS as error:
             raise _dataset_error(error) from error
 
     @router.get(_DATASETS)
-    def list_datasets(name: str, request: Request) -> tuple[ProjectDataset, ...]:
-        """List durable dataset attachments for the authenticated actor."""
+    def list_datasets(
+        name: str, request: Request, project_id: str | None = None
+    ) -> tuple[ProjectDataset, ...]:
+        """List durable dataset attachments for the authenticated actor.
+
+        The records do not name their project. State ``project_id`` to be refused with
+        HTTP 409 when the name belongs to another project by now.
+        """
         actor, is_admin = _project_access(request)
         try:
-            return list_project_datasets(name, actor, is_admin=is_admin)
+            return list_project_datasets(name, actor, is_admin=is_admin, project_id=project_id)
         except _DATASET_ERRORS as error:
             raise _dataset_error(error) from error
 

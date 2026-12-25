@@ -2090,6 +2090,7 @@ jobs:
             tests/test_studio_workspace_revision_identity.py \
             tests/test_studio_workspace_portability.py \
             tests/test_studio_workspace_lost_owner.py \
+            tests/test_studio_workspace_project_identity.py \
             tests/test_studio_workspace_catalogue_recovery.py \
             tests/test_studio_workspace_review.py::test_the_routes_comment_list_and_refuse \
             tests/test_studio_workspace_security.py \
@@ -2105,11 +2106,7 @@ jobs:
             tests/test_studio_network_graph_spec.py \
             tests/test_studio_constructor_buffer_budget.py::test_graph_checks_the_sum_of_buffers_across_populations \
             tests/test_studio_network_nir_routes.py \
-            tests/test_studio_network_notebook.py \
-            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_models_endpoint_surfaces_discovery_failure\
-            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_load_endpoint_returns_loaded_state\
-            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_delete_endpoint_maps_missing_project\
-            --deselect=tests/test_studio_network_canvas_endpoints.py::TestEndpoints::test_project_delete_endpoint_returns_deleted_project
+            tests/test_studio_network_notebook.py
           python -m coverage combine "$namespace"
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report --fail-under=100 --show-missing \
@@ -2615,6 +2612,7 @@ jobs:
             tests/test_studio_endpoints_freq.py \
             tests/test_studio_endpoints_sensitivity.py \
             tests/test_studio_sweep_span_refusals.py \
+            tests/test_studio_workspace_project_identity.py \
             tests/test_studio_endpoints_analysis_budget.py \
             tests/test_studio_analysis_timestep.py \
             tests/test_studio_analysis_costs.py \
@@ -2938,6 +2936,7 @@ jobs:
             tests/test_studio_catalogue_drive_defaults.py \
             tests/test_studio_sweep_span_refusals.py \
             tests/test_studio_full_job_queue.py \
+            tests/test_studio_workspace_project_identity.py \
             tests/test_studio_endpoints_sensitivity.py -q \
             --cov --cov-config=tests/studio_evidence_process.coveragerc \
             --cov-branch --cov-report=term-missing

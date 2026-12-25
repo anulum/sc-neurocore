@@ -189,7 +189,13 @@ def test_a_project_deleted_while_it_is_read_keeps_its_own_entry(root: Path) -> N
 
     assert replaced == [1]
     assert listed == (
-        {"name": "demo", "revision": 1, "revision_count": 1, "saved_at": first.saved_at},
+        {
+            "name": "demo",
+            "project_id": first.project_id,
+            "revision": 1,
+            "revision_count": 1,
+            "saved_at": first.saved_at,
+        },
     )
     assert store.list_workspaces(actor="alice", is_admin=False) == ()
     assert [entry["name"] for entry in store.list_workspaces(actor="bob", is_admin=False)] == [
@@ -276,11 +282,14 @@ def test_a_project_saved_before_revisions_is_listed_without_being_rewritten(root
 
     listed = store.list_workspaces()
 
-    assert listed == ({"name": "old", "revision": 1, "revision_count": 1, "saved_at": 1.5},)
+    entry = {"name": "old", "revision": 1, "revision_count": 1, "saved_at": 1.5}
+    assert listed == ({**entry, "project_id": None},)
     assert sorted(path.name for path in root.iterdir()) == before
     assert store.list_workspaces(actor="alice", is_admin=False) == ()
-    assert store.load("old")["state"] == {"note": "early"}
-    assert store.list_workspaces() == listed
+    document, project_id = store.load_project("old")
+    assert document["state"] == {"note": "early"}
+    assert project_id is not None
+    assert store.list_workspaces() == ({**entry, "project_id": project_id},)
 
 
 def test_a_head_without_its_revisions_is_listed_as_damaged(root: Path) -> None:
@@ -293,7 +302,13 @@ def test_a_head_without_its_revisions_is_listed_as_damaged(root: Path) -> None:
     (root / "unsaved").mkdir()
 
     assert store.list_workspaces() == (
-        {"name": "emptied", "revision": None, "revision_count": 0, "saved_at": None},
+        {
+            "name": "emptied",
+            "project_id": None,
+            "revision": None,
+            "revision_count": 0,
+            "saved_at": None,
+        },
     )
 
 

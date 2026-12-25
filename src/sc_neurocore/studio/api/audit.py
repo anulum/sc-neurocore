@@ -215,7 +215,11 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
         if export_request.project_name is not None:
             project_name = export_request.project_name
             loaded_project = _safe(
-                lambda: load_project(project_name, revision=export_request.project_revision)
+                lambda: load_project(
+                    project_name,
+                    revision=export_request.project_revision,
+                    project_id=export_request.project_id,
+                )
             )
             if "error" in loaded_project:
                 raise HTTPException(status_code=404, detail=loaded_project["error"])

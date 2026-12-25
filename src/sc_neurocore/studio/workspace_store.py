@@ -66,6 +66,7 @@ from sc_neurocore.studio.workspace_lock import (
 )
 from sc_neurocore.studio.workspace_portability import require_portable
 from sc_neurocore.studio.workspace_records import (
+    project_identity,
     read_revision,
     readable_revisions,
     recorded_time,
@@ -158,6 +159,24 @@ class WorkspaceRecoveryNeeded(ValueError):
         }
 
 
+class WorkspaceReplaced(ValueError):
+    """Raised when a name no longer holds the project that the caller opened.
+
+    A project can be deleted and another one saved under its name. Both begin at revision 1,
+    so the revision number alone does not tell them apart.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(
+            "this name no longer holds the project that was opened; save the work under "
+            "another name, or open the project again. Nothing was changed."
+        )
+
+    def to_public_detail(self) -> dict[str, object]:
+        """Return the path-free public error detail."""
+        return {"error": "workspace_replaced", "reason": str(self)}
+
+
 @dataclass(frozen=True, slots=True)
 class WorkspaceRevision:
     """One immutable saved revision of a workspace.
@@ -176,6 +195,9 @@ class WorkspaceRevision:
         that is not finite, which that JSON cannot express. No save writes such a state.
     parent : int | None
         The revision this one was saved from.
+    project_id : str | None, default=None
+        What tells the workspace from another one that has its name later; see
+        :func:`~sc_neurocore.studio.workspace_records.project_identity`.
     """
 
     name: str
@@ -183,12 +205,14 @@ class WorkspaceRevision:
     saved_at: float | None
     state_sha256: str | None
     parent: int | None
+    project_id: str | None = None
 
     def to_public_dict(self) -> dict[str, object]:
         """Return a path-free JSON representation of this revision."""
         return {
             "name": self.name,
             "parent": self.parent,
+            "project_id": self.project_id,
             "revision": self.revision,
             "saved_at": self.saved_at,
             "schema_version": WORKSPACE_SCHEMA_VERSION,
@@ -513,6 +537,43 @@ class WorkspaceStore:
         with self.lock(name):
             return self._head_revision_held(name)
 
+    def project_id(self, name: str) -> str | None:
+        """Return what tells the project from another one that has its name later.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+
+        Returns
+        -------
+        str | None
+            The digest of the oldest stored revision, or None when none can be read.
+        """
+        lock_path(self._root, name)
+        return project_identity(self.workspace_dir(name) / REVISIONS_DIR)
+
+    def require_project(self, name: str, project_id: str | None) -> None:
+        """Refuse a request that was meant for another project of the same name.
+
+        The caller holds the workspace, so that the project cannot be replaced between this
+        check and what is done to it.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+        project_id : str | None
+            The project that the caller opened, or None when the caller does not say.
+
+        Raises
+        ------
+        WorkspaceReplaced
+            The name does not hold that project.
+        """
+        if project_id is not None and project_id != self.project_id(name):
+            raise WorkspaceReplaced
+
     def _head_revision_held(self, name: str) -> int | None:
         """Read a positive revision number with this workspace already held.
 
@@ -564,6 +625,7 @@ class WorkspaceStore:
         owner: str = "local",
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> WorkspaceRevision:
         """Append one revision, refusing a save made from a stale one.
 
@@ -583,6 +645,9 @@ class WorkspaceStore:
             Authenticated actor checked against an existing workspace's owner.
         is_admin : bool, default=True
             Whether the caller holds administrative privilege.
+        project_id : str | None, default=None
+            The project that the caller edited, as its load or last save reported it. None
+            compares the revision number alone.
 
         Returns
         -------
@@ -594,6 +659,8 @@ class WorkspaceStore:
         WorkspaceAccessDenied
             A non-admin attempted to write to a workspace owned by another actor, or to one
             that lost the record of its owner.
+        WorkspaceReplaced
+            The name does not hold the project ``project_id`` any more.
         WorkspaceConflict
             The workspace has moved on since ``expected_revision``.
         WorkspaceRecoveryNeeded
@@ -607,6 +674,7 @@ class WorkspaceStore:
                 owner=owner,
                 actor=actor,
                 is_admin=is_admin,
+                project_id=project_id,
             )
 
     def _save_held(
@@ -618,6 +686,7 @@ class WorkspaceStore:
         owner: str = "local",
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> WorkspaceRevision:
         """Append one revision with this workspace already held."""
         self._adopt_legacy_held(name)
@@ -632,6 +701,7 @@ class WorkspaceStore:
                 raise WorkspaceAccessDenied("Project access denied")
         else:
             persisted_owner = owner
+        self.require_project(name, project_id)
         if current != expected_revision:
             raise WorkspaceConflict(expected=expected_revision, actual=current or 0)
         revision = max(current or 0, self._highest_revision(name)) + 1
@@ -666,6 +736,7 @@ class WorkspaceStore:
             saved_at=saved_at,
             state_sha256=state_digest(state),
             parent=current,
+            project_id=project_id or self.project_id(name),
         )
 
     def load(
@@ -675,14 +746,67 @@ class WorkspaceStore:
         revision: int | None = None,
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
         """Return one revision's document, defaulting to the current one.
+
+        See :meth:`load_project`, which also says which project it belongs to.
 
         Raises
         ------
         KeyError
             The workspace or the requested revision does not exist or is not
             accessible to ``actor``.
+        WorkspaceReplaced
+            The name does not hold the project ``project_id`` any more.
+        WorkspaceSchemaError
+            The stored revision cannot be read as a workspace.
+        WorkspaceRecoveryNeeded
+            No revision was named, and revisions are stored without a head.
+        """
+        document, _ = self.load_project(
+            name, revision=revision, actor=actor, is_admin=is_admin, project_id=project_id
+        )
+        return document
+
+    def load_project(
+        self,
+        name: str,
+        *,
+        revision: int | None = None,
+        actor: str | None = None,
+        is_admin: bool = True,
+        project_id: str | None = None,
+    ) -> tuple[dict[str, Any], str | None]:
+        """Return one revision and the project that it belongs to.
+
+        Both are read while the workspace is held, so they belong together.
+
+        Parameters
+        ----------
+        name : str
+            Workspace name.
+        revision : int | None, default=None
+            Number of the revision; None reads the current one.
+        actor : str | None, default=None
+            Authenticated actor checked against the workspace's owner.
+        is_admin : bool, default=True
+            Whether the caller holds administrative privilege.
+        project_id : str | None, default=None
+            The project that the caller means; None takes whatever has the name now.
+
+        Returns
+        -------
+        tuple[dict[str, Any], str | None]
+            The stored document and the ``project_id`` to state with a later write.
+
+        Raises
+        ------
+        KeyError
+            The workspace or the requested revision does not exist or is not
+            accessible to ``actor``.
+        WorkspaceReplaced
+            The name does not hold the project ``project_id`` any more.
         WorkspaceSchemaError
             The stored revision cannot be read as a workspace.
         WorkspaceRecoveryNeeded
@@ -694,11 +818,10 @@ class WorkspaceStore:
             self._adopt_legacy_held(name)
             if not _owner_allowed(self._head_owner_held(name), actor=actor, is_admin=is_admin):
                 raise KeyError(name)
-            if revision is not None:
-                return self._read_revision(name, revision)
-            current = self._head_revision_held(name)
-            if current is not None:
-                return self._read_revision(name, current)
+            self.require_project(name, project_id)
+            target = self._head_revision_held(name) if revision is None else revision
+            if target is not None:
+                return self._read_revision(name, target), self.project_id(name)
             stored = self._stored_numbers(name)
             if stored:
                 raise WorkspaceRecoveryNeeded(stored)
@@ -735,6 +858,7 @@ class WorkspaceStore:
 
     def _revisions_held(self, name: str) -> tuple[WorkspaceRevision, ...]:
         """Return every stored revision with this workspace already held."""
+        project_id = self.project_id(name)
         return tuple(
             WorkspaceRevision(
                 name=name,
@@ -742,6 +866,7 @@ class WorkspaceStore:
                 saved_at=recorded_time(document),
                 state_sha256=_stored_state_digest(document["state"]),
                 parent=document.get("parent"),
+                project_id=project_id,
             )
             for number, document in readable_revisions(
                 self.workspace_dir(name) / REVISIONS_DIR, name
@@ -769,6 +894,7 @@ class WorkspaceStore:
         owner: str = "local",
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> WorkspaceRevision:
         """Copy one revision into a new workspace; see ``workspace_lifecycle``."""
         return fork_workspace(
@@ -779,6 +905,7 @@ class WorkspaceStore:
             owner=owner,
             actor=actor,
             is_admin=is_admin,
+            project_id=project_id,
         )
 
     def branch_conflicting_edit(
@@ -791,6 +918,7 @@ class WorkspaceStore:
         owner: str = "local",
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> WorkspaceRevision:
         """Keep an edit refused by a save conflict; see ``workspace_lifecycle``."""
         return branch_conflicting_edit(
@@ -802,6 +930,7 @@ class WorkspaceStore:
             owner=owner,
             actor=actor,
             is_admin=is_admin,
+            project_id=project_id,
         )
 
     def delete(
@@ -810,9 +939,10 @@ class WorkspaceStore:
         *,
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> Path:
         """Move a workspace aside so it can be restored."""
-        return delete_workspace(self, name, actor=actor, is_admin=is_admin)
+        return delete_workspace(self, name, actor=actor, is_admin=is_admin, project_id=project_id)
 
     def deleted(
         self,
@@ -840,9 +970,17 @@ class WorkspaceStore:
         revision: int | None = None,
         actor: str | None = None,
         is_admin: bool = True,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
-        """Return one revision as a self-contained document."""
-        return export_workspace(self, name, revision=revision, actor=actor, is_admin=is_admin)
+        """Return one revision as a self-contained document; see ``workspace_lifecycle``."""
+        return export_workspace(
+            self,
+            name,
+            revision=revision,
+            actor=actor,
+            is_admin=is_admin,
+            project_id=project_id,
+        )
 
     def import_document(
         self,
@@ -871,6 +1009,7 @@ __all__ = [
     "TRASH_DIR",
     "WorkspaceAccessDenied",
     "WorkspaceConflict",
+    "WorkspaceReplaced",
     "WorkspaceRevision",
     "WorkspaceStore",
     "state_digest",
