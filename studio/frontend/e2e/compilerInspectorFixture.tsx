@@ -21,6 +21,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
 import StandaloneStudioPanel from "../src/StandaloneStudioPanel";
 import CompilerInspector from "../src/components/CompilerInspector";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
+import { hostTime } from "../src/hostTime";
 import { useStudioStore } from "../src/stores/studio";
 
 const initial = useStudioStore.getState();
@@ -63,12 +64,15 @@ beforeAll(async () => {
   server = running;
   running.stdout.pipe(log, { end: false });
   running.stderr.pipe(log, { end: false });
+  // The folder goes with this file, so a failure has to tell itself what the server said.
+  let said = "";
+  running.stderr.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-4000); });
   closed = new Promise((resolve) => { running.once("close", () => { log.once("close", resolve); log.end(); }); });
   running.once("exit", (code, signal) => {
     if (!stopping) endedEarly = `code ${String(code)}, signal ${String(signal)}`;
   });
   const held = await new Promise<string>((accept, reject) => {
-    const deadline = setTimeout(() => { reject(new Error(`Inspector API announced no port; see ${namespace}`)); }, 30_000);
+    const deadline = setTimeout(() => { reject(new Error(`Inspector API announced no port: ${said}`)); }, hostTime(30_000));
     createInterface({ input: running.stdout }).once("line", (line) => {
       clearTimeout(deadline);
       try {
@@ -78,14 +82,15 @@ beforeAll(async () => {
         accept(String(announced.port));
       } catch (error: unknown) { reject(error instanceof Error ? error : new Error(String(error))); }
     });
-    running.once("exit", () => {
+    // "close" comes after the last output, "exit" may come before it.
+    running.once("close", () => {
       clearTimeout(deadline);
-      reject(new Error(`Inspector API exited before it held ${origin.host}; see ${namespace}`));
+      reject(new Error(`Inspector API exited before it held ${origin.host}: ${said}`));
     });
   });
   if (held !== origin.port) throw new Error(`Inspector API holds port ${held}, not the page's ${origin.port}.`);
   await vi.waitFor(async () => {
-    if (running.exitCode !== null) throw new Error(`Inspector API exited ${String(running.exitCode)}; see ${namespace}`);
+    if (running.exitCode !== null) throw new Error(`Inspector API exited ${String(running.exitCode)}: ${said}`);
     const healthy = await new Promise<boolean>((resolve) => {
       const request = httpGet(new URL("/api/health", origin), (response) => {
         response.resume(); resolve(response.statusCode === 200);
@@ -94,8 +99,8 @@ beforeAll(async () => {
       request.setTimeout(1000, () => { request.destroy(); });
     });
     expect(healthy).toBe(true);
-  }, { timeout: 30_000, interval: 500 });
-}, 35_000);
+  }, { timeout: hostTime(30_000), interval: 500 });
+}, hostTime(35_000));
 
 // Give the child its full shutdown interval before the hook deadline.
 // Reaping the process, flushing its log and removing the workspace take time too.

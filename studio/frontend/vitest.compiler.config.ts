@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Authored compiler frontend coverage
 
+import { randomInt } from "node:crypto";
 import { createServer } from "node:net";
 import { configDefaults, defineConfig } from "vitest/config";
 import base from "./vitest.config.ts";
@@ -13,23 +14,27 @@ import { supplementalCoverageSources } from "./scripts/coverage-scope.ts";
 import { webStorageFile } from "./scripts/web-storage-setup.ts";
 
 /**
- * Ask the kernel for a loopback port that is free now.
+ * Find a loopback port that is free now and that the kernel gives to nobody by itself.
  *
  * Each run gets its own, so a server left by an earlier run, or another run on the
- * same host, cannot answer in place of the server this run starts.
+ * same host, cannot answer in place of the server this run starts. The server takes
+ * the port only when its file begins, which can be many minutes later. A port from
+ * the kernel's own range for outgoing connections, 32768 and above, may belong to a
+ * connection of another test by then, and stays closed to a server for a minute
+ * after that connection has ended.
  *
  * @returns The port number.
  */
 async function freeLoopbackPort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((accept, reject) => {
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", accept);
-  });
-  const address = probe.address();
-  await new Promise<void>((accept) => { probe.close(() => { accept(); }); });
-  if (address === null || typeof address === "string") throw new Error("The kernel gave no loopback port.");
-  return address.port;
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    const port = randomInt(20_000, 32_768), probe = createServer();
+    const free = await new Promise<boolean>((accept) => {
+      probe.once("error", () => { accept(false); });
+      probe.listen(port, "127.0.0.1", () => { probe.close(() => { accept(true); }); });
+    });
+    if (free) return port;
+  }
+  throw new Error("None of 50 loopback ports below 32768 is free.");
 }
 
 const compilerOrigin = process.env.SC_NEUROCORE_STUDIO_COMPILER_API_ORIGIN
