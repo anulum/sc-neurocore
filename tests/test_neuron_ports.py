@@ -179,6 +179,16 @@ def test_enabled_clocks_compute_what_the_standalone_module_computes(
             assert all(now[c] == "0" for c in range(len(now)) if c not in columns)
 
 
+@pytest.mark.parametrize("compiler", [compile_to_verilog, compile_to_datapath])
+def test_an_equation_over_two_lines_stays_in_its_comment(compiler: Callable[..., str]) -> None:
+    """The heading of a module shows the equations on one line."""
+    neuron = from_equations("dv/dt = (-v\n + I)", threshold="v > 1", reset="v = 0", init={"v": 0})
+    lines = compiler(neuron, "neuron", WIDTH, FRACTION).splitlines()
+    heading = lines[: next(i for i, line in enumerate(lines) if line.startswith("`timescale"))]
+    assert r"// Source: EquationNeuron(dv/dt = (-v\x0a + I))" in heading
+    assert all(line.startswith("//") for line in heading)
+
+
 @needs_icarus
 def test_a_parameter_input_replaces_the_value_of_the_model(tmp_path: Path) -> None:
     """Another word on the input gives the module of a model with that value."""

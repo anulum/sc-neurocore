@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
 
-from sc_neurocore.hdl_gen import HardwareNameRefused, sanitize_ident
+from sc_neurocore.hdl_gen import HardwareNameRefused, comment_text, sanitize_ident
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings
@@ -79,6 +79,30 @@ def test_a_name_is_returned_as_it_is_or_refused_with_a_reason(name: str) -> None
         assert str(refused).endswith((_RULE, "It is a reserved word of Verilog."))
     else:
         assert re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name)
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("Lif µ-layer 1/2", "Lif µ-layer 1/2"),
+        ("a\nassign x = 1;", r"a\x0aassign x = 1;"),
+        ("a\r\u2028b", r"a\x0d\x2028b"),
+        ("a */ b */", "a * / b * /"),
+        ("a*\\/", r"a*\x5c/"),
+    ],
+)
+def test_a_text_for_a_comment_keeps_what_can_be_read(text: str, shown: str) -> None:
+    """Only the characters that could end the comment are written in another way."""
+    assert comment_text(text) == shown
+
+
+@given(st.text(alphabet=st.one_of(st.characters(), st.sampled_from("*/\\\r\n"))))
+def test_a_text_for_a_comment_never_ends_it(text: str) -> None:
+    """The result is one printed line that ends neither kind of comment nor joins the next line."""
+    shown = comment_text(text)
+    assert shown.isprintable()
+    assert "*/" not in shown
+    assert not shown.endswith("\\")
 
 
 @pytest.mark.parametrize(

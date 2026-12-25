@@ -120,6 +120,33 @@ class HardwareNameRefused(AuthoredRefusal):
     """A name that generated hardware source cannot carry, with the reason for its author."""
 
 
+def comment_text(text: str) -> str:
+    """Return a text of the caller so that it stays inside a comment of generated source.
+
+    Parameters
+    ----------
+    text : str
+        Any text, such as the name of a node in a file that somebody sent.
+
+    Returns
+    -------
+    str
+        The text on one line. For a line break, another character without a printed form or
+        a backslash stand a backslash, an ``x`` and the hexadecimal code. A blank parts the
+        two characters that would end a block comment.
+
+    Notes
+    -----
+    Write a word of your own in front of the text. Synthesis and lint tools read a comment
+    that begins with certain words, such as ``synthesis``, as an instruction.
+    """
+    shown = "".join(
+        character if character.isprintable() and character != "\\" else f"\\x{ord(character):02x}"
+        for character in text
+    )
+    return shown.replace("*/", "* /")
+
+
 def sanitize_ident(name: str, context: str = "identifier") -> str:
     """Validate an HDL identifier and return it unchanged.
 

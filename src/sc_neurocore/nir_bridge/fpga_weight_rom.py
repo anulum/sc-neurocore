@@ -7,6 +7,7 @@
 # SC-NeuroCore — NIR/ONNX → FPGA network compiler
 """Combined fixed-point weight-ROM emission for quantised neuron graphs."""
 
+from ..hdl_gen._ident import comment_text
 from .quantise_params import QuantisedGraph
 
 
@@ -68,7 +69,8 @@ def build_weight_rom(
 
     # Connection offset comments
     for src, dst, offset, count in conn_offsets:
-        lines.append(f"// {src} → {dst}: offset={offset}, count={count}")
+        ends = f"{comment_text(src)} → {comment_text(dst)}"
+        lines.append(f"// Weights {ends}: offset={offset}, count={count}")
     lines.append("")
 
     lines.extend(

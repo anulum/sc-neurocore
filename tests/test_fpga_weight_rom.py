@@ -18,6 +18,7 @@ from sc_neurocore.nir_bridge.neuron_graph import ConnectionSpec, NeuronGraph, Ne
 
 
 def test_connectionless_graph_emits_zero_weight_rom() -> None:
+    """A network without connections gets a memory that answers zero."""
     graph = NeuronGraph([NeuronSpec("layer", "lif", 1)], [], "layer", "layer")
 
     result = compile_network_to_fpga(graph, interconnect="direct")
@@ -27,6 +28,7 @@ def test_connectionless_graph_emits_zero_weight_rom() -> None:
 
 
 def test_weight_rom_flattens_connections_in_graph_order() -> None:
+    """Each weight keeps its address, and a comment names the place of each connection."""
     populations = [NeuronSpec("left", "lif", 2), NeuronSpec("right", "lif", 1)]
     connections = [
         ConnectionSpec("stim", "left", np.array([[0.5], [-0.25]], dtype=np.float32)),
@@ -41,5 +43,5 @@ def test_weight_rom_flattens_connections_in_graph_order() -> None:
     for address, value in enumerate(expected):
         encoded = value & 0xFFFF
         assert f"2'd{address}: data = 16'sh{encoded:04x}" in result.weight_rom
-    assert "// stim → left: offset=0, count=2" in result.weight_rom
-    assert "// left → right: offset=2, count=2" in result.weight_rom
+    assert "// Weights stim → left: offset=0, count=2" in result.weight_rom
+    assert "// Weights left → right: offset=2, count=2" in result.weight_rom

@@ -11,7 +11,7 @@ from typing import Mapping, Sequence
 
 import numpy as np
 
-from ..hdl_gen._ident import sanitize_ident
+from ..hdl_gen._ident import comment_text, sanitize_ident
 from ..ir.scnir_schema import SCNIRHierarchyInstance
 from .fpga_connection_routing import (
     _ceil_log2_at_least_one,
@@ -208,7 +208,7 @@ def build_aer_interconnect(
         mod_key = pop_mod_keys[pop_idx]
         mod = sanitize_ident(f"sc_nir_{mod_key}", context="module name")
         lines.append(
-            f"    // Population {pop_index[pop.name]}: {pop.name} "
+            f"    // Population {pop_index[pop.name]}: {comment_text(pop.name)} "
             f"({pop.neuron_type} x {pop.n_neurons})"
         )
         draws = population_draws(pop)

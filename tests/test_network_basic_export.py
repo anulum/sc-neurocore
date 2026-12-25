@@ -41,6 +41,15 @@ class TestExport:
         assert "module sc_net_pop0_neuron" in content
         assert "sc_network_top" in content
 
+    def test_a_label_stays_inside_its_comment(self, tmp_path: Path) -> None:
+        """A label or target with a line break writes no line of its own into the files."""
+        net = Network(Population("SCLapicqueLIFNeuron", 1, label="a\nassign leak = 1;"))
+        top = Path(export_verilog(net, str(tmp_path / "out"), target="b\nassign leak = 1;"))
+        for file in (top, top.with_name("params.vh")):
+            code = [line.split("//")[0] for line in file.read_text().splitlines()]
+            assert not any("leak" in line for line in code)
+        assert top.read_text().count("assign leak") == 2
+
     def test_export_rejects_unsupported(self, tmp_path: Path) -> None:
         """A model without an exported profile is refused before anything is written."""
         pop = Population("HodgkinHuxleyNeuron", 2)

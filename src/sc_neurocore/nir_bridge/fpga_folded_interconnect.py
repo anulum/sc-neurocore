@@ -12,7 +12,7 @@ from typing import Mapping, Sequence
 import numpy as np
 
 from ..compiler.equation_compiler import Q88, compile_to_datapath
-from ..hdl_gen._ident import sanitize_ident
+from ..hdl_gen._ident import comment_text, sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
 from .fpga_compilation_result import FoldedResourceMetrics
 from .fpga_connection_routing import (
@@ -733,7 +733,8 @@ def build_folded_interconnect(
         src_pop, dst_pop = pop_by_name[conn.src], pop_by_name[conn.dst]
         weights = np.asarray(conn.weights, dtype=np.int64)
         lines.append(
-            f"    // STDP on {conn.src}->{conn.dst}: traces and weights, updated at commit"
+            f"    // STDP on {comment_text(conn.src)}->{comment_text(conn.dst)}: traces and "
+            "weights, updated at commit"
         )
         for role, pop in (("pre", src_pop), ("post", dst_pop)):
             for k in range(pop.n_neurons):
@@ -781,7 +782,8 @@ def build_folded_interconnect(
         sw = type_state_w[pop.neuron_type]
         lines.extend(
             [
-                f"    // Population {pi}: {pop.name} ({pop.neuron_type} x {pop.n_neurons}); "
+                f"    // Population {pi}: {comment_text(pop.name)} "
+                f"({pop.neuron_type} x {pop.n_neurons}); "
                 f"spike_bus[{spike_offsets[pop.name]} +: {pop.n_neurons}]",
                 '    (* ram_style = "block" *)',
                 f"    reg [{sw - 1}:0] state_bram_{pi} [0:{pop.n_neurons - 1}];",
@@ -805,7 +807,9 @@ def build_folded_interconnect(
                 sig = f"param_{pkey}_{pi}"
                 if pname in _heterogeneous_param_names(pop, data_width):
                     lines.append(f"    reg signed [DATA_WIDTH - 1:0] {sig};")
-                    lines.append(f"    always @(*) begin  // {pop.name}.{pname} per-neuron ROM")
+                    lines.append(
+                        f"    always @(*) begin  // ROM of {pname} for {comment_text(pop.name)}"
+                    )
                     lines.append("        case (nidx)")
                     for j in range(pop.n_neurons):
                         lit = _param_neuron_literal(pop, pname, j, data_width)
@@ -856,7 +860,7 @@ def build_folded_interconnect(
             idx_w=idx_w,
             suffix=f"_{pi}",
         )
-        lines.append(f"    // --- population {pi} ({pop.name}) input current ---")
+        lines.append(f"    // --- population {pi} ({comment_text(pop.name)}) input current ---")
         lines.extend(decls)
         lines.append(f"    wire signed [DATA_WIDTH - 1:0] cur_I_{pi} = {cur_i_expr};")
     active_i_mux = _cond_mux(

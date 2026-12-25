@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6101
+expected_file_count = 6104
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24435,3 +24435,15 @@ rationale = "Refused range ends in the model details agree with real sweeps over
 [[file]]
 path = "src/sc_neurocore/studio/request_faults.py"
 rationale = "Names the first wrong field of a request that its schema refuses."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/fpga_weight_rom.py"
+rationale = "Weight tables of a network as a read-only memory in the generated module."
+
+[[file]]
+path = "tests/test_fpga_weight_rom.py"
+rationale = "The combined weight memory keeps the order of the connections and names each place."
+
+[[file]]
+path = "tests/test_nir_bridge/test_circuit_node_names.py"
+rationale = "Every generated file keeps the names of nodes inside its comments."

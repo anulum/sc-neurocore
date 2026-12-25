@@ -9,14 +9,16 @@
 
 ``sanitize_ident`` validates names before they enter generated source. It
 returns accepted names unchanged and raises ``HardwareNameRefused``, a
-``ValueError``, for invalid or reserved names; it never rewrites an identifier. The same validator is used
-by the emitters and Studio's project and co-simulation consumers. Validation
-does not establish synthesis support, numerical fidelity or hardware safety.
+``ValueError``, for invalid or reserved names; it never rewrites an identifier. The
+same validator is used by the emitters and Studio's project and co-simulation
+consumers. ``comment_text`` keeps any other text, such as the name of a network node,
+inside its comment. Validation does not establish synthesis support, numerical fidelity or
+hardware safety.
 """
 
 __tier__ = "research"
 
-from ._ident import HardwareNameRefused, sanitize_ident
+from ._ident import HardwareNameRefused, comment_text, sanitize_ident
 from .verilog_generator import VerilogGenerator, emit_sources_from_ir
 from .spice_generator import SpiceGenerator
 from .aer_emitter import AEREmitter
@@ -40,6 +42,7 @@ from .ip_xact import generate_ip_xact
 
 __all__ = [
     "HardwareNameRefused",
+    "comment_text",
     "sanitize_ident",
     "VerilogGenerator",
     "emit_sources_from_ir",
