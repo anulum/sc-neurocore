@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from starlette.testclient import TestClient
 
 from tests.studio_endpoints_support import (
@@ -53,6 +54,62 @@ class TestCodegenEndpoint:
         assert "replay_pack" in data["replay_script"]
         # The script goes through the contract instead of guessing a step call.
         assert "step(current=" not in data["script"]
+
+    @pytest.mark.parametrize(
+        "part",
+        [
+            {"equations": ["dv/dt = (("]},
+            {"equations": ["dv/dt = -v / tau"]},
+            {"threshold": "v >"},
+            {"threshold": "w > 1"},
+            {"threshold": "v > 1", "reset": "v = open(v)"},
+            {"equations": ["dv/dt = 1 / (I - 5)"], "current": 5.0},
+            {
+                "equations": ["dv/dt = 1 / (I - 5)"],
+                "current": 5.0,
+                "protocol": "step",
+                "duration": 0.2,
+            },
+        ],
+        ids=[
+            "text",
+            "symbol",
+            "threshold text",
+            "threshold symbol",
+            "reset text",
+            "first drive",
+            "first drive of a protocol",
+        ],
+    )
+    def test_codegen_gives_the_reason_of_the_run(
+        self, client: TestClient, part: dict[str, object]
+    ) -> None:
+        """No script is handed out for equations whose every run fails in the first step."""
+        request = {"equations": ["dv/dt = I"], "duration": 5, **part}
+        run = client.post("/api/simulate", json=request)
+        assert run.status_code == 422
+        exported = client.post("/api/codegen", json={"mode": "ode", **request})
+        assert (exported.status_code, exported.json()) == (422, run.json())
+        assert exported.json() != {"detail": "Invalid input"}
+
+    @pytest.mark.parametrize(
+        ("equation", "protocol", "step"),
+        [("dv/dt = 1 / (I - 5)", "step", 10), ("dv/dt = 10 / (1 - v)", "constant", 1)],
+    )
+    def test_codegen_exports_a_run_that_fails_later(
+        self, client: TestClient, equation: str, protocol: str, step: int
+    ) -> None:
+        """The drive or the state reaches the pole in a later step, which the script shows."""
+        request = {
+            "equations": [equation],
+            "current": 5.0,
+            "protocol": protocol,
+            "duration": 5,
+        }
+        failed = client.post("/api/simulate", json=request)
+        assert (failed.status_code, failed.json()["detail"]["step"]) == (422, step)
+        exported = client.post("/api/codegen", json={"mode": "ode", **request})
+        assert exported.status_code == 200, exported.text
 
     def test_codegen_ode(self, client: TestClient) -> None:
         """An ODE export pins the equations and the initial state."""

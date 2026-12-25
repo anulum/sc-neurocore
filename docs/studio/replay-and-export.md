@@ -61,6 +61,12 @@ code** again to resolve the new inputs. If two requests overlap, only the
 latest can update the tab, even when the earlier one finishes last. A fresh
 trial can produce a different digest with the same settings.
 
+No script is written for equations that cannot run. Before the export, the
+service computes the first step of the experiment and answers HTTP 422 with
+the reason that a run would give: a text that cannot be read, or a name
+without a value. A run that fails at a later step is exported, and its
+script reports the same failure.
+
 The script is short on purpose:
 
 ```python

@@ -870,6 +870,37 @@ def resolve_experiment(
     return resolve_model_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
 
 
+def require_first_step(spec: ExperimentSpec) -> None:
+    """Compute the first step of an equation run, and pass on what it refuses.
+
+    An equation that cannot be read, or that names a value nobody gave, fails in the first
+    step of every run. The step gets the first sample of the run's own drive. A catalogue
+    model has no texts of its own, so nothing is computed for one.
+
+    Parameters
+    ----------
+    spec : ExperimentSpec
+        The resolved experiment.
+
+    Raises
+    ------
+    EquationRefusal
+        An equation, the threshold or the reset cannot be read.
+    ModelSimulationFailure
+        The first step cannot be computed.
+    """
+    from sc_neurocore.studio.simulation import simulate
+
+    if spec.source != "ode":
+        return
+    run = spec.run_kwargs
+    drive = _make_current_trace(
+        run["protocol"], run["current"], spec.n_steps, dt=spec.dt, frequency_hz=run["frequency_hz"]
+    )
+    first = {"protocol": "constant", "current": float(drive[0]), "duration": spec.dt}
+    simulate(**{**run, **first})
+
+
 def run_experiment(spec: ExperimentSpec) -> dict[str, Any]:
     """Execute a resolved experiment and attach its specification to the result.
 
@@ -896,6 +927,7 @@ __all__ = [
     "SIMULATION_JOB_ROUTE",
     "ExperimentRejected",
     "ExperimentSpec",
+    "require_first_step",
     "resolve_experiment",
     "resolve_model_experiment",
     "resolve_ode_experiment",

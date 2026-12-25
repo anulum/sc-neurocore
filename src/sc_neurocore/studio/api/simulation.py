@@ -72,6 +72,7 @@ from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.experiment_spec import (
     ExperimentRejected,
     ExperimentSpec,
+    require_first_step,
     resolve_experiment,
     run_experiment,
 )
@@ -431,10 +432,12 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         was exported from. The script refuses to report a result if the
         installed package resolves a different experiment. A request the
         contract rejects is refused here too (HTTP 422), never exported as
-        code that would fail or, worse, quietly run something else.
+        code that would fail or, worse, quietly run something else. Equations
+        whose first step cannot be computed are refused with the run's reason.
         """
         payload = _request_payload(req)
         spec = _resolve_or_422_model(payload)
+        _safe(lambda: require_first_step(spec))
         sealed = pinned_request(payload, spec)
         return {
             "script": generate_experiment_script(spec, sealed),
