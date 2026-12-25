@@ -686,6 +686,42 @@ def validate_analysis_trial(request: Mapping[str, Any], *, axis_seed: float | No
     simulation_step_count(float(request.get("duration", 100.0)), dt)
 
 
+def replay_without_a_draw(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the replay that shows what the inputs of a request alone decide.
+
+    A fresh trial draws its seed when it runs and uses no other, so a check before the run
+    depends neither on a draw nor on a seed in the request. Its replay takes the default seed
+    of the model, or the least seed that the model accepts if it has no default.
+
+    Parameters
+    ----------
+    request : Mapping[str, Any]
+        A validated simulation or analysis. A replay comes back as it is, also one that
+        lacks the seed that its model needs.
+
+    Returns
+    -------
+    dict[str, Any]
+        The request with the trial ``replay`` and the seed for the check.
+    """
+    replay = {**request, "trial": "replay"}
+    if request.get("trial") != "fresh":
+        return replay
+    replay["seed"] = None
+    model = request.get("name") or request.get("model_name")
+    if not model:
+        return replay
+    inputs = resolve_model_run_inputs(model, None, request.get("dt"))
+    contract = inputs.contracts.overridable.get("seed")
+    if contract is None:
+        return replay
+    params = request.get("params") or {}
+    replay["params"] = {name: value for name, value in params.items() if name != "seed"}
+    if contract.default is None:
+        replay["seed"] = seed_domain(inputs.cls)[0]
+    return replay
+
+
 def validate_simulation_admission(
     request: Mapping[str, Any], *, max_steps: int
 ) -> tuple[float, float]:
@@ -985,6 +1021,7 @@ __all__ = [
     "ExperimentRejected",
     "ExperimentSpec",
     "first_step_arguments",
+    "replay_without_a_draw",
     "require_first_step",
     "resolve_experiment",
     "resolve_model_experiment",

@@ -211,6 +211,11 @@ stored:
 step or another pair of heatmap values shows ends the job, and its public error
 says whether an input was refused or a run could not compute a finite result.
 
+A `fresh` trial draws its seed in the worker. The step before the admission
+does not draw: it takes the default seed of the model, or the least seed that
+the model accepts if it has no default. A seed in the request of a fresh trial
+is used by neither.
+
 Candidate simulation and reference review use two registered requester-owned
 process tasks in the `analysis` resource class. Their HTTP entrypoints return
 `studio.candidate.job.v1` admission receipts, with exact request and canonical

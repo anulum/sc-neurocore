@@ -42,6 +42,7 @@ from sc_neurocore.studio.api.schemas import (
 from sc_neurocore.studio.experiment_spec import (
     JOB_MAX_STEPS,
     ExperimentRejected,
+    replay_without_a_draw,
     require_first_step,
     resolve_experiment,
     run_experiment,
@@ -208,8 +209,9 @@ def require_analysis_starts(analysis: AnalysisKind, payload_dump: dict[str, Any]
     """Refuse an analysis whose runs fail before or in their first step.
 
     A worker reports a refusal only by a sentence of its fixed vocabulary, so the refusals
-    that the inputs alone decide are found here, before a job is admitted. The steps replay
-    the default seed, because the seed of a fresh trial is drawn by the worker alone.
+    that the inputs alone decide are found here, before a job is admitted. The seed of a fresh
+    trial is drawn by the worker alone, so the steps replay the default seed of the model or
+    the least seed of one that has no default.
 
     Parameters
     ----------
@@ -223,7 +225,7 @@ def require_analysis_starts(analysis: AnalysisKind, payload_dump: dict[str, Any]
     AnalysisJobValidationError
         A run refuses its inputs, with the reason that the direct route gives.
     """
-    replay = {**payload_dump, "trial": "replay"}
+    replay = replay_without_a_draw(payload_dump)
     try:
         if analysis == "simulate":
             require_first_step(resolve_experiment(replay, max_steps=JOB_MAX_STEPS))

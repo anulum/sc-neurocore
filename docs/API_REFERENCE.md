@@ -53677,8 +53677,9 @@ ExperimentRejected
 Refuse an analysis whose runs fail before or in their first step.
 
 A worker reports a refusal only by a sentence of its fixed vocabulary, so the refusals
-that the inputs alone decide are found here, before a job is admitted. The steps replay
-the default seed, because the seed of a fresh trial is drawn by the worker alone.
+that the inputs alone decide are found here, before a job is admitted. The seed of a fresh
+trial is drawn by the worker alone, so the steps replay the default seed of the model or
+the least seed of one that has no default.
 
 Parameters
 ----------
@@ -57552,6 +57553,24 @@ Check the sweep's trial and timing without sampling its varying parameters.
 A catalogue seed axis supplies its first coordinate as a constructor seed.
 Other grid coordinates and parameter domains belong to the sampled analysis.
 The model's effective step defines the clock for admission.
+
+### Function `replay_without_a_draw(request)`
+Return the replay that shows what the inputs of a request alone decide.
+
+A fresh trial draws its seed when it runs and uses no other, so a check before the run
+depends neither on a draw nor on a seed in the request. Its replay takes the default seed
+of the model, or the least seed that the model accepts if it has no default.
+
+Parameters
+----------
+request : Mapping&#91;str, Any&#93;
+    A validated simulation or analysis. A replay comes back as it is, also one that
+    lacks the seed that its model needs.
+
+Returns
+-------
+dict&#91;str, Any&#93;
+    The request with the trial ``replay`` and the seed for the check.
 
 ### Function `validate_simulation_admission(request, *, max_steps)`
 Check a schema-validated simulation and return its duration and effective step.

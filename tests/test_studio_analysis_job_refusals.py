@@ -253,6 +253,94 @@ def test_a_simulation_beyond_the_synchronous_limit_is_admitted(client: TestClien
     assert record["result"]["experiment"]["steps"]["n_steps"] == 100_001
 
 
+def _fresh_payloads(model: str, x: str, y: str, value: float) -> dict[str, dict[str, Any]]:
+    """Return a fresh trial of a model for every kind of analysis, none of them with a seed."""
+    span = (0.9 * value, 1.1 * value)
+    shared: dict[str, Any] = {"duration": 4.0, "trial": "fresh"}
+    sweep = {**shared, "model_name": model}
+    return {
+        "simulate": {**shared, "name": model},
+        "fi_curve": {**sweep, "i_min": 0.0, "i_max": 1.0, "i_steps": 2},
+        "frequency_response": {**sweep, "freq_min": 250.0, "freq_max": 500.0, "n_freqs": 3},
+        "bifurcation": {**sweep, **_sweep(x, *span)},
+        "heatmap": {**sweep, **_grid((x, *span, 3), (y, 10.0, 20.0, 3))},
+        "sensitivity": {**sweep, "params": {x: value}},
+    }
+
+
+@pytest.mark.parametrize(
+    ("model", "x", "y", "value"),
+    [
+        ("HuberBraunNeuron", "g_sr", "tau_sd", 0.4),
+        ("SCStochasticRateAdaptationNeuron", "beta", "tau_a", 0.1),
+        ("StochasticIFNeuron", "sigma", "tau_m", 3.0),
+        ("StochasticLIFNeuron", "resistance", "tau_mem", 1.0),
+    ],
+)
+def test_a_fresh_trial_needs_no_seed_from_the_caller(
+    client: TestClient, model: str, x: str, y: str, value: float
+) -> None:
+    """A model without a default seed runs in every kind of job, and each job draws its own.
+
+    The same request as a replay names the seed that is missing, and no job is stored.
+    """
+    payloads = _fresh_payloads(model, x, y, value)
+    for analysis, payload in payloads.items():
+        replay = {"analysis": analysis, "payload": {**payload, "trial": "replay"}}
+        refused = client.post("/api/analysis/jobs", json=replay)
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"]["field"] == "seed"
+        assert refused.json()["detail"]["reason"] == (
+            f"{model} draws independent entropy when no seed is given; pass a seed for a "
+            "replay or request trial=fresh"
+        )
+    assert client.get("/api/studio/jobs").json()["jobs"] == []
+
+    seeds = []
+    for analysis, payload in payloads.items():
+        request = {"analysis": analysis, "payload": payload}
+        admitted = client.post("/api/analysis/jobs", json=request)
+        assert admitted.status_code == 200, admitted.text
+        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+        result = record["result"]
+        randomness = (result["experiment"] if analysis == "simulate" else result)["randomness"]
+        assert (randomness["seed_source"], randomness["effective_trial"]) == ("drawn", "fresh")
+        seeds.append(randomness["seed"])
+    assert len(set(seeds)) == len(payloads)
+    assert 0 not in seeds
+
+
+@pytest.mark.parametrize("given", [{"seed": 65536}, {"params": {"seed": 65536}}])
+def test_a_seed_that_a_fresh_trial_does_not_use_refuses_nothing(
+    client: TestClient, given: dict[str, Any]
+) -> None:
+    """Both routes draw a seed of the model, also when the request holds one outside its domain."""
+    payload = {"name": "PoissonNeuron", "duration": 4.0, "trial": "fresh", **given}
+    direct = client.post("/api/models/simulate", json=payload)
+    assert direct.status_code == 200, direct.text
+    admitted = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": payload})
+    assert admitted.status_code == 200, admitted.text
+    record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    for result in (direct.json(), record["result"]):
+        assert result["experiment"]["randomness"]["seed_source"] == "drawn"
+        assert 0 <= result["experiment"]["randomness"]["seed"] <= 65535
+
+
+def test_a_fresh_trial_is_refused_for_what_its_inputs_decide(client: TestClient) -> None:
+    """The fixed seed of the check hides no other fault, and an equation needs none."""
+    for payload, field in (
+        ({"model_name": "StochasticLIFNeuron", "params": {"nope": 1.0}}, "params.nope"),
+        ({**DECAY, "threshold": "v > zz"}, None),
+    ):
+        body = {**payload, **CURVE, "duration": 5.0, "trial": "fresh"}
+        direct = client.post("/api/fi-curve", json=body)
+        refused = client.post("/api/analysis/jobs", json={"analysis": "fi_curve", "payload": body})
+        assert (direct.status_code, refused.status_code) == (422, 422)
+        detail = refused.json()["detail"]
+        assert detail == {"error": "invalid_analysis_payload", **_reason(direct.json())}
+        assert detail.get("field") == field
+
+
 def test_a_heatmap_that_can_run_keeps_every_point(client: TestClient) -> None:
     """The first steps leave the measurement alone, also when the seed itself is an axis."""
     payload = {
