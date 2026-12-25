@@ -109,29 +109,86 @@ class IOConstraintGenerator:
 
 
 class LECGenerator:
-    """Generates Logic Equivalence Checking scripts."""
+    """Generates the proof that routing kept the function of a synthesised netlist."""
 
     @staticmethod
-    def generate(design: DesignParams) -> str:
-        """Render a Yosys equivalence proof between synthesis and routed RTL."""
-        return textwrap.dedent(f"""\
-# SC-NeuroCore LEC — Yosys equivalence check
-# Golden: synth_{design.top_module}.v
-# Revised: {design.top_module}_final.v
+    def generate(design: DesignParams, pdk: Optional[PDKConfig] = None) -> str:
+        """Render the Yosys script that compares the synthesised with the routed netlist.
 
-read_verilog synth_{design.top_module}.v
-prep -top {design.top_module}
-design -stash golden
+        Run it with ``yosys -s``. It ends with an error unless the proof is complete. Nets
+        with the same name are compared as functions of the inputs and register outputs.
+        Two registers count as one only with the same data, clock, reset and start value,
+        so equal functions keep equal registers equal in every later cycle. A register
+        without a start value is taken to start alike in both netlists.
 
-read_verilog {design.top_module}_final.v
-prep -top {design.top_module}
-design -stash revised
+        An open point is not yet a difference: logic that was rewritten around renamed nets
+        can stay unproven. Timing and glitches are not judged.
 
-design -copy-from golden -as golden {design.top_module}
-design -copy-from revised -as revised {design.top_module}
+        Parameters
+        ----------
+        design : DesignParams
+            Design whose ``synth_<top>.v`` and ``<top>_final.v`` are compared.
+        pdk : Optional[PDKConfig], default=None
+            Process whose Liberty file gives the cells their functions. Without it both
+            netlists must define every module they use.
 
+        Returns
+        -------
+        str
+            The Yosys script.
+        """
+        top = design.top_module
+        library = ""
+        if pdk is not None and pdk.liberty_file:
+            library = f"read_liberty -ignore_miss_func -setattr keep_hierarchy {pdk.liberty_file}\n"
+
+        def prepare(netlist: str, name: str) -> str:
+            return f"""\
+read_verilog {netlist}
+setattr -mod -unset keep_hierarchy *
+{library}hierarchy -check -top {top}
+proc
+# Join the design's own modules as the router names them, then open the library cells.
+# The pins of registers keep their names and stand for their nets, whatever buffers a
+# router adds. Those of gates get private names: a router may exchange equal inputs.
+scratchpad -set flatten.separator /
+flatten
+rename -hide {top}/c:* */t:$_*FF* */t:$_*LATCH* %u %m %C %d
+setattr -mod -unset keep_hierarchy *
+flatten
+memory_map
+splitnets
+opt_clean
+# Refuse a netlist without outputs, a cell without a function, a net with two drivers or
+# none, and a loop of gates. An unknown constant may take either value.
+select -assert-min 1 {top}/o:*
+select -assert-none {top}/t:* {top}/t:$* %d
+check -assert {top}
+setundef -anyseq {top}
+design -stash {name}
+"""
+
+        return f"""\
+# SC-NeuroCore LEC — Yosys equivalence check, run with: yosys -s
+# Golden: synth_{top}.v
+# Revised: {top}_final.v
+
+{prepare(f"synth_{top}.v", "golden")}
+{prepare(f"{top}_final.v", "revised")}
+design -copy-from golden -as golden {top}
+design -copy-from revised -as revised {top}
+
+# Refuse different ports
+miter -equiv golden revised interface
+delete interface
+
+# Compare the nets of equal name, and make one of two registers with equal inputs and start
 equiv_make golden revised equiv
+opt_merge
+opt_clean
+
+# Every other register output is free: the proof must hold for each value it can have
+delete equiv/t:$*ff* equiv/t:$*FF* equiv/t:$*latch* equiv/t:$*LATCH*
 equiv_simple
-equiv_induct
 equiv_status -assert
-""")
+"""

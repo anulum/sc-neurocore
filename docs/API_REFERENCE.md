@@ -4809,10 +4809,10 @@ Generates IO placement constraint files.
   - Auto-assign pins to die edges round-robin.
 
 ### Class `LECGenerator`
-Generates Logic Equivalence Checking scripts.
+Generates the proof that routing kept the function of a synthesised netlist.
 
-- **generate**(design)
-  - Render a Yosys equivalence proof between synthesis and routed RTL.
+- **generate**(design, pdk)
+  - Render the Yosys script that compares the synthesised with the routed netlist.
 
 ---
 

@@ -244,8 +244,8 @@ def test_benchmark_evidence_is_bound_to_live_sources() -> None:
     assert payload["evidence_class"] == "local_source_behaviour_change_diagnostics"
     assert comparison["generated_output_byte_identical"] is False
     assert comparison["baseline_generated_sha256"] == (
-        "ae901f9b10bdc61f0997964d6143568994625bdf89080f02cd58efbc83099653"
+        "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25"
     )
     assert comparison["generated_sha256"] == (
-        "7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25"
+        "c6959fcbe003faec5f83731f85f1cf0268ed32342a1854488a7aa3368cb8ce9c"
     )

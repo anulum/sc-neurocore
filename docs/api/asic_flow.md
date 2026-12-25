@@ -71,6 +71,47 @@ The manifest always reports `external_eda_executed: false` and
 container, PDK revision, command, and signoff artefacts before physical claims
 are made.
 
+## Prove that routing kept the function
+
+`LECGenerator` writes a Yosys script that compares the synthesised netlist
+`synth_<top>.v` with the routed netlist `<top>_final.v`:
+
+```python
+from pathlib import Path
+
+from sc_neurocore.asic_flow.asic_flow import DesignParams, LECGenerator, PDKConfig, PDKType
+
+pdk = PDKConfig.from_pdk_type(PDKType.SKY130).with_pdk_root("/opt/pdks")
+script = LECGenerator.generate(DesignParams(top_module="sc_neurocore_top"), pdk)
+Path("lec.ys").write_text(script, encoding="utf-8")
+```
+
+Run it with `yosys -s lec.ys` beside the two netlists. It ends with an error
+unless every compared net is proven equal. The Liberty file of the process gives
+the cells their functions; leave the process out only when the netlists define
+all their modules themselves.
+
+The proof does not walk through time. It compares nets of the same name as
+functions of the inputs and the register outputs. Two registers count as one only
+when they have the same data, clock, reset and start value. Equal functions then
+keep equal registers equal in every later cycle, not only up to a chosen depth.
+
+A router may resize cells, exchange equal inputs of a gate, add buffers and a
+clock tree, and join modules. The proof accepts all of these. It refuses
+
+- a register that starts, resets or is clocked differently;
+- a net without a driver or with two, and a loop of gates;
+- a cell whose function the library does not state, such as a memory macro;
+- other ports, and a netlist without outputs.
+
+An open point is not yet a difference. Logic that was rewritten around renamed
+nets, or a memory written as an array, can stay unproven although it is equal. The
+script judges neither timing nor glitches, and it takes a register without a start
+value to start alike in both netlists.
+
+A design with modules needs Yosys 0.49 or newer. Older versions cannot name joined
+modules as the router does, so their points stay open.
+
 ## Polyglot boundary
 
 Deck construction is typed text and filesystem orchestration, not a numerical
@@ -81,20 +122,20 @@ for removed code.
 
 ## Verification and benchmark evidence
 
-The focused suite contains 109 tests and covers all 622 statements and 86
-branches across the 12 package files. It locks the historical facade, exclusive
+The focused suite contains 142 tests and covers all 628 statements and 88
+branches across the 12 package files. Its equivalence tests run Yosys on netlists
+that a flow can leave behind. It locks the historical facade, exclusive
 symbol ownership, the real import DAG, pickle paths, package API, responsibility
 size limits, removed false mirrors, clock-port SDC exclusion, verified per-PDK
 Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals, and live
 benchmark hashes.
 
-`benchmarks/bench_asic_flow.py` compares the pre-fix baseline with the updated
-modular package over 30 interleaved cold processes (`--allow-output-change`,
+`benchmarks/bench_asic_flow.py` compares the package with its parent commit over 30 interleaved cold processes (`--allow-output-change`,
 `evidence_class: local_source_behaviour_change_diagnostics`). The candidate
-emits a deterministic 10,535-byte canonical payload at SHA-256
-`7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25` against the
-10,465-byte pre-fix baseline
-(`ae901f9b10bdc61f0997964d6143568994625bdf89080f02cd58efbc83099653`).
+emits a deterministic 12,516-byte canonical payload at SHA-256
+`c6959fcbe003faec5f83731f85f1cf0268ed32342a1854488a7aa3368cb8ce9c` against the
+10,535-byte baseline of that commit
+(`7d604bbb4f2b37e4748b6df1336efdfc40ccc6d791936576c9de08b60b318d25`).
 The committed capture used CPU affinity without exclusive isolation while the
 workstation was under load, so its timing medians are local regression context,
 not publishable throughput evidence.

@@ -325,7 +325,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         if byte_identical
         else (
             "cold import, deterministic deck generation, and manifest-bearing bundle write "
-            "across intentional SDC clock-port exclusion and per-PDK corner Liberty updates"
+            "across an intentional change of the generated decks"
         )
     )
     return {
