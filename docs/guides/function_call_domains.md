@@ -136,6 +136,12 @@ zero-based event indices are 19 and 5 with `lut-v1`, compared with
 248 and 69 with `v2`. Neither mode emits an event at 5.5 or 11 in
 the 1,000-sample window.
 
+The Q32.32 `v2` replay also applies a source voltage of 22 for 100 steps,
+−22 for 140 steps and 22 for 180 steps. The polarisation crosses the
+threshold from below at indices 69 and 356. Only the first crossing produces
+an event. The negative excursion leaves the excitation latch set until
+the explicit reset that starts the second replay.
+
 The Amari equation broadcasts one scalar to all four sites. A second
 64-step replay starts the sites at 0.25, 0, −0.125 and −0.0625. It drives
 them with 0 for eight steps, 0.5 for 16, −1 for 24 and 0.75 for 16.

@@ -17,6 +17,7 @@ import pytest
 from sc_neurocore.compiler.verilog_compiler import compile_to_verilog
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from sc_neurocore.neurons.models.brunel_wang import BrunelWangNeuron
+from sc_neurocore.neurons.models.lapicque import LapicqueNeuron
 from sc_neurocore.neurons.universal_dsl import UniversalNeuron, load_schema
 from tests.bit_true_cosim_support import _q_input
 from tests.bit_true_drive_support import execute, kernel_words
@@ -92,6 +93,26 @@ def test_lapicque(voltage: float, event: int | None, tmp_path: Path) -> None:
     assert [row[2] for row in rows] == [
         1 << 32 if event is not None and i >= event else 0 for i in range(1000)
     ]
+
+
+def test_lapicque_reversal_preserves_first_excitation(tmp_path: Path) -> None:
+    """A second upward crossing must not rearm the source excitation latch."""
+    drives = (22.0,) * 100 + (-22.0,) * 140 + (22.0,) * 180
+    neuron = UniversalNeuron.from_schema("lapicque").to_equation_neuron()
+    rows = _compare(neuron, drives, 64, "v2", tmp_path)
+    source = LapicqueNeuron.lapicque_1907()
+    crossings = []
+    previous = 0
+    for index, (drive, (event, voltage, excited)) in enumerate(zip(drives, rows, strict=True)):
+        assert event == source.step(drive)
+        assert excited == int(source.excited) << 32
+        assert abs(voltage / 2**32 - source.v) < 7.0e-8
+        if previous < 1 << 32 <= voltage:
+            crossings.append(index)
+        previous = voltage
+    assert rows[239][1] < 0
+    assert crossings == [69, 356]
+    assert [i for i, row in enumerate(rows) if row[0]] == [69]
 
 
 def test_resonate_and_fire(tmp_path: Path) -> None:
