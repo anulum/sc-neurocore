@@ -152,7 +152,7 @@ endmodule
 
 
 def emit_constraints(topology: ChipletTopology) -> str:
-    """Return the XDC: one clock per die, the reset's false path, and one bound per link.
+    """Return the XDC: one clock per die, the reset's false path, and one bound per crossing direction.
 
     A link's crossing (the FIFO's Gray pointers and data) is bounded by the shorter of its two
     clock periods; the interposer latency itself is modelled by the bridge's ``LATENCY_CYC``.
@@ -179,19 +179,28 @@ def emit_constraints(topology: ChipletTopology) -> str:
         for d in topology.dies
     )
     period = {d.die_id: d.clock_period_ns for d in topology.dies}
-    links = "\n".join(
+    # The read pointer returns against traffic, even on a one-way link.
+    # Opposing FIFOs share the same two clock-pair constraints.
+    pairs = {
+        pair
+        for link in topology.links
+        for pair in ((link.src_die, link.dst_die), (link.dst_die, link.src_die))
+    }
+    notes = "\n".join(
         f"# Link {lk.src_die} → {lk.dst_die}: {lk.latency_ns} ns in the bridge's pipeline; "
-        f"crossing bounded by the faster clock\n"
-        f"set_max_delay -datapath_only -from [get_clocks {die_clock(lk.src_die)}] "
-        f"-to [get_clocks {die_clock(lk.dst_die)}] "
-        f"{min(period[lk.src_die], period[lk.dst_die]):.3f}"
+        f"crossing bounded by the faster clock"
         for lk in topology.links
+    )
+    links = "\n".join(
+        f"set_max_delay -datapath_only -from [get_clocks {die_clock(src)}] "
+        f"-to [get_clocks {die_clock(dst)}] {min(period[src], period[dst]):.3f}"
+        for src, dst in sorted(pairs)
     )
     reset = (
         "# Reset: rst_n is released in each die's domain by its own synchroniser\n"
         "set_false_path -from [get_ports rst_n]"
     )
-    return f"{hdr}\n{dies}\n\n{reset}\n\n{links}\n"
+    return f"{hdr}\n{dies}\n\n{reset}\n\n{notes}\n{links}\n"
 
 
 __all__ = ["die_clock", "die_reset", "emit_constraints", "emit_top"]

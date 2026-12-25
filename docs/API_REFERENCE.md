@@ -8060,7 +8060,7 @@ str
     SystemVerilog source of the package top.
 
 ### Function `emit_constraints(topology)`
-Return the XDC: one clock per die, the reset's false path, and one bound per link.
+Return the XDC: one clock per die, the reset's false path, and one bound per crossing direction.
 
 A link's crossing (the FIFO's Gray pointers and data) is bounded by the shorter of its two
 clock periods; the interposer latency itself is modelled by the bridge's ``LATENCY_CYC``.

@@ -79,7 +79,9 @@ def test_the_xdc_creates_one_clock_per_die_on_a_top_port_and_joins_only_those(na
         assert period == f"{1000.0 / die.clock_mhz:.3f}"
     names = {n for n, _, _ in created}
     joined = re.findall(r"\[get_clocks (\w+)\]", output.constraints_xdc)
-    assert len(joined) == 2 * len(topology.links)
+    expected = {(f"clk_die_{link.src_die}", f"clk_die_{link.dst_die}") for link in topology.links}
+    expected |= {(dst, src) for src, dst in expected}
+    assert sorted(zip(joined[::2], joined[1::2], strict=True)) == sorted(expected)
     assert set(joined) <= names
     assert "input wire clk," not in output.top_sv
 
@@ -129,8 +131,17 @@ def test_each_crossing_is_bounded_by_the_faster_clock_and_the_reset_is_a_false_p
     bound = "-from [get_clocks clk_die_0] -to [get_clocks clk_die_1] 2.500"
     assert f"set_max_delay -datapath_only {bound}" in xdc
     mixed = ChipletGenerator().generate(_three_clock_ring()).constraints_xdc
-    bounds = re.findall(r"-to \[get_clocks (\w+)\] ([0-9.]+)$", mixed, re.MULTILINE)
-    assert bounds == [("clk_die_1", "5.000"), ("clk_die_2", "8.000"), ("clk_die_0", "5.000")]
+    bounds = re.findall(
+        r"-from \[get_clocks (\w+)\] -to \[get_clocks (\w+)\] ([0-9.]+)$", mixed, re.MULTILINE
+    )
+    assert sorted(bounds) == [
+        ("clk_die_0", "clk_die_1", "5.000"),
+        ("clk_die_0", "clk_die_2", "5.000"),
+        ("clk_die_1", "clk_die_0", "5.000"),
+        ("clk_die_1", "clk_die_2", "8.000"),
+        ("clk_die_2", "clk_die_0", "5.000"),
+        ("clk_die_2", "clk_die_1", "8.000"),
+    ]
 
 
 @pytest.mark.parametrize("tech", list(InterposerTech))

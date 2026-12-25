@@ -16,6 +16,7 @@ without gate delays cannot show a signal that breaks the rule.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -113,6 +114,25 @@ def test_a_generated_bridge_crosses_only_through_its_queue(
         "cdc_fifo.wr_ptr_gray_rd",
         "cdc_fifo.rd_ptr_gray_wr",
     }
+    # Resolve every first sampler back to its driving register and top-level clocks.
+    instance = output.top_sv.split("bridge_0_1_inst (")[1].split(");")[0]
+    clocks = dict(re.findall(r"\.(\w+_clk)\((clk_die_\d+)\)", instance))
+    assert clocks == {"src_clk": "clk_die_0", "dst_clk": "clk_die_1"}
+    xdc = output.constraints_xdc.splitlines()
+    bits = {name: bit for bit, name in design.names.items()}
+    assert len(crossings) == 8  # Two four-bit pointers for this link.
+    for crossing in crossings:
+        assert crossing.marked and len(crossing.sources) == 1
+        capture, source = design.registers[bits[crossing.reader]]
+        launch, _ = design.registers[source]
+        assert design.names[source] in crossing.sources
+        src = clocks[design.names[launch].removesuffix("[0]")]
+        dst = clocks[design.names[capture].removesuffix("[0]")]
+        assert src != dst
+        bound = (
+            f"set_max_delay -datapath_only -from [get_clocks {src}] -to [get_clocks {dst}] 5.000"
+        )
+        assert xdc.count(bound) == 1
     assert memory_readers == {"delay_pipe"}
 
 
