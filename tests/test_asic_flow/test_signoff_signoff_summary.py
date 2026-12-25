@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from sc_neurocore.asic_flow.asic_flow import (
     DRCViolation,
     SignoffCheckResult,
@@ -27,8 +29,34 @@ class TestSignoffSummary:
             power=SignoffCheckResult("Power", True, ""),
             area=SignoffCheckResult("Area", True, ""),
             lvs_match=True,
+            drc=SignoffCheckResult("DRC", True, ""),
         )
         assert s.all_pass
+
+    @pytest.mark.parametrize("drc", [None, SignoffCheckResult("DRC", False, "not readable")])
+    def test_design_rules_that_nobody_checked(self, drc: SignoffCheckResult | None) -> None:
+        """An empty list of violations is no clean result."""
+        s = SignoffSummary(
+            timing=SignoffCheckResult("STA", True, ""),
+            power=SignoffCheckResult("Power", True, ""),
+            area=SignoffCheckResult("Area", True, ""),
+            lvs_match=True,
+            drc=drc,
+        )
+        assert not s.drc_clean
+        assert not s.all_pass
+
+    def test_warnings_alone_do_not_fail(self) -> None:
+        """Only an error with a count above zero makes the masks unclean."""
+        s = SignoffSummary(
+            timing=SignoffCheckResult("STA", True, ""),
+            power=SignoffCheckResult("Power", True, ""),
+            area=SignoffCheckResult("Area", True, ""),
+            drc_violations=[DRCViolation("density", 2, "warning"), DRCViolation("m1.1", 0)],
+            lvs_match=True,
+            drc=SignoffCheckResult("DRC", True, ""),
+        )
+        assert s.drc_clean and s.all_pass
 
     def test_drc_failure(self) -> None:
         """A DRC failure fails the whole signoff."""
@@ -38,6 +66,7 @@ class TestSignoffSummary:
             area=SignoffCheckResult("Area", True, ""),
             drc_violations=[DRCViolation("min_width", 5, "error")],
             lvs_match=True,
+            drc=SignoffCheckResult("DRC", True, ""),
         )
         assert not s.drc_clean
         assert not s.all_pass

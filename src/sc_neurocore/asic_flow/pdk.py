@@ -178,6 +178,10 @@ class PDKConfig:
                 extraction_rules=files,
                 cell_masks=rules.cell_masks.replace("$PDK_ROOT", root),
                 layer_map=rules.layer_map.replace("$PDK_ROOT", root),
+                rule_deck=rules.rule_deck
+                and replace(
+                    rules.rule_deck, script=rules.rule_deck.script.replace("$PDK_ROOT", root)
+                ),
             )
         return replace(
             self,
@@ -284,7 +288,7 @@ class OpenSourcePDKResolver:
                 lef_file=pdk.lef_file,
                 tech_lef=pdk.tech_lef,
                 setup_tcl=f"{root}/sky130A/libs.tech/netgen/sky130A_setup.tcl",
-                drc_deck=f"{root}/sky130A/libs.tech/klayout/drc/sky130.lydrc",
+                drc_deck=f"{root}/sky130A/libs.tech/klayout/drc/sky130A_mr.drc",
                 lvs_setup=f"{root}/sky130A/libs.tech/netgen/sky130A_setup.tcl",
             )
         if pdk.pdk_type == PDKType.GF180MCU:
@@ -294,7 +298,7 @@ class OpenSourcePDKResolver:
                 lef_file=pdk.lef_file,
                 tech_lef=pdk.tech_lef,
                 setup_tcl=f"{root}/gf180mcuD/libs.tech/netgen/gf180mcuD_setup.tcl",
-                drc_deck=f"{root}/gf180mcuD/libs.tech/klayout/drc/gf180mcu.drc",
+                drc_deck=f"{root}/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
                 lvs_setup=f"{root}/gf180mcuD/libs.tech/netgen/gf180mcuD_setup.tcl",
             )
         return ResolvedPDKFiles(

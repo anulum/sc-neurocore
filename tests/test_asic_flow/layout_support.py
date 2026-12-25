@@ -42,11 +42,23 @@ endmodule
 OPEN_PROCESSES = [PDKType.SKY130, PDKType.GF180MCU]
 
 
+def rules_missing_here(process: PDKType) -> str:
+    """Name what a check with the rules of this process lacks here; empty for nothing."""
+    if not shutil.which("klayout"):
+        return "klayout not installed"
+    rules = PDKConfig.from_pdk_type(process).with_pdk_root(os.environ.get("PDK_ROOT", ""))
+    assert rules.physical_rules is not None and rules.physical_rules.rule_deck is not None
+    if not Path(rules.physical_rules.rule_deck.script).is_file():
+        return f"PDK_ROOT holds no rules of {process.value}"
+    said = subprocess.run(["klayout", "-v"], capture_output=True, text=True, timeout=60).stdout
+    if process is PDKType.GF180MCU and said.startswith("KLayout 0.2"):
+        return f"{said.strip()} cannot run the rules of {process.value} to their end"
+    return ""
+
+
 def missing_here(process: PDKType) -> str:
     """Name what a layout in this process lacks here; empty when nothing is missing."""
-    absent = [
-        tool for tool in ("yosys", "openroad", "sta", "klayout", "make") if not shutil.which(tool)
-    ]
+    absent = [tool for tool in ("yosys", "openroad", "sta", "make") if not shutil.which(tool)]
     if absent:
         return f"{', '.join(absent)} not installed"
     started = subprocess.run(
@@ -57,7 +69,7 @@ def missing_here(process: PDKType) -> str:
     liberty = PDKConfig.from_pdk_type(process).with_pdk_root(os.environ.get("PDK_ROOT", ""))
     if not Path(liberty.liberty_file).is_file():
         return f"PDK_ROOT holds no files of {process.value}"
-    return ""
+    return rules_missing_here(process)
 
 
 def process_files(process: PDKType) -> PDKConfig:

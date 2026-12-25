@@ -33,19 +33,61 @@ class TestSignoffGenerator:
         assert "report_checks" in script
         assert "report_tns" in script
 
-    def test_drc_open_source(self) -> None:
-        """The open-source DRC runs KLayout."""
-        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
-        design = DesignParams()
-        script = SignoffGenerator.generate_drc_script(pdk, design)
-        assert "klayout" in script.lower() or "KLayout" in script
+    @pytest.mark.parametrize(
+        ("report", "passed", "details"),
+        [
+            (
+                "rules_checked 239\nrules_broken 0\nviolations 0\nleft_out antennas\n",
+                True,
+                "rules_checked=239 rules_broken=0 violations=0",
+            ),
+            (
+                "rules_checked 239\nrules_broken 1\nviolations 2\nviolation m1.1 2\n",
+                False,
+                "rules_checked=239 rules_broken=1 violations=2",
+            ),
+            (
+                "rules_checked 0\nrules_broken 0\nviolations 0\n",
+                False,
+                "rules_checked=0 rules_broken=0 violations=0",
+            ),
+            (
+                "rules_checked 239\nrules_broken 0\nviolations 2\n",
+                False,
+                "rules_checked=239 rules_broken=0 violations=2",
+            ),
+            (
+                "rules_checked 239\nrules_broken 1\nviolations 0\n",
+                False,
+                "rules_checked=239 rules_broken=1 violations=0",
+            ),
+        ],
+    )
+    def test_the_report_of_the_design_rules_is_judged(
+        self, report: str, passed: bool, details: str
+    ) -> None:
+        """Only checked rules without a violation pass."""
+        result = SignoffGenerator.evaluate_drc_report(report)
+        assert (result.check_name, result.passed, result.details) == ("DRC", passed, details)
+        assert result.metric == float(details.rpartition("=")[2])
 
-    def test_drc_commercial(self) -> None:
-        """The commercial DRC defers to the vendor flow."""
-        pdk = PDKConfig.from_pdk_type(PDKType.TSMC28)
-        design = DesignParams()
-        script = SignoffGenerator.generate_drc_script(pdk, design)
-        assert "vendor" in script.lower()
+    @pytest.mark.parametrize(
+        ("report", "unread"),
+        [
+            ("", "rules_checked, rules_broken, violations"),
+            ("rules_checked 239\nviolations 0\n", "rules_broken"),
+            ("rules_checked 239\nrules_broken 0\nviolations inf\n", "violations"),
+            ("rules_checked 1\nrules_broken 0\nviolations 0\nviolations 0\n", "violations"),
+        ],
+    )
+    def test_an_incomplete_report_of_the_design_rules_does_not_pass(
+        self, report: str, unread: str
+    ) -> None:
+        """A number that is missing or stated twice is named."""
+        result = SignoffGenerator.evaluate_drc_report(report)
+        assert not result.passed
+        assert result.details == f"the report states no value for {unread}"
+        assert math.isnan(result.metric)
 
     def test_lvs_open_source(self) -> None:
         """The open-source LVS runs Netgen."""

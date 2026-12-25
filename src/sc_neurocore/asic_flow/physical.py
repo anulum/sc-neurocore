@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -78,6 +78,41 @@ class WireProperties:
 
 
 @dataclass(frozen=True)
+class RuleDeck:
+    """Design rules of a process as a KLayout script, and how that script is called.
+
+    Attributes
+    ----------
+    script : str
+        File with the rules.
+    settings : Tuple[Tuple[str, str], ...]
+        Name and value of each variable that the script needs beside the ones below.
+    expected_rules : Tuple[str, ...]
+        Rules that the report has to name, one at least of every group that the settings
+        switch on. A script that skips a group ends without an error.
+    left_out : str
+        What the settings leave unchecked, in words for the report.
+    masks_setting : str, default="input"
+        Variable that takes the path of the masks.
+    report_setting : str, default="report"
+        Variable that takes the path of the report.
+    top_setting : str, default="top_cell"
+        Variable that takes the name of the top cell.
+    threads_setting : str, default="threads"
+        Variable that takes the number of threads.
+    """
+
+    script: str
+    settings: Tuple[Tuple[str, str], ...]
+    expected_rules: Tuple[str, ...]
+    left_out: str
+    masks_setting: str = "input"
+    report_setting: str = "report"
+    top_setting: str = "top_cell"
+    threads_setting: str = "threads"
+
+
+@dataclass(frozen=True)
 class PhysicalRules:
     """Names and numbers of a process that place-and-route needs.
 
@@ -138,6 +173,8 @@ class PhysicalRules:
     layer_map : str, default=""
         File that gives each layer of the LEF its numbers in a GDSII file, in the form that
         KLayout reads; without it no masks are written.
+    rule_deck : Optional[RuleDeck], default=None
+        Design rules of the process for KLayout; without them the masks are not checked.
     """
 
     site: str
@@ -164,6 +201,7 @@ class PhysicalRules:
     wires: Tuple[WireProperties, ...] = ()
     cell_masks: str = ""
     layer_map: str = ""
+    rule_deck: Optional[RuleDeck] = None
 
 
 # From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
@@ -209,6 +247,13 @@ SKY130_PHYSICAL_RULES = PhysicalRules(
     ),
     cell_masks="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/gds/sky130_fd_sc_hd.gds",
     layer_map="$PDK_ROOT/sky130A/libs.tech/klayout/tech/sky130A.map",
+    rule_deck=RuleDeck(
+        script="$PDK_ROOT/sky130A/libs.tech/klayout/drc/sky130A_mr.drc",
+        settings=(("feol", "true"), ("beol", "true"), ("offgrid", "true")),
+        expected_rules=("nwell.1", "poly.1a", "li.1", "m1.1", "via4.1", "m5.1", "m1_OFFGRID"),
+        left_out="how much of the chip each metal covers, the seal ring, and antennas",
+        threads_setting="thr",
+    ),
 )
 
 # From gf180mcu/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d; the wires
@@ -262,4 +307,20 @@ GF180MCU_PHYSICAL_RULES = PhysicalRules(
         "$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/gds/gf180mcu_fd_sc_mcu7t5v0.gds"
     ),
     layer_map="$PDK_ROOT/gf180mcuD/libs.tech/klayout/tech/gf180mcu.map",
+    rule_deck=RuleDeck(
+        script="$PDK_ROOT/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
+        settings=(("variant", "gf180mcuD"), ("run_mode", "deep"), ("decks", "all,-density")),
+        expected_rules=(
+            "NW.1a_LV",
+            "PL.1_LV",
+            "CO.1",
+            "M1.1",
+            "V4.1",
+            "MT.1",
+            "ANT.1",
+            "metal1_OFFGRID",
+        ),
+        left_out="how much of the chip poly, active area and each metal cover",
+        top_setting="topcell",
+    ),
 )

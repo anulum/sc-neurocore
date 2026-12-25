@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 from collections import Counter
@@ -17,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from sc_neurocore.asic_flow.asic_flow import PDKType
+from sc_neurocore.asic_flow.asic_flow import PDKType, SignoffGenerator
 from tests.test_asic_flow.gds_format import Masks, Structure, read_masks
 from tests.test_asic_flow.layout_support import Layout
 
@@ -145,3 +146,13 @@ def test_every_port_is_named_on_its_own_shape(layout: Layout, masks: Masks, rout
         assert any(
             left <= x <= right and low <= y <= high for left, low, right, high in shapes[label.text]
         ), label
+
+
+def test_the_masks_keep_the_rules_of_the_process(layout: Layout) -> None:
+    """The whole deck ran on these masks and found nothing, its report says how much."""
+    report = (layout.folder / "drc_bank.txt").read_text(encoding="utf-8")
+    verdict = SignoffGenerator.evaluate_drc_report(report)
+    assert verdict.passed, verdict.details
+    assert int(report.split()[1]) > 200
+    digest = hashlib.sha256((layout.folder / "bank.gds").read_bytes()).hexdigest()
+    assert f"masks_sha256 {digest}\n" in report

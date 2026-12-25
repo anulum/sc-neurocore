@@ -127,6 +127,104 @@ proc judge_timing {report} {
 _INFERRED_NOMINAL_TOKEN_RE = re.compile(r"(_(?:tt|typ)_[A-Za-z0-9_]+)(?=\.lib$)")
 
 
+_RULE_VALUES = ("rules_checked", "rules_broken", "violations")
+_CHECK_RULES_IMPORTS = """\
+import hashlib
+import os
+import struct
+import subprocess
+import sys
+import xml.etree.ElementTree as ElementTree
+from collections import Counter
+"""
+_CHECK_RULES = """\
+MASKS = TOP + ".gds"
+DATABASE = "drc_" + TOP + ".lyrdb"
+REPORT = "drc_" + TOP + ".txt"
+
+
+def refuse(reason):
+    sys.exit("error: " + reason)
+
+
+def installed(path):
+    found = os.path.abspath(path.replace("$PDK_ROOT", os.environ.get("PDK_ROOT", "$PDK_ROOT")))
+    if not os.path.isfile(found):
+        refuse("there is no file " + found)
+    return found
+
+
+def unit_nm(path):
+    # The rules round their limits to the database unit, so a coarse one would hide faults.
+    with open(path, "rb") as masks:
+        while True:
+            head = masks.read(4)
+            length, kind = struct.unpack(">HH", head) if len(head) == 4 else (0, 0)
+            data = masks.read(length - 4) if length > 4 else b""
+            if kind == 0x0305 and len(data) == 16:
+                fraction = int.from_bytes(data[9:], "big") / 2.0**56
+                return fraction * 16.0 ** ((data[8] & 127) - 64) * 1e9
+            if length < 4:
+                refuse(path + " is not a GDSII file")
+
+
+def digest(path):
+    with open(path, "rb") as content:
+        return hashlib.sha256(content.read()).hexdigest()
+
+
+for old in (DATABASE, REPORT):
+    if os.path.exists(old):
+        os.remove(old)
+masks, deck = installed(MASKS), installed(DECK)
+unit = unit_nm(masks)
+if abs(unit - 1.0) > 1e-9:
+    refuse("%s is drawn in steps of %g nm, the rules are written for 1 nm" % (MASKS, unit))
+
+threads = os.environ.get("THREADS", "max")
+SETTINGS[MASKS_SETTING] = masks
+SETTINGS[REPORT_SETTING] = os.path.abspath(DATABASE)
+SETTINGS[TOP_SETTING] = TOP
+SETTINGS[THREADS_SETTING] = str(os.cpu_count()) if threads == "max" else threads
+command = ["klayout", "-b", "-r", deck]
+for name, value in SETTINGS.items():
+    command += ["-rd", name + "=" + value]
+try:
+    ended = subprocess.run(command, stdin=subprocess.DEVNULL)
+except FileNotFoundError:
+    refuse("klayout is not installed")
+if ended.returncode:
+    refuse("the rule deck ended with %d, so the masks are not checked" % ended.returncode)
+if not os.path.isfile(DATABASE):
+    refuse("the rule deck wrote no report")
+try:
+    found = ElementTree.parse(DATABASE).getroot()
+except ElementTree.ParseError as fault:
+    refuse("the report of the rule deck is damaged: %s" % fault)
+if found.findtext("top-cell") != TOP:
+    refuse("the rule deck checked the cell %s" % found.findtext("top-cell"))
+rules = [name.text for name in found.iterfind("categories/category/name")]
+skipped = [name for name in EXPECTED_RULES if name not in rules]
+if skipped or not rules:
+    refuse("the rule deck did not check " + (", ".join(skipped) or "any rule"))
+
+broken = Counter()
+for item in found.iterfind("items/item"):
+    broken[item.findtext("category").strip("'")] += int(item.findtext("multiplicity"))
+total = sum(broken.values())
+lines = ["rules_checked %d" % len(rules), "rules_broken %d" % len(broken)]
+lines += ["violations %d" % total]
+lines += ["violation %s %d" % entry for entry in sorted(broken.items())]
+lines += ["masks_sha256 " + digest(masks), "deck_sha256 " + digest(deck)]
+lines += ["left_out " + LEFT_OUT]
+with open(REPORT, "w", encoding="utf-8") as report:
+    report.write("\\n".join(lines) + "\\n")
+print("\\n".join(lines))
+if broken:
+    refuse("%d violations of %s" % (total, ", ".join(sorted(broken))))
+"""
+
+
 def _measured_values(report: str, names: Sequence[str]) -> Tuple[Dict[str, float], List[str]]:
     """Read a report of one name and one finite number in each line.
 
@@ -217,19 +315,100 @@ exit [judge_timing {report}]
 
     @staticmethod
     def generate_drc_script(pdk: PDKConfig, design: DesignParams) -> str:
-        """Generate DRC check script (KLayout-based for open PDKs)."""
-        if pdk.is_open_source:
-            return textwrap.dedent(f"""\
-# SC-NeuroCore DRC — KLayout (open-source PDK)
-import klayout.db as db
-import klayout.rdb as rdb
+        """Render the script that checks the masks with the design rules of the process.
 
-layout = db.Layout()
-layout.read("{design.top_module}.gds")
-# Run DRC deck for {pdk.pdk_type.value}
-# drc_deck = "$PDK_ROOT/{pdk.pdk_type.value}/libs.tech/klayout/drc/{pdk.pdk_type.value}.lydrc"
-""")
-        return f"# DRC for {pdk.pdk_type.value}: use vendor-specific tool\n"
+        The script runs the rule deck of the process in KLayout and reads its report. It
+        writes ``drc_<top>.txt``: the number of rules, of broken rules and of violations, one
+        line for each broken rule, the digests of the masks and of the deck, and what the
+        deck was told to leave out. :meth:`evaluate_drc_report` judges that file.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with a rule deck. ``$PDK_ROOT`` in its path is taken from the environment
+            when the script runs.
+        design : DesignParams
+            Design whose masks ``<top>.gds`` are checked.
+
+        Returns
+        -------
+        str
+            The script, to be run with ``python3``. It ends with an error when a rule is
+            broken, and also when the deck did not run to its end, left out a group of rules
+            or judged another cell. Then it writes no report. For a process without a rule
+            deck it only says so and fails.
+        """
+        deck = pdk.physical_rules.rule_deck if pdk.physical_rules else None
+        header = f"# SC-NeuroCore design rules of {design.top_module} — KLayout\n"
+        if deck is None:
+            return (
+                f"{header}import sys\n\nsys.exit(\n"
+                f'    "error: the process {pdk.pdk_type.value} states no rule deck;"\n'
+                '    " check the masks with the tools of its vendor"\n)\n'
+            )
+        values = {
+            "TOP": design.top_module,
+            "DECK": deck.script,
+            "SETTINGS": dict(deck.settings),
+            "MASKS_SETTING": deck.masks_setting,
+            "REPORT_SETTING": deck.report_setting,
+            "TOP_SETTING": deck.top_setting,
+            "THREADS_SETTING": deck.threads_setting,
+            "EXPECTED_RULES": list(deck.expected_rules),
+            "LEFT_OUT": deck.left_out,
+        }
+        settings = "".join(f"{name} = {value!r}\n" for name, value in values.items())
+        return f"{header}{_CHECK_RULES_IMPORTS}\n{settings}{_CHECK_RULES}"
+
+    @staticmethod
+    def evaluate_drc_report(report: str) -> SignoffCheckResult:
+        """Judge the report of the design rules.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``drc_<top>.txt``.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when rules were checked and none is broken. A report that lacks a number,
+            or states one twice, does not pass. The metric is the number of violations, and
+            not a number when the report cannot be read.
+        """
+        values, unread = _measured_values(report, _RULE_VALUES)
+        if unread:
+            return SignoffCheckResult(
+                "DRC", False, f"the report states no value for {', '.join(unread)}", math.nan
+            )
+        passed = (
+            values["rules_checked"] > 0.0
+            and values["rules_broken"] == 0.0
+            and values["violations"] == 0.0
+        )
+        details = " ".join(f"{name}={values[name]:g}" for name in _RULE_VALUES)
+        return SignoffCheckResult("DRC", passed, details, values["violations"])
+
+    @staticmethod
+    def drc_violations(report: str) -> List[DRCViolation]:
+        """Return the broken rules that a report of the design rules names.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``drc_<top>.txt``.
+
+        Returns
+        -------
+        List[DRCViolation]
+            One entry for each broken rule with the number of its violations.
+        """
+        lines = (line.split(" ") for line in report.splitlines())
+        return [
+            DRCViolation(rule_name=words[1], count=int(words[2]))
+            for words in lines
+            if words[0] == "violation" and len(words) == 3
+        ]
 
     @staticmethod
     def generate_lvs_script(pdk: PDKConfig, design: DesignParams) -> str:
@@ -551,11 +730,20 @@ class SignoffSummary:
     area: SignoffCheckResult
     drc_violations: List[DRCViolation] = field(default_factory=list)
     lvs_match: bool = False
+    drc: Optional[SignoffCheckResult] = None
 
     @property
     def drc_clean(self) -> bool:
-        """Return whether no counted error-severity DRC violation exists."""
-        return not any(v.severity == "error" and v.count > 0 for v in self.drc_violations)
+        """Return whether the design rules were checked and none is broken.
+
+        An empty list of violations alone says nothing: it is also what a check that never
+        ran leaves behind.
+        """
+        return (
+            self.drc is not None
+            and self.drc.passed
+            and not any(v.severity == "error" and v.count > 0 for v in self.drc_violations)
+        )
 
     @property
     def all_pass(self) -> bool:

@@ -411,6 +411,45 @@ a whole chip, not on a block.
 script of OpenLane that the package does not hold, and then Magic without the layers of the
 process, which failed and still ended without an error.
 
+## Check the design rules
+
+`make drc` runs the rule deck of the process on the masks, in KLayout, and writes the result
+to `drc_<top>.txt`:
+
+| Line | Meaning |
+| --- | --- |
+| `rules_checked` | number of rules in the report of the deck |
+| `rules_broken`, `violations` | broken rules, and the places where they are broken |
+| `violation <rule> <places>` | one line for each broken rule; `drc_<top>.lyrdb` shows the places in KLayout |
+| `masks_sha256`, `deck_sha256` | digests of the two files that were compared |
+| `left_out` | what the deck was told not to check |
+
+The step fails when a rule is broken. It also fails, and writes no result, when the check did
+not happen in full: the deck ended with an error or left no report, it judged another cell,
+a group of its rules did not run, or the masks use another unit than 1 nm. The deck of
+SKY130, for example, checks nothing and ends without an error when no group of rules is
+switched on. `PhysicalRules.rule_deck` states the deck, its settings, and rules of each
+group that the report has to name. `THREADS` limits the processors as in `make pnr`.
+
+`SignoffGenerator.evaluate_drc_report` reads the result into a `SignoffCheckResult`, and
+`SignoffGenerator.drc_violations` lists the broken rules. `SignoffSummary.drc_clean` needs
+such a result in the field `drc`. An empty list of violations alone does not count as clean.
+
+Two things stay open for the whole chip:
+
+- **How much of it each layer covers.** Both processes ask for a least share of metal. A
+  block alone does not reach it; dummy metal is added when the chip is complete. The deck
+  of GF180MCU can check this, but the step leaves it out. The deck of SKY130 does not
+  check it.
+- **Antennas in SKY130.** Its deck has no rule for them. The router checks them with the
+  limits of the technology LEF.
+
+The deck of GF180MCU needs a newer KLayout than 0.28.16, which stops with an error. It ran
+with 0.30.14. The deck of SKY130 ran with both.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 checked nothing. It named a rule
+deck only in a comment, and the manifest pointed to a file that the processes do not have.
+
 ## Polyglot boundary
 
 Deck construction is typed text and filesystem orchestration, not a numerical

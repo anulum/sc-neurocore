@@ -56,6 +56,7 @@ from sc_neurocore.asic_flow.physical import (
     PhysicalRules,
     PowerStraps,
     RoutingTracks,
+    RuleDeck,
     WireProperties,
 )
 from sc_neurocore.asic_flow.readiness import TapeOutChecklist
@@ -103,6 +104,7 @@ __all__ = [
     "PreSynthEstimator",
     "ResolvedPDKFiles",
     "RoutingTracks",
+    "RuleDeck",
     "SCASICOptimisationConfig",
     "SDCGenerator",
     "SignoffCheckResult",

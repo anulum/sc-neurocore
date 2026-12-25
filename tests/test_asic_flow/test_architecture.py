@@ -64,7 +64,7 @@ SYMBOL_OWNERS = {
         "validate_pdk",
         "validate_pdk_installation",
     },
-    "physical": {"PhysicalRules", "PowerStraps", "RoutingTracks", "WireProperties"},
+    "physical": {"PhysicalRules", "PowerStraps", "RoutingTracks", "RuleDeck", "WireProperties"},
     "readiness": {"TapeOutChecklist"},
     "signoff": {
         "DRCViolation",

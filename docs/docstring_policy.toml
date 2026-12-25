@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6068
+expected_file_count = 6069
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24303,3 +24303,7 @@ rationale = "Each test states which shape has to be where, or which gap the step
 [[file]]
 path = "tests/test_asic_flow/test_masks_with_openroad.py"
 rationale = "Each test says what the masks and the routed design have to share."
+
+[[file]]
+path = "tests/test_asic_flow/test_rules_with_klayout.py"
+rationale = "Each test states which fault of the masks the check finds, or why it did not happen."

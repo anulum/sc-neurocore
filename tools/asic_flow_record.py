@@ -55,6 +55,7 @@ SCRIPTS = (
     "pnr.tcl",
     "sta.tcl",
     "gdsii_export.sh",
+    "drc_check.py",
     "lec.ys",
     "ir_drop.tcl",
 )
@@ -179,7 +180,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         ready = text.replace("$PDK_ROOT", str(pdk_root)) if name == "lec.ys" else text
         (folder / name).write_text(ready, encoding="utf-8")
     steps = [
-        ["make", "sta", "gdsii", f"THREADS={threads}"],
+        ["make", "sta", "drc", f"THREADS={threads}"],
         ["yosys", "-s", "lec.ys"],
         ["openroad", "-exit", "ir_drop.tcl"],
     ]
@@ -217,7 +218,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         .count("violation type"),
         "timing_report": (folder / f"timing_{top}.txt").read_text(encoding="utf-8").splitlines(),
         "supply_report": (folder / f"ir_drop_{top}.txt").read_text(encoding="utf-8").splitlines(),
-        "masks_sha256": _digest((folder / f"{top}.gds").read_bytes()),
+        "rules_report": (folder / f"drc_{top}.txt").read_text(encoding="utf-8").splitlines(),
     }
 
 
@@ -265,6 +266,9 @@ def problems(record: Mapping[str, Any], case: Case, repository: Path = REPOSITOR
     supply = IRDropGenerator.evaluate_report("\n".join(record["supply_report"]))
     if not supply.passed:
         found.append(f"a cell lacks its voltage: {supply.details}")
+    rules = SignoffGenerator.evaluate_drc_report("\n".join(record["rules_report"]))
+    if not rules.passed:
+        found.append(f"the masks break the rules of the process: {rules.details}")
     return found
 
 
