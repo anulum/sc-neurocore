@@ -63,8 +63,8 @@ _EXPECTED_PAYLOAD_HASHES = {
     "axi_wrapper": "17c9fc3daf27e4ae3fb92000ad91cb67d7e346a11e63d30d5938e8b9a9b399cf",
     "wishbone_wrapper": "1bb7e614f709cc34d46b93489aa84515cb69952a54d73ab991cc33fb5befe6fb",
     "empty_axi_wrapper": "3e1bc189024d9c7131b204fdf3c1b6463451ec63b526f0291d95575cef7c7496",
-    "axi_live_parameter_bank": "a5f2f90cf10d9f8a66e619af6adc832407b912ef1305ed6eb360a7476a3d8e8b",
-    "pcie_live_parameter_bank": "a924e88382310f50401ab436091d43ec3b53e72da1a4f87e661a1caa8e6e793d",
+    "axi_live_parameter_bank": "1e748db765141e529130d9dc342a31067bcf7eaf228f78be9692b9c6837562f7",
+    "pcie_live_parameter_bank": "3109853c71622aabebe269ac19df7c94ce6a1cb16632500daeb49ff06514d41d",
 }
 
 

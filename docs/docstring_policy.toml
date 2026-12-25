@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5999
+expected_file_count = 6001
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24027,3 +24027,11 @@ rationale = "Hold the block-floating dense circuit against exact integers and Py
 [[file]]
 path = "tests/test_mixed_precision_dense_hdl.py"
 rationale = "Hold the mixed-precision dense circuit against its Python reference."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/_live_parameter_bank.py"
+rationale = "Write the circuit of a live parameter bank with its registers and traps."
+
+[[file]]
+path = "tests/test_live_parameter_bank_rtl.py"
+rationale = "Simulate the live parameter bank behind both of its buses."

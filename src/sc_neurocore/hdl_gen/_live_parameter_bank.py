@@ -64,13 +64,13 @@ def render_axi_live_parameter_bank(
     ----------
     spec : MMIOUpdateSpec
         Validated live-control register and parameter-bank contract.
-    module_name : str
+    module_name : str, default="sc_live_parameter_bank"
         SystemVerilog module identifier for the generated core.
-    addr_width : int or None
+    addr_width : int | None, default=None
         Optional AXI address width override.
-    bus_data_width : int
+    bus_data_width : int, default=32
         AXI data width. The maintained core requires 32 bits.
-    block_ram_threshold_bits : int
+    block_ram_threshold_bits : int, default=1024
         Minimum bank capacity that receives a block-RAM style hint.
 
     Returns
@@ -296,7 +296,10 @@ def render_axi_live_parameter_bank(
             "    wire [TRAP_WIDTH-1:0] generated_trap_vector =",
             "        (staged_overflow_fault ? TRAP_STAGED_OVERFLOW_VECTOR : {TRAP_WIDTH{1'b0}}) |",
             "        (staged_underflow_fault ? TRAP_STAGED_UNDERFLOW_VECTOR : {TRAP_WIDTH{1'b0}});",
-            "    wire [TRAP_WIDTH-1:0] observed_trap_vector = trap_vector | generated_trap_vector;",
+            "    wire update_requested = S_AXI_AWVALID && S_AXI_WVALID && !S_AXI_BVALID && write_strobe_accepted",
+            "        && (S_AXI_AWADDR == ADDR_CONTROL) && ((S_AXI_WDATA & CTRL_UPDATE_VALID) != {DATA_WIDTH{1'b0}});",
+            "    wire [TRAP_WIDTH-1:0] observed_trap_vector =",
+            "        trap_vector | (update_requested ? generated_trap_vector : {TRAP_WIDTH{1'b0}});",
             "",
             "    assign trap_latched = |reg_trap_vector;",
             "    assign trap_status_vector = reg_trap_vector;",
