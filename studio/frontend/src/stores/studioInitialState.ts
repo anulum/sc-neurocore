@@ -78,7 +78,7 @@ export const studioInitialData = {
   ...openStudioSessions(),
   sessionWriteResult: null,
   resultInputs: {}, resultExperimentKey: null, analysisExperimentKey: null, trainingExperimentKey: null,
-  error: null, stageFailure: null, projectSaveNotice: null, projectOpenNotice: null, experimentOpenNotice: null, exampleWaiting: null, refusedEdits: [], keepingRefusedEdit: false, projectBranchMessage: null, reviewDrafts: {}, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", simulationQueued: false,
+  error: null, stageFailure: null, projectSaveNotice: null, projectOpenNotice: null, experimentOpenNotice: null, exampleWaiting: null, refusedEdits: [], keepingRefusedEdit: false, projectBranchMessage: null, reviewDrafts: {}, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", withdrawnRuns: [], simulationQueued: false,
   activeTab: "trace", modelFilter: "", sweepParam: "", sweepParamY: "",
 
 } satisfies StudioStateData;

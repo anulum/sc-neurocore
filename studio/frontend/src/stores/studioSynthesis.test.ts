@@ -219,6 +219,7 @@ it.each(actions)("%s withdraws old success during rerun and failure", async (act
   await compileOde();
   await get()[action]();
   expect(get()[FIELD[action]]).not.toBeNull();
+  useStudioStore.setState({ withdrawnRuns: ["synth", "verilog"] });
   dom.happyDOM.setURL(stoppedOrigin);
   const run = get()[action]();
   const during = get()[FIELD[action]];
@@ -226,6 +227,7 @@ it.each(actions)("%s withdraws old success during rerun and failure", async (act
   expect(during).toBeNull();
   expect(get()[FIELD[action]]).toBeNull();
   expect(get().error).not.toBeNull();
+  expect(get().withdrawnRuns).toEqual(["verilog"]);
 }, 360_000);
 
 it.each(actions)("%s rejects old success after source invalidation", async (action) => {
@@ -248,8 +250,7 @@ it.each(actions)("%s rejects old failure after target change", async (action) =>
   await until(() => held > armed);
   get().setSynthTarget("ecp5");
   release(); await run;
-  expect(get().error).toBeNull();
-  expect(get().isSimulating).toBe(false);
+  expect(get()).toMatchObject({ error: null, isSimulating: false, withdrawnRuns: ["synth"] });
 }, 360_000);
 
 it.each(actions)("%s drops its answer when the target is chosen away and back during the run", async (action) => {
@@ -266,7 +267,7 @@ it.each(actions)("%s drops its answer when the target is chosen away and back du
   expect(get().multiTargetResult).toBeNull();
   expect(get().latestSynthesisJobId).toBeNull();
   expect(get().latestMultiTargetSynthesisJobId).toBeNull();
-  expect(get().isSimulating).toBe(false);
+  expect(get()).toMatchObject({ isSimulating: false, withdrawnRuns: ["synth"] });
 }, 360_000);
 
 it.each(actions)("%s drops a refused run's failure when the target is chosen away and back during it", async (action) => {

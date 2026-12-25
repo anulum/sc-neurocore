@@ -16,6 +16,8 @@ import type { SimulationSeed } from "../simulationSeed";
 import { studioAnalysisKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
+import { studioAnalysisResultViewTab } from "../studioAnalysisResultSink";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import type { StudioState } from "./studioTypes";
 import type { StudioSeedSweepContext } from "../studioAnalysisJobSelection";
 import { studioStageExperimentKey } from "./studioStageFailure";
@@ -163,6 +165,8 @@ export async function runStoreHeavyAnalysis(
   // patches must not relabel a historical result as a newly completed analysis.
   const requestedKey = analysisKeyOrFailure(kind, s, set);
   if (requestedKey === null) return;
+  const view = studioAnalysisResultViewTab(kind);
+  set(runBegunState(view, s));
   let title = "";
   await runStudioAnalysisJob(
     { simulation: simulationConfigInput(s), selection: selection.selection },
@@ -174,8 +178,10 @@ export async function runStoreHeavyAnalysis(
       },
       applyPatch: (patch) => {
         if ("busyWith" in patch) title = patch.busyWith;
-        if (analysisKeyOrFailure(kind, get(), set) !== requestedKey) {
-          if (!patch.isSimulating) set({ isSimulating: false });
+        const key = analysisKeyOrFailure(kind, get(), set);
+        if (key !== requestedKey) {
+          // Settings without an identity have been reported already.
+          if (!patch.isSimulating) set(key === null ? { isSimulating: false } : runWithdrawnState(view, get()));
           return;
         }
         // The result sink clears error and ends the run only after validation;

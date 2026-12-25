@@ -368,6 +368,8 @@ export interface StudioState extends StudioSettledEquations {
    * made every run read as "Simulation running".
    */
   busyWith: string;
+  /** The views of the runs whose outcome was dropped, because the settings had changed; see `withdrawnRuns.ts`. */
+  withdrawnRuns: readonly ViewTab[];
   /**
    * A simulation was asked for while another run held the Studio. It runs, once, with the settings
    * as they are when that run is over; the status bar says so meanwhile.

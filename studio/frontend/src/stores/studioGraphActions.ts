@@ -8,6 +8,7 @@
 
 import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnalysisState";
 import { graphInputsChanged } from "../studioGraphAccountStore";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import {
   graphEditRecorded,
   graphRedone,
@@ -481,13 +482,13 @@ export function createStudioGraphActions(
       set(studioBusyRefusalState());
       return;
     }
-    set(studioGraphSimulationStartState());
+    set({ ...studioGraphSimulationStartState(), ...runBegunState("canvas", s) });
     // Check every terminal patch, including refusals and transport errors.
     const finish = (patch: Partial<StudioState>) => {
       const current = get();
-      const obsolete = current.authSession?.principal_id !== s.authSession?.principal_id
-        || graphInputsChanged(s, current);
-      set(obsolete ? { isSimulating: false } : patch);
+      // To another person at the page the run says nothing.
+      if (current.authSession?.principal_id !== s.authSession?.principal_id) set({ isSimulating: false });
+      else set(graphInputsChanged(s, current) ? runWithdrawnState("canvas", current) : patch);
     };
     try {
       const graph = openNetworkRequest(s);
@@ -552,11 +553,13 @@ export function createStudioGraphActions(
       set(studioAnalysisErrorState("The network has no populations yet; add one before running the pipeline."));
       return;
     }
-    set(studioPipelineStartState());
+    set({ ...studioPipelineStartState(), ...runBegunState("canvas", s) });
     // Keep the busy lock until the backend responds, even after the editor changes.
     const finish = (patch: Partial<StudioState>) => {
-      set(get().pipelineInputRevision === s.pipelineInputRevision
-        ? patch : { pipelineRunning: false, isSimulating: false });
+      const current = get();
+      if (current.pipelineInputRevision === s.pipelineInputRevision) set(patch);
+      else if (current.authSession?.principal_id !== s.authSession?.principal_id) set({ pipelineRunning: false, isSimulating: false });
+      else set({ ...runWithdrawnState("canvas", current), pipelineRunning: false });
     };
     try {
       const graph = openNetworkRequest(s);

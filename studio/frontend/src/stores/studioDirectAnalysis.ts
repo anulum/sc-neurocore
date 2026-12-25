@@ -10,6 +10,7 @@ import { studioAnalysisFailureState, studioAnalysisStartState, studioBusyRefusal
 import { studioExperimentKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -23,14 +24,14 @@ import type { StudioState } from "./studioTypes";
  * @param get - Read the current store, including changes during the await.
  * @param set - Apply patches without replacing unrelated state.
  * @param request - Build and execute the analysis from its captured state.
- * @param tab - Optional destination tab when starting the analysis.
+ * @param tab - The view of the analysis, opened when it starts.
  * @param identity - Request-specific identity, including any extra inputs.
  */
 export async function runStoreDirectAnalysis(
   get: () => StudioState,
   set: (patch: Partial<StudioState>) => void,
   request: (state: StudioState) => Promise<Partial<StudioState>>,
-  tab?: Parameters<typeof studioAnalysisStartState>[0],
+  tab: NonNullable<Parameters<typeof studioAnalysisStartState>[0]>,
   identity: (state: StudioState) => string = (snapshot) => studioExperimentKey(studioSimulationConfigInput(snapshot)),
 ): Promise<void> {
   const state = get();
@@ -38,13 +39,13 @@ export async function runStoreDirectAnalysis(
     set(studioBusyRefusalState());
     return;
   }
-  set({ ...studioAnalysisStartState(tab), analysisExperimentKey: null });
+  set({ ...studioAnalysisStartState(tab), ...runBegunState(tab, state), analysisExperimentKey: null });
   let requestedKey: string | null = null;
   try {
     requestedKey = identity(state);
     const patch = await request(state);
     if (identity(get()) !== requestedKey) {
-      set({ isSimulating: false });
+      set(runWithdrawnState(tab, get()));
       return;
     }
     set({ ...withResultInputs(patch, requestedKey, get()), error: null, isSimulating: false, analysisExperimentKey: requestedKey });
@@ -53,7 +54,7 @@ export async function runStoreDirectAnalysis(
     try {
       if (requestedKey !== null
         && identity(get()) !== requestedKey) {
-        set({ isSimulating: false });
+        set(runWithdrawnState(tab, get()));
         return;
       }
     } catch (currentInputError: unknown) {

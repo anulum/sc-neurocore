@@ -154,7 +154,7 @@ it.each(actions)("%s drops an obsolete success", async (action) => {
   release(); await pending;
   expect(get().compileTraceability).toBeNull();
   expect(get().cosimResult).toBeNull();
-  expect(get().isSimulating).toBe(false);
+  expect(get()).toMatchObject({ isSimulating: false, withdrawnRuns: ["verilog"] });
 }, 120_000);
 
 it.each(actions)("%s drops an obsolete failure", async (action) => {
@@ -164,14 +164,14 @@ it.each(actions)("%s drops an obsolete failure", async (action) => {
   await until(() => held > armed);
   get().setModelQFormat("Q16.16");
   release(); await pending;
-  expect(get().error).toBeNull();
-  expect(get().isSimulating).toBe(false);
+  expect(get()).toMatchObject({ error: null, isSimulating: false, withdrawnRuns: ["verilog"] });
 }, 120_000);
 
 it.each(actions)("%s withdraws previous success while rerunning and after failure", async (action) => {
   await get()[action]();
   const field = action === "runCompile" ? "compileTraceability" : "cosimResult";
   expect(get()[field]).not.toBeNull();
+  useStudioStore.setState({ withdrawnRuns: ["synth", "verilog"] });
   dom.happyDOM.setURL(stoppedOrigin);
   const pending = get()[action]();
   const during = get()[field];
@@ -179,6 +179,7 @@ it.each(actions)("%s withdraws previous success while rerunning and after failur
   expect(during).toBeNull();
   expect(get()[field]).toBeNull();
   expect(get().error).not.toBeNull();
+  expect(get().withdrawnRuns).toEqual(["synth"]);
 }, 120_000);
 
 it.each([false, true])("ODE compile rejects obsolete outcomes, failure=%s", async (fail) => {

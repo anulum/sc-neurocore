@@ -13,6 +13,7 @@ import { studioAnalysisErrorState, studioBusyRefusalState } from "../studioAnaly
 import { studioExperimentKey } from "../studioExperimentKey";
 import { withResultInputs } from "../studioResultInputs";
 import { studioSimulationConfigInput } from "../studioSimulationConfigInput";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -46,7 +47,7 @@ export function runStoreCharacterize(
     set(studioAnalysisErrorState("Characterisation runs a model from the catalogue; choose one first."));
     return;
   }
-  set({ ...characterizeRunStartState(), analysisExperimentKey: null });
+  set({ ...characterizeRunStartState(), ...runBegunState("characterize", state), analysisExperimentKey: null });
   let socket: WebSocket | undefined;
   let done = false;
   let fallbackStarted = false;
@@ -68,7 +69,7 @@ export function runStoreCharacterize(
       if (done) return false;
       try {
         if (studioExperimentKey(studioSimulationConfigInput(get())) === key) return true;
-        set({ isSimulating: false, progressPct: 0, progressMsg: "" });
+        set({ ...runWithdrawnState("characterize", get()), progressPct: 0, progressMsg: "" });
       } catch (error: unknown) {
         set(characterizeFailureState(error));
       }

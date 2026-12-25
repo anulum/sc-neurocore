@@ -211,3 +211,114 @@ test("the note of an outdated result hides nothing of its plot", { tag: "@instal
   expect(drawn.y + drawn.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
   await page.screenshot({ path: testInfo.outputPath("outdated-characterisation.png") });
 });
+
+/**
+ * Keep the page's next request to a path until it is let go; nothing of the request or its answer is changed.
+ *
+ * @param page - The page.
+ * @param path - The path.
+ * @returns How to wait until the page has asked, and how to let the request go.
+ */
+async function holdRequest(page: Page, path: string): Promise<{ asked: Promise<void>; letGo: () => void }> {
+  let letGo!: () => void;
+  let ask!: () => void;
+  const gate = new Promise<void>((resolve) => { letGo = resolve; });
+  const asked = new Promise<void>((resolve) => { ask = resolve; });
+  await page.route(`**${path}`, async (route) => {
+    ask();
+    await gate;
+    await route.continue();
+  }, { times: 1 });
+  return { asked, letGo };
+}
+
+/**
+ * Keep what the page asks over its live connection until it is let go; nothing of the request or its answers is changed.
+ *
+ * @param page - The page, which is loaded anew: only the connections of a page opened afterwards can be kept.
+ * @returns How to let the request go.
+ */
+async function holdLiveRequest(page: Page): Promise<{ letGo: () => void }> {
+  let letGo!: () => void;
+  const gate = new Promise<void>((resolve) => { letGo = resolve; });
+  await page.routeWebSocket("**/ws/progress", (socket) => {
+    const service = socket.connectToServer();
+    socket.onMessage((asked) => { void gate.then(() => { service.send(asked); }); });
+  });
+  await page.reload();
+  return { letGo };
+}
+
+/**
+ * Read how the notice above a view stands in the panel: all of it is seen, and the view below keeps its place.
+ *
+ * @param page - The page.
+ * @returns How far the content runs past the panel in each direction, and whether the notice lies above the view.
+ */
+async function placed(page: Page): Promise<{ past: number[]; above: boolean; cut: number }> {
+  return page.getByRole("tabpanel").evaluate((panel) => {
+    const [notice, view] = [...panel.children].map((child) => child.getBoundingClientRect());
+    if (notice === undefined || view === undefined) throw new Error("The panel holds no view.");
+    const { bottom, right } = panel.getBoundingClientRect();
+    const said = panel.children[0];
+    return {
+      past: [Math.max(0, Math.round(view.bottom - bottom)), Math.max(0, Math.round(view.right - right)), Math.max(0, Math.round(notice.right - right))],
+      above: notice.height > 0 && notice.bottom <= view.top + 1 && view.height > 200,
+      cut: said === undefined ? 1 : said.scrollWidth - said.clientWidth,
+    };
+  });
+}
+
+const WELL_PLACED = { past: [0, 0, 0], above: true, cut: 0 };
+
+test("an analysis says that the settings changed during its run, until it is started again", async ({ page }, testInfo) => {
+  const characterize = page.getByRole("group", { name: "Analyse" }).getByRole("button", { name: "Characterize", exact: true });
+  const status = page.locator("#studio-run-status"), analysis = await holdLiveRequest(page);
+  await expect(status).toContainText(/\d+ spikes/, { timeout: 120_000 });
+  await characterize.click();
+  await expect(status).toContainText("Characterization running");
+  await page.getByTestId("slider-T (ms)").fill("120");
+  analysis.letGo();
+  const notice = page.getByTestId("withdrawn-run");
+  await expect(notice).toHaveText(
+    "Characterization: the settings changed during the run, so its outcome is not shown. Start it again for the settings now on the page.",
+    { timeout: 120_000 },
+  );
+  await expect(characterize).toBeEnabled({ timeout: 120_000 });
+  expect(await placed(page)).toEqual(WELL_PLACED);
+  await page.screenshot({ path: testInfo.outputPath("withdrawn-characterisation.png") });
+
+  await characterize.click();
+  await expect(notice).toHaveText("");
+  await expect(page.getByRole("img", { name: /; sampled onset: / })).toBeVisible({ timeout: 240_000 });
+  await expect(notice).toHaveText("");
+});
+
+test("the RTL and the network say the same of a run whose inputs changed", async ({ page }, testInfo) => {
+  const notice = page.getByTestId("withdrawn-run");
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  const compile = await holdRequest(page, "/api/compile");
+  await page.getByRole("button", { name: "Generate RTL", exact: true }).click();
+  await compile.asked;
+  await page.getByRole("textbox", { name: "Equations" }).press("Control+a");
+  await page.keyboard.insertText("dv/dt = -v / 20 + I\n# threshold: v > -50\n# reset: v = -65");
+  compile.letGo();
+  await expect(notice).toHaveText(/^RTL: the settings changed during the run/, { timeout: 120_000 });
+  expect(await placed(page)).toEqual(WELL_PLACED);
+  await page.screenshot({ path: testInfo.outputPath("withdrawn-rtl.png") });
+
+  await page.getByRole("tab", { name: "Network canvas", exact: true }).click();
+  await expect(notice).toHaveText("");
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  await expect(page.locator(".react-flow__node")).toHaveCount(1);
+  const simulate = await holdRequest(page, "/api/graph/simulate");
+  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await simulate.asked;
+  await page.getByTestId("slider-T (ms)").fill("120");
+  simulate.letGo();
+  await expect(notice).toHaveText(/^The network or its settings changed during the run/, { timeout: 120_000 });
+  expect(await placed(page)).toEqual(WELL_PLACED);
+  await page.screenshot({ path: testInfo.outputPath("withdrawn-network.png") });
+  await page.getByRole("tab", { name: "RTL", exact: true }).click();
+  await expect(notice).toHaveText(/^RTL: /);
+});

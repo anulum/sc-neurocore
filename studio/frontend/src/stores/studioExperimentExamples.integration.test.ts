@@ -405,7 +405,7 @@ describe("another experiment", () => {
     await get().runHeatmap();
     expect(get().error).toBeNull();
     const cleared = formerResultsClearedState();
-    const names = Object.keys(cleared) as (keyof typeof cleared)[];
+    const names = (Object.keys(cleared) as (keyof typeof cleared)[]).filter((name) => cleared[name] === null);
     // The equations cannot be characterised; that is for a model alone.
     expect(names.filter((name) => get()[name] === null)).toEqual(["charResult"]);
     // The saved project is another experiment, so none of its results can equal one on the page.
@@ -413,7 +413,8 @@ describe("another experiment", () => {
     useStudioStore.setState({ current: current + 0.1 });
     await get().saveProjectToServer("saved");
     useStudioStore.setState({ current });
-    const before = get();
+    // A run of the frequency response had been dropped, and its view says so.
+    const before = { ...get(), withdrawnRuns: ["freq" as const] };
 
     const template = get().templates[0]?.name ?? "";
     const choices: (() => Promise<void>)[] = [
@@ -426,7 +427,7 @@ describe("another experiment", () => {
     for (const choose of choices) {
       useStudioStore.setState(before, true);
       const shown: unknown[] = [];
-      const stop = useStudioStore.subscribe((state) => { shown.push(names.every((name) => state[name] === null)); });
+      const stop = useStudioStore.subscribe((state) => { shown.push(names.every((name) => state[name] === null) && state.withdrawnRuns.length === 0); });
       await choose();
       stop();
       expect(shown).toContain(true);

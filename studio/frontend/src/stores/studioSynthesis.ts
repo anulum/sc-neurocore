@@ -9,6 +9,7 @@
 import { canonicalSealText } from "../evidenceSeal";
 import { synthesisFailureState, synthesisRunStartState } from "../synthesisStoreState";
 import { studioBusyRefusalState } from "../studioAnalysisState";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import type { StudioState } from "./studioTypes";
 
 /**
@@ -45,20 +46,20 @@ export async function runStoreSynthesis(
     set(studioBusyRefusalState());
     return;
   }
-  set({ ...synthesisRunStartState(), synthResult: null,
+  set({ ...synthesisRunStartState(), ...runBegunState("synth", state), synthResult: null,
     latestMultiTargetSynthesisJobId: null });
   let key: string | null = null;
   try {
     key = synthesisKey(state);
     if (!state.svSource && !state.verilogSrc) throw new Error("Generate Verilog first");
     const patch = await request(state);
-    if (synthesisKey(get()) !== key) { set({ isSimulating: false }); return; }
+    if (synthesisKey(get()) !== key) { set(runWithdrawnState("synth", get())); return; }
     set(patch);
   } catch (error: unknown) {
     let failure = error;
     try {
       if (key !== null && synthesisKey(get()) !== key) {
-        set({ isSimulating: false }); return;
+        set(runWithdrawnState("synth", get())); return;
       }
     } catch (currentInputError: unknown) { failure = currentInputError; }
     set(synthesisFailureState(failure));

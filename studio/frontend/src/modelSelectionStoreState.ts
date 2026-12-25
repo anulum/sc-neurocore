@@ -66,6 +66,7 @@ export interface FormerResultsClearedStatePatch {
   resultExperimentKey: null;
   sensResult: null;
   staResult: null;
+  withdrawnRuns: [];
 }
 
 /** No catalogue model stands behind the experiment, as on a page that has just been opened. */
@@ -168,7 +169,7 @@ export function formerResultsClearedState(): FormerResultsClearedStatePatch {
   return {
     analysisExperimentKey: null, bifResult: null, charResult: null, compareResult: null, fiResult: null, freqResult: null,
     heatmapExperimentKey: null, heatmapResult: null, nullclineExperimentKey: null, nullclineResult: null, precResult: null,
-    result: null, resultExperimentKey: null, sensResult: null, staResult: null,
+    result: null, resultExperimentKey: null, sensResult: null, staResult: null, withdrawnRuns: [],
   };
 }
 

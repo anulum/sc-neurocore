@@ -47,8 +47,9 @@ import { runStoreHeavyAnalysis, simulationConfigInput } from "./studioHeavyAnaly
 import { scheduleStudioAutoSimulation, type StudioAutoSimulationTimer } from "../studioAutoSimulation";
 import { studioComparisonKey } from "../studioComparison";
 import { studioExperimentKey, studioPrecisionKey, studioResultIsCurrent } from "../studioExperimentKey";
-import { studioNetworkRequest, studioResultInputsNow, withResultInputs, type StudioResultName } from "../studioResultInputs";
+import { studioNetworkRequest, studioResultInputsNow, withResultInputs } from "../studioResultInputs";
 import { studioOtherModelRequest } from "../studioOtherModelRequest";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import { studioStageSet } from "./studioStageFailure";
 import type { StudioState, StudioStoreActions } from "./studioTypes";
 import { askedNow } from "../personAtPage";
@@ -106,12 +107,13 @@ export function createStudioRunActions(
   /**
    * Give the page what a run brought, unless the settings are others by now.
    *
-   * @param name - The result that the run was for.
+   * @param view - The view that the run was for.
    * @param inputs - What it was asked for with.
    * @param patch - Its result or its refusal.
    */
-  const deliver = (name: StudioResultName, inputs: string | null, patch: Partial<StudioState>): void => {
-    set(studioResultInputsNow(name, get()) === inputs ? patch : { isSimulating: false });
+  const deliver = (view: "multi" | "network", inputs: string | null, patch: Partial<StudioState>): void => {
+    const now = studioResultInputsNow(view === "multi" ? "multiResults" : "networkResult", get());
+    set(now === inputs ? patch : runWithdrawnState(view, get()));
   };
   return {
   autoSimulate: () => {
@@ -153,13 +155,13 @@ export function createStudioRunActions(
       return;
     }
     const inputs = studioResultInputsNow("multiResults", s);
-    set(studioAnalysisStartState("multi"));
+    set({ ...studioAnalysisStartState("multi"), ...runBegunState("multi", s) });
     try {
       const page = simulationConfigInput(s);
       const configs = await Promise.all(modelNames.slice(0, 4).map((name) => studioOtherModelRequest(page, name)));
       const multiResults = await fetchMultiSimulate(configs);
-      deliver("multiResults", inputs, withResultInputs(studioMultiResultsState(multiResults), inputs, get()));
-    } catch (e) { deliver("multiResults", inputs, studioAnalysisFailureState(e)); }
+      deliver("multi", inputs, withResultInputs(studioMultiResultsState(multiResults), inputs, get()));
+    } catch (e) { deliver("multi", inputs, studioAnalysisFailureState(e)); }
   },
 
   setNetworkParam: (key, value) => {
@@ -173,11 +175,11 @@ export function createStudioRunActions(
       return;
     }
     const inputs = studioResultInputsNow("networkResult", s);
-    set(studioAnalysisStartState("network"));
+    set({ ...studioAnalysisStartState("network"), ...runBegunState("network", s) });
     try {
       const networkResult = await simulateNetwork({ ...studioNetworkRequest(s) });
-      deliver("networkResult", inputs, withResultInputs(studioNetworkResultState(networkResult), inputs, get()));
-    } catch (e) { deliver("networkResult", inputs, studioAnalysisFailureState(e)); }
+      deliver("network", inputs, withResultInputs(studioNetworkResultState(networkResult), inputs, get()));
+    } catch (e) { deliver("network", inputs, studioAnalysisFailureState(e)); }
   },
 
   importCSV: async (csv) => {

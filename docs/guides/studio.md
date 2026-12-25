@@ -583,6 +583,11 @@ or it has been computed again. These files hold the run on the page, also in the
 view of an analysis, and their buttons say so there. Only the frequency response
 and the picture of a characterisation are files of their own view.
 
+Every run takes the settings as they are when it starts: an analysis, a
+compilation, a synthesis or a run of the network. If they change during the run,
+its outcome belongs to none on the page and is not shown. Its view says so until
+the run is started again or another experiment is opened.
+
 A series with more samples than the plot has pixel columns is stroked as each
 column's first, lowest, highest and last sample, plus one sample either side of
 the visible window, so every visible extreme survives while the path the

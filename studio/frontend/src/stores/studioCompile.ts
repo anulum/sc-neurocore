@@ -14,6 +14,7 @@ import { compilerConfigurationInvalidatedState, compilerCosimInvalidatedState,
   compilerCosimLoadedState, compilerFailureState, compilerRunStartState,
   compilerVerilogLoadedState, compilerIRLoadedState, compilerSVLoadedState } from "../compilerStoreState";
 import { studioBusyRefusalState } from "../studioAnalysisState";
+import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import { readableEquations } from "../studioEquationText";
 import type { StudioState } from "./studioTypes";
 
@@ -104,9 +105,10 @@ export async function runStoreCompile(
     return;
   }
   const inspecting = operation === "verify-ir" || operation === "replay-ir";
+  const view = operation === "compile" || operation === "cosim" ? "verilog" : "ir";
   set({ ...(operation === "cosim" ? compilerCosimInvalidatedState(state.sourceMode === "model") : compilerConfigurationInvalidatedState()),
     ...(inspecting ? { irText: state.irText, irRequestKey: state.irRequestKey } : {}),
-    ...compilerRunStartState(operation === "compile" || operation === "cosim" ? "verilog" : "ir") });
+    ...compilerRunStartState(view), ...runBegunState(view, state) });
   let requestedKey: string | null = null;
   try {
     const request = plan(state, operation);
@@ -115,14 +117,14 @@ export async function runStoreCompile(
       () => get().sourceMode === state.sourceMode && plan(get(), operation).key === request.key,
     );
     if (get().sourceMode !== state.sourceMode || plan(get(), operation).key !== requestedKey) {
-      set({ isSimulating: false }); return;
+      set(runWithdrawnState(view, get())); return;
     }
     set(patch);
   } catch (error: unknown) {
     let failure = error;
     try {
       if (requestedKey !== null && (get().sourceMode !== state.sourceMode || plan(get(), operation).key !== requestedKey)) {
-        set({ isSimulating: false }); return;
+        set(runWithdrawnState(view, get())); return;
       }
     } catch (currentInputError: unknown) { failure = currentInputError; }
     set(compilerFailureState(failure));

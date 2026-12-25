@@ -85,6 +85,7 @@ import {
 } from "./workbenchKeyboard";
 import SessionsPanel from "./components/SessionsPanel";
 import type { TextPromptRequest } from "./components/TextPromptDialog";
+import WithdrawnRunNotice from "./components/WithdrawnRunNotice";
 import { projectListControl } from "./projectListControl";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "./viewTabs";
 
@@ -813,6 +814,7 @@ export default function App() {
 
         <main className="right-panel" id={VIEW_PANEL_ID} role={recordingsOpen ? "region" : "tabpanel"}
           aria-labelledby={recordingsOpen ? "recordings-heading" : viewTabId(s.activeTab)} tabIndex={-1}>
+          {!recordingsOpen && <WithdrawnRunNotice />}
           {recordingsOpen ? (
             <RecordingsPanel />
           ) : !activePanelState.available ? (
