@@ -56,6 +56,7 @@ SCRIPTS = (
     "sta.tcl",
     "gdsii_export.sh",
     "drc_check.py",
+    "lvs_check.sh",
     "lec.ys",
     "ir_drop.tcl",
 )
@@ -180,7 +181,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         ready = text.replace("$PDK_ROOT", str(pdk_root)) if name == "lec.ys" else text
         (folder / name).write_text(ready, encoding="utf-8")
     steps = [
-        ["make", "sta", "drc", f"THREADS={threads}"],
+        ["make", "sta", "drc", "lvs", f"THREADS={threads}"],
         ["yosys", "-s", "lec.ys"],
         ["openroad", "-exit", "ir_drop.tcl"],
     ]
@@ -219,6 +220,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         "timing_report": (folder / f"timing_{top}.txt").read_text(encoding="utf-8").splitlines(),
         "supply_report": (folder / f"ir_drop_{top}.txt").read_text(encoding="utf-8").splitlines(),
         "rules_report": (folder / f"drc_{top}.txt").read_text(encoding="utf-8").splitlines(),
+        "circuits_report": (folder / f"lvs_{top}.txt").read_text(encoding="utf-8").splitlines(),
     }
 
 
@@ -269,6 +271,9 @@ def problems(record: Mapping[str, Any], case: Case, repository: Path = REPOSITOR
     rules = SignoffGenerator.evaluate_drc_report("\n".join(record["rules_report"]))
     if not rules.passed:
         found.append(f"the masks break the rules of the process: {rules.details}")
+    circuits = SignoffGenerator.evaluate_lvs_report("\n".join(record["circuits_report"]))
+    if not circuits.passed:
+        found.append(f"the masks hold another circuit: {circuits.details}")
     return found
 
 

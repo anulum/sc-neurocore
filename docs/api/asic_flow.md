@@ -18,6 +18,7 @@ implementation ownership is split by responsibility:
 | `design` | physical-design and stochastic-synthesis parameters |
 | `decks` | Yosys, OpenROAD, SDC, and GDSII scripts |
 | `signoff` | STA/DRC/LVS scripts, PVT corners, OCV, and summaries |
+| `check_scripts` | texts of the DRC and LVS scripts that every process shares |
 | `constraints` | CDC, IR-drop, IO-placement, and equivalence scripts |
 | `estimation` | deterministic pre-synthesis screening estimates |
 | `flow` | complete deck generation, bundle writes, and evidence manifests |
@@ -25,7 +26,7 @@ implementation ownership is split by responsibility:
 | `readiness` | evidence-derived tape-out checklist state |
 
 The modules form an acyclic import graph. All 38 historical definitions retain
-their original qualified names and pickle paths. The four later classes for layout rules
+their original qualified names and pickle paths. The later classes for layout rules
 are available there too. The package root intentionally
 keeps the narrower one-command API:
 
@@ -449,6 +450,51 @@ with 0.30.14. The deck of SKY130 ran with both.
 
 *Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 checked nothing. It named a rule
 deck only in a comment, and the manifest pointed to a file that the processes do not have.
+
+## Compare the masks with the netlist
+
+`make lvs` finds the circuit in the masks and compares it with the routed netlist, transistor
+by transistor. The comparison deck of the process does this in KLayout. For it `make pnr` also
+writes `<top>_final.cdl`, the netlist with the supply of every cell. The result is in
+`lvs_<top>.txt`:
+
+| Line | Meaning |
+| --- | --- |
+| `differences` | number of circuits, cells, nets and ports that differ |
+| `circuits_compared` | kinds of cells that were compared, and the design |
+| `cells_compared`, `nets_compared`, `ports_compared` | what was compared in the design itself |
+| `difference <what> <masks> <netlist>` | one line for each circuit, net and port that differs, by both names; `None` stands for no partner |
+| `not_compared <cell> <number>` | cells in which the deck finds no device, such as fill cells |
+| `masks_sha256`, `netlist_sha256`, `cells_sha256`, `deck_sha256` | digests of the files that were used |
+| `tool`, `left_out` | version of KLayout, and what the deck does not see |
+
+`lvs_<top>.lvsdb` shows both circuits side by side in KLayout. The step fails when anything
+differs: a short, an open wire, two ports with each other's name, an absent cell, or a
+transistor of another size. The cells are compared as well, with the circuits of the library.
+
+The step also fails, and writes no result, when the design was not compared as a whole. That
+is so when a file is absent or cut off, the netlist does not hold the design, a cell or a
+device is unknown, two nets differ only in capital letters, or the deck ends with an error,
+compares another cell or leaves out a part. The script reads the result of the deck and does
+not rely on its exit code: the deck of GF180MCU ends without an error when the circuits
+differ.
+
+Both decks join nets of the same name before they compare. A port that is drawn in two
+pieces, each with the name, would look whole. The script therefore gives the deck a copy of
+the masks in which each name of the design stands once, and such a gap is found.
+
+`PhysicalRules.comparison_deck` states the deck, the circuits of the cells and how the deck
+calls their devices. `SignoffGenerator.evaluate_lvs_report` reads the result into a
+`SignoffCheckResult`; its `passed` is the value for `SignoffSummary.lvs_match`. `THREADS`
+limits the processors as in `make pnr`.
+
+In SKY130 the deck does not see antenna diodes, because it looks for a ring of contacts
+around a diode and the antenna cell has none. The library also has two names for a narrow
+transistor of the same drawing, which the deck cannot tell apart. The report says both.
+
+*Added 2026-12-23:* the script of releases 4.0.0 to 4.3.0 compared nothing. It called a
+program that Netgen does not install under that name, with a folder that the processes do
+not have and a netlist that no step wrote.
 
 ## Polyglot boundary
 

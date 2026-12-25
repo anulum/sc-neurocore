@@ -113,6 +113,79 @@ class RuleDeck:
 
 
 @dataclass(frozen=True)
+class CircuitDevice:
+    """One kind of device, as the cell library and as a comparison deck describe it.
+
+    Attributes
+    ----------
+    model : str
+        Model in the circuits of the cell library.
+    letter : str
+        First letter that the deck expects in the name of such a device.
+    deck_model : str
+        Model by which the deck knows it.
+    sizes : Tuple[Tuple[str, str, float], ...]
+        Each size in the library, its name for the deck, and the factor that turns the number
+        of the library into metres or square metres.
+    """
+
+    model: str
+    letter: str
+    deck_model: str
+    sizes: Tuple[Tuple[str, str, float], ...]
+
+
+@dataclass(frozen=True)
+class ComparisonDeck:
+    """KLayout script that finds the circuit in the masks and compares it with a netlist.
+
+    Attributes
+    ----------
+    script : str
+        File with the script.
+    cell_circuits : str
+        SPICE file with the circuit of every cell.
+    devices : Tuple[CircuitDevice, ...]
+        Every kind of device that these circuits hold and the script finds.
+    settings : Tuple[Tuple[str, str], ...]
+        Name and value of each variable that the script needs beside the ones below.
+    left_out : str
+        What the comparison does not see, in words for the report.
+    unseen : Tuple[str, ...], default=()
+        Models of the cell library that the script does not find in the masks.
+    markers : Tuple[Tuple[Tuple[int, int], Tuple[int, int]], ...], default=()
+        Layer and purpose of a marker in the cell library, and those under which the deck
+        looks for it. The deck gets a copy of the masks with both.
+    masks_setting : str, default="input"
+        Variable that takes the path of the masks.
+    netlist_setting : str, default="schematic"
+        Variable that takes the path of the netlist.
+    report_setting : str, default="report"
+        Variable that takes the path of the result.
+    top_setting : str, default="topcell"
+        Variable that takes the name of the top cell.
+    threads_setting : str, default=""
+        Variable that takes the number of threads; empty for a script without one.
+    ground_setting : str, default=""
+        Variable that takes the net of the substrate; empty for a script without one.
+    """
+
+    script: str
+    cell_circuits: str
+    devices: Tuple[CircuitDevice, ...]
+    settings: Tuple[Tuple[str, str], ...]
+    left_out: str
+    unseen: Tuple[str, ...] = ()
+    markers: Tuple[Tuple[Tuple[int, int], Tuple[int, int]], ...] = ()
+    masks_setting: str = "input"
+    netlist_setting: str = "schematic"
+    report_setting: str = "report"
+    top_setting: str = "topcell"
+    threads_setting: str = ""
+    ground_setting: str = ""
+
+
+@dataclass(frozen=True)
 class PhysicalRules:
     """Names and numbers of a process that place-and-route needs.
 
@@ -175,6 +248,9 @@ class PhysicalRules:
         KLayout reads; without it no masks are written.
     rule_deck : Optional[RuleDeck], default=None
         Design rules of the process for KLayout; without them the masks are not checked.
+    comparison_deck : Optional[ComparisonDeck], default=None
+        Script of the process that finds the circuit in the masks; without it they are not
+        compared with the netlist.
     """
 
     site: str
@@ -202,6 +278,7 @@ class PhysicalRules:
     cell_masks: str = ""
     layer_map: str = ""
     rule_deck: Optional[RuleDeck] = None
+    comparison_deck: Optional[ComparisonDeck] = None
 
 
 # From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
@@ -253,6 +330,38 @@ SKY130_PHYSICAL_RULES = PhysicalRules(
         expected_rules=("nwell.1", "poly.1a", "li.1", "m1.1", "via4.1", "m5.1", "m1_OFFGRID"),
         left_out="how much of the chip each metal covers, the seal ring, and antennas",
         threads_setting="thr",
+    ),
+    # The library writes widths and lengths in units of 1e-6 um. The deck looks for a diode
+    # inside a ring of substrate contacts, which the antenna cell of the library does not have.
+    # The tie cells hold resistors of polysilicon under the marker 66/15, which the
+    # technology file of Magic in the same release reads as one; the deck looks at 66/13.
+    comparison_deck=ComparisonDeck(
+        script="$PDK_ROOT/sky130A/libs.tech/klayout/lvs/sky130.lvs",
+        cell_circuits="$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/spice/sky130_fd_sc_hd.spice",
+        devices=tuple(
+            CircuitDevice(
+                f"sky130_fd_pr__{model}",
+                letter,
+                f"sky130_fd_pr__{known}",
+                (("w", "W", 1e-6), ("l", "L", 1e-6)),
+            )
+            for model, letter, known in (
+                ("nfet_01v8", "M", "nfet_01v8"),
+                ("special_nfet_01v8", "M", "nfet_01v8"),
+                ("pfet_01v8_hvt", "M", "pfet_01v8_hvt"),
+                ("special_pfet_01v8_hvt", "M", "pfet_01v8_hvt"),
+                ("res_generic_po", "R", "res_generic_po"),
+            )
+        ),
+        settings=(("run_mode", "deep"), ("schematic_simplify", "true")),
+        left_out=(
+            "antenna diodes, and whether a narrow transistor is the one that the library"
+            " calls special"
+        ),
+        unseen=("sky130_fd_pr__diode_pw2nd_05v5",),
+        markers=(((66, 15), (66, 13)),),
+        threads_setting="thr",
+        ground_setting="lvs_sub",
     ),
 )
 
@@ -322,5 +431,29 @@ GF180MCU_PHYSICAL_RULES = PhysicalRules(
         ),
         left_out="how much of the chip poly, active area and each metal cover",
         top_setting="topcell",
+    ),
+    comparison_deck=ComparisonDeck(
+        script="$PDK_ROOT/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
+        cell_circuits=(
+            "$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/"
+            "gf180mcu_fd_sc_mcu7t5v0.spice"
+        ),
+        devices=(
+            CircuitDevice("nfet_05v0", "M", "nfet_05v0", (("W", "W", 1.0), ("L", "L", 1.0))),
+            CircuitDevice("pfet_05v0", "M", "pfet_05v0", (("W", "W", 1.0), ("L", "L", 1.0))),
+            *(
+                CircuitDevice(
+                    model, "D", model, (("AREA", "A", 1.0), ("PJ", "P", 1.0), ("M", "M", 1.0))
+                )
+                for model in ("diode_nd2ps_06v0", "diode_pd2nw_06v0")
+            ),
+        ),
+        settings=(
+            ("run_mode", "deep"),
+            ("metal_level", "5LM"),
+            ("metal_top", "11K"),
+            ("purge", "true"),
+        ),
+        left_out="nothing that the netlist states",
     ),
 )

@@ -39,11 +39,11 @@ class TestOpenSourcePDKResolver:
         assert resolution.files.drc_deck.endswith("/sky130A_mr.drc")
 
     def test_resolves_gf180_manifest(self) -> None:
-        """The GF180 manifest resolves its tech LEF and LVS setup."""
+        """The GF180 manifest resolves its tech LEF and comparison deck."""
         pdk = PDKConfig.from_pdk_type(PDKType.GF180MCU)
         resolution = OpenSourcePDKResolver.resolve(pdk, pdk_root="/opt/pdk")
         assert resolution.pdk.tech_lef.endswith(".tlef")
-        assert "gf180mcuD_setup.tcl" in resolution.files.lvs_setup
+        assert resolution.files.lvs_setup.endswith("/lvs/gf180mcu.lvs")
 
     @pytest.mark.parametrize("process", [PDKType.SKY130, PDKType.GF180MCU])
     def test_names_the_rule_deck_that_the_masks_are_checked_with(self, process: PDKType) -> None:
@@ -52,6 +52,16 @@ class TestOpenSourcePDKResolver:
         assert files.drc_deck in SignoffGenerator.generate_drc_script(
             PDKConfig.from_pdk_type(process).with_pdk_root("/opt/pdk"), DesignParams()
         )
+
+    @pytest.mark.parametrize("process", [PDKType.SKY130, PDKType.GF180MCU])
+    def test_names_the_deck_that_the_circuits_are_compared_with(self, process: PDKType) -> None:
+        """The manifest and the script of the comparison point to one file."""
+        files = OpenSourcePDKResolver.resolve(PDKConfig.from_pdk_type(process), "/opt/pdk").files
+        script = SignoffGenerator.generate_lvs_script(
+            PDKConfig.from_pdk_type(process).with_pdk_root("/opt/pdk"), DesignParams()
+        )
+        assert files.lvs_setup in script
+        assert "$PDK_ROOT/" not in script
 
     @pytest.mark.parametrize("process", [PDKType.SKY130, PDKType.GF180MCU])
     def test_an_installed_process_is_usable_for_signoff(self, process: PDKType) -> None:

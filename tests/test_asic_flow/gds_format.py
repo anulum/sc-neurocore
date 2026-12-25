@@ -198,15 +198,76 @@ def write_masks(
     unit_um: float = 0.001,
 ) -> None:
     """Write cells made of rectangles, each given as layer and corners in database units."""
+    structures = {
+        name: Structure([rectangle(*one) for one in cell]) for name, cell in cells.items()
+    }
+    write_structures(path, structures, unit_um)
+
+
+def rectangle(layer: tuple[int, int], corners: tuple[int, int, int, int]) -> Shape:
+    """Return a rectangle, given by its lower left and its upper right corner."""
+    left, low, right, high = corners
+    return Shape(layer, ((left, low), (left, high), (right, high), (right, low), (left, low)))
+
+
+def write_structures(
+    path: Path, structures: Mapping[str, Structure], unit_um: float = 0.001
+) -> None:
+    """Write cells with closed outlines, upright placements of other cells, and texts."""
     content = _record(_HEADER, struct.pack(">h", 600)) + _record(_BGNLIB, bytes(24))
     content += _record(_LIBNAME, b"cells")
     content += _record(_UNITS, _real_bytes(unit_um) + _real_bytes(unit_um * 1e-6))
-    for name, rectangles in cells.items():
+    for name, cell in structures.items():
         content += _record(_BGNSTR, bytes(24)) + _record(_STRNAME, name.encode())
-        for (number, kind), (left, low, right, high) in rectangles:
-            corners = (left, low, left, high, right, high, right, low, left, low)
-            content += _record(_BOUNDARY) + _record(_LAYER, struct.pack(">h", number))
-            content += _record(_DATATYPE, struct.pack(">h", kind))
-            content += _record(_XY, struct.pack(">10i", *corners)) + _record(_ENDEL)
+        for shape in cell.shapes:
+            content += _record(_BOUNDARY) + _layer(shape.layer, _DATATYPE) + _place(*shape.points)
+        for part in cell.placements:
+            content += _record(_SREF) + _record(_SNAME, part.name.encode()) + _place(part.origin)
+        for label in cell.labels:
+            content += _record(_TEXT) + _layer(label.layer, _TEXTTYPE)
+            content += _place(label.origin, text=label.text)
         content += _record(_ENDSTR)
     path.write_bytes(content + _record(_ENDLIB))
+
+
+def change_cell(path: Path, cell: str, *, drop: Placement | None, add: Sequence[Shape]) -> None:
+    """Take one placed cell out of a cell of the file, and draw outlines into it."""
+    kept, inside, element = list[bytes](), False, list[tuple[int, bytes]]()
+    dropped = 0
+    for kind, data in _records(path.read_bytes()):
+        if kind == _STRNAME:
+            inside = _text(data) == cell
+        if kind == _SREF:
+            element = [(kind, data)]
+        elif element:
+            element.append((kind, data))
+        else:
+            kept.append(_record(kind, data))
+        if inside and kind == _STRNAME:
+            kept += [
+                _record(_BOUNDARY) + _layer(one.layer, _DATATYPE) + _place(*one.points)
+                for one in add
+            ]
+        if element and kind == _ENDEL:
+            found = Structure()
+            _add(found, _SREF, dict(element))
+            if inside and found.placements == [drop]:
+                dropped += 1
+            else:
+                kept += [_record(*one) for one in element]
+            element = []
+    assert dropped == (drop is not None), "the placement to drop is not there, or not once"
+    path.write_bytes(b"".join(kept))
+
+
+def _layer(layer: tuple[int, int], purpose: int) -> bytes:
+    """Encode the two numbers of a layer."""
+    return _record(_LAYER, struct.pack(">h", layer[0])) + _record(
+        purpose, struct.pack(">h", layer[1])
+    )
+
+
+def _place(*points: Point, text: str = "") -> bytes:
+    """Encode the coordinates and what follows them up to the end of the element."""
+    content = _record(_XY, b"".join(struct.pack(">ii", *point) for point in points))
+    return content + (_record(_STRING, text.encode()) if text else b"") + _record(_ENDEL)

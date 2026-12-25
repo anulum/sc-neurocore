@@ -12,10 +12,15 @@ from __future__ import annotations
 
 import math
 import re
-import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from sc_neurocore.asic_flow.check_scripts import (
+    CHECK_IMPORTS,
+    CHECK_RULES,
+    COMPARE_CIRCUITS,
+    READ_COMPARISON,
+)
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.liberty_corners import (
     DEFAULT_CORNERS as DEFAULT_CORNERS,
@@ -128,101 +133,13 @@ _INFERRED_NOMINAL_TOKEN_RE = re.compile(r"(_(?:tt|typ)_[A-Za-z0-9_]+)(?=\.lib$)"
 
 
 _RULE_VALUES = ("rules_checked", "rules_broken", "violations")
-_CHECK_RULES_IMPORTS = """\
-import hashlib
-import os
-import struct
-import subprocess
-import sys
-import xml.etree.ElementTree as ElementTree
-from collections import Counter
-"""
-_CHECK_RULES = """\
-MASKS = TOP + ".gds"
-DATABASE = "drc_" + TOP + ".lyrdb"
-REPORT = "drc_" + TOP + ".txt"
-
-
-def refuse(reason):
-    sys.exit("error: " + reason)
-
-
-def installed(path):
-    found = os.path.abspath(path.replace("$PDK_ROOT", os.environ.get("PDK_ROOT", "$PDK_ROOT")))
-    if not os.path.isfile(found):
-        refuse("there is no file " + found)
-    return found
-
-
-def unit_nm(path):
-    # The rules round their limits to the database unit, so a coarse one would hide faults.
-    with open(path, "rb") as masks:
-        while True:
-            head = masks.read(4)
-            length, kind = struct.unpack(">HH", head) if len(head) == 4 else (0, 0)
-            data = masks.read(length - 4) if length > 4 else b""
-            if kind == 0x0305 and len(data) == 16:
-                fraction = int.from_bytes(data[9:], "big") / 2.0**56
-                return fraction * 16.0 ** ((data[8] & 127) - 64) * 1e9
-            if length < 4:
-                refuse(path + " is not a GDSII file")
-
-
-def digest(path):
-    with open(path, "rb") as content:
-        return hashlib.sha256(content.read()).hexdigest()
-
-
-for old in (DATABASE, REPORT):
-    if os.path.exists(old):
-        os.remove(old)
-masks, deck = installed(MASKS), installed(DECK)
-unit = unit_nm(masks)
-if abs(unit - 1.0) > 1e-9:
-    refuse("%s is drawn in steps of %g nm, the rules are written for 1 nm" % (MASKS, unit))
-
-threads = os.environ.get("THREADS", "max")
-SETTINGS[MASKS_SETTING] = masks
-SETTINGS[REPORT_SETTING] = os.path.abspath(DATABASE)
-SETTINGS[TOP_SETTING] = TOP
-SETTINGS[THREADS_SETTING] = str(os.cpu_count()) if threads == "max" else threads
-command = ["klayout", "-b", "-r", deck]
-for name, value in SETTINGS.items():
-    command += ["-rd", name + "=" + value]
-try:
-    ended = subprocess.run(command, stdin=subprocess.DEVNULL)
-except FileNotFoundError:
-    refuse("klayout is not installed")
-if ended.returncode:
-    refuse("the rule deck ended with %d, so the masks are not checked" % ended.returncode)
-if not os.path.isfile(DATABASE):
-    refuse("the rule deck wrote no report")
-try:
-    found = ElementTree.parse(DATABASE).getroot()
-except ElementTree.ParseError as fault:
-    refuse("the report of the rule deck is damaged: %s" % fault)
-if found.findtext("top-cell") != TOP:
-    refuse("the rule deck checked the cell %s" % found.findtext("top-cell"))
-rules = [name.text for name in found.iterfind("categories/category/name")]
-skipped = [name for name in EXPECTED_RULES if name not in rules]
-if skipped or not rules:
-    refuse("the rule deck did not check " + (", ".join(skipped) or "any rule"))
-
-broken = Counter()
-for item in found.iterfind("items/item"):
-    broken[item.findtext("category").strip("'")] += int(item.findtext("multiplicity"))
-total = sum(broken.values())
-lines = ["rules_checked %d" % len(rules), "rules_broken %d" % len(broken)]
-lines += ["violations %d" % total]
-lines += ["violation %s %d" % entry for entry in sorted(broken.items())]
-lines += ["masks_sha256 " + digest(masks), "deck_sha256 " + digest(deck)]
-lines += ["left_out " + LEFT_OUT]
-with open(REPORT, "w", encoding="utf-8") as report:
-    report.write("\\n".join(lines) + "\\n")
-print("\\n".join(lines))
-if broken:
-    refuse("%d violations of %s" % (total, ", ".join(sorted(broken))))
-"""
+_CIRCUIT_VALUES = (
+    "differences",
+    "circuits_compared",
+    "cells_compared",
+    "nets_compared",
+    "ports_compared",
+)
 
 
 def _measured_values(report: str, names: Sequence[str]) -> Tuple[Dict[str, float], List[str]]:
@@ -358,7 +275,7 @@ exit [judge_timing {report}]
             "LEFT_OUT": deck.left_out,
         }
         settings = "".join(f"{name} = {value!r}\n" for name, value in values.items())
-        return f"{header}{_CHECK_RULES_IMPORTS}\n{settings}{_CHECK_RULES}"
+        return f"{header}{CHECK_IMPORTS}\n{settings}{CHECK_RULES}"
 
     @staticmethod
     def evaluate_drc_report(report: str) -> SignoffCheckResult:
@@ -412,17 +329,107 @@ exit [judge_timing {report}]
 
     @staticmethod
     def generate_lvs_script(pdk: PDKConfig, design: DesignParams) -> str:
-        """Generate LVS check script."""
-        if pdk.is_open_source:
-            return textwrap.dedent(f"""\
-# SC-NeuroCore LVS — Netgen (open-source PDK)
-netgen -batch lvs \\
-    "{design.top_module}.spice {design.top_module}" \\
-    "{design.top_module}_final.v {design.top_module}" \\
-    $PDK_ROOT/{pdk.pdk_type.value}/libs.tech/netgen/{pdk.pdk_type.value}_setup.tcl \\
-    lvs_{design.top_module}.log
-""")
-        return f"# LVS for {pdk.pdk_type.value}: use vendor-specific tool\n"
+        """Render the script that compares the circuit in the masks with the netlist.
+
+        The comparison deck of the process recognises transistors, wires and ports in the
+        masks. The script gives it the netlist that place-and-route wrote together with the
+        circuits of the cells, and reads the result. It writes ``lvs_<top>.txt``: the number
+        of differences, of compared circuits, cells, nets and ports, one line for each
+        circuit, net and port of the design that differs, the cells that were not compared
+        because the deck finds no device in them, the digests of all files that were used,
+        and what the deck leaves out.
+        :meth:`evaluate_lvs_report` judges that file.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with a comparison deck. ``$PDK_ROOT`` in its paths is taken from the
+            environment when the script runs.
+        design : DesignParams
+            Design whose masks ``<top>.gds`` are compared with ``<top>_final.cdl``.
+
+        Returns
+        -------
+        str
+            The script, to be run with ``bash``. It ends with an error when the two differ,
+            and also when they were not compared as a whole. Then it writes no report. For a
+            process without a comparison deck it only says so and fails.
+        """
+        deck = pdk.physical_rules.comparison_deck if pdk.physical_rules else None
+        header = (
+            f"#!/usr/bin/env bash\n# SC-NeuroCore circuit of {design.top_module} in the masks"
+            " and in the netlist — KLayout\n"
+        )
+        if deck is None:
+            return (
+                f"{header}echo 'error: the process {pdk.pdk_type.value} states no comparison"
+                " deck; compare the circuits with the tools of its vendor' >&2\nexit 1\n"
+            )
+        ground = design.power_nets[1] if len(design.power_nets) > 1 else ""
+        values = {
+            "TOP": design.top_module,
+            "DECK": deck.script,
+            "CELLS": deck.cell_circuits,
+            "DEVICES": {
+                device.model: (
+                    device.letter,
+                    device.deck_model,
+                    {name: (given, factor) for name, given, factor in device.sizes},
+                )
+                for device in deck.devices
+            },
+            "UNSEEN": sorted(deck.unseen),
+            "MARKERS": deck.markers,
+            "SETTINGS": {
+                **dict(deck.settings),
+                **({deck.ground_setting: ground} if deck.ground_setting else {}),
+            },
+            "MASKS_SETTING": deck.masks_setting,
+            "NETLIST_SETTING": deck.netlist_setting,
+            "REPORT_SETTING": deck.report_setting,
+            "TOP_SETTING": deck.top_setting,
+            "THREADS_SETTING": deck.threads_setting,
+            "LEFT_OUT": deck.left_out,
+        }
+        settings = "".join(f"{name} = {value!r}\n" for name, value in values.items())
+        return f"""\
+{header}set -euo pipefail
+folder=$(mktemp -d)
+trap 'rm -rf "$folder"' EXIT
+cat > "$folder/read.py" <<'PYTHON'
+{READ_COMPARISON}PYTHON
+cat > "$folder/compare.py" <<'PYTHON'
+{CHECK_IMPORTS}
+{settings}{COMPARE_CIRCUITS}PYTHON
+python3 "$folder/compare.py" "$folder"
+"""
+
+    @staticmethod
+    def evaluate_lvs_report(report: str) -> SignoffCheckResult:
+        """Judge the report of the comparison between masks and netlist.
+
+        Parameters
+        ----------
+        report : str
+            Contents of ``lvs_<top>.txt``.
+
+        Returns
+        -------
+        SignoffCheckResult
+            Passed when cells, nets and ports were compared and nothing differs. A report
+            that lacks a number, or states one twice, does not pass. The metric is the number
+            of differences, and not a number when the report cannot be read.
+        """
+        values, unread = _measured_values(report, _CIRCUIT_VALUES)
+        if unread:
+            return SignoffCheckResult(
+                "LVS", False, f"the report states no value for {', '.join(unread)}", math.nan
+            )
+        compared = all(values[name] > 0.0 for name in _CIRCUIT_VALUES[1:])
+        details = " ".join(f"{name}={values[name]:g}" for name in _CIRCUIT_VALUES)
+        return SignoffCheckResult(
+            "LVS", compared and values["differences"] == 0.0, details, values["differences"]
+        )
 
     @staticmethod
     def evaluate_timing(wns: float, tns: float, clock_period_ns: float) -> SignoffCheckResult:

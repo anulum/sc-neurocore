@@ -161,8 +161,11 @@ class PDKConfig:
 
         The line takes the value from the environment and fails when it is not set.
         """
-        rules = self.physical_rules.extraction_rules if self.physical_rules else ()
-        paths = (self.liberty_file, self.lef_file, self.tech_lef, *rules)
+        rules = self.physical_rules
+        paths = [self.liberty_file, self.lef_file, self.tech_lef]
+        if rules is not None:
+            paths += rules.extraction_rules
+            paths += [rules.comparison_deck.cell_circuits] if rules.comparison_deck else []
         if any("$PDK_ROOT" in path for path in paths):
             return "set PDK_ROOT $::env(PDK_ROOT)\n"
         return ""
@@ -181,6 +184,12 @@ class PDKConfig:
                 rule_deck=rules.rule_deck
                 and replace(
                     rules.rule_deck, script=rules.rule_deck.script.replace("$PDK_ROOT", root)
+                ),
+                comparison_deck=rules.comparison_deck
+                and replace(
+                    rules.comparison_deck,
+                    script=rules.comparison_deck.script.replace("$PDK_ROOT", root),
+                    cell_circuits=rules.comparison_deck.cell_circuits.replace("$PDK_ROOT", root),
                 ),
             )
         return replace(
@@ -289,7 +298,7 @@ class OpenSourcePDKResolver:
                 tech_lef=pdk.tech_lef,
                 setup_tcl=f"{root}/sky130A/libs.tech/netgen/sky130A_setup.tcl",
                 drc_deck=f"{root}/sky130A/libs.tech/klayout/drc/sky130A_mr.drc",
-                lvs_setup=f"{root}/sky130A/libs.tech/netgen/sky130A_setup.tcl",
+                lvs_setup=f"{root}/sky130A/libs.tech/klayout/lvs/sky130.lvs",
             )
         if pdk.pdk_type == PDKType.GF180MCU:
             root = OpenSourcePDKResolver._pdk_root_from_path(pdk.liberty_file, "gf180mcuD")
@@ -299,7 +308,7 @@ class OpenSourcePDKResolver:
                 tech_lef=pdk.tech_lef,
                 setup_tcl=f"{root}/gf180mcuD/libs.tech/netgen/gf180mcuD_setup.tcl",
                 drc_deck=f"{root}/gf180mcuD/libs.tech/klayout/tech/drc/gf180mcu.drc",
-                lvs_setup=f"{root}/gf180mcuD/libs.tech/netgen/gf180mcuD_setup.tcl",
+                lvs_setup=f"{root}/gf180mcuD/libs.tech/klayout/tech/lvs/gf180mcu.lvs",
             )
         return ResolvedPDKFiles(
             liberty_file=pdk.liberty_file,

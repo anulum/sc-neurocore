@@ -269,8 +269,9 @@ class PlaceRouteGenerator:
         """Render the script that places and routes the design and extracts its wires.
 
         The script reads ``<top>_floorplan.odb`` and writes ``<top>_final`` as database,
-        DEF, Verilog and SPEF. It first removes such files of an earlier run, and it writes
-        them only when the router left no design rule and no antenna rule broken.
+        DEF, Verilog and SPEF, and for a process with a comparison deck also as a netlist of
+        cells with their supplies (CDL). It first removes such files of an earlier run, and it
+        writes them only when the router left no design rule and no antenna rule broken.
 
         Parameters
         ----------
@@ -301,11 +302,15 @@ class PlaceRouteGenerator:
         )
         if wires:
             wires = f"set_cmd_units -resistance ohm -capacitance fF\n{wires}"
+        circuit = ""
+        if rules.comparison_deck:
+            cells = rules.comparison_deck.cell_circuits
+            circuit = f'write_cdl -include_fillers -masters "{cells}" {top}_final.cdl\n'
         return f"""\
 # SC-NeuroCore ASIC Place & Route — OpenROAD
 # Target: {top}
 {pdk.tcl_prologue}
-foreach suffix {{odb def v spef}} {{ file delete {top}_final.$suffix }}
+foreach suffix {{odb def v cdl spef}} {{ file delete {top}_final.$suffix }}
 set extraction_rules ""
 foreach rules [list {extraction}] {{
     if {{$extraction_rules eq "" && [file exists $rules]}} {{ set extraction_rules $rules }}
@@ -384,7 +389,7 @@ foreach library [[ord::get_db] getLibs] {{
 write_db {top}_final.odb
 write_def {top}_final.def
 write_verilog -remove_cells $mechanical {top}_final.v
-set_extraction_rules_file $extraction_rules
+{circuit}set_extraction_rules_file $extraction_rules
 extract_parasitics
 write_spef {top}_final.spef
 """

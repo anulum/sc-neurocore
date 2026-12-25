@@ -53,6 +53,8 @@ from sc_neurocore.asic_flow.pdk import (
     validate_pdk_installation,
 )
 from sc_neurocore.asic_flow.physical import (
+    CircuitDevice,
+    ComparisonDeck,
     PhysicalRules,
     PowerStraps,
     RoutingTracks,
@@ -78,6 +80,8 @@ __all__ = [
     "ASICFlowOutput",
     "BlockConfig",
     "CDCCheckGenerator",
+    "CircuitDevice",
+    "ComparisonDeck",
     "CornerType",
     "DEFAULT_CORNERS",
     "DRCViolation",
@@ -119,8 +123,7 @@ __all__ = [
 ]
 
 _HISTORICAL_DEFINITIONS = [
-    *__all__[:6],
-    *__all__[7:],
+    *(name for name in __all__ if name != "DEFAULT_CORNERS"),
     "_build_asic_flow_manifest",
     "_design_to_manifest",
     "_formal_evidence_status",

@@ -68,6 +68,21 @@ class TestPlaceRouteGenerator:
         ]
         assert bare == [line for line in stated if line not in left_out]
 
+    def test_only_a_process_with_a_comparison_gets_the_circuit_of_the_layout(self) -> None:
+        """The deck writes the netlist for the mask comparison where one is described."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        rules = pdk.physical_rules
+        assert rules is not None and rules.comparison_deck is not None
+        plain = replace(pdk, physical_rules=replace(rules, comparison_deck=None))
+        design = DesignParams(top_module="bank")
+        stated = PlaceRouteGenerator.generate(pdk, design).splitlines()
+        bare = PlaceRouteGenerator.generate(plain, design).splitlines()
+
+        cells = rules.comparison_deck.cell_circuits
+        written = f'write_cdl -include_fillers -masters "{cells}" bank_final.cdl'
+        assert [line for line in stated if line not in bare] == [written]
+        assert bare == [line for line in stated if line != written]
+
     @pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required to run Tcl")
     @pytest.mark.parametrize("process", [PDKType.TSMC28, PDKType.INTEL16, PDKType.CUSTOM])
     def test_a_process_without_layout_rules_is_refused(

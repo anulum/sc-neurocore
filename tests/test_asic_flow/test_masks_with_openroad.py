@@ -13,13 +13,24 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import shutil
+import subprocess
 from collections import Counter
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.asic_flow.asic_flow import PDKType, SignoffGenerator
-from tests.test_asic_flow.gds_format import Masks, Structure, read_masks
+from tests.test_asic_flow.gds_format import (
+    Masks,
+    Placement,
+    Shape,
+    Structure,
+    rectangle,
+    change_cell,
+    read_masks,
+)
 from tests.test_asic_flow.layout_support import Layout
 
 #: Number of the drawing and of the port names of each layer, from the layer lists of the
@@ -156,3 +167,80 @@ def test_the_masks_keep_the_rules_of_the_process(layout: Layout) -> None:
     assert int(report.split()[1]) > 200
     digest = hashlib.sha256((layout.folder / "bank.gds").read_bytes()).hexdigest()
     assert f"masks_sha256 {digest}\n" in report
+
+
+def test_the_masks_hold_the_circuit_of_the_netlist(layout: Layout) -> None:
+    """The comparison deck of the process finds the whole design and no difference."""
+    report = (layout.folder / "lvs_bank.txt").read_text(encoding="utf-8")
+    verdict = SignoffGenerator.evaluate_lvs_report(report)
+    assert verdict.passed, verdict.details
+    counts = dict(line.split()[:2] for line in report.splitlines())
+    assert int(counts["ports_compared"]) == 1 + 1 + 1 + 8 + 8 + 2 + 2
+    assert int(counts["circuits_compared"]) > 20
+    netlist = (layout.folder / "bank_final.cdl").read_text(encoding="utf-8")
+    placed = Counter(re.findall(rf"\b{layout.pdk.cell_prefix}\w+$", netlist, re.MULTILINE))
+    left_out = {
+        words[1]: int(words[2])
+        for words in map(str.split, report.splitlines())
+        if words[0] == "not_compared"
+    }
+    assert left_out.items() <= placed.items()
+    assert int(counts["cells_compared"]) == placed.total() - sum(left_out.values())
+    for name, file in (("masks", "bank.gds"), ("netlist", "bank_final.cdl")):
+        digest = hashlib.sha256((layout.folder / file).read_bytes()).hexdigest()
+        assert f"{name}_sha256 {digest}\n" in report
+
+
+_Fault = Callable[[Structure], tuple[Placement | None, list[Shape]]]
+
+
+def _short(design: Structure) -> tuple[Placement | None, list[Shape]]:
+    """Draw a wire from one input to the next one."""
+    first, second = (
+        next(one for one in design.labels if one.text == name) for name in ("a[0]", "a[1]")
+    )
+    (left, low), (right, high) = sorted((first.origin, second.origin))
+    layer = next(
+        one.layer
+        for one in design.shapes
+        if one.layer[0] == first.layer[0] and one.layer[1] in (0, 20)
+    )
+    low, high = sorted((low, high))
+    return None, [rectangle(layer, (left - 70, low - 70, right + 70, high + 70))]
+
+
+def _open(design: Structure) -> tuple[Placement | None, list[Shape]]:
+    """Leave the via out that is nearest to an input."""
+    x, y = next(one.origin for one in design.labels if one.text == "load")
+    vias = [one for one in design.placements if one.name.startswith("VIA")]
+    return min(vias, key=lambda via: abs(via.origin[0] - x) + abs(via.origin[1] - y)), []
+
+
+def _absent(design: Structure) -> tuple[Placement | None, list[Shape]]:
+    """Leave one gate out."""
+    return next(one for one in design.placements if "nand2_1" in one.name), []
+
+
+@pytest.mark.parametrize("fault", [_short, _open, _absent])
+def test_a_fault_in_the_masks_of_the_process_is_found(
+    layout: Layout, tmp_path: Path, fault: _Fault
+) -> None:
+    """One drawn or missing element is enough for the comparison to fail."""
+    for name in ("bank.gds", "bank_final.cdl", "lvs_check.sh"):
+        shutil.copy(layout.folder / name, tmp_path)
+    drop, add = fault(read_masks(tmp_path / "bank.gds").structures["bank"])
+    change_cell(tmp_path / "bank.gds", "bank", drop=drop, add=add)
+    done = subprocess.run(
+        ["bash", "lvs_check.sh"],
+        cwd=tmp_path,
+        env={**os.environ, "THREADS": "4"},
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=1800,
+    )
+    assert done.returncode == 1, done.stdout
+    assert "error: the masks and the netlist differ" in done.stderr
+    report = (tmp_path / "lvs_bank.txt").read_text(encoding="utf-8")
+    verdict = SignoffGenerator.evaluate_lvs_report(report)
+    assert not verdict.passed and verdict.metric > 0.0

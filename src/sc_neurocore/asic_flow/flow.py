@@ -135,8 +135,8 @@ sta: pnr | logs
 drc: gdsii | logs
 \tTHREADS=$(THREADS) python3 drc_check.py 2>&1 | tee logs/drc.log
 
-lvs: pnr | logs
-\tbash lvs_check.sh 2>&1 | tee logs/lvs.log
+lvs: gdsii | logs
+\tTHREADS=$(THREADS) bash lvs_check.sh 2>&1 | tee logs/lvs.log
 
 gdsii: pnr | logs
 \tbash gdsii_export.sh 2>&1 | tee logs/gdsii.log
@@ -144,7 +144,7 @@ gdsii: pnr | logs
 clean:
 \trm -rf synth_$(TOP).* $(TOP)_floorplan.odb $(TOP)_final.* $(TOP).gds* logs/
 \trm -f route_$(TOP).guide route_drc_$(TOP).rpt route_maze_$(TOP).log timing_$(TOP).txt
-\trm -f pins_$(TOP).txt drc_$(TOP).txt drc_$(TOP).lyrdb
+\trm -f pins_$(TOP).txt drc_$(TOP).txt drc_$(TOP).lyrdb lvs_$(TOP).txt lvs_$(TOP).lvsdb
 """
 
 

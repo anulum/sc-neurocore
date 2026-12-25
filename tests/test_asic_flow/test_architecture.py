@@ -26,6 +26,7 @@ SOURCE_DIR = ROOT / "src/sc_neurocore/asic_flow"
 ACCEL_DIR = ROOT / "src/sc_neurocore/accel"
 
 SYMBOL_OWNERS = {
+    "check_scripts": set(),
     "constraints": {
         "CDCCheckGenerator",
         "IOConstraintGenerator",
@@ -64,7 +65,15 @@ SYMBOL_OWNERS = {
         "validate_pdk",
         "validate_pdk_installation",
     },
-    "physical": {"PhysicalRules", "PowerStraps", "RoutingTracks", "RuleDeck", "WireProperties"},
+    "physical": {
+        "CircuitDevice",
+        "ComparisonDeck",
+        "PhysicalRules",
+        "PowerStraps",
+        "RoutingTracks",
+        "RuleDeck",
+        "WireProperties",
+    },
     "readiness": {"TapeOutChecklist"},
     "signoff": {
         "DRCViolation",

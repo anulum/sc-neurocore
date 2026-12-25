@@ -89,12 +89,51 @@ class TestSignoffGenerator:
         assert result.details == f"the report states no value for {unread}"
         assert math.isnan(result.metric)
 
-    def test_lvs_open_source(self) -> None:
-        """The open-source LVS runs Netgen."""
-        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
-        design = DesignParams()
-        script = SignoffGenerator.generate_lvs_script(pdk, design)
-        assert "netgen" in script.lower()
+    @pytest.mark.parametrize(
+        ("counts", "passed"),
+        [
+            ((0, 31, 1547, 191, 39), True),
+            ((1, 31, 1547, 191, 39), False),
+            ((0, 0, 1547, 191, 39), False),
+            ((0, 31, 0, 191, 39), False),
+            ((0, 31, 1547, 0, 39), False),
+            ((0, 31, 1547, 191, 0), False),
+        ],
+    )
+    def test_the_report_of_the_comparison_is_judged(
+        self, counts: tuple[int, ...], passed: bool
+    ) -> None:
+        """Only compared cells, nets and ports without a difference pass."""
+        names = ["differences"]
+        names += [f"{what}_compared" for what in ("circuits", "cells", "nets", "ports")]
+        report = "".join(f"{name} {count}\n" for name, count in zip(names, counts, strict=True))
+        result = SignoffGenerator.evaluate_lvs_report(report)
+        assert (result.check_name, result.passed) == ("LVS", passed)
+        assert result.details == report.replace(" ", "=").replace("\n", " ").strip()
+        assert result.metric == counts[0]
+
+    @pytest.mark.parametrize(
+        ("report", "unread"),
+        [
+            (
+                "",
+                "differences, circuits_compared, cells_compared, nets_compared, ports_compared",
+            ),
+            (
+                "differences 0\ndifferences 0\ncircuits_compared 3\ncells_compared 3\n"
+                "nets_compared nan\nports_compared 4\n",
+                "differences, nets_compared",
+            ),
+        ],
+    )
+    def test_an_incomplete_report_of_the_comparison_does_not_pass(
+        self, report: str, unread: str
+    ) -> None:
+        """A number that is missing, unknown or stated twice is named."""
+        result = SignoffGenerator.evaluate_lvs_report(report)
+        assert not result.passed
+        assert result.details == f"the report states no value for {unread}"
+        assert math.isnan(result.metric)
 
     def test_timing_pass(self) -> None:
         """Met timing passes the STA check."""
