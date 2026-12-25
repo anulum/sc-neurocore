@@ -68,6 +68,13 @@ For example Q8.8 here uses 16 signed bits with 8 fractional bits: resolution
 `1/256`, range `-128` through `127.99609375`. Values outside that range and
 operations near its limits depend on the declared overflow and rounding policy.
 
+The precision summary reports the maximum, mean and root mean square of
+the absolute error across all steps of the primary state. The chart uses
+the displayed samples and shows small nonzero errors in significant digits.
+For example, in Q8.24 half a least significant bit is about
+2.98 × 10⁻⁸. The first divergence marks the first error *above* that value.
+A smaller error can therefore be visible even when no divergence is reported.
+
 Use precision comparisons with the actual format and inspect error traces,
 spike differences, resets and stress conditions. A lower numerical error on
 one trace does not establish all-input equivalence. See the

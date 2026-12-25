@@ -665,9 +665,9 @@ def precision_compare(
         "error": {
             "kind": "bit-true-vs-float64",
             "variable": primary,
-            "max_error": round(primary_metrics["max_abs_error"], 6),
-            "mean_error": round(primary_metrics["mean_abs_error"], 6),
-            "rms_error": round(primary_metrics["rms_error"], 6),
+            "max_error": primary_metrics["max_abs_error"],
+            "mean_error": primary_metrics["mean_abs_error"],
+            "rms_error": primary_metrics["rms_error"],
             "first_divergence_step": primary_metrics["first_divergence_step"],
             "trace": primary_metrics["trace"],
             "display": primary_metrics["display"],

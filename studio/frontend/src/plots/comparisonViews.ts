@@ -44,6 +44,16 @@ export function stateDivergence(step: number | null | undefined): { label: strin
 }
 
 /**
+ * Keep small errors visible even when four decimal places would show zero.
+ *
+ * @param value - An absolute or root mean square error.
+ * @returns A compact measurement for the legend.
+ */
+function errorReading(value: number): string {
+  return value > 0 && value < 0.0001 ? formatReading(value) : value.toFixed(4);
+}
+
+/**
  * Draw the float64 reference, the fixed-point candidate, and their error.
  *
  * Two panels: the traces above, the absolute error below. Each result is drawn
@@ -76,13 +86,13 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   const events = precResult.comparison?.bit_true.events;
   const said: PlotText[] = [{
     colour: "#ffb74d",
-    text: `|float64 − bit-true| (max=${precResult.error.max_error.toFixed(4)}, rms=${precResult.error.rms_error.toFixed(4)}, `
+    text: `|float64 − bit-true| (max=${errorReading(precResult.error.max_error)}, rms=${errorReading(precResult.error.rms_error)}, `
       + `${stateDivergence(precResult.error.first_divergence_step).label})`,
   }];
   if (paramError) {
     said.push({
       colour: "#b39ddb",
-      text: `|float64 − quantised-parameter float64| (max=${paramError.max_abs_error.toFixed(4)}, rms=${paramError.rms_error.toFixed(4)})`,
+      text: `|float64 − quantised-parameter float64| (max=${errorReading(paramError.max_abs_error)}, rms=${errorReading(paramError.rms_error)})`,
     });
   }
   if (events) {
@@ -107,7 +117,7 @@ export function drawPrecisionView(ctx: CanvasRenderingContext2D, frame: PlotFram
   // Error trace at the float result's display samples (the raw error stays in error.trace).
   const errorSeries = precResult.error.display ?? precResult.error.trace;
   const errY = writeRows(ctx, { ...frame, top: top + ph + 18 }, rows).top;
-  const errMax = Math.max(...errorSeries, paramError?.max_abs_error ?? 0, 0.001);
+  const errMax = Math.max(...errorSeries, paramError?.max_abs_error ?? 0) || 0.001;
   drawAxes(ctx, frame.left, errY, frame.plotWidth, ph, tMin, tMax, 0, errMax * 1.1, { x: "time (ms)" });
   if (paramError?.display.length === time_f.length) {
     drawLine(ctx, frame.left, errY, frame.plotWidth, ph, time_f, paramError.display, tMin, tMax, 0, errMax * 1.1, "#b39ddb", 1.0);

@@ -857,7 +857,7 @@
     },
     "src/plots/comparisonViews.ts": {
       "statements": 100,
-      "branches": 88.88,
+      "branches": 89.65,
       "reason": "The default frontend cohort leaves 9 branches unexercised.",
       "todo": "Compare real runs with different sampling and available channels and verify the visible series and units."
     },

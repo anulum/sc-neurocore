@@ -11,6 +11,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { AnalysisResultMetadata, PrecisionEventComparison, PrecisionResponse, SimulateResponse } from "../api/client";
+import { startCandidateTestServer } from "../candidateTestServer";
+import { hostTime } from "../hostTime";
 import { PLOT_AXIS, PLOT_COLORS, PLOT_GRID } from "../simulationPlotCanvas";
 import {
   drawCompareView,
@@ -246,6 +248,49 @@ describe("drawPrecisionView", () => {
     float_result: run(float),
     quantized_params: {},
   };
+
+  it("shows sub-micro errors from a compiled run without flattening the trace", async () => {
+    const server = await startCandidateTestServer();
+    try {
+      /**
+       * Compile the integrator with the chosen drive.
+       *
+       * @param current - Input added per unit step.
+       * @returns The comparison produced by the running service.
+       */
+      async function integrate(current: number): Promise<PrecisionResponse> {
+        const response = await fetch(server.origin + "/api/precision", {
+          method: "POST", headers: { "Content-Type": "application/json", Origin: server.origin },
+          body: JSON.stringify({
+            equations: ["dv/dt = I"], init: { v: 0 }, current,
+            dt: 1, duration: 4, q_format: "Q8.24",
+          }),
+        });
+        expect(response.status).toBe(200);
+        return await response.json() as PrecisionResponse;
+      }
+      const exact = draw(drawPrecisionView, await integrate(0), plotFrame(1100, 500));
+      const baseline = panels(exact)[1];
+      if (!baseline) throw new Error("Expected a panel for the exact result");
+      expect(traces(exact).find(([colour]) => colour === "#ffb74d")?.[1].map(point => point[1]))
+        .toEqual(Array<number>(4).fill(baseline.y + baseline.height));
+      expect(labels(exact).join(" ")).toContain("bit-true| (max=0.0000, rms=0.0000, state error never exceeds ½ LSB");
+      // A drive half an LSB above one rounds to one in Q8.24.
+      const result = await integrate(1 + 2 ** -25);
+      const drawing = draw(drawPrecisionView, result, plotFrame(1100, 500));
+      const text = labels(drawing).join(" ");
+      expect(text).toContain("max=1.192e-7, rms=8.162e-8");
+      expect(text).toContain("state error first exceeds ½ LSB at step 1");
+      expect(text).toContain("quantised-parameter float64| (max=0.0000, rms=0.0000)");
+      const lower = panels(drawing)[1];
+      if (!lower) throw new Error("Expected an error panel");
+      const line = traces(drawing).find(([colour]) => colour === "#ffb74d");
+      expect(line?.[1].map(point => point[1])).toEqual([1, 2, 3, 4].map(step =>
+        Number((lower.y + lower.height * (1 - step / 4.4)).toFixed(2))));
+    } finally {
+      await server.stop();
+    }
+  }, hostTime(60_000));
 
   it("draws both runs on one scale and their error below, and names both arithmetics", () => {
     const drawing = draw(drawPrecisionView, comparison);

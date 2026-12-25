@@ -635,6 +635,36 @@ def test_precision_checks_each_state_reset_before_compiling(client: TestClient, 
 
 
 @requires_gcc
+@pytest.mark.parametrize("current", [1.0, 1.0 + 2**-25])
+def test_precision_summary_preserves_sub_micro_errors(client: TestClient, current: float) -> None:
+    """Distinguish exact agreement from accumulating half-word-resolution errors."""
+    response = client.post(
+        "/api/precision",
+        json={
+            "equations": ["dv/dt = I"],
+            "init": {"v": 0.0},
+            "current": current,
+            "dt": 1.0,
+            "duration": 4.0,
+            "q_format": "Q8.24",
+        },
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["fixed_result"]["backend"] == "bit-true-kernel"
+    # Each unit step adds I in float64 and one in Q8.24.
+    steps = [1, 2, 3, 4]
+    assert result["fixed_result"]["states"]["v"] == steps
+    differences = [n * (current - 1.0) for n in steps]
+    error = result["error"]
+    assert error["trace"] == differences
+    assert error["max_error"] == differences[-1]
+    assert error["mean_error"] == sum(differences) / 4
+    assert error["rms_error"] == math.sqrt(sum(d * d for d in differences) / 4)
+    assert error["first_divergence_step"] == (1 if current > 1 else None)
+
+
+@requires_gcc
 def test_precision_route_returns_contract_metadata_and_refuses_clamps(client: TestClient) -> None:
     """Expose precision metadata while refusing requests which would be clamped."""
     response = client.post("/api/precision", json=LIF)
