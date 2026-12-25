@@ -4,23 +4,27 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — laboratory jobs that the service lost or no longer shows
+// SC-NeuroCore — a laboratory's job from its submission to its end, and jobs that the service lost or no longer shows
 
 // @vitest-environment happy-dom
 
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
+import { createServer, request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { Window } from "happy-dom";
-import { act } from "react";
+import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { loginStudioBrowserUser, logoutStudioBrowserUser } from "./api/adminApi";
 import { laboratoryJob, submitFit, type FitRequestBody } from "./api/fitsApi";
 import { setStudioAuthToken } from "./api/http";
 import { jobReaches, loseServer, startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
+import { failureText } from "./failureText";
 import { useLaboratoryJob } from "./useLaboratoryJob";
 
 const dom = window as unknown as Window;
@@ -29,11 +33,48 @@ const original = { headers: settings.requestHeaders, interceptor: settings.inter
 let server: CandidateTestServer | null = null;
 let host: HTMLDivElement;
 let root: Root;
-/** The path of every request that left the page. */
+/** What the hook gave the laboratory drawn last. */
+let job: ReturnType<typeof useLaboratoryJob<unknown>>;
+/** The method and path of every request that left the page. */
 const requests: string[] = [];
+/** The mark of a request from the page's own origin, without which the service takes no request that changes something. */
+const OWN = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+/** A request, or the answer to one, that waits on its way until it is let go; nothing in it is read or changed. */
+let held: { what: string; answer: boolean; arrived: () => void; until: Promise<void> } | null = null;
 
-/** A fit that keeps its worker busy for longer than any case here. */
-async function longFit(): Promise<FitRequestBody> {
+/**
+ * Hold the next request of a kind, or its answer.
+ *
+ * @param what - Its method and path.
+ * @param answer - Whether the answer is held instead of the request.
+ * @returns When it is held, and what lets it go.
+ */
+function hold(what: string, answer = false): { arrived: Promise<void>; letGo: () => void } {
+  let letGo: () => void = () => undefined, arrived: () => void = () => undefined;
+  const until = new Promise<void>((resolve) => { letGo = resolve; });
+  const reached = new Promise<void>((resolve) => { arrived = resolve; });
+  held = { what, answer, arrived, until };
+  holding.push(letGo);
+  return { arrived: reached, letGo };
+}
+/** Lets everything go that a case has held. */
+const holding: (() => void)[] = [];
+/** Wait with a request or an answer that is to be held. */
+async function pass(what: string, answer: boolean): Promise<void> {
+  if (held?.what !== what || held.answer !== answer) return;
+  const { arrived, until } = held;
+  held = null;
+  arrived();
+  await until;
+}
+
+/**
+ * A fit of a model to recordings.
+ *
+ * @param size - How long it takes: the default keeps its worker busy for longer than any case here.
+ * @returns The request.
+ */
+async function fit(size: { generations: number; population: number; seed?: number } = { generations: 500, population: 100 }): Promise<FitRequestBody> {
   const files = join(import.meta.dirname, "../e2e/fixtures");
   const recording = async (name: string) => {
     const rows = (await readFile(join(files, name), "utf8")).trim().split("\n").slice(1).map((row) => row.split(",").map(Number));
@@ -42,7 +83,7 @@ async function longFit(): Promise<FitRequestBody> {
   const { model } = JSON.parse(await readFile(join(files, "LeakyIntegratorToFit.candidate.json"), "utf8")) as { model: Record<string, unknown> };
   return {
     schema: model,
-    observable: "v", fixed: { current_gain: 1, C: 1 }, seed: 7, generations: 500, population: 100,
+    observable: "v", fixed: { current_gain: 1, C: 1 }, seed: 7, ...size,
     domains: [{ name: "v_rest", low: -80, high: -50, scale: "linear" }, { name: "tau_m", low: 1, high: 50, scale: "log" }],
     train: [await recording("step-plus-5.csv"), await recording("step-minus-4.csv")], holdout: [await recording("step-plus-8.csv")],
   };
@@ -50,23 +91,25 @@ async function longFit(): Promise<FitRequestBody> {
 
 /** Submit the long fit and wait until a worker has it. */
 async function runningFit(): Promise<string> {
-  const { job_id } = await submitFit(await longFit());
+  const { job_id } = await submitFit(await fit());
   await jobReaches(() => laboratoryJob(job_id), "running");
   return job_id;
 }
 
 /** One laboratory as far as its job is concerned. */
 function Laboratory({ storageKey }: { storageKey: string }) {
-  const { status, busy, error, result } = useLaboratoryJob<unknown>(storageKey);
+  const seen = useLaboratoryJob<unknown>(storageKey);
+  useEffect(() => { job = seen; });
+  const { status, busy, error, result } = seen;
   return <li data-busy={busy} data-result={result !== null} data-error={error ?? ""}>{status}</li>;
 }
 
 const laboratories = () => [...host.querySelectorAll("li")].map(({ textContent: status, dataset: { busy, result, error } }) => ({ status, busy, result, error }));
-const until = async (seen: () => boolean) => {
+const until = async (seen: () => boolean, timeout = 30_000) => {
   await expect.poll(async () => {
     await act(async () => { await delay(20); });
     return seen();
-  }, { timeout: 30_000, interval: 1 }).toBe(true);
+  }, { timeout, interval: 1 }).toBe(true);
 };
 /** Leave the page alone for longer than two of its questions are apart, and count what it asked. */
 async function asked(): Promise<number> {
@@ -78,9 +121,15 @@ async function asked(): Promise<number> {
 
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  settings.requestHeaders = OWN;
+  requests.length = 0;
+  const name = ({ method, url }: { method: string; url: string }) => `${method} ${new URL(url).pathname}`;
   settings.interceptor = {
-    beforeAsyncRequest: ({ request }) => { requests.push(new URL(request.url).pathname); return Promise.resolve(); },
+    beforeAsyncRequest: async ({ request }) => {
+      requests.push(name(request));
+      await pass(name(request), false);
+    },
+    afterAsyncResponse: async ({ request }) => { await pass(name(request), true); },
   };
   host = document.createElement("div");
   document.body.append(host);
@@ -88,6 +137,8 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  held = null;
+  for (const letGo of holding.splice(0)) letGo();
   act(() => { root.unmount(); });
   await dom.happyDOM.waitUntilComplete();
   host.remove();
@@ -118,7 +169,7 @@ it("tells that the service lost a job or cannot know its outcome, and asks no mo
   await until(() => laboratories().every(({ status }) => status !== "recovering"));
   // One question for each job is all the page has asked, before this case asks for itself.
   expect(await asked()).toBe(0);
-  expect([...requests].sort()).toEqual([here, elsewhere].map((job) => `/api/fits/jobs/${job}`).sort());
+  expect([...requests].sort()).toEqual([here, elsewhere].map((job) => `GET /api/fits/jobs/${job}`).sort());
   const { error: reason } = await laboratoryJob(here);
   expect(reason).toMatch(/\S/);
   // The service gives no reason for a job that may still end well where it is.
@@ -148,3 +199,178 @@ it("asks no more for a job once the person's session has ended elsewhere", async
   expect(laboratories()[0]?.error).toMatch(/\S/);
   expect(await asked()).toBe(0);
 }, 90_000);
+
+describe("a job of a laboratory", { timeout: 120_000 }, () => {
+  let open: CandidateTestServer | undefined;
+  let gone = "";
+  const SHORT = { generations: 2, population: 8 };
+  const show = (...keys: string[]) => {
+    act(() => { root.render(<>{keys.map((key, index) => <Laboratory key={index} storageKey={key} />)}</>); });
+  };
+  /** Have the service finish a short fit. */
+  const finishedFit = async (seed: number) => {
+    const { job_id } = await submitFit(await fit({ ...SHORT, seed }));
+    await jobReaches(() => laboratoryJob(job_id), "completed");
+    return job_id;
+  };
+
+  beforeAll(async () => {
+    const listener = createServer().listen(0, "127.0.0.1");
+    await once(listener, "listening");
+    gone = `http://127.0.0.1:${String((listener.address() as AddressInfo).port)}`;
+    listener.close();
+    open = await startCandidateTestServer();
+  }, 90_000);
+  beforeEach(() => { dom.happyDOM.setURL(open?.origin ?? ""); });
+  afterAll(async () => { await open?.stop(); }, 60_000);
+
+  it("the service does not know is told with its reason, and asked for once", async () => {
+    const reason = failureText(await laboratoryJob("sj_0000000000000000").catch((error: unknown) => error));
+    sessionStorage.setItem("lost", "sj_0000000000000000");
+    requests.length = 0;
+    show("lost");
+    await until(() => job.status !== "recovering");
+    expect(laboratories()).toEqual([{ status: "unavailable", busy: "false", result: "false", error: reason }]);
+    expect(job.cancel).toBeNull();
+    expect(await asked()).toBe(0);
+    expect(requests).toEqual(["GET /api/fits/jobs/sj_0000000000000000"]);
+  });
+
+  it("is asked for again while the service cannot be reached, until it ends", async () => {
+    const { job_id } = await submitFit(await fit({ generations: 4, population: 10 }));
+    sessionStorage.setItem("away", job_id);
+    dom.happyDOM.setURL(gone);
+    show("away");
+    await until(() => job.status !== "recovering");
+    expect(laboratories()[0]).toMatchObject({ status: "status unavailable; retrying", busy: "true", result: "false" });
+    expect(job.error).toMatch(/\S/);
+    expect(await asked()).toBeGreaterThan(0);
+    dom.happyDOM.setURL(open?.origin ?? "");
+    await until(() => job.status === "completed");
+    expect(laboratories()).toEqual([{ status: "completed", busy: "false", result: "true", error: "" }]);
+    expect(job.result).toEqual((await laboratoryJob(job_id)).result);
+  });
+
+  it("is submitted once while its submission is on the way, also when the laboratory is closed meanwhile", async () => {
+    const request = await fit(SHORT);
+    show("once");
+    expect(laboratories()).toEqual([{ status: "idle", busy: "false", result: "false", error: "" }]);
+    const submission = hold("POST /api/fits/jobs");
+    let first: Promise<void> = Promise.resolve();
+    act(() => { first = job.start(() => submitFit(request)); });
+    expect([job.busy, job.cancel]).toEqual([true, null]);
+    await act(async () => { await job.start(() => submitFit(request)); });
+    await submission.arrived;
+    show();
+    submission.letGo();
+    await act(async () => { await first; });
+    show("once");
+    await until(() => job.status === "completed");
+    expect([job.id, job.result === null]).toEqual([sessionStorage.getItem("once"), false]);
+    expect(requests.filter((request) => request.startsWith("POST"))).toEqual(["POST /api/fits/jobs"]);
+  });
+
+  it("goes on when the service refuses to cancel it, and a refusal after its end changes nothing", async () => {
+    const { job_id } = await submitFit(await fit({ generations: 20, population: 20 }));
+    sessionStorage.setItem("going", job_id);
+    show("going");
+    await until(() => job.status === "running");
+    const { cancel } = job;
+    if (cancel === null) throw new Error("A running job cannot be cancelled.");
+    // The next question for its state waits, so that its answer cannot take the refusal away before it is read.
+    const question = hold(`GET /api/fits/jobs/${job_id}`);
+    await question.arrived;
+    settings.requestHeaders = [];
+    await act(async () => { await cancel(); });
+    expect([job.status, job.busy, job.error === null]).toEqual(["running", true, false]);
+    question.letGo();
+
+    const second = hold(`POST /api/fits/jobs/${job_id}/cancel`);
+    let late: Promise<void> = Promise.resolve();
+    act(() => { late = cancel(); });
+    await second.arrived;
+    await until(() => job.status === "completed", 90_000);
+    second.letGo();
+    await act(async () => { await late; });
+    expect(requests.filter((request) => request.startsWith("POST"))).toHaveLength(3);
+    expect([job.status, job.error, job.result === null, job.cancel]).toEqual(["completed", null, false, null]);
+  });
+
+  it.each(["its end", "its refusal"])("is left alone by %s when the laboratory has gone on to another job", async (kind) => {
+    const other = await finishedFit(1);
+    const former = kind === "its end" ? await finishedFit(2) : "sj_0000000000000000";
+    sessionStorage.setItem("former", former);
+    sessionStorage.setItem("other", other);
+    const answer = hold(`GET /api/fits/jobs/${former}`, true);
+    show("former");
+    await answer.arrived;
+    show("other");
+    await until(() => job.status === "completed");
+    answer.letGo();
+    await act(async () => { await dom.happyDOM.waitUntilComplete(); });
+    expect([job.id, job.status, job.error]).toEqual([other, "completed", null]);
+    expect(job.result).toEqual((await laboratoryJob(other)).result);
+  });
+
+  it("does not take the result of another job that a gateway sends for its own", async () => {
+    const [mine, other] = [await finishedFit(3), await finishedFit(4)];
+    let answered = 0;
+    // The gateway asks the service for the wrong job once; every answer is the service's own.
+    const gateway = createServer((incoming, outgoing) => {
+      answered += 1;
+      const path = answered === 1 ? incoming.url?.replace(mine, other) : incoming.url;
+      incoming.pipe(httpRequest(`${open?.origin ?? ""}${path ?? ""}`, { method: incoming.method }, (answer) => {
+        outgoing.writeHead(answer.statusCode ?? 502, answer.headers);
+        answer.pipe(outgoing);
+      }));
+    }).listen(0, "127.0.0.1");
+    try {
+      await once(gateway, "listening");
+      dom.happyDOM.setURL(`http://127.0.0.1:${String((gateway.address() as AddressInfo).port)}`);
+      sessionStorage.setItem("mixed", mine);
+      show("mixed");
+      await until(() => job.status !== "recovering");
+      expect([job.status, job.result, job.error]).toEqual(["status unavailable; retrying", null, "The response belongs to a different job."]);
+      await until(() => job.status === "completed");
+      dom.happyDOM.setURL(open?.origin ?? "");
+      expect([job.error, answered]).toEqual([null, 2]);
+      expect(job.result).toEqual((await laboratoryJob(mine)).result);
+    } finally {
+      gateway.closeAllConnections();
+      gateway.close();
+    }
+  });
+
+  it("the service does not admit is told with its reason until the last laboratory of it closes", async () => {
+    const nothing: FitRequestBody = { observable: "v", domains: [], fixed: {}, train: [], holdout: [], seed: 1, generations: 2, population: 8 };
+    const reason = failureText(await submitFit(nothing).catch((error: unknown) => error));
+    show("refused", "refused");
+    await act(async () => { await job.start(() => submitFit(nothing)); });
+    const told = { status: "idle", busy: "false", result: "false", error: reason };
+    expect(laboratories()).toEqual([told, told]);
+    show("refused");
+    expect(laboratories()).toEqual([told]);
+    show();
+    show("refused");
+    expect(laboratories()).toEqual([{ ...told, error: "" }]);
+  });
+
+  it.each([true, false])("called off before it is submitted says why only where the laboratory is still open (closed: %s)", async (closed) => {
+    const calledOff = new AbortController();
+    show("called-off");
+    let pending: Promise<void> = Promise.resolve();
+    act(() => {
+      pending = job.start(async () => {
+        await once(calledOff.signal, "abort");
+        calledOff.signal.throwIfAborted();
+        return submitFit(await fit(SHORT));
+      });
+    });
+    expect(job.busy).toBe(true);
+    if (closed) show();
+    await act(async () => { calledOff.abort("Import cancelled before submission"); await pending; });
+    if (closed) show("called-off");
+    expect([job.status, job.busy, job.error]).toEqual(["idle", false, closed ? null : "Import cancelled before submission"]);
+    expect(requests).toEqual([]);
+  });
+});
