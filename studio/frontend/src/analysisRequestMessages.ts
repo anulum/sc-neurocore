@@ -80,7 +80,6 @@ const JOB_FAILURES: Readonly<Record<string, string>> = {
     "safety bounds or became non-finite. Try a narrower range, a smaller time step or a " +
     "different drive.",
   ModelInputError: "The server refused a model parameter or input for this analysis.",
-  cancelled: "The analysis was cancelled.",
 };
 
 /**

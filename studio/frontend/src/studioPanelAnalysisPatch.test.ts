@@ -36,7 +36,7 @@ describe("applyStudioPanelAnalysisPatch", () => {
     const store = busyStore();
 
     applyStudioPanelAnalysisPatch(
-      { error: "analysis_job_timed_out", isSimulating: false, analysisExperimentKey: null },
+      { error: "The analysis took longer than the service allows and was stopped.", isSimulating: false, analysisExperimentKey: null },
       store.getState,
       store.setState,
     );
@@ -44,7 +44,7 @@ describe("applyStudioPanelAnalysisPatch", () => {
     const state = store.getState();
     expect(state.stageFailure).toEqual({
       stage: "analyse",
-      message: "analysis_job_timed_out",
+      message: "The analysis took longer than the service allows and was stopped.",
       experimentKey: studioExperimentKey(studioSimulationConfigInput(state)),
     });
     // The store's own request diagnostics are not the panel's to change.
@@ -56,7 +56,7 @@ describe("applyStudioPanelAnalysisPatch", () => {
   it("withdraws the analysis failure when the panel delivers a result", () => {
     const store = busyStore();
     const key = studioExperimentKey(studioSimulationConfigInput(store.getState()));
-    store.setState({ stageFailure: { stage: "analyse", message: "analysis_job_failed", experimentKey: key } });
+    store.setState({ stageFailure: { stage: "analyse", message: "The analysis failed, and the service gave no reason.", experimentKey: key } });
 
     applyStudioPanelAnalysisPatch(
       {
