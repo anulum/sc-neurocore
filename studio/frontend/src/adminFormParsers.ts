@@ -79,11 +79,10 @@ export function boundedInteger(
   minimum: number,
   maximum: number,
 ): number {
-  const parsed = Number(value ?? fallback);
-  if (!Number.isFinite(parsed)) {
-    return fallback;
-  }
-  return Math.min(Math.max(Math.trunc(parsed), minimum), maximum);
+  const text = formText(value).trim();
+  const parsed = Number(text);
+  const number = text !== "" && Number.isFinite(parsed) ? parsed : fallback;
+  return Math.min(Math.max(Math.trunc(number), minimum), maximum);
 }
 
 /**

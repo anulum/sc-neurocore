@@ -40,6 +40,11 @@ describe("boundedInteger", () => {
     expect(boundedInteger("nope", 100, 1, 1000)).toBe(100);
     expect(boundedInteger("12.9", 100, 1, 1000)).toBe(12);
   });
+
+  it("takes the fallback for a field that is blank or not there, inside the bounds as well", () => {
+    for (const nothing of ["", "  ", null]) expect(boundedInteger(nothing, 100, 1, 1000), String(nothing)).toBe(100);
+    expect(boundedInteger("", 5000, 1, 1000)).toBe(1000);
+  });
 });
 
 describe("jsonObjects", () => {
@@ -106,8 +111,12 @@ describe("evidenceBundleRequestFromForm", () => {
     });
   });
 
-  it("names every field that cannot be read, and gives no request", () => {
+  it("asks for the usual number of audit records when the limit was emptied, and names every field it cannot read", () => {
     const form = new FormData();
+    form.set("auditLimit", "");
+    form.set("jobIds", "job-a");
+    const read = evidenceBundleRequestFromForm(form);
+    expect(read).toMatchObject({ request: { audit_limit: 100, job_ids: ["job-a"], command_replay: null } });
     form.set("simulationResults", '{"run": 1}');
     form.set("modelScanResults", "{");
     form.set("defaultFlowRuns", "7");

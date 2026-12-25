@@ -196,6 +196,9 @@ The packet is bound under one `packet_sha256`, and the candidate under its own
 
 ## Durable execution and recovery
 
+**Simulate** needs a number in **Current** and in **Steps**; an empty field is
+not read as zero.
+
 **Simulate** and **Run reference tests** submit supervised process jobs and
 return HTTP 202. Validation happens before job allocation. Each immutable
 request is limited to 4,000,000 encoded bytes, further restricted by the

@@ -224,6 +224,10 @@ export default function CandidatePanel() {
         <input id="candidate-steps" type="number" min={1} value={steps}
           onChange={(event) => { setSteps(event.target.value); }} style={{ width: 80 }} />
         <button type="button" style={button} disabled={busy} onClick={() => {
+          if (current === "" || steps === "") {
+            setOutcome({ ...NOTHING, message: "Enter a number for the current and for the steps." });
+            return;
+          }
           void act(async (document) => {
             jobs.accept(await simulateCandidate(document, Number(current), Number(steps)));
             return {};

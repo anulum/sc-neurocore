@@ -200,6 +200,23 @@ describe("CandidatePanel", () => {
     await press("Refresh candidate jobs");
   }, 90_000);
 
+  it("asks for the number of an emptied field and starts nothing at zero", async () => {
+    await fill("#candidate-draft", JSON.stringify(candidateFixture()));
+    const before = (await listCandidateJobs()).length;
+    for (const [field, usual] of [["#candidate-current", "0"], ["#candidate-steps", "1000"]] as const) {
+      await fill(field, "");
+      await press("Simulate");
+      expect(status(), field).toContain("Enter a number for the current and for the steps.");
+      await fill(field, usual);
+    }
+    expect(await listCandidateJobs()).toHaveLength(before);
+    await fill("#candidate-steps", "7");
+    await press("Simulate");
+    await until(() => status().includes("spikes in 7 steps"));
+    expect(status()).toContain("at 0 pA");
+    expect(await listCandidateJobs()).toHaveLength(before + 1);
+  }, 60_000);
+
   it("reports located refusals and preserves passing, failing and diverged reference results", async () => {
     const document = candidateFixture();
     document.reference_tests = document.reference_tests.slice(0, 1);

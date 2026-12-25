@@ -8,7 +8,7 @@
 
 import { useState, type SyntheticEvent } from "react";
 
-import { formText } from "../adminFormParsers";
+import { boundedInteger } from "../adminFormParsers";
 import type { AdminAuditArchiveModel } from "../adminShell";
 
 /** What the quarantine-archive section needs to show and act on archives. */
@@ -55,22 +55,6 @@ export default function AdminAuditArchiveSection({
   const reviewed = Number(retainLatest) === archive.retainLatest;
 
   /**
-   * Read a count from the form, clamped to what the server will accept.
-   *
-   * @param value - The field's value.
-   * @param fallback - What to use when it is empty or not a number.
-   * @returns A whole number between 1 and 1000.
-   */
-  function boundedInteger(value: FormDataEntryValue | null, fallback: number): number {
-    const text = formText(value).trim();
-    const parsed = Number(text);
-    if (text === "" || !Number.isFinite(parsed)) {
-      return fallback;
-    }
-    return Math.min(Math.max(Math.trunc(parsed), 1), 1000);
-  }
-
-  /**
    * Archive the quarantined records, up to the requested limit.
    *
    * @param event - The submission.
@@ -78,7 +62,7 @@ export default function AdminAuditArchiveSection({
   function submitArchive(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    void onCreateAuditArchive(boundedInteger(form.get("archiveLimit"), 100));
+    void onCreateAuditArchive(boundedInteger(form.get("archiveLimit"), 100, 1, 1000));
   }
 
   /**
@@ -89,7 +73,7 @@ export default function AdminAuditArchiveSection({
   function submitRetention(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const nextRetainLatest = boundedInteger(form.get("retainLatest"), archive.retainLatest);
+    const nextRetainLatest = boundedInteger(form.get("retainLatest"), archive.retainLatest, 1, 1000);
     setRetainLatest(String(nextRetainLatest));
     void onLoadAuditArchiveRetention(nextRetainLatest);
   }
