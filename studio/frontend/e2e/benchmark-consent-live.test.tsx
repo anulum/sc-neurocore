@@ -7,11 +7,14 @@
 // SC-NeuroCore — Benchmark consent against an isolated local databank
 // @vitest-environment happy-dom
 
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it } from "vitest";
-import { fetchDatabank } from "../src/api/client";
+import { fetchDatabank, runBenchmark } from "../src/api/client";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import BenchmarkContribution from "../src/components/BenchmarkContribution";
 
@@ -82,3 +85,105 @@ it("records a single consent while the contribution is being saved", async () =>
     await server.stop();
   }
 }, 90_000);
+
+it("says why a benchmark gave no result and why the databank could not be read, until either succeeds", async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const server = await startCandidateTestServer();
+  // An address where nobody listens.
+  const closed = createServer().listen(0, "127.0.0.1");
+  await once(closed, "listening");
+  const gone = `http://127.0.0.1:${String((closed.address() as AddressInfo).port)}`;
+  closed.close();
+  await once(closed, "close");
+  const dom = window as unknown as Window;
+  const settings = dom.happyDOM.settings.fetch;
+  const former = settings.interceptor;
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const settle = async () => { await act(async () => { await dom.happyDOM.waitUntilComplete(); }); };
+  const alerts = () => [...container.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent);
+  /** The words a request to nobody ends with. */
+  const reasonOf = async (request: () => Promise<unknown>) => request().then(() => "", (failure: unknown) => (failure as Error).message);
+  let release: () => void = () => undefined;
+  try {
+    dom.happyDOM.setURL(gone);
+    const unread = await reasonOf(fetchDatabank);
+    const unmeasured = await reasonOf(() => runBenchmark({ n_channels: 512, n_taps: 32, repeats: 12 }));
+    expect([unread, unmeasured]).not.toContain("");
+    await act(async () => { root.render(<BenchmarkContribution />); });
+    await settle();
+    const databank = `The contributed measurements could not be read: ${unread} Read them again`;
+    expect(alerts()).toEqual([databank]);
+
+    // Nothing is offered for a contribution, and the button can be pressed again.
+    await act(async () => { action("Run on my machine").click(); });
+    await settle();
+    expect(alerts()).toEqual([`The benchmark gave no result: ${unmeasured}`, databank]);
+    expect(container.querySelector("details")).toBeNull();
+    expect(action("Run on my machine").disabled).toBe(false);
+
+    dom.happyDOM.setURL(server.origin);
+    await act(async () => { action("Read them again").click(); });
+    await settle();
+    expect(alerts()).toEqual([`The benchmark gave no result: ${unmeasured}`]);
+    await act(async () => { action("Run on my machine").click(); });
+    expect(alerts()).toEqual([]);
+    await settle();
+    expect(alerts()).toEqual([]);
+    expect(container.querySelector("details")).not.toBeNull();
+
+    // The list of a contribution that is read late does not replace the one that was asked for after it.
+    const held: Promise<void>[] = [new Promise((resolve) => { release = resolve; })];
+    let nextList = server.origin;
+    settings.interceptor = {
+      afterAsyncResponse: async ({ request }) => {
+        if (request.url.endsWith("/api/benchmarks/contribute")) dom.happyDOM.setURL(nextList);
+        if (request.url.endsWith("/api/benchmarks/databank")) await held.shift();
+      },
+    };
+    /** Read the page again and again, each time after React has drawn what arrived: inside one long `act` it draws nothing. */
+    const seen = <Read,>(read: () => Read, timeout = 30_000) => expect.poll(async () => {
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+      return read();
+    }, { timeout });
+    const leaderboard = () => /Databank leaderboard \((\d+)\)/.exec(container.textContent)?.[1];
+    /** Run the benchmark and contribute what it gave. */
+    const contribute = async () => {
+      if (container.querySelector("summary") === null) {
+        await act(async () => { action("Run on my machine").click(); });
+        await seen(() => container.querySelector("summary"), 60_000).not.toBeNull();
+      }
+      container.querySelector("summary")?.click();
+      await act(async () => { action("Contribute").click(); });
+      await seen(() => container.querySelector('[role="status"]')?.textContent).toBe("✓ contributed — thank you");
+    };
+    await contribute();
+    await seen(() => held.length).toBe(0);
+    expect(leaderboard()).toBeUndefined();
+    await contribute();
+    await seen(leaderboard).toBe("2");
+    release();
+    await settle();
+    expect(leaderboard()).toBe("2");
+
+    // A list that cannot be read after a contribution leaves the former one on the page and says so.
+    nextList = gone;
+    await contribute();
+    await settle();
+    expect(alerts()).toEqual([databank]);
+    expect(leaderboard()).toBe("2");
+    dom.happyDOM.setURL(server.origin);
+    await act(async () => { action("Read them again").click(); });
+    await settle();
+    expect(alerts()).toEqual([]);
+    expect(leaderboard()).toBe("3");
+  } finally {
+    release();
+    settings.interceptor = former;
+    await act(async () => { root.unmount(); });
+    container.remove();
+    await server.stop();
+  }
+}, 180_000);

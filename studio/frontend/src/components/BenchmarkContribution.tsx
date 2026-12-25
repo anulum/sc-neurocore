@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Source/config provenance header
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { benchmarkContributionBody } from "../api/benchmarksApi";
 import {
   contributeBenchmark,
@@ -15,6 +15,7 @@ import {
   type BenchmarkSubmission,
   type DatabankLeaderboard,
 } from "../api/client";
+import { failureText } from "../failureText";
 
 /**
  * Interpret the server acknowledgment before hiding the consent preview.
@@ -52,11 +53,25 @@ export default function BenchmarkContribution() {
   const [handle, setHandle] = useState("");
   const [consent, setConsent] = useState<"ready" | "sending" | "saved" | "unconfirmed">("ready");
   const sending = consent === "sending";
+  /** Why the last run gave no result. */
+  const [failure, setFailure] = useState<string | null>(null);
   const [board, setBoard] = useState<DatabankLeaderboard | null>(null);
+  /** Why the databank could not be read the last time it was asked for. */
+  const [boardFailure, setBoardFailure] = useState<string | null>(null);
+  const boardTurn = useRef(0);
 
-  /** Read the contributed databank. */
+  /** Read the contributed databank. Only the latest answer counts, and what was read before stays on a failure. */
   function loadBoard() {
-    void fetchDatabank().then(setBoard).catch(() => { setBoard(null); });
+    boardTurn.current += 1;
+    const turn = boardTurn.current;
+    void fetchDatabank().then(
+      (read) => ({ read, unread: null }),
+      (reason: unknown) => ({ read: null, unread: failureText(reason) }),
+    ).then(({ read, unread }) => {
+      if (turn !== boardTurn.current) return;
+      if (read !== null) setBoard(read);
+      setBoardFailure(unread);
+    });
   }
   useEffect(loadBoard, []);
 
@@ -65,9 +80,9 @@ export default function BenchmarkContribution() {
     setRunning(true);
     setConsent("ready");
     setResult(null);
+    setFailure(null);
     void runBenchmark({ n_channels: 512, n_taps: 32, repeats: 12 })
-      .then(setResult)
-      .catch(() => { setResult(null); })
+      .then(setResult, (reason: unknown) => { setFailure(failureText(reason)); })
       .finally(() => { setRunning(false); });
   }
 
@@ -102,6 +117,8 @@ export default function BenchmarkContribution() {
           {running ? "running…" : "Run on my machine"}
         </button>
       </div>
+
+      {failure !== null && <p role="alert">The benchmark gave no result: {failure}</p>}
 
       {result && (
         <div style={{ display: "grid", gap: 3, marginBottom: 8 }}>
@@ -159,7 +176,14 @@ export default function BenchmarkContribution() {
       )}
 
       {consent === "saved" && (
-        <div style={{ fontSize: "var(--fs-body)", color: "var(--success)" }}>✓ contributed — thank you</div>
+        <div role="status" style={{ fontSize: "var(--fs-body)", color: "var(--success)" }}>✓ contributed — thank you</div>
+      )}
+
+      {boardFailure !== null && (
+        <p role="alert">
+          The contributed measurements could not be read: {boardFailure}{" "}
+          <button type="button" onClick={loadBoard}>Read them again</button>
+        </p>
       )}
 
       {board && board.count > 0 && (

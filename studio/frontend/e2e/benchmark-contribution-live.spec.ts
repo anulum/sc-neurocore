@@ -50,3 +50,21 @@ test("previews the actual benchmark contribution before opting in", async ({ pag
   await expect(leaderboard).toBeVisible();
   await expect(page.getByText(new RegExp(contributionHandle, "u"))).toBeVisible();
 });
+
+test("a benchmark that gives no result says why, and nothing is offered for a contribution", async ({ page, context }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await page.getByRole("tab", { name: "Synaptic delays", exact: true }).click();
+  const run = page.getByRole("button", { name: "Run on my machine", exact: true });
+  const failed = page.getByRole("alert").filter({ hasText: /^The benchmark gave no result: ./u });
+  const offer = page.getByText("Contribute to the databank (opt-in) — review exactly what is sent", { exact: true });
+  await expect(run).toBeEnabled();
+  await context.setOffline(true);
+  await run.click();
+  await expect(failed).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await context.setOffline(false);
+  await run.click();
+  await expect(offer).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
