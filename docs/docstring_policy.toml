@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6052
+expected_file_count = 6053
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24239,3 +24239,7 @@ rationale = "Real settings are admitted once, and again after every change; Juli
 [[file]]
 path = "tests/test_conversion_julia_startup.py"
 rationale = "Julia starts as configured or is refused with the reason, also for a boundary of another ABI."
+
+[[file]]
+path = "tests/test_schema_validator_file_discovery.py"
+rationale = "The validator names the schema file that an installation lacks."

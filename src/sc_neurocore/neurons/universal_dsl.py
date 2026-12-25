@@ -76,6 +76,7 @@ from __future__ import annotations
 
 import json
 import logging
+import tomllib
 from copy import deepcopy
 from pathlib import Path
 from typing import Any
@@ -106,19 +107,7 @@ _SCHEMA_DIR = Path(__file__).parent / "model_schemas"
 
 
 def _load_toml(path: Path) -> dict[str, Any]:
-    """Load a TOML file, using tomllib (3.11+) or tomli fallback."""
-    import sys
-
-    if sys.version_info >= (3, 11):
-        import tomllib
-    else:
-        try:
-            import tomli as tomllib  # type: ignore[no-redef]
-        except ImportError as exc:
-            raise ImportError(
-                "Python <3.11 requires the 'tomli' package for TOML support. "
-                "Install with: pip install tomli"
-            ) from exc
+    """Load a TOML schema file."""
     with open(path, "rb") as f:
         return tomllib.load(f)
 

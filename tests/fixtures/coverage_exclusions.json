@@ -470,11 +470,6 @@
    "code_sha256": "a1ce0d1e1bda30a92a5c94dd3167b530a8acf0da23f86623c094cde2b5164bdc"
   },
   {
-   "path": "src/sc_neurocore/compiler/platforms/registry.py",
-   "function": "<module>",
-   "code_sha256": "4c0123a319584d05c125d5a8d8c010d4538a8787fa882c04d1f2ef6c66cee1fd"
-  },
-  {
    "path": "src/sc_neurocore/doctor/diagnose.py",
    "function": "_check_hardware",
    "code_sha256": "675c27cf4847cf5fe49a5f482bda542d78000419b6e9638d968a5435457c5b93"

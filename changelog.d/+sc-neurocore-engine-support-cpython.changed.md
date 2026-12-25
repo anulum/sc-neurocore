@@ -35,12 +35,8 @@ version classifier. CPython 3.15 is already released, but not every optional dep
   outputs drop the Python version their metadata still named. Notebook 17's reservoir now emits no spikes and
   scores at chance; it does the same on CPython 3.12, so the cause predates this switch and is tracked
   separately.
-- The version checks, `tomli` and `importlib.abc` fallbacks for older Pythons are removed from 17 modules,
-  with their three coverage pragmas and the test that replaced the configuration validator's TOML loader. Sphinx
-  links to the Python 3.14 documentation. Five modules keep their fallbacks, and their tests keep the old
-  substitutes that reach them, for the modernisation series: the omitted `conversion/if_julia_configuration.py`,
-  where the exclusion ratchet admits only deletions; `compiler/platforms/registry.py`,
-  `neurons/schema_validator.py` and `neurons/universal_dsl.py`, whose digests five co-simulation receipts bind;
-  and `tools/docstring_policy_scope.py`, whose change also runs the native Go and Rust documentation ratchets.
+- The version checks, `tomli` and `importlib.abc` fallbacks for older Pythons are removed from 22 modules,
+  with their four coverage pragmas and the tests that reached them through a replaced TOML loader or a pretended
+  Python version. Sphinx links to the Python 3.14 documentation.
 - The ruff target stays `py310` until a separate series applies the Python 3.14 rules, because every file those
   rules change must first meet the docstring policy. The test suite's own `tomli` fallbacks go with that series.

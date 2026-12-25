@@ -49,16 +49,12 @@ Supported Platform Classes
 
 from __future__ import annotations
 
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
 from ..verilog_compiler_config import Q88
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - exercised on Python < 3.11
-    import tomli as tomllib  # type: ignore[no-redef]
 
 
 # ── Type aliases ─────────────────────────────────────────────────────

@@ -363,7 +363,6 @@ DEP001 = [
     "scpn_evo2_real_interface",
     "scpn_opentrions_verify",
     "setuptools",
-    "tomli",
     "tonic",
     "torchvision",
     "wandb",
@@ -389,7 +388,6 @@ DEP003 = [
     "psutil",
     "sc_neurocore_engine",
     "setuptools",
-    "tomli",
     "torchvision",
 ]
 

@@ -37,6 +37,7 @@ import json
 import keyword
 import logging
 import re
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -267,10 +268,6 @@ def validate_schema(name: str) -> list[SchemaError]:
     json_data = None
 
     if has_toml:
-        try:
-            import tomllib
-        except ModuleNotFoundError:
-            import tomli as tomllib  # type: ignore[no-redef]
         with open(toml_path, "rb") as f:
             toml_data = tomllib.load(f)
         errors.extend(validate_schema_dict(toml_data, f"{name}.toml"))

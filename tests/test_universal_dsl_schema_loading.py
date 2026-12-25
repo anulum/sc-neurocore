@@ -10,10 +10,7 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-import subprocess
-import sys
 
 import pytest
 
@@ -88,33 +85,3 @@ class TestSchemaLoading:
         """Check that a missing explicit schema path raises ``FileNotFoundError``."""
         with pytest.raises(FileNotFoundError, match="Schema file not found"):
             load_schema(tmp_path / "missing.json")
-
-    def test_toml_loader_reads_the_same_schema_through_tomli(self, tmp_path: Path) -> None:
-        """Check that the loader's ``tomli`` path reads what ``tomllib`` reads.
-
-        No supported Python takes that path by itself, so an interpreter of its own reports
-        version 3.10 to the loader. It imports ``tomli`` first: the compiled package holds
-        only the code for the Python that really runs.
-        """
-        schema_path = tmp_path / "fallback.toml"
-        schema_path.write_text(
-            '[metadata]\nschema_version = 1\nname = "Fallback"\n'
-            '[state]\nv = 0.0\n[dynamics]\nv = "I"\n',
-            encoding="utf-8",
-        )
-        code = (
-            "import json, sys, tomli\n"
-            "from sc_neurocore.neurons.universal_dsl import load_schema\n"
-            "sys.modules.pop('tomllib', None)\n"
-            "sys.version_info = (3, 10)\n"
-            "schema = load_schema(sys.argv[1])\n"
-            "print(json.dumps([schema, 'tomllib' in sys.modules]))\n"
-        )
-        loaded = subprocess.run(
-            [sys.executable, "-c", code, str(schema_path)],
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
-        assert loaded.returncode == 0, loaded.stderr
-        assert json.loads(loaded.stdout) == [load_schema(schema_path), False]

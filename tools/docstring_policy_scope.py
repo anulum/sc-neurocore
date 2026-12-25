@@ -13,13 +13,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import hashlib
 from pathlib import PurePosixPath
-import sys
+import tomllib
 from typing import cast
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 
 class PolicyError(ValueError):

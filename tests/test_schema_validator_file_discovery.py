@@ -6,63 +6,64 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Schema validator file discovery tests
 
-"""Validate missing schema files and one-sided TOML or JSON variants."""
+"""An installation without one or both files of a bundled schema says which is missing."""
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
-from sc_neurocore.neurons import schema_validator
 from sc_neurocore.neurons.schema_validator import validate_schema
-from tests.schema_validator_contract_support import (
-    _levels,
-    _valid_schema,
-    _write_schema_files,
+from tests.studio_linked_installation import linked_installation, run_in_installation
+
+_NAME = "escape_rate"
+_FILES = {suffix: f"neurons/model_schemas/{_NAME}.{suffix}" for suffix in ("toml", "json")}
+_VALIDATE = """
+import json
+import sys
+
+from sc_neurocore.neurons import schema_validator
+
+found = schema_validator.validate_schema(sys.argv[1])
+print(json.dumps({
+    "module": schema_validator.__file__,
+    "found": [[error.level, error.message] for error in found],
+}))
+"""
+
+
+@pytest.mark.parametrize(
+    ("missing", "level", "message"),
+    [
+        (("json",), "warning", f"Missing JSON version for '{_NAME}'"),
+        (("toml",), "warning", f"Missing TOML version for '{_NAME}'"),
+        (("toml", "json"), "error", f"No schema files found for '{_NAME}'"),
+    ],
+    ids=["json", "toml", "both"],
 )
-
-
-def test_validate_schema_reports_no_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """A name with neither TOML nor JSON present yields a single not-found error."""
-    monkeypatch.setattr(schema_validator, "_SCHEMAS_DIR", tmp_path)
-
-    errors = validate_schema("ghost")
-
-    assert _levels(errors, "No schema files found for 'ghost'")
-
-
-def test_validate_schema_warns_when_json_variant_missing(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+def test_a_missing_schema_file_is_named(
+    tmp_path: Path, missing: tuple[str, ...], level: str, message: str
 ) -> None:
-    """A TOML-only schema warns that the JSON variant is missing and exercises tomli."""
-    monkeypatch.setattr(schema_validator, "_SCHEMAS_DIR", tmp_path)
-    monkeypatch.setitem(sys.modules, "tomllib", None)
-    toml_text = (
-        '[metadata]\nschema_version = 1\nname = "tonly"\n'
-        "[state]\nv = 0.0\n"
-        '[dynamics]\nv = "v + I"\n'
-        '[integration]\ndt = 0.1\nmethod = "euler"\n'
+    """The file that is left is still read and validated, and it holds no other fault."""
+    source = linked_installation(
+        tmp_path,
+        real_files=["neurons/schema_validator.py"],
+        withheld=[_FILES[suffix] for suffix in missing],
     )
-    _write_schema_files(tmp_path, "tonly", toml=toml_text, data=None)
 
-    errors = validate_schema("tonly")
+    answer = run_in_installation(source, _VALIDATE, _NAME)
 
-    assert _levels(errors, "Missing JSON version for 'tonly'")
+    assert Path(answer["module"]).is_relative_to(source)
+    assert answer["found"] == [[level, message]]
 
 
-def test_validate_schema_warns_when_toml_variant_missing(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """A JSON-only schema warns that the TOML variant is missing."""
-    monkeypatch.setattr(schema_validator, "_SCHEMAS_DIR", tmp_path)
-    json_data = _valid_schema()
-    json_data["metadata"]["name"] = "jonly"
-    _write_schema_files(tmp_path, "jonly", toml=None, data=json_data)
+def test_a_complete_schema_has_no_finding() -> None:
+    """Both files of the same schema are bundled, valid and equal."""
+    assert validate_schema(_NAME) == []
 
-    errors = validate_schema("jonly")
 
-    assert _levels(errors, "Missing TOML version for 'jonly'")
+def test_an_unknown_name_has_no_schema_files() -> None:
+    """A name that no file carries yields one error."""
+    (error,) = validate_schema("ghost")
+    assert (error.level, error.message) == ("error", "No schema files found for 'ghost'")
