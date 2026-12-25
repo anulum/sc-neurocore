@@ -158,8 +158,8 @@ inputs is what the SymbiYosys proofs below do for the generated RTL.
 
 ## Integration with FPGA Formal Verification
 
-SC-NeuroCore also provides 94 SymbiYosys proof jobs and 614 formal statements
-(417 assert, 134 assume, 63 cover) for RTL-level verification of generated
+SC-NeuroCore also provides 94 SymbiYosys proof jobs and 634 formal statements
+(428 assert, 135 assume, 71 cover) for RTL-level verification of generated
 Verilog.
 The temporal properties here verify the *algorithm*; SymbiYosys verifies
 the *hardware implementation*.

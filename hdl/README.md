@@ -86,6 +86,21 @@ settle is a question of structure: `tests/test_clock_crossing_primitives.py` rea
 the netlist. `tests/test_async_fifo_rtl.py` simulates 2 to 32 words and runs both the bench
 and the proof on faulty versions, which they must refuse.
 
+## Reward-modulated synapse
+
+`sc_rstdp_synapse.v` changes its weight without a host. Spike pairs write an
+eligibility trace, and a signed `reward` turns the trace into a change of the
+weight between 0 and `W_MAX`. The eligibility is held with twice the fraction
+bits of the ports, because the amplitudes of the rule are only a few units of
+Q8.8, and it decays to zero from both signs. The header of the module gives the
+equations of one clock.
+
+`hdl/formal/rstdp_synapse.sby` proves them for every sequence of spikes, rewards
+and resets, for the default parameters and for an 8-bit synapse. The task `cover`
+shows that the bounds, simultaneous spikes and a forgotten depression are reached.
+`pytest tests/test_rstdp_synapse_rtl.py` compares the module with an integer model
+in other formats and measures the time constants of its traces.
+
 ## SHD inference core
 
 `sc_shd_int_core.v` runs the SHD speech network with integer axonal delays

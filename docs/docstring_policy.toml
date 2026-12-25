@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6036
+expected_file_count = 6037
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24175,3 +24175,7 @@ rationale = "Describe saved Studio projects by their digests."
 [[file]]
 path = "tests/test_studio_evidence_record_refusals.py"
 rationale = "Send records that cannot go into an evidence bundle and read why they are refused."
+
+[[file]]
+path = "tests/test_rstdp_synapse_rtl.py"
+rationale = "Compare the reward-modulated synapse with an integer model and with its time constants."

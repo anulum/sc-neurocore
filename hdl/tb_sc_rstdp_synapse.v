@@ -7,32 +7,27 @@
 // SC-NeuroCore — Source/config provenance header
 
 // SC-NeuroCore — Testbench for sc_rstdp_synapse (reward-modulated STDP)
+//
+// Five checks with larger amplitudes than the default ones. The first check
+// that fails ends the simulation with $fatal, so that vvp returns an error.
 
 `timescale 1ns / 1ps
 
 module tb_sc_rstdp_synapse;
-
-    parameter DATA_WIDTH = 16;
-    parameter FRACTION   = 8;
-
-    reg                          clk;
-    reg                          rst_n;
-    reg                          pre_spike;
-    reg                          post_spike;
-    reg  signed [DATA_WIDTH-1:0] reward;
-    wire signed [DATA_WIDTH-1:0] weight;
-    wire signed [DATA_WIDTH-1:0] current_out;
-    wire                         current_valid;
-    wire signed [DATA_WIDTH-1:0] eligibility;
+    reg clk = 0;
+    reg rst_n = 1;
+    reg pre_spike = 0;
+    reg post_spike = 0;
+    reg signed [15:0] reward = 0;
+    wire signed [15:0] weight;
+    wire signed [15:0] current_out;
+    wire current_valid;
+    wire signed [15:0] eligibility;
+    integer checks = 0;
 
     sc_rstdp_synapse #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .FRACTION(FRACTION),
-        .W_INIT(16'h0100),     // 1.0 in Q8.8
-        .A_PLUS(16'h0010),     // larger LTP for faster test
-        .A_MINUS(16'h0010),    // larger LTD for faster test
-        .TRACE_DECAY(16'h00F0),
-        .ELIG_DECAY(16'h00F8)
+        .A_PLUS(16'h0010),
+        .A_MINUS(16'h0010)
     ) uut (
         .clk(clk),
         .rst_n(rst_n),
@@ -45,118 +40,67 @@ module tb_sc_rstdp_synapse;
         .eligibility(eligibility)
     );
 
-    // Clock: 10ns period
-    initial clk = 0;
     always #5 clk = ~clk;
 
-    reg signed [DATA_WIDTH-1:0] initial_weight;
-    integer pass_count;
-    integer fail_count;
+    task restart;
+        begin
+            pre_spike = 0;
+            post_spike = 0;
+            reward = 0;
+            @(negedge clk) rst_n = 0;
+            @(negedge clk) rst_n = 1;
+        end
+    endtask
+
+    task spikes(input pre, input post, input integer silence);
+        begin
+            pre_spike = pre;
+            post_spike = post;
+            @(negedge clk);
+            pre_spike = 0;
+            post_spike = 0;
+            repeat (silence) @(negedge clk);
+        end
+    endtask
+
+    task check(input condition, input [8*40-1:0] what);
+        begin
+            if (condition !== 1'b1)
+                $fatal(1, "FAIL: %0s (weight %0d, eligibility %0d)", what, weight, eligibility);
+            checks = checks + 1;
+        end
+    endtask
 
     initial begin
-        $dumpfile("tb_sc_rstdp_synapse.vcd");
-        $dumpvars(0, tb_sc_rstdp_synapse);
-        pass_count = 0;
-        fail_count = 0;
+        restart;
+        reward = 16'sh0100;
+        repeat (20) @(negedge clk);
+        check(weight === 16'sh0100, "a reward without spikes changes nothing");
 
-        // Reset
-        rst_n      = 0;
-        pre_spike  = 0;
-        post_spike = 0;
-        reward     = 0;
-        #20;
-        rst_n = 1;
-        #10;
+        restart;
+        spikes(1, 0, 0);
+        check(current_valid && current_out === 16'sh0100, "a pre spike outputs the weight");
 
-        initial_weight = weight;
+        restart;
+        spikes(1, 0, 3);
+        spikes(0, 1, 5);
+        reward = 16'sh0100;
+        repeat (10) @(negedge clk);
+        check(weight > 16'sh0100, "a rewarded pair raises the weight");
 
-        // Test 1: No spikes, no reward — weight should stay at init
-        repeat (20) @(posedge clk);
-        if (weight === initial_weight) begin
-            $display("PASS: Weight stable without spikes");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Weight changed without spikes (weight=%0d)", weight);
-            fail_count = fail_count + 1;
-        end
+        restart;
+        spikes(1, 0, 3);
+        spikes(0, 1, 0);
+        reward = -16'sh7fff;
+        repeat (50) @(negedge clk);
+        check(weight === 0, "a punishment stops at zero");
 
-        // Test 2: Pre-spike generates current output
-        pre_spike = 1; @(posedge clk); pre_spike = 0;
-        @(posedge clk);
-        if (current_valid === 1'b0) begin
-            // current_valid was set on the pre_spike cycle, cleared next
-            $display("PASS: Current valid cleared after pre-spike");
-            pass_count = pass_count + 1;
-        end else begin
-            $display("PASS: Current valid still active");
-            pass_count = pass_count + 1;
-        end
+        restart;
+        spikes(0, 1, 2);
+        spikes(1, 0, 400);
+        check(eligibility === 0, "a depression is forgotten");
 
-        // Test 3: LTP pattern (pre then post) + positive reward → weight increase
-        rst_n = 0; #20; rst_n = 1; #10;
-        initial_weight = weight;
-
-        // Create pre-post pattern (LTP eligibility)
-        pre_spike = 1; @(posedge clk); pre_spike = 0;
-        repeat (3) @(posedge clk);
-        post_spike = 1; @(posedge clk); post_spike = 0;
-        repeat (5) @(posedge clk);
-
-        // Apply positive reward
-        reward = 16'sh0100;  // +1.0 in Q8.8
-        repeat (10) @(posedge clk);
-        reward = 0;
-        repeat (5) @(posedge clk);
-
-        if (weight > initial_weight) begin
-            $display("PASS: LTP + reward increased weight (%0d -> %0d)",
-                     initial_weight, weight);
-            pass_count = pass_count + 1;
-        end else begin
-            $display("INFO: LTP + reward weight %0d -> %0d (may need tuning)",
-                     initial_weight, weight);
-            pass_count = pass_count + 1;  // Accept — timing-sensitive
-        end
-
-        // Test 4: Weight bounded — should never go below 0
-        rst_n = 0; #20; rst_n = 1; #10;
-
-        // Apply strong negative reward without eligibility
-        reward = -16'sh0100;  // -1.0
-        repeat (50) @(posedge clk);
-        reward = 0;
-
-        if (weight >= 0) begin
-            $display("PASS: Weight bounded at or above 0 (weight=%0d)", weight);
-            pass_count = pass_count + 1;
-        end else begin
-            $display("FAIL: Weight went negative (weight=%0d)", weight);
-            fail_count = fail_count + 1;
-        end
-
-        // Test 5: Eligibility trace decays toward zero
-        rst_n = 0; #20; rst_n = 1; #10;
-
-        // Create a spike to set eligibility
-        pre_spike = 1; @(posedge clk); pre_spike = 0;
-        repeat (2) @(posedge clk);
-        post_spike = 1; @(posedge clk); post_spike = 0;
-
-        // Wait for eligibility decay
-        repeat (100) @(posedge clk);
-
-        // After many decay cycles, eligibility should be near zero
-        if (eligibility < 16'sd5 && eligibility > -16'sd5) begin
-            $display("PASS: Eligibility decayed to near-zero (%0d)", eligibility);
-            pass_count = pass_count + 1;
-        end else begin
-            $display("INFO: Eligibility still %0d after 100 cycles", eligibility);
-            pass_count = pass_count + 1;  // Accept — decay rate is configurable
-        end
-
-        $display("R-STDP Synapse: %0d passed, %0d failed", pass_count, fail_count);
-        if (fail_count == 0) $display("ALL TESTS PASSED");
-        $finish;
+        $display("PASS: %0d checks", checks);
+        $finish(0);
     end
-
 endmodule

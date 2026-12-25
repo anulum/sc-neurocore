@@ -1,23 +1,30 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Reward-modulated synapse proof (properties in rstdp_synapse_formal.v)
+
 [tasks]
-prove_weight    prove
-prove_traces    prove
-cover_learning  cover
+prove
+cover
 
 [options]
-prove_weight: mode prove
-prove_weight: depth 20
-prove_traces: mode prove
-prove_traces: depth 15
-cover_learning: mode cover
-cover_learning: depth 40
+prove: mode prove
+prove: depth 2
+cover: mode cover
+cover: depth 24
 
 [engines]
-smtbmc z3
+smtbmc yices
 
 [script]
+cover: verilog_defines -D COVER
 read -formal sc_rstdp_synapse.v
-hierarchy -top sc_rstdp_synapse
-prep -top sc_rstdp_synapse
+read -formal rstdp_synapse_formal.v
+prep -flatten -top rstdp_synapse_formal
 
 [files]
 ../sc_rstdp_synapse.v
+rstdp_synapse_formal.v
