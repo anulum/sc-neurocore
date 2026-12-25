@@ -88,6 +88,7 @@
     "e2e/training-conversion-live.spec.ts",
     "e2e/hardware-catalogue-live.spec.ts",
     "e2e/nir-installed.spec.ts",
+    "e2e/project-restart-installed.spec.ts",
     "scripts/normalize-federation-types.ts",
     "scripts/normalize-federation-types.node-test.ts",
     "scripts/verify-installed-journeys.ts",

@@ -36,6 +36,7 @@ export default defineConfig({
     "network-canvas-live.spec.ts",
     "network-notebook-live.spec.ts",
     "nir-installed.spec.ts",
+    "project-restart-installed.spec.ts",
     "notebook-export-live.spec.ts",
     "operator-readiness-live.spec.ts",
     "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",

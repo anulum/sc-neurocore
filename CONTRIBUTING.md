@@ -402,6 +402,12 @@ selections, including filters forwarded through npm. The inventory lists
 manual render timings separately. Discovery checks selection only. The
 browser reports record which cases passed.
 
+The installed Chromium profile also checks project recovery across a desktop
+service restart. It saves a two-equation project through the workbench, closes
+the browser and service, and opens the saved revision in a fresh browser on
+the same desktop profile. Each export must match the analytic solution at
+all 20 sample times, and the two CSV files must be byte-identical.
+
 ### Studio accessibility scan
 
 The native Studio browser job checks the production frontend against a real

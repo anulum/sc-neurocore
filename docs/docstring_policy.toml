@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6122
+expected_file_count = 6123
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -295,6 +295,10 @@ rationale = "Keep the lazy public bridge imports documented for installed client
 [[file]]
 path = "src/scpn_neurocore/receiver.py"
 rationale = "Describe paired decoding, cell limits and consistency checks."
+
+[[file]]
+path = "studio/frontend/e2e/installed_project_server.py"
+rationale = "Keep one installed Studio backend alive while its browser owns the input pipe."
 
 [[file]]
 path = "tests/clock_crossing_netlist.py"
