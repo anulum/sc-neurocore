@@ -397,17 +397,20 @@ function projectionWithUpdates(projection: ProjectionEdge, updates: Partial<Proj
 /**
  * A graph was imported.
  *
- * @param graph - The imported network.
+ * @param graph - The imported network, with its step in milliseconds.
+ * @param stepOf - Writes a step in milliseconds as the open experiment counts it.
  * @returns The patch, replacing the canvas entirely.
  */
-export function studioGraphImportedState(graph: NetworkGraph): StudioGraphImportedStatePatch {
+export function studioGraphImportedState(
+  graph: NetworkGraph, stepOf: (milliseconds: number) => number,
+): StudioGraphImportedStatePatch {
   return {
     activeTab: "canvas",
     graphPopulations: graph.populations,
     graphProjections: graph.projections,
     // What was selected has left with the network it belonged to.
     selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
-    ...(graph.dt === undefined ? {} : { dt: graph.dt }),
+    ...(graph.dt === undefined ? {} : { dt: stepOf(graph.dt) }),
     ...(graph.duration === undefined ? {} : { duration: graph.duration }),
     ...(graph.seed === undefined ? {} : { seed: graph.seed }),
   };

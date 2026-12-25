@@ -242,11 +242,13 @@ describe("Studio graph request builders", () => {
       graphProjections: [projection],
       selectedPopulationId: null, selectedPopulationIds: [], selectedProjectionId: null,
     };
-    expect(studioGraphImportedState(imported)).toEqual(read);
-    // The timestep, duration and seed a graph states come with it.
-    expect(studioGraphImportedState({ ...imported, dt: 0.5, duration: 40, seed: 9 })).toEqual({
+    const inSeconds = (step: number) => step / 1000;
+    // A graph that states no step leaves the one of the open experiment alone.
+    expect(studioGraphImportedState(imported, inSeconds)).toEqual(read);
+    // The timestep, duration and seed a graph states come with it, the step as the open experiment counts it.
+    expect(studioGraphImportedState({ ...imported, dt: 0.5, duration: 40, seed: 9 }, inSeconds)).toEqual({
       ...read,
-      dt: 0.5,
+      dt: 0.0005,
       duration: 40,
       seed: 9,
     });

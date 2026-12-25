@@ -522,10 +522,8 @@ export function createStudioGraphActions(
       const imported = await apiImportNIR(request);
       if (!wanted()) return;
       imports += 1;
-      const { dt } = imported.graph;
       set((prev) => ({
-        ...studioGraphImportedState(imported.graph),
-        ...(dt === undefined ? {} : { dt: stepOfNetwork(dt, prev) }),
+        ...studioGraphImportedState(imported.graph, (step) => stepOfNetwork(step, prev)),
         graphNotice: networkNirImportNotice(imported),
         // The file brings its own timestep, duration and seed, and Undo gives back those it replaced.
         graphHistory: graphEditRecorded(prev.graphHistory, studioGraphRunSnapshotFrom(prev)),
