@@ -38,7 +38,7 @@ export function createStoreArtifactDownloader(
     set(plan.startState);
     try {
       const payload = await fetchStudioJobArtifact(plan.jobId, plan.relativePath);
-      await plan.writePayload(payload, (checked, path) => { if (theirs()) downloadBrowserArtefact(checked, path); });
+      await plan.writePayload(payload, (checked, name) => { if (theirs()) downloadBrowserArtefact(checked, name); });
     } catch (error: unknown) {
       if (theirs() && latest.get(surface) === token
         && evidenceBundleDownloadSelection(surface, get()).bundle === bundle) {

@@ -41,7 +41,7 @@ import type {
   StudioJobStatus,
   StudioOperatorStatus,
 } from "./api/client";
-import { downloadBrowserArtefact } from "./browserArtefactDownload";
+import { artefactDownloadName, downloadBrowserArtefact } from "./browserArtefactDownload";
 import { sha256Blob } from "./trainingRestore";
 
 /** Which part of the Studio a bundle is about. */
@@ -92,8 +92,8 @@ export interface EvidenceBundleDownloadSelection {
   error: EvidenceBundleDownloadErrorKey;
 }
 
-/** How a fetched artefact reaches the reader's disk. */
-export type EvidenceBundleArtefactDownloader = (payload: Blob, relativePath: string) => void;
+/** How a fetched artefact reaches the reader's disk, under the name it is saved as. */
+export type EvidenceBundleArtefactDownloader = (payload: Blob, name: string) => void;
 
 /**
  * There is nothing to download, and why.
@@ -388,6 +388,25 @@ export function evidenceBundleArtifactDownloadFailureState(
 }
 
 /**
+ * Name the file one artefact of a bundle is saved as.
+ *
+ * A bundle holds the files of several jobs, and jobs of one kind leave files
+ * of the same names. Such a file is saved under its place in the bundle, which
+ * names the job; every other file keeps its own name. Names that differ only
+ * in upper and lower case count as the same, as they do on many disks.
+ *
+ * @param relativePath - The artefact's path in the bundle.
+ * @param declaredPaths - The path of every file the bundle declares; what is no text is no path.
+ * @returns The name, without a folder.
+ */
+export function evidenceArtefactName(relativePath: string, declaredPaths: readonly unknown[]): string {
+  const name = artefactDownloadName(relativePath);
+  const alike = declaredPaths.filter((path) => typeof path === "string"
+    && artefactDownloadName(path).toLowerCase() === name.toLowerCase());
+  return alike.length < 2 ? name : relativePath.replace(/^evidence\/(?:jobs\/)?/u, "").replaceAll("/", ".");
+}
+
+/**
  * Decide whether an artefact can be downloaded, and from which job.
  *
  * A plan rather than an action: the decision is the part with rules in it, and
@@ -427,6 +446,7 @@ export function evidenceBundleArtifactDownloadPlan(
   }
   const expectedSize = artifact.size_bytes;
   const expectedHash = artifact.sha256;
+  const name = evidenceArtefactName(relativePath, bundle.artifact_paths);
   return {
     available: true,
     failureState: (error) => evidenceBundleArtifactDownloadFailureState(surface, error),
@@ -436,7 +456,7 @@ export function evidenceBundleArtifactDownloadPlan(
     writePayload: async (payload, downloader = downloadBrowserArtefact) => {
       if (payload.size !== expectedSize) throw new Error("Evidence artefact size mismatch");
       if (await sha256Blob(payload) !== expectedHash) throw new Error("Evidence artefact SHA-256 mismatch");
-      downloader(payload, relativePath);
+      downloader(payload, name);
     },
   };
 }

@@ -116,6 +116,8 @@ Open the saved file to check it exists and is readable. A queued item or a
 browser download acknowledgement does not independently prove disk persistence.
 If a bundle artefact download fails its declared size/SHA-256 check, no verified
 file is offered; keep the error and retry the same export context.
+When several files of a bundle share a name, such as the records of its jobs,
+each is saved under a name that begins with its job.
 
 Changing an experiment withdraws dependent completion. Historical downloads
 remain historical; downloading an older synthesis artefact does not qualify the

@@ -274,6 +274,20 @@ describe("a bundle", () => {
     const files = [...entries, { bundle_path: "evidence/manifest.json", sha256: createHash("sha256").update(manifest).digest("hex"), size_bytes: manifest.length }];
     expect(rows(".admin-artifact-row")).toEqual(files.map((file) => ["file", file.bundle_path, `${file.size_bytes} B - sha ${file.sha256.slice(0, 12)}`]));
     expect(files).toHaveLength(9);
+
+    // Both jobs left a record, and each saved file says whose it is; a file that is alone with its name keeps it.
+    const digests = new Map(files.map((file) => [file.bundle_path, file.sha256]));
+    for (const [path, name] of [
+      [record(compiled), `${compiled.job_id}.record.json`], [record(failed), `${failed.job_id}.record.json`],
+      [`evidence/jobs/${compiled.job_id}/artifacts/compiler/result.json`, "result.json"],
+    ] as const) {
+      saved.length = 0;
+      button(`Download evidence artefact ${path}`).click();
+      await shows(() => saved.length > 0 || warnings().length > 0);
+      expect(warnings()).toEqual([]);
+      expect(saved.map((file) => file.name)).toEqual([name]);
+      expect(createHash("sha256").update(Buffer.from(await saved[0]?.bytes ?? new ArrayBuffer(0))).digest("hex")).toBe(digests.get(path));
+    }
   }, 90_000);
 
   it("gives way to the next one, whose form and jobs are locked while it is on its way", async () => {

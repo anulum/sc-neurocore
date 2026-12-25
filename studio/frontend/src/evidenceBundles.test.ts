@@ -19,6 +19,7 @@ import {
   adminEvidenceBundleCreatedState,
   adminEvidenceBundleFailureState,
   adminEvidenceBundleLoadingState,
+  evidenceArtefactName,
   evidenceBundleArtifactDownloadPlan,
   evidenceBundleArtifactDownloadFailureState,
   evidenceBundleArtifactDownloadStartState,
@@ -306,10 +307,10 @@ describe("evidence bundle surface helpers", () => {
       throw new Error("expected available evidence bundle artifact plan");
     }
 
-    const downloads: { payload: Blob; relativePath: string }[] = [];
+    const downloads: { payload: Blob; name: string }[] = [];
     const payload = new Blob(["manifest"], { type: "application/json" });
-    await plan.writePayload(payload, (downloadedPayload, relativePath) => {
-      downloads.push({ payload: downloadedPayload, relativePath });
+    await plan.writePayload(payload, (downloadedPayload, name) => {
+      downloads.push({ payload: downloadedPayload, name });
     });
 
     expect(plan.jobId).toBe("sj_bundle");
@@ -318,10 +319,27 @@ describe("evidence bundle surface helpers", () => {
     expect(plan.failureState(new Error("download failed"))).toEqual({
       projectEvidenceBundleError: "download failed",
     });
-    expect(downloads).toEqual([{
-      payload,
-      relativePath: "evidence/manifest.json",
-    }]);
+    expect(downloads).toEqual([{ payload, name: "manifest.json" }]);
+  });
+
+  it("saves files that share a name under names that say whose they are, and every other file under its own", () => {
+    const paths = [
+      "evidence/project.json",
+      ...["sj_ice40", "sj_ecp5", "sj_gowin"].flatMap((job) => [
+        `evidence/jobs/${job}/record.json`, `evidence/jobs/${job}/artifacts/synthesis/result.json`,
+      ]),
+      "evidence/jobs/sj_ice40/artifacts/synthesis/ice40.json", "evidence/jobs/sj_ecp5/artifacts/synthesis/ecp5.json",
+      "evidence/jobs/sj_gowin/artifacts/netlist/Project.json", "evidence/manifest.json",
+    ];
+    const names = paths.map((path) => evidenceArtefactName(path, [null, ...paths, 7]));
+    expect(names).toEqual([
+      "project.json",
+      "sj_ice40.record.json", "sj_ice40.artifacts.synthesis.result.json",
+      "sj_ecp5.record.json", "sj_ecp5.artifacts.synthesis.result.json",
+      "sj_gowin.record.json", "sj_gowin.artifacts.synthesis.result.json",
+      "ice40.json", "ecp5.json", "sj_gowin.artifacts.netlist.Project.json", "manifest.json",
+    ]);
+    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(paths.length);
   });
 
   it("plans an unavailable evidence artifact download without a bundle", () => {
