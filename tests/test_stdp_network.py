@@ -180,11 +180,19 @@ def test_the_rule_is_validated_and_quantised() -> None:
         {"tau": 0.0},
         {"w_min": 1.0, "w_max": 0.5},
         {"a_minus": float("nan")},
+        {"a_plus": True},
+        {"w_max": "1"},
     ):
         with pytest.raises(ValueError, match="STDP"):
             STDPRule(**bad)
     with pytest.raises(ValueError, match="rounds to zero"):
         STDPRule(a_plus=0.001).quantised(16, 8)
+    with pytest.raises(ValueError, match=r"^STDP decay exp\(-1/0.1\) rounds to zero"):
+        STDPRule(tau=0.1).quantised(16, 8)
+    for name, value in (("w_max", 128.0), ("w_min", -128.5), ("a_plus", 1e6)):
+        with pytest.raises(ValueError, match=f"^STDP {name} does not fit Q8.8$"):
+            STDPRule(**{name: value}).quantised(16, 8)
+    assert STDPRule(w_min=-128.0, w_max=127.99).quantised(16, 8).w_min == -(2**15)
     words = _RULE.quantised(16, 8)
     assert (words.decay, words.a_plus, words.a_minus, words.w_max) == (183, 20, 13, 384)
 

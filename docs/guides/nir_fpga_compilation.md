@@ -357,7 +357,9 @@ any partial HDL artefact is emitted.
 Input and Output nodes are graph boundaries. Adjacent Scale nodes are folded
 into connection weights and bias terms when they sit immediately before or
 after Affine/Linear. Source-side Delay nodes are preserved as scalar or
-source-width vector connection `delay_steps`. Shape-known Flatten nodes are structural pass-through
+source-width vector connection `delay_steps`, always whole numbers of steps: a
+delay that `dt` does not divide is rounded and noted by the importer, and a
+fraction written into a `ConnectionSpec` is refused. Shape-known Flatten nodes are structural pass-through
 nodes for this pipeline when their flattened element count exactly matches the
 adjacent weight input/output width and the destination population width.
 Adjacent Threshold nodes are explicit comparators: source-side thresholds gate

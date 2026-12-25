@@ -87,6 +87,14 @@ emission: the compiler rejects empty networks, non-matrix weights, inconsistent
 source/destination widths, invalid bias or threshold vectors, and invalid
 connection delays with stable `ValueError` contracts.
 
+A `ConnectionSpec` holds its delay as `int`, or as a tuple with one `int` for
+each source column. NumPy numbers, arrays and floats without a fraction are
+converted; a delay of 1.7 steps is refused, because no register chain has that
+length. A weight, bias, threshold, neuron parameter or `dt` that is infinite or
+not a number is refused with the name of the connection or parameter that holds
+it, and so is an array of complex numbers or texts. A finite value outside the Q-format is clamped and reported in
+`result.warnings`.
+
 ## Hardware Neuron Graph
 
 ::: sc_neurocore.nir_bridge.neuron_graph
@@ -204,6 +212,15 @@ not be read raises `NirRefusal`. Parsed graphs
 must expose mapping-like nodes and sequence-like edges, all node names and edge
 endpoints must be non-empty strings, and every edge endpoint must reference an
 existing node before the graph is lowered.
+
+The numbers of each node are read as well, in nested graphs too. A
+`NirRefusal`, which is a `ValueError`, names the node and the parameter when a
+value is no real number, when a time constant is zero or negative, or when a
+delay is negative, infinite or too long to count in steps of `dt`. An infinite
+weight, bias, scale, resistance, leak or reset value is refused as well, because
+it is no number any more once it meets a zero. Two parameters may be infinite: a
+neuron with such a threshold integrates and never fires, and one with such a
+time constant keeps its value.
 
 ### Interchange Notes
 

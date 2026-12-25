@@ -14,6 +14,7 @@ import numpy as np
 
 from .fpga_compilation_result import SCNIRExternalInputManifestEntry
 from .neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
+from .neuron_graph_contracts import DelaySteps
 from .quantise_params import QuantisedGraph
 
 DelayVector = tuple[int, ...]
@@ -95,7 +96,7 @@ def validate_connection_routing(graph: NeuronGraph) -> None:
 def _signed_hex(value: int, width: int) -> str:
     """Emit a width-limited signed Verilog literal."""
     if width < 1:
-        raise ValueError("Verilog literal width must be positive")
+        raise ValueError(f"a Verilog literal needs at least one bit, not {width}")
     n_hex = max(1, (width + 3) // 4)
     return f"{width}'sh{int(value) & ((1 << width) - 1):0{n_hex}x}"
 
@@ -163,36 +164,24 @@ def _connection_has_thresholds(conn: Any) -> bool:
 
 
 def _normalise_connection_delay_steps(
-    delay_steps: Any,
+    delay_steps: DelaySteps,
     source_width: int,
     label: str,
 ) -> DelayVector:
     """Return one validated delay value per source column."""
     if source_width <= 0:
         raise ValueError(f"{label} source width must be positive")
-    if isinstance(delay_steps, int) and not isinstance(delay_steps, bool):
-        value = delay_steps
-        if value < 0:
-            raise ValueError(f"{label} delay_steps must be non-negative")
-        if value > _MAX_SYNTHESISABLE_DELAY_STEPS:
-            raise ValueError(
-                f"{label} has delay_steps={value}, above "
-                f"the synthesis guard {_MAX_SYNTHESISABLE_DELAY_STEPS}"
-            )
-        return tuple(value for _ in range(source_width))
-
-    raw = np.atleast_1d(np.asarray(delay_steps, dtype=np.int64)).reshape(-1)
-    if raw.size != source_width:
+    steps = (delay_steps,) * source_width if isinstance(delay_steps, int) else tuple(delay_steps)
+    if len(steps) != source_width:
         raise ValueError(
-            f"{label} delay_steps vector length {raw.size} does not match "
+            f"{label} delay_steps vector length {len(steps)} does not match "
             f"source width {source_width}"
         )
-    if np.any(raw < 0):
+    if min(steps) < 0:
         raise ValueError(f"{label} delay_steps must be non-negative")
-    max_delay = int(np.max(raw)) if raw.size else 0
-    if max_delay > _MAX_SYNTHESISABLE_DELAY_STEPS:
+    if max(steps) > _MAX_SYNTHESISABLE_DELAY_STEPS:
         raise ValueError(
-            f"{label} has delay_steps={max_delay}, above "
+            f"{label} has delay_steps={max(steps)}, above "
             f"the synthesis guard {_MAX_SYNTHESISABLE_DELAY_STEPS}"
         )
-    return tuple(int(value) for value in raw)
+    return steps

@@ -23,6 +23,9 @@ from typing import Any
 
 import numpy as np
 
+from .node_parameters import require_usable_parameters
+from .refusals import NirRefusal
+
 try:
     import nir
 except ImportError as e:
@@ -474,8 +477,12 @@ class SCDelayNode:
     def from_nir(cls, name: str, node: nir.Delay, dt: float = 1.0) -> SCDelayNode:
         """Convert NIR delay times to rounded per-channel timestep counts."""
         delay = np.atleast_1d(node.delay).flatten()
-        steps = np.round(delay / dt).astype(int)
-        return cls(name=name, delay_steps=steps, delay_time=delay.copy())
+        steps = np.round(delay / dt)
+        if (steps >= 2.0**63).any():
+            raise NirRefusal(
+                f"NIR node {name!r}: a delay of {delay.max()} at dt={dt} has too many steps to count"
+            )
+        return cls(name=name, delay_steps=steps.astype(int), delay_time=delay.copy())
 
     def __post_init__(self) -> None:
         """Start without history; a channel gets room for it with its first value."""
@@ -1036,4 +1043,5 @@ def map_node(name: str, node: nir.NIRNode, **kwargs: Any) -> Any:
         raise NotImplementedError(
             f"NIR node type {type(node).__name__} not yet supported (node: {name!r})"
         )
+    require_usable_parameters(name, node)
     return factory(name, node, **kwargs)

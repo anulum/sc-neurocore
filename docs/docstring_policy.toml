@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6085
+expected_file_count = 6091
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -150,7 +150,7 @@ rationale = "Decide from the structure of a NIR file whether its values may be r
 
 [[file]]
 path = "src/sc_neurocore/nir_bridge/refusals.py"
-rationale = "Refusal of a NIR graph or network, with a text that names the caller's own input."
+rationale = "The refusal of the NIR bridge, whose text is written for the caller."
 
 [[file]]
 path = "src/sc_neurocore/online_learning/online_trainer.py"
@@ -24371,3 +24371,27 @@ rationale = "Spike flags with a zero low byte, values outside a word and random 
 [[file]]
 path = "tests/test_studio_dcls_requests.py"
 rationale = "Words, vectors and tap counts that the DCLS evaluation admits or refuses, over HTTP."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/delay_steps.py"
+rationale = "Reads the delay of a connection as whole steps and names the connection that holds a fraction."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/fpga_connection_routing.py"
+rationale = "Validates widths, thresholds and delays of a network and lays out its external inputs."
+
+[[file]]
+path = "src/sc_neurocore/nir_bridge/node_parameters.py"
+rationale = "Refuses a NIR node whose numbers no neuron can compute with."
+
+[[file]]
+path = "tests/test_fpga_connection_routing.py"
+rationale = "Layouts, delays and word widths through the public compiler and the three interconnect builders."
+
+[[file]]
+path = "tests/test_nir_bridge/test_node_parameters.py"
+rationale = "Real NIR files with values that the importer refuses, and those it runs."
+
+[[file]]
+path = "tests/test_nir_quantise_params.py"
+rationale = "The nearest word for every value of the format, and the report for every other one."

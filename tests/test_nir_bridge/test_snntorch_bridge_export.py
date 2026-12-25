@@ -69,6 +69,13 @@ def test_independent_sc_definition_exports_real_cells_with_nonunit_gains(kind: s
     assert spikes > 20
 
 
+def _changed(network: Any, name: str, **values: Any) -> Any:
+    """Write parameters into an imported network, among them such as the importer refuses."""
+    for field, value in values.items():
+        setattr(network.nodes[name], field, value)
+    return network
+
+
 def _single_neuron_graph(**overrides: Any) -> Any:
     values = dict(
         tau=np.ones(3),
@@ -102,7 +109,7 @@ def _single_neuron_graph(**overrides: Any) -> Any:
 )
 def test_sc_dynamics_refused_before_creating_inexact_torch_cells(values: Any, message: str) -> None:
     """Refuse physical parameters that the target cells would clamp or reinterpret."""
-    network = from_nir(_single_neuron_graph(**values), dt=0.5)
+    network = _changed(from_nir(_single_neuron_graph(), dt=0.5), "cell", **values)
     with pytest.raises(ValueError, match=message):
         to_snntorch(network)
 
@@ -192,12 +199,14 @@ def test_real_graph_structures_that_a_torch_sequence_cannot_preserve_are_refused
 @pytest.mark.parametrize("bias", [None, np.zeros(3), np.full(3, float("nan"))])
 def test_linear_and_affine_precision_and_finiteness_are_preserved(bias: Any) -> None:
     """Export true bias-free layers and refuse nonfinite affine parameters."""
-    node = nir.Linear(np.eye(3)) if bias is None else nir.Affine(np.eye(3), bias)
+    node = nir.Linear(np.eye(3)) if bias is None else nir.Affine(np.eye(3), np.zeros(3))
     graph = nir.NIRGraph(
         nodes={"in": nir.Input(np.array([3])), "weight": node, "out": nir.Output(np.array([3]))},
         edges=[("in", "weight"), ("weight", "out")],
     )
     network = from_nir(graph)
+    if bias is not None:
+        _changed(network, "weight", bias=bias)
     if bias is not None and not np.isfinite(bias).all():
         with pytest.raises(ValueError, match="linear parameters must be finite"):
             to_snntorch(network)
@@ -221,7 +230,7 @@ def test_linear_and_affine_precision_and_finiteness_are_preserved(bias: Any) -> 
 def test_current_based_parameters_cannot_be_clamped_or_replaced_silently(
     field: str, value: float, message: str
 ) -> None:
-    """Refuse actual CubaLIF definitions outside the finite decay domain."""
+    """Refuse a CubaLIF population whose numbers left the finite decay domain."""
     values = dict(
         tau_syn=np.full(3, 2.0),
         tau_mem=np.full(3, 2.0),
@@ -230,7 +239,6 @@ def test_current_based_parameters_cannot_be_clamped_or_replaced_silently(
         v_threshold=np.ones(3),
         w_in=np.ones(3),
     )
-    values[field] = np.full(3, value)
     graph = nir.NIRGraph(
         nodes={
             "in": nir.Input(np.array([3])),
@@ -240,4 +248,4 @@ def test_current_based_parameters_cannot_be_clamped_or_replaced_silently(
         edges=[("in", "cell"), ("cell", "out")],
     )
     with pytest.raises(ValueError, match=message):
-        to_snntorch(from_nir(graph, dt=0.5))
+        to_snntorch(_changed(from_nir(graph, dt=0.5), "cell", **{field: np.full(3, value)}))

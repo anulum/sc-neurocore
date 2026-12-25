@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from .delay_steps import whole_delay_steps
 from .stdp import STDPRule
 
 DelaySteps = int | tuple[int, ...]
@@ -70,7 +71,8 @@ class ConnectionSpec:
     bias : numpy.ndarray or None
         Optional destination bias vector with shape ``(n_dst,)``.
     delay_steps : int or tuple[int, ...]
-        Scalar delay or one explicit delay per source column.
+        Scalar delay or one explicit delay per source column, in whole steps. NumPy
+        numbers and arrays are taken as well and held as ``int``.
     source_threshold : numpy.ndarray or None
         Optional threshold applied before the weight matrix.
     destination_threshold : numpy.ndarray or None
@@ -78,6 +80,11 @@ class ConnectionSpec:
     plasticity : STDPRule or None
         Optional trace-based STDP on the connection's synapses (its non-zero
         initial weights); see :mod:`sc_neurocore.nir_bridge.stdp`.
+
+    Raises
+    ------
+    NirRefusal
+        A delay is no whole number of steps.
     """
 
     src: str
@@ -88,6 +95,10 @@ class ConnectionSpec:
     source_threshold: np.ndarray[Any, Any] | None = None
     destination_threshold: np.ndarray[Any, Any] | None = None
     plasticity: STDPRule | None = None
+
+    def __post_init__(self) -> None:
+        """Hold the delay in the one form that every reader takes."""
+        self.delay_steps = whole_delay_steps(self.delay_steps, f"Connection {self.src}->{self.dst}")
 
 
 @dataclass(frozen=True, slots=True)

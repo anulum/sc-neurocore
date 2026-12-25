@@ -20,7 +20,8 @@ Quantisation Strategy
 
 2. **Neuron parameters** — Scalar or per-neuron arrays are encoded with
    the same Q-format.  Time constants (``tau``, ``tau_syn``, ``tau_mem``)
-   are checked for underflow (small dt × tau can quantise to zero).
+   are checked for underflow when the neuron module is compiled: a divisor
+   that encodes zero is refused there.
 
 3. **Biases** — Treated identically to weights.
 
@@ -49,6 +50,8 @@ import numpy as np
 
 from ..compiler.equation_compiler import Q88
 from .neuron_graph import ConnectionSpec, NeuronGraph, NeuronSpec
+from .node_parameters import require_real_numbers
+from .refusals import NirRefusal
 
 logger = logging.getLogger(__name__)
 
@@ -123,8 +126,18 @@ def _quantise_array(
     -------
     np.ndarray[Any, Any]
         Integer array of Q-encoded values (dtype int64).
+
+    Raises
+    ------
+    NirRefusal
+        A value is infinite or no real number: no word stands for it.
     """
     flat = arr.flatten()
+    require_real_numbers(flat, f"'{label}'")
+    if not np.isfinite(flat).all():
+        raise NirRefusal(
+            f"'{label}' holds {flat[~np.isfinite(flat)][0]}, which is no finite number"
+        )
     result = np.empty_like(flat, dtype=np.int64)
 
     max_int = (1 << (q.data_width - 1)) - 1 if q.signed else (1 << q.data_width) - 1
@@ -185,7 +198,14 @@ def _check_dt_quantisation(
         Fixed-point format.
     warnings : list[str]
         Accumulator for warnings.
+
+    Raises
+    ------
+    NirRefusal
+        The timestep is infinite or not a number.
     """
+    if not np.isfinite(dt):
+        raise NirRefusal(f"dt has to be a finite number, got {dt}")
     if dt == 0.0:
         return
     dt_quantised = q.exact_code(dt)
