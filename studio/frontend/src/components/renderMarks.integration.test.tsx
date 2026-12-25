@@ -101,7 +101,8 @@ async function opened(view: ReactElement): Promise<string> {
 }
 
 /**
- * Draw a view in a browser that keeps no marks.
+ * Draw a view in a browser that keeps no marks. A page without User Timing has no such method; this DOM has it, so it is
+ * taken away for the drawing. The other cases of this file read the real marks.
  *
  * @param view - The view.
  * @returns What it shows.

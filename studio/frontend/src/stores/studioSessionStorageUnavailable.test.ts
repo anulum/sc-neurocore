@@ -52,6 +52,8 @@ it("deletes a session that stands on the page alone, and keeps one that it canno
 
 it("opens with an empty list, also when the browser refuses to hand out its storage", () => {
   expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
+  // A browser whose reader has turned storage off throws when it is asked for it. Node has a storage or has none, and never
+  // throws so. studioSessionPersistence.test.ts uses the real storage and its own refusals.
   const offered = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true, get: () => { throw new DOMException("Access denied", "SecurityError"); },

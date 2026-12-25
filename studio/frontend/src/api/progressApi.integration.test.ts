@@ -113,7 +113,8 @@ describe("the progress socket", () => {
   it("is not opened when a seed cannot be written exactly", () => {
     if (server === undefined) throw new Error("The service did not start.");
     openPage(server.origin);
-    // An older browser cannot write such a number. Without a socket on the page, an attempt to open one would fail with another error.
+    // An older browser cannot write such a number; every runtime of the tests can, and the first case here uses that.
+    // Without a socket on the page, an attempt to open one would fail with another error.
     const writes = Object.getOwnPropertyDescriptor(JSON, "rawJSON");
     if (writes === undefined) throw new Error("This runtime cannot write exact numbers.");
     Reflect.deleteProperty(globalThis, "WebSocket");

@@ -164,6 +164,7 @@ describe("the publication of a model", () => {
 
   it.each([
     ["the reader forbids it", () => allow("denied")],
+    // A page over plain http has none, and this DOM always has one. The case before this and the other copies use the real one.
     ["this page has no clipboard", () => {
       Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
       return Promise.resolve();

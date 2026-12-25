@@ -121,7 +121,8 @@ it("gates the account, runs actual work and exports the exact verified original 
   expect(createHash("sha256").update(Buffer.from(await first.file.arrayBuffer())).digest("hex")).toBe(job.result?.result_sha256);
   expect([saved.length, first.name]).toEqual([1, "network-result.json"]);
   const adopted = useStudioStore.getState().graphSimResult;
-  // A browser that gives a file no address cannot save it.
+  // A browser that gives a file no address cannot save it. None of the tests' browsers is one; the saves before and after
+  // this use the real method.
   const address = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
   Object.defineProperty(URL, "createObjectURL", { configurable: true, value: undefined });
   try {
