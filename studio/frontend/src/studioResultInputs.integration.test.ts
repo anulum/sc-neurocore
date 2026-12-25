@@ -264,29 +264,33 @@ describe("a result on the page", () => {
   });
 });
 
-it("of a run made before the details of its model had come is not saved once they are there", async () => {
+it("of a model is not saved before its details have come, nor while the run after an edit is on the way", async () => {
   const details = hold("/api/models/ATypeKNeuron");
   const choosing = get().selectModel("ATypeKNeuron");
   await details.arrived;
   get().setDuration(110);
-  await get().runSimulation();
-  await idle();
-  const early = get().result;
-  expect([early?.dt, get().error, outdated()]).toEqual([0.1, null, []]);
-
-  // The details bring the model's own step, and with it a new run, whose answer is held.
-  const next = hold("/api/models/simulate");
+  // The run that the edit asks for waits for the model, so the page has nothing to save.
+  await expect.poll(() => get().simulationQueued, { timeout: 10_000 }).toBe(true);
+  get().exportCSV();
+  expect([get().result, outdated(), files]).toEqual([null, [], []]);
   details.letGo();
+  // A model is open once its first run is over.
+  await choosing;
+  await idle();
+  const first = get().result;
+  expect([first?.dt, first?.experiment?.steps.duration_requested_ms, get().error, outdated()]).toEqual([0.5, 110, null, []]);
+
+  // The next edit brings another run, whose answer is held.
+  const next = hold("/api/models/simulate");
+  get().setDuration(120);
   await next.arrived;
-  expect([get().dt, get().duration, get().isSimulating, get().result === early]).toEqual([0.5, 110, true, true]);
+  expect([get().isSimulating, get().result === first]).toEqual([true, true]);
   expect(outdated()).toEqual(["trace", "phase", "isi"]);
   get().exportCSV();
   expect([files, get().error]).toEqual([[], OUTDATED_EXPORT]);
   next.letGo();
-  // A model is open once its first run is over.
-  await choosing;
   await idle();
-  expect([get().result?.dt, outdated()]).toEqual([0.5, []]);
+  expect([get().result?.experiment?.steps.duration_requested_ms, outdated()]).toEqual([120, []]);
   get().exportCSV();
   expect(files).toHaveLength(1);
 }, 90_000);
