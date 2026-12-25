@@ -32,6 +32,7 @@ from tests.test_asic_flow.gds_format import (
     read_masks,
 )
 from tests.test_asic_flow.layout_support import Layout
+from tools.host_limits import time_limit
 
 #: Number of the drawing and of the port names of each layer, from the layer lists of the
 #: processes: sky130 "GDS layers" table, gf180mcu "Layer table".
@@ -237,7 +238,7 @@ def test_a_fault_in_the_masks_of_the_process_is_found(
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=1800,
+        timeout=time_limit(1800),
     )
     assert done.returncode == 1, done.stdout
     assert "error: the masks and the netlist differ" in done.stderr

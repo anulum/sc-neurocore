@@ -25,6 +25,7 @@ import pytest
 import yaml
 
 from tests.neuron_rtl_support import needs_icarus
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[1]
 FINISH = "$finish"
@@ -78,7 +79,7 @@ def test_no_tracked_file_holds_a_verdict_that_the_simulator_drops() -> None:
         cwd=ROOT,
         capture_output=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     files = [ROOT / name for name in listed.stdout.decode().split("\0") if name]
     entry = re.compile(_hook()["entry"].encode())
@@ -98,8 +99,12 @@ def test_the_simulator_reports_a_fault_only_after_fatal(
     """The reason of the gate, on the installed simulator."""
     source, program = tmp_path / "bench.sv", tmp_path / "bench.vvp"
     source.write_text(f"module bench; initial {verdict} endmodule\n", encoding="utf-8")
-    subprocess.run(["iverilog", "-g2012", "-o", program, source], check=True, timeout=60)
+    subprocess.run(
+        ["iverilog", "-g2012", "-o", program, source], check=True, timeout=time_limit(60)
+    )
 
-    ended = subprocess.run(["vvp", "-n", program], capture_output=True, check=False, timeout=60)
+    ended = subprocess.run(
+        ["vvp", "-n", program], capture_output=True, check=False, timeout=time_limit(60)
+    )
 
     assert (ended.returncode == 0) is succeeds

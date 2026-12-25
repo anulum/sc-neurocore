@@ -33,6 +33,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     SignoffGenerator,
 )
 from tests.test_asic_flow.cell_library import extracted_wires, timed_library
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(
     not all(shutil.which(tool) for tool in ("sta", "make")), reason="OpenSTA and make are required"
@@ -107,7 +108,7 @@ def _sign_off(folder: Path, **environment: str) -> subprocess.CompletedProcess[s
         env=inherited | environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
 
@@ -337,7 +338,11 @@ def test_every_corner_is_judged_with_its_own_library(
     (tmp_path / "corners.tcl").write_text(script, encoding="utf-8")
 
     ended = subprocess.run(
-        ["sta", "-exit", "corners.tcl"], cwd=tmp_path, capture_output=True, text=True, timeout=120
+        ["sta", "-exit", "corners.tcl"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
     )
 
     # To y: 2 - 0.2 - 0.5 - 0.5 less the gate of the corner.

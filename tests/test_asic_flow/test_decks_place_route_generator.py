@@ -23,6 +23,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     PDKType,
     PlaceRouteGenerator,
 )
+from tools.host_limits import time_limit
 
 
 class TestPlaceRouteGenerator:
@@ -95,7 +96,11 @@ class TestPlaceRouteGenerator:
             encoding="utf-8",
         )
         ended = subprocess.run(
-            ["yosys", "-c", str(script)], cwd=tmp_path, capture_output=True, text=True, timeout=60
+            ["yosys", "-c", str(script)],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(60),
         )
         assert ended.returncode == 1
         assert f"the process {process.value} has no layout rules" in ended.stderr

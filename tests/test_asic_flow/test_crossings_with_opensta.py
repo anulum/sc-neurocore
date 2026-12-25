@@ -23,6 +23,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     SignoffCheckResult,
 )
 from tests.test_asic_flow.cell_library import timed_library
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(not shutil.which("sta"), reason="OpenSTA is not installed")
 
@@ -92,7 +93,7 @@ def _run(
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
 
 
@@ -930,7 +931,11 @@ class TestRefusals:
             CDCCheckGenerator.generate(DesignParams()), encoding="utf-8"
         )
         done = subprocess.run(
-            ["sta", "-exit", "cdc.tcl"], cwd=tmp_path, capture_output=True, text=True, timeout=300
+            ["sta", "-exit", "cdc.tcl"],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=time_limit(300),
         )
         _refused(tmp_path, done, "the check needs a process with a Liberty file")
 

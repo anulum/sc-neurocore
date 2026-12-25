@@ -32,6 +32,7 @@ from sc_neurocore.studio.workspace_review import (
 from sc_neurocore.studio.workspace_store import WorkspaceStore, state_digest
 from tests.test_studio_workspace_listing import client as client
 from tests.test_studio_workspace_listing import root as root
+from tools.host_limits import time_limit
 
 KEY = "4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b11"
 OTHER_KEY = "a" * 16
@@ -185,7 +186,7 @@ def test_submissions_that_arrive_together_are_stored_once(root: Path) -> None:
     start = threading.Barrier(8)
 
     def submit(_: int) -> str:
-        start.wait(timeout=60)
+        start.wait(timeout=time_limit(60))
         return add_comment(
             WorkspaceStore(root=root), "study", 1, author="ada", body="Now.", submission_key=KEY
         ).comment_id
@@ -220,9 +221,9 @@ def test_a_comment_whose_answer_was_lost_is_sent_again(client: TestClient, study
             "Content-Type: application/json\r\nSec-Fetch-Site: none\r\n"
             f"Content-Length: {len(body)}\r\n\r\n"
         )
-        with socket.create_connection(("127.0.0.1", port), timeout=60) as lost:
+        with socket.create_connection(("127.0.0.1", port), timeout=time_limit(60)) as lost:
             lost.sendall(head.encode() + body)
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + time_limit(60)
             while not (study.exists() and study.read_bytes().endswith(b"\n")):
                 assert time.monotonic() < deadline, "the comment was not stored"
                 time.sleep(0.01)
@@ -230,11 +231,11 @@ def test_a_comment_whose_answer_was_lost_is_sent_again(client: TestClient, study
             f"http://127.0.0.1:{port}{COMMENTS.format(1)}",
             content=body,
             headers={"Content-Type": "application/json", "Sec-Fetch-Site": "none"},
-            timeout=60,
+            timeout=time_limit(60),
         )
     finally:
         server.should_exit = True
-        thread.join(timeout=60)
+        thread.join(timeout=time_limit(60))
     assert again.status_code == 200, again.text
     (stored,) = [json.loads(line) for line in study.read_text(encoding="utf-8").splitlines()]
     assert again.json()["comment_id"] == stored["comment_id"]

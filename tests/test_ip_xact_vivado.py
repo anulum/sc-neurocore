@@ -20,6 +20,7 @@ import pytest
 from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
 from sc_neurocore.hdl_gen.ip_xact import generate_ip_xact
 from tests.wrapped_neuron_support import leaky
+from tools.host_limits import time_limit
 
 _PART = "xc7z020clg400-1"
 _FLOW = """
@@ -94,7 +95,7 @@ def test_vivado_connects_and_synthesises_the_blocks(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=1800,
+        timeout=time_limit(1800),
     )
     assert run.returncode == 0, run.stdout[-4000:]
     shown = [line[7:] for line in run.stdout.splitlines() if line.startswith("RESULT ")]

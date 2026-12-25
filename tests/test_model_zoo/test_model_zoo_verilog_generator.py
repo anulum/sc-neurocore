@@ -34,6 +34,7 @@ from sc_neurocore.model_zoo.model_zoo import (
 from sc_neurocore.model_zoo.neuron_equations import NeuronEquations
 from tests.neuron_plugin_support import DecayPlugin
 from tests.neuron_rtl_support import needs_icarus, simulate
+from tools.host_limits import time_limit
 
 _BUILTINS: list[NeuronPlugin] = [
     LIFPlugin(),
@@ -182,7 +183,7 @@ def test_every_circuit_is_synthesisable(tmp_path: Path, plugin: NeuronPlugin) ->
         VerilogGenerator(32, 16).generate(plugin, module_name="dut"), encoding="utf-8"
     )
     script = "read_verilog dut.v; prep -top dut; check -assert; write_json dut.json"
-    subprocess.run(["yosys", "-q", "-p", script], cwd=tmp_path, check=True, timeout=300)
+    subprocess.run(["yosys", "-q", "-p", script], cwd=tmp_path, check=True, timeout=time_limit(300))
     module = json.loads((tmp_path / "dut.json").read_text(encoding="utf-8"))["modules"]["dut"]
     registers = [cell for cell in module["cells"].values() if cell["type"].endswith("dff")]
     assert registers

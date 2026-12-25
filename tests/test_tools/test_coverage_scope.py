@@ -30,6 +30,7 @@ from tools.coverage_scope import (
     repository_files,
     source_files,
 )
+from tools.host_limits import time_limit
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIGURATION = (
@@ -174,7 +175,7 @@ def test_the_committed_validation_document_states_the_current_scope() -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert completed.returncode == 0, completed.stderr
     document = (ROOT / "VALIDATION.md").read_text(encoding="utf-8")
@@ -256,11 +257,11 @@ def test_in_a_work_tree_only_tracked_files_are_counted(tmp_path: Path) -> None:
     """
     root = _tree(tmp_path)
     untracked = read_scope(root)
-    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=time_limit(30))
     subprocess.run(
         ["git", "-C", str(root), "add", "src/pkg/core.py", "src/pkg/cli.py", "src/pkg/heavy"],
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     (root / "src/pkg/generated.py").write_text("g = 1\n" * 50, encoding="utf-8")
     tracked = read_scope(root)
@@ -277,7 +278,7 @@ def test_an_own_work_tree_with_nothing_tracked_counts_no_source(tmp_path: Path) 
         Root of the small package, made its own Git work tree with nothing added.
     """
     root = _tree(tmp_path)
-    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=time_limit(30))
     assert source_files(root, "src/pkg") == []
     with pytest.raises(ValueError, match="holds no Python file"):
         read_scope(root)
@@ -291,7 +292,7 @@ def test_a_tree_inside_another_work_tree_counts_its_files(tmp_path: Path) -> Non
     tmp_path : Path
         An enclosing Git work tree that holds the small package, untracked, in a subdirectory.
     """
-    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=time_limit(30))
     root = _tree(tmp_path / "nested")
     scope = read_scope(root)
     assert (scope.files, scope.lines) == (4, 16)
@@ -305,7 +306,7 @@ def test_inventory_includes_pending_sources_but_not_ignored_environments(tmp_pat
     tmp_path : Path
         A Git checkout with Studio sources, a pending module and a local environment.
     """
-    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(tmp_path)], check=True, timeout=time_limit(30))
     studio = tmp_path / "src/sc_neurocore/studio"
     studio.mkdir(parents=True)
     (tmp_path / ".gitignore").write_text(".pixi/\n", encoding="utf-8")
@@ -316,7 +317,9 @@ def test_inventory_includes_pending_sources_but_not_ignored_environments(tmp_pat
     runtime = studio / ".pixi/envs/default/lib/python3.15"
     runtime.mkdir(parents=True)
     (runtime / "_colorize.py").write_text("lazy from typing import IO\n", encoding="utf-8")
-    subprocess.run(["git", "-C", str(tmp_path), "add", str(tracked)], check=True, timeout=30)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "add", str(tracked)], check=True, timeout=time_limit(30)
+    )
     assert source_files(tmp_path, "src") == [tracked]
     assert source_files(tmp_path, "src", include_untracked=True) == [pending, tracked]
 
@@ -332,11 +335,11 @@ def test_the_files_of_a_repository_include_what_is_not_python(tmp_path: Path) ->
     named = ["cli.py", "core.py", "heavy/big.py", "heavy/small.py", "notes.txt"]
     assert repository_files(root, "src/pkg") == [package / name for name in named]
 
-    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(root)], check=True, timeout=time_limit(30))
     subprocess.run(
         ["git", "-C", str(root), "add", "src/pkg/notes.txt", "src/pkg/core.py"],
         check=True,
-        timeout=30,
+        timeout=time_limit(30),
     )
     tracked = [package / "core.py", package / "notes.txt"]
     assert repository_files(root, "src/pkg") == tracked

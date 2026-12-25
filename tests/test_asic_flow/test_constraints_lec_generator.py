@@ -23,6 +23,7 @@ import pytest
 
 from sc_neurocore.asic_flow.asic_flow import DesignParams, LECGenerator, PDKConfig, PDKType
 from tests.test_asic_flow.cell_library import LIBRARY
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required")
 
@@ -119,7 +120,11 @@ def _prove(
         LECGenerator.generate(DesignParams(top_module="top"), pdk), encoding="utf-8"
     )
     ended = subprocess.run(
-        ["yosys", "-s", "lec.ys"], cwd=folder, capture_output=True, text=True, timeout=120
+        ["yosys", "-s", "lec.ys"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(120),
     )
     return ended.returncode, ended.stdout + ended.stderr
 
@@ -185,7 +190,11 @@ def test_a_latch_behind_a_buffer_keeps_its_place(tmp_path: Path) -> None:
 def test_joined_modules_keep_the_names_of_the_router(tmp_path: Path) -> None:
     """Match the nets of joined modules, and refuse one that took the register of the other."""
     options = subprocess.run(
-        ["yosys", "-p", "help flatten"], capture_output=True, text=True, timeout=60, check=True
+        ["yosys", "-p", "help flatten"],
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
+        check=True,
     ).stdout
     if "-separator" not in options:
         pytest.skip("Yosys 0.49 or newer is required to name joined modules as a router does")

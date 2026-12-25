@@ -33,6 +33,7 @@ from sc_neurocore.asic_flow.asic_flow import (
 )
 from tests.test_asic_flow.cell_library import LIBRARY
 from tests.test_asic_flow.layout_support import yosys_version
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(
     not all(shutil.which(tool) for tool in ("yosys", "make")), reason="Yosys and make are required"
@@ -117,7 +118,7 @@ def _synthesise(
         env=inherited | (environment or {}),
         capture_output=True,
         text=True,
-        timeout=240,
+        timeout=time_limit(240),
     )
 
 
@@ -135,7 +136,11 @@ def _proof(folder: Path) -> subprocess.CompletedProcess[str]:
     """Prove the written netlist equal to its RTL in every cycle after a reset."""
     (folder / "proof.ys").write_text(PROOF, encoding="utf-8")
     return subprocess.run(
-        ["yosys", "-s", "proof.ys"], cwd=folder, capture_output=True, text=True, timeout=240
+        ["yosys", "-s", "proof.ys"],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(240),
     )
 
 
@@ -225,7 +230,11 @@ def test_a_general_pass_saves_area(tmp_path: Path, name: str) -> None:
     (tmp_path / "synth.tcl").write_text(script.replace(f"\n{name}\n", "\n"), encoding="utf-8")
 
     ended = subprocess.run(
-        ["yosys", "-c", "synth.tcl"], cwd=tmp_path, capture_output=True, text=True, timeout=240
+        ["yosys", "-c", "synth.tcl"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(240),
     )
 
     assert ended.returncode == 0, ended.stdout[-2000:]

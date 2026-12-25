@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 from tests.package_copy import copy_package
+from tools.host_limits import time_limit
 
 
 def test_a_copy_leaves_ignored_build_environments_behind(tmp_path: Path) -> None:
@@ -30,8 +31,10 @@ def test_a_copy_leaves_ignored_build_environments_behind(tmp_path: Path) -> None
         (package / name).write_text(content)
     (checkout / ".gitignore").write_text(".pixi/\n*.so\n")
     tracked = [str(package / name) for name, content in contents.items() if content == "tracked"]
-    subprocess.run(["git", "init", "--quiet", str(checkout)], check=True, timeout=30)
-    subprocess.run(["git", "-C", str(checkout), "add", *tracked], check=True, timeout=30)
+    subprocess.run(["git", "init", "--quiet", str(checkout)], check=True, timeout=time_limit(30))
+    subprocess.run(
+        ["git", "-C", str(checkout), "add", *tracked], check=True, timeout=time_limit(30)
+    )
 
     copy = copy_package(tmp_path / "installed" / "sc_neurocore", checkout)
 

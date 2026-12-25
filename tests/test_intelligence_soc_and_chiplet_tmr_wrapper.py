@@ -23,6 +23,7 @@ import pytest
 from sc_neurocore.compiler.intelligence import generate_tmr_wrapper
 from tests.neuron_rtl_support import needs_icarus, simulate
 from tests.wrapped_neuron_support import CompiledNeuron, adapting, leaky
+from tools.host_limits import time_limit
 
 VOTERS = pytest.mark.parametrize("voter", ["majority", "median"])
 
@@ -196,7 +197,7 @@ def _registers(directory: Path, top: str, *sources: str) -> int:
         ],
         cwd=directory,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
     modules: dict[str, Any] = json.loads((directory / "out.json").read_text(encoding="utf-8"))[
         "modules"

@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from tests.julia_runtimes import require_julia_runtime
+from tools.host_limits import time_limit
 
 _ROOT = Path(__file__).resolve().parents[1]
 _ASK = """
@@ -68,7 +69,7 @@ class _Settings:
             capture_output=True,
             text=True,
             check=True,
-            timeout=120,
+            timeout=time_limit(120),
         )
         said: list[object] = json.loads(done.stdout.splitlines()[-1])
         return said

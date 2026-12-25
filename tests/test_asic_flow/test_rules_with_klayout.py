@@ -30,6 +30,7 @@ from sc_neurocore.asic_flow.asic_flow import (
 )
 from tests.test_asic_flow.gds_format import write_masks
 from tests.test_asic_flow.layout_support import rules_missing_here
+from tools.host_limits import time_limit
 
 needs_klayout = pytest.mark.skipif(not shutil.which("klayout"), reason="klayout not installed")
 
@@ -91,7 +92,7 @@ def _check(
         env={**kept, "PDK_ROOT": str(folder), **environment},
         capture_output=True,
         text=True,
-        timeout=900,
+        timeout=time_limit(900),
     )
 
 

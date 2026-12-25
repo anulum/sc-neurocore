@@ -27,6 +27,7 @@ from sc_neurocore.studio.workspace_review import (
     list_comments,
 )
 from sc_neurocore.studio.workspace_store import WorkspaceStore
+from tools.host_limits import time_limit
 
 Record = dict[str, Any]
 
@@ -166,7 +167,7 @@ def test_a_comment_that_does_not_fit_on_the_disk_leaves_no_half(
         [sys.executable, "-c", FULL_DISK, str(path.parents[1])],
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
     assert ended.returncode == 0, ended.stderr

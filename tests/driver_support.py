@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from tests.bus_rtl_support import SimulatedBus
+from tools.host_limits import time_limit
 
 needs_cc = pytest.mark.skipif(shutil.which("cc") is None, reason="a C compiler builds the driver")
 
@@ -76,7 +77,7 @@ def run_c(directory: Path, bus: SimulatedBus, header: str, statements: list[str]
     subprocess.run(
         ["cc", "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-o", str(program), str(source)],
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     shown = []
     with subprocess.Popen(

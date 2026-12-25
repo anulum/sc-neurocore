@@ -22,6 +22,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     PDKConfig,
     PDKType,
 )
+from tools.host_limits import time_limit
 
 
 def _refusal(folder: Path, script: str) -> str:
@@ -29,7 +30,11 @@ def _refusal(folder: Path, script: str) -> str:
     path = folder / "script.tcl"
     path.write_text(script, encoding="utf-8")
     ended = subprocess.run(
-        ["yosys", "-c", str(path)], cwd=folder, capture_output=True, text=True, timeout=60
+        ["yosys", "-c", str(path)],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        timeout=time_limit(60),
     )
     assert ended.returncode == 1
     return ended.stderr.strip()

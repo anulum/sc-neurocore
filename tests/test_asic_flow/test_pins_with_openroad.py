@@ -31,6 +31,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     PDKType,
 )
 from tests.test_asic_flow.layout_support import BANK, Layout
+from tools.host_limits import time_limit
 
 PORTS = [
     "clk",
@@ -131,7 +132,7 @@ def _make(folder: Path, step: str) -> subprocess.CompletedProcess[str]:
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=1200,
+        timeout=time_limit(1200),
     )
 
 

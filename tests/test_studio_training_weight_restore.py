@@ -41,6 +41,7 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_ARTIFACT_PATH,
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
+from tools.host_limits import time_limit
 
 _CONFIG = {"dataset": "synthetic", "epochs": 2}
 
@@ -152,7 +153,7 @@ def test_the_restore_worker_loads_no_web_router(tmp_path: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=120,
+        timeout=time_limit(120),
     )
     assert finished.returncode == 0, finished.stderr
 
@@ -286,7 +287,7 @@ def test_weight_restore_keeps_a_private_reason_private(tmp_path: Path) -> None:
 def _kill_worker(client: TestClient, job_id: str) -> None:
     """End the worker of the job the way the kernel does when memory runs out."""
     workers: list[int] = []
-    deadline = time.monotonic() + 30.0
+    deadline = time.monotonic() + time_limit(30)
     while not workers and time.monotonic() < deadline:
         for process in Path("/proc").glob("[0-9]*"):
             with suppress(FileNotFoundError, ProcessLookupError):
@@ -326,7 +327,7 @@ def test_weight_restore_says_how_its_job_ended(
             json={"source_job_id": source_job_id},
         )
         running: list[str] = []
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + time_limit(30)
         while not running and time.monotonic() < deadline:
             running = [
                 job.job_id
@@ -336,7 +337,7 @@ def test_weight_restore_says_how_its_job_ended(
             time.sleep(0.01)
         (job_id,) = running
         end(client, job_id)
-        response = answer.result(timeout=60.0)
+        response = answer.result(timeout=time_limit(60.0))
 
     assert response.status_code == 500
     assert response.json()["detail"] == {

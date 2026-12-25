@@ -27,6 +27,7 @@ from sc_neurocore.nir_bridge import (
     from_scnetwork,
 )
 from sc_neurocore.nir_bridge.stdp import STDPRule
+from tools.host_limits import time_limit
 
 _NAME = "a\n    assign leak = 1;"
 
@@ -109,7 +110,9 @@ def test_the_linter_finds_no_instruction_in_a_node_name(
     for path, text in zip(files, sources.values(), strict=True):
         path.write_text(text, encoding="utf-8")
     command = ["verilator", "--lint-only", "-Wno-fatal", *map(str, files)]
-    lint = subprocess.run(command, capture_output=True, text=True, check=False, timeout=120)
+    lint = subprocess.run(
+        command, capture_output=True, text=True, check=False, timeout=time_limit(120)
+    )
     assert lint.returncode == 0, lint.stderr
 
 

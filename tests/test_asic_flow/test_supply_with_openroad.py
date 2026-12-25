@@ -24,6 +24,7 @@ import pytest
 
 from sc_neurocore.asic_flow.asic_flow import IRDropGenerator
 from tests.test_asic_flow.layout_support import Layout
+from tools.host_limits import time_limit
 
 REPORT = "ir_drop_bank.txt"
 
@@ -37,7 +38,7 @@ def _openroad(folder: Path, name: str, script: str) -> subprocess.CompletedProce
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
 
 

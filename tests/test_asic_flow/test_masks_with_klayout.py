@@ -26,6 +26,7 @@ from tests.test_asic_flow.gds_format import (
     read_masks,
     write_masks,
 )
+from tools.host_limits import time_limit
 
 needs_klayout = pytest.mark.skipif(not shutil.which("klayout"), reason="klayout not installed")
 
@@ -149,7 +150,7 @@ def _write(
         env=environment,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
 

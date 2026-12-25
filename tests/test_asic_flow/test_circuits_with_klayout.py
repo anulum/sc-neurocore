@@ -35,6 +35,7 @@ from tests.test_asic_flow.gds_format import (
     rectangle,
     write_structures,
 )
+from tools.host_limits import time_limit
 
 needs_klayout = pytest.mark.skipif(not shutil.which("klayout"), reason="klayout not installed")
 
@@ -204,7 +205,7 @@ def _compare(
         env={**kept, "PDK_ROOT": str(folder), "TMPDIR": str(folder), **environment},
         capture_output=True,
         text=True,
-        timeout=600,
+        timeout=time_limit(600),
     )
 
 

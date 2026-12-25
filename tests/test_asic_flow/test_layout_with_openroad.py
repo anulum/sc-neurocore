@@ -32,6 +32,7 @@ from sc_neurocore.asic_flow.asic_flow import (
 )
 from tests.test_asic_flow.layout_support import BANK, Layout, bank_design, process_files
 from tools.asic_flow_record import CASES, REPOSITORY, Case, RunFailed, problems, run, scripts
+from tools.host_limits import time_limit
 
 
 def _rules(pdk: PDKConfig) -> PhysicalRules:
@@ -58,7 +59,7 @@ def _make(folder: Path, step: str, *done: str) -> subprocess.CompletedProcess[st
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=1200,
+        timeout=time_limit(1200),
     )
 
 
@@ -296,7 +297,7 @@ def test_the_estimate_of_the_wires_is_near_their_extraction(layout: Layout) -> N
         stdin=subprocess.DEVNULL,
         capture_output=True,
         check=True,
-        timeout=300,
+        timeout=time_limit(300),
     )
 
     estimated = _capacitance_of_the_wires(folder / f"{top}_estimate.spef")

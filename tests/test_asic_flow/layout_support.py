@@ -21,6 +21,7 @@ import pytest
 
 from sc_neurocore.asic_flow.asic_flow import DesignParams, PDKConfig, PDKType
 from tools.asic_flow_record import Case
+from tools.host_limits import time_limit
 
 #: Registers with both reset values, an adder, and two outputs that never change.
 BANK = """\
@@ -59,7 +60,9 @@ def rules_missing_here(process: PDKType) -> str:
     assert rules.physical_rules is not None and rules.physical_rules.rule_deck is not None
     if not Path(rules.physical_rules.rule_deck.script).is_file():
         return f"PDK_ROOT holds no rules of {process.value}"
-    said = subprocess.run(["klayout", "-v"], capture_output=True, text=True, timeout=60).stdout
+    said = subprocess.run(
+        ["klayout", "-v"], capture_output=True, text=True, timeout=time_limit(60)
+    ).stdout
     if process is PDKType.GF180MCU and said.startswith("KLayout 0.2"):
         return f"{said.strip()} cannot run the rules of {process.value} to their end"
     return ""
@@ -71,7 +74,10 @@ def missing_here(process: PDKType) -> str:
     if absent:
         return f"{', '.join(absent)} not installed"
     started = subprocess.run(
-        ["openroad", "-version"], stdin=subprocess.DEVNULL, capture_output=True, timeout=60
+        ["openroad", "-version"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=time_limit(60),
     )
     if started.returncode:
         return "openroad is installed but does not start"

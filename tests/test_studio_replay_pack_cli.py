@@ -19,6 +19,7 @@ import pytest
 
 from sc_neurocore.studio.codegen import generate_replay_script
 from sc_neurocore.studio.replay_pack import build_replay_pack
+from tools.host_limits import time_limit
 
 
 def test_cli_refuses_a_catalogue_parameter_array(tmp_path: Path) -> None:
@@ -42,7 +43,7 @@ def test_cli_refuses_a_catalogue_parameter_array(tmp_path: Path) -> None:
         [*command, str(original), "--json"],
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
         check=True,
     )
     result = json.loads(matched.stdout)
@@ -52,7 +53,7 @@ def test_cli_refuses_a_catalogue_parameter_array(tmp_path: Path) -> None:
         [*command, str(reshaped), "--json"],
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
         check=False,
     )
     assert refused.returncode == 2, refused.stderr
@@ -84,7 +85,7 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
             ],
             capture_output=True,
             text=True,
-            timeout=180,
+            timeout=time_limit(180),
             check=True,
         )
         result = json.loads(completed.stdout)
@@ -106,7 +107,7 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
         ],
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
         check=False,
     )
     assert rejected.returncode == 2 and not rejected.stdout
@@ -151,7 +152,7 @@ def test_cli_refuses_a_pack_whose_equations_are_refused_now(
         [sys.executable, "-m", "sc_neurocore.studio.replay_pack", str(path), *drift, *report],
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=time_limit(180),
         check=False,
     )
     assert refused.returncode == 2, refused.stderr
@@ -169,7 +170,7 @@ def test_the_exported_script_refuses_such_a_pack_in_the_same_way(tmp_path: Path)
         capture_output=True,
         text=True,
         cwd=tmp_path,
-        timeout=180,
+        timeout=time_limit(180),
         check=False,
     )
     assert refused.returncode == 2, refused.stderr

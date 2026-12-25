@@ -27,6 +27,7 @@ from benchmarks.bench_live_control_updates import (
 )
 from sc_neurocore.hdl_gen.bus_interface import generate_live_parameter_bank
 from tests.neuron_rtl_support import needs_icarus
+from tools.host_limits import time_limit
 
 pytestmark = needs_icarus
 _ROOT = Path(__file__).resolve().parents[1]
@@ -91,7 +92,9 @@ def test_the_command_of_the_manual_writes_the_record(tmp_path: Path) -> None:
     record = tmp_path / "records" / "live_control.json"
     command = [sys.executable, "-m", "benchmarks.bench_live_control_updates", "--json", str(record)]
 
-    done = subprocess.run(command, cwd=_ROOT, capture_output=True, text=True, timeout=300)
+    done = subprocess.run(
+        command, cwd=_ROOT, capture_output=True, text=True, timeout=time_limit(300)
+    )
 
     assert (done.returncode, done.stderr) == (0, "")
     written = json.loads(record.read_text(encoding="utf-8"))

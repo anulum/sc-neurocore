@@ -30,6 +30,7 @@ from sc_neurocore.hdl_gen.bus_interface import (
 )
 from sc_neurocore.hdl_gen.ip_xact import FPGA_FAMILIES, generate_ip_xact
 from tests.wrapped_neuron_support import CompiledNeuron, adapting, leaky
+from tools.host_limits import time_limit
 
 _fromstring = importlib.import_module("defusedxml.ElementTree").fromstring
 _SPACES = {
@@ -135,7 +136,7 @@ def test_the_ports_are_those_of_the_circuit(
         ["yosys", "-q", "-p", f"{script}; write_json ports.json"],
         cwd=tmp_path,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     modules = json.loads((tmp_path / "ports.json").read_text(encoding="utf-8"))["modules"]
     circuit = {

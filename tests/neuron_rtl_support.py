@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from tools.host_limits import time_limit
 
 needs_icarus = pytest.mark.skipif(
     shutil.which("iverilog") is None or shutil.which("vvp") is None,
@@ -52,7 +53,7 @@ def build(directory: Path, bench: str, *sources: str) -> list[str]:
         capture_output=True,
         text=True,
         check=False,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert (built.returncode, built.stderr) == (0, "")
     return ["vvp", "-n", "bench.vvp"]
@@ -81,6 +82,6 @@ def simulate(directory: Path, bench: str, *sources: str) -> list[str]:
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     return run.stdout.splitlines()

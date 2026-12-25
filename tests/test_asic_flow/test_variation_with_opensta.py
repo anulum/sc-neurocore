@@ -35,6 +35,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     SignoffGenerator,
 )
 from tests.test_asic_flow.cell_library import extracted_wires, timed_library
+from tools.host_limits import time_limit
 
 pytestmark = pytest.mark.skipif(shutil.which("sta") is None, reason="OpenSTA is required")
 
@@ -110,7 +111,7 @@ def _run(folder: Path, script: str) -> subprocess.CompletedProcess[str]:
         stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
 
 

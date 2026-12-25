@@ -23,6 +23,7 @@ from sc_neurocore.compiler.equivalence_miter import (
 from tests.equivalence_miter_support import (
     _lif_ports,
 )
+from tools.host_limits import time_limit
 
 
 class TestBuildEquivalenceMiter:
@@ -91,7 +92,7 @@ class TestBuildEquivalenceMiter:
             capture_output=True,
             text=True,
             check=False,
-            timeout=60,
+            timeout=time_limit(60),
         )
         assert (built.returncode, built.stderr) == (0, "")
 

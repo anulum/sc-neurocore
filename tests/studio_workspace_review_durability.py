@@ -23,6 +23,7 @@ import pytest
 
 from sc_neurocore.studio.workspace_review import REVIEW_FILE, add_comment, list_comments
 from sc_neurocore.studio.workspace_store import WorkspaceStore
+from tools.host_limits import time_limit
 
 COMMENT = """
 import json, sys
@@ -48,7 +49,7 @@ def _comment(store: WorkspaceStore, trace: Path, *faults: str) -> tuple[str | No
         + [sys.executable, "-c", COMMENT, str(store.root)],
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
     assert ended.returncode == 0, ended.stderr
     error: str | None = json.loads(ended.stdout)

@@ -24,6 +24,7 @@ from sc_neurocore.compiler.equation_compiler import compile_to_verilog
 from sc_neurocore.compiler.neuron_ports import neuron_ports
 from sc_neurocore.hdl_gen.bus_interface import generate_bus_wrapper
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
+from tools.host_limits import time_limit
 
 Format = Literal["xdc", "sdc"]
 BOTH = pytest.mark.parametrize("format", ["xdc", "sdc"])
@@ -90,7 +91,7 @@ def test_every_port_of_the_elaborated_top_is_constrained_once(
         ],
         cwd=tmp_path,
         check=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
     ports = json.loads((tmp_path / "top.json").read_text(encoding="utf-8"))["modules"][top]["ports"]
     expected: dict[str, list[str]] = {"input": [], "output": []}

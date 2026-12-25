@@ -25,6 +25,7 @@ from sc_neurocore.hdl_gen.bus_interface import (
 )
 from sc_neurocore.neurons.equation_builder import EquationNeuron
 from tests.neuron_rtl_support import build
+from tools.host_limits import time_limit
 
 _AXI_LITE = """
 reg [31:0] aw = 0, ar = 0; reg awv = 0, wv = 0, arv = 0, br = 0, rr = 0; reg [31:0] wd = 0;
@@ -197,7 +198,7 @@ class SimulatedBus:
         trace: TracebackType | None,
     ) -> None:
         """End the simulation by the end of its input."""
-        self._process.communicate(timeout=60)
+        self._process.communicate(timeout=time_limit(60))
         assert kind is not None or self._process.returncode == 0
 
     def transfer(self, command: str, address: int, word: int) -> int:

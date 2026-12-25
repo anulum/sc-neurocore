@@ -23,6 +23,7 @@ from hypothesis import strategies as st
 
 from tests.neuron_rtl_support import needs_icarus, simulate
 from tools.ultrascale_dense_folding import plan_dense_fold
+from tools.host_limits import time_limit
 
 _CORE = Path(__file__).parents[1] / "hdl" / "sc_dense_folded_q88_core.v"
 
@@ -304,13 +305,13 @@ def test_a_lane_without_a_neuron_adds_nothing_to_the_overflow(tmp_path: Path) ->
     (tmp_path / "bench.v").write_text(_bench(shape, [layer]), encoding="utf-8")
     built = ["verilator", "--binary", "--timing", "--x-assign", "1", "-Wno-fatal"]
     built += ["--top-module", "bench", "bench.v", str(_CORE)]
-    subprocess.run(built, cwd=tmp_path, capture_output=True, check=True, timeout=180)
+    subprocess.run(built, cwd=tmp_path, capture_output=True, check=True, timeout=time_limit(180))
     run = subprocess.run(
         [str(tmp_path / "obj_dir" / "Vbench")],
         capture_output=True,
         text=True,
         check=True,
-        timeout=60,
+        timeout=time_limit(60),
     )
 
     printed = [line for line in run.stdout.splitlines() if "$finish" not in line]
