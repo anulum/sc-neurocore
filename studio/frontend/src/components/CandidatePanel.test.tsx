@@ -195,8 +195,7 @@ describe("CandidatePanel", () => {
     await fill("#candidate-steps", "20");
     await press("Simulate");
     await until(() => status().includes("spikes in 20 steps"));
-    expect(status()).toContain("at 800 pA");
-    expect(status()).toContain("final state");
+    expect(status()).toMatch(/^\d+ spikes in 20 steps \(euler, dt 0\.1 ms at 800 pA\); final state \w+=/);
     await until(() => container.querySelector('[aria-label="Stored candidate jobs"]') !== null);
     await press("Refresh candidate jobs");
   }, 90_000);

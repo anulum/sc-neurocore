@@ -258,7 +258,7 @@ export default function CandidatePanel() {
         {run !== null && (
           <p style={{ margin: 0 }}>
             {countText(run.spike_count, "spike")} in {countText(run.steps, "step")}
-            ({run.profile.method}, dt {run.profile.dt} {run.profile.time_unit}
+            {" "}({run.profile.method}, dt {run.profile.dt} {run.profile.time_unit}
             {" "}at {run.current} {run.units.current})
             {run.diverged_at_step !== null
               ? `; diverged at step ${run.diverged_at_step}: ${run.divergence}`
