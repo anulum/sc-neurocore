@@ -259,10 +259,14 @@ file is replaced atomically. The low-level `tools/facet_receipt.py` recorder
 remains available for archive-only receipt directories. Those directories do
 not feed the catalogue and are refused by the publication command.
 
-The fast readiness regression checks that the established AdaptiveThresholdIF,
-BrunelWang, Lapicque and ResonateAndFire co-simulation profiles retain their
-source-bound receipts. A shared compiler change therefore exposes withdrawn
-labels before the longer distribution checks run.
+The fast readiness tests check that AdaptiveThresholdIF, AmariNeuralField,
+BrunelWang, Lapicque and ResonateAndFire retain co-simulation receipts
+bound to the current sources. For each profile the tests read the latest
+JUnit report and check that the native validators ran with both
+`lut-v1` and `v2`. Amari exercises inputs of −0.5 and 0.5 in each mode.
+Amari and BrunelWang use Q16.16. The other three profiles use Q32.32.
+These checks cover the recorded inputs and formats. They do not establish
+equivalent results for every equation.
 
 ## Recorder validation
 

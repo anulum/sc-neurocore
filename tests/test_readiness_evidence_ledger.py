@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 import importlib.util
 import json
 import sys
@@ -18,6 +19,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
+from defusedxml import ElementTree
 
 from sc_neurocore.neurons.facet_receipts import (
     FACETS,
@@ -30,6 +32,7 @@ from sc_neurocore.neurons.facet_receipts import (
     receipt_filename,
 )
 from sc_neurocore.neurons.model_identity import identity_registry
+from sc_neurocore.neurons.receipt_execution import junit_checks
 from sc_neurocore.neurons.readiness import (
     FACET_STATUSES,
     readiness_report,
@@ -65,20 +68,62 @@ def test_tracked_ledger_is_current() -> None:
     assert tool.ledger_problems(_repo_root()) == []
 
 
+COSIM_PROFILES = {
+    "AdaptiveThresholdIFNeuron": "adaptive_threshold_if",
+    "AmariNeuralField": "amari_field",
+    "BrunelWangNeuron": "brunel_wang",
+    "LapicqueNeuron": "lapicque",
+    "ResonateAndFireNeuron": "resonate_fire",
+}
+
+
 def test_recorded_cosim_profiles_keep_their_verified_labels() -> None:
-    """The four established co-simulation profiles retain fresh executable receipts."""
-    profiles = {
-        "AdaptiveThresholdIFNeuron": "adaptive_threshold_if",
-        "BrunelWangNeuron": "brunel_wang",
-        "LapicqueNeuron": "lapicque",
-        "ResonateAndFireNeuron": "resonate_fire",
-    }
+    """The five established co-simulation profiles retain fresh executable receipts."""
     lost = {
         name: record.facet("cosim").to_public_dict()
-        for name, profile in profiles.items()
+        for name, profile in COSIM_PROFILES.items()
         if (record := verify_model(name, profile=profile)).facet("cosim").status != "bound"
     }
     assert not lost, f"co-simulation receipts lost their current source binding: {lost}"
+
+
+def test_native_cosim_receipts_cover_both_lowering_modes() -> None:
+    """Require the executed native cases and their recorded fixed-point formats."""
+    receipts = latest_receipts(RECEIPT_DIR)
+    # The module names below are those recorded by the native RTL emitters.
+    cases = {
+        "AdaptiveThresholdIFNeuron": (
+            "sc_adaptive_threshold_if_q3232",
+            32,
+            "adaptive_threshold_trajectory",
+        ),
+        "AmariNeuralField": ("amari", 16, "amari_scalar_field"),
+        "BrunelWangNeuron": ("sc_brunel_wang", 16, "brunel_wang_state_dependent_denominator"),
+        "LapicqueNeuron": ("lapicque_native", 32, "lapicque_composite_denominators"),
+        "ResonateAndFireNeuron": (
+            "sc_resonate_and_fire_q3232",
+            32,
+            "resonate_and_fire_composite_denominator",
+        ),
+    }
+    for name, profile in COSIM_PROFILES.items():
+        module, fraction, validator = cases[name]
+        _, receipt = receipts[name, "cosim", profile]
+        xml = receipt.validator["junit_xml"]
+        counts, nodes = junit_checks(xml)
+        assert counts["passed"] == counts["collected"], profile
+        formats = Counter(
+            prop.get("value")
+            for prop in ElementTree.fromstring(xml, forbid_dtd=True).iter("property")
+            if prop.get("name") == f"equation.{module}"
+        )
+        inputs = ("-0.5-", "0.5-") if profile == "amari_field" else ("",)
+        for mode in ("lut-v1", "v2"):
+            label = f"Q{fraction}.{fraction} ({2 * fraction}-bit signed), function_lowering={mode}"
+            assert formats[label] >= len(inputs), (profile, label, formats)
+            for prefix in inputs:
+                case = f".test_native_{validator}[{prefix}{mode}]"
+                assert any(node.endswith(case) for node in nodes), (profile, case)
 
 
 def test_ledger_payload_mirrors_the_verifier() -> None:

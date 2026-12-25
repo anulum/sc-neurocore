@@ -51,6 +51,7 @@ def test_publication_checkout_keeps_current_cosimulation_receipts(recording_chec
     }
     for identity in (
         ("AdaptiveThresholdIFNeuron", "adaptive_threshold_if"),
+        ("AmariNeuralField", "amari_field"),
         ("BrunelWangNeuron", "brunel_wang"),
         ("LapicqueNeuron", "lapicque"),
         ("ResonateAndFireNeuron", "resonate_fire"),

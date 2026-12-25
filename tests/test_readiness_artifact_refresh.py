@@ -116,7 +116,7 @@ def test_existing_ownership_sidecar_is_preserved(recording_checkout: Path) -> No
 
 
 def test_cosim_floor_refuses_a_changed_shared_compiler(recording_checkout: Path) -> None:
-    """Withdraw the four verified profiles after a real change to their compiler subject."""
+    """Withdraw the five verified profiles after a real change to their compiler subject."""
     source_root = Path(__file__).resolve().parents[1]
     source = source_root / "tests/test_readiness_evidence_ledger.py"
     target = recording_checkout / "tests/test_readiness_evidence_ledger.py"
@@ -144,6 +144,7 @@ def test_cosim_floor_refuses_a_changed_shared_compiler(recording_checkout: Path)
     assert "co-simulation receipts lost their current source binding" in result.stdout
     for name in (
         "AdaptiveThresholdIFNeuron",
+        "AmariNeuralField",
         "BrunelWangNeuron",
         "LapicqueNeuron",
         "ResonateAndFireNeuron",

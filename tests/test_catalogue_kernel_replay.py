@@ -120,6 +120,8 @@ def test_resonate_and_fire(tmp_path: Path) -> None:
     neuron = UniversalNeuron(_configured_schema(_RTL_CONFIG)).to_equation_neuron()
     rows = _compare(neuron, RESONANT_DRIVES, 64, "v2", tmp_path)
     assert [i for i, row in enumerate(rows) if row[0]] == [18]
+    # The source trace can represent every fractional bit in binary64.
+    assert all(abs(word) < 1 << 53 for row in rows for word in row[1:])
 
 
 @pytest.mark.parametrize("mode", ["lut-v1", "v2"])
@@ -130,6 +132,7 @@ def test_brunel_wang(mode: str, tmp_path: Path) -> None:
     rows = _compare(neuron, drive, 32, mode, tmp_path)
     flag = 1 + list(neuron.equations).index("spike_flag")
     assert {row[flag] for row in rows[6::7]} == {0, 1 << 16}
+    assert {row[0] for row in rows} == {0, 1}
     reference = BrunelWangNeuron()
     events = [reference.step(*_gates(i)) for i in range(128)]
     assert [row[flag] >> 16 for row in rows[6::7]] == events
