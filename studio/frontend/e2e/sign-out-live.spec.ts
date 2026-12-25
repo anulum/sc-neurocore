@@ -289,15 +289,53 @@ test("a saved project waits for the person who signs in again", async ({ page })
   await expect(runLength(page)).toHaveValue(after);
 });
 
-test("a refused sign-in says all of its reason", async ({ page }) => {
+/**
+ * Say whether a text stands in the page's colour for warnings.
+ *
+ * @param text - The element that holds the text.
+ * @returns Whether its colour is that of a warning.
+ */
+const warns = (text: Locator) => text.evaluate((element) => {
+  const sample = document.body.appendChild(document.createElement("span"));
+  sample.style.color = "var(--warning)";
+  const warning = getComputedStyle(sample).color;
+  sample.remove();
+  return getComputedStyle(element).color === warning;
+});
+
+test("the header shows the whole name of an account", async ({ browser, page }) => {
+  const name = "operator.second-shift.measurements";
+  await page.getByRole("tab", { name: "Admin", exact: true }).click();
+  await page.getByLabel("New browser username").fill("second-shift");
+  await page.getByLabel("New browser principal").fill(name);
+  await page.getByLabel("New browser secret").fill(password);
+  await page.getByRole("button", { name: "Create browser user" }).click();
+  await expect(page.getByLabel("second-shift browser roles")).toBeVisible();
+
+  const other = await browser.newPage();
+  try {
+    await other.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+    await other.goto(`${server.origin}/studios/sc-neurocore/`);
+    await signIn(other, "second-shift");
+    const shown = other.getByText(name, { exact: true }).first();
+    await expect(shown).toBeVisible();
+    expect(await shownWhole(shown)).toBe(true);
+    expect(await warns(shown)).toBe(false);
+  } finally {
+    await other.close();
+  }
+});
+
+test("a refused sign-in says all of its reason, as a warning", async ({ page }) => {
   await page.evaluate(() => { sessionStorage.clear(); });
   await page.reload();
   await page.getByLabel("Studio username", { exact: true }).fill("alice");
   await page.getByLabel("Studio password", { exact: true }).fill("not the password");
   await page.getByRole("button", { name: "Login browser session" }).click();
-  const reason = page.getByText("The user name or the password is wrong, or the account is not active.", { exact: true });
+  const reason = page.getByRole("alert").getByText("The user name or the password is wrong, or the account is not active.", { exact: true });
   await expect(reason).toBeVisible();
   expect(await shownWhole(reason)).toBe(true);
+  expect(await warns(reason)).toBe(true);
 });
 
 test("a tab whose storage has no room for the reason is left all the same", async ({ page }) => {

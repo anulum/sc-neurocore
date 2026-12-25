@@ -211,7 +211,7 @@ it("signs in with what the form holds, and keeps the work of a session that ende
   await elsewhere(() => get().loadAuthSession());
   expect(host.querySelector(".auth-error")?.textContent).toBeTruthy();
   await signIn("not the password");
-  expect(host.querySelector(".auth-error")?.textContent).toBe(get().authError);
+  expect(host.querySelector('.auth-error[role="alert"]')?.textContent).toBe(get().authError);
   expect(token()).toBeNull();
   await signIn(password);
   expect(host.querySelector(".auth-error")).toBeNull();

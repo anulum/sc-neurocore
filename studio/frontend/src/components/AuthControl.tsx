@@ -125,7 +125,7 @@ export function AuthControlView({
       <button aria-label="Login browser session" disabled={authLoading} type="submit">
         Login
       </button>
-      {authError && <span className="auth-error">{authError}</span>}
+      {authError && <span className="auth-error" role="alert">{authError}</span>}
     </form>
   );
 }

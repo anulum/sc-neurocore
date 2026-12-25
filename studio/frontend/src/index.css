@@ -250,11 +250,16 @@ body {
   min-width: 0;
 }
 
+/* A signed-in account takes the room that the two fields leave. */
+div.auth-control {
+  display: flex;
+}
+
+/* Nothing else on the page says the name, and two names may differ in their ends alone: it takes a second line. */
 .auth-control span {
-  overflow: hidden;
+  max-width: 28ch;
   color: var(--text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: var(--fs-body);
 }
@@ -291,8 +296,8 @@ body {
 
 /* The message is a sentence, and nothing else says it: it takes as many lines as it needs. */
 .auth-control .auth-error {
-  overflow-wrap: anywhere;
-  white-space: normal;
+  max-width: none;
+  color: var(--warning);
 }
 
 .admin-panel {
