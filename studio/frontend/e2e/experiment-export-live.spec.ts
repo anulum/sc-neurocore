@@ -43,6 +43,15 @@ const MODEL_NAME = "AdExNeuron";
 const REQUESTED_DT = "0.05";
 const REQUESTED_PROTOCOL = "step";
 
+/**
+ * Read the saved sessions as the browser stores them.
+ *
+ * @param page - The workbench.
+ * @returns The text of every session, one to a line.
+ */
+const storedSessions = (page: Page) => page.evaluate(() => Object.entries(localStorage as Record<string, string>)
+  .filter(([key]) => key.startsWith("sc-studio-session:")).map(([, text]) => text).sort().join("\n"));
+
 /** A reproducible diffusion experiment accepted by the public equation API. */
 const DIFFUSION_WORKSPACE = {
   sourceMode: "ode",
@@ -526,7 +535,7 @@ for (const [source, selectedModelName] of [
     const sessionDialog = page.getByRole("dialog", { name: "Save session" });
     await sessionDialog.getByLabel("Session name").fill(name);
     await sessionDialog.getByRole("button", { name: "Save", exact: true }).click();
-    const cached = await page.evaluate(() => localStorage.getItem("sc-studio-sessions"));
+    const cached = await storedSessions(page);
     expect(cached).toContain(`"seed":${token}`);
     if (source === "ode") expect(cached).toContain(`"seed":${alternate}`);
     const other = page.waitForResponse((r) => exactSeedResponse(r, alternate));
@@ -560,10 +569,7 @@ for (const [source, selectedModelName] of [
 
     // An explicit malformed local seed must not replace the currently replayed experiment.
     await page.evaluate(() => {
-      const cached = localStorage.getItem("sc-studio-sessions");
-      if (!cached) throw new Error("The saved session cache is missing.");
-      localStorage.setItem("sc-studio-sessions",
-        cached.slice(0, -1) + ',{"name":"invalid-exact-seed","state":{"seed":1.5}}]');
+      localStorage.setItem("sc-studio-session:invalid", '{"name":"invalid-exact-seed","savedAt":null,"state":{"seed":1.5}}');
     });
     await page.reload();
     const validAgain = page.waitForResponse((r) => exactSeedResponse(r, token));
@@ -656,8 +662,8 @@ test("browser session writes report real quota failures and recover without losi
 
   await saveSession(baseline);
   await expect(page.getByRole("button", { name: `Open session ${baseline}`, exact: true })).toBeVisible();
-  const storedBefore = await page.evaluate(() => localStorage.getItem("sc-studio-sessions"));
-  expect(storedBefore).not.toBeNull();
+  const storedBefore = await storedSessions(page);
+  expect(storedBefore).toContain(`"name":"${baseline}"`);
   const quota = await page.evaluate(() => {
     let low = 0;
     let high = 8 * 1024 * 1024;
@@ -673,15 +679,15 @@ test("browser session writes report real quota failures and recover without losi
         high = size - 1;
       }
     }
-    return { refused, fillerCharacters: low, stored: localStorage.getItem("sc-studio-sessions") };
+    return { refused, fillerCharacters: low };
   });
   expect(quota.refused).toBe("QuotaExceededError");
   expect(quota.fillerCharacters).toBeGreaterThan(1024 * 1024);
-  expect(quota.stored).toBe(storedBefore);
+  expect(await storedSessions(page)).toBe(storedBefore);
   await page.getByTestId("slider-f (Hz)").fill("41");
   await saveSession(unsaved);
-  await expect(page.getByRole("button", { name: `Open session ${unsaved}`, exact: true })).toBeVisible();
-  const afterFailedSave = await page.evaluate(() => localStorage.getItem("sc-studio-sessions"));
+  await expect(page.getByRole("button", { name: `Open session ${unsaved}, this page only`, exact: true })).toBeVisible();
+  const afterFailedSave = await storedSessions(page);
   expect(afterFailedSave).toBe(storedBefore);
   await testInfo.attach("real-browser-quota-before-feedback", {
     body: JSON.stringify({ quota, afterFailedSave, unsaved }), contentType: "application/json",
@@ -689,14 +695,14 @@ test("browser session writes report real quota failures and recover without losi
   const notice = page.getByTestId("session-storage-status");
   await expect(notice).toHaveAttribute("role", "alert", { timeout: 5000 });
   await expect(notice).toContainText("local storage is full");
-  await expect(notice).toContainText("this page only");
-  await expect(notice).toContainText("Reloading may restore the last saved list");
+  await expect(notice).toContainText("A session marked “this page only” is lost when the page is reloaded.");
 
   await page.getByRole("button", { name: `Delete session ${baseline}`, exact: true }).click();
   await expect(page.getByRole("button", { name: `Open session ${baseline}`, exact: true })).not.toBeVisible();
+  // The short entry is gone for good; the room that it leaves is too small for the one that waits.
   await expect(notice).toHaveAttribute("role", "alert");
-  expect(await page.evaluate(() => localStorage.getItem("sc-studio-sessions"))).toBe(storedBefore);
-  await page.getByRole("button", { name: `Open session ${unsaved}`, exact: true }).click();
+  expect(await storedSessions(page)).toBe("");
+  await page.getByRole("button", { name: `Open session ${unsaved}, this page only`, exact: true }).click();
   await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("41");
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   const memoryRun = page.waitForResponse((response) =>
@@ -705,11 +711,12 @@ test("browser session writes report real quota failures and recover without losi
   const original = await (await memoryRun).json() as SimulateResponse;
 
   await page.reload();
-  await expect(page.getByRole("button", { name: `Open session ${baseline}`, exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: `Open session ${unsaved}`, exact: true })).not.toBeVisible();
-  await page.evaluate(() => { localStorage.removeItem("sc-studio-quota-test"); });
-  await page.getByRole("button", { name: `Open session ${baseline}`, exact: true }).click();
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${project} r1`, exact: true }).click();
   await expect(page.getByTestId("slider-f (Hz)")).toHaveValue("37");
+  await expect(page.getByRole("button", { name: /^Open session / })).toHaveCount(0);
+  await page.evaluate(() => { localStorage.removeItem("sc-studio-quota-test"); });
+  await saveSession(baseline);
   await page.getByTestId("slider-f (Hz)").fill("41");
   await saveSession(recovered);
   await expect(page.getByTestId("session-storage-status")).toHaveAttribute("role", "status");

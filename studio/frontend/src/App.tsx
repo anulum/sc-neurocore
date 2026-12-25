@@ -81,15 +81,10 @@ import HardwareCatalogueDialog from "./components/HardwareCatalogueDialog";
 import {
   allowsCharacterShortcut, consumeSimulationShortcut, hasOpenModal, isWorkbenchShortcutTarget,
 } from "./workbenchKeyboard";
-import SessionStorageStatus from "./components/SessionStorageStatus";
+import SessionsPanel from "./components/SessionsPanel";
 import type { TextPromptRequest } from "./components/TextPromptDialog";
+import { projectListControl } from "./projectListControl";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "./viewTabs";
-
-/** A project-list control drawn as the text it replaced, but a real button. */
-const projectListControl = {
-  background: "transparent", border: "none", color: "var(--text-secondary)",
-  cursor: "pointer", fontSize: "var(--fs-body)", padding: 0, textAlign: "left" as const,
-};
 
 /**
  * The Studio itself: every panel, the toolbar above them, and the wiring that
@@ -785,41 +780,12 @@ export default function App() {
             )}
           </div>
 
-          <div className="panel-section">
-            <h2 className="panel-header">Sessions</h2>
-            <div style={{ display: "flex", gap: 4, marginBottom: 4 }}>
-              <button aria-label="Save session" onClick={() => {
-                askText({
-                  title: "Save session", label: "Session name", confirmLabel: "Save",
-                  onSubmit: (name) => { s.saveSession(name); },
-                });
-              }} style={{
-                fontSize: "var(--fs-body)", padding: "2px 6px", background: "var(--bg-tertiary)",
-                color: "var(--text-secondary)", border: "1px solid var(--control-border)",
-                borderRadius: 3, cursor: "pointer",
-              }}>Save</button>
-            </div>
-            <SessionStorageStatus result={s.sessionWriteResult} />
-            {s.savedSessions.length > 0 && (
-              <div style={{ maxHeight: 60, overflowY: "auto" }}>
-                {s.savedSessions.map((ss) => (
-                  <div key={ss.name} style={{
-                    display: "flex", justifyContent: "space-between", fontSize: "var(--fs-body)",
-                    padding: "1px 4px", color: "var(--text-secondary)",
-                  }}>
-                    {/* Buttons, as for projects: a session is opened and deleted
-                        by keyboard too, and each control names its session. */}
-                    <button type="button" style={projectListControl}
-                      aria-label={`Open session ${ss.name}`}
-                      onClick={() => { s.loadSession(ss.name); }}>{ss.name}</button>
-                    <button type="button" style={{ ...projectListControl, color: "var(--text-muted)" }}
-                      aria-label={`Delete session ${ss.name}`}
-                      onClick={() => { s.deleteSession(ss.name); }}>x</button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <SessionsPanel onSave={() => {
+            askText({
+              title: "Save session", label: "Session name", confirmLabel: "Save",
+              onSubmit: (name) => { s.saveSession(name); },
+            });
+          }} />
 
           <div className="panel-section">
             <h2 className="panel-header">Info</h2>

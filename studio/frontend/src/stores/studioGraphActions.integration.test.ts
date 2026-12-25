@@ -30,6 +30,8 @@ const original = {
 };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 
 let server: CandidateTestServer | undefined;
 /** An address nobody listens on: every connection to it is refused. */
@@ -372,17 +374,17 @@ describe("what the service refuses about the network", () => {
     await get().validateGraphAction();
     expect(refused()).toEqual([`${first}.count`]);
     requests.length = 0;
-    get().loadSession("sound network");
+    get().loadSession(sessionId("sound network"));
     await dom.happyDOM.waitUntilComplete();
     expect(asked(CHECK)).toBe(0);
     expect(get().graphErrors).toEqual([]);
-    get().deleteSession("sound network");
+    get().deleteSession(sessionId("sound network"));
   }, 60_000);
 
   it("stays with the workspace it was about when another one is opened", async () => {
     await populationsOf("AdExNeuron");
     get().saveSession("sound network");
-    get().loadSession("sound network");
+    get().loadSession(sessionId("sound network"));
     const [first = ""] = get().graphPopulations.map((population) => population.id);
     get().updatePopulation(first, { count: 0 });
     await get().validateGraphAction();
@@ -390,13 +392,13 @@ describe("what the service refuses about the network", () => {
     const answer = holdAnswer(CHECK);
     const check = get().validateGraphAction();
     await answer.answered;
-    get().loadSession("sound network");
+    get().loadSession(sessionId("sound network"));
     expect(get().graphErrors).toEqual([]);
     answer.release();
     await check;
     expect(get().graphErrors).toEqual([]);
     expect(refused()).toEqual([]);
-    get().deleteSession("sound network");
+    get().deleteSession(sessionId("sound network"));
   }, 60_000);
 });
 

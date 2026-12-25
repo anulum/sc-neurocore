@@ -8,12 +8,13 @@
 
 import { readStudioModelLink, readStudioStartupHashState } from "../studioStartupRuntime";
 import { studioModelLinkDecision, studioShareLinkDecision } from "../shareLinkApplication";
+import { failureText } from "../failureText";
+import { requireStudioEquations } from "../studioEquationText";
+import { studioSavedSessionRestoreState, studioSavedSessionState } from "../studioSavedSessions";
 import {
-  studioSavedSessionRemovedState,
-  studioSavedSessionRestoreState,
-  captureAndStoreStudioSession,
-  writeStoredStudioSessions,
-} from "../studioSavedSessions";
+  deleteStudioSession, refreshStudioSessions, removeUnreadStudioSessions, saveStudioSession,
+  type StudioSessionWriteResult,
+} from "../studioSessionEntries";
 import { studioProjectFailureState } from "../studioProjectState";
 import { studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import {
@@ -28,7 +29,7 @@ import type { StudioState, StudioStoreActions } from "./studioTypes";
 
 /** The saved session and share link actions: saving, restoring and deleting sessions kept in the browser, and reading and copying share links. */
 export type StudioSessionAndShareActions = Pick<StudioStoreActions,
-  "saveSession" | "loadSession" | "deleteSession" | "applyShareLink" | "shareURL">;
+  "saveSession" | "loadSession" | "deleteSession" | "refreshSessions" | "removeUnreadSessions" | "applyShareLink" | "shareURL">;
 
 /**
  * Bind these actions to the Studio store.
@@ -54,14 +55,24 @@ export function createStudioSessionAndShareActions(
   let copySequence = 0;
   return {
   saveSession: (name) => {
-    const s = get();
-    const saved = captureAndStoreStudioSession(s, name, s.savedSessions);
-    set(saved);
-    return saved.sessionWriteResult;
+    let state: Record<string, unknown>;
+    try {
+      requireStudioEquations(get());
+      state = studioSavedSessionState(get());
+    } catch (failure) {
+      const sessionWriteResult: StudioSessionWriteResult = {
+        status: "failed", message: `The current workspace could not be captured: ${failureText(failure)}`,
+      };
+      set({ sessionWriteResult });
+      return sessionWriteResult;
+    }
+    const change = saveStudioSession(get(), name, state);
+    set(change);
+    return change.sessionWriteResult;
   },
 
-  loadSession: (name) => {
-    const session = get().savedSessions.find((ss) => ss.name === name);
+  loadSession: (id) => {
+    const session = get().savedSessions.find((ss) => ss.id === id);
     if (!session) return;
     try {
       const restored = studioSavedSessionRestoreState(session.state);
@@ -83,12 +94,11 @@ export function createStudioSessionAndShareActions(
     }
   },
 
-  deleteSession: (name) => {
-    const nextState = studioSavedSessionRemovedState(get().savedSessions, name);
-    const result = writeStoredStudioSessions(nextState.savedSessions);
-    set({ ...nextState, sessionWriteResult: result });
-    return result;
-  },
+  deleteSession: (id) => { set(deleteStudioSession(get(), id)); },
+
+  refreshSessions: () => { set(refreshStudioSessions(get())); },
+
+  removeUnreadSessions: () => { set(removeUnreadStudioSessions(get())); },
 
   applyShareLink: async () => {
     const knownModels = get().models.map((model) => model.name);

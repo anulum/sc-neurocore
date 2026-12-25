@@ -291,14 +291,15 @@ it("leaves a reopened session untouched when a pending copy completes", async ()
     const state = useStudioStore.getState;
     const context = state().graphContextToken;
     state().saveSession("before duplication");
-    state().loadSession("before duplication");
+    const saved = state().savedSessions.find(({ name }) => name === "before duplication")?.id ?? "not on view";
+    state().loadSession(saved);
     expect(state().graphContextToken).not.toBe(context);
     await finish();
     expect(state().graphPopulations.map(pop => pop.id)).toEqual([id]);
     expect(state().graphHistory.past).toHaveLength(0);
     expect(state().selectedPopulationIds).toEqual([]);
     expect(state().graphNotice).toBeNull();
-    state().deleteSession("before duplication");
+    state().deleteSession(saved);
   });
 }, 60_000);
 

@@ -26,7 +26,7 @@ it.each(["model", "ode"] as const)("binds exact seed edits in %s mode without al
 
 it("restores a valid full-domain local session through the public action before scheduling its run", () => {
   const runSimulation = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
-  useStudioStore.setState({ runSimulation, savedSessions: [{ name: "exact", state: {
+  useStudioStore.setState({ runSimulation, savedSessions: [{ id: "exact", name: "exact", savedAt: null, pageOnly: false, state: {
     sourceMode: "ode", seed: 9223372036854775807n, modelParams: { seed: 9007199254740993n },
   } }] });
   useStudioStore.getState().loadSession("exact");
@@ -38,7 +38,8 @@ it("restores a valid full-domain local session through the public action before 
 it("refuses a malformed explicit local seed before replacing or running the editor", () => {
   const runSimulation = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   useStudioStore.setState({ sourceMode: "ode", seed: 42, runSimulation,
-    savedSessions: [{ name: "invalid", state: { sourceMode: "model", seed: 1.5 } }] });
+    savedSessions: [{
+      id: "invalid", name: "invalid", savedAt: null, pageOnly: false, state: { sourceMode: "model", seed: 1.5 } }] });
   useStudioStore.getState().loadSession("invalid");
   expect(useStudioStore.getState().seed).toBe(42);
   expect(useStudioStore.getState().sourceMode).toBe("ode");

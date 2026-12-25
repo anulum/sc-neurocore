@@ -9,7 +9,7 @@
 
 import { beforeEach, expect, it } from "vitest";
 import { useStudioStore } from "./studio";
-import { STUDIO_SAVED_SESSIONS_KEY, readStudioSessionsResult } from "../studioSavedSessions";
+import { openStudioSessions, STUDIO_SESSION_KEY_PREFIX, type StudioSavedSession } from "../studioSessionEntries";
 
 /*
  * The browser-storage-refused project passes its workers a storage file under a directory that
@@ -18,11 +18,14 @@ import { STUDIO_SAVED_SESSIONS_KEY, readStudioSessionsResult } from "../studioSa
  */
 const refusal = "unable to open database file";
 const initial = useStudioStore.getState();
-const previous = { name: "previous", state: { sourceMode: "ode", seed: 424242 } };
+const previous: StudioSavedSession = {
+  id: `${STUDIO_SESSION_KEY_PREFIX}previous`, name: "previous", savedAt: null, pageOnly: false,
+  state: { sourceMode: "ode", seed: 424242 },
+};
 
 beforeEach(() => {
   expect(globalThis.localStorage).toBeInstanceOf(Storage);
-  expect(() => localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toThrow(refusal);
+  expect(() => localStorage.getItem(previous.id)).toThrow(refusal);
   useStudioStore.setState({
     ...initial, savedSessions: [previous], sessionWriteResult: null,
     error: "An unrelated simulation failed",
@@ -30,18 +33,24 @@ beforeEach(() => {
   return () => { useStudioStore.setState(initial, true); };
 });
 
-it.each(["saveSession", "deleteSession"] as const)(
-  "%s exposes a non-quota storage failure and keeps page changes",
-  (action) => {
-    const result = useStudioStore.getState()[action](action === "saveSession" ? "current" : "previous");
-    expect(result).toEqual({ status: "failed", message: `The browser could not update the session list: ${refusal}` });
-    expect(useStudioStore.getState().sessionWriteResult).toBe(result);
-    expect(useStudioStore.getState().savedSessions.map((session) => session.name))
-      .toEqual(action === "saveSession" ? ["current", "previous"] : []);
-    expect(useStudioStore.getState().error).toBe("An unrelated simulation failed");
-  },
-);
+const refused = { status: "failed", message: `The browser refused to change the saved sessions: ${refusal}` };
 
-it("reports storage it cannot read as unavailable rather than empty", () => {
-  expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "unavailable", discarded: 0 });
+it("keeps a new session on the page, marked as such, and says why the browser did not take it", () => {
+  const result = useStudioStore.getState().saveSession("current");
+  expect(result).toEqual(refused);
+  const { savedSessions, sessionWriteResult, error } = useStudioStore.getState();
+  expect(sessionWriteResult).toBe(result);
+  expect(savedSessions.map(({ name, pageOnly }) => [name, pageOnly])).toEqual([["current", true], ["previous", false]]);
+  expect(error).toBe("An unrelated simulation failed");
+});
+
+it("keeps a stored session on view that the browser did not delete", () => {
+  useStudioStore.getState().deleteSession(previous.id);
+  expect(useStudioStore.getState()).toMatchObject({
+    savedSessions: [previous], sessionWriteResult: refused, error: "An unrelated simulation failed",
+  });
+});
+
+it("opens with an empty list", () => {
+  expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
 });

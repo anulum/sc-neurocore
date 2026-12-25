@@ -28,6 +28,8 @@ const original = {
 };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 const password = crypto.randomUUID();
 
 const POPULATION = "POST /api/graph/population";
@@ -146,7 +148,7 @@ afterEach(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  get().deleteSession("destination");
+  get().deleteSession(sessionId("destination"));
   useStudioStore.setState(initial, true);
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
@@ -165,7 +167,7 @@ const EDITS: Record<string, { line: string; ask: () => Promise<void> }> = {
 };
 /** What can put another network, or another person, before the reader meanwhile. */
 const CHANGES: Record<string, () => Promise<void>> = {
-  "another session is opened": () => { get().loadSession("destination"); return Promise.resolve(); },
+  "another session is opened": () => { get().loadSession(sessionId("destination")); return Promise.resolve(); },
   "a project is opened": () => get().loadProjectFromServer("destination"),
   "the person signs out": () => get().logoutBrowserUser(),
   "another person has signed in": async () => { await get().logoutBrowserUser(); await get().loginBrowserUser("bob", password); },
@@ -227,7 +229,7 @@ describe("an answer that arrives in another network", () => {
     const copy = `copy after ${edit}`;
     await get().saveProjectToServer(copy);
     expect(get()).toMatchObject({ error: null, projectSaveNotice: null });
-    get().loadSession("destination");
+    get().loadSession(sessionId("destination"));
     get().removePopulation(ids()[0] ?? "");
     await get().loadProjectFromServer(copy);
 
@@ -241,7 +243,7 @@ describe("an answer that arrives in another network", () => {
     const answer = hold(answers, POPULATION);
     const first = get().addPopulation("excitatory"), second = get().addPopulation("inhibitory");
     await answer.reached;
-    get().loadSession("destination");
+    get().loadSession(sessionId("destination"));
     const opened = network();
 
     answer.release();
@@ -487,7 +489,7 @@ describe("a network edited while the service answers", () => {
     await edited;
     expect(get().graphNotice).toMatch(/^The file was not imported/);
     const left = get().importGraphNIR(file);
-    get().loadSession("destination");
+    get().loadSession(sessionId("destination"));
     const opened = network();
     await left;
 
@@ -540,7 +542,7 @@ describe("a network edited while the service answers", () => {
   }, 60_000);
 
   it("comes back as well when it was opened and not edited before the file", async () => {
-    get().loadSession("destination");
+    get().loadSession(sessionId("destination"));
     const opened = network();
     await get().importGraphNIR(file);
     expect(network()).not.toEqual(opened);

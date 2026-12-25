@@ -14,7 +14,7 @@ import {
   graphWorkspaceId, initialGraphWorkspaceId, loadGraphJobRecovery, prepareGraphJobRecovery,
   readGraphJobRecovery, storeGraphJobRecovery, type GraphJobRecovery,
 } from "./graphJobRecovery";
-import { browserSavedSessionStorage, readStudioSessionsResult } from "./studioSavedSessions";
+import { openStudioSessions } from "./studioSessionEntries";
 
 /** Read the real producer's request/validation pair into retained recovery metadata. */
 function fixture(): GraphJobRecovery {
@@ -29,10 +29,9 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 it("persists exact input/key and restores its independently checked actual server interpretation", async () => {
   const workspace = graphWorkspaceId();
   const recovery = fixture();
-  expect(browserSavedSessionStorage()).toBe(localStorage);
-  expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "empty", discarded: 0 });
+  expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
   storeGraphJobRecovery(workspace, recovery);
-  expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "empty", discarded: 0 });
+  expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
   expect(initialGraphWorkspaceId()).toBe(workspace);
   const restored = loadGraphJobRecovery(workspace, "alice");
   expect(restored).toEqual(recovery);

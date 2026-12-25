@@ -10,34 +10,31 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import SessionStorageStatus from "./SessionStorageStatus";
-import type { StudioSessionWriteStatus } from "../studioSavedSessions";
+import type { StudioSessionWriteStatus } from "../studioSessionEntries";
+
+/** What the message says, with the role that it is announced by. */
+function said(result: { status: StudioSessionWriteStatus; message: string } | null, pageOnly: boolean) {
+  const container = document.createElement("div");
+  container.innerHTML = renderToStaticMarkup(<SessionStorageStatus result={result} pageOnly={pageOnly} />);
+  const message = container.querySelector("p");
+  return message === null ? container.innerHTML : [message.getAttribute("role"), message.textContent];
+}
+
+const COPY = "Save a server project to keep a separate copy of the current experiment.";
 
 it("renders no durability claim before a session write", () => {
-  expect(renderToStaticMarkup(<SessionStorageStatus result={null} />)).toBe("");
+  expect(said(null, false)).toBe("");
 });
 
 it("announces a successful browser write without a failure warning", () => {
-  const html = renderToStaticMarkup(<SessionStorageStatus result={{ status: "ok", message: "" }} />);
-  const container = document.createElement("div");
-  container.innerHTML = html;
-  expect(container.querySelector('[role="status"]')?.textContent).toContain("saved in this browser");
-  expect(container.querySelector('[role="alert"]')).toBeNull();
-  expect(container.textContent).not.toContain("this page only");
+  expect(said({ status: "ok", message: "" }, false)).toEqual(["status", "Session changes saved in this browser."]);
 });
 
 it.each<StudioSessionWriteStatus>(["unavailable", "quota-exceeded", "failed"])(
-  "explains page-only changes and reload recovery for %s",
-  (status) => {
-    const container = document.createElement("div");
-    container.innerHTML = renderToStaticMarkup(
-      <SessionStorageStatus result={{ status, message: "Storage refused <this> write." }} />,
-    );
-    const notice = container.querySelector('[role="alert"]');
-    expect(notice?.textContent).toContain("Storage refused <this> write.");
-    expect(notice?.textContent).toContain("this page only");
-    expect(notice?.textContent).toContain("Reloading may restore the last saved list");
-    expect(notice?.textContent).toContain("Save a server project");
-    expect(notice?.querySelector("this")).toBeNull();
-    expect(container.querySelector('[role="status"]')).toBeNull();
+  "warns with the reason for %s, and of a loss only when a session stands on this page alone", (status) => {
+    const result = { status, message: "Storage refused <this> write." };
+    expect(said(result, false)).toEqual(["alert", `Storage refused <this> write. ${COPY}`]);
+    expect(said(result, true)).toEqual(["alert", "Storage refused <this> write. A session marked “this page only” is lost "
+      + `when the page is reloaded. Studio tries to store it again at the next change to the sessions. ${COPY}`]);
   },
 );

@@ -68,10 +68,21 @@ trash or revision history.
 ## Browser storage failures
 
 Wait for the status beside **Sessions** after a save or delete. If local storage
-is unavailable or full, changes can remain usable in the page without becoming
-durable. Reloading can lose a new session or bring back a deletion that could
-not be saved. Save a server project and export important results before
+is unavailable or full, a new session stays on the page and is marked
+**this page only**. You can open it, but reloading the page loses it. Studio
+tries to store it again at the next change to the sessions, so deleting one you no
+longer need can make the room. An older session of the same name stays stored
+until the new one is. Save a server project and export important results before
 reloading. Do not clear all browser storage as the first recovery step.
+
+If a stored session cannot be read, Studio says so below the list and leaves its
+text in the browser. **Download the text** saves it as a file.
+**Remove from this browser** deletes it.
+
+Sessions of version 4.3.0 and earlier move to the present form when you open
+Studio. They have no time of saving. An earlier version does not show sessions
+in the present form. After an update, load every Studio page again that was
+open before it: a page of the earlier version still writes the former list.
 
 An origin includes scheme, host and port. `localhost`, `127.0.0.1`, another
 port, another browser profile and the native desktop profile can have different

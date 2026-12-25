@@ -24,6 +24,8 @@ const settings = dom.happyDOM.settings.fetch;
 const headers = settings.requestHeaders;
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 let server: CandidateTestServer | undefined;
 let monaco: typeof Monaco;
 /** The overview ruler as Monaco sets it by itself. */
@@ -304,7 +306,7 @@ describe("undo and redo", () => {
   it.each<[string, (name: string) => unknown, (name: string) => unknown]>([
     ["another project", (name) => save(`${name}-beta`), (name) => get().loadProjectFromServer(`${name}-beta`)],
     ["another revision of the same project", save, (name) => get().loadProjectFromServer(name, 2)],
-    ["a saved session", (name) => get().saveSession(name), (name) => { get().loadSession(name); }],
+    ["a saved session", (name) => get().saveSession(name), (name) => { get().loadSession(sessionId(name)); }],
     ["a template", () => get().loadTemplates(), () => { get().selectTemplate("lif"); }],
     ["an example", () => null, () => get().loadPreset("fitzhugh_oscillator")],
   ])("bring no text of the work before into %s", async (what, keep, open) => {

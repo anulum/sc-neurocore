@@ -6,16 +6,17 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Browser session persistence feedback
 
-import type { StudioSessionWriteResult } from "../studioSavedSessions";
+import type { StudioSessionWriteResult } from "../studioSessionEntries";
 
 /**
- * Distinguish page-only session changes from a successful browser write.
+ * Tell the reader whether the browser holds what the list of sessions shows.
  *
- * @param props - The last attempt to persist the session list, if any.
- * @returns An accessible write result, or nothing before the first attempt.
+ * @param props - The outcome of the last change, if there was one, and whether a session stands on this page alone.
+ * @returns An accessible message, or nothing before the first change.
  */
-export default function SessionStorageStatus({ result }: {
+export default function SessionStorageStatus({ result, pageOnly }: {
   result: StudioSessionWriteResult | null;
+  pageOnly: boolean;
 }) {
   if (result === null) return null;
   const saved = result.status === "ok";
@@ -23,9 +24,9 @@ export default function SessionStorageStatus({ result }: {
     <p role={saved ? "status" : "alert"} data-testid="session-storage-status"
       style={{ fontSize: "var(--fs-body)", color: saved ? "var(--text-secondary)" : "var(--warning)" }}>
       {saved ? "Session changes saved in this browser." : (
-        <>{result.message} These session changes are kept in this page only.
-          {" "}Reloading may restore the last saved list. Save a server project
-          {" "}to keep a separate copy of the current experiment.</>
+        <>{result.message}{pageOnly && <> A session marked “this page only” is lost when the page is reloaded.
+          {" "}Studio tries to store it again at the next change to the sessions.</>}
+          {" "}Save a server project to keep a separate copy of the current experiment.</>
       )}
     </p>
   );

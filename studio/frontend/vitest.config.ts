@@ -26,6 +26,7 @@ export default defineConfig({
       // These need a --localstorage-file: they run in the coverage configuration's storage projects,
       // and the persistence cases also in the compiler cohort's compiler-storage project.
       "src/stores/studioSessionPersistence.test.ts",
+      "src/studioSessionEntries.test.ts",
       "src/stores/studioSessionStorageRefused.test.ts",
     ],
     // The frontend coverage ledger (scripts/coverage-ledger.ts) reads this

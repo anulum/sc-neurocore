@@ -259,6 +259,11 @@ session runs its experiment again and clears the current server revision
 and save receipt. A pending server save can still finish and appear in the
 project list. Open that server project to continue its revision history.
 
+All tabs of one browser share the saved sessions, and a change in one tab shows in
+the others. Saving under a name that the list already holds replaces that session.
+When two tabs save the same name at the same moment, Studio keeps both sessions and
+shows the time of each. Deleting a session removes the one you see and no newer one.
+
 Deleting a server project moves it to the recoverable list. After reloading
 Studio, choose **Deleted**, then **restore** beside the project. Open the
 restored revision to resume work. Both lists refresh together after a deletion

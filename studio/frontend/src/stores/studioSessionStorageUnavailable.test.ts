@@ -9,14 +9,17 @@
 
 import { beforeEach, expect, it } from "vitest";
 import { useStudioStore } from "./studio";
-import { readStudioSessionsResult } from "../studioSavedSessions";
+import { openStudioSessions, STUDIO_SESSION_KEY_PREFIX, type StudioSavedSession } from "../studioSessionEntries";
 
 /*
  * The default project starts its workers without --localstorage-file, so Node offers no
  * localStorage at all, as a browser configured to refuse storage leaves none.
  */
 const initial = useStudioStore.getState();
-const previous = { name: "previous", state: { sourceMode: "ode", seed: 424242 } };
+const previous: StudioSavedSession = {
+  id: `${STUDIO_SESSION_KEY_PREFIX}previous`, name: "previous", savedAt: null, pageOnly: false,
+  state: { sourceMode: "ode", seed: 424242 },
+};
 
 beforeEach(() => {
   expect(typeof localStorage).toBe("undefined");
@@ -27,18 +30,37 @@ beforeEach(() => {
   return () => { useStudioStore.setState(initial, true); };
 });
 
-it.each(["saveSession", "deleteSession"] as const)(
-  "%s exposes unavailable storage without discarding page changes",
-  (action) => {
-    const result = useStudioStore.getState()[action](action === "saveSession" ? "current" : "previous");
-    expect(result).toEqual({ status: "unavailable", message: "Local storage is unavailable in this browser." });
-    expect(useStudioStore.getState().sessionWriteResult).toBe(result);
-    expect(useStudioStore.getState().savedSessions.map((session) => session.name))
-      .toEqual(action === "saveSession" ? ["current", "previous"] : []);
-    expect(useStudioStore.getState().error).toBe("An unrelated simulation failed");
-  },
-);
+const unavailable = { status: "unavailable", message: "Local storage is unavailable in this browser." };
 
-it("reads no sessions and reports the storage unavailable rather than empty", () => {
-  expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "unavailable", discarded: 0 });
+it("keeps a new session on the page, marked as such, and says that the browser has no storage", () => {
+  const result = useStudioStore.getState().saveSession("current");
+  expect(result).toEqual(unavailable);
+  const { savedSessions, sessionWriteResult, error } = useStudioStore.getState();
+  expect(sessionWriteResult).toBe(result);
+  expect(savedSessions.map(({ name, pageOnly }) => [name, pageOnly])).toEqual([["current", true], ["previous", false]]);
+  expect(error).toBe("An unrelated simulation failed");
+});
+
+it("deletes a session that stands on the page alone, and keeps one that it cannot delete", () => {
+  useStudioStore.getState().saveSession("current");
+  const { savedSessions } = useStudioStore.getState();
+  useStudioStore.getState().deleteSession(savedSessions[0]?.id ?? "none");
+  expect(useStudioStore.getState()).toMatchObject({ savedSessions: [previous], sessionWriteResult: { status: "ok" } });
+  useStudioStore.getState().deleteSession(previous.id);
+  expect(useStudioStore.getState()).toMatchObject({ savedSessions: [previous], sessionWriteResult: unavailable });
+});
+
+it("opens with an empty list, also when the browser refuses to hand out its storage", () => {
+  expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
+  const offered = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true, get: () => { throw new DOMException("Access denied", "SecurityError"); },
+  });
+  try {
+    expect(openStudioSessions()).toEqual({ savedSessions: [], unreadSessions: [] });
+    expect(useStudioStore.getState().saveSession("current")).toEqual(unavailable);
+  } finally {
+    if (offered) Object.defineProperty(globalThis, "localStorage", offered);
+    else Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

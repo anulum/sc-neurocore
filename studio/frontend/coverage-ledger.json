@@ -521,6 +521,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/components/SessionsPanel.tsx": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/components/SignOutDialog.tsx": {
       "statements": 100,
       "branches": 100
@@ -883,6 +887,10 @@
       "statements": 100,
       "branches": 100
     },
+    "src/projectListControl.ts": {
+      "statements": 100,
+      "branches": 100
+    },
     "src/renderTiming.ts": {
       "statements": 100,
       "branches": 100
@@ -1162,6 +1170,10 @@
       "branches": 100
     },
     "src/studioSavedSessions.ts": {
+      "statements": 100,
+      "branches": 100
+    },
+    "src/studioSessionEntries.ts": {
       "statements": 100,
       "branches": 100
     },

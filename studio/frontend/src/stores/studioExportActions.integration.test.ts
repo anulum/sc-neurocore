@@ -25,6 +25,8 @@ const original = {
 };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 let server: CandidateTestServer | undefined;
 
 /** Every request the page starts, as method and path, with the body of each POST; recorded as it leaves. */
@@ -254,13 +256,13 @@ describe("what the server makes for a person who is signed in", () => {
       const answer = holdReply("/api/codegen");
       const writing = get().runCodegen();
       await answer.reached;
-      get().loadSession("the same inputs");
+      get().loadSession(sessionId("the same inputs"));
       const opened = shown();
       answer.release();
       await writing;
       expect(shown()).toStrictEqual(opened);
       expect(opened.codeScript).toBe("");
-    } finally { get().deleteSession("the same inputs"); }
+    } finally { get().deleteSession(sessionId("the same inputs")); }
   }, 120_000);
 });
 

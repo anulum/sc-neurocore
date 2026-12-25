@@ -27,6 +27,8 @@ const original = {
 };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 /** Two equations that every action below takes. */
 const READABLE = ["dv/dt = v - v**3 / 3 - w + I", "dw/dt = 0.08 * (v + 0.7 - 0.8 * w)"];
 let server: CandidateTestServer | undefined;
@@ -128,7 +130,7 @@ describe("work that is kept", () => {
     useStudioStore.setState({ equations: READABLE });
     expect(get().saveSession("finished").status).not.toBe("failed");
     expect(get().savedSessions.map(({ name }) => name)).toEqual(["finished"]);
-    get().deleteSession("finished");
+    get().deleteSession(sessionId("finished"));
   });
 });
 

@@ -9,47 +9,18 @@
 import { defaultEquationIrConfiguration } from "./equationIrConfig";
 import { describe, expect, it } from "vitest";
 
-import {
-  browserSavedSessionStorage,
-  readStudioSessionsResult,
-  STUDIO_SAVED_SESSIONS_KEY,
-  readStoredStudioSessions,
-  removeStudioSavedSession,
-  studioSavedSessionRemovedState,
-  studioSavedSessionRestoreState,
-  studioSavedSessionState,
-  studioSavedSessionUpsertState,
-  upsertStudioSavedSession,
-  writeStoredStudioSessions,
-  type StudioSavedSessionInput,
-  type StudioSavedSession,
-  type StudioSavedSessionStorage,
-} from "./studioSavedSessions";
+import { studioSavedSessionRestoreState, studioSavedSessionState, type StudioSavedSessionInput } from "./studioSavedSessions";
+import { parseStudioJson, stringifyStudioJson } from "./studioJson";
 
 /**
- * Build a storage holding one raw stored value.
+ * Take a snapshot through the text that the browser keeps.
  *
- * @param initialValue - The stored text, or `null` for an empty cache.
- * @returns The storage.
+ * @param state - The snapshot.
+ * @returns What is read back.
  */
-function createStorage(initialValue: string | null = null): StudioSavedSessionStorage {
-  const values = new Map<string, string>();
-  if (initialValue !== null) {
-    values.set(STUDIO_SAVED_SESSIONS_KEY, initialValue);
-  }
-  return {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      values.set(key, value);
-    },
-  };
-}
+const reread = (state: Record<string, unknown>) => parseStudioJson(stringifyStudioJson(state)) as Record<string, unknown>;
 
-describe("Studio saved-session persistence", () => {
-  const demoSession: StudioSavedSession = {
-    name: "demo",
-    state: { sourceMode: "model", selectedModelName: "lif" },
-  };
+describe("Studio saved-session snapshots", () => {
   const demoInput: StudioSavedSessionInput = {
     current: 10,
     dt: 0.1,
@@ -71,83 +42,10 @@ describe("Studio saved-session persistence", () => {
 
   it("keeps the exact method and format through browser session serialization", () => {
     const saved = studioSavedSessionState({ ...demoInput, modelIntegrator: "rk4", modelQFormat: "Q16.16" });
-    const storage = createStorage(JSON.stringify([{ name: "rtl", state: saved }]));
-    expect(studioSavedSessionRestoreState(readStoredStudioSessions(storage)[0]?.state ?? {}))
+    expect(studioSavedSessionRestoreState(reread(saved)))
       .toMatchObject({ modelIntegrator: "rk4", modelQFormat: "Q16.16" });
     expect(() => studioSavedSessionRestoreState({ ...saved, modelIntegrator: 7 }))
       .toThrow("Saved RTL integrator must be a non-empty option.");
-  });
-
-  it("returns an empty list when browser storage is unavailable or invalid", () => {
-    expect(browserSavedSessionStorage()).toBeNull();
-    expect(readStudioSessionsResult()).toEqual({ sessions: [], status: "unavailable", discarded: 0 });
-    expect(readStoredStudioSessions(null)).toEqual([]);
-    expect(readStoredStudioSessions(createStorage("not-json"))).toEqual([]);
-    expect(readStoredStudioSessions(createStorage("{\"name\":\"demo\"}"))).toEqual([]);
-  });
-
-  it("filters malformed saved-session records", () => {
-    const stored = JSON.stringify([
-      demoSession,
-      { name: "missing-state" },
-      { name: 12, state: {} },
-      { name: "array-state", state: [] },
-      null, 7, "unreadable session",
-    ]);
-
-    expect(readStoredStudioSessions(createStorage(stored))).toEqual([demoSession]);
-    expect(readStudioSessionsResult(createStorage(stored))).toEqual({
-      sessions: [demoSession], status: "partial", discarded: 6,
-    });
-  });
-
-  it("reports unavailable storage without rewriting an unreadable session list", () => {
-    const storage: StudioSavedSessionStorage = {
-      getItem: () => { throw new DOMException("Browser storage access denied", "SecurityError"); },
-      setItem: () => { throw new Error("An unavailable store must not be rewritten"); },
-    };
-    expect(readStudioSessionsResult(storage)).toEqual({ sessions: [], status: "unavailable", discarded: 0 });
-  });
-
-  it("writes saved sessions with the canonical storage key", () => {
-    const storage = createStorage();
-
-    writeStoredStudioSessions([demoSession], storage);
-
-    expect(readStoredStudioSessions(storage)).toEqual([demoSession]);
-  });
-
-  it("upserts saved sessions by newest name and preserves unrelated sessions", () => {
-    const existing: StudioSavedSession = { name: "other", state: { dt: 0.1 } };
-    const replaced: StudioSavedSession = { name: "demo", state: { dt: 1 } };
-
-    expect(upsertStudioSavedSession([demoSession, existing], replaced)).toEqual([
-      replaced,
-      existing,
-    ]);
-  });
-
-  it("builds saved-session upsert state patches for store consumers", () => {
-    const existing: StudioSavedSession = { name: "other", state: { dt: 0.1 } };
-    const replaced: StudioSavedSession = { name: "demo", state: { dt: 1 } };
-
-    expect(studioSavedSessionUpsertState([demoSession, existing], replaced)).toEqual({
-      savedSessions: [replaced, existing],
-    });
-  });
-
-  it("removes saved sessions by name", () => {
-    const existing: StudioSavedSession = { name: "other", state: { dt: 0.1 } };
-
-    expect(removeStudioSavedSession([demoSession, existing], "demo")).toEqual([existing]);
-  });
-
-  it("builds saved-session removal state patches for store consumers", () => {
-    const existing: StudioSavedSession = { name: "other", state: { dt: 0.1 } };
-
-    expect(studioSavedSessionRemovedState([demoSession, existing], "demo")).toEqual({
-      savedSessions: [existing],
-    });
   });
 
   it("builds the persisted state snapshot from the active Studio state", () => {
@@ -243,133 +141,14 @@ describe("Studio saved-session persistence", () => {
   });
 });
 
-describe("browser cache status", () => {
-  const key = "sc-studio-sessions";
-
-  /**
-   * Build a storage that keeps its entries in a map.
-   *
-   * It carried a `removeItem` the storage contract does not declare and no
-   * case called; a map holds the entries now and that method is gone.
-   *
-   * @param initial - The entries it starts with.
-   * @param onSet - Called with each value written, when a case wants to see
-   *   what was stored.
-   * @returns The storage.
-   */
-  function storage(
-    initial: Record<string, string> = {},
-    onSet?: (value: string) => void,
-  ): StudioSavedSessionStorage {
-    const data = new Map(Object.entries(initial));
-    return {
-      getItem: (name: string) => data.get(name) ?? null,
-      setItem: (name: string, value: string) => {
-        onSet?.(value);
-        data.set(name, value);
-      },
-    };
-  }
-
-  it("reports an absent cache rather than pretending it is empty", () => {
-    expect(readStudioSessionsResult(null)).toEqual({
-      sessions: [],
-      status: "unavailable",
-      discarded: 0,
-    });
-  });
-
-  it("reports a corrupt payload instead of silently losing the sessions", () => {
-    const result = readStudioSessionsResult(storage({ [key]: "{not json" }));
-    expect(result.status).toBe("corrupt");
-    expect(result.sessions).toEqual([]);
-  });
-
-  it("reports how many entries it had to discard", () => {
-    const good = { name: "a", savedAt: 1, state: {} };
-    const result = readStudioSessionsResult(
-      storage({ [key]: JSON.stringify([good, { rubbish: true }]) }),
-    );
-    expect(result.status).toBe("partial");
-    expect(result.discarded).toBe(1);
-    expect(result.sessions).toHaveLength(1);
-  });
-
-  it("distinguishes an empty cache from a populated one", () => {
-    expect(readStudioSessionsResult(storage({ [key]: "[]" })).status).toBe("empty");
-    const good = { name: "a", savedAt: 1, state: {} };
-    expect(readStudioSessionsResult(storage({ [key]: JSON.stringify([good]) })).status).toBe("ok");
-  });
-
-  it.each(["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"])("reports the browser quota refusal %s without throwing", (name) => {
-    const denying = storage({}, () => {
-      throw new DOMException("out of space", name);
-    });
-
-    const result = writeStoredStudioSessions([], denying);
-
-    expect(result.status).toBe("quota-exceeded");
-    expect(result.message).toContain("local storage is full");
-    // The server-side workspace is the copy that matters, and the message says so.
-    expect(result.message).toContain("server");
-  });
-
-  it.each<unknown>([new Error("disk on fire"), new DOMException("Write access denied", "SecurityError"), { reason: "write denied" }])(
-    "reports other write failures without throwing: %s", (failure) => {
-    const failing = storage({}, () => {
-      throw failure;
-    });
-
-    const result = writeStoredStudioSessions([], failing);
-
-    expect(result.status).toBe("failed");
-    expect(result.message).toContain(failure instanceof Error
-      ? failure.message : "could not update the session list");
-  });
-
-  it("says when there is no storage to write to", () => {
-    expect(writeStoredStudioSessions([], null).status).toBe("unavailable");
-  });
-
-  it("reports a browser storage getter refusal before reading or writing", () => {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      get: () => { throw new DOMException("Access denied", "SecurityError"); },
-    });
-    try {
-      expect(browserSavedSessionStorage()).toBeNull();
-      expect(readStudioSessionsResult().status).toBe("unavailable");
-      expect(writeStoredStudioSessions([])).toEqual({
-        status: "unavailable", message: "Local storage is unavailable in this browser.",
-      });
-    } finally {
-      if (descriptor) Object.defineProperty(globalThis, "localStorage", descriptor);
-      else Reflect.deleteProperty(globalThis, "localStorage");
-    }
-  });
-
-  it("succeeds quietly when the browser cooperates", () => {
-    const store = storage();
-    expect(writeStoredStudioSessions([{ name: "a", state: {} }], store)).toEqual({
-      status: "ok",
-      message: "",
-    });
-    expect(readStudioSessionsResult(store).sessions).toHaveLength(1);
-  });
-});
-
 describe("exact saved-session seeds", () => {
-  it("preserves a full-domain seed and inactive legacy model seed across actual storage JSON", () => {
-    const store = createStorage('[{"name":"large-seed","state":{"sourceMode":"ode","seed":9223372036854775807,"modelParams":{"seed":9007199254740993}}}]');
-    const sessions = readStoredStudioSessions(store);
-    expect(sessions).toHaveLength(1);
-    const snapshot = studioSavedSessionRestoreState(sessions[0]?.state ?? {});
+  it("preserves a full-domain seed and inactive legacy model seed across the stored text", () => {
+    const text = '{"sourceMode":"ode","seed":9223372036854775807,"modelParams":{"seed":9007199254740993}}';
+    const state = parseStudioJson(text) as Record<string, unknown>;
+    const snapshot = studioSavedSessionRestoreState(state);
     expect(snapshot.seed).toBe(9223372036854775807n);
     expect(snapshot.modelParams.seed).toBe(9007199254740993n);
-    expect(writeStoredStudioSessions(sessions, store).status).toBe("ok");
-    expect(store.getItem(STUDIO_SAVED_SESSIONS_KEY)).toContain('"seed":9223372036854775807');
-    expect(readStoredStudioSessions(store)).toEqual(sessions);
+    expect(stringifyStudioJson(state)).toBe(text);
   });
   it.each([1.5, -1, "42", 2n ** 63n])("refuses malformed explicit seed %s before restoration", (seed) => {
     expect(() => studioSavedSessionRestoreState({ seed })).toThrow("Saved simulation seed");
@@ -377,8 +156,8 @@ describe("exact saved-session seeds", () => {
 });
 
 it("restores ODE coefficient maps to their Float64 domain while preserving their separate simulation seed", () => {
-  const store = createStorage('[{"name":"coefficient","state":{"sourceMode":"ode","seed":9223372036854775807,"odeParams":{"seed":9007199254740993},"odeInit":{"seed":9007199254740993}}}]');
-  const restored = studioSavedSessionRestoreState(readStoredStudioSessions(store)[0]?.state ?? {});
+  const restored = studioSavedSessionRestoreState(parseStudioJson('{"sourceMode":"ode","seed":9223372036854775807,'
+    + '"odeParams":{"seed":9007199254740993},"odeInit":{"seed":9007199254740993}}') as Record<string, unknown>);
   expect(restored.seed).toBe(9223372036854775807n);
   expect(restored.odeParams.seed).toBe(Number(9007199254740993n));
   expect(restored.odeInit.seed).toBe(Number(9007199254740993n));

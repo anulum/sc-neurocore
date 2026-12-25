@@ -20,6 +20,8 @@ const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 let server: CandidateTestServer | undefined;
 
 /** Every request the page starts, as method and path, with the body of each POST; recorded as it leaves. */
@@ -151,7 +153,7 @@ describe("a restored experiment", () => {
     }
     await chooseModel("AdExNeuron");
     requests.length = 0;
-    if (source === "session") get().loadSession("saved");
+    if (source === "session") get().loadSession(sessionId("saved"));
     else await get().loadProjectFromServer("restored-experiment");
     await expect.poll(() => modelRuns().length, { timeout: 30_000, interval: 50 }).toBe(1);
     await expect.poll(() => get().isSimulating, { timeout: 30_000, interval: 50 }).toBe(false);
@@ -176,7 +178,7 @@ describe("a restored experiment", () => {
     await chooseModel("AdExNeuron");
     requests.length = 0;
     const late = hold(`/api/models/${restored}`);
-    get().loadSession("saved");
+    get().loadSession(sessionId("saved"));
     await late.reached;
     await chooseModel("HodgkinHuxleyNeuron");
     late.release();
@@ -195,7 +197,7 @@ describe("a restored experiment", () => {
     await saveSessionOfMissingModel("saved");
     await chooseModel("AdExNeuron");
     requests.length = 0;
-    get().loadSession("saved");
+    get().loadSession(sessionId("saved"));
     await expect.poll(() => get().error, { timeout: 30_000, interval: 50 }).toContain("NoSuchNeuron");
     expect(get().modelDetail).toBeNull();
     expect(String(get().seed)).toBe("42");

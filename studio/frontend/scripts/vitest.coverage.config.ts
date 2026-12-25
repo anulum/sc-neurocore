@@ -43,7 +43,7 @@ export default defineConfig({
           // Node's own Web Storage, with a real quota, in a private per-run file.
           name: "browser-storage",
           environment: "node",
-          include: ["src/stores/studioSessionPersistence.test.ts"],
+          include: ["src/stores/studioSessionPersistence.test.ts", "src/studioSessionEntries.test.ts"],
           globalSetup: ["./scripts/web-storage-setup.ts"],
           execArgv: [`--localstorage-file=${webStorageFile("writable")}`],
           fileParallelism: false,

@@ -35,7 +35,7 @@ import type {
   StudioJobRecord, StudioJobStatus, StudioOperatorStatus, TrainingJobSummary,
   TrainingPreregistrationVerdict,
 } from "../api/client";
-import type { StudioSavedSession, StudioSessionWriteResult } from "../studioSavedSessions";
+import type { StudioSavedSession, StudioSessionWriteResult, StudioUnreadSession } from "../studioSessionEntries";
 import type {
   StudioCandidateDraft,
   StudioProjectRevisionPointer,
@@ -300,8 +300,11 @@ export interface StudioState {
   codeReplayScript: string;
   /** Digest of the exported effective experiment. */
   codeExperimentSha256: string;
+  /** The sessions on view: those this page holds alone, then what the browser's storage held when it was last read. */
   savedSessions: StudioSavedSession[];
-  /** Outcome of the last session-list write; independent of simulation errors. */
+  /** Stored sessions that cannot be read. They stay in the storage until the reader removes them. */
+  unreadSessions: StudioUnreadSession[];
+  /** Outcome of the last change to the sessions; independent of simulation errors. */
   sessionWriteResult: StudioSessionWriteResult | null;
   error: string | null;
   /** The latest failed attempt at a workflow stage, with the experiment it failed under. */
@@ -549,9 +552,14 @@ export interface StudioState {
   resetDefaults: () => void;
   /** Keep a snapshot in this page and return whether its browser copy was saved. */
   saveSession: (name: string) => StudioSessionWriteResult;
-  loadSession: (name: string) => void;
-  /** Remove a page snapshot and return whether the stored list was updated. */
-  deleteSession: (name: string) => StudioSessionWriteResult;
+  /** Open the session on view under this id. */
+  loadSession: (id: string) => void;
+  /** Delete the session on view under this id, and no other of the same name. */
+  deleteSession: (id: string) => void;
+  /** Read the stored sessions again, after another tab has changed them. */
+  refreshSessions: () => void;
+  /** Remove the stored sessions that cannot be read. */
+  removeUnreadSessions: () => void;
   shareURL: () => void;
   sweepParamY: string;
   setSweepParamY: (p: string) => void;

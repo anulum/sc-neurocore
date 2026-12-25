@@ -27,6 +27,8 @@ const settings = dom.happyDOM.settings.fetch;
 const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
 const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) => get().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 let server: CandidateTestServer | undefined;
 /** The live service, and an address where nothing listens. */
 let origin = "", gone = "";
@@ -333,7 +335,7 @@ describe("a service that answers a model's details with nothing", () => {
     expect(get().saveSession("answered with nothing").status).toBe("ok");
     await get().selectModel("AdExNeuron");
     dom.happyDOM.setURL(relayed);
-    get().loadSession("answered with nothing");
+    get().loadSession(sessionId("answered with nothing"));
     await expect.poll(() => get().error, { timeout: 30_000, interval: 50 }).toBe(nothing);
     expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", isSimulating: false });
     expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
@@ -421,7 +423,7 @@ describe("two choices, the later one answered first", () => {
     requests.length = 0;
     useStudioStore.setState({ modelsError: "An earlier failure" });
     const release = holdAnswer("/api/models/PerfectIntegratorNeuron");
-    get().loadSession("own threshold");
+    get().loadSession(sessionId("own threshold"));
     await asked("/api/models/PerfectIntegratorNeuron");
     await get().loadModels();
     release();
@@ -437,7 +439,7 @@ describe("two choices, the later one answered first", () => {
     expect(get().saveSession("own step").status).toBe("ok");
     await get().selectModel("AdExNeuron");
     dom.happyDOM.setURL(gone);
-    get().loadSession("own step");
+    get().loadSession(sessionId("own step"));
     await expect.poll(() => get().error, { timeout: 30_000, interval: 20 }).not.toBeNull();
     await get().loadModels();
     expect(get().modelsError).not.toBeNull();
@@ -456,7 +458,7 @@ describe("two choices, the later one answered first", () => {
     await get().selectModel("AdExNeuron");
     useStudioStore.setState({ selectedModelName: "", modelIntegrator: "historical" });
     expect(get().saveSession("no model").status).toBe("ok");
-    get().loadSession("no model");
+    get().loadSession(sessionId("no model"));
     expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "", modelDetail: null });
     await get().loadModels();
     const first = get().models[0]?.name;

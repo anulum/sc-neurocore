@@ -9,7 +9,7 @@
 
 import { emptyGraphHistory } from "../studioGraphHistory";
 import type { StudioStateData } from "./studioTypes";
-import { readStoredStudioSessions } from "../studioSavedSessions";
+import { openStudioSessions } from "../studioSessionEntries";
 import { defaultEquationIrConfiguration } from "../equationIrConfig";
 import { initialGraphWorkspaceId } from "../graphJobRecovery";
 import { studioAdminSessionState } from "../adminStoreState";
@@ -81,7 +81,7 @@ export const studioInitialData = {
     learn_beta: false, learn_threshold: false,
   },
   codeExperimentKey: null, codeScript: "", codeOneliner: "", codeReplayScript: "", codeExperimentSha256: "",
-  savedSessions: readStoredStudioSessions(),
+  ...openStudioSessions(),
   sessionWriteResult: null,
   resultInputs: {}, resultExperimentKey: null, analysisExperimentKey: null, trainingExperimentKey: null,
   error: null, stageFailure: null, projectSaveNotice: null, projectOpenNotice: null, experimentOpenNotice: null, refusedEdit: null, keepingRefusedEdit: false, projectBranchMessage: null, linkNotice: null, shareNotice: null, isSimulating: false, busyWith: "", simulationQueued: false,

@@ -13,12 +13,16 @@ import { act, StrictMode } from "react";
 import { expect, it } from "vitest";
 import { listGraphJobs } from "../src/api/graphJobsApi";
 import { listProjects, loadProject } from "../src/api/projectApi";
-import { STUDIO_SAVED_SESSIONS_KEY } from "../src/studioSavedSessions";
+import { STUDIO_SESSION_KEY_PREFIX } from "../src/studioSessionEntries";
 import { loadGraphJobRecovery, storeGraphJobRecovery, graphWorkspaceId } from "../src/graphJobRecovery";
 import { studioProjectRestoreState, studioProjectSaveState } from "../src/studioProjectState";
 import { useStudioStore } from "../src/stores/studio";
 import GraphJobsPanel from "../src/components/GraphJobsPanel";
 import { server, root, container, dom, committedViews, current, responseGate, until, authorityJobCount } from "./graphJobTestContext";
+
+/** The id of the session that the page shows under a name. */
+const sessionId = (name: string) =>
+  useStudioStore.getState().savedSessions.find((session) => session.name === name)?.id ?? "not on view";
 
 it("adopts only the actual current graph, preserves layout moves and withdraws scientific edits", async () => {
   const before = await authorityJobCount();
@@ -47,7 +51,7 @@ it("keeps graph and selected job through actual named-session and server-project
   const count = await authorityJobCount();
   let oldToken = useStudioStore.getState().graphContextToken;
   await act(async () => { expect(useStudioStore.getState().saveSession("graph-recovery").status).toBe("ok"); });
-  await act(async () => { useStudioStore.setState({ graphPopulations: [] }); useStudioStore.getState().loadSession("graph-recovery"); });
+  await act(async () => { useStudioStore.setState({ graphPopulations: [] }); useStudioStore.getState().loadSession(sessionId("graph-recovery")); });
   expect(useStudioStore.getState().graphContextToken).not.toBe(oldToken);
   expect(useStudioStore.getState().graphPopulations[0]?.count).toBe(2);
   await until(() => current().selected?.job_id === jobId && useStudioStore.getState().graphSimResult !== null);
@@ -72,7 +76,10 @@ it("reports malformed snapshot input without overwriting a named session or writ
     expect(useStudioStore.getState().saveSession("kept-graph").status).toBe("ok");
     await useStudioStore.getState().saveProjectToServer("kept-graph-project");
   });
-  const storedSessions = localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY);
+  const storedSessions = () => Object.entries(localStorage as Record<string, string>)
+    .filter(([key]) => key.startsWith(STUDIO_SESSION_KEY_PREFIX)).sort();
+  const before = storedSessions();
+  expect(before.length).toBeGreaterThan(0);
   const savedPage = useStudioStore.getState().savedSessions;
   const project = await loadProject("kept-graph-project");
   const projects = await listProjects();
@@ -86,7 +93,7 @@ it("reports malformed snapshot input without overwriting a named session or writ
   await act(async () => { await dom.happyDOM.waitUntilComplete(); });
   expect(useStudioStore.getState().error).toContain("workspace identity is invalid");
   expect(useStudioStore.getState().savedSessions).toEqual(savedPage);
-  expect(localStorage.getItem(STUDIO_SAVED_SESSIONS_KEY)).toBe(storedSessions);
+  expect(storedSessions()).toEqual(before);
   expect(await listProjects()).toEqual(projects);
   expect(await loadProject("kept-graph-project")).toEqual(project);
   await act(async () => { current().forget(); });
@@ -293,10 +300,11 @@ it("preserves an unsaved canvas, undo history and selection when opening a graph
   await act(async () => {
     useStudioStore.getState().updatePopulation("e", { count: 3 });
     useStudioStore.setState({ selectedPopulationId: "e", selectedPopulationIds: ["e"],
-      savedSessions: [{ name: "legacy-model", state: { selectedModelName: "PoissonNeuron", dt: 0.1, duration: 20, seed: 42 } }] });
+      savedSessions: [{ id: "legacy-model", name: "legacy-model", savedAt: null, pageOnly: false,
+        state: { selectedModelName: "PoissonNeuron", dt: 0.1, duration: 20, seed: 42 } }] });
   });
   const before = useStudioStore.getState();
-  await act(async () => { useStudioStore.getState().loadSession("legacy-model"); });
+  await act(async () => { useStudioStore.getState().loadSession(sessionId("legacy-model")); });
   const after = useStudioStore.getState();
   expect(after.graphPopulations).toBe(before.graphPopulations);
   expect(after.graphProjections).toBe(before.graphProjections);
