@@ -37,6 +37,7 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_RESTORE_ATTACH_EVIDENCE_ARTIFACT_PATH,
     training_architecture_fingerprint,
 )
+from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH
 
 _SOURCE_CONFIG = {"dataset": "synthetic", "hidden": [16]}
 
@@ -450,3 +451,53 @@ def test_live_attach_records_the_architecture_of_a_target_started_elsewhere(
     assert response.json()["architecture_fingerprint"] == expected
     assert recorded["architecture_fingerprint"] == expected
     assert (recorded["mode"], recorded["target_job_id"]) == ("live", target)
+
+
+def test_a_run_tells_its_readers_what_it_did_with_weights_it_was_given(tmp_path: Path) -> None:
+    """The stream names the epoch that began with the weights, and says when others were refused."""
+    pytest.importorskip("torch")
+    client = _build_client(tmp_path)
+    manager = _manager(client)
+    config = {"dataset": "synthetic", "hidden": [16], "batch_size": 1024, "timesteps": 1}
+    started = client.post("/api/training/start", json={**config, "epochs": 1})
+    source = cast(str, started.json()["job_id"])
+    assert manager.wait(source, timeout_seconds=120.0).status == "completed"
+    started = client.post("/api/training/start", json={**config, "epochs": 100_000})
+    target = cast(str, started.json()["job_id"])
+    _wait_running(manager, target)
+
+    log, offset, deadline = b"", 0, time.monotonic() + 60.0
+
+    def read_until(word: bytes) -> None:
+        nonlocal log, offset
+        while word not in log and time.monotonic() < deadline:
+            part, offset = manager.read_live_artifact_bytes(
+                target, TRAINING_EVENT_LOG_ARTIFACT_PATH, offset=offset
+            )
+            log += part
+            time.sleep(0.0 if part else 0.05)
+        assert word in log
+
+    given = client.post(
+        "/api/studio/training/weight-restore/attach/live",
+        json={"target_job_id": target, "source_job_id": source},
+    )
+    assert given.status_code == 200, given.text
+    read_until(b'"attach"')
+    manager.send_control_command(target, command={"action": "attach_weights"})
+    read_until(b'"attach_rejected"')
+    manager.cancel(target)
+    manager.wait(target, timeout_seconds=120.0)
+
+    frames = client.get(f"/api/training/stream/{target}").text.split("\n\n")
+    events = [json.loads(frame.removeprefix("data: ")) for frame in frames if frame]
+    said = [at for at, event in enumerate(events) if event["event"].startswith("attach")]
+    taken, refused = (events[at] for at in said)
+    assert (taken["event"], taken["data"]["mode"]) == ("attach", "live")
+    assert (refused["event"], refused["data"]["reason"]) == ("attach_rejected", "invalid_command")
+    # Each stands before the epoch that began with it.
+    for at in said:
+        assert (events[at + 1]["event"], events[at + 1]["data"]["epoch"]) == (
+            "epoch",
+            events[at]["data"]["epoch"],
+        )

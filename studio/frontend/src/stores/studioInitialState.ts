@@ -67,7 +67,7 @@ export const studioInitialData = {
   trainingObservedConfig: null, trainingPreregistrationVerdict: null, trainingConversionResult: null,
   trainingWeightRestorePlan: null, trainingWeightRestoreVerification: null,
   trainingWeightMaterialization: null, trainingWeightAttach: null,
-  trainingWeightLiveAttach: null,
+  trainingWeightLiveAttach: null, trainingLiveAttachOutcome: null,
   trainingSurrogates: [], trainingSurrogatesError: null, trainingTargetProfiles: [], trainingTargetProfilesError: null,
   trainingConfig: {
     dataset: "synthetic", epochs: 10, batch_size: 64, lr: 0.001,

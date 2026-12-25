@@ -516,6 +516,22 @@ describe("signing out", () => {
       expect([get().importedTrace === null, get().error === null]).toEqual(csv.includes("e308") ? [true, false] : [false, true]);
     }, 120_000);
 
+    it("gives a late answer on weights to nobody, also when the same run is on the page again", async () => {
+      await get().selectTrainingJob(source);
+      await get().materializeTrainingWeights();
+      await get().selectTrainingJob(running);
+      const release = holdAnswer(LIVE);
+      const late = get().liveAttachTrainingWeights();
+      await expect.poll(() => held, { timeout: 90_000, interval: 20 }).toBeNull();
+      await get().logoutBrowserUser();
+      await get().loginBrowserUser("alice", password);
+      await get().loadTrainingJobs();
+      await get().selectTrainingJob(running);
+      release();
+      await late;
+      expect(get()).toMatchObject({ error: null, trainingJobId: running, trainingWeightLiveAttach: null });
+    }, 270_000);
+
     it("lets no late answer bring them back, nor a late refusal", async () => {
       /** Sign out while the answer to an action is on its way, and let it arrive after that. */
       async function signOutBefore(path: string, action: () => Promise<void>): Promise<void> {

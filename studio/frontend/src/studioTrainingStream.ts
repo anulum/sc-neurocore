@@ -22,6 +22,7 @@
 import type { TrainingEpochMetrics } from "./api/client";
 import { markRender } from "./renderTiming";
 import { createFetchStudioTrainingSource } from "./studioTrainingFetchSource";
+import { readTrainingLiveAttachOutcome, type TrainingLiveAttachOutcome } from "./trainingLiveAttach";
 
 /** Terminal outcomes that are distinct from a failed training computation. */
 export type StudioTrainingTerminalStatus = "completed" | "stopped" | "interrupted";
@@ -44,12 +45,15 @@ export interface StudioTrainingStreamHandlers {
   onDisconnected: () => void;
   onEpoch: (metrics: TrainingEpochMetrics) => void;
   onError: (message: string) => void;
+  /** Left out by a reader who gives the run no weights. */
+  onLiveAttach?: (outcome: TrainingLiveAttachOutcome) => void;
   onTerminal: (status: StudioTrainingTerminalStatus) => void;
 }
 
-/** One understood update: an epoch, a terminal status, or an error. */
+/** One understood update: an epoch, what became of weights given to the run, a terminal status, or an error. */
 export type StudioTrainingStreamUpdate =
   | { kind: "epoch"; metrics: TrainingEpochMetrics }
+  | { kind: "live-attach"; outcome: TrainingLiveAttachOutcome }
   | { kind: "terminal"; status: StudioTrainingTerminalStatus }
   | { kind: "error"; message: string };
 
@@ -86,6 +90,10 @@ export function connectStudioTrainingEventSource(
       // The render timing spec measures from this mark to the chart's.
       markRender("training-event-received");
       handlers.onEpoch(update.metrics);
+      return;
+    }
+    if (update.kind === "live-attach") {
+      handlers.onLiveAttach?.(update.outcome);
       return;
     }
     if (update.kind === "terminal") {
@@ -131,7 +139,8 @@ export function parseStudioTrainingStreamMessage(data: string): StudioTrainingSt
       message: stringValue(dataRecord.message, "Training failed"),
     };
   }
-  return null;
+  const outcome = readTrainingLiveAttachOutcome(message.event, recordValue(message.data));
+  return outcome && { kind: "live-attach", outcome };
 }
 
 /**

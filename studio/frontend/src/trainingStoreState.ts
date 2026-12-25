@@ -52,6 +52,7 @@ export interface TrainingStartStatePatch {
   trainingWeightRestoreVerification: null;
   trainingWeightAttach: null;
   trainingWeightLiveAttach: null;
+  trainingLiveAttachOutcome: null;
 }
 
 /** The person signed out: every run and everything a run has shown is gone; the settings of the form stay. */
@@ -84,6 +85,7 @@ export interface TrainingRecoveredStatePatch {
   trainingWeightRestoreVerification: null;
   trainingWeightAttach: null;
   trainingWeightLiveAttach: null;
+  trainingLiveAttachOutcome: null;
 }
 
 /** The durable list was loaded from the training route. */
@@ -160,10 +162,11 @@ export interface TrainingWeightAttachLoadedStatePatch {
   trainingWeightAttach: TrainingWeightAttachResult;
 }
 
-/** Weights were attached to a run already going. */
+/** Weights were delivered to a run already going. */
 export interface TrainingWeightLiveAttachLoadedStatePatch {
   error: null;
   trainingWeightLiveAttach: TrainingWeightLiveAttachResult;
+  trainingLiveAttachOutcome: null;
 }
 
 /** A training operation failed, with the message to show. */
@@ -216,6 +219,7 @@ export function trainingStartState(): TrainingStartStatePatch {
     trainingWeightRestoreVerification: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
+    trainingLiveAttachOutcome: null,
   };
 }
 
@@ -241,6 +245,7 @@ export function trainingSignedOutState(): TrainingSignedOutStatePatch {
     trainingStatus: "idle",
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
+    trainingLiveAttachOutcome: null,
     trainingWeightMaterialization: null,
     trainingWeightRestorePlan: null,
     trainingWeightRestoreVerification: null,
@@ -293,6 +298,7 @@ export function trainingRecoveredState(
     trainingWeightRestoreVerification: null,
     trainingWeightAttach: null,
     trainingWeightLiveAttach: null,
+    trainingLiveAttachOutcome: null,
   };
 }
 
@@ -474,15 +480,17 @@ export function trainingWeightAttachLoadedState(
 }
 
 /**
- * Take an attachment to a running job into the store.
+ * Take the delivery of weights to a running job into the store.
  *
- * @param trainingWeightLiveAttach - The attachment.
+ * What the run did with earlier ones is no longer the question.
+ *
+ * @param trainingWeightLiveAttach - The delivery.
  * @returns The patch.
  */
 export function trainingWeightLiveAttachLoadedState(
   trainingWeightLiveAttach: TrainingWeightLiveAttachResult,
 ): TrainingWeightLiveAttachLoadedStatePatch {
-  return { error: null, trainingWeightLiveAttach };
+  return { error: null, trainingWeightLiveAttach, trainingLiveAttachOutcome: null };
 }
 
 /**

@@ -23,6 +23,8 @@ import { buildTrainingEvidenceModel, type TrainingEvidenceModel } from "../train
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
 import { epochsToContinue } from "../trainingResume";
+import { isTrainingTerminalStatus } from "../studioTrainingRecovery";
+import { trainingLiveAttachText, type TrainingLiveAttachOutcome } from "../trainingLiveAttach";
 
 /** Text size in the metric charts: the Studio's floor, which their 7–8 px labels were under. */
 const CHART_FONT_PX = 11;
@@ -437,10 +439,9 @@ export function TrainingWeightAttachStrip({
       <EvidenceSummaryStrip
         variant="banner"
         items={[
-          { label: "Attach", value: attach.mode ?? "warm_start" },
+          { label: "Attach", value: attach.mode === "exact_resume" ? "exact resume" : "warm start" },
           { label: "Job", value: attach.job_id },
           { label: "Source", value: attach.source_job_id },
-          { label: "Status", value: attach.status },
           { label: "Fingerprint", value: attach.architecture_fingerprint.slice(0, 12) },
         ]}
       />
@@ -449,29 +450,34 @@ export function TrainingWeightAttachStrip({
 }
 
 /**
- * Weights attached to a run that was already going.
+ * Weights given to a run that was already going, and what the run did with them.
  *
- * @param props - The attachment result.
+ * The region is always there and is only filled then, so that a screen reader speaks it.
+ *
+ * @param props - The delivery, what the run on the page said of it, and whether that run has ended.
  * @returns The strip.
  */
 export function TrainingWeightLiveAttachStrip({
-  liveAttach,
+  liveAttach, outcome, ended,
 }: {
   liveAttach: TrainingWeightLiveAttachResult | null;
+  outcome: TrainingLiveAttachOutcome | null;
+  ended: boolean;
 }) {
-  if (!liveAttach) return null;
-
+  const said = liveAttach !== null || outcome !== null;
   return (
-    <div style={{ borderBottom: "1px solid var(--border)" }}>
-      <EvidenceSummaryStrip
+    <div role="status" style={said ? { borderBottom: "1px solid var(--border)" } : undefined}>
+      {said && <EvidenceSummaryStrip
         variant="banner"
         items={[
-          { label: "Live attach", value: liveAttach.status },
-          { label: "Target", value: liveAttach.target_job_id },
-          { label: "Source", value: liveAttach.source_job_id },
-          { label: "Fingerprint", value: liveAttach.architecture_fingerprint.slice(0, 12) },
+          { label: "Live attach", value: trainingLiveAttachText(outcome, ended) },
+          ...(liveAttach === null ? [] : [
+            { label: "Target", value: liveAttach.target_job_id },
+            { label: "Source", value: liveAttach.source_job_id },
+            { label: "Fingerprint", value: liveAttach.architecture_fingerprint.slice(0, 12) },
+          ]),
         ]}
-      />
+      />}
     </div>
   );
 }
@@ -487,7 +493,7 @@ export default function TrainingMonitor() {
     trainingJobId, trainingWeightRestorePlan, trainingWeightRestoreVerification,
     trainingJobs, trainingJobsLoading, trainingJobsError, trainingObservedConfig,
     trainingPreregistrationVerdict, trainingConversionResult, trainingTargetProfiles, loadTargetProfiles,
-    trainingWeightMaterialization, trainingWeightAttach, trainingWeightLiveAttach,
+    trainingWeightMaterialization, trainingWeightAttach, trainingWeightLiveAttach, trainingLiveAttachOutcome,
     startTraining, stopTraining, setTrainingConfig, loadSurrogates, isSimulating,
     loadTrainingJobs, selectTrainingJob, authSession,
     exportTrainingCheckpoint, importTrainingCheckpointText,
@@ -649,7 +655,8 @@ export default function TrainingMonitor() {
       />
       <TrainingWeightMaterializationStrip materialization={trainingWeightMaterialization} />
       <TrainingWeightAttachStrip attach={trainingWeightAttach} />
-      <TrainingWeightLiveAttachStrip liveAttach={trainingWeightLiveAttach} />
+      <TrainingWeightLiveAttachStrip liveAttach={trainingWeightLiveAttach} outcome={trainingLiveAttachOutcome}
+        ended={isTrainingTerminalStatus(trainingStatus)} />
 
       {!isActive && <TrainingConfiguration config={trainingConfig} surrogates={trainingSurrogates}
         targetProfiles={trainingTargetProfiles}

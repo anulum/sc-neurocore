@@ -149,6 +149,9 @@ export function createStudioTrainingActions(
           set((prev) => trainingEpochAppendedState(prev.trainingEpochs, metrics));
         }
       },
+      onLiveAttach: (trainingLiveAttachOutcome) => {
+        if (stillSelected()) set({ trainingLiveAttachOutcome });
+      },
       onError: (message) => {
         if (!stillSelected()) return;
         if (!isTrainingTerminalStatus(get().trainingStatus)) {
@@ -455,9 +458,17 @@ export function createStudioTrainingActions(
       return;
     }
     const session = trainingSession;
+    const former = s.trainingLiveAttachOutcome;
     try {
       const attach = await apiAttachTrainingWeightsLive(s.trainingJobId, sourceJobId);
-      if (session === trainingSession) set(trainingWeightLiveAttachLoadedState(attach));
+      // The page tells it of the run it shows; another run's own events say it once that run is chosen.
+      if (session !== trainingSession || get().trainingJobId !== s.trainingJobId) return;
+      // The run can have taken the weights before the service's answer is read.
+      const { trainingLiveAttachOutcome } = get();
+      set({
+        ...trainingWeightLiveAttachLoadedState(attach),
+        ...(trainingLiveAttachOutcome !== former && { trainingLiveAttachOutcome }),
+      });
     } catch (error: unknown) {
       if (session === trainingSession) set(trainingFailureState(error, "Training weight live attach failed"));
     }

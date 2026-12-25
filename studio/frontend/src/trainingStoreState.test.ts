@@ -131,6 +131,7 @@ describe("training store state helpers", () => {
       trainingWeightRestoreVerification: null,
       trainingWeightAttach: null,
       trainingWeightLiveAttach: null,
+      trainingLiveAttachOutcome: null,
     });
     expect(trainingStartedState("sj_training")).toEqual({
       trainingJobId: "sj_training",
@@ -177,6 +178,7 @@ describe("training store state helpers", () => {
       trainingWeightMaterialization: null,
       trainingWeightAttach: null,
       trainingWeightLiveAttach: null,
+      trainingLiveAttachOutcome: null,
       trainingWeightRestorePlan: imported.weight_restore_plan,
       trainingWeightRestoreVerification: null,
     });
@@ -245,6 +247,7 @@ describe("training store state helpers", () => {
     expect(trainingWeightLiveAttachLoadedState(liveAttach)).toEqual({
       error: null,
       trainingWeightLiveAttach: liveAttach,
+      trainingLiveAttachOutcome: null,
     });
   });
 

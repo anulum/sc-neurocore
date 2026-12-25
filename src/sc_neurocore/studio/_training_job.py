@@ -76,7 +76,10 @@ HAS_TORCH = importlib.util.find_spec("torch") is not None
 _SURROGATES = SUPPORTED_SURROGATES
 _CELL_TYPES = SUPPORTED_CELL_TYPES
 
-_PERSISTED_TRAINING_EVENT_TYPES = frozenset({"config", "epoch", "completed", "stopped", "error"})
+#: The events that a run in a process of its own hands to the readers of its stream.
+_PERSISTED_TRAINING_EVENT_TYPES = frozenset(
+    {"config", "epoch", "attach", "attach_rejected", "completed", "stopped", "error"}
+)
 
 # Process-global generators make concurrent legacy runs unreplayable. Serialise
 # them; process-backed Studio jobs already have independent runtimes.

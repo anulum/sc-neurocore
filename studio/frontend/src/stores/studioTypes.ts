@@ -14,6 +14,7 @@ import type { CompiledRtlReplay } from "../compilerStoreState";
 
 import type { StudioGraphHistory } from "../studioGraphHistory";
 import type { GraphJobRecovery } from "../graphJobRecovery";
+import type { TrainingLiveAttachOutcome } from "../trainingLiveAttach";
 import type { StudioGraphWorkspaceContext } from "../studioGraphWorkspace";
 import type { StudioGraphIssueLocation } from "../studioGraphValidation";
 import type {
@@ -312,6 +313,8 @@ export interface StudioState extends StudioSettledEquations {
   trainingWeightMaterialization: TrainingWeightRestoreResult | null;
   trainingWeightAttach: TrainingWeightAttachResult | null;
   trainingWeightLiveAttach: TrainingWeightLiveAttachResult | null;
+  /** What the run on the page did with weights it was given while it went on. */
+  trainingLiveAttachOutcome: TrainingLiveAttachOutcome | null;
   trainingSurrogates: SurrogateInfo[];
   /** Failure of the surrogate function list, shown apart from other errors with a retry of its own. */
   trainingSurrogatesError: string | null;

@@ -269,6 +269,10 @@ or start a new one, and press **Live attach**. The evidence of the restore stays
 on screen while you change runs and names its source; importing a checkpoint
 clears it. The service refuses the request until the process of the target run
 works, and it refuses weights of another architecture; the panel shows its reason.
+The run itself takes the weights when its next epoch begins. The panel then says
+before which epoch it took them, or why it refused them; after a refusal the run
+goes on with its own weights. A run that ends before its next epoch takes none, and
+the panel says that as well.
 
 ## What a training request may ask for
 
@@ -737,7 +741,14 @@ data: {"event": "epoch", "data": {"epoch": 0, "train_loss": 2.28, "val_loss": 2.
 data: {"event": "completed", "data": {"train_loss": 1.85, "val_accuracy": 0.42}}
 ```
 
-Event types: `config`, `batch`, `epoch`, `completed`, `stopped`, `error`, `heartbeat`.
+Event types: `config`, `batch`, `epoch`, `attach`, `attach_rejected`,
+`completed`, `stopped`, `error`, `heartbeat`.
+
+An `attach` with `"mode": "live"` names the `epoch` that begins with the given
+weights. An `attach_rejected` names the `epoch` that begins without them and the
+`reason`: `incompatible` or `invalid_command`. A run that starts from the weights
+of another says `attach` before its `config`, with the number of loaded tensors
+alone.
 
 ## Requirements
 

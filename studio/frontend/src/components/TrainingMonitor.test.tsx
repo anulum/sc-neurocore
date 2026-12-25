@@ -297,7 +297,7 @@ describe("TrainingMonitor", () => {
     expect(html).toBe("");
   });
 
-  it("renders path-free warm-start attach metadata", () => {
+  it.each([[undefined, "warm start"], ["warm_start", "warm start"], ["exact_resume", "exact resume"]] as const)("names the way of path-free attach metadata (%s)", (mode, way) => {
     const html = renderToStaticMarkup(
       <TrainingWeightAttachStrip
         attach={{
@@ -305,21 +305,23 @@ describe("TrainingMonitor", () => {
           job_id: "sj_attach",
           source_job_id: "sj_training",
           status: "running",
+          ...(mode !== undefined && { mode }),
         }}
       />,
     );
 
-    expect(html).toContain("warm_start");
+    expect(html).toContain(`>${way}<`);
     expect(html).toContain("sj_attach");
     expect(html).toContain("sj_training");
-    expect(html).toContain("running");
+    // The run has gone on since it was started; its state stands at the top of the view.
+    expect(html).not.toContain("running");
     expect(html).toContain("cccccccccccc");
   });
 
-  it("renders nothing when no live attach result is present", () => {
-    const html = renderToStaticMarkup(<TrainingWeightLiveAttachStrip liveAttach={null} />);
+  it("keeps an empty region while no weights were given to the run", () => {
+    const html = renderToStaticMarkup(<TrainingWeightLiveAttachStrip liveAttach={null} outcome={null} ended={false} />);
 
-    expect(html).toBe("");
+    expect(html).toBe('<div role="status"></div>');
   });
 
   it("renders path-free live attach request metadata", () => {
@@ -331,11 +333,14 @@ describe("TrainingMonitor", () => {
           status: "attach_requested",
           target_job_id: "sj_running",
         }}
+        outcome={null}
+        ended={false}
       />,
     );
 
     expect(html).toContain("Live attach");
-    expect(html).toContain("attach_requested");
+    expect(html).toContain("requested for the run&#x27;s next epoch");
+    expect(html).not.toContain("attach_requested");
     expect(html).toContain("sj_running");
     expect(html).toContain("sj_source");
     expect(html).toContain("dddddddddddd");
