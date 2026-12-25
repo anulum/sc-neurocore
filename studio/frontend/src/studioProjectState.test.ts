@@ -16,6 +16,7 @@ import { StudioRequestError } from "./api/client";
 import {
   studioProjectDeletedListedState,
   hasNothingToBranchFrom,
+  isChangedRevision,
   isReplacedProject,
   studioProjectSavedFrom,
   studioProjectFailureState,
@@ -444,6 +445,17 @@ describe("a refused save", () => {
       error: "network down",
     });
     expect(studioProjectSaveFailureState("nonsense")).toEqual({ error: "Project save failed" });
+  });
+});
+
+describe("a refused comment", () => {
+  it("asks for the revision to be opened again only when it holds another state than the one read", () => {
+    const reason = "revision 1 no longer holds the state that this comment is about; open it again and write a new comment. Nothing was added.";
+    expect(isChangedRevision(new StudioRequestError(reason, 409, { error: "workspace_review_state_changed", reason }))).toBe(true);
+    for (const other of [
+      new StudioRequestError("this name holds another project", 409, { error: "workspace_replaced" }),
+      new StudioRequestError("taken", 409, null), new Error(reason), "workspace_review_state_changed",
+    ]) expect(isChangedRevision(other)).toBe(false);
   });
 });
 
