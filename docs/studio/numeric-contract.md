@@ -184,6 +184,11 @@ With these changes, all 67 configurations Studio offers for co-simulation
 agree bit for bit under the stress schedule. Each configuration is a model,
 an integrator and a format.
 
+Studio offered 69 configurations on 25 December 2026. All of them were run
+again, 128 model steps each at a constant input of 1.0, and RTL and kernel
+agreed bit for bit in every one. COBA LIF takes four clock cycles for a model
+step and was compared after whole steps.
+
 Release 4.3.0 read the RTL on every clock cycle, also for a model with inner
 steps. Its report of COBA LIF therefore compared different moments and said
 `bit_exact: false`, although RTL and kernel agree. A report that names
