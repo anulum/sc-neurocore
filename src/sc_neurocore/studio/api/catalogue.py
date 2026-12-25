@@ -57,6 +57,7 @@ from sc_neurocore.studio.models import (
     model_documentation,
     model_facets,
 )
+from sc_neurocore.studio.parameter_range_ends import refused_range_ends
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused, StudioJobRejected
 from sc_neurocore.studio.templates import get_template, list_templates
@@ -275,7 +276,11 @@ def build_catalogue_router(context: StudioApiContext) -> APIRouter:
                 # A discrete descriptor's iteration interval can differ from the
                 # clock accepted by the simulator when the UI submits this detail.
                 model["dt"] = _fixed_step_attribute(_load_class(name)) or STUDIO_DEFAULT_DT_MS
-            return {**model, "default_current": CATALOGUE_CURRENT_DEFAULTS.get(name)}
+            return {
+                **model,
+                "default_current": CATALOGUE_CURRENT_DEFAULTS.get(name),
+                "refused_range_ends": refused_range_ends(name),
+            }
 
         return _safe(detail)
 

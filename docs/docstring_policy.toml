@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6098
+expected_file_count = 6100
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24423,3 +24423,11 @@ rationale = "NumPy docstrings for the comparison of a network's random streams"
 [[file]]
 path = "tests/test_studio_analysis_job_refusals.py"
 rationale = "A refused analysis job names the reason of the direct route before it is stored."
+
+[[file]]
+path = "src/sc_neurocore/studio/parameter_range_ends.py"
+rationale = "Names the ends of declared parameter ranges that a catalogue model refuses."
+
+[[file]]
+path = "tests/test_studio_parameter_range_ends.py"
+rationale = "Refused range ends in the model details agree with real sweeps over whole ranges."

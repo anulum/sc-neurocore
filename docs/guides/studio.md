@@ -1884,6 +1884,14 @@ Observed fields such as Poisson's `rng_state` remain visible as read-only state
 and in simulation results. They are never added to constructor overrides.
 If constructor metadata is unavailable, model fields stay read-only.
 
+The `range` of a parameter bounds it alone. `refused_range_ends` names, for
+every parameter with a range, the ends that the model itself refuses while all
+other parameters keep their defaults: `"k": ["max"]` for `AiharaMapNeuron`,
+whose decay must stay below its declared 1, or `"v_reset": ["max"]` for a model
+whose reset must stay below the threshold. A sweep over the whole range has to
+leave such an end out. The field is `null` for a model that does not run in the
+Studio.
+
 Opening a saved model project or local session reloads its catalogue detail
 without replacing saved parameters, timestep or seed with defaults. Export
 waits for that detail. A reply from an earlier restored model cannot replace
