@@ -32,6 +32,8 @@ process affinity pinned to CPUs `8-9`, and the raw artefact records that the
 process affinity matched the requested benchmark cpuset.  The workstation did
 not expose kernel-reserved isolated cores to this user session, so these numbers
 remain local regression evidence rather than production throughput claims.
+It was measured again on 2026-12-22, with checks that end the simulations with an
+error; see [its section](#live-control-axi4-lite-pcie-mmio-register-window-2026-07-14).
 
 The module-level pytest throughput checks use load-tolerant smoke thresholds
 unless `SC_NEUROCORE_STRICT_THROUGHPUT=1` is set. The shared default smoke floor
@@ -229,6 +231,17 @@ isolated cores. One-minute host load was `10.132` before and `9.801` after the
 run, and the CPU governor was `powersave`. These timings are local diagnostic
 regression evidence only; the successful RTL simulations and deterministic
 checksums are the functional evidence.
+
+**Correction of 2026-12-22.** The two simulations of the July capture could not
+fail: their benches ended a failed check with `$finish(n)`, for which the
+simulator returns success. They end with `$fatal` now, and the circuits of the
+current generator pass. The figures above are those of July. The raw artefact
+holds the new capture: update sequences with a median of `19.606 us` (AXI4-Lite)
+and `19.993 us` (PCIe-MMIO), regeneration with `172.740 us` and `227.199 us`.
+Both captures used the affinity `8-9`. The host was three times as busy in
+December (one-minute load `30.66` before and `33.24` after the run) and ran
+CPython 3.14.11 instead of 3.12.3, so the two sets do not show whether the code
+became slower.
 
 No Rust, Julia, Go, or Mojo counterpart exists for this HDL bus-adapter surface
 as of 2026-07-14. Cross-language comparison therefore means Python control

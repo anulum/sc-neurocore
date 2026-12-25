@@ -234,7 +234,8 @@ The local regression artefact
 `benchmarks/results/local_python_2026-06-04_live_control_updates.json` records
 the generated update-sequence timing, static RTL regeneration timing, and
 overflow/underflow trap-capture simulation under recorded process affinity; it
-is not a production throughput claim.
+is not a production throughput claim. A check that does not hold ends a simulation
+with an error, and `python -m benchmarks.bench_live_control_updates` writes no record then.
 
 ### 2.4 Nanosecond response budget
 

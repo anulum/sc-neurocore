@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6037
+expected_file_count = 6039
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24179,3 +24179,11 @@ rationale = "Send records that cannot go into an evidence bundle and read why th
 [[file]]
 path = "tests/test_rstdp_synapse_rtl.py"
 rationale = "Compare the reward-modulated synapse with an integer model and with its time constants."
+
+[[file]]
+path = "benchmarks/bench_live_control_updates.py"
+rationale = "Time the updates of the live parameter bank and simulate its generated circuits."
+
+[[file]]
+path = "tests/test_bench_live_control_updates.py"
+rationale = "Run the live-control benchmark and require that its simulations can fail."

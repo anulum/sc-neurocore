@@ -6,8 +6,16 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SC-NeuroCore — Live-control update and trap evidence artefact writer
 
+"""Time the updates of the live parameter bank and simulate its generated circuits.
+
+The simulations check every trap and commit. A check that does not hold ends the
+simulation with an error, and no record is written then.
+"""
+
 from __future__ import annotations
 
+import argparse
+from collections.abc import Sequence
 import json
 from datetime import datetime, timezone
 import os
@@ -19,7 +27,7 @@ import subprocess
 import tempfile
 import time
 
-from _benchmark_context import load_average, measurement_context
+from benchmarks._benchmark_context import load_average, measurement_context
 from sc_neurocore.compiler.live_control import (
     MMIOUpdateSpec,
     ParameterBankSpec,
@@ -43,7 +51,6 @@ BENCHMARK_CPUSET = "8-9"
 
 def live_control_spec(bus_protocol: str = "axi4_lite") -> MMIOUpdateSpec:
     """Return the deterministic Q8.8/Q16.16 live-control benchmark contract."""
-
     return MMIOUpdateSpec(
         bus_protocol=bus_protocol,
         control_base_address_bytes=0x100,
@@ -77,7 +84,6 @@ def live_control_spec(bus_protocol: str = "axi4_lite") -> MMIOUpdateSpec:
 
 def time_update_sequences(spec: MMIOUpdateSpec) -> tuple[float, int]:
     """Return nanoseconds per staged update-sequence build and checksum guard."""
-
     checksum = 0
     weight_count = spec.bank_by_name("weights").parameter_count
     start_ns = time.perf_counter_ns()
@@ -91,7 +97,6 @@ def time_update_sequences(spec: MMIOUpdateSpec) -> tuple[float, int]:
 
 def time_static_regeneration(spec: MMIOUpdateSpec, module_name: str) -> tuple[float, int]:
     """Return nanoseconds per generated RTL regeneration and source-size checksum."""
-
     checksum = 0
     start_ns = time.perf_counter_ns()
     for _ in range(REPEATS):
@@ -144,7 +149,6 @@ def _parse_cpuset(cpuset: str) -> list[int]:
 
 def live_control_measurement_context(load_average_before: list[float] | None) -> dict[str, object]:
     """Return benchmark context including runtime cpuset evidence."""
-
     context = measurement_context(load_average_before)
     affinity = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else []
     cgroup_effective_cpuset = _cgroup_effective_cpuset()
@@ -165,16 +169,7 @@ def live_control_measurement_context(load_average_before: list[float] | None) ->
     return context
 
 
-def run_trap_capture_sim(spec: MMIOUpdateSpec) -> dict[str, object]:
-    """Compile and execute generated RTL that captures overflow and underflow traps."""
-
-    iverilog = shutil.which("iverilog")
-    vvp = shutil.which("vvp")
-    if iverilog is None or vvp is None:
-        raise RuntimeError("iverilog and vvp are required for live-control trap evidence")
-
-    testbench = """
-module tb_sc_live_params;
+TRAP_CAPTURE_BENCH = """module tb_sc_live_params;
     reg clk = 1'b0;
     reg rst_n = 1'b0;
     reg [31:0] awaddr = 32'd0;
@@ -280,10 +275,10 @@ module tb_sc_live_params;
         axi_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b1 || trap_status_vector[0] !== 1'b1 || staged_overflow !== 1'b1) begin
-            $finish(1);
+            $fatal(1, "an overflow is not latched");
         end
         if (shadow_loaded !== 1'b0 || parameter_words[15:0] !== 16'h0000) begin
-            $finish(2);
+            $fatal(1, "a word above the format is loaded");
         end
 
         axi_write(32'h110, 32'h00007FFF);
@@ -292,19 +287,19 @@ module tb_sc_live_params;
         axi_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b1 || trap_status_vector[1:0] !== 2'b11 || staged_underflow !== 1'b1) begin
-            $finish(4);
+            $fatal(1, "an underflow is not latched beside the overflow");
         end
 
         axi_write(32'h11C, 32'h00000001);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b1 || trap_status_vector !== 6'b000010) begin
-            $finish(3);
+            $fatal(1, "clearing the overflow takes the underflow with it");
         end
 
         axi_write(32'h11C, 32'h00000002);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(5);
+            $fatal(1, "the last clear leaves a trap");
         end
 
         $finish(0);
@@ -312,55 +307,7 @@ module tb_sc_live_params;
 endmodule
 """
 
-    start_ns = time.perf_counter_ns()
-    with tempfile.TemporaryDirectory() as raw_tmp:
-        tmp = Path(raw_tmp)
-        source_path = tmp / "sc_live_params.sv"
-        tb_path = tmp / "tb_sc_live_params.sv"
-        sim_path = tmp / "sc_live_params.out"
-        source_path.write_text(
-            generate_live_parameter_bank(spec, module_name="sc_live_params"),
-            encoding="utf-8",
-        )
-        tb_path.write_text(testbench, encoding="utf-8")
-        compile_result = subprocess.run(
-            [iverilog, "-g2012", "-o", str(sim_path), str(source_path), str(tb_path)],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if compile_result.returncode != 0:
-            raise RuntimeError(compile_result.stderr)
-        compile_done_ns = time.perf_counter_ns()
-        run_result = subprocess.run(
-            [vvp, str(sim_path)],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if run_result.returncode != 0:
-            raise RuntimeError(run_result.stdout + run_result.stderr)
-    end_ns = time.perf_counter_ns()
-    return {
-        "iverilog": iverilog,
-        "vvp": vvp,
-        "compile_ns": compile_done_ns - start_ns,
-        "simulation_ns": end_ns - compile_done_ns,
-        "selective_trap_clear_preserved_unmasked_fault": True,
-        "passed": True,
-    }
-
-
-def run_pcie_commit_sim(spec: MMIOUpdateSpec) -> dict[str, object]:
-    """Compile and execute the PCIe-MMIO register-window commit contract."""
-
-    iverilog = shutil.which("iverilog")
-    vvp = shutil.which("vvp")
-    if iverilog is None or vvp is None:
-        raise RuntimeError("iverilog and vvp are required for PCIe MMIO live-control evidence")
-
-    testbench = """
-module tb_sc_live_pcie_params;
+PCIE_COMMIT_BENCH = """module tb_sc_live_pcie_params;
     reg clk = 1'b0;
     reg rst_n = 1'b0;
     reg [31:0] write_addr = 32'd0;
@@ -457,7 +404,7 @@ module tb_sc_live_pcie_params;
             write_valid = 1'b0;
             @(negedge clk);
             if (write_error !== 1'b0) begin
-                $finish(1);
+                $fatal(1, "a write is refused");
             end
         end
     endtask
@@ -477,7 +424,7 @@ module tb_sc_live_pcie_params;
             @(negedge clk);
             write_strobe = 4'hF;
             if (write_error !== 1'b1) begin
-                $finish(14);
+                $fatal(1, "a partial write is accepted");
             end
         end
     endtask
@@ -492,7 +439,7 @@ module tb_sc_live_pcie_params;
             read_valid = 1'b0;
             @(negedge clk);
             if (read_error !== 1'b1) begin
-                $finish(18);
+                $fatal(1, "a bank entry that does not exist is read");
             end
         end
     endtask
@@ -505,22 +452,22 @@ module tb_sc_live_pcie_params;
         pcie_partial_write(32'h110, 32'hFFFFEEEE, 4'h1);
         repeat (2) @(negedge clk);
         if (shadow_loaded !== 1'b0 || parameter_words[15:0] !== 16'h0000) begin
-            $finish(15);
+            $fatal(1, "a partial write changes a word");
         end
         if (trap_latched !== 1'b1 || trap_status_vector[5] !== 1'b1 || observed_partial_write !== 1'b1) begin
-            $finish(16);
+            $fatal(1, "a partial write is not latched");
         end
 
         pcie_write(32'h11C, 32'h00000004);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b1 || trap_status_vector !== 6'b100000) begin
-            $finish(17);
+            $fatal(1, "a clear of another trap changes the partial write");
         end
 
         pcie_write(32'h11C, 32'h00000020);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(17);
+            $fatal(1, "the partial write cannot be cleared");
         end
 
         pcie_write(32'h108, 32'd0);
@@ -531,16 +478,16 @@ module tb_sc_live_pcie_params;
         pcie_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (shadow_loaded !== 1'b0 || parameter_words[15:0] !== 16'h0000) begin
-            $finish(5);
+            $fatal(1, "a wrong checksum loads a word");
         end
         if (trap_latched !== 1'b1 || trap_status_vector[2] !== 1'b1 || observed_checksum_mismatch !== 1'b1) begin
-            $finish(6);
+            $fatal(1, "a wrong checksum is not latched");
         end
 
         pcie_write(32'h11C, 32'h0000003F);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(7);
+            $fatal(1, "the wrong checksum cannot be cleared");
         end
 
         pcie_write(32'h108, 32'd3);
@@ -549,16 +496,16 @@ module tb_sc_live_pcie_params;
         pcie_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (shadow_loaded !== 1'b0 || parameter_words[15:0] !== 16'h0000) begin
-            $finish(8);
+            $fatal(1, "a bank that does not exist loads a word");
         end
         if (trap_latched !== 1'b1 || trap_status_vector[3] !== 1'b1 || observed_invalid_selection !== 1'b1) begin
-            $finish(9);
+            $fatal(1, "a bank that does not exist is not latched");
         end
 
         pcie_write(32'h11C, 32'h0000003F);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(10);
+            $fatal(1, "the wrong bank cannot be cleared");
         end
 
         observed_invalid_selection = 1'b0;
@@ -567,13 +514,13 @@ module tb_sc_live_pcie_params;
         pcie_read_expect_error(32'h124);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b1 || trap_status_vector[3] !== 1'b1 || observed_invalid_selection !== 1'b1) begin
-            $finish(19);
+            $fatal(1, "a wrong entry of a read is not latched");
         end
 
         pcie_write(32'h11C, 32'h0000003F);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(20);
+            $fatal(1, "the wrong entry cannot be cleared");
         end
 
         pcie_write(32'h108, 32'd2);
@@ -582,16 +529,16 @@ module tb_sc_live_pcie_params;
         pcie_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (shadow_loaded !== 1'b0 || parameter_words[2063:2048] !== 16'h0000) begin
-            $finish(11);
+            $fatal(1, "a read-only bank is written");
         end
         if (trap_latched !== 1'b1 || trap_status_vector[4] !== 1'b1 || observed_read_only_bank !== 1'b1) begin
-            $finish(12);
+            $fatal(1, "a write to a read-only bank is not latched");
         end
 
         pcie_write(32'h11C, 32'h0000003F);
         repeat (2) @(negedge clk);
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000) begin
-            $finish(13);
+            $fatal(1, "the write to a read-only bank cannot be cleared");
         end
 
         pcie_write(32'h108, 32'd0);
@@ -600,7 +547,7 @@ module tb_sc_live_pcie_params;
         pcie_write(32'h100, 32'h00000001);
         repeat (2) @(negedge clk);
         if (shadow_loaded !== 1'b1 || parameter_words[15:0] !== 16'h0000) begin
-            $finish(2);
+            $fatal(1, "a valid word is not staged");
         end
 
         pcie_write(32'h108, 32'd2);
@@ -608,10 +555,10 @@ module tb_sc_live_pcie_params;
         pcie_write(32'h100, 32'h00000002);
         repeat (2) @(negedge clk);
         if (parameter_words[15:0] !== 16'h1234 || parameter_words[2063:2048] !== 16'h0000 || shadow_loaded !== 1'b0) begin
-            $finish(3);
+            $fatal(1, "a commit follows the bank selected later");
         end
         if (trap_latched !== 1'b0 || trap_status_vector !== 6'b000000 || staged_overflow !== 1'b0 || staged_underflow !== 1'b0) begin
-            $finish(4);
+            $fatal(1, "a valid commit raises a trap");
         end
 
         $finish(0);
@@ -619,40 +566,87 @@ module tb_sc_live_pcie_params;
 endmodule
 """
 
-    start_ns = time.perf_counter_ns()
-    with tempfile.TemporaryDirectory() as raw_tmp:
-        tmp = Path(raw_tmp)
-        source_path = tmp / "sc_live_pcie_params.sv"
-        tb_path = tmp / "tb_sc_live_pcie_params.sv"
-        sim_path = tmp / "sc_live_pcie_params.out"
-        source_path.write_text(
-            generate_live_parameter_bank(spec, module_name="sc_live_pcie_params"),
-            encoding="utf-8",
-        )
-        tb_path.write_text(testbench, encoding="utf-8")
-        compile_result = subprocess.run(
-            [iverilog, "-g2012", "-o", str(sim_path), str(source_path), str(tb_path)],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if compile_result.returncode != 0:
-            raise RuntimeError(compile_result.stderr)
-        compile_done_ns = time.perf_counter_ns()
-        run_result = subprocess.run(
-            [vvp, str(sim_path)],
-            check=False,
-            capture_output=True,
-            text=True,
-        )
-        if run_result.returncode != 0:
-            raise RuntimeError(run_result.stdout + run_result.stderr)
-    end_ns = time.perf_counter_ns()
+
+def simulate(circuit: str, testbench: str) -> dict[str, object]:
+    """Run a generated circuit in its test bench with Icarus Verilog.
+
+    Parameters
+    ----------
+    circuit : str
+        Generated SystemVerilog source.
+    testbench : str
+        Bench that ends itself with ``$fatal`` when one of its checks does not hold.
+
+    Returns
+    -------
+    dict of str to object
+        Paths of the tools and the time each of them took.
+
+    Raises
+    ------
+    RuntimeError
+        If Icarus Verilog is not installed, the sources do not compile, or a check fails.
+        The message is what the tool said.
+    """
+    iverilog, vvp = shutil.which("iverilog"), shutil.which("vvp")
+    if iverilog is None or vvp is None:
+        raise RuntimeError("iverilog and vvp are required for live-control evidence")
+    taken: list[int] = []
+    with tempfile.TemporaryDirectory() as directory:
+        folder = Path(directory)
+        (folder / "circuit.sv").write_text(circuit, encoding="utf-8")
+        (folder / "bench.sv").write_text(testbench, encoding="utf-8")
+        for command in (
+            [iverilog, "-g2012", "-o", "bench.vvp", "circuit.sv", "bench.sv"],
+            [vvp, "-n", "bench.vvp"],
+        ):
+            start_ns = time.perf_counter_ns()
+            done = subprocess.run(
+                command, cwd=folder, check=False, capture_output=True, text=True, timeout=60
+            )
+            taken.append(time.perf_counter_ns() - start_ns)
+            if done.returncode != 0:
+                raise RuntimeError(done.stdout + done.stderr)
+    return {"iverilog": iverilog, "vvp": vvp, "compile_ns": taken[0], "simulation_ns": taken[1]}
+
+
+def run_trap_capture_sim(spec: MMIOUpdateSpec) -> dict[str, object]:
+    """Simulate the overflow and underflow traps of the AXI4-Lite bank.
+
+    Parameters
+    ----------
+    spec : MMIOUpdateSpec
+        Contract of :func:`live_control_spec` for AXI4-Lite.
+
+    Returns
+    -------
+    dict of str to object
+        Record of the simulation. It exists only when every check held.
+    """
+    run = simulate(
+        generate_live_parameter_bank(spec, module_name="sc_live_params"), TRAP_CAPTURE_BENCH
+    )
+    return {**run, "selective_trap_clear_preserved_unmasked_fault": True, "passed": True}
+
+
+def run_pcie_commit_sim(spec: MMIOUpdateSpec) -> dict[str, object]:
+    """Simulate the refusals and the commit of the PCIe register window.
+
+    Parameters
+    ----------
+    spec : MMIOUpdateSpec
+        Contract of :func:`live_control_spec` for PCIe.
+
+    Returns
+    -------
+    dict of str to object
+        Record of the simulation. It exists only when every check held.
+    """
+    run = simulate(
+        generate_live_parameter_bank(spec, module_name="sc_live_pcie_params"), PCIE_COMMIT_BENCH
+    )
     return {
-        "iverilog": iverilog,
-        "vvp": vvp,
-        "compile_ns": compile_done_ns - start_ns,
-        "simulation_ns": end_ns - compile_done_ns,
+        **run,
         "checksum_mismatch_rejected": True,
         "checksum_mismatch_trap_bit": TRAP_CHECKSUM_MISMATCH,
         "invalid_selection_rejected": True,
@@ -668,7 +662,22 @@ endmodule
     }
 
 
-def main() -> int:
+def main(arguments: Sequence[str] | None = None) -> int:
+    """Measure, simulate and write the record.
+
+    Parameters
+    ----------
+    arguments : sequence of str, optional
+        Command line without the name of the program, by default that of the process.
+
+    Returns
+    -------
+    int
+        Zero. A simulation that fails raises before anything is written.
+    """
+    parser = argparse.ArgumentParser(description="Measure and simulate live-control updates.")
+    parser.add_argument("--json", type=Path, default=OUTPUT, help="file to write the record to")
+    output: Path = parser.parse_args(arguments).json
     load_average_before = load_average()
     spec = live_control_spec("axi4_lite")
     pcie_spec = live_control_spec("pcie")
@@ -694,7 +703,7 @@ def main() -> int:
         "timestamp_utc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "command": (
             f"taskset -c {BENCHMARK_CPUSET} env PYTHONPATH=src "
-            ".venv/bin/python benchmarks/bench_live_control_updates.py"
+            ".venv/bin/python -m benchmarks.bench_live_control_updates"
         ),
         "python": platform.python_version(),
         "platform": platform.platform(),
@@ -756,8 +765,8 @@ def main() -> int:
             for item in pcie_regeneration_results
         ],
     }
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
     return 0
 

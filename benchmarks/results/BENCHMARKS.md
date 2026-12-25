@@ -119,6 +119,7 @@ board-level timing closure or replace the generic stochastic dense path.
 | Artefact | Cpuset | Surfaces | Key result |
 | --- | --- | --- | --- |
 | `local_python_2026-06-04_live_control_updates.json` | process affinity `8-9`; no kernel-isolated core | Python, SystemVerilog, AXI4-Lite, PCIe-MMIO | staged-update medians: AXI4-Lite `15466.492` ns, PCIe-MMIO `16588.369` ns; static-regeneration medians: AXI4-Lite `96171.857` ns, PCIe-MMIO `146003.571` ns; AXI trap and PCIe commit simulations passed |
+| the same file, captured again on 2026-12-22 | process affinity `8-9`; no kernel-isolated core; one-minute load `30.66` to `33.24` | as above | staged-update medians: AXI4-Lite `19606.004` ns, PCIe-MMIO `19993.207` ns; static-regeneration medians: AXI4-Lite `172740.143` ns, PCIe-MMIO `227198.571` ns; both simulations passed with checks that end them with an error, which those of July did not |
 
 The PCIe surface is a register-window adapter contract over the same staged
 parameter-bank core used by AXI4-Lite. The update guard is

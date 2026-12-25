@@ -2,12 +2,19 @@
   "benchmark": "live_control_update_and_trap_evidence",
   "benchmark_isolation_mode": "process-affinity-cpuset",
   "language": "Python+SystemVerilog",
-  "timestamp_utc": "2026-07-13T23:33:31+00:00",
-  "command": "taskset -c 8-9 env PYTHONPATH=src .venv/bin/python benchmarks/bench_live_control_updates.py",
-  "python": "3.12.3",
-  "platform": "Linux-6.17.0-35-generic-x86_64-with-glibc2.39",
+  "timestamp_utc": "2026-12-22T20:52:15+00:00",
+  "command": "taskset -c 8-9 env PYTHONPATH=src .venv/bin/python -m benchmarks.bench_live_control_updates",
+  "python": "3.14.11",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
   "processor": "x86_64",
   "measurement_context": {
+    "architecture": "x86_64",
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "logical_cpu_count": 12,
+    "ram_bytes": 33422028800,
+    "operating_system": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python_version": "3.14.11",
+    "numpy_version": "2.5.4",
     "host_load": "workstation under concurrent load during capture",
     "cpu_isolation": "taskset affinity only when launched with taskset; no kernel-reserved isolated cores were detected on this workstation",
     "cpu_affinity": [
@@ -15,27 +22,27 @@
       9
     ],
     "load_average_before": [
-      10.1318359375,
-      12.8994140625,
-      17.4794921875
+      30.66357421875,
+      31.84521484375,
+      30.1845703125
     ],
     "load_average_after": [
-      9.80078125,
-      12.78466796875,
-      17.41748046875
+      33.236328125,
+      32.333984375,
+      30.35986328125
     ],
     "cpu_governor": [
       "powersave"
     ],
     "cpu_frequency_mhz": {
-      "min_observed_mhz": 4199.64,
-      "max_observed_mhz": 4200.508,
+      "min_observed_mhz": 3699.948,
+      "max_observed_mhz": 3700.0,
       "sampled_cpu_count": 12.0
     },
     "concurrent_load_status": "non-exclusive workstation run; other heavy jobs may have been active",
     "timing_interpretation": "use timing medians as local regression context only, not final throughput claims",
     "production_rerun_requirement": "rerun on reserved isolated cores with recorded affinity, governor, frequency, versions, and host-load evidence before publishing performance claims",
-    "cgroup_path": "user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-cc4e2dc0-f6bb-4e0a-a9c2-69ae8804ea5f.scope",
+    "cgroup_path": "user.slice/user-1000.slice/user@1000.service/app.slice/tmux-spawn-d39baae3-e6b5-486b-bbd0-ccb6e12dd2c2.scope",
     "cgroup_effective_cpuset": "",
     "benchmark_requested_cpuset": "8-9",
     "benchmark_requested_cpu_list": [
@@ -229,32 +236,32 @@
   },
   "selective_trap_clear_write_count": 2,
   "valid_update_write_count": 7,
-  "live_update_sequence_median_ns": 15466.49195,
-  "live_update_sequence_min_ns": 14646.20805,
-  "live_update_sequence_max_ns": 18310.195,
+  "live_update_sequence_median_ns": 19606.0038,
+  "live_update_sequence_min_ns": 16997.91735,
+  "live_update_sequence_max_ns": 22715.86395,
   "pcie_mmio_valid_update_write_count": 7,
-  "pcie_mmio_live_update_sequence_median_ns": 16588.3687,
-  "pcie_mmio_live_update_sequence_min_ns": 15147.8262,
-  "pcie_mmio_live_update_sequence_max_ns": 17505.88615,
-  "static_regeneration_median_ns": 96171.85714285714,
-  "static_regeneration_min_ns": 90958.14285714286,
-  "static_regeneration_max_ns": 198660.0,
-  "pcie_mmio_static_regeneration_median_ns": 146003.57142857142,
-  "pcie_mmio_static_regeneration_min_ns": 139019.85714285713,
-  "pcie_mmio_static_regeneration_max_ns": 232895.7142857143,
+  "pcie_mmio_live_update_sequence_median_ns": 19993.207,
+  "pcie_mmio_live_update_sequence_min_ns": 16431.06685,
+  "pcie_mmio_live_update_sequence_max_ns": 23773.03795,
+  "static_regeneration_median_ns": 172740.14285714287,
+  "static_regeneration_min_ns": 165444.57142857142,
+  "static_regeneration_max_ns": 188608.7142857143,
+  "pcie_mmio_static_regeneration_median_ns": 227198.57142857142,
+  "pcie_mmio_static_regeneration_min_ns": 220446.2857142857,
+  "pcie_mmio_static_regeneration_max_ns": 241459.2857142857,
   "trap_capture": {
     "iverilog": "/usr/bin/iverilog",
     "vvp": "/usr/bin/vvp",
-    "compile_ns": 11147145,
-    "simulation_ns": 9484538,
+    "compile_ns": 86243733,
+    "simulation_ns": 30066049,
     "selective_trap_clear_preserved_unmasked_fault": true,
     "passed": true
   },
   "pcie_mmio_commit_capture": {
     "iverilog": "/usr/bin/iverilog",
     "vvp": "/usr/bin/vvp",
-    "compile_ns": 20981729,
-    "simulation_ns": 16394391,
+    "compile_ns": 23734767,
+    "simulation_ns": 17896237,
     "checksum_mismatch_rejected": true,
     "checksum_mismatch_trap_bit": 4,
     "invalid_selection_rejected": true,
@@ -270,122 +277,122 @@
   },
   "update_results": [
     {
-      "ns_per_sequence": 14656.23945,
+      "ns_per_sequence": 19209.7008,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15542.2499,
+      "ns_per_sequence": 16997.91735,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15466.49195,
+      "ns_per_sequence": 20217.234,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15482.95705,
+      "ns_per_sequence": 22715.86395,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 18310.195,
+      "ns_per_sequence": 18766.3576,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15268.7415,
+      "ns_per_sequence": 20700.0839,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 14646.20805,
+      "ns_per_sequence": 19606.0038,
       "checksum": 161808
     }
   ],
   "pcie_mmio_update_results": [
     {
-      "ns_per_sequence": 15495.94275,
+      "ns_per_sequence": 19993.207,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15880.97805,
+      "ns_per_sequence": 20716.6403,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 17255.8366,
+      "ns_per_sequence": 20319.2687,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 17505.88615,
+      "ns_per_sequence": 23773.03795,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 17450.7224,
+      "ns_per_sequence": 17866.34175,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 15147.8262,
+      "ns_per_sequence": 16431.06685,
       "checksum": 161808
     },
     {
-      "ns_per_sequence": 16588.3687,
+      "ns_per_sequence": 18189.6898,
       "checksum": 161808
     }
   ],
   "static_regeneration_results": [
     {
-      "ns_per_regeneration": 198660.0,
-      "checksum": 28767
+      "ns_per_regeneration": 187355.2857142857,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 107242.71428571429,
-      "checksum": 28767
+      "ns_per_regeneration": 188608.7142857143,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 95999.0,
-      "checksum": 28767
+      "ns_per_regeneration": 172740.14285714287,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 96171.85714285714,
-      "checksum": 28767
+      "ns_per_regeneration": 175905.85714285713,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 90958.14285714286,
-      "checksum": 28767
+      "ns_per_regeneration": 172623.0,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 93310.57142857143,
-      "checksum": 28767
+      "ns_per_regeneration": 165444.57142857142,
+      "checksum": 30411
     },
     {
-      "ns_per_regeneration": 99863.85714285714,
-      "checksum": 28767
+      "ns_per_regeneration": 170841.0,
+      "checksum": 30411
     }
   ],
   "pcie_mmio_static_regeneration_results": [
     {
-      "ns_per_regeneration": 232895.7142857143,
-      "checksum": 33281
+      "ns_per_regeneration": 237115.14285714287,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 139488.7142857143,
-      "checksum": 33281
+      "ns_per_regeneration": 226316.85714285713,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 139681.2857142857,
-      "checksum": 33281
+      "ns_per_regeneration": 220446.2857142857,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 212277.0,
-      "checksum": 33281
+      "ns_per_regeneration": 241459.2857142857,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 146003.57142857142,
-      "checksum": 33281
+      "ns_per_regeneration": 224639.57142857142,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 160737.7142857143,
-      "checksum": 33281
+      "ns_per_regeneration": 234188.14285714287,
+      "checksum": 34925
     },
     {
-      "ns_per_regeneration": 139019.85714285713,
-      "checksum": 33281
+      "ns_per_regeneration": 227198.57142857142,
+      "checksum": 34925
     }
   ]
 }
