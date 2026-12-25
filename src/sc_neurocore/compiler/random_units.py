@@ -42,6 +42,8 @@ import decimal
 import math
 from functools import lru_cache
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from . import function_units as fu
 
 MULTIPLIER_0 = 0xD2511F53
@@ -267,12 +269,12 @@ def poisson_thresholds(lam: float) -> tuple[int, ...]:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If ``lam`` is not a finite number in ``[0, MAX_POISSON_LAMBDA]``.
 
     """
     if not (math.isfinite(lam) and 0.0 <= lam <= MAX_POISSON_LAMBDA):
-        raise ValueError(f"poisson() mean must be in [0, {MAX_POISSON_LAMBDA:g}], got {lam!r}")
+        raise AuthoredRefusal(f"poisson() mean must be in [0, {MAX_POISSON_LAMBDA:g}], got {lam!r}")
     thresholds: list[int] = []
     context = decimal.Context(prec=50, rounding=decimal.ROUND_HALF_EVEN)
     scale = decimal.Decimal(1 << 32)

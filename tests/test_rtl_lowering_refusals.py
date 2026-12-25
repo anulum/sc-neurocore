@@ -52,7 +52,7 @@ def test_and_or_over_numbers_is_refused(language: str) -> None:
 def test_a_truth_value_needs_a_format_that_holds_one(language: str) -> None:
     """A comparison used as a number needs 1.0, which Q1.15 cannot hold."""
     neuron = _map("x * (x > 0.0)")
-    with pytest.raises(ValueError, match=r"needs 1\.0, which Q1\.15 cannot hold"):
+    with pytest.raises(AuthoredRefusal, match=r"needs 1\.0, which Q1\.15 cannot hold"):
         if language == "verilog":
             compile_to_verilog(neuron, data_width=16, fraction=15)
         else:
@@ -69,7 +69,7 @@ def _balanced_sum(terms: int) -> str:
 
 def test_a_sum_the_wide_datapath_cannot_hold_exactly_is_refused() -> None:
     """At 8 bits the 16-bit datapath holds at most 255 word-sized terms."""
-    with pytest.raises(ValueError, match="sums 256 word-sized terms"):
+    with pytest.raises(AuthoredRefusal, match="sums 256 word-sized terms"):
         compile_to_verilog(_map(_balanced_sum(256)), data_width=8, fraction=4)
     compile_to_verilog(_map(_balanced_sum(255)), data_width=8, fraction=4)
 

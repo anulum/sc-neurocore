@@ -139,6 +139,20 @@ REFUSALS: list[tuple[dict[str, Any], str]] = [
         {"equations": ["dv/dt = frobnicate(v)"]},
         "Unsupported function 'frobnicate' in Verilog compilation.",
     ),
+    (
+        {"equations": ["dv/dt = poisson(v)"]},
+        "poisson() needs a constant mean in compiled expressions, got 'v'; poisson_grid() takes "
+        "a variable mean on a 1/16 grid",
+    ),
+    ({"threshold": "v > poisson(101)"}, "poisson() mean must be in [0, 100], got 101.0"),
+    (
+        {"equations": ["dv/dt = v.real"]},
+        "Compiled equations use real scalar values and cannot read '.real'",
+    ),
+    (
+        {"equations": ["dv/dt = tanh(v)"], "params": {"tanh": 1.0}},
+        "Function 'tanh' is shadowed by a numeric binding",
+    ),
     ({"equations": ["dv/dt = abs(v, 1)"]}, "Function abs takes exactly 1 argument(s), got 2"),
     ({"equations": ["dv/dt = min()"]}, "Function min takes at least 2 argument(s), got 0"),
     ({"equations": ["dv/dt = min(v, max())"]}, "Function max takes at least 2 argument(s), got 0"),

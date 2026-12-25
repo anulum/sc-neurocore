@@ -160,14 +160,14 @@ def poisson_mean(node: ast.Call) -> float:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If the mean is not a compile-time constant: the unit's thresholds are
         computed from it when the unit is built.
 
     """
     mean = const_float(node.args[0])
     if mean is None:
-        raise ValueError(
+        raise AuthoredRefusal(
             "poisson() needs a constant mean in compiled expressions, "
             f"got {ast.unparse(node.args[0])!r}; poisson_grid() takes a variable mean "
             "on a 1/16 grid"
@@ -254,6 +254,10 @@ def unsupported_node_error(node: ast.AST, context: str) -> ValueError:
         return AuthoredRefusal(
             "Compiled equations use scalar values and cannot index or slice them"
         )
+    if isinstance(node, ast.Attribute):
+        return AuthoredRefusal(
+            f"Compiled equations use real scalar values and cannot read '.{node.attr}'"
+        )
     if isinstance(node, (ast.Eq, ast.NotEq)):
         return AuthoredRefusal(
             "Unsupported comparison: compiled comparisons require <, <=, > or >="
@@ -297,7 +301,7 @@ def check_call_bindings(tree: ast.AST, bound_names: Collection[str]) -> None:
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If a supported function call resolves to a numeric binding in Python.
     """
     for node in ast.walk(tree):
@@ -325,7 +329,7 @@ def check_call_arguments(fname: str, node: ast.Call, *, bound_names: Collection[
 
     Raises
     ------
-    ValueError
+    AuthoredRefusal
         If the call passes keyword arguments, or its positional-argument count is
         outside :data:`FUNCTION_ARITY` for ``fname``. Every backend lowers only
         positional arguments, so a keyword or an extra argument would otherwise be
@@ -335,9 +339,9 @@ def check_call_arguments(fname: str, node: ast.Call, *, bound_names: Collection[
 
     """
     if fname in bound_names:
-        raise ValueError(f"Function '{fname}' is shadowed by a numeric binding")
+        raise AuthoredRefusal(f"Function '{fname}' is shadowed by a numeric binding")
     if node.keywords:
-        raise ValueError(
+        raise AuthoredRefusal(
             f"Function {fname} takes positional arguments only in compiled expressions"
         )
     minimum, maximum = FUNCTION_ARITY[fname]

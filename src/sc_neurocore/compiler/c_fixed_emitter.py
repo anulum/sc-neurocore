@@ -192,7 +192,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
         if not isinstance(node, (ast.Compare, ast.BoolOp)):
             return text
         if self.q.fraction >= self.q.data_width - 1:
-            raise ValueError(
+            raise AuthoredRefusal(
                 "A comparison used as a number needs 1.0, which "
                 f"Q{self.q.data_width - self.q.fraction}.{self.q.fraction} cannot hold."
             )
@@ -413,7 +413,7 @@ class _CFixedExprEmitter(ast.NodeVisitor):
             raise ValueError(f"Only named function calls supported, got {ast.dump(node.func)}")
         fname = node.func.id
         if fname not in SUPPORTED_FUNCTIONS and fname not in {"abs", "clip", "max", "min"}:
-            raise ValueError(f"Unsupported function '{fname}' in bit-exact compilation.")
+            raise RtlCompileRefusal(f"Unsupported function '{fname}' in bit-exact compilation.")
         expr_lut_tables.check_call_arguments(fname, node)
         if fname in expr_lut_tables.RANDOM_FUNCTIONS:
             return self._emit_random(fname, node)

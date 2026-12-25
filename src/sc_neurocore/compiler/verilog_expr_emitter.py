@@ -13,6 +13,8 @@ from __future__ import annotations
 import ast
 from collections.abc import Sequence
 
+from sc_neurocore.refusals import AuthoredRefusal
+
 from . import expr_lut_tables
 from .signed_literals import (
     floor_divisor,
@@ -150,7 +152,7 @@ class _VerilogExprEmitter(ast.NodeVisitor):
             return text
         dw, frac = self.q.data_width, self.q.fraction
         if frac >= dw - 1:
-            raise ValueError(
+            raise AuthoredRefusal(
                 f"A comparison used as a number needs 1.0, which Q{dw - frac}.{frac} cannot hold."
             )
         return f"(({text}) ? {dw}'sd{1 << frac} : {dw}'sd0)"
@@ -705,7 +707,7 @@ def _require_wide_headroom(root: ast.AST, q: Q88) -> None:
     for node in ast.walk(root):
         terms = _word_terms(node)
         if terms > limit:
-            raise ValueError(
+            raise AuthoredRefusal(
                 f"An expression sums {terms} word-sized terms; at {q.data_width} bits "
                 f"the {2 * q.data_width}-bit datapath holds at most {limit} exactly."
             )

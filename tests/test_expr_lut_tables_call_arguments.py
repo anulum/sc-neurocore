@@ -22,6 +22,7 @@ import pytest
 
 from sc_neurocore.compiler import expr_lut_tables as tables
 from sc_neurocore.neurons.equation_namespace import build_eval_namespace
+from sc_neurocore.refusals import AuthoredRefusal
 
 
 @pytest.mark.parametrize("site", ["I", "True", "-1", "4294967296"])
@@ -85,7 +86,7 @@ class TestCheckCallArguments:
         """A call whose arguments a backend would drop is refused with the reason."""
         node = _call(text)
         assert isinstance(node.func, ast.Name)
-        with pytest.raises(ValueError, match=message):
+        with pytest.raises(AuthoredRefusal, match=message):
             tables.check_call_arguments(node.func.id, node)
 
 

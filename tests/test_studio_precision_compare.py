@@ -89,9 +89,35 @@ def test_malformed_equation_has_an_authored_http_reason(
 
 
 @pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
-def test_a_reset_that_reads_an_unknown_name_is_refused(client: TestClient, route: str) -> None:
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (
+            {"reset": "v = E_rest"},
+            "the equation reads 'E_rest', which is not a state, a parameter or a constant of "
+            "this neuron; the kernel has no value for it",
+        ),
+        ({"reset": "v = relu(v)"}, "Unsupported function 'relu' in bit-exact compilation."),
+        (
+            {"equations": ["dv/dt = v.real"]},
+            "Compiled equations use real scalar values and cannot read '.real'",
+        ),
+        ({"reset": "v = poisson(101)"}, "poisson() mean must be in [0, 100], got 101.0"),
+        (
+            {"equations": ["dv/dt = (v > 0) - v"], "q_format": "Q1.15"},
+            "A comparison used as a number needs 1.0, which Q1.15 cannot hold.",
+        ),
+    ],
+    ids=["name", "function", "attribute", "mean", "truth value"],
+)
+def test_a_text_that_runs_but_has_no_kernel_is_refused_with_the_reason(
+    client: TestClient, route: str, change: dict[str, object], reason: str
+) -> None:
     """The kernel holds every rule, also one that the reference run never reaches."""
-    response = client.post(route, json={**LIF, "reset": "v = E_rest", "current": 0.0})
+    small = {"threshold": "v > 0.5", "reset": "v = 0", "params": {}, "init": {"v": 0.0}}
+    response = client.post(
+        route, json={**LIF, "equations": ["dv/dt = -v"], **small, "current": 0.0, **change}
+    )
     assert (response.status_code, response.json()) == (
         422,
         {
@@ -99,10 +125,7 @@ def test_a_reset_that_reads_an_unknown_name_is_refused(client: TestClient, route
                 "error": "invalid_model_input",
                 "model": "ode",
                 "field": "equations",
-                "reason": (
-                    "the equation reads 'E_rest', which is not a state, a parameter or a "
-                    "constant of this neuron; the kernel has no value for it"
-                ),
+                "reason": reason,
             }
         },
     )
