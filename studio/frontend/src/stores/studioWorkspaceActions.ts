@@ -116,6 +116,11 @@ export function createStudioWorkspaceActions(
   const edits = new Map<string, number>();
   /** The selection whose details are on their way, by its version, or null. */
   let detailsPending: number | null = null;
+  /**
+   * The compiler settings stored with the model of the experiment restored last, or null once a model was chosen here.
+   * Until that model's details are on the page, they are loaded beside what was stored, which its defaults must not replace.
+   */
+  let restoredChoices: SavedModelCompilerChoices | null = null;
   let modelsLoadVersion = 0;
   let presetsLoadVersion = 0;
   let templatesLoadVersion = 0;
@@ -180,14 +185,48 @@ export function createStudioWorkspaceActions(
   };
 
   /**
-   * Fetch metadata for the restored model and bind its saved compiler options.
+   * Load the details of a restored model beside its stored settings and run it.
+   *
+   * What was stored stands, the model's defaults fill only the compiler settings that were not. It rejects when the
+   * details cannot be loaded, and the settings stay for the next attempt.
+   *
+   * @param saved - The compiler settings stored with the model.
+   */
+  const openRestoredModel = async (saved: SavedModelCompilerChoices): Promise<void> => {
+    const version = ++modelSelectionVersion;
+    const detail = await fetchSelectedDetail(get().selectedModelName, version);
+    if (version !== modelSelectionVersion) return;
+    fill({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, "model") });
+    await get().runSimulation();
+  };
+
+  /**
+   * Load a restored model and say on the page when its details cannot be loaded.
+   *
+   * @param saved - The compiler settings stored with the model.
+   */
+  const showRestoredModel = async (saved: SavedModelCompilerChoices): Promise<void> => {
+    const opening = openRestoredModel(saved);
+    const version = modelSelectionVersion;
+    try {
+      await opening;
+    } catch (error: unknown) {
+      if (version === modelSelectionVersion) {
+        set(studioProjectFailureState(error, "Restored model details could not be loaded"));
+      }
+    }
+  };
+
+  /**
+   * Show the experiment a project or a session has put on the page.
    *
    * @param saved - The restored workspace's explicit compiler settings.
    */
   const runRestoredExperiment = (saved: SavedModelCompilerChoices): void => {
-    const version = ++modelSelectionVersion;
+    modelSelectionVersion += 1;
     experimentChoice += 1;
     const { sourceMode, selectedModelName } = get();
+    restoredChoices = selectedModelName ? saved : null;
     set(formerResultsClearedState());
     if (sourceMode !== "model") {
       void get().runSimulation();
@@ -197,15 +236,7 @@ export function createStudioWorkspaceActions(
       set({ modelDetail: null });
       return;
     }
-    void fetchSelectedDetail(selectedModelName, version).then((detail) => {
-      if (version !== modelSelectionVersion) return;
-      fill({ modelDetail: detail, ...restoreModelCompilerChoices(saved, detail, sourceMode) });
-      void get().runSimulation();
-    }).catch((error: unknown) => {
-      if (version === modelSelectionVersion) {
-        set(studioProjectFailureState(error, "Restored model details could not be loaded"));
-      }
-    });
+    void showRestoredModel(saved);
   };
 
   /**
@@ -225,6 +256,7 @@ export function createStudioWorkspaceActions(
     name: string, later: LaterEdits, runtime: Partial<StudioState> | null, params: Record<string, number> = {}, keepCurrent = false,
   ): Promise<boolean> => {
     const version = ++modelSelectionVersion;
+    restoredChoices = null;
     fill({ ...modelSelectionStartedState(name), ...compilerConfigurationInvalidatedState() });
     const detail = await fetchSelectedDetail(name, version);
     // An older request may finish after a newer model has been selected.
@@ -255,7 +287,7 @@ export function createStudioWorkspaceActions(
     if (m === "ode") modelSelectionVersion += 1;
     set({ ...sourceModeState(m), ...(changed ? formerResultsClearedState() : {}), ...compilerConfigurationInvalidatedState() });
     if (m === "model" && get().modelDetail === null && get().selectedModelName) {
-      void get().selectModel(get().selectedModelName);
+      void (restoredChoices === null ? get().selectModel(get().selectedModelName) : showRestoredModel(restoredChoices));
     } else if (changed) {
       // The run on screen belongs to the other source. Switching to the ODE
       // editor kept showing the catalogue model's trace, spike statistics
@@ -365,7 +397,8 @@ export function createStudioWorkspaceActions(
       const refused = state.modelsError !== null && state.modelDetail === null
         && detailsPending !== modelSelectionVersion;
       if (firstModel !== undefined && state.sourceMode === "model" && (!state.selectedModelName || refused)) {
-        const selection = openModel(state.selectedModelName || firstModel.name);
+        const selection = restoredChoices === null
+          ? openModel(state.selectedModelName || firstModel.name) : openRestoredModel(restoredChoices);
         selectionVersion = modelSelectionVersion;
         await selection;
       }

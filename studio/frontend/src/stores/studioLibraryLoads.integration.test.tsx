@@ -430,6 +430,42 @@ describe("two choices, the later one answered first", () => {
     expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
   }, 90_000);
 
+  it("keeps a restored session's settings when its model could not be loaded and the model library is retried", async () => {
+    await get().selectModel("PerfectIntegratorNeuron");
+    get().setModelParam("v_threshold", 1.5);
+    get().setDt(0.2);
+    expect(get().saveSession("own step").status).toBe("ok");
+    await get().selectModel("AdExNeuron");
+    dom.happyDOM.setURL(gone);
+    get().loadSession("own step");
+    await expect.poll(() => get().error, { timeout: 30_000, interval: 20 }).not.toBeNull();
+    await get().loadModels();
+    expect(get().modelsError).not.toBeNull();
+    expect(get()).toMatchObject({ selectedModelName: "PerfectIntegratorNeuron", modelDetail: null, dt: 0.2 });
+
+    dom.happyDOM.setURL(origin);
+    requests.length = 0;
+    await get().loadModels();
+    expect(get().modelDetail?.name).toBe("PerfectIntegratorNeuron");
+    expect(get()).toMatchObject({ dt: 0.2, modelsError: null, error: null });
+    expect(get().modelParams).toMatchObject({ v_threshold: 1.5 });
+    expect(requests.filter((url) => url === `${origin}/api/models/PerfectIntegratorNeuron`)).toHaveLength(1);
+  }, 90_000);
+
+  it("opens the first model of the catalogue with its defaults in a restored session that names none", async () => {
+    await get().selectModel("AdExNeuron");
+    useStudioStore.setState({ selectedModelName: "", modelIntegrator: "historical" });
+    expect(get().saveSession("no model").status).toBe("ok");
+    get().loadSession("no model");
+    expect(get()).toMatchObject({ sourceMode: "model", selectedModelName: "", modelDetail: null });
+    await get().loadModels();
+    const first = get().models[0]?.name;
+    expect(first).toBeTruthy();
+    expect(get().modelDetail?.name).toBe(first);
+    expect(get()).toMatchObject({ selectedModelName: first, modelsError: null, error: null });
+    expect(get().modelIntegrator).not.toBe("historical");
+  }, 90_000);
+
   it("keeps a current set while the model was still loading over the model's own default", async () => {
     await get().selectModel("MATNeuron");
     expect(get().current).toBe(0.7);

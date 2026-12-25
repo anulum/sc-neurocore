@@ -57,6 +57,8 @@ Server projects and browser sessions save the catalogue integrator and
 Q-format alongside the model inputs. Reopening a workspace restores these
 settings before RTL generation. For an older snapshot with missing settings,
 Studio displays the current defaults it applied for the restored model.
+A workspace saved in **ODE** keeps the settings of the model behind it as well:
+choose **Models** after opening it to see and run that model as it was saved.
 An unavailable saved setting stays visible in **RTL Configuration**. Choose
 a supported value before generating new RTL.
 

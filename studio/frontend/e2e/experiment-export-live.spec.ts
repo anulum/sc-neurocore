@@ -192,6 +192,43 @@ for (const source of ["model", "ode"] as const) {
   });
 }
 
+test("a project saved with its equations keeps the settings of the model behind them", async ({ page }) => {
+  const name = `behind-equations-${Date.now()}`;
+  const save = async (): Promise<unknown> => {
+    const saved = page.waitForResponse((response) =>
+      new URL(response.url()).pathname === "/api/project/save" && response.ok());
+    await page.getByLabel("Save project", { exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Save project" });
+    await dialog.getByLabel("Project name").fill(name);
+    await dialog.getByRole("button", { name: "Save", exact: true }).click();
+    return (await saved).request().postDataJSON();
+  };
+  await openStudioWithTheModel(page);
+  await page.getByTestId("slider-tau_w").fill("120");
+  await page.getByTestId("slider-dt").fill(REQUESTED_DT);
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  expect(await save()).toMatchObject({
+    state: { sourceMode: "ode", selectedModelName: MODEL_NAME, modelParams: { tau_w: 120 }, dt: Number(REQUESTED_DT) },
+  });
+
+  await page.goto("./");
+  await page.getByRole("button", { name: "Refresh projects", exact: true }).click();
+  await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
+  await expect(page.getByRole("button", { name: "ODE", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const run = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/models/simulate" && response.ok()
+    && (response.request().postDataJSON() as { model_name: string }).model_name === MODEL_NAME);
+  await page.getByRole("button", { name: "Models", exact: true }).click();
+  expect((await run).request().postDataJSON()).toMatchObject({ params: { tau_w: 120 }, dt: Number(REQUESTED_DT) });
+  await expect(page.getByTestId("slider-tau_w")).toHaveValue("120");
+  await expect(page.getByTestId("slider-dt")).toHaveValue(REQUESTED_DT);
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  expect(await save()).toMatchObject({
+    state: { sourceMode: "model", selectedModelName: MODEL_NAME, modelParams: { tau_w: 120 }, dt: Number(REQUESTED_DT) },
+  });
+});
+
 test("fresh and legacy project settings reopen explicitly and malformed revisions leave the editor unchanged", async ({ page, request }) => {
   const name = `experiment-compatibility-${Date.now()}`;
   const provisioned = await request.post("/api/project/save", { headers: { "Sec-Fetch-Site": "none" },
