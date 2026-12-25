@@ -72,9 +72,13 @@ afterEach(async () => {
   for (const release of releases.splice(0)) release();
   admissionGate = null;
   dom.happyDOM.setURL(server?.origin ?? "");
-  await settle();
-  await dom.happyDOM.waitUntilComplete();
-  useStudioStore.setState(initial, true);
+  // Also after a case whose work does not settle: the next one begins with a store of its own.
+  try {
+    await settle();
+    await dom.happyDOM.waitUntilComplete();
+  } finally {
+    useStudioStore.setState(initial, true);
+  }
 }, 90_000);
 
 afterAll(async () => {
