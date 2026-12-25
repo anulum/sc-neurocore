@@ -60,6 +60,9 @@ generated miter and `.sby` script, so nothing is written into `hdl/`.
 Verilog that does not parse) or `TOOL_MISSING` (sby, yosys or z3 is not
 on `PATH`). `result.passed` is true only for `PROVED`.
 
+`depth` must be at least 5: the circuit is held in reset for the first clocks, and a
+shorter check would end before the two models are compared once.
+
 ## How It Works
 
 1. **Reference model**: Minimal Verilog implementing the exact same

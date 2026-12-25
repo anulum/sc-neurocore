@@ -143,7 +143,6 @@ max_complexity = 10
 "src/sc_neurocore/layers/sc_learning_layer.py::SCLearningLayer.run_epoch" = 11
 "src/sc_neurocore/math/topology.py::_minimum_transport_cost" = 18
 "src/sc_neurocore/math/topology.py::ollivier_ricci_curvature" = 11
-"src/sc_neurocore/nas/equiv.py::check_equivalence" = 11
 "src/sc_neurocore/nas/sc_nas_engine.py::pareto_front" = 11
 "src/sc_neurocore/nas/search.py::nas" = 11
 "src/sc_neurocore/network/_cortical_column_backends.py::discover_native_backends" = 11

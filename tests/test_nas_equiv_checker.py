@@ -27,6 +27,7 @@ from sc_neurocore.nas.equiv import (
 )
 
 _UPDATE = "assign v_next = v + dv_leak + dv_input + noise_in;"
+_RESET = "v_out     <= V_REST;"
 
 
 class TestEquivChecker:
@@ -91,7 +92,7 @@ def test_a_reference_one_lsb_off_is_refuted(tmp_path: Path) -> None:
 def test_a_malformed_reference_is_an_error_not_a_refutation(tmp_path: Path) -> None:
     """A reference that does not parse ends the run with ERROR."""
     (tmp_path / "sc_lif_reference.v").write_text("module sc_lif_reference(;\nendmodule\n")
-    r = check_equivalence(run=True, depth=2, data_width=8, fraction=4, ref_dir=tmp_path)
+    r = check_equivalence(run=True, depth=5, data_width=8, fraction=4, ref_dir=tmp_path)
     assert (r.status, r.passed) == ("ERROR", False)
 
 
@@ -104,7 +105,7 @@ def test_a_proof_past_its_time_limit_times_out() -> None:
 def test_a_run_writes_nothing_into_the_hdl_tree() -> None:
     """The proof runs in a temporary directory; hdl/equiv/ is unchanged afterwards."""
     before = sorted(p.name for p in EQUIV_DIR.iterdir())
-    check_equivalence(run=True, depth=2, data_width=8, fraction=4)
+    check_equivalence(run=True, depth=5, data_width=8, fraction=4)
     assert sorted(p.name for p in EQUIV_DIR.iterdir()) == before
 
 
@@ -112,7 +113,7 @@ def test_a_missing_toolchain_is_reported(tmp_path: Path) -> None:
     """In a process whose PATH holds no SymbiYosys, a run reports TOOL_MISSING."""
     code = (
         "from sc_neurocore.nas.equiv import check_equivalence\n"
-        "r = check_equivalence(run=True, depth=2)\n"
+        "r = check_equivalence(run=True, depth=5)\n"
         "print(r.status, r.passed)\n"
     )
     env = {**os.environ, "PATH": str(tmp_path), "PYTHONPATH": os.pathsep.join(sys.path)}
@@ -141,10 +142,22 @@ def test_equal_module_names_are_refused() -> None:
         check_equivalence(dut_verilog="sc_lif_reference")
 
 
-def test_a_depth_below_one_is_refused() -> None:
-    """A BMC depth below one is refused."""
-    with pytest.raises(ValueError, match="at least 1"):
-        check_equivalence(depth=0)
+@pytest.mark.parametrize("depth", [0, 1, 4])
+def test_a_depth_that_compares_nothing_is_refused(depth: int) -> None:
+    """The reset lasts longer than such a check, which used to report PROVED."""
+    with pytest.raises(ValueError, match=f"at least 5: a check of depth {depth} ends before"):
+        check_equivalence(depth=depth)
+
+
+def test_the_least_depth_reaches_the_first_comparison(tmp_path: Path) -> None:
+    """A reference that is wrong only in the first clock after the reset is refuted."""
+    text = (EQUIV_DIR / "sc_lif_reference.v").read_text(encoding="utf-8")
+    assert text.count(_RESET) == 1
+    (tmp_path / "sc_lif_reference.v").write_text(
+        text.replace(_RESET, _RESET[:-1] + " + 1;"), encoding="utf-8"
+    )
+    r = check_equivalence(run=True, depth=5, data_width=8, fraction=4, ref_dir=tmp_path)
+    assert (r.status, r.passed) == ("REFUTED", False)
 
 
 def test_a_time_limit_below_one_is_refused() -> None:

@@ -38,6 +38,9 @@ _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # SymbiYosys enforces ``timeout_s`` itself and stops its solvers; the process limit
 # only catches a run that outlives its own timeout.
 _PROCESS_MARGIN_S = 60.0
+# The miter of ``generate_miter`` holds its reset for the first clocks. A shorter
+# check ends before the outputs are compared once.
+_LEAST_DEPTH = 5
 
 
 @dataclass
@@ -183,6 +186,17 @@ def _result(module: str, depth: int, status: str, log: str) -> EquivResult:
     )
 
 
+def _check_limits(depth: int, timeout_s: int) -> None:
+    """Refuse a check that ends before the outputs are compared, or at once."""
+    if depth < _LEAST_DEPTH:
+        raise ValueError(
+            f"depth must be at least {_LEAST_DEPTH}: a check of depth {depth} ends before "
+            "the reset does and compares nothing"
+        )
+    if timeout_s < 1:
+        raise ValueError("timeout_s must be at least 1")
+
+
 def check_equivalence(
     dut_verilog: str = "sc_lif_neuron",
     ref_verilog: str = "sc_lif_reference",
@@ -206,18 +220,19 @@ def check_equivalence(
 
     Parameters
     ----------
-    dut_verilog : str
+    dut_verilog : str, default="sc_lif_neuron"
         DUT module name; a Verilog identifier.
-    ref_verilog : str
+    ref_verilog : str, default="sc_lif_reference"
         Reference module name; a Verilog identifier different from the DUT's.
-    depth : int
-        BMC depth (number of clock cycles to check); at least 1.
-    run : bool
+    depth : int, default=30
+        BMC depth (number of clock cycles to check); at least 5, because the reset
+        takes the first ones and the outputs are compared after it.
+    run : bool, default=False
         If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
         If False, nothing runs and the status is ``"NOT_RUN"``.
     data_width, fraction : int
         Fixed-point width and fraction bits passed to both modules.
-    timeout_s : int
+    timeout_s : int, default=300
         Time limit SymbiYosys enforces on the proof; at least 1.
     dut_dir, ref_dir : Path, optional
         Directories holding the DUT and reference sources.
@@ -233,8 +248,8 @@ def check_equivalence(
     ------
     ValueError
         If a module name is not a Verilog identifier, the two names are equal,
-        ``depth`` or ``timeout_s`` is below 1, or (when run) a source file does
-        not exist.
+        ``depth`` is below 5, ``timeout_s`` is below 1, or (when run) a source file
+        does not exist.
     RuntimeError
         If SymbiYosys outlives its own time limit by more than a minute.
     """
@@ -243,8 +258,7 @@ def check_equivalence(
             raise ValueError(f"module name must be a Verilog identifier: {name!r}")
     if dut_verilog == ref_verilog:
         raise ValueError("the DUT and reference module names must differ")
-    if depth < 1 or timeout_s < 1:
-        raise ValueError("depth and timeout_s must be at least 1")
+    _check_limits(depth, timeout_s)
     if not run:
         return _result(
             dut_verilog,

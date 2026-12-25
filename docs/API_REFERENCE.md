@@ -32206,7 +32206,8 @@ dut_verilog : str
 ref_verilog : str
     Reference module name; a Verilog identifier different from the DUT's.
 depth : int
-    BMC depth (number of clock cycles to check); at least 1.
+    BMC depth (number of clock cycles to check); at least 5, because the reset
+    takes the first ones and the outputs are compared after it.
 run : bool
     If True, run SymbiYosys (``sby``, ``yosys`` and ``z3`` on ``PATH``).
     If False, nothing runs and the status is ``"NOT_RUN"``.
@@ -32228,8 +32229,8 @@ Raises
 ------
 ValueError
     If a module name is not a Verilog identifier, the two names are equal,
-    ``depth`` or ``timeout_s`` is below 1, or (when run) a source file does
-    not exist.
+    ``depth`` is below 5, ``timeout_s`` is below 1, or (when run) a source file
+    does not exist.
 RuntimeError
     If SymbiYosys outlives its own time limit by more than a minute.
 
