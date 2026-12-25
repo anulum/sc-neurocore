@@ -855,7 +855,9 @@ zero:
   by default) under the route's drive `protocol`. It is not a bifurcation
   continuation: no branch is followed and no stability is computed;
   `attractor_kinds` says per point whether extrema, a fixed-point mean or an
-  insufficient trace was found.
+  insufficient trace was found. A model whose runs record no scalar state is
+  refused with HTTP 422, as is a `variable` that the run does not record; the
+  refusal lists the recorded names.
 - **Nullclines** — each component of the drift field is evaluated at every
   grid sample with NumPy floating-point errors raised; a sample that raises
   or is non-finite is invalid and reported in `validity_0` / `validity_1`

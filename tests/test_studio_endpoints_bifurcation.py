@@ -62,6 +62,78 @@ class TestBifurcationEndpoint:
         assert "attractors" in data
 
 
+@pytest.mark.parametrize(
+    ("model", "parameter"),
+    [("McCullochPittsNeuron", "theta"), ("AmariNeuralField", "n")],
+    ids=["no state", "a field of states"],
+)
+@pytest.mark.parametrize("variable", [None, "u"])
+def test_a_model_without_a_scalar_state_is_refused_in_words(
+    client: TestClient, model: str, parameter: str, variable: str | None
+) -> None:
+    """A sweep that has nothing to analyse is the caller's choice, not a fault of the service."""
+    refused = client.post(
+        "/api/bifurcation",
+        json={
+            "model_name": model,
+            "duration": 20.0,
+            "sweep_param": parameter,
+            "sweep_min": 4,
+            "sweep_max": 8,
+            "sweep_steps": 5,
+            "variable": variable,
+        },
+    )
+    assert (refused.status_code, refused.json()) == (
+        422,
+        {
+            "detail": {
+                "error": "invalid_model_input",
+                "model": model,
+                "field": "variable",
+                "reason": "this model records no scalar state, so there is no trace to analyse",
+            }
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("source", "model", "recorded"),
+    [
+        ({"equations": ["dv/dt = a - v", "dw/dt = -w"], "params": {"a": 1.0}}, "ode", "v, w"),
+        (
+            {"model_name": "QuantumInspiredLIFNeuron"},
+            "QuantumInspiredLIFNeuron",
+            "theta, z_re, z_im",
+        ),
+    ],
+    ids=["equations", "model"],
+)
+def test_an_unknown_variable_is_answered_with_the_recorded_ones(
+    client: TestClient, source: dict[str, object], model: str, recorded: str
+) -> None:
+    """The caller reads which names the run has."""
+    refused = client.post(
+        "/api/bifurcation",
+        json={
+            **source,
+            "duration": 20.0,
+            "sweep_param": "a" if model == "ode" else "theta",
+            "sweep_min": 0.4,
+            "sweep_max": 0.8,
+            "sweep_steps": 5,
+            "variable": "x",
+        },
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == {
+        "error": "invalid_model_input",
+        "model": model,
+        "field": "variable",
+        "reason": f"'x' is not a state trace of this run, which records {recorded}",
+    }
+
+
 def _late_extrema(trace: list[float]) -> tuple[list[float], str]:
     """Find strict turns in a short full-resolution trace with no plateaus."""
     tail = trace[len(trace) // 2 :]

@@ -43,6 +43,7 @@ from sc_neurocore.studio.frequency_response import (
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.nullclines import nullclines_2d
 from sc_neurocore.studio.precision_compare import precision_compare
+from sc_neurocore.studio.simulation import ODE_MODEL_NAME
 from sc_neurocore.studio.trace_projection import full_state_traces
 
 SENSITIVITY_PERTURBATION = 0.1
@@ -116,6 +117,25 @@ def _drive_fields(base_config: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def _analysed_variable(
+    traces: dict[str, list[float]], variable: str | None, base_config: dict[str, Any]
+) -> str:
+    """Return the variable to analyse, or refuse a run that has no trace of it."""
+    if variable is None and traces:
+        return next(iter(traces))
+    if variable is not None and variable in traces:
+        return variable
+    raise ModelInputError(
+        model=base_config.get("model_name") or ODE_MODEL_NAME,
+        field="variable",
+        reason=(
+            f"{variable!r} is not a state trace of this run, which records {', '.join(traces)}"
+            if traces
+            else "this model records no scalar state, so there is no trace to analyse"
+        ),
+    )
+
+
 def bifurcation_sweep(
     simulate_fn: Callable[..., dict[str, Any]],
     base_config: dict[str, Any],
@@ -158,6 +178,11 @@ def bifurcation_sweep(
         value), ``attractor_kinds`` (``extrema`` / ``fixed_point`` /
         ``insufficient_samples``), ``variable``, ``protocol`` and the
         metric contract.
+
+    Raises
+    ------
+    ModelInputError
+        When no run of the sweep records ``variable``, or any scalar state.
     """
     param_values = np.linspace(param_min, param_max, n_values).tolist()
     attractors: list[list[float]] = []
@@ -172,10 +197,7 @@ def bifurcation_sweep(
 
         result = simulate_fn(**cfg)
         traces = full_state_traces(result)
-        if analysed is None:
-            analysed = next(iter(traces))
-        if analysed not in traces:
-            raise ValueError(f"variable {analysed!r} is not a state trace of the run")
+        analysed = _analysed_variable(traces, analysed, base_config)
         trace = traces[analysed]
         half = trace[len(trace) // 2 :]
         if len(half) < ATTRACTOR_MIN_SAMPLES:
