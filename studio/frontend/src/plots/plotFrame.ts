@@ -67,6 +67,13 @@ export function plotFrame(width: number, height: number): PlotFrame {
 }
 
 /**
+ * The room a phase portrait leaves on each side of the orbit, as a part of its
+ * range. The nullclines are solved over the same area: the solver's grid has few
+ * points, and those outside the portrait are lost to it.
+ */
+export const PHASE_ROOM = 0.05;
+
+/**
  * Leave some room on both sides of what an axis has to show.
  *
  * A quantity that never changes has no range of its own. It gets one of its own

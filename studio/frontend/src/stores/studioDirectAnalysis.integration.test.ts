@@ -15,6 +15,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { fetchModelDetail } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { PHASE_ROOM, roomAround } from "../plots/plotFrame";
 import { STUDIO_AUTO_SIMULATE_DELAY_MS } from "../studioAutoSimulation";
 import { studioExperimentKey } from "../studioExperimentKey";
 import { studioGuidedFlowInputs } from "../studioGuidedFlowInputs";
@@ -172,7 +173,7 @@ describe("the ranges of a phase plane", () => {
     expect(get().error).toBeNull();
     const [v, w] = [states.v ?? [], states.w ?? []];
     expect(posts[0]?.body).toMatchObject({ ranges: {
-      v: [Math.min(...v) - 10, Math.max(...v) + 10], w: [Math.min(...w) - 0.5, Math.max(...w) + 0.5],
+      v: roomAround(Math.min(...v), Math.max(...v), PHASE_ROOM), w: roomAround(Math.min(...w), Math.max(...w), PHASE_ROOM),
     } });
   }, 60_000);
 
@@ -183,10 +184,9 @@ describe("the ranges of a phase plane", () => {
     expect(posts[0]?.body).toMatchObject({ ranges: { v: [-80, 40], w: [-2, 2] } });
   }, 60_000);
 
-  // The service sends no run like these four, so the run on screen is given them directly. The room of ten around a
-  // value is lost in the rounding of 1e300, which leaves a range without a width.
+  // The service sends no run like these three, so the run on screen is given them directly.
   it.each([
-    ["no samples", []], ["non-finite samples", [Number.NaN]], ["cannot define a finite domain", [1e300]],
+    ["no samples", []], ["non-finite samples", [Number.NaN]],
   ] as const)("say \"%s\" of a run they cannot be read from, without asking the service", async (words, samples) => {
     const result = await simulated();
     useStudioStore.setState({ result: { ...result, states: { ...result.states, v: [...samples] } } });
@@ -201,7 +201,7 @@ describe("the ranges of a phase plane", () => {
     const v = Array.from({ length: 200_000 }, (_, index) => index);
     useStudioStore.setState({ result: { ...result, states: { ...result.states, v } } });
     await get().runNullclines();
-    expect(posts[0]?.body).toMatchObject({ ranges: { v: [-10, 200_009] } });
+    expect(posts[0]?.body).toMatchObject({ ranges: { v: roomAround(0, 199_999, PHASE_ROOM) } });
   }, 60_000);
 
   it("need initial values for two variables, which is said without asking the service", async () => {

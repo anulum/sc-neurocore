@@ -245,10 +245,13 @@ Resetting a catalogue model to its defaults also invalidates generated RTL and
 downstream compiler evidence before starting the default simulation. A failed
 simulation cannot make the previous parameter set's compiled output current.
 
-Nullcline domains use the latest simulation only when it belongs to the current
-experiment. Otherwise the existing fixed domains are used (first variable
-−80…40, second −2…2, in their native units); inspect whether these domains fit
-your model. Current traces with missing, empty or non-finite samples are rejected.
+Nullclines are solved over the area that the phase plane shows, when the latest
+simulation belongs to the current experiment. Otherwise the existing fixed
+domains are used (first variable −80…40, second −2…2, in their native units);
+inspect whether these domains fit your model. The view fills every cell of the
+solver's 60 × 60 grid through which a nullcline passes; the curve itself lies
+somewhere within the cell. Current traces with missing, empty or non-finite
+samples are rejected.
 Historical plots remain visible but do not define a different experiment's grid.
 The portrait, its spoken description and its table follow the solver's horizontal
 and vertical variable order. After a different experiment replaces the trace,

@@ -38,7 +38,7 @@ import {
   VERTICAL_AXIS_WIDTH,
 } from "../simulationPlotCanvas";
 import { formatReading } from "../plotAccessibility";
-import { roomAround, type PlotFrame } from "./plotFrame";
+import { PHASE_ROOM, roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
 /**
@@ -104,12 +104,14 @@ export function phaseRemarks(result: SimulateResponse, field: NullclineResponse 
 }
 
 /**
- * Draw the trajectory in state space, with the nullclines over it if there are any.
+ * Draw the trajectory in state space, over the nullclines if there are any.
  *
  * The trajectory fades from its start to its end, so a closed orbit can be
- * told from a spiral. Nullcline points are drawn only where the server said
- * the component could be evaluated: a curve drawn through the rest would run
- * confidently through regions where nothing was computed.
+ * told from a spiral. The solver names a cell of its grid by the lowest corner
+ * when a component changes its sign in it, and the nullcline passes somewhere
+ * through that cell. The whole cell is filled: the grid looks as coarse as it
+ * is, and nothing is drawn beside the place where it was found, or where the
+ * component could not be evaluated.
  *
  * @param ctx - The context to draw into.
  * @param frame - Where the view may draw.
@@ -138,10 +140,27 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
     yMin = Math.min(yMin, value);
     yMax = Math.max(yMax, value);
   }
-  [xMin, xMax] = roomAround(xMin, xMax, 0.05);
-  [yMin, yMax] = roomAround(yMin, yMax, 0.05);
+  [xMin, xMax] = roomAround(xMin, xMax, PHASE_ROOM);
+  [yMin, yMax] = roomAround(yMin, yMax, PHASE_ROOM);
 
   drawAxes(ctx, frame.left, top, frame.plotWidth, ph, xMin, xMax, yMin, yMax, { x: at(vars, 0), y: at(vars, 1) });
+  if (nullclineResult !== null) {
+    const { grid } = nullclineResult;
+    const [across, up] = grid === undefined ? [0, 0] : [at(grid.x, 1) - at(grid.x, 0), at(grid.y, 1) - at(grid.y, 0)];
+    const toX = (value: number) => frame.left + ((value - xMin) / (xMax - xMin)) * frame.plotWidth;
+    const toY = (value: number) => top + ph - ((value - yMin) / (yMax - yMin)) * ph;
+    for (const [{ points }, colour] of [[nullclineResult.nullcline_0, "#ff5252"], [nullclineResult.nullcline_1, "#81c784"]] as const) {
+      ctx.fillStyle = colour;
+      for (const point of points) {
+        const [left, right] = [toX(at(point, 0)), toX(at(point, 0) + across)], [bottom, above] = [toY(at(point, 1)), toY(at(point, 1) + up)];
+        // Two pixels at least, so that a cell of a fine grid and an answer without its grid can be seen.
+        const [halfWidth, halfHeight] = [Math.max(2, right - left) / 2, Math.max(2, bottom - above) / 2];
+        const [x0, x1] = [Math.max(frame.left, (left + right) / 2 - halfWidth), Math.min(frame.left + frame.plotWidth, (left + right) / 2 + halfWidth)];
+        const [y0, y1] = [Math.max(top, (above + bottom) / 2 - halfHeight), Math.min(top + ph, (above + bottom) / 2 + halfHeight)];
+        if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      }
+    }
+  }
   // Draw trajectory with fading colour
   for (let i = 1; i < xData.length; i++) {
     const alpha = 0.15 + 0.85 * (i / xData.length);
@@ -163,27 +182,6 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   const sy = top + ph - ((at(yData, 0) - yMin) / (yMax - yMin)) * ph;
   ctx.fillStyle = "#81c784";
   ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.fill();
-
-  // Nullcline overlay
-  if (nullclineResult) {
-    const xRange = xMax - xMin;
-    const yRange = yMax - yMin;
-    for (const [nc, color] of [
-      [nullclineResult.nullcline_0, "#ff5252"],
-      [nullclineResult.nullcline_1, "#81c784"],
-    ] as const) {
-      ctx.fillStyle = color;
-      for (const point of nc.points) {
-        const px = at(point, 0);
-        const py = at(point, 1);
-        const cx = frame.left + ((px - xMin) / xRange) * frame.plotWidth;
-        const cy = top + ph - ((py - yMin) / yRange) * ph;
-        if (cx >= frame.left && cx <= frame.left + frame.plotWidth && cy >= top && cy <= top + ph) {
-          ctx.fillRect(cx - 1, cy - 1, 2, 2);
-        }
-      }
-    }
-  }
 }
 
 /**

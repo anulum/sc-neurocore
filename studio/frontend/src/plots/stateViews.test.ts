@@ -8,6 +8,7 @@
 
 /** Cases for the state-space, characterisation and network views, on a real canvas. */
 
+import { createCanvas } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
 
 import type { AnalysisResultMetadata, CharacterizeResponse, NetworkResult, NullclineResponse } from "../api/client";
@@ -83,25 +84,45 @@ describe("drawPhasePortraitView", () => {
     expect(portrait({ v: [-65, -60] })).toEqual(NOTHING);
   });
 
-  it("marks each point of both nullclines in the colour of its name", () => {
+  it("fills the whole cell through which a nullcline passes, in the colour of its name and as far as the panel shows it", () => {
     const drawing = portrait(states, {
       analysis_metadata: METADATA,
-      grid: { size: 2, x: [-70, -20], y: [0, 2] },
-      nullcline_0: { points: [[-65, 0], [-60, 1]], variable: "v" },
-      nullcline_1: { points: [[-64, 0]], variable: "w" },
-      validity_0: [[1, 0], [0, 0]],
-      validity_1: [[1, 0], [0, 0]],
+      grid: { size: 5, x: [-70, -60, -50, -40, -30], y: [-0.5, 0, 0.5, 1, 1.5] },
+      // The first cell of each reaches over two edges; the last two of the first lie past one.
+      nullcline_0: { points: [[-70, -0.5], [-60, 0.5], [-50, 2.5], [-90, 0.5]], variable: "v" },
+      nullcline_1: { points: [[-20, 2], [-60, 1]], variable: "w" },
+      validity_0: [],
+      validity_1: [],
       var_names: ["v", "w"],
     });
 
-    expect(sized(drawing, 2, 2).map((dot) => [dot.colour, ...middle(dot)])).toEqual([
-      [RED, ...at(-65, 0, 246)], [RED, ...at(-60, 1, 246)], [GREEN, ...at(-64, 0, 246)],
+    /** The corners of a filled part, as a place in the panel each. */
+    const cell = (colour: string, from: number[], to: number[]) => [colour, ...at(from[0] ?? 0, from[1] ?? 0, 246), ...at(to[0] ?? 0, to[1] ?? 0, 246)];
+    // The marks of the legend are eight pixels wide, as no cell is.
+    const filled = drawing.rects.filter(({ colour, outline, width }) => !outline && Math.abs(width - 8) > 0.001 && (colour === RED || colour === GREEN));
+    expect(filled.map(({ colour, x, y, width, height }) => [colour, ...[x, y + height, x + width, y].map((value) => Number(value.toFixed(2)))])).toEqual([
+      cell(RED, [-67.25, -0.1], [-60, 0]), cell(RED, [-60, 0.5], [-50, 1]),
+      cell(GREEN, [-20, 2], [-17.75, 2.1]), cell(GREEN, [-60, 1], [-50, 1.5]),
     ]);
     // Their names stand on a row above the panel, which is as much less high.
     expect(drawing.texts.filter(({ text }) => text.endsWith("=0")).map(({ text, colour, at: [, y] }) => [text, colour, y])).toEqual([
       ["dv/dt=0", RED, 18], ["dw/dt=0", GREEN, 18],
     ]);
     expect(drawing.rects.filter(({ outline }) => outline).map(({ y, height }) => [y, height])).toEqual([[22, 246]]);
+  });
+
+  it("draws the orbit over the cells, not under them", () => {
+    const canvas = createCanvas(FRAME.width, FRAME.height), ctx = canvas.getContext("2d");
+    drawPhasePortraitView(ctx as unknown as CanvasRenderingContext2D, FRAME, completedRun(states), {
+      analysis_metadata: METADATA, var_names: ["v", "w"], grid: { size: 2, x: [-50, -40], y: [1, 1.5] },
+      nullcline_0: { points: [[-50, 1]], variable: "v" }, nullcline_1: { points: [], variable: "w" },
+    });
+    /** How blue the bluest pixel round a place is. */
+    const blue = ([x = 0, y = 0]: number[]) => Math.max(...ctx.getImageData(Math.round(x) - 1, Math.round(y) - 1, 3, 3).data.filter((_, i) => i % 4 === 2));
+
+    // The orbit crosses the cell from its start at (-60, 1) to (-20, 2).
+    expect(blue(at(-45, 1.375, 246))).toBeGreaterThan(150);
+    expect(blue(at(-45, 1.1, 246))).toBe(0x52);
   });
 
   it("says when its nullclines hold for one current and one plane of a run that kept to neither", () => {
