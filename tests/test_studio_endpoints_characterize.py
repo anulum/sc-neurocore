@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 from sc_neurocore.neurons.models.sc_stochastic_rate_adaptation import (
     SCStochasticRateAdaptationNeuron,
 )
-from sc_neurocore.studio.characterize import characterize_model
+from sc_neurocore.studio.characterize import CHARACTERIZE_MAX_PARAMS, characterize_model
 from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.model_simulate import simulate_model
 from tests.studio_endpoints_support import (
@@ -58,6 +58,7 @@ def _results(client: TestClient, request: dict[str, Any]) -> dict[str, Any]:
         "fi_curve",
         "state_ranges",
         "sensitivity",
+        "sensitivity_untried",
         "randomness",
         "contract",
         "analysis_metadata",
@@ -167,6 +168,26 @@ class TestCharacterizeEndpoint:
             assert row["lower"]["rate_hz"] is None and row["lower"]["status"] == "refused"
             assert row["upper"]["rate_hz"] is not None and row["upper"]["status"] == "measured"
         assert result["contract"]["domain"] == "partial"
+
+    @pytest.mark.parametrize("extra", [0, 1, 7])
+    def test_parameters_behind_the_limit_are_named(self, client: TestClient, extra: int) -> None:
+        """A ranking of some parameters says which others of the request it never tried."""
+        model = "BertramPhantomBurster"
+        declared = client.get(f"/api/models/{model}").json()["params"]
+        nonzero = {entry["name"]: entry["default"] for entry in declared if entry["default"]}
+        params = dict(list(nonzero.items())[: CHARACTERIZE_MAX_PARAMS + extra])
+        request = {"name": model, "current": 0.0, "duration": 1.0, "dt": 0.1, "params": params}
+
+        result = _results(client, request)
+
+        tried = [row["param"] for row in result["sensitivity"]]
+        assert [*tried, *result["sensitivity_untried"]] == list(params)
+        assert len(result["sensitivity_untried"]) == extra
+        assert {row["status"] for row in result["sensitivity"]} == {"measured"}
+        contract = result["contract"]
+        assert contract["domain"] == ("partial" if extra else "complete")
+        assert contract["domain_detail"]["sensitivity_untried"] == extra
+        assert any("sensitivity_untried" in text for text in contract["limitations"])
 
     def test_zero_parameter_reports_why_relative_sensitivity_is_unavailable(
         self, client: TestClient

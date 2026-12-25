@@ -8,7 +8,7 @@ showing the current step, percentage, and description.
 
 | Operation | Steps | Typical Duration | What It Does |
 |-----------|:-----:|:----------------:|-------------|
-| `characterize` | ~50 | 5-30s | f-I curve (20 pts) + sensitivity (15 params × 2) |
+| `characterize` | ~50 | 5-30s | f-I curve (20 pts) + sensitivity (first 15 params × 2) |
 | `heatmap` | N×M | 10-60s | Two-parameter sweep (e.g. 15×15 = 225 sims) |
 | `scan` | One per model | 30-120s | Classify all runtime catalogue entries by firing pattern |
 
@@ -104,6 +104,12 @@ sensitivity row is `refused` when a relative parameter perturbation exceeds
 the finite floating-point range. The result keeps the representable side
 and explains why the rate change is unavailable. The HTTP characterisation
 route reports the same result.
+
+The sensitivity varies the parameters of the request in their order and stops
+after 15. `sensitivity_untried` names the parameters behind them, and the domain
+of the result is `partial` while there are any, so a ranking of 15 parameters is
+not read as a ranking of all. Name the parameters of interest first, or send
+only those, to have them varied.
 
 The scan applies the same per-model and total work limits as the HTTP
 catalogue scan. A bounded worker loads the catalogue and checks its cost.

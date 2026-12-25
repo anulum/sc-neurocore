@@ -616,7 +616,8 @@ Click **Characterize** to run a one-click analysis that produces:
 - Firing pattern classification
 - Threshold current (rheobase estimate)
 - f-I curve
-- Top sensitive parameters
+- Top sensitive parameters among the first 15 of the request; the answer names the others in
+  `sensitivity_untried`
 - State variable ranges
 
 ### E-I Network

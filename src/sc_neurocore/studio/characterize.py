@@ -134,7 +134,7 @@ def _sensitivity(
     integer_params: frozenset[str],
     progress: CharacterizeProgress,
 ) -> list[dict[str, Any]]:
-    """Perturb the requested constructor values and retain both attempted sides."""
+    """Perturb the first requested constructor values and retain both attempted sides."""
     rows: list[dict[str, Any]] = []
     selected = list(params.items())[:CHARACTERIZE_MAX_PARAMS]
     total = 1 + CHARACTERIZE_SAMPLES + 2 * len(selected)
@@ -229,8 +229,10 @@ def characterize_model(
     """Characterise a simulation on one baseline protocol and sampled domain.
 
     Use nullable rates for uncomputed points and a measured onset interval
-    instead of an exact rheobase. A callback may observe work or cancel it
-    between individual simulations. Unexpected simulator failures propagate.
+    instead of an exact rheobase. The parameters of the request are varied in
+    their order up to ``CHARACTERIZE_MAX_PARAMS``; ``sensitivity_untried`` names
+    those behind it. A callback may observe work or cancel it between individual
+    simulations. Unexpected simulator failures propagate.
     """
     base_current = float(base_config.get("current", 10.0))
     step_limit = max(abs(base_current) * 3.0, 50.0)
@@ -256,6 +258,7 @@ def characterize_model(
         samples.append(_observe(simulate, {**base_config, "current": current}))
     threshold = _threshold(currents, samples, base_current, base_rate)
     ranks = _sensitivity(simulate, base_config, params, integer_params, progress)
+    untried = list(params)[CHARACTERIZE_MAX_PARAMS:]
     measured = [point.rate for point in samples if point.rate is not None]
     protocol = trace.get("experiment", {}).get("protocol", {})
     drive_unit = protocol.get("drive_unit") or MODEL_DEFINED_UNIT
@@ -263,7 +266,9 @@ def characterize_model(
         "empty"
         if not measured
         else "complete"
-        if len(measured) == len(samples) and all(row["status"] == "measured" for row in ranks)
+        if len(measured) == len(samples)
+        and not untried
+        and all(row["status"] == "measured" for row in ranks)
         else "partial"
     )
     top = sorted(
@@ -290,6 +295,7 @@ def characterize_model(
         "state_ranges": _state_ranges(trace),
         "top_sensitivities": top[:5],
         "sensitivity": ranks,
+        "sensitivity_untried": untried,
         "spike_count": trace["spike_count"],
         "stats": trace["stats"],
     }
@@ -305,6 +311,7 @@ def characterize_model(
             limitations=(
                 "An onset interval describes the sampled observations at the stated grid resolution, not a resolved rheobase.",
                 "Refused or failed samples have no measured rate.",
+                f"Only the first {CHARACTERIZE_MAX_PARAMS} parameters of the request are varied; sensitivity_untried names the others.",
             ),
             domain=domain,
             domain_detail={
@@ -312,6 +319,7 @@ def characterize_model(
                 "measured": len(measured),
                 "sensitivity_attempted": len(ranks),
                 "sensitivity_measured": len(top),
+                "sensitivity_untried": len(untried),
             },
         ),
     )
