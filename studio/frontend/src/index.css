@@ -670,6 +670,7 @@ div.auth-control {
   background: transparent;
   color: var(--text-secondary);
   border: 0;
+  border-radius: 0;
   padding: 4px 12px;
   font-size: var(--fs-body);
   font-weight: 600;
@@ -763,6 +764,7 @@ div.auth-control {
 }
 
 .view-tab {
+  border-radius: 0;
   background: transparent;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -1128,7 +1130,7 @@ div.auth-control {
 
 /*
  * Form controls. Every text field, number field, text area, file picker,
- * checkbox and radio gets the Studio's palette, so a panel that uses a plain
+ * checkbox, radio and button gets the Studio's palette, so a panel that uses a plain
  * element (the fitting laboratory, the training monitor, the candidate
  * editor) no longer shows white browser defaults on the dark workbench.
  * `:where` keeps the specificity at zero: a component's own class rule or
@@ -1181,7 +1183,19 @@ div.auth-control {
   font-size: var(--fs-body);
 }
 
-:where(button) { font-family: var(--font-ui); }
+:where(button) {
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--text-primary);
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  cursor: pointer;
+}
+
+:where(button:hover:not(:disabled)) { border-color: var(--accent); }
+:where(button:disabled) { opacity: 0.45; cursor: not-allowed; }
 
 /* `small` would otherwise shrink below the type scale's floor. */
 :where(small) { font-size: var(--fs-meta); }
@@ -1535,6 +1549,12 @@ input[type="range"]::-moz-range-thumb {
 }
 .react-flow .react-flow__attribution a {
   color: var(--text-secondary);
+}
+/* Its zoom buttons are white and take the colour of the text around them, which is light here. */
+.react-flow {
+  --xy-controls-button-background-color: var(--bg-tertiary);
+  --xy-controls-button-background-color-hover: var(--bg-hover);
+  --xy-controls-button-border-color: var(--control-border);
 }
 
 /*

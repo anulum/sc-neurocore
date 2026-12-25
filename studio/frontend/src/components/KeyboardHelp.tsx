@@ -86,7 +86,7 @@ export default function KeyboardHelp() {
           Press ? or Esc to close
         </div>
         <div className="text-prompt-actions">
-          <button ref={closeButton} type="button" className="btn btn--ghost"
+          <button ref={closeButton} type="button" className="btn-simulate btn btn--ghost"
             onClick={() => { dialog.current?.close(); }}>
             Close keyboard shortcuts
           </button>

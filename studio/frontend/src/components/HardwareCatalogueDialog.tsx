@@ -33,7 +33,7 @@ export default function HardwareCatalogueDialog({ selectedTarget, modelMode, onS
       style={{ width: "min(960px, 95vw)", maxHeight: "85vh", overflow: "auto" }}>
       <h2 id="hardware-catalogue-title">Hardware catalogue</h2>
       <form method="dialog">
-        <button type="submit" className="btn btn--ghost">Close hardware catalogue</button>
+        <button type="submit" className="btn-simulate btn btn--ghost">Close hardware catalogue</button>
       </form>
       <HardwareCatalogue selectedTarget={selectedTarget} modelMode={modelMode}
         onSelectTarget={onSelectTarget} defaultExpanded />

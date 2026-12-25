@@ -451,7 +451,7 @@ export default function App() {
             </span>
           )}
           <AuthControl />
-          <button type="button" className="btn btn--ghost" onClick={() => { setHardwareCatalogueOpen(true); }}>
+          <button type="button" className="btn-simulate btn btn--ghost" onClick={() => { setHardwareCatalogueOpen(true); }}>
             Hardware catalogue
           </button>
         </div>
@@ -577,7 +577,7 @@ export default function App() {
           onSelect={activatePanel}
         />
         {standaloneRecordings && (
-          <button type="button" aria-pressed={recordingsOpen}
+          <button type="button" className="btn-simulate btn btn--ghost" style={{ alignSelf: "flex-start" }} aria-pressed={recordingsOpen}
             onClick={() => { setRecordingsOpen(open => !open); }}>Recordings</button>
         )}
       </header>

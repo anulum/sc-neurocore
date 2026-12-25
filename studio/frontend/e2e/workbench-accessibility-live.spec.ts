@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page, type Request } from "@playwright/test";
 import type { CharacterizeResponse } from "../src/api/types";
 import { startCandidateTestServer } from "../src/candidateTestServer";
+import { contrastRatio, parseRgba } from "../src/contrastAudit";
 import { enterReplaySeed } from "./replaySeed";
 import { parseStudioJson } from "../src/studioJson";
 
@@ -763,6 +764,57 @@ test("the readiness checks in the administration keep the distance of the texts 
   const list = await distances(".admin-audit-row");
   expect(list?.every((side) => side >= 12)).toBe(true);
   expect(await distances(".studio-readiness")).toEqual(list);
+});
+
+test("every button of every view has the look of the page, not the browser's own", async ({ page }) => {
+  await openWorkbench(page);
+  /** The names of the buttons on view that still have the background or the raised border the browser gives a button. */
+  const plain = () => page.evaluate(() => {
+    const sample = document.body.appendChild(document.createElement("button"));
+    sample.style.all = "revert";
+    const { backgroundColor, borderStyle } = getComputedStyle(sample);
+    sample.remove();
+    return [...document.querySelectorAll("button")].filter((button) => {
+      const style = getComputedStyle(button);
+      return style.backgroundColor === backgroundColor || style.borderStyle === borderStyle;
+    }).map((button) => button.textContent.trim() || button.getAttribute("aria-label"));
+  });
+  const tabs = page.getByRole("tab");
+  const found: Record<string, (string | null)[]> = {};
+  let opened = 0;
+  for (const tab of await tabs.all()) {
+    if (await tab.isDisabled()) continue;
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    opened += 1;
+    const names = await plain();
+    if (names.length > 0) found[await tab.innerText()] = names;
+  }
+  expect(opened).toBeGreaterThan(15);
+  await page.getByRole("button", { name: "Recordings", exact: true }).click();
+  await expect(page.locator("#recordings-heading")).toBeVisible();
+  const recordings = await plain();
+  await page.getByRole("button", { name: "Hardware catalogue", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Close hardware catalogue" })).toBeVisible();
+  expect([found, recordings, await plain()]).toEqual([{}, [], []]);
+});
+
+test("the signs on the buttons that zoom the network canvas stand out from their ground", async ({ page }) => {
+  await openWorkbench(page);
+  await page.getByRole("tab", { name: "Network canvas", exact: true }).click();
+  await page.getByRole("button", { name: "+ Exc", exact: true }).click();
+  const buttons = page.locator(".react-flow__controls-button");
+  await expect(buttons).toHaveCount(4);
+  const colours = await buttons.evaluateAll((found) => found.map((button) => {
+    const { backgroundColor, color } = getComputedStyle(button);
+    return [backgroundColor, color] as const;
+  }));
+  for (const [ground, sign] of colours) {
+    const [behind, drawn] = [parseRgba(ground), parseRgba(sign)];
+    if (behind === null || drawn === null) throw new Error(`The colours ${ground} and ${sign} cannot be read.`);
+    // What WCAG 2.2, 1.4.11, asks of a sign that is no text.
+    expect(contrastRatio(behind, drawn), `${sign} on ${ground}`).toBeGreaterThanOrEqual(3);
+  }
 });
 
 test("the administration shows the whole names of recorded actions, evidence and job states", async ({ page }) => {
