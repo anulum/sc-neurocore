@@ -279,9 +279,9 @@ _MODEL = ["compile", "dv/dt = -v/tau + I", "--params", "tau=4", "--threshold", "
 
 def test_the_command_writes_the_ports_of_a_wrapper(tmp_path: Path) -> None:
     """Both options reach the compiler; without them the module keeps its own ports."""
-    options = ["--reset", "v = 0", "--module-name", "cell", "-o", str(tmp_path)]
+    options = ["--reset", "v = 0", "--module-name", "leaky", "-o", str(tmp_path)]
     assert run_cli(*_MODEL, *options, "--control-ports", "--param-ports", " tau ") == 0
-    text = (tmp_path / "cell.v").read_text(encoding="utf-8")
+    text = (tmp_path / "leaky.v").read_text(encoding="utf-8")
     assert re.findall(r"input wire (?:signed \[15:0\] )?(\w+)", text) == [
         "clk",
         "rst",
@@ -290,7 +290,7 @@ def test_the_command_writes_the_ports_of_a_wrapper(tmp_path: Path) -> None:
         "I_t",
     ]
     assert run_cli(*_MODEL, *options) == 0
-    text = (tmp_path / "cell.v").read_text(encoding="utf-8")
+    text = (tmp_path / "leaky.v").read_text(encoding="utf-8")
     assert re.findall(r"input wire (?:signed \[15:0\] )?(\w+)", text) == ["clk", "rst_n", "I_t"]
 
 
