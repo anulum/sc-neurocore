@@ -30,7 +30,8 @@ import math
 import platform
 import re
 import secrets
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from numbers import Integral
 from pathlib import Path
@@ -43,6 +44,7 @@ from sc_neurocore.neurons import equation_builder
 from sc_neurocore.neurons.equation_names import name_as_read, names_as_read
 from sc_neurocore.neurons.equation_random import draws_in
 from sc_neurocore.neurons.equation_refusals import EquationRefusal
+from sc_neurocore.neurons.equation_text import read_equations, read_reset
 from sc_neurocore.neurons.facet_receipts import descriptor_contract_digest_of
 from sc_neurocore.neurons.model_catalogue import descriptor_path
 from sc_neurocore.neurons.model_identity import SCHEMA_DIR as _SCHEMA_DIR
@@ -92,7 +94,6 @@ RandomnessKind = Literal[
 SeedSource = Literal["none", "request", "model-default", "playground-default", "drawn"]
 ExecutionMode = Literal["refused", "job_required"]
 
-_EQUATION_PATTERN = re.compile(r"d(\w+)/dt\s*=\s*(.+)")
 _NOISE_PATTERN = re.compile(r"\bxi\b")
 _PROTOCOL_FRACTIONS: dict[str, dict[str, float]] = {
     "step": {"step_onset_fraction": 0.2, "step_offset_fraction": 0.8},
@@ -572,40 +573,25 @@ def resolve_model_experiment(
     )
 
 
-def _equation_variables(equations: list[str]) -> list[str]:
-    names: list[str] = []
-    for text in equations:
-        match = _EQUATION_PATTERN.match(text.strip())
-        if match is None:
-            raise ExperimentRejected(
-                field="equations",
-                reason=f"cannot parse {text.strip()!r}; expected 'd<var>/dt = <expr>'",
-            )
-        names.append(name_as_read(match.group(1)))
-    return names
-
-
-def _named_values(request: Mapping[str, Any], field: str, kind: str) -> dict[str, float]:
-    """Return the values of one request field under the names that the equations read."""
+@contextmanager
+def _reading(field: str) -> Iterator[None]:
+    """Name the request field whose text or names the equation reader refuses."""
     try:
-        return names_as_read(dict(request.get(field) or {}), kind)
+        yield
     except EquationRefusal as refusal:
         raise ExperimentRejected(field=field, reason=str(refusal)) from refusal
 
 
-def _reset_right_hand_sides(reset: str | None) -> list[str | None]:
-    """Return the right-hand side of each ``var = expr`` reset assignment.
+def _equation_variables(equations: list[str]) -> list[str]:
+    """Return the variables of the equations under the names that they read."""
+    with _reading("equations"):
+        return [name_as_read(name) for name in read_equations(equations)]
 
-    The reset string is split on ``;`` exactly as ``from_equations`` splits it.
-    """
-    if not reset:
-        return []
-    sides: list[str | None] = []
-    for part in reset.split(";"):
-        match = re.match(r"(\w+)\s*=\s*(.+)", part.strip())
-        if match is not None:
-            sides.append(match.group(2).strip())
-    return sides
+
+def _named_values(request: Mapping[str, Any], field: str, kind: str) -> dict[str, float]:
+    """Return the values of one request field under the names that the equations read."""
+    with _reading(field):
+        return names_as_read(dict(request.get(field) or {}), kind)
 
 
 def _ode_randomness_kind(
@@ -616,12 +602,12 @@ def _ode_randomness_kind(
     noise = any(_NOISE_PATTERN.search(text) is not None for text in expressions)
     # rand(), randn() and poisson() are counter-based draws keyed by the same seed;
     # they are read from each equation's right-hand side, the threshold and every
-    # reset assignment's right-hand side, as ``from_equations`` splits them.
-    draws = draws_in(
-        [_EQUATION_PATTERN.sub(r"\2", text) for text in equations]
-        + [threshold]
-        + _reset_right_hand_sides(reset)
-    )
+    # reset assignment's right-hand side, as ``from_equations`` reads them.
+    with _reading("equations"):
+        sides = read_equations(equations)
+    with _reading("reset"):
+        rules = read_reset(reset)
+    draws = draws_in([*sides.values(), threshold, *rules.values()])
     if seed is not None and not (noise or draws):
         raise ExperimentRejected(
             field="seed",

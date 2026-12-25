@@ -49,6 +49,14 @@ dw/dt = a * (v - E_L) / tau_w - w / tau_w
 # reset: v = V_reset; w = w + b
 ```
 
+Each text is read whole or refused with a reason; no part of it is left out.
+A variable has one equation and at most one reset. Reset rules are
+assignments `name = expression`, separated by semicolons, so write
+`w = w + b` and not `w += b`. A reset assigns only a variable that has an
+equation or a start value. `I` is the input current, and no parameter or
+variable may take that name. A parameter may not have the name of a variable
+either, because an equation reads only one value under a name.
+
 ## Parameter Recognition
 
 The tokeniser matches common neuroscience parameter naming conventions:

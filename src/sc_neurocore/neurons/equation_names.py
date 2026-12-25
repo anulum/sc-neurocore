@@ -16,6 +16,7 @@ not find the value beside it. A name goes through the same normalisation (NFKC) 
 
 from __future__ import annotations
 
+from collections.abc import Container, Iterable
 from typing import TypeVar
 from unicodedata import is_normalized, normalize
 
@@ -74,3 +75,52 @@ def names_as_read(values: dict[str, _Value], kind: str) -> dict[str, _Value]:
                 "rename one of them"
             )
     return {name: values[spelling] for name, spelling in typed.items()}
+
+
+def require_one_value_per_name(**names: Iterable[str]) -> None:
+    """Refuse a name that stands for two values.
+
+    An equation reads one value under a name. The other one would be ignored: a parameter
+    ``v`` beside the state ``v``, or a state ``I`` beside the input current.
+
+    Parameters
+    ----------
+    **names : Iterable[str]
+        The names in use, by what they stand for.
+
+    Raises
+    ------
+    EquationRefusal
+        One name is in two of the groups, or a group names the input current ``I``.
+    """
+    owners = {"I": "input current"}
+    for kind, group in names.items():
+        for name in group:
+            owner = owners.setdefault(name, kind)
+            if owner != kind:
+                raise EquationRefusal(
+                    f"{name!r} is the name of the {owner} and of a {kind}, and an equation "
+                    f"reads only one of the two values; rename the {kind}"
+                )
+
+
+def require_states(targets: Iterable[str], state: Container[str]) -> None:
+    """Refuse a reset of a name that is no state variable.
+
+    Parameters
+    ----------
+    targets : Iterable[str]
+        The names that the reset assigns.
+    state : Container[str]
+        The state variables.
+
+    Raises
+    ------
+    EquationRefusal
+        A reset would write a value that nothing integrates and nothing records.
+    """
+    for name in targets:
+        if name not in state:
+            raise EquationRefusal(
+                f"the reset assigns {name!r}, which is not a state of this neuron"
+            )

@@ -22,6 +22,8 @@ from sc_neurocore.neurons.equation_names import name_as_read
 _VALID_IDENT = st.from_regex(r"[A-Za-z_][A-Za-z0-9_]{0,30}", fullmatch=True).filter(
     lambda value: _is_valid_identifier(value)
 )
+#: ``I`` and ``v`` are the current and the state of the equation below.
+_FREE_PARAMETER = _VALID_IDENT.filter(lambda value: value not in {"I", "v"})
 _MALICIOUS_IDENT = st.text(min_size=1, max_size=80).filter(
     lambda value: not _is_valid_identifier(value)
 )
@@ -80,7 +82,7 @@ def test_fuzz_equation_to_fpga_rejects_invalid_module_names(module_name: str) ->
 
 
 @given(
-    param_name=_VALID_IDENT,
+    param_name=_FREE_PARAMETER,
     value=st.floats(
         min_value=-128.0,
         max_value=127.0,

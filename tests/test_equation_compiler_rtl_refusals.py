@@ -12,16 +12,17 @@ Measured before this was written: ``dv/dt = -v / tau`` with no ``tau`` compiled 
 RTL that read ``tau`` as a net declared nowhere, which Verilator refuses to
 elaborate; an unknown function raised a plain ``ValueError``; and a reset of a name
 that is not a state raised ``KeyError``. The Python model may still read a name
-supplied at run time, so these are refusals of the RTL compile only.
+supplied at run time, so the first two are refusals of the RTL compile only.
 """
 
 from typing import Any
 
 import pytest
 
-from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog, equation_to_fpga
 from sc_neurocore.compiler.rtl_refusals import RtlCompileRefusal
 from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.refusals import AuthoredRefusal
 
 #: A valid one-ODE neuron; each refused case changes one field.
@@ -44,11 +45,6 @@ REFUSED: list[tuple[tuple[str, ...], dict[str, Any], str]] = [
         ("dv/dt = frobnicate(v)",),
         {},
         "Unsupported function 'frobnicate' in Verilog compilation.",
-    ),
-    (
-        ("dv/dt = (-v + 1) / 10",),
-        {"reset": "w = 0"},
-        "the reset assigns 'w', which is not a state of this neuron",
     ),
 ]
 
@@ -73,6 +69,18 @@ def test_the_rtl_compile_refuses_what_it_cannot_bind_in_words(
     assert str(refused.value) == message
     assert isinstance(refused.value, AuthoredRefusal)
     assert isinstance(refused.value, ValueError)
+
+
+def test_a_reset_of_no_state_is_refused_before_and_after_the_neuron_is_built() -> None:
+    """A rule that a caller adds to a built neuron meets the same refusal in the compile."""
+    with pytest.raises(EquationRefusal) as refused:
+        equation_to_fpga("dv/dt = (-v + 1) / 10", **{**BASE, "reset": "w = 0"})
+    neuron = from_equations("dv/dt = (-v + 1) / 10", **BASE)
+    neuron.reset_rules["w"] = "0"
+    with pytest.raises(RtlCompileRefusal) as compiled:
+        compile_to_verilog(neuron)
+    assert str(refused.value) == str(compiled.value)
+    assert str(refused.value) == "the reset assigns 'w', which is not a state of this neuron"
 
 
 def test_a_name_given_at_run_time_still_drives_the_python_model() -> None:

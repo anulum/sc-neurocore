@@ -575,7 +575,7 @@ def run_compile(args: argparse.Namespace) -> int:
     from sc_neurocore.neurons.equation_builder import from_equations
     from sc_neurocore.neurons.equation_refusals import EquationRefusal
 
-    # Split before the line-oriented builder can discard later derivatives.
+    # One text may hold the whole system; the builder takes one text for each equation.
     equations = _statements(args.model)
     if not equations:
         raise EquationRefusal("Specify at least one differential equation")
@@ -611,9 +611,6 @@ def run_compile(args: argparse.Namespace) -> int:
         spike_value=args.spike_value,
         **random_options,
     )
-
-    if len(neuron.equations) != len(equations):
-        raise EquationRefusal("Remove duplicate state derivatives from the model")
 
     try:
         width, fraction = _checked_format(args, neuron)

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6079
+expected_file_count = 6081
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24347,3 +24347,11 @@ rationale = "A comment sent again after a lost answer is stored once; keys of ot
 [[file]]
 path = "tests/test_studio_equation_reasons.py"
 rationale = "Every route that runs equations quotes the text to repair and the reason of the equation reader."
+
+[[file]]
+path = "src/sc_neurocore/neurons/equation_text.py"
+rationale = "The one reader of equation and reset texts: whole or refused."
+
+[[file]]
+path = "tests/test_equation_text.py"
+rationale = "Texts, names and resets that once ran as another model are refused in the library and on the service."

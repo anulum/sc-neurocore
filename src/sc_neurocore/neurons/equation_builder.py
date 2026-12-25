@@ -69,7 +69,11 @@ from sc_neurocore.neurons._stochastic_threshold import (
     Lfsr16Threshold,
 )
 from sc_neurocore.neurons.equation_evaluation import evaluate_condition, evaluate_scalar
-from sc_neurocore.neurons.equation_names import names_as_read
+from sc_neurocore.neurons.equation_names import (
+    names_as_read,
+    require_one_value_per_name,
+    require_states,
+)
 from sc_neurocore.neurons.equation_namespace import build_eval_namespace
 from sc_neurocore.neurons.equation_random import (
     XI_SITE,
@@ -81,6 +85,7 @@ from sc_neurocore.neurons.equation_random import (
 from sc_neurocore.neurons.equation_refusals import EquationRefusal, EquationStateFailure
 from sc_neurocore.neurons.equation_program import compile_expression
 from sc_neurocore.neurons.equation_safety import ExpressionSafetyValidator
+from sc_neurocore.neurons.equation_text import read_equations, read_reset
 from sc_neurocore.neurons.equation_units_runtime import (
     convert_runtime_value,
     prepare_strict_runtime,
@@ -336,6 +341,10 @@ class EquationNeuron:
             raise EquationRefusal(
                 f"Names reserved for previous-state aliases cannot be declared: {joined}"
             )
+        require_one_value_per_name(
+            state=raw_state, parameter=raw_parameters, constant=raw_constants
+        )
+        require_states(self.reset_rules, raw_state)
 
         if self._strict_units:
             runtime = prepare_strict_runtime(
@@ -850,6 +859,10 @@ def from_equations(
 ) -> EquationNeuron:
     """Build an EquationNeuron from Brian2-style equation strings.
 
+    Each text is read whole or refused with :class:`EquationRefusal`: every equation is
+    ``d<var>/dt = <expr>`` for a variable of its own, and ``reset`` holds assignments
+    ``<var> = <expr>`` separated by semicolons, at most one for each variable.
+
     ``noise_rng`` seeds the diffusion-noise symbol ``xi``; without it the
     process-global ``numpy.random`` stream is used. ``rng_seed`` and
     ``random_stream`` key the counter-based ``rand()``, ``randn()`` and
@@ -872,35 +885,22 @@ def from_equations(
     equation dimensions before runtime compilation.
 
     """
-    equations = {}
-    for eq_str in equation_strings:
-        eq_str = eq_str.strip()
-        m = re.match(r"d(\w+)/dt\s*=\s*(.+)", eq_str)
-        if m:
-            var_name = m.group(1)
-            rhs = m.group(2).strip()
-            equations[var_name] = rhs
-        else:
-            raise EquationRefusal(
-                f"Cannot parse equation: {eq_str!r}. Expected 'd<var>/dt = <expr>'"
-            )
-
-    reset_rules = {}
+    equations = read_equations(equation_strings)
+    reset_rules = read_reset(reset)
     constant_values = constants.copy() if constants else {}
-    if reset:
-        for part in reset.split(";"):
-            part = part.strip()
-            if not part:
-                continue
-            m = re.match(r"(\w+)\s*=\s*(.+)", part)
-            if m:
-                var = m.group(1)
-                val_str = m.group(2).strip()
-                try:
-                    constant_values[f"{var}_reset_val"] = float(val_str)
-                    reset_rules[var] = f"{var}_reset_val"
-                except ValueError:
-                    reset_rules[var] = val_str
+    for var, expression in reset_rules.items():
+        try:
+            value = float(expression)
+        except ValueError:
+            continue
+        name = f"{var}_reset_val"
+        if name in {*constant_values, *(params or {}), *(init or {}), *equations}:
+            raise EquationRefusal(
+                f"{name!r} is the name under which the reset value of {var!r} is kept; "
+                "choose another name for yours"
+            )
+        constant_values[name] = value
+        reset_rules[var] = name
 
     threshold_expr = None
     if threshold:
