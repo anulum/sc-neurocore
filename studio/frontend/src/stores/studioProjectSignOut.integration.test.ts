@@ -28,6 +28,7 @@ const offered = () => get().refusedEdits[0];
 const keep = (branchName?: string) => get().keepRefusedEdit(offered()?.submission ?? 0, branchName);
 const password = randomUUID();
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 /** Every request as it leaves: its method and its path. */
 const requests: string[] = [];
 /** Holds the service's answer to the first request for a path, once set, until released. */
@@ -35,6 +36,7 @@ let held: { path: string; until: Promise<void> } | null = null;
 
 beforeAll(async () => {
   server = await startCandidateTestServer(password, ["studio.admin"]);
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   settings.interceptor = {
@@ -67,7 +69,7 @@ afterEach(() => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  await server.stop();
+  await stopServer?.();
 });
 
 /**

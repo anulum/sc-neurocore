@@ -18,9 +18,13 @@ test.use({ trace: "off" });
 
 const password = randomBytes(32).toString("base64url");
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 
-test.beforeAll(async () => { server = await startCandidateTestServer(password, ["studio.admin"]); });
-test.afterAll(async () => { await server.stop(); });
+test.beforeAll(async () => {
+  server = await startCandidateTestServer(password, ["studio.admin"]);
+  stopServer = server.stop;
+});
+test.afterAll(async () => { await stopServer?.(); });
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { window.localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });

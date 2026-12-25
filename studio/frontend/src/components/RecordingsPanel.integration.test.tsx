@@ -30,6 +30,7 @@ const { requestHeaders: headers, interceptor } = settings;
 const navigation = dom.happyDOM.settings.navigation;
 const follows = { ...navigation };
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let catalogue: RecordingCatalogue;
 /** The sessions of the person at the page and of somebody else. */
 let own = "", foreign = "";
@@ -64,6 +65,7 @@ const asked = (line: RegExp) => requests.filter((request) => line.test(request))
 beforeAll(async () => {
   const password = randomUUID();
   server = await startCandidateTestServer(password);
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
@@ -121,7 +123,7 @@ afterAll(async () => {
   Object.assign(navigation, follows);
   settings.requestHeaders = headers;
   settings.interceptor = interceptor;
-  await server.stop();
+  await stopServer?.();
 }, 60_000);
 
 /** Wait until the page shows something; the page runs by itself, as it does for a reader. */

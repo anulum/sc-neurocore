@@ -30,6 +30,7 @@ const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 const password = randomUUID();
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 /** Every request as it leaves: its method and path, and the body it sends. */
 const requests: { call: string; body: unknown }[] = [];
 /** Holds the service's answer to the first request for a path, once set, until released. */
@@ -43,6 +44,7 @@ interface IdentityOnDisk { principal_id: string; roles: string[]; active: boolea
 beforeAll(async () => {
   // Without synthesis tools one capability of the service is really unavailable.
   server = await startCandidateTestServer(password, ["studio.admin"], "empty");
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   // Two machines' accounts, which only an operator's file can add, and a user; one of each ends on a day.
   const file = join(server.root, "identity.json");
@@ -94,7 +96,7 @@ afterEach(() => {
 afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
-  await server.stop();
+  await stopServer?.();
 });
 
 /**

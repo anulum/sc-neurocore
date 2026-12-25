@@ -34,6 +34,7 @@ const initial = useStudioStore.getState();
 const get = useStudioStore.getState;
 const password = randomUUID();
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 /** A job that compiled an equation and one that failed on a file it could not read, as the service records them. */
 let compiled: StudioJobRecord, failed: StudioJobRecord;
 /** A result of the simulation, as an operator would paste it. */
@@ -62,6 +63,7 @@ function keep(event: Event): void {
 
 beforeAll(async () => {
   server = await startCandidateTestServer(password, ["studio.admin"], "empty");
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
@@ -123,7 +125,7 @@ afterAll(async () => {
   settings.interceptor = original.interceptor;
   navigation.disableMainFrameNavigation = original.navigation.main;
   navigation.disableFallbackToSetURL = original.navigation.fallback;
-  await server.stop();
+  await stopServer?.();
 });
 
 const shows = async (seen: () => boolean) => { await expect.poll(seen, { timeout: 30_000, interval: 20 }).toBe(true); };

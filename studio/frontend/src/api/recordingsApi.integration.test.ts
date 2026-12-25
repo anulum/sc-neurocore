@@ -29,6 +29,7 @@ const navigation = dom.happyDOM.settings.navigation;
 const follows = { ...navigation };
 const UPLOADS = "/api/recordings/uploads", JOBS = "/api/recordings/jobs";
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let catalogue: RecordingCatalogue;
 /** The sessions of the person who records and of somebody else. */
 let own = "", foreign = "";
@@ -87,6 +88,7 @@ function receipt(job: RecordingJob): SampleRecordingResult {
 beforeAll(async () => {
   const password = randomUUID();
   server = await startCandidateTestServer(password);
+  stopServer = server.stop;
   dom.happyDOM.setURL(server.origin);
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   // A download link saves a file and leaves the page where it is; this DOM would otherwise follow it.
@@ -129,7 +131,7 @@ afterAll(async () => {
   Object.assign(navigation, follows);
   settings.requestHeaders = requestHeaders;
   settings.interceptor = interceptor;
-  await server.stop();
+  await stopServer?.();
 }, 60_000);
 
 describe("a recording", () => {

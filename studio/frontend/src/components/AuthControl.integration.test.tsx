@@ -30,6 +30,7 @@ const get = useStudioStore.getState;
 const password = randomUUID();
 const SAVE = "/api/project/save", LOGOUT = "/api/studio/auth/logout";
 let server: CandidateTestServer;
+let stopServer: CandidateTestServer["stop"] | undefined;
 let host: HTMLElement;
 let root: Root;
 /** Every request as it leaves: its method and its path. */
@@ -41,6 +42,7 @@ beforeAll(async () => {
   // React's documented flag for a test environment, so that act() waits for the page's updates.
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   server = await startCandidateTestServer(password, ["studio.admin"]);
+  stopServer = server.stop;
   // This DOM would load the fresh page into the window the test itself runs in. It takes over the
   // address and stays; that a browser loads the page is shown by e2e/sign-out-live.spec.ts.
   navigation.disableMainFrameNavigation = true;
@@ -84,7 +86,7 @@ afterAll(async () => {
   settings.requestHeaders = original.headers;
   settings.interceptor = original.interceptor;
   Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
-  await server.stop();
+  await stopServer?.();
 });
 
 /** The open dialog, or `null`. */
