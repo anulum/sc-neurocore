@@ -6,8 +6,75 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Live hardware catalogue discovery and workbench selection
 
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { expect, test } from "@playwright/test";
 import type { HardwareCatalogueResponse } from "../src/hardwareCatalogueTypes";
+
+/**
+ * Ask the system for a port that nothing uses.
+ *
+ * @returns The port.
+ */
+async function freePort(): Promise<number> {
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const address = probe.address();
+  probe.close();
+  await once(probe, "close");
+  if (address === null || typeof address === "string") throw new Error("The system gave no port.");
+  return address.port;
+}
+
+/**
+ * Run a service and the server of the page for one case alone, so that the case can end the service and start it again.
+ *
+ * The servers that the configuration starts belong to every case of the run.
+ *
+ * @returns The page's address, the end and the start of the service, and the end of everything.
+ */
+async function ownStudio(): Promise<{
+  page: string; stopService: () => Promise<void>; startService: () => Promise<void>; end: () => Promise<void>;
+}> {
+  const files = await mkdtemp(join(tmpdir(), "sc-neurocore-own-studio-"));
+  const api = `http://127.0.0.1:${String(await freePort())}`, ui = `http://127.0.0.1:${String(await freePort())}`;
+  const answers = async (address: string) => {
+    await expect.poll(() => fetch(address).then((answer) => answer.status, () => 0), { timeout: 120_000 }).toBe(200);
+  };
+  const ended = async (child: ChildProcess) => {
+    if (child.exitCode !== null || child.signalCode !== null) return;
+    const exit = once(child, "exit");
+    child.kill("SIGTERM");
+    await exit;
+  };
+  const serve = () => spawn("python", ["-m", "uvicorn", "sc_neurocore.studio.app:create_app", "--factory",
+    "--host", "127.0.0.1", "--port", new URL(api).port, "--log-level", "warning"], {
+    stdio: "ignore",
+    env: {
+      ...process.env, SC_NEUROCORE_STUDIO_CORS_ORIGINS: `${api},${ui}`, SC_NEUROCORE_STUDIO_WEBSOCKET_ALLOWED_ORIGINS: `${api},${ui}`,
+      SC_NEUROCORE_STUDIO_AUDIT_LOG_PATH: join(files, "audit.jsonl"), SC_NEUROCORE_STUDIO_JOB_ROOT: join(files, "jobs"),
+      SC_NEUROCORE_STUDIO_PROJECT_ROOT: join(files, "projects"), SC_NEUROCORE_STUDIO_BENCHMARK_DATABANK: join(files, "benchmarks.jsonl"),
+    },
+  });
+  let service = serve();
+  const pages = spawn(process.execPath, [join(import.meta.dirname, "../node_modules/vite/bin/vite.js"),
+    ...(process.env.SC_NEUROCORE_STUDIO_LIVE_BUILT === "1" ? ["preview"] : []),
+    "--host", "127.0.0.1", "--port", new URL(ui).port, "--strictPort"], {
+    cwd: join(import.meta.dirname, ".."), stdio: "ignore", env: { ...process.env, SC_NEUROCORE_STUDIO_API_ORIGIN: api },
+  });
+  const end = async () => { await ended(pages); await ended(service); await rm(files, { recursive: true }); };
+  const page = `${ui}/studios/sc-neurocore/`;
+  try { await answers(`${api}/api/health`); await answers(page); } catch (failure) { await end(); throw failure; }
+  return {
+    page, end, stopService: () => ended(service),
+    startService: async () => { service = serve(); await answers(`${api}/api/health`); },
+  };
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -82,21 +149,31 @@ test("actual registration discovery preserves all targets and selects without ex
   )).toEqual([]);
 });
 
-test("an actual network refusal stays visible and retry reads the real backend", async ({ page }) => {
-  await page.route("**/api/hardware/catalogue", async (route) => { await route.abort("failed"); });
-  await page.goto("./");
-  await page.getByRole("tab", { name: "FPGA synthesis", exact: true }).click();
-  const section = page.getByRole("region", { name: "Hardware catalogue", exact: true });
-  await section.getByText("Hardware catalogue", { exact: true }).click();
-  await expect(section.getByRole("alert")).toBeVisible();
-  await expect(section.getByRole("article")).toHaveCount(0);
-  await page.unroute("**/api/hardware/catalogue");
-  const response = page.waitForResponse((item) =>
-    new URL(item.url()).pathname === "/api/hardware/catalogue" && item.ok(),
-  );
-  await section.getByRole("button", { name: "Retry hardware catalogue" }).click();
-  const catalogue = (await (await response).json()) as HardwareCatalogueResponse;
-  await expect(section.getByRole("article")).toHaveCount(catalogue.entries.length);
+test("a service that is away is said in words, and the catalogue is there once the service is back", async ({ browser }) => {
+  const studio = await ownStudio();
+  const context = await browser.newContext();
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+    await page.goto(studio.page);
+    await expect(page.getByText(/^\d+\/\d+ models$/)).toBeVisible();
+    await studio.stopService();
+    const refused = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/hardware/catalogue");
+    await page.getByRole("tab", { name: "FPGA synthesis", exact: true }).click();
+    expect((await refused).status()).toBe(502);
+    const section = page.getByRole("region", { name: "Hardware catalogue", exact: true });
+    await section.getByText("Hardware catalogue", { exact: true }).click();
+    await expect(section.getByRole("alert")).toContainText("The service behind this page does not answer. Check that it runs, then try again.");
+    await expect(section.getByRole("article")).toHaveCount(0);
+
+    await studio.startService();
+    const response = page.waitForResponse((answer) => new URL(answer.url()).pathname === "/api/hardware/catalogue" && answer.ok());
+    await section.getByRole("button", { name: "Retry hardware catalogue" }).click();
+    const catalogue = (await (await response).json()) as HardwareCatalogueResponse;
+    expect(catalogue.entries.length).toBeGreaterThan(0);
+    await expect(section.getByRole("article")).toHaveCount(catalogue.entries.length);
+    await expect(section.getByRole("alert")).toHaveCount(0);
+  } finally { await context.close(); await studio.end(); }
 });
 
 test("toolbar discovery works independently of optional synthesis tools", async ({ page, browser }) => {

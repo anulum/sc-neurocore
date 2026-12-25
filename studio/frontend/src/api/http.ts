@@ -147,18 +147,26 @@ export function errorMessage(detail: unknown, status: number): string {
   return `${status}`;
 }
 
+/** How a gateway answers, such as the server that hands out the page, when it does not reach the service. */
+const GATEWAY_ALONE: readonly number[] = [502, 503, 504];
+
 /**
  * Turn a failed response into the error the callers expect.
  *
- * A body that is not JSON at all falls back to the status text, so a proxy
- * error page does not become an unhandled parse failure. When the service says
- * how long to wait, the sentence says it too.
+ * The service answers in JSON. Any other body comes from somebody in between:
+ * a gateway that does not reach the service is said in words, and everything
+ * else falls back to the status text, so that an error page does not become an
+ * unhandled parse failure. When the answer says how long to wait, the sentence
+ * says it too.
  *
  * @param r - The failed response.
  * @returns The error to throw.
  */
 async function requestError(r: Response): Promise<StudioRequestError> {
-  const body: unknown = await r.text().then(parseStudioJson).catch(() => ({ detail: r.statusText }));
+  const body: unknown = await r.text().then(parseStudioJson).catch(() => ({
+    detail: GATEWAY_ALONE.includes(r.status)
+      ? "The service behind this page does not answer. Check that it runs, then try again." : r.statusText,
+  }));
   const detail =
     typeof body === "object" && body !== null ? (body as { detail?: unknown }).detail : undefined;
   const sentence = errorMessage(detail, r.status), wait = Number(r.headers.get("Retry-After"));

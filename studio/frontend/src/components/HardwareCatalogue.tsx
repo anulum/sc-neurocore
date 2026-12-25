@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 
 import { fetchHardwareCatalogue } from "../api/hardwareApi";
+import { failureText } from "../failureText";
 import type { HardwareCatalogueEntry, HardwareCatalogueResponse } from "../hardwareCatalogueTypes";
 
 /**
@@ -96,7 +97,7 @@ export default function HardwareCatalogue({ selectedTarget, modelMode, onSelectT
         ));
       }
     }).catch((cause: unknown) => {
-      if (current) setError(cause instanceof Error ? cause.message : "Hardware catalogue request failed.");
+      if (current) setError(failureText(cause));
     });
     return () => { current = false; };
   }, [reload, onTargetsLoaded]);
@@ -135,7 +136,7 @@ export default function HardwareCatalogue({ selectedTarget, modelMode, onSelectT
                 <option value="board">Board drivers</option>
               </select>
             </label>
-            <p role="status">{entries.length} matching registrations</p>
+            <p role="status">{entries.length} matching {entries.length === 1 ? "registration" : "registrations"}</p>
             {entries.map((entry) => (
               <HardwareEntry key={entry.target_id} entry={entry} selectedTarget={selectedTarget}
                 modelMode={modelMode} onSelectTarget={onSelectTarget} />

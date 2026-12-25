@@ -72,9 +72,10 @@ describe("actual HTTP seed transport", () => {
     request.on("data", (part: string) => { body += part; });
     request.on("end", () => {
       requests.push({ method: request.method, body });
-      if (request.url === "/api/proxy-error") {
-        response.writeHead(503, "Service Unavailable");
-        response.end("<html>proxy unavailable</html>");
+      const gateway = /^\/api\/gateway-(\d+)$/.exec(request.url ?? "");
+      if (gateway) {
+        response.writeHead(Number(gateway[1]), "Said by the gateway", { "Content-Type": "text/plain" });
+        response.end(gateway[1] === "502" ? "" : "<html>an error page</html>");
       } else if (request.url === "/api/bare-error") {
         response.writeHead(502, { "Content-Type": "application/json" });
         response.end(body);
@@ -109,15 +110,22 @@ describe("actual HTTP seed transport", () => {
     ]);
     expect(await get("/seed")).toEqual({ seed });
   });
-  it("keeps structured refusal details exact and preserves a proxy error fallback", async () => {
+  it("keeps structured refusal details exact", async () => {
     await expect(get("/refused")).rejects.toMatchObject({
       message: "model seed refused", status: 422,
       detail: { reason: "model seed refused", seed: 9223372036854775807n },
     });
-    await expect(get("/proxy-error")).rejects.toMatchObject({ message: "Service Unavailable", status: 503 });
     // An answer in JSON that is no object has no detail to read, so the status is all there is to say.
     for (const answer of [null, "gateway"]) {
       await expect(post("/bare-error", answer)).rejects.toMatchObject({ message: "502", status: 502, detail: undefined });
     }
+  });
+  it.each([502, 503, 504])("says that a gateway did not reach the service: %i", async (status) => {
+    await expect(get(`/gateway-${String(status)}`)).rejects.toMatchObject({
+      message: "The service behind this page does not answer. Check that it runs, then try again.", status,
+    });
+  });
+  it.each([404, 500, 505])("keeps the words of an answer that is not the service's: %i", async (status) => {
+    await expect(get(`/gateway-${String(status)}`)).rejects.toMatchObject({ message: "Said by the gateway", status });
   });
 });

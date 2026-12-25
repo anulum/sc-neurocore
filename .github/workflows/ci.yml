@@ -546,10 +546,9 @@ jobs:
       - name: Hardware catalogue interface exact coverage
         working-directory: studio/frontend
         run: >-
-          npm exec -- vitest run src/components/HardwareCatalogue.test.tsx
-          src/components/HardwareCatalogueDialog.test.tsx
+          npm exec -- vitest run src/components/HardwareCatalogue.integration.test.tsx
           src/workbenchKeyboard.test.ts
-          src/api/hardwareApi.test.ts --coverage
+          src/api/hardwareApi.integration.test.ts --coverage
           --coverage.include=src/components/HardwareCatalogue.tsx
           --coverage.include=src/components/HardwareCatalogueDialog.tsx
           --coverage.include=src/workbenchKeyboard.ts
