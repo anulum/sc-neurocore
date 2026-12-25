@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6003
+expected_file_count = 6004
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24043,3 +24043,7 @@ rationale = "Put a PCIe register window in front of the live parameter bank."
 [[file]]
 path = "tests/test_bus_interface_live_control.py"
 rationale = "Hold the options that the live parameter bank takes and refuses."
+
+[[file]]
+path = "tests/test_ultrascale_plus_dense_folding.py"
+rationale = "Hold the plan of a folded dense layer and simulate its circuit clock by clock."

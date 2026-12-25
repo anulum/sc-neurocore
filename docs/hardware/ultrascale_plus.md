@@ -132,6 +132,11 @@ bounded Yosys elaboration on an 8x8 parameterisation, reporting 240 generic
 cells. That Yosys number validates HDL elaboration only; it is not a ZU3EG
 Vivado timing or utilisation report.
 
+The core sums the products without loss and then limits the scaled value to
+`ACC_WIDTH` bits. `overflow` rises when a value of the run had to be limited and
+stays until the next run starts. Before 2026-12-22 the sums had `ACC_WIDTH` bits
+themselves, so a larger value wrapped and `overflow` stayed low.
+
 The folded core is deterministic fixed-point dense logic. It does not silently
 replace the existing stochastic dense layer in the generic emitter path.
 Deployment code must select it deliberately when the target resource contract
