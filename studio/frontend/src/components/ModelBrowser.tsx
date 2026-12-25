@@ -266,6 +266,9 @@ function FilterChip({
             style={{
                 fontSize: "var(--fs-meta)",
                 padding: "1px 6px",
+                // The groups stand close together, so each button is as large as a pointer needs.
+                minWidth: 24,
+                minHeight: 24,
                 borderRadius: 3,
                 cursor: "pointer",
                 border: "1px solid var(--control-border)",

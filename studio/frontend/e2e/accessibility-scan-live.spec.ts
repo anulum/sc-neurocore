@@ -293,6 +293,36 @@ test("the source links in the model list have room for a pointer", async ({ page
   expect(sizes.filter(({ width, height }) => width < 24 || height < 24)).toEqual([]);
 });
 
+test("the filters above the model list have room for a pointer", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await expect(page.getByRole("img", { name: /^Trace of / })).toBeVisible();
+
+  // The scan of the workbench does not scroll the side panel, so the filters are brought on view and asked here.
+  const groups = page.getByRole("group", { name: /^Filter by / });
+  await expect(groups).toHaveCount(3);
+  for (const group of await groups.all()) {
+    const filters = await group.getByRole("button").all();
+    expect(filters.length).toBeGreaterThan(1);
+    for (const filter of filters) await minimumPointerBox(filter);
+  }
+  /** The filters that the scan calls too small for a pointer. */
+  const tooSmall = async () => {
+    const found = (await scanAccessibility(page, "model:trace")).findings.filter(([, rule]) => rule === "target-size");
+    const targets = found.map(([, , target]) => (JSON.parse(target) as string[]).join(" "));
+    return page.evaluate((selectors) => selectors.filter((selector) =>
+      document.querySelector(selector)?.closest('[role="group"][aria-label^="Filter by "]')), targets);
+  };
+  expect(await tooSmall()).toEqual([]);
+  const former = await page.addStyleTag({ content: '[aria-label^="Filter by "] button { min-height: 0 !important; }' });
+  expect(await tooSmall()).not.toEqual([]);
+  await former.evaluate((style) => { (style as HTMLStyleElement).remove(); });
+  const proven = page.getByRole("button", { name: "S5 proven", exact: true });
+  const { height } = await minimumPointerBox(proven);
+  await proven.click({ position: { x: 2, y: height - 2 } });
+  await expect(proven).toHaveAttribute("aria-pressed", "true");
+});
+
 test("workbench preset, model and delay controls respond through their pointer targets", async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
   await page.goto("./");
