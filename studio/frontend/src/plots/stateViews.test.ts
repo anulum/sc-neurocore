@@ -350,8 +350,18 @@ describe("drawNetworkView", () => {
     const y = (rate: number) => Number((268 - (83 * rate) / 24.2).toFixed(2));
     expect(drawing.lines.filter(({ colour }) => colour !== PLOT_GRID)
       .map(({ colour, parts }) => [colour, parts.flat().map((point) => point.map((value) => Number(value.toFixed(2))))])).toEqual([
-      [BLUE, [[52, y(10)], [388, y(12)]]], [RED, [[52, y(20)], [388, y(22)]]],
+      // Two bins of 50 ms, each rate over the whole of its bin.
+      [BLUE, [[52, y(10)], [220, y(10)], [220, y(12)], [388, y(12)]]], [RED, [[52, y(20)], [220, y(20)], [220, y(22)], [388, y(22)]]],
     ]);
+  });
+
+  it("draws a rate under the spikes that made it, also where the last bin ends before the run", () => {
+    const drawing = drawn({ ...network, exc_rates: [0, 0, 0, 125], inh_rates: [0, 0, 0, 0], rate_time: [0, 20, 40, 60], spike_neurons: [3, 3], spike_times: [61, 79], n_spikes: 2 });
+
+    const spikes = sized(drawing, 1.5, 1.5).map(({ x }) => x);
+    const raised = drawing.lines.filter(({ colour }) => colour === BLUE).flatMap(({ parts }) => parts.flat()).filter(([, y]) => y < 200).map(([x]) => x);
+    expect(raised.map((x) => Number(x.toFixed(2)))).toEqual([253.6, 320.8]);
+    for (const x of spikes) expect([x > (raised[0] ?? NaN), x < (raised[1] ?? NaN)]).toEqual([true, true]);
   });
 
   it("skips the rate panel when there is only one rate sample", () => {

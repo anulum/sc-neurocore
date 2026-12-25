@@ -671,7 +671,8 @@ Parameters (adjustable via sidebar sliders):
 - External Poisson drive rate (Hz)
 
 Displays a spike raster (blue = excitatory, red = inhibitory) and population
-firing rate traces.
+firing rate traces below it on the same time axis. A rate holds for its whole
+bin and stands under the spikes that made it.
 
 ## Current Injection Protocols
 

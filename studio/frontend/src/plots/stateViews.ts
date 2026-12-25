@@ -270,7 +270,8 @@ export function drawCharacterizeView(ctx: CanvasRenderingContext2D, frame: PlotF
 }
 
 /**
- * Draw a network run: the spike raster above, the population rates below.
+ * Draw a network run: the spike raster above, the population rates below, on
+ * one time axis. A rate holds for its whole bin, so it is drawn as a step.
  *
  * Excitatory and inhibitory spikes take different colours, and the split is by
  * neuron index against the excitatory count rather than by anything stored per
@@ -308,10 +309,11 @@ export function drawNetworkView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
   const rt = networkResult.rate_time;
   if (rt.length > 1) {
     const rMax = Math.max(...networkResult.exc_rates, ...networkResult.inh_rates, 1);
-    const rtMin = at(rt, 0);
-    const rtMax = at(rt, rt.length - 1);
-    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, rtMin, rtMax, 0, rMax * 1.1, { x: "time (ms)", y: "rate (Hz)" });
-    drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.exc_rates, rtMin, rtMax, 0, rMax * 1.1, "#4fc3f7", 1.5);
-    drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, rt, networkResult.inh_rates, rtMin, rtMax, 0, rMax * 1.1, "#ff5252", 1.5);
+    const bin = at(rt, 1) - at(rt, 0);
+    const edges = rt.flatMap((start) => [start, start + bin]);
+    drawAxes(ctx, frame.left, rateY, frame.plotWidth, rateH, 0, dur, 0, rMax * 1.1, { x: "time (ms)", y: "rate (Hz)" });
+    for (const [rates, colour] of [[networkResult.exc_rates, "#4fc3f7"], [networkResult.inh_rates, "#ff5252"]] as const) {
+      drawLine(ctx, frame.left, rateY, frame.plotWidth, rateH, edges, rates.flatMap((rate) => [rate, rate]), 0, dur, 0, rMax * 1.1, colour, 1.5);
+    }
   }
 }
