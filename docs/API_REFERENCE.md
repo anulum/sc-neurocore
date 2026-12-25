@@ -53705,7 +53705,9 @@ Request body for admin training weight-restore attach.
 optimiser and generator at epoch zero. ``exact_resume`` continues the
 source run from its recorded position, restoring the optimiser and
 generator states and the epoch already reached; it is refused when the
-saved position belongs to a different configuration or architecture.
+saved position belongs to a different configuration or architecture, and
+when ``epochs`` does not exceed those that the source run finished,
+because ``epochs`` is the total of both runs.
 
 
 ### Class `StudioTrainingWeightLiveAttachRequest`
@@ -68262,7 +68264,8 @@ new run from the restored weights with a fresh optimiser and generator at
 epoch zero. ``exact_resume`` continues the source run from its recorded
 position — optimiser state, generator states and epochs already completed —
 and is refused when that position belongs to a different configuration or
-architecture.
+architecture, or when ``epochs``, the total of both runs, does not exceed
+those already finished.
 
 The source checkpoint and binary artifacts are verified before a bounded
 process job loads them at the epoch-zero boundary. Raw tensors remain inside
@@ -68290,7 +68293,8 @@ dict&#91;str, Any&#93;
 Raises
 ------
 ValueError
-    If source checkpoint metadata or its expected digest is invalid.
+    If source checkpoint metadata or its expected digest is invalid, or an
+    exact resume has no epoch left.
 
 ### Function `request_live_training_weight_attach(target_job_id, source_job_id, job_manager, *, expected_config_sha256)`
 Deliver verified weights to a running training job.
@@ -68583,6 +68587,23 @@ Producers raise this only with source-owned messages. Generated parser,
 conversion and worker diagnostic text must not be used as the marker's
 message. Existing ValueError handlers remain compatible.
 
+
+### Function `require_remaining_epochs(finished, total)`
+Refuse to continue a run that has no epoch left.
+
+Such a run would train nothing and have no loss to report.
+
+Parameters
+----------
+finished : int
+    Epochs that the stored run has behind it.
+total : int
+    Epochs that the new run asks for, those of the stored run included.
+
+Raises
+------
+TrainingRefusal
+    The total does not exceed the finished epochs.
 
 ### Function `require_served_samples(split, served)`
 Refuse to go on with a split that served no samples.

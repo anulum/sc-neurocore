@@ -345,8 +345,11 @@ Training two epochs, and training one then resuming for the second, produce
 A resume is refused when the saved position belongs to a different
 architecture or a different configuration — asking for more epochs is not a
 difference, since that is the ordinary reason to resume. The total of epochs
-counts those the run has already done, so it has to be larger than theirs; the
-page names the smallest total beside the button. A checkpoint written
+counts those the run has already done, so it has to be larger than theirs: after
+a run of two epochs a resume needs at least three. The page names the smallest
+total beside the button, and the service refuses a smaller one with HTTP 422
+before a job starts. A warm start counts its own epochs from zero and may ask for
+any number. A checkpoint written
 by a build that recorded no position supports a warm start and says so rather
 than pretending to continue anything.
 

@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, cast
 
 from sc_neurocore.studio._training_control import (
@@ -29,11 +30,40 @@ from sc_neurocore.studio.platform.training_weights import (
     is_training_run,
     training_architecture_fingerprint,
 )
-from sc_neurocore.studio.training_contract import TrainingConfigError, resolve_training_config
+from sc_neurocore.studio.training_contract import (
+    ResolvedTrainingConfig,
+    TrainingConfigError,
+    resolve_training_config,
+)
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 
 _LIVE_ATTACH_WEIGHTS_SEED = "model_state.pt"
 _LIVE_ATTACH_METADATA_SEED = "model_state.json"
+
+
+def _refuse_other_resume(
+    source_config: Mapping[str, object], resolved: ResolvedTrainingConfig
+) -> None:
+    """Refuse to continue a run with other event data or without a further epoch.
+
+    A job record from before the configuration was kept states neither, so its position is
+    judged by the worker alone.
+    """
+    if (
+        resolved.event_data is not None
+        and source_config.get("event_data") != resolved.event_data.to_dict()
+    ):
+        raise TrainingConfigError(
+            "event_data",
+            "exact resume requires the source manifest, split and encoder unchanged.",
+        )
+    finished = source_config.get("epochs")
+    if isinstance(finished, int) and resolved.epochs <= finished:
+        raise TrainingConfigError(
+            "epochs",
+            f"the source run finished {finished}, so an exact resume needs a total of at least"
+            f" {finished + 1}. A warm start may train for any number.",
+        )
 
 
 def _start_training_attach(
@@ -49,8 +79,9 @@ def _start_training_attach(
     ``mode`` chooses between the two operations, which are different runs:
     ``warm_start`` begins a new run from those weights with a fresh optimiser
     and generator at epoch zero, and ``exact_resume`` continues the source run
-    from its recorded position. A resume into a different configuration or
-    architecture is refused by the worker rather than approximated.
+    from its recorded position. A resume without a further epoch is refused
+    here, and one into a different configuration or architecture by the worker
+    rather than approximated.
     """
     from sc_neurocore.studio.platform.training_process import (
         TRAINING_ATTACH_PROCESS_TASK,
@@ -77,16 +108,8 @@ def _start_training_attach(
         return {"error": "training_weight_checkpoint_unavailable"}
     source_status = cast(str, status_payload["status"])
 
-    if mode == "exact_resume" and resolved.event_data is not None:
-        source_config = job_manager.record(source_job_id).training_config
-        if (
-            source_config is None
-            or source_config.get("event_data") != resolved.event_data.to_dict()
-        ):
-            raise TrainingConfigError(
-                "event_data",
-                "exact resume requires the source manifest, split and encoder unchanged.",
-            )
+    if mode == "exact_resume":
+        _refuse_other_resume(job_manager.record(source_job_id).training_config or {}, resolved)
 
     restore_plan = build_training_weight_restore_plan(
         source_job_id=source_job_id,

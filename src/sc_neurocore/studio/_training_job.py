@@ -56,6 +56,7 @@ from sc_neurocore.studio.training_contract import (
 from sc_neurocore.studio.training_refusals import (
     TRAINING_NEEDS_PYTORCH,
     TrainingRefusal,
+    require_remaining_epochs,
     require_served_samples,
 )
 from sc_neurocore.studio.training_resume import (
@@ -431,6 +432,7 @@ class TrainingJob:
                 architecture=architecture,
                 config=resolved.to_public_dict(),
             )
+            require_remaining_epochs(start_epoch, n_epochs)
         monitor = SpikeMonitor(model)
         info = model_info(model)
 

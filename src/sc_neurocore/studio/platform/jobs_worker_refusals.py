@@ -38,6 +38,7 @@ from sc_neurocore.studio.training_refusals import (
     STORED_WEIGHTS_SCHEMA,
     STORED_WEIGHTS_UNREADABLE,
     TRAINING_NEEDS_PYTORCH,
+    TRAINING_RESUME_FINISHED,
     TRAINING_SPLIT_EMPTY,
     TRAINING_THRESHOLD_DIVERGED,
     TRAINING_WEIGHT_DIVERGED,
@@ -128,6 +129,7 @@ _MESSAGES = {
         "install it or choose the synthetic dataset. No other data was substituted."
     ),
     "training_needs_pytorch": TRAINING_NEEDS_PYTORCH,
+    "training_resume_finished": TRAINING_RESUME_FINISHED,
     "training_split_empty": TRAINING_SPLIT_EMPTY,
     "training_validation_empty": VALIDATION_SPLIT_EMPTY,
     "training_weight_diverged": TRAINING_WEIGHT_DIVERGED,

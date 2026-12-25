@@ -632,7 +632,9 @@ class StudioTrainingWeightAttachRequest(BaseModel):
     optimiser and generator at epoch zero. ``exact_resume`` continues the
     source run from its recorded position, restoring the optimiser and
     generator states and the epoch already reached; it is refused when the
-    saved position belongs to a different configuration or architecture.
+    saved position belongs to a different configuration or architecture, and
+    when ``epochs`` does not exceed those that the source run finished,
+    because ``epochs`` is the total of both runs.
     """
 
     source_job_id: str = Field(min_length=1, max_length=128)

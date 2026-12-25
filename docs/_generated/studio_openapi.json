@@ -4584,7 +4584,7 @@
         "type": "object"
       },
       "StudioTrainingWeightAttachRequest": {
-        "description": "Request body for admin training weight-restore attach.\n\n``mode`` names which of two different runs is being started.\n``warm_start`` begins a new run from the restored weights with a fresh\noptimiser and generator at epoch zero. ``exact_resume`` continues the\nsource run from its recorded position, restoring the optimiser and\ngenerator states and the epoch already reached; it is refused when the\nsaved position belongs to a different configuration or architecture.",
+        "description": "Request body for admin training weight-restore attach.\n\n``mode`` names which of two different runs is being started.\n``warm_start`` begins a new run from the restored weights with a fresh\noptimiser and generator at epoch zero. ``exact_resume`` continues the\nsource run from its recorded position, restoring the optimiser and\ngenerator states and the epoch already reached; it is refused when the\nsaved position belongs to a different configuration or architecture, and\nwhen ``epochs`` does not exceed those that the source run finished,\nbecause ``epochs`` is the total of both runs.",
         "properties": {
           "config": {
             "additionalProperties": true,

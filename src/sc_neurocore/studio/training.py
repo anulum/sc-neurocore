@@ -124,7 +124,8 @@ def start_training_attach(
     epoch zero. ``exact_resume`` continues the source run from its recorded
     position — optimiser state, generator states and epochs already completed —
     and is refused when that position belongs to a different configuration or
-    architecture.
+    architecture, or when ``epochs``, the total of both runs, does not exceed
+    those already finished.
 
     The source checkpoint and binary artifacts are verified before a bounded
     process job loads them at the epoch-zero boundary. Raw tensors remain inside
@@ -138,9 +139,9 @@ def start_training_attach(
         Target training configuration.
     job_manager : StudioJobService
         Bounded manager owning artifact reads and process submission.
-    expected_config_sha256 : str or None, optional
+    expected_config_sha256 : str | None, default=None
         Optional digest that the source configuration must match.
-    mode : str, optional
+    mode : str, default="warm_start"
         ``"warm_start"`` (default) or ``"exact_resume"``.
 
     Returns
@@ -152,7 +153,8 @@ def start_training_attach(
     Raises
     ------
     ValueError
-        If source checkpoint metadata or its expected digest is invalid.
+        If source checkpoint metadata or its expected digest is invalid, or an
+        exact resume has no epoch left.
     """
     return _start_training_attach(
         source_job_id,

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6011
+expected_file_count = 6012
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24075,3 +24075,7 @@ rationale = "Follow the hardware guides and run the circuits and drivers that th
 [[file]]
 path = "tests/test_studio_training_without_pytorch.py"
 rationale = "Run the Studio without PyTorch and require that a training run and a restore name what is missing."
+
+[[file]]
+path = "tests/test_studio_training_resume_epochs.py"
+rationale = "An exact resume needs a further epoch; the service and the worker refuse one without it."

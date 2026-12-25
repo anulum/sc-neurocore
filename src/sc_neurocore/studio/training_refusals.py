@@ -29,6 +29,10 @@ TRAINING_THRESHOLD_DIVERGED = (
     "The training diverged: a firing threshold of the network is no longer a finite number "
     "above zero. Start again with a lower learning rate."
 )
+TRAINING_RESUME_FINISHED = (
+    "The stored run already finished as many epochs as this run asks for in total. "
+    "Ask for more epochs, or start a warm run from these weights."
+)
 STORED_WEIGHTS_UNREADABLE = "Training weight payload could not be deserialized."
 STORED_WEIGHTS_NO_CHECKPOINT = "Training weight payload is not a checkpoint object."
 STORED_WEIGHTS_SCHEMA = "Training weight payload schema is unsupported."
@@ -44,6 +48,27 @@ class TrainingRefusal(AuthoredRefusal):
     conversion and worker diagnostic text must not be used as the marker's
     message. Existing ValueError handlers remain compatible.
     """
+
+
+def require_remaining_epochs(finished: int, total: int) -> None:
+    """Refuse to continue a run that has no epoch left.
+
+    Such a run would train nothing and have no loss to report.
+
+    Parameters
+    ----------
+    finished : int
+        Epochs that the stored run has behind it.
+    total : int
+        Epochs that the new run asks for, those of the stored run included.
+
+    Raises
+    ------
+    TrainingRefusal
+        The total does not exceed the finished epochs.
+    """
+    if total <= finished:
+        raise TrainingRefusal(TRAINING_RESUME_FINISHED)
 
 
 def require_served_samples(split: Literal["training", "validation"], served: int) -> None:
