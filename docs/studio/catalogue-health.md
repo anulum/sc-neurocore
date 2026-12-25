@@ -1,7 +1,8 @@
 # Catalogue health
 
 The Studio catalogue lists **every registered model**, including a model whose
-metadata cannot be read. It says which ones those are.
+metadata cannot be read. It says which ones those are. When this could not be
+checked, it says so and gives the reason.
 
 Library integrations can enumerate the same identities without loading model
 classes through the [read-only model provider](model-provider.md).

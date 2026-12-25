@@ -15,7 +15,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { fetchModelCapabilities } from "../api/client";
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { failureText } from "../failureText";
 import ModelCapabilitiesStrip from "./ModelCapabilities";
 
 const dom = window as unknown as Window;
@@ -124,12 +126,22 @@ describe("ModelCapabilitiesStrip", () => {
     expect(rows()).toEqual(FIRST_ROWS);
   }, 60_000);
 
-  it("shows nothing for a model that the service cannot be asked about", async () => {
+  it("says why there are no rows when the service cannot be asked, and takes it back for the next model", async () => {
     dom.happyDOM.setURL(gone);
+    const reason = await fetchModelCapabilities(WHOLE).then(() => "", failureText);
+    expect(reason).not.toBe("");
     show(WHOLE);
     await answered();
+    expect(host.querySelector('[role="alert"]')?.textContent)
+      .toBe(`The silicon operations for this model could not be loaded. Reason: ${reason}`);
+    const release = hold(after, FIRST);
+    dom.happyDOM.setURL(server?.origin ?? "");
+    show(FIRST);
     expect(host.innerHTML).toBe("");
-  }, 30_000);
+    release();
+    await answered();
+    expect(rows()).toEqual(FIRST_ROWS);
+  }, 60_000);
 
   it("leaves out the late answer for a model that is not chosen any more", async () => {
     const release = hold(after, WHOLE), next = hold(after, FIRST);
@@ -154,5 +166,6 @@ describe("ModelCapabilitiesStrip", () => {
     release();
     await answered();
     expect(rows()).toEqual(FIRST_ROWS);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
   }, 60_000);
 });

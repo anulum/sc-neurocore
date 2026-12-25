@@ -26,6 +26,7 @@ import EvidenceSummaryStrip, {
     type EvidenceSummaryItem,
 } from "./EvidenceSummaryStrip";
 import EvidenceTierBadge, { DualAxisBadge } from "./EvidenceTierBadge";
+import FailureNote from "./FailureNote";
 import { failureText } from "../failureText";
 import { firingPatternText } from "../firingPatternText";
 
@@ -327,6 +328,7 @@ export default function ModelBrowser() {
     const behaviors = modelScan.state.behaviors;
     const scanMetadata = modelScan.state.scanMetadata;
     const [facets, setFacets] = useState<ModelFacets | null>(null);
+    const [facetsFailure, setFacetsFailure] = useState<string | null>(null);
     const [familyFilter, setFamilyFilter] = useState<string>("");
     const [behaviorFilter, setBehaviorFilter] = useState<string>("");
     const [readiness, setReadiness] = useState<ReadinessFilters>({
@@ -351,7 +353,7 @@ export default function ModelBrowser() {
     useEffect(() => {
         fetchModelFacets()
             .then(setFacets)
-            .catch(() => { setFacets(null); });
+            .catch((error: unknown) => { setFacetsFailure(failureText(error)); });
     }, []);
     useEffect(() => {
         let current = true;
@@ -457,6 +459,7 @@ export default function ModelBrowser() {
             )}
 
             <CatalogueHealth facets={facets} />
+            <FailureNote what="It could not be checked whether the metadata of every model can be read." reason={facetsFailure} />
 
             <select
                 aria-label="Filter by family"

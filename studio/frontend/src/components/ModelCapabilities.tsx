@@ -9,27 +9,33 @@
 import { useEffect, useState } from "react";
 
 import { fetchModelCapabilities, type ModelCapabilities } from "../api/client";
+import { failureText } from "../failureText";
 import { capabilityRows } from "../modelCapabilities";
+import FailureNote from "./FailureNote";
 
 /**
  * Which silicon operations this installation can run for the selected model.
  *
  * @param props - The selected model's name.
- * @returns The strip, or nothing until the matrix has arrived.
+ * @returns The strip, nothing until the matrix has arrived, or why it did not.
  */
 export default function ModelCapabilitiesStrip({ modelName }: { modelName: string }) {
   const [capabilities, setCapabilities] = useState<ModelCapabilities | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
     setCapabilities(null);
+    setFailure(null);
     fetchModelCapabilities(modelName)
       .then((result) => { if (current) setCapabilities(result); })
-      .catch(() => { if (current) setCapabilities(null); });
+      .catch((error: unknown) => { if (current) setFailure(failureText(error)); });
     return () => { current = false; };
   }, [modelName]);
 
-  if (capabilities === null) return null;
+  if (capabilities === null) {
+    return <FailureNote what="The silicon operations for this model could not be loaded." reason={failure} />;
+  }
   return (
     <ul
       aria-label="Silicon operations for this model"
