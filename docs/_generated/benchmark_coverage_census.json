@@ -2469,11 +2469,14 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
         "requirements/wheels-test.txt",
-        "src/sc_neurocore/accel/shd_recordings.py"
+        "src/sc_neurocore/accel/shd_recordings.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py"
       ],
       "currency": "outdated",
       "name": "address_event_backends.json"
@@ -2692,6 +2695,8 @@
       "changed": [
         "Cargo.lock",
         "benchmarks/bench_codec_cli.py",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
@@ -2706,14 +2711,25 @@
         "src/sc_neurocore/cli/codec/routes.py",
         "src/sc_neurocore/cli/codec/samples.py",
         "src/sc_neurocore/cli/commands/codec.py",
+        "src/sc_neurocore/network/_spike_capture.py",
+        "src/sc_neurocore/network/monitor.py",
         "src/sc_neurocore/network/network.py",
+        "src/sc_neurocore/network/spike_recording.py",
+        "src/sc_neurocore/network/spike_recording_descriptor.py",
         "src/sc_neurocore/neurons/equation_builder.py",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_backends.json"
@@ -2728,10 +2744,17 @@
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "codec_cli_windows.json"
@@ -2752,10 +2775,17 @@
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows.json"
@@ -2776,10 +2806,17 @@
         "src/sc_neurocore/cli/commands/codec.py",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "codec_file_workflows_windows.json"
@@ -2787,13 +2824,18 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_delta_codec.py",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
-        "src/sc_neurocore/spike_codec/__init__.py"
+        "src/sc_neurocore/spike_codec/__init__.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py"
       ],
       "currency": "outdated",
       "name": "delta_codec_backends.json"
@@ -2911,10 +2953,17 @@
         "requirements/wheels-test.txt",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_backends.json"
@@ -2927,10 +2976,17 @@
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/aer_codec.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/delta_codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py",
-        "tools/installed_codec_acceptance.py"
+        "src/sc_neurocore/spike_codec/waveform_stream.py",
+        "tools/installed_codec_acceptance.py",
+        "tools/installed_codec_cases.py"
       ],
       "currency": "outdated",
       "name": "installed_codec_windows.json"
@@ -2938,6 +2994,7 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "requirements/hub.txt",
@@ -2945,6 +3002,7 @@
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
         "src/sc_neurocore/spike_codec/catalogue.py",
+        "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
       ],
       "currency": "outdated",
@@ -2953,11 +3011,14 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "src/sc_neurocore/spike_codec/__init__.py",
         "src/sc_neurocore/spike_codec/catalogue.py",
-        "src/sc_neurocore/spike_codec/waveform_codec.py"
+        "src/sc_neurocore/spike_codec/codec.py",
+        "src/sc_neurocore/spike_codec/waveform_codec.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
       "currency": "outdated",
       "name": "isi_codec_windows.json"
@@ -4222,6 +4283,8 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "requirements/hub.txt",
@@ -4229,6 +4292,7 @@
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
         "src/sc_neurocore/spike_codec/_world_model.py",
+        "src/sc_neurocore/spike_codec/codec.py",
         "src/sc_neurocore/spike_codec/predictive_codec.py"
       ],
       "currency": "outdated",
@@ -4237,13 +4301,17 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
+        "benchmarks/bench_raster_stream.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
         "requirements/wheels-test.txt",
-        "src/sc_neurocore/spike_codec/__init__.py"
+        "src/sc_neurocore/spike_codec/__init__.py",
+        "src/sc_neurocore/spike_codec/streaming_codec.py"
       ],
       "currency": "outdated",
       "name": "raster_stream_backends.json"
@@ -4251,10 +4319,17 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
+        "benchmarks/bench_spike_event_stream.py",
+        "benchmarks/bench_waveform_container.py",
+        "benchmarks/bench_waveform_stream_fixture.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
-        "requirements/wheels-test.txt"
+        "requirements/wheels-test.txt",
+        "src/sc_neurocore/spike_codec/spike_events.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
       "currency": "outdated",
       "name": "spike_event_stream_backends.json"
@@ -4262,6 +4337,10 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
+        "benchmarks/bench_waveform_container.py",
+        "benchmarks/bench_waveform_stream_fixture.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "pyproject.toml",
@@ -4278,6 +4357,10 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
+        "benchmarks/bench_waveform_container.py",
+        "benchmarks/bench_waveform_stream_fixture.py",
         "engine/Cargo.toml",
         "pyproject.toml",
         "src/sc_neurocore/spike_codec/waveform_codec.py"
@@ -4292,13 +4375,18 @@
     {
       "changed": [
         "Cargo.lock",
+        "benchmarks/bench_isi_codec.py",
+        "benchmarks/bench_predictive_codec.py",
+        "benchmarks/bench_waveform_stream_backends.py",
+        "benchmarks/bench_waveform_stream_fixture.py",
         "bridge/pyproject.toml",
         "engine/Cargo.toml",
         "requirements/build.txt",
         "requirements/hub.txt",
         "requirements/maturin.txt",
         "requirements/runtime.txt",
-        "src/sc_neurocore/spike_codec/__init__.py"
+        "src/sc_neurocore/spike_codec/__init__.py",
+        "src/sc_neurocore/spike_codec/waveform_stream.py"
       ],
       "currency": "outdated",
       "name": "waveform_stream_backends.json"

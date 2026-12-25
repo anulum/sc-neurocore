@@ -226,21 +226,37 @@ class Network:
             if id(sp_mon.population) in monitored_populations:
                 sp_mon.advance_to(self._elapsed_steps)
         if self._elapsed_steps > start_step and mpi_rank in (None, 0):
-            for monitor, (event_start, revision) in event_starts.items():
-                # A step observer can switch sources and switch back within one run.
-                if monitor._source_revision != revision:
-                    continue
+            for monitor, before in event_starts.items():
                 if id(monitor.population) in monitored_populations:
-                    self._remember_spike_capture(monitor, start_step, event_start, dt, mpi_rank)
+                    self._remember_spike_capture(monitor, start_step, before, dt, mpi_rank)
 
     def _remember_spike_capture(
         self,
         monitor: SpikeMonitor,
         start_step: int,
-        event_start: int,
+        before: tuple[int, int],
         dt: float,
         mpi_rank: int | None,
     ) -> None:
+        """Keep the captured interval of a monitor whose source stayed the same.
+
+        Parameters
+        ----------
+        monitor : SpikeMonitor
+            Monitor of a population of this network.
+        start_step : int
+            Step at which the run started.
+        before : tuple[int, int]
+            Event count and source revision of the monitor before the run.
+        dt : float
+            Step length in seconds.
+        mpi_rank : int | None
+            Rank that gathered the events, or None without MPI.
+        """
+        event_start, revision = before
+        # A step observer can switch sources and switch back within one run.
+        if monitor._source_revision != revision:
+            return
         capture = SpikeCapture(
             start_step,
             self._elapsed_steps,
