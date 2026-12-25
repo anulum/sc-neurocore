@@ -135,13 +135,24 @@ python -m sc_neurocore.studio.replay_pack pack.json
 |---|---|
 | 0 | The experiment reproduced (`match`, or `match-within-tolerance`) |
 | 1 | It ran and did not reproduce; every difference is listed |
-| 2 | It was refused before running; the reason is printed as JSON |
+| 2 | It was refused; the stage and the reason are printed as JSON |
 
 `--json` prints the whole outcome, `--tolerance` sets the largest absolute state
 deviation still called a match (the default is exact), and
 `--allow-runtime-drift` admits a different package, interpreter, NumPy or
 platform, or a [revised model descriptor](#a-revised-model-descriptor), and
 reports it rather than refusing.
+
+The stages `schema`, `request`, `identity`, `revision` and `runtime` refuse a pack before
+anything runs. The stage `run` means that the installed package refused the experiment
+itself, when it built it or at one of its steps. This happens to a pack of an earlier
+release whose equations a later one no longer accepts, for example with a parameter
+`v_reset_val`, the name under which the reset value of `v` is kept. The reason names what
+to change.
+
+Anything else that stops the command, for example a fault inside the native engine, still
+ends with a Python traceback and the exit code 1. The code 1 therefore means a mismatch
+only together with the printed verdict.
 
 ### Identity versus runtime
 

@@ -83,7 +83,7 @@ while resolving a build mismatch so the same profile can reopen its sessions.
 | Download says success but no file found | Browser save destination, permission or cancellation | Check Downloads and retry; the UI cannot certify disk persistence |
 | Artifact hash/size mismatch | Missing, changed or truncated bytes | Retain the error and retry; do not bypass integrity checks |
 | Replay exit 1 | Recorded differences | Compare inputs, state and environment; report the mismatch |
-| Replay exit 2 | Admission refusal | Read identity/runtime/schema reason before changing options |
+| Replay exit 2 | The pack or its experiment was refused | Read the printed stage and reason before changing options |
 
 ## Training, compiler and hardware
 

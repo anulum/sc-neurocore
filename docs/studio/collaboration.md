@@ -44,8 +44,8 @@ document says what was set up, and the pack says what that setup produced.
    - Replay the pack with the installed package:
      `python -m sc_neurocore.studio.replay_pack pack.json`.
    - Exit code 0 is a reproduction and 1 is a run that differs, with every
-     difference listed. Exit code 2 is a refusal before anything ran, with
-     the reason.
+     difference listed. Exit code 2 is a refusal of the pack or of its
+     experiment, with the stage and the reason.
    - Another installation normally differs in package, interpreter or NumPy
      version. `--allow-runtime-drift` runs the pack anyway and reports the
      differences, instead of refusing.

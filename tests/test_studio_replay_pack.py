@@ -31,6 +31,7 @@ from sc_neurocore.studio.experiment_spec import (
     resolve_experiment,
     run_experiment,
 )
+from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.replay_pack import (
     MAX_PACK_BYTES,
     REPLAY_PACK_SCHEMA_VERSION,
@@ -108,6 +109,43 @@ def _reseal_model(pack: dict[str, Any], **changes: str | None) -> None:
         else:
             model[name] = digest
     pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
+
+
+@pytest.mark.parametrize(
+    ("request_that_ran", "change", "reason", "cause"),
+    [
+        pytest.param(
+            {"name": "AdaptiveThresholdIFNeuron", "params": {"tau_m": 7.0}, "duration": 2.0},
+            {"params": {"tau_m": 0.0}},
+            "constructor: model constructor rejected the supplied parameters",
+            ModelInputError,
+            id="the constructor of a model",
+        ),
+        pytest.param(
+            {"equations": ["dv/dt = v * v"], "init": {"v": 10.0}, "dt": 1.0, "duration": 2.0},
+            {"duration": 40.0},
+            "ode (python) failed at step 8: 'v' became non-finite (inf) after a euler step",
+            ModelSimulationFailure,
+            id="a step of the equations",
+        ),
+    ],
+)
+def test_a_refusal_of_the_run_keeps_its_own_sentence(
+    request_that_ran: dict[str, Any],
+    change: dict[str, Any],
+    reason: str,
+    cause: type[Exception],
+) -> None:
+    """A pack may seal a run that the sealing package finished and this one refuses."""
+    pack = build_replay_pack(request_that_ran)
+    pack["request"].update(change)
+    pack["experiment"] = resolve_experiment(pack["request"]).public
+    pack["experiment_identity_sha256"] = experiment_identity_sha256(pack["experiment"])
+    assert verify_replay_pack(pack).runtime_differences == ()
+    with pytest.raises(ReplayRejected) as refused:
+        replay_pack(pack)
+    assert (refused.value.stage, refused.value.reason) == ("run", reason)
+    assert isinstance(refused.value.__cause__, cause)
 
 
 #: Replay a pack in a fresh process and report the outcome and whether the model

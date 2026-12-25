@@ -100,7 +100,8 @@ python -m sc_neurocore.studio.replay_pack pack.json --json
 ```
 
 Exit **0** means the replay matched under the reported comparison rules;
-**1** means it ran but differed; **2** means it was refused before running.
+**1** means it ran but differed; **2** means that the pack or its experiment
+was refused, so there is no result to compare.
 Read the report before changing runtime-drift or tolerance settings.
 If state recording reports an incomplete contract, a matching replay does not
 turn it into complete scientific-state coverage.

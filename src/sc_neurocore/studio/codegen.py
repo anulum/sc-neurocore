@@ -116,12 +116,12 @@ def generate_replay_script(pack_filename: str = "replay_pack.json") -> str:
     -------
     str
         Python source that verifies, runs and judges the pack, and exits
-        0 for reproduction, 1 for mismatch or 2 for refusal before execution.
+        0 for reproduction, 1 for mismatch or 2 for a refused pack or experiment.
         Refusal details are JSON on standard error, matching the public CLI.
     """
     return f'''"""Replay a saved SC-NeuroCore Studio experiment and compare it in full.
 
-Exit status: 0 reproduced, 1 did not reproduce, 2 refused before running.
+Exit status: 0 reproduced, 1 did not reproduce, 2 refused.
 
 Uses the public replay command's admission checks and exit statuses.
 """

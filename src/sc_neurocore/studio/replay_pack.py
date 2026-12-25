@@ -36,6 +36,10 @@ that is not in the installed catalogue, an experiment identity that no longer
 resolves the same way, a drifted model revision, or a drifted runtime. Runtime
 drift can be admitted explicitly, never silently. A model descriptor that changed
 only outside its contract, for example in its tags, counts as runtime drift.
+
+An installed package can also refuse the admitted experiment itself: a later release
+may refuse equations that the sealing one still ran. That is a refusal too, with the
+stage ``run``, and not a run with another result.
 """
 
 from __future__ import annotations
@@ -124,17 +128,18 @@ ODE_REQUEST_FIELDS = (
 #: Name of a revised model descriptor among the differences of a replay.
 _DESCRIPTOR_DIGEST = "model.descriptor_sha256"
 
-RefusalStage = Literal["schema", "request", "identity", "revision", "runtime"]
+RefusalStage = Literal["schema", "request", "identity", "revision", "runtime", "run"]
 Verdict = Literal["match", "match-within-tolerance", "mismatch"]
 
 
 class ReplayRejected(AuthoredRefusal):
-    """Raised when a pack cannot be replayed, before anything is executed.
+    """Raised when a pack cannot be replayed, so that there is no result to compare.
 
     Parameters
     ----------
-    stage : {"schema", "request", "identity", "revision", "runtime"}
-        Which admission step refused.
+    stage : {"schema", "request", "identity", "revision", "runtime", "run"}
+        Which admission step refused, before anything was executed, or ``run`` where the
+        admitted experiment could not be built or stopped before its last step.
     reason : str
         Deliberately authored explanation; never generated exception text.
     differences : sequence of str, optional
@@ -876,14 +881,18 @@ def replay_pack(
     Raises
     ------
     ReplayRejected
-        From :func:`verify_replay_pack`, before the experiment runs.
+        From :func:`verify_replay_pack`, before the experiment runs, or with the stage
+        ``run`` and the sentence of the refusal if the experiment itself is refused.
     """
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ReplayRejected(stage="request", reason="tolerance must be finite and non-negative")
     admission = verify_replay_pack(
         pack, allow_runtime_drift=allow_runtime_drift, max_steps=max_steps
     )
-    result = run_experiment(admission.spec)
+    try:
+        result = run_experiment(admission.spec)
+    except AuthoredRefusal as exc:
+        raise ReplayRejected(stage="run", reason=str(exc)) from exc
     outcome = compare_to_expectation(pack["expectation"], result, tolerance=tolerance)
     outcome["experiment_sha256"] = admission.spec.experiment_sha256
     outcome["experiment_identity_sha256"] = admission.identity_sha256
@@ -933,7 +942,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Replay a pack from the command line.
 
     Exit code 0 means the experiment reproduced, 1 that it did not, and 2 that
-    the pack was refused before it ran.
+    the pack or its experiment was refused, so that there is nothing to compare.
     """
     parser = argparse.ArgumentParser(
         prog="python -m sc_neurocore.studio.replay_pack",

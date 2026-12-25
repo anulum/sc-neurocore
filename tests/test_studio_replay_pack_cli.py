@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from sc_neurocore.studio.codegen import generate_replay_script
 from sc_neurocore.studio.replay_pack import build_replay_pack
 
 
@@ -112,3 +113,65 @@ def test_cli_preserves_v2_step_count_and_replays_new_decimal_grid(
     refusal = json.loads(rejected.stderr)
     assert refusal["stage"] == "identity"
     assert "steps" in refusal["differences"]
+
+
+RESET_NAME_REFUSED = {
+    "error": "replay_refused",
+    "stage": "run",
+    "reason": "'v_reset_val' is the name under which the reset value of 'v' is kept; "
+    "choose another name for yours",
+    "differences": [],
+}
+
+
+def _pack_of_4_3_0(folder: Path, *, sealed_here: bool) -> Path:
+    """Return a pack of release 4.3.0, on request with the runtime of this process.
+
+    That release overwrote the parameter ``v_reset_val`` with the reset value of ``v``.
+    """
+    path = Path(__file__).parent / "fixtures" / "studio_replay_4_3_0_reset_name.json"
+    if not sealed_here:
+        return path
+    pack = json.loads(path.read_text(encoding="utf-8"))
+    assert pack["environment"]["package_version"] == "4.3.0"
+    pack["environment"] = build_replay_pack({"equations": ["dv/dt = I"]})["environment"]
+    copy = folder / "replay_pack.json"
+    copy.write_text(json.dumps(pack), encoding="utf-8")
+    return copy
+
+
+@pytest.mark.parametrize("report", [[], ["--json"]], ids=["text", "json"])
+@pytest.mark.parametrize("drift", [[], ["--allow-runtime-drift"]], ids=["same runtime", "drift"])
+def test_cli_refuses_a_pack_whose_equations_are_refused_now(
+    drift: list[str], report: list[str], tmp_path: Path
+) -> None:
+    """The refusal of the run is a refusal of the pack and not a result that differs."""
+    path = _pack_of_4_3_0(tmp_path, sealed_here=not drift)
+    refused = subprocess.run(
+        [sys.executable, "-m", "sc_neurocore.studio.replay_pack", str(path), *drift, *report],
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert refused.returncode == 2, refused.stderr
+    assert not refused.stdout
+    assert json.loads(refused.stderr) == RESET_NAME_REFUSED
+
+
+def test_the_exported_script_refuses_such_a_pack_in_the_same_way(tmp_path: Path) -> None:
+    """The script beside a saved pack has the exit codes of the command."""
+    _pack_of_4_3_0(tmp_path, sealed_here=True)
+    script = tmp_path / "replay.py"
+    script.write_text(generate_replay_script(), encoding="utf-8")
+    refused = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        timeout=180,
+        check=False,
+    )
+    assert refused.returncode == 2, refused.stderr
+    assert not refused.stdout
+    assert json.loads(refused.stderr) == RESET_NAME_REFUSED
