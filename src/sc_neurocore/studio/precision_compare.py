@@ -45,6 +45,7 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
+from sc_neurocore.hdl_gen import HardwareNameRefused
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from sc_neurocore.studio.analysis_contract import (
     MODEL_DEFINED_UNIT,
@@ -234,6 +235,23 @@ def _sha256_json(payload: object) -> str:
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
 
+def _bit_true_run(
+    neuron: EquationNeuron, q: Q88, drive_words: np.ndarray[Any, Any]
+) -> BitTrueTrace:
+    """Run the kernel, and refuse a state name that no circuit can carry as the caller's input."""
+    try:
+        return run_bittrue_kernel(
+            neuron,
+            data_width=q.data_width,
+            fraction=q.fraction,
+            overflow=q.overflow,
+            rounding=q.rounding,
+            drive_words=drive_words,
+        )
+    except HardwareNameRefused as exc:
+        raise _input_error("equations", str(exc)) from exc
+
+
 def _fixed_result(
     trace: BitTrueTrace,
     *,
@@ -382,7 +400,8 @@ def precision_compare(
     ------
     ModelInputError
         For an unsupported format or mode, an unrepresentable value, an
-        invalid protocol, or a run exceeding the complete trace budget.
+        invalid protocol, a state whose name no circuit can carry, or a run
+        exceeding the complete trace budget.
     ModelSimulationFailure
         When the float64 reference run fails numerically.
     NativeToolUnavailable
@@ -487,14 +506,7 @@ def precision_compare(
         dt=dt,
         method=neuron.method,
     )
-    trace = run_bittrue_kernel(
-        kernel_neuron,
-        data_width=data_width,
-        fraction=fraction,
-        overflow=overflow,
-        rounding=rounding,
-        drive_words=drive_words,
-    )
+    trace = _bit_true_run(kernel_neuron, q, drive_words)
     quantised_init = _quantised(
         q, {name: float(neuron.initial_state.get(name, 0.0)) for name in neuron.equations}
     )

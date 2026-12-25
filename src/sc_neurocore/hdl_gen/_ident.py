@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import re
 
+from sc_neurocore.refusals import AuthoredRefusal
+
+_LONGEST_QUOTED = 80
 _IDENT_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]{0,63}$")
 
 _VERILOG_RESERVED = frozenset(
@@ -113,6 +116,10 @@ _VERILOG_RESERVED = frozenset(
 )
 
 
+class HardwareNameRefused(AuthoredRefusal):
+    """A name that generated hardware source cannot carry, with the reason for its author."""
+
+
 def sanitize_ident(name: str, context: str = "identifier") -> str:
     """Validate an HDL identifier and return it unchanged.
 
@@ -123,7 +130,7 @@ def sanitize_ident(name: str, context: str = "identifier") -> str:
         be a letter or underscore; the rest may also be digits. Names in
         the generator's reserved-word set are refused.
     context : str, default="identifier"
-        Description included in the ``ValueError`` message, such as
+        Description included in the message of the refusal, such as
         ``"state variable"`` or ``"module name"``.
 
     Returns
@@ -133,8 +140,9 @@ def sanitize_ident(name: str, context: str = "identifier") -> str:
 
     Raises
     ------
-    ValueError
-        If the name is outside the accepted syntax or is reserved.
+    HardwareNameRefused
+        If the name is outside the accepted syntax or is reserved. It is a
+        ``ValueError``, and its text is written for the author of the name.
 
     Notes
     -----
@@ -143,7 +151,11 @@ def sanitize_ident(name: str, context: str = "identifier") -> str:
     and does not qualify the generated circuit or a synthesis target.
     """
     if not _IDENT_RE.fullmatch(name):
-        raise ValueError(f"Invalid {context}: {name!r}")
+        shown = name if len(name) <= _LONGEST_QUOTED else f"{name[:_LONGEST_QUOTED]}…"
+        raise HardwareNameRefused(
+            f"Invalid {context}: {shown!r}. A hardware name has 1 to 64 ASCII letters, digits "
+            "and underscores, and no digit comes first."
+        )
     if name in _VERILOG_RESERVED:
-        raise ValueError(f"Invalid {context}: {name!r}")
+        raise HardwareNameRefused(f"Invalid {context}: {name!r}. It is a reserved word of Verilog.")
     return name

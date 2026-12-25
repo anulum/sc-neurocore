@@ -8,15 +8,15 @@
 """HDL generation and identifier validation for experimental hardware flows.
 
 ``sanitize_ident`` validates names before they enter generated source. It
-returns accepted names unchanged and raises ``ValueError`` for invalid or
-reserved names; it never rewrites an identifier. The same validator is used
+returns accepted names unchanged and raises ``HardwareNameRefused``, a
+``ValueError``, for invalid or reserved names; it never rewrites an identifier. The same validator is used
 by the emitters and Studio's project and co-simulation consumers. Validation
 does not establish synthesis support, numerical fidelity or hardware safety.
 """
 
 __tier__ = "research"
 
-from ._ident import sanitize_ident
+from ._ident import HardwareNameRefused, sanitize_ident
 from .verilog_generator import VerilogGenerator, emit_sources_from_ir
 from .spice_generator import SpiceGenerator
 from .aer_emitter import AEREmitter
@@ -39,6 +39,7 @@ from .bus_interface import generate_live_parameter_bank
 from .ip_xact import generate_ip_xact
 
 __all__ = [
+    "HardwareNameRefused",
     "sanitize_ident",
     "VerilogGenerator",
     "emit_sources_from_ir",

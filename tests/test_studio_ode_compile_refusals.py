@@ -145,6 +145,15 @@ REFUSALS: list[tuple[dict[str, Any], str]] = [
     ({"threshold": "abs() > 0"}, "Function abs takes exactly 1 argument(s), got 0"),
     ({"reset": "v = clip()"}, "Function clip takes exactly 3 argument(s), got 0"),
     ({"reset": "w = 0"}, "the reset assigns 'w', which is not a state of this neuron"),
+    (
+        {"equations": ["dv/dt = v / τ"], "params": {"τ": 5.0}},
+        "Invalid parameter name: 'τ'. A hardware name has 1 to 64 ASCII letters, digits and "
+        "underscores, and no digit comes first.",
+    ),
+    (
+        {"equations": ["dv/dt = 0", "dend/dt = 0"]},
+        "Invalid state variable: 'end'. It is a reserved word of Verilog.",
+    ),
 ]
 
 

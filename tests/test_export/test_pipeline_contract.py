@@ -197,7 +197,7 @@ def test_a_name_that_is_no_identifier_fails_in_the_circuit(name: str) -> None:
     """Nothing but a name can get into the text."""
     result = ExportPipeline().run("LIF", 1, module_name=name, formats=["verilog"])
     assert (result.success, result.verilog) == (False, "")
-    assert result.stages[1].output == f"Invalid module name: {name!r}"
+    assert result.stages[1].output.startswith(f"Invalid module name: {name!r}. ")
 
 
 def test_the_example_of_the_page_writes_the_layer(tmp_path: Path) -> None:
