@@ -344,6 +344,9 @@ it("keeps unreadable catalogue entries visible and an unfamiliar scan pattern fi
     const pattern = Array.from(host.querySelectorAll("button")).find(item => item.textContent === "unclassified");
     if (!row || !pattern) throw new Error("Missing model or pattern");
     expect(row.textContent).toContain("[invalid]");
+    // A screen reader says the state with the name.
+    expect((row.getAttribute("aria-labelledby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent))
+      .toEqual(["AdEx", "[invalid]"]);
     expect(row.querySelector('[title="Unreadable descriptor"]')).not.toBeNull();
     expect(host.querySelector('[title="maturity: unclassified"]')?.getAttribute("style")).toContain("--bg-tertiary");
     expect(host.querySelector('[title="measured behaviour: unclassified"] span')?.getAttribute("style")).toContain("--bg-tertiary");

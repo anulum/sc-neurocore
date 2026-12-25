@@ -104,6 +104,9 @@ it("lists every model of the service with its contract, its source and a button 
     expect(button.type).toBe("button");
     expect(button.title).toBe(model.description ? `${model.name}: ${model.description}` : model.name);
     expect(button.querySelector("a")).toBeNull();
+    // A click on the description chooses the model too, and the description is no part of the name.
+    expect(contract.closest("label")?.control).toBe(button);
+    expect(button.contains(contract)).toBe(false);
     // The link says whose source it is, not only "DOI".
     const doi = model.provenance?.doi;
     expect(link?.getAttribute("aria-label")).toBe(doi ? `DOI ${doi} (${model.name} source)` : undefined);

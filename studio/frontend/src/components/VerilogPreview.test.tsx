@@ -8,19 +8,39 @@
 
 // @vitest-environment happy-dom
 
+import { loader } from "@monaco-editor/react";
 import type { Window } from "happy-dom";
+import type * as Monaco from "monaco-editor";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { compileModelVerilog, cosimModelVerilog } from "../api/compilerApi";
 import { fetchModelDetail } from "../api/modelsApi";
 import { startCandidateTestServer } from "../candidateTestServer";
 import { useStudioStore } from "../stores/studio";
 import VerilogPreview from "./VerilogPreview";
 
-// The editor's worker belongs to the installed browser journey.
-vi.mock("@monaco-editor/react", () => ({ default: () => <div>editor</div> }));
+let monaco: typeof Monaco;
+/** The overview ruler as Monaco sets it by itself. */
+let lanes = 0;
+
+beforeAll(async () => {
+  // Monaco asks the browser's clipboard for leave when it is loaded, which this DOM does not have.
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  monaco = await import("monaco-editor");
+  // The overview ruler is drawn on a canvas, and this DOM has none.
+  lanes = monaco.editor.EditorOptions.overviewRulerLanes.defaultValue;
+  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = 0;
+  // The page loads the installed editor from its own address; here it comes from the same package.
+  loader.config({ monaco });
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+}, 300_000);
+
+afterAll(() => {
+  monaco.editor.EditorOptions.overviewRulerLanes.defaultValue = lanes;
+  Reflect.deleteProperty(navigator, "clipboard");
+});
 
 describe("VerilogPreview", () => {
   it("invites compilation of the selected catalogue model", () => {
@@ -29,7 +49,7 @@ describe("VerilogPreview", () => {
     expect(html).not.toContain("Switch to ODE mode");
   });
 
-  it("renders the consumed bit-exact real-tool parity report", async () => {
+  it("shows the compiled source under its name and the parity report of the real tools", async () => {
     const server = await startCandidateTestServer();
     const dom = window as unknown as Window;
     const previous = dom.location.href;
@@ -37,9 +57,9 @@ describe("VerilogPreview", () => {
     const headers = settings.requestHeaders;
     const initial = useStudioStore.getState();
     const container = document.createElement("div");
+    document.body.append(container);
     const root = createRoot(container);
     try {
-      vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
       dom.happyDOM.setURL(server.origin);
       settings.requestHeaders = [{
         url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/u,
@@ -62,6 +82,20 @@ describe("VerilogPreview", () => {
         root.render(<VerilogPreview />);
       });
       expect(container.querySelector('[data-testid="cosim-verdict"]')).toBeNull();
+      const controls = container.querySelector('[role="group"][aria-label="Selected model RTL co-simulation"]');
+      expect(controls?.querySelector("button")?.textContent).toBe("Run RTL co-sim");
+      // The viewer comes a moment later. It says what it shows, and nobody can write into it.
+      await expect.poll(async () => {
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+        return monaco.editor.getEditors().length;
+      }, { timeout: 20_000 }).toBe(1);
+      const [viewer] = monaco.editor.getEditors();
+      expect(viewer?.getModel()?.getLanguageId()).toBe("systemverilog");
+      expect(viewer?.getValue()).toBe(compiled.verilog);
+      const named = container.querySelector(".monaco-editor [role=textbox], .monaco-editor textarea");
+      expect(named?.getAttribute("aria-label")).toBe("Generated RTL");
+      act(() => { viewer?.trigger("keyboard", "type", { text: "x" }); });
+      expect(viewer?.getValue()).toBe(compiled.verilog);
       await act(async () => { useStudioStore.setState({ cosimResult: parity }); });
       const text = container.textContent;
       expect(text).toContain("RTL = bit-true C kernel");
@@ -85,10 +119,10 @@ describe("VerilogPreview", () => {
       expect(container.textContent).toContain("RTL ≠ bit-true C kernel");
     } finally {
       await act(async () => { root.unmount(); });
+      container.remove();
       useStudioStore.setState(initial, true);
       settings.requestHeaders = headers;
       dom.happyDOM.setURL(previous);
-      vi.unstubAllGlobals();
       await server.stop();
     }
   }, 90_000);
