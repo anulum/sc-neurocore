@@ -258,6 +258,46 @@ The register then keeps its former word. The Python methods raise `ValueError`.
 
 ---
 
+## Wrappers Around the Same Neuron
+
+The module `sc_lif` above also fits wrappers without a bus. Each takes the
+states and the parameter inputs from `ports` and has the same inputs as the
+neuron.
+
+### Triple Redundancy
+
+```python
+from sc_neurocore.compiler.intelligence import generate_tmr_wrapper
+
+tmr = generate_tmr_wrapper(
+    "sc_lif",
+    data_width=ports.data_width,
+    state_vars=list(ports.states),
+    voter="majority",  # or "median" for the middle value of each state
+    params=params,
+)
+
+with open("sc_lif_tmr.v", "w") as f:
+    f.write(tmr)
+```
+
+`sc_lif_tmr` runs three copies of the neuron and votes on the outputs `v_voted`
+and `spike_out`. A flipped register bit in one copy does not reach them, and
+`seu_detected` is high while the outputs of the copies differ. The copies are
+not aligned again by themselves: a second flip in another copy can win the vote,
+so reset the neuron after an upset when its state has to stay exact. The voter
+exists once.
+
+The instances carry the attributes `keep_hierarchy` and `dont_touch`, because a
+synthesis tool may merge equal copies. Without the attributes Vivado 2025.2 built
+one neuron for all three: 17 flip-flops instead of 51 for a neuron with one 16-bit
+state. Yosys 0.33 merged only registers that depend on the inputs alone. With the
+attributes both kept all 51. Set the equivalent in a tool that does not know these
+names, count the registers after synthesis, and place each copy in a region of its
+own. The wrapper alone does not certify a design.
+
+---
+
 ## IP-XACT Packaging (Vivado IP Integrator)
 
 Generate IEEE 1685 IP-XACT XML for drag-and-drop integration in Vivado:

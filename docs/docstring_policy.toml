@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6014
+expected_file_count = 6019
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24087,3 +24087,23 @@ rationale = "Run the documented constraint examples and compare the named ports 
 [[file]]
 path = "src/sc_neurocore/compiler/constraint_gen.py"
 rationale = "Write timing constraints for the ports that the top module of an FPGA build declares."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/_neuron_instance.py"
+rationale = "Name the ports of the neuron module that a generated wrapper instantiates."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/tmr_wrapper.py"
+rationale = "Write three copies of a compiled neuron and a voter on their outputs."
+
+[[file]]
+path = "tests/wrapped_neuron_support.py"
+rationale = "Compile the neurons that the generated wrappers are simulated with."
+
+[[file]]
+path = "tests/test_neuron_instance_names.py"
+rationale = "Refuse names and widths that no compiled neuron module has."
+
+[[file]]
+path = "tests/test_guide_neuron_wrappers.py"
+rationale = "Follow the integration guide to its wrappers and simulate them beside the neuron."

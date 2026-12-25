@@ -13012,6 +13012,60 @@ str
 
 ---
 
+## Module `compiler.intelligence._neuron_instance`
+
+### Class `WrappedNeuron`
+A module compiled with ``control_ports=True`` as a wrapper sees it.
+
+Attributes
+----------
+module : str
+    Name of the neuron module.
+data_width : int
+    Bit width of ``I_t`` and of every state output.
+states : tuple of str
+    State names, without ``_out``.
+params : mapping of str to int
+    Bit width of every parameter input.
+
+- **word**()
+  - Return the type and range of a signed word of the neuron.
+- **inputs**()
+  - Return the declarations of the current and the parameter inputs.
+- **instance**(name, \*, clock, enable, current, suffix)
+  - Return the instance ``name`` and the wires that carry its outputs.
+
+### Function `wrapped_neuron(module_name, data_width, state_vars, params, *, own, suffixes)`
+Check the names and widths that a caller gives for a neuron module.
+
+Parameters
+----------
+module_name : str
+    Name of the neuron module.
+data_width : int
+    Bit width of the current and the states.
+state_vars : iterable of str or None
+    State names; ``None`` stands for the single state ``v``.
+params : mapping of str to int or None
+    Bit width by parameter input.
+own : iterable of str
+    Ports, signals and instances that the wrapper declares itself.
+suffixes : iterable of str
+    Suffixes that it passes to :meth:`WrappedNeuron.instance`.
+
+Returns
+-------
+WrappedNeuron
+    The names as Verilog identifiers.
+
+Raises
+------
+ValueError
+    If a width is not a positive integer, a name is no identifier, no state is
+    given or a name would be declared twice.
+
+---
+
 ## Module `compiler.intelligence.adiabatic_clocks`
 
 ### Class `AdiabaticPhase`
@@ -15304,27 +15358,43 @@ Perform static timing analysis on the dataflow graph.
 
 ## Module `compiler.intelligence.tmr_wrapper`
 
-### Function `generate_tmr_wrapper(module_name, *, data_width, state_vars, voter)`
-Generate a Triple Modular Redundancy wrapper for any neuron module.
+### Function `generate_tmr_wrapper(module_name, *, data_width, state_vars, voter, params)`
+Write three copies of a neuron module and a voter on their outputs.
 
-Instantiates three copies of the target module and a majority voter
-to mask Single Event Upsets (SEUs).
+A flipped bit in the registers of one copy does not reach the outputs. That
+copy keeps its own history afterwards, so ``seu_detected`` stays high until its
+outputs agree again; a reset aligns the copies. The voter itself is not
+tripled. The attributes ``keep_hierarchy`` and ``dont_touch`` ask the synthesis
+tool to leave the copies apart; without them it may build one copy for all three.
+Count the registers after synthesis, and place each copy in a region of its own.
 
 Parameters
 ----------
 module_name : str
-    Name of the inner neuron module to wrap.
+    Name of a neuron module compiled with ``control_ports=True``.
 data_width : int
     Data width of the inner module.
 state_vars : list&#91;str&#93;, optional
-    State variable names for output voting. Defaults to ``&#91;"v"&#93;``.
+    States to vote on, as :class:`~sc_neurocore.compiler.neuron_ports.NeuronPorts`
+    lists them. Defaults to ``&#91;"v"&#93;``.
 voter : str
-    Voter type: ``"majority"`` (2-of-3) or ``"median"`` (middle value).
+    Voter type for the states: ``"majority"`` (each bit 2-of-3) or ``"median"``
+    (middle value). The spike is voted by majority in both.
+params : mapping of str to int, optional
+    Bit width of every parameter input of the module, as
+    ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs.
 
 Returns
 -------
 str
-    Synthesisable Verilog TMR wrapper module.
+    Synthesisable module ``<module_name>_tmr`` with the inputs of the neuron and
+    the outputs ``<state>_voted``, ``spike_out`` and ``seu_detected``.
+
+Raises
+------
+ValueError
+    If the voter is unknown, a name is no identifier, a name would be declared
+    twice or a width is not a positive integer.
 
 ---
 
