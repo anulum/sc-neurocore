@@ -85,7 +85,12 @@ def test_parameter_override_requires_a_finite_json_number(
         hosted = '{"operation":' + json.dumps(operation) + ',"request":' + envelope + "}"
         direct_job = client.post("/api/analysis/jobs", content=ordinary, headers=headers)
         assert direct_job.status_code == 422, direct_job.text
-        assert direct_job.json()["detail"] == {"error": "invalid_analysis_payload"}
+        first = response.json()["detail"][0]
+        assert direct_job.json()["detail"] == {
+            "error": "invalid_analysis_payload",
+            "field": ".".join(first["loc"][1:]),
+            "reason": first["msg"],
+        }
 
         host_job = client.post("/api/studio/host-jobs", content=hosted, headers=headers)
         assert host_job.status_code == 422, host_job.text

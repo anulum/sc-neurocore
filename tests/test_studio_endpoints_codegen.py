@@ -111,6 +111,16 @@ class TestCodegenEndpoint:
         exported = client.post("/api/codegen", json={"mode": "ode", **request})
         assert exported.status_code == 200, exported.text
 
+    def test_codegen_refuses_a_model_that_cannot_be_constructed(self, client: TestClient) -> None:
+        """No script is handed out for parameters that the constructor of the model refuses."""
+        request = {"name": "AiharaMapNeuron", "params": {"k": 1.0}, "duration": 5}
+        run = client.post("/api/models/simulate", json=request)
+        assert run.json()["detail"]["field"] == "constructor"
+        exported = client.post("/api/codegen", json={"mode": "model", **request})
+        assert (exported.status_code, exported.json()) == (422, run.json())
+        accepted = {**request, "params": {"k": 0.5}}
+        assert client.post("/api/codegen", json={"mode": "model", **accepted}).status_code == 200
+
     def test_codegen_ode(self, client: TestClient) -> None:
         """An ODE export pins the equations and the initial state."""
         r = client.post(

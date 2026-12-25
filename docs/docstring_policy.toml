@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6097
+expected_file_count = 6098
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24419,3 +24419,7 @@ rationale = "Counts of real graphs, parsed and not, and sizes that are refused."
 [[file]]
 path = "tests/test_network_random_streams.py"
 rationale = "NumPy docstrings for the comparison of a network's random streams"
+
+[[file]]
+path = "tests/test_studio_analysis_job_refusals.py"
+rationale = "A refused analysis job names the reason of the direct route before it is stored."

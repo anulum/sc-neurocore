@@ -261,7 +261,12 @@ def test_macro_step_job_refuses_adjacent_clock_and_runs_exact_profile(tmp_path: 
         }
         invalid = client.post("/api/analysis/jobs", json=different_clock)
         assert invalid.status_code == 422, invalid.text
-        assert invalid.json()["detail"] == {"error": "invalid_analysis_payload"}
+        direct = client.post("/api/models/simulate", json=different_clock["payload"])
+        assert direct.status_code == 422, direct.text
+        assert invalid.json()["detail"] == {
+            **direct.json()["detail"],
+            "error": "invalid_analysis_payload",
+        }
         with sqlite3.connect(f"file:{root / 'job_ledger.sqlite3'}?mode=ro", uri=True) as ledger:
             assert ledger.execute("SELECT COUNT(*) FROM jobs").fetchone() == (0,)
 
@@ -402,18 +407,19 @@ def test_a_sweep_of_the_time_step_is_not_shortened(tmp_path: Path, first: float)
     assert record["result"]["x_values"] == [first, 0.375, 0.75 - first]
 
 
-def test_a_run_above_the_limit_of_a_job_is_refused_before_admission(tmp_path: Path) -> None:
+@pytest.mark.parametrize("analysis", ["simulate", *SWEEPS])
+def test_a_run_above_the_limit_of_a_job_is_refused_before_admission(
+    tmp_path: Path, analysis: str
+) -> None:
     """The refusal names no other route, because none runs it, and no job is stored."""
-    payload = {**LONG_RUN, "duration": 200_000.1}
+    payload = {**LONG_RUN, **SWEEPS.get(analysis, {}), "duration": 200_000.1}
     root = tmp_path / "jobs"
     with TestClient(
         create_app(StudioRuntimeSettings(job_root_path=str(root))),
         base_url="http://127.0.0.1",
         headers={"sec-fetch-site": "none"},
     ) as client:
-        refused = client.post(
-            "/api/analysis/jobs", json={"analysis": "simulate", "payload": payload}
-        )
+        refused = client.post("/api/analysis/jobs", json={"analysis": analysis, "payload": payload})
         assert refused.status_code == 422, refused.text
         assert refused.json()["detail"] == {
             "error": "experiment_rejected",

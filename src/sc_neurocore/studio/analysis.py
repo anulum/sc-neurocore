@@ -385,6 +385,116 @@ class HeatmapRefused(AuthoredRefusal):
         return {"error": "heatmap_refused", "reason": str(self), **self.detail}
 
 
+def heatmap_axes(
+    param_x: str,
+    x_min: float,
+    x_max: float,
+    x_steps: int,
+    param_y: str,
+    y_min: float,
+    y_max: float,
+    y_steps: int,
+) -> tuple[list[float], list[float]]:
+    """Return the values of both axes of a heatmap.
+
+    Parameters
+    ----------
+    param_x : str
+        Parameter of the x axis.
+    x_min : float
+        First value of the x axis.
+    x_max : float
+        Last value of the x axis.
+    x_steps : int
+        Number of values of the x axis.
+    param_y : str
+        Parameter of the y axis.
+    y_min : float
+        First value of the y axis.
+    y_max : float
+        Last value of the y axis.
+    y_steps : int
+        Number of values of the y axis.
+
+    Returns
+    -------
+    tuple[list[float], list[float]]
+        The values of the x axis and of the y axis.
+
+    Raises
+    ------
+    HeatmapRefused
+        The axes sweep one parameter, or an axis is empty or not finite.
+    """
+    if not param_x or not param_y or param_x == param_y:
+        raise HeatmapRefused("Choose two distinct heatmap parameters.")
+    if x_steps < 1 or y_steps < 1:
+        raise HeatmapRefused("Each heatmap axis needs at least one point.")
+    with np.errstate(invalid="ignore", over="ignore"):
+        x_vals: list[float] = np.linspace(x_min, x_max, x_steps).tolist()
+        y_vals: list[float] = np.linspace(y_min, y_max, y_steps).tolist()
+    if not all(math.isfinite(value) for value in (x_min, x_max, y_min, y_max, *x_vals, *y_vals)):
+        raise HeatmapRefused("Heatmap axes must contain only finite values.")
+    return x_vals, y_vals
+
+
+def heatmap_diagonal(
+    simulate_fn: Callable[..., dict[str, Any]],
+    base_config: dict[str, Any],
+    param_x: str,
+    x_min: float,
+    x_max: float,
+    x_steps: int,
+    param_y: str,
+    y_min: float,
+    y_max: float,
+    y_steps: int,
+) -> dict[str, Any]:
+    """Run every value of both axes of a heatmap once, and pass on the first refusal.
+
+    A grid is refused as a whole when one point is, so these runs find a value that no
+    grid can hold with as many runs as the longer axis has values.
+
+    Parameters
+    ----------
+    simulate_fn : Callable[..., dict[str, Any]]
+        Runs one point from the configuration and its ``params``.
+    base_config : dict[str, Any]
+        Run configuration shared by every point.
+    param_x : str
+        Parameter of the x axis.
+    x_min : float
+        First value of the x axis.
+    x_max : float
+        Last value of the x axis.
+    x_steps : int
+        Number of values of the x axis.
+    param_y : str
+        Parameter of the y axis.
+    y_min : float
+        First value of the y axis.
+    y_max : float
+        Last value of the y axis.
+    y_steps : int
+        Number of values of the y axis.
+
+    Returns
+    -------
+    dict[str, Any]
+        The number of runs, ``points``.
+    """
+    x_vals, y_vals = heatmap_axes(param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps)
+    points = max(x_steps, y_steps)
+    for index in range(points):
+        params = {
+            **(base_config.get("params") or {}),
+            param_x: x_vals[min(index, x_steps - 1)],
+            param_y: y_vals[min(index, y_steps - 1)],
+        }
+        simulate_fn(**{**base_config, "params": params})
+    return {"points": points}
+
+
 def heatmap_2d(
     simulate_fn: Callable[..., dict[str, Any]],
     base_config: dict[str, Any],
@@ -405,16 +515,7 @@ def heatmap_2d(
     each simulation. A caller can cancel by raising from that callback. A grid
     with any refused or failed observation is rejected without a rate matrix.
     """
-    if not param_x or not param_y or param_x == param_y:
-        raise HeatmapRefused("Choose two distinct heatmap parameters.")
-    if x_steps < 1 or y_steps < 1:
-        raise HeatmapRefused("Each heatmap axis needs at least one point.")
-    with np.errstate(invalid="ignore", over="ignore"):
-        x_vals: list[float] = np.linspace(x_min, x_max, x_steps).tolist()
-        y_vals: list[float] = np.linspace(y_min, y_max, y_steps).tolist()
-    if not all(math.isfinite(value) for value in (x_min, x_max, y_min, y_max, *x_vals, *y_vals)):
-        raise HeatmapRefused("Heatmap axes must contain only finite values.")
-
+    x_vals, y_vals = heatmap_axes(param_x, x_min, x_max, x_steps, param_y, y_min, y_max, y_steps)
     params = base_config.get("params") or {}
     rates: list[list[float]] = []
     failures: list[dict[str, object]] = []
@@ -634,6 +735,8 @@ __all__ = [
     "fi_curve_sweep",
     "frequency_response",
     "heatmap_2d",
+    "heatmap_axes",
+    "heatmap_diagonal",
     "nullclines_2d",
     "precision_compare",
     "sensitivity_analysis",

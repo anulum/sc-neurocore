@@ -79,10 +79,16 @@ def _refusal(response: Any, axis: str) -> None:
     )
 
 
-def _job_refusal(response: Any) -> None:
-    """Assert job submission's 422, which reports the payload invalid without its reason."""
+def _job_refusal(response: Any, axis: str) -> None:
+    """Assert job submission's 422, which names the axis without a span too."""
     assert response.status_code == 422, response.text
-    assert response.json() == {"detail": {"error": "invalid_analysis_payload"}}
+    assert response.json()["detail"] == {
+        "error": "invalid_analysis_payload",
+        "reason": (
+            f"{axis} axis bounds must differ: equal minimum and maximum would run "
+            f"every point of the {axis} axis on one parameter value"
+        ),
+    }
 
 
 def _jobs(root: Path) -> int:
@@ -104,7 +110,8 @@ def test_a_bifurcation_sweep_without_span_is_refused(
     payload = {**BIFURCATION, "sweep_min": bound, "sweep_max": bound}
     _refusal(client.post("/api/bifurcation", json=payload), "sweep")
     _job_refusal(
-        client.post("/api/analysis/jobs", json={"analysis": "bifurcation", "payload": payload})
+        client.post("/api/analysis/jobs", json={"analysis": "bifurcation", "payload": payload}),
+        "sweep",
     )
     assert _jobs(root) == 0
 
@@ -116,7 +123,8 @@ def test_a_heatmap_axis_without_span_is_refused(studio: tuple[TestClient, Path],
     payload = {**HEATMAP, f"{axis}_min": -70.0, f"{axis}_max": -70.0}
     _refusal(client.post("/api/heatmap", json=payload), axis)
     _job_refusal(
-        client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload})
+        client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload}),
+        axis,
     )
     assert _jobs(root) == 0
 

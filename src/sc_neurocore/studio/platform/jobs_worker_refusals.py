@@ -81,7 +81,17 @@ AEDAT2_IMPORT_REFUSED = (
 HEATMAP_INCOMPLETE_MESSAGE = (
     "The heatmap could not measure every requested point. Check both sweep parameters and ranges."
 )
+ANALYSIS_INPUT_REFUSED = (
+    "The model or the equations refused an input of this analysis. "
+    "Check the parameters, the drive and the swept range."
+)
+ANALYSIS_RUN_FAILED = (
+    "A run of this analysis could not compute a finite result. "
+    "Check the parameters, the timestep and the swept range."
+)
 _MESSAGES = {
+    "analysis_input": ANALYSIS_INPUT_REFUSED,
+    "analysis_run": ANALYSIS_RUN_FAILED,
     "heatmap_incomplete": HEATMAP_INCOMPLETE_MESSAGE,
     "aedat2_unavailable": AEDAT2_UNAVAILABLE,
     "aedat31_unavailable": AEDAT31_UNAVAILABLE,
@@ -162,6 +172,25 @@ class SpikeLogWireRefused(StudioJobRefused):
         self.offset = offset
 
 
+class WorkerRunRefused(AuthoredRefusal):
+    """Pair a sentence of the worker vocabulary with the diagnostic that it stands for.
+
+    The sentence is what a caller reads; the text of the exception is the diagnostic,
+    which stays in the custody of the job.
+
+    Parameters
+    ----------
+    sentence : str
+        A sentence of the reviewed vocabulary.
+    diagnostic : str
+        The refusal or failure of the run itself.
+    """
+
+    def __init__(self, sentence: str, *, diagnostic: str) -> None:
+        super().__init__(diagnostic)
+        self.sentence = sentence
+
+
 def worker_refusal_code(error: BaseException) -> str | None:
     """Encode only a typed authored refusal in the reviewed worker vocabulary.
 
@@ -175,6 +204,8 @@ def worker_refusal_code(error: BaseException) -> str | None:
     str or None
         Finite refusal code, or no code for an unmarked or cross-domain fault.
     """
+    if isinstance(error, WorkerRunRefused):
+        return _CODES.get(error.sentence)
     return _CODES.get(str(error)) if isinstance(error, AuthoredRefusal) else None
 
 

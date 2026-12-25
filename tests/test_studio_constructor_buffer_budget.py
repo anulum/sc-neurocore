@@ -99,7 +99,12 @@ def test_model_admission_does_not_reserve_jobs_for_an_over_budget_run(
     assert initial.status_code == 200, initial.text
     analysis = client.post("/api/analysis/jobs", json={"analysis": "simulate", "payload": request})
     assert analysis.status_code == 422, analysis.text
-    assert analysis.json()["detail"] == {"error": "invalid_analysis_payload"}
+    assert analysis.json()["detail"] == {
+        "error": "invalid_analysis_payload",
+        "model": HYBRID,
+        "field": "params",
+        "reason": f"model buffers exceed the {ELEMENT_LIMIT} element limit",
+    }
     hosted = client.post(
         "/api/studio/host-jobs", json={"operation": "simulate", "request": request}
     )

@@ -2251,6 +2251,7 @@ jobs:
             --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
             tests/test_studio_experiment_http.py \
             tests/test_studio_analysis_jobs.py \
+            tests/test_studio_analysis_job_refusals.py \
             tests/test_studio_analysis_analysis_endpoints.py \
             tests/test_studio_endpoints_analysis_budget.py \
             tests/test_studio_model_simulate_http_contract.py \
@@ -2604,6 +2605,7 @@ jobs:
           python -m coverage run -m pytest --no-cov -q --basetemp="$namespace/pytest" \
             --junitxml="$namespace/cases.xml" \
             tests/test_studio_analysis_jobs.py \
+            tests/test_studio_analysis_job_refusals.py \
             tests/test_studio_analysis_parameter_admission.py \
             tests/test_studio_analysis_simulation_protocols.py \
             tests/test_studio_analysis_firing_classifier.py::test_sinusoidal_catalogue_bursts_report_relative_variability_and_physical_gaps\

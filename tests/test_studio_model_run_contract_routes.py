@@ -565,7 +565,12 @@ def test_integer_drive_refusal_precedes_durable_job_admission(tmp_path: Path) ->
             },
         )
         assert result.status_code == 422, result.text
-        assert result.json()["detail"] == {"error": "invalid_analysis_payload"}
+        assert result.json()["detail"] == {
+            "error": "invalid_analysis_payload",
+            "model": "IntegerQIFNeuron",
+            "field": "current",
+            "reason": "integer drive value cannot be represented exactly in float64",
+        }
         assert not app.state.studio_job_manager.list_records()
 
 
@@ -664,18 +669,27 @@ def test_existing_model_rule_arrives_verbatim(
         assert detail["reason"] == f"PoissonNeuron accepts a seed in [0, 65535]; received {seed}"
 
 
-def test_invalid_model_signature_metadata_has_an_authored_http_reason(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Refuse real introspection failure caused by corrupt metadata on a catalogue step."""
-    monkeypatch.setattr(
-        AdaptiveThresholdIFNeuron.step, "__signature__", "caller-text-xyz", raising=False
+def test_a_step_without_a_signature_has_an_authored_http_reason(tmp_path: Path) -> None:
+    """Refuse a step whose signature Python cannot read, without the words of the interpreter.
+
+    The installation's own copy of the model binds a compiled method that
+    publishes no signature.
+    """
+    module = "neurons/models/adaptive_threshold_if.py"
+    source = linked_installation(
+        tmp_path / "installation", real_files=["neurons/model_catalogue.py", module, *_RUN_CONTRACT]
     )
-    response = client.post(
-        "/api/models/simulate", json={"model_name": "AdaptiveThresholdIFNeuron", "duration": 1.0}
+    with (source / "sc_neurocore" / module).open("a", encoding="utf-8") as model:
+        model.write("\nAdaptiveThresholdIFNeuron.step = dict.update\n")
+
+    answer = _simulate_in_installation(
+        source,
+        tmp_path / "storage",
+        {"model_name": "AdaptiveThresholdIFNeuron", "duration": 1.0},
     )
-    assert response.status_code == 422
-    assert response.json() == {
+
+    assert answer["status"] == 422, answer
+    assert answer["body"] == {
         "detail": {
             "error": "invalid_model_input",
             "model": "AdaptiveThresholdIFNeuron",
@@ -683,7 +697,6 @@ def test_invalid_model_signature_metadata_has_an_authored_http_reason(
             "reason": "model step signature is unavailable",
         }
     }
-    assert "caller-text-xyz" not in response.text
 
 
 @pytest.mark.parametrize("dt", [0.25, 1.0, 2.0])

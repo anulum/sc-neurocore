@@ -21,6 +21,7 @@ from sc_neurocore.studio.analysis import (
     bifurcation_sweep,
     fi_curve_sweep,
     heatmap_2d,
+    heatmap_diagonal,
     sensitivity_analysis,
 )
 from sc_neurocore.studio.analysis_manifest import (
@@ -31,6 +32,7 @@ from sc_neurocore.studio.api.schemas import (
     BifurcationRequest,
     FICurveRequest,
     FreqResponseRequest,
+    HeatmapRequest,
     ModelSimulateRequest,
     SensitivityRequest,
     SimulateRequest,
@@ -38,6 +40,7 @@ from sc_neurocore.studio.api.schemas import (
 from sc_neurocore.studio.experiment_spec import (
     ExperimentRejected,
     ExperimentSpec,
+    first_step_arguments,
     resolve_model_experiment,
     resolve_ode_experiment,
 )
@@ -315,6 +318,27 @@ def _attach_analysis_metadata(
     )
 
 
+def _run_arguments(spec: ExperimentSpec, first_step: bool) -> dict[str, Any]:
+    """Return the arguments of a whole run of an experiment, or of its first step."""
+    return first_step_arguments(spec) if first_step else spec.run_kwargs
+
+
+def _measure_fi_curve(
+    request: FICurveRequest, config: dict[str, Any], *, max_steps: int, first_step: bool = False
+) -> dict[str, Any]:
+    """Run every current of the curve from one resolved trial."""
+    start = {**config, "current": request.i_min}
+    if request.model_name:
+        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
+        simulate_point = partial(simulate_model, **_run_arguments(spec, first_step))
+    else:
+        spec = resolve_ode_experiment(start, max_steps=max_steps)
+        simulate_point = partial(simulate, **_run_arguments(spec, first_step))
+    result = fi_curve_sweep(simulate_point, request.i_min, request.i_max, request.i_steps)
+    result["randomness"] = spec.to_public_dict()["randomness"]
+    return result
+
+
 def run_fi_curve_analysis(request: FICurveRequest, *, max_steps: int = MAX_STEPS) -> dict[str, Any]:
     """Resolve one trial for the sweep and reset to it at each current.
 
@@ -331,16 +355,31 @@ def run_fi_curve_analysis(request: FICurveRequest, *, max_steps: int = MAX_STEPS
         The measured analysis with its trial and its metadata.
     """
     config = request.model_dump()
-    start = {**config, "current": request.i_min}
-    if request.model_name:
-        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
-        simulate_point = partial(simulate_model, **spec.run_kwargs)
-    else:
-        spec = resolve_ode_experiment(start, max_steps=max_steps)
-        simulate_point = partial(simulate, **spec.run_kwargs)
-    result = fi_curve_sweep(simulate_point, request.i_min, request.i_max, request.i_steps)
-    result["randomness"] = spec.to_public_dict()["randomness"]
+    result = _measure_fi_curve(request, config, max_steps=max_steps)
     return _attach_analysis_metadata("fi_curve", config, result)
+
+
+def _measure_sensitivity(
+    request: SensitivityRequest, config: dict[str, Any], *, max_steps: int, first_step: bool = False
+) -> dict[str, Any]:
+    """Run the base configuration and both perturbations of every parameter."""
+    spec = (
+        resolve_model_experiment({**config, "name": request.model_name}, max_steps=max_steps)
+        if request.model_name
+        else resolve_ode_experiment(config, max_steps=max_steps)
+    )
+    arguments = _run_arguments(spec, first_step)
+
+    def simulate_point(*, params: dict[str, float | int]) -> dict[str, Any]:
+        if spec.source == "model":
+            baseline = arguments["param_overrides"] or {}
+            return simulate_model(**{**arguments, "param_overrides": {**baseline, **params}})
+        return simulate(**{**arguments, "params": params})
+
+    params = request.perturbation_parameters()
+    result = sensitivity_analysis(simulate_point, {"params": params}, list(params))
+    result["randomness"] = spec.to_public_dict()["randomness"]
+    return result
 
 
 def run_sensitivity_analysis(
@@ -361,21 +400,7 @@ def run_sensitivity_analysis(
         The measured analysis with its trial and its metadata.
     """
     config = request.model_dump()
-    spec = (
-        resolve_model_experiment({**config, "name": request.model_name}, max_steps=max_steps)
-        if request.model_name
-        else resolve_ode_experiment(config, max_steps=max_steps)
-    )
-
-    def simulate_point(*, params: dict[str, float | int]) -> dict[str, Any]:
-        if spec.source == "model":
-            baseline = spec.run_kwargs["param_overrides"] or {}
-            return simulate_model(**{**spec.run_kwargs, "param_overrides": {**baseline, **params}})
-        return simulate(**{**spec.run_kwargs, "params": params})
-
-    params = request.perturbation_parameters()
-    result = sensitivity_analysis(simulate_point, {"params": params}, list(params))
-    result["randomness"] = spec.to_public_dict()["randomness"]
+    result = _measure_sensitivity(request, config, max_steps=max_steps)
     return _attach_analysis_metadata("sensitivity", config, result)
 
 
@@ -424,10 +449,12 @@ def _run_parameter_sweep(
     *,
     seed_axis: bool,
     max_steps: int,
+    first_step: bool,
 ) -> dict[str, Any]:
     """Measure a sweep with one resolved trial or an explicit seed coordinate."""
     model_name = request.get("model_name")
-    spec: ExperimentSpec | None = None
+    arguments: dict[str, Any] | None = None
+    first_dt = 0.0
     randomness: dict[str, Any] = {}
     if seed_axis:
         randomness = {
@@ -440,8 +467,8 @@ def _run_parameter_sweep(
         }
 
     def simulate_point(**point: Any) -> dict[str, Any]:
-        nonlocal spec, randomness
-        if spec is None:
+        nonlocal arguments, first_dt, randomness
+        if arguments is None:
             if model_name:
                 spec = resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
             else:
@@ -449,22 +476,46 @@ def _run_parameter_sweep(
                     {**point, "dt": resolve_request_timestep(point.get("dt"))},
                     max_steps=max_steps,
                 )
+            arguments, first_dt = _run_arguments(spec, first_step), spec.dt
             if not seed_axis:
                 randomness = spec.to_public_dict()["randomness"]
         params = point["params"]
         if model_name:
             if randomness["seed"] is not None:
                 params = {**params, "seed": randomness["seed"]}
-            run = simulate_model(**{**spec.run_kwargs, "param_overrides": params})
-            if run["effective_inputs"]["step_ms"] < spec.dt:
+            run = simulate_model(**{**arguments, "param_overrides": params})
+            if run["effective_inputs"]["step_ms"] < first_dt:
                 # A shorter swept time step needs more steps than the first point did.
                 resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
             return run
-        return simulate(**{**spec.run_kwargs, "params": params})
+        return simulate(**{**arguments, "params": params})
 
     result = sweep(simulate_point)
     result["randomness"] = randomness
     return result
+
+
+def _measure_bifurcation(
+    request: BifurcationRequest, config: dict[str, Any], *, max_steps: int, first_step: bool = False
+) -> dict[str, Any]:
+    """Run every value of the swept parameter."""
+    seed_axis = validate_parameter_sweep_trial(config, request.sweep_param)
+    if seed_axis and max(abs(request.sweep_min), abs(request.sweep_max)) >= 2**53:
+        raise ExperimentRejected(
+            field="seed", reason="a seed axis must stay within the exact integer range of the plot"
+        )
+    sweep = partial(
+        bifurcation_sweep,
+        base_config=config,
+        param_name=request.sweep_param,
+        param_min=request.sweep_min,
+        param_max=request.sweep_max,
+        n_values=request.sweep_steps,
+        variable=request.variable,
+    )
+    return _run_parameter_sweep(
+        config, sweep, seed_axis=seed_axis, max_steps=max_steps, first_step=first_step
+    )
 
 
 def run_bifurcation_analysis(
@@ -483,29 +534,27 @@ def run_bifurcation_analysis(
     -------
     dict[str, Any]
         The measured analysis with its trial and its metadata.
-
-    Raises
-    ------
-    ExperimentRejected
-        A swept seed is no exact integer of the plot, or competes with another one.
     """
     config = request.model_dump()
-    seed_axis = validate_parameter_sweep_trial(config, request.sweep_param)
-    if seed_axis and max(abs(request.sweep_min), abs(request.sweep_max)) >= 2**53:
-        raise ExperimentRejected(
-            field="seed", reason="a seed axis must stay within the exact integer range of the plot"
-        )
-    sweep = partial(
-        bifurcation_sweep,
-        base_config=config,
-        param_name=request.sweep_param,
-        param_min=request.sweep_min,
-        param_max=request.sweep_max,
-        n_values=request.sweep_steps,
-        variable=request.variable,
-    )
-    result = _run_parameter_sweep(config, sweep, seed_axis=seed_axis, max_steps=max_steps)
+    result = _measure_bifurcation(request, config, max_steps=max_steps)
     return _attach_analysis_metadata("bifurcation", config, result)
+
+
+def _heatmap_grid(request: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the two axes of a heatmap request."""
+    return {
+        name: request[name]
+        for name in (
+            "param_x",
+            "x_min",
+            "x_max",
+            "x_steps",
+            "param_y",
+            "y_min",
+            "y_max",
+            "y_steps",
+        )
+    }
 
 
 def run_heatmap_analysis(
@@ -531,18 +580,43 @@ def run_heatmap_analysis(
         The measured analysis with its trial and its metadata.
     """
     seed_axis = validate_parameter_sweep_trial(request, request["param_x"], request["param_y"])
-    sweep = partial(
-        heatmap_2d,
-        base_config=request,
-        param_x=request["param_x"],
-        x_min=request["x_min"],
-        x_max=request["x_max"],
-        x_steps=request["x_steps"],
-        param_y=request["param_y"],
-        y_min=request["y_min"],
-        y_max=request["y_max"],
-        y_steps=request["y_steps"],
-        progress=progress,
+    sweep = partial(heatmap_2d, base_config=request, **_heatmap_grid(request), progress=progress)
+    result = _run_parameter_sweep(
+        request, sweep, seed_axis=seed_axis, max_steps=max_steps, first_step=False
     )
-    result = _run_parameter_sweep(request, sweep, seed_axis=seed_axis, max_steps=max_steps)
     return _attach_analysis_metadata("heatmap", request, result)
+
+
+def require_first_steps(
+    request: FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest,
+    *,
+    max_steps: int = MAX_STEPS,
+) -> None:
+    """Compute the first step of the runs of an analysis, and pass on what they refuse.
+
+    A name that a model does not have, a value that its constructor refuses and an equation
+    that cannot be computed fail in the first step of a run. Every value of a swept axis is
+    tried once; nothing of it is a measurement, so nothing is returned.
+
+    Parameters
+    ----------
+    request : FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest
+        The validated request.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+    """
+    config = request.model_dump()
+    if isinstance(request, FICurveRequest):
+        _measure_fi_curve(request, config, max_steps=max_steps, first_step=True)
+    elif isinstance(request, BifurcationRequest):
+        _measure_bifurcation(request, config, max_steps=max_steps, first_step=True)
+    elif isinstance(request, SensitivityRequest):
+        _measure_sensitivity(request, config, max_steps=max_steps, first_step=True)
+    else:
+        _run_parameter_sweep(
+            config,
+            partial(heatmap_diagonal, base_config=config, **_heatmap_grid(config)),
+            seed_axis=validate_parameter_sweep_trial(config, request.param_x, request.param_y),
+            max_steps=max_steps,
+            first_step=True,
+        )

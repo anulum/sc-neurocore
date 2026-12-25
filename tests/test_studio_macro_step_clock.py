@@ -166,7 +166,7 @@ print(json.dumps({
         "/api/models/simulate": [422, detail],
         "/api/export/replay-pack": [422, detail],
         "/api/characterize": [422, detail],
-        "/api/analysis/jobs": [422, {"error": "invalid_analysis_payload"}],
+        "/api/analysis/jobs": [422, {**detail, "error": "invalid_analysis_payload"}],
     }
     assert not outcome["graph"]["valid"]
     assert [issue["field"] for issue in outcome["graph"]["issues"]] == ["populations[0].dt"]

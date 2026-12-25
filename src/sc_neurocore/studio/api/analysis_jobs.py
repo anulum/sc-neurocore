@@ -15,10 +15,12 @@ from typing import Any, Literal
 
 from pydantic import ValidationError
 
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis import HeatmapRefused
 from sc_neurocore.studio.api.analysis_guards import (
     heatmap_cost_factors,
+    require_first_steps,
     run_bifurcation_analysis,
     run_fi_curve_analysis,
     run_heatmap_analysis,
@@ -36,34 +38,87 @@ from sc_neurocore.studio.api.schemas import (
 )
 from sc_neurocore.studio.experiment_spec import (
     JOB_MAX_STEPS,
+    ExperimentRejected,
+    require_first_step,
     resolve_experiment,
     run_experiment,
     validate_analysis_trial,
     validate_simulation_admission,
 )
-from sc_neurocore.studio.model_run_contract import ModelInputError
+from sc_neurocore.studio.model_run_contract import ModelInputError, ModelSimulationFailure
 from sc_neurocore.studio.evidence_receipt import attach_evidence_receipt
 from sc_neurocore.studio.evidence_scope import simulation_scope
 from sc_neurocore.studio.simulation_manifest import build_simulation_run_manifest
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRejected
-from sc_neurocore.studio.platform.jobs_worker_refusals import HEATMAP_INCOMPLETE_MESSAGE
+from sc_neurocore.studio.platform.jobs_worker_refusals import (
+    ANALYSIS_INPUT_REFUSED,
+    ANALYSIS_RUN_FAILED,
+    HEATMAP_INCOMPLETE_MESSAGE,
+    WorkerRunRefused,
+)
 from sc_neurocore.studio.platform.studio_job_service import StudioJobService
 
 AnalysisKind = Literal["fi_curve", "bifurcation", "heatmap", "sensitivity", "simulate"]
+_SWEEP_REQUESTS: dict[
+    str, type[FICurveRequest | BifurcationRequest | HeatmapRequest | SensitivityRequest]
+] = {
+    "fi_curve": FICurveRequest,
+    "bifurcation": BifurcationRequest,
+    "heatmap": HeatmapRequest,
+    "sensitivity": SensitivityRequest,
+}
 
 
 class AnalysisJobValidationError(ValueError):
-    """Raised when an analysis job request payload is invalid."""
+    """Raised when an analysis job request payload is invalid.
 
-    def __init__(self, code: str) -> None:
+    Parameters
+    ----------
+    code : str
+        Stable code of the refusal, which is also the text of the exception.
+    model : str | None, default=None
+        The model that the refusal is about.
+    field : str | None, default=None
+        The refused field of the payload.
+    reason : str | None, default=None
+        Authored explanation, as the direct route of the analysis gives it.
+    """
+
+    def __init__(
+        self,
+        code: str,
+        *,
+        model: str | None = None,
+        field: str | None = None,
+        reason: str | None = None,
+    ) -> None:
         super().__init__(code)
         self.code = code
+        self.model = model
+        self.field = field
+        self.reason = reason
 
     def to_public_detail(self) -> dict[str, str]:
-        """Return a path-free public error detail."""
-        return {"error": self.code}
+        """Return the path-free code with every part of the reason that is known."""
+        parts = {"model": self.model, "field": self.field, "reason": self.reason}
+        return {"error": self.code, **{name: text for name, text in parts.items() if text}}
+
+
+def _explained(refusal: Exception) -> dict[str, str | None]:
+    """Return the model, the field and the reason of a refused payload."""
+    if isinstance(refusal, ValidationError):
+        first = refusal.errors(include_url=False, include_context=False, include_input=False)[0]
+        return {
+            "field": ".".join(str(part) for part in first["loc"]),
+            "reason": first["msg"].removeprefix("Value error, "),
+        }
+    if isinstance(refusal, ModelInputError):
+        return {"model": refusal.model, "field": refusal.field, "reason": refusal.reason}
+    if isinstance(refusal, ModelSimulationFailure):
+        return {"model": refusal.model, "reason": refusal.diagnostic}
+    return {"reason": str(refusal)}
 
 
 def validate_analysis_job_request(
@@ -139,7 +194,40 @@ def validate_analysis_job_request(
             sens_body.dt,
         )
     except (ModelInputError, ValidationError) as exc:
-        raise AnalysisJobValidationError("invalid_analysis_payload") from exc
+        raise AnalysisJobValidationError("invalid_analysis_payload", **_explained(exc)) from exc
+
+
+def require_analysis_starts(analysis: AnalysisKind, payload_dump: dict[str, Any]) -> None:
+    """Refuse an analysis whose runs fail before or in their first step.
+
+    A worker reports a refusal only by a sentence of its fixed vocabulary, so the refusals
+    that the inputs alone decide are found here, before a job is admitted. The steps replay
+    the default seed, because the seed of a fresh trial is drawn by the worker alone.
+
+    Parameters
+    ----------
+    analysis : AnalysisKind
+        The kind of the analysis.
+    payload_dump : dict[str, Any]
+        The validated payload.
+
+    Raises
+    ------
+    AnalysisJobValidationError
+        A run refuses its inputs, with the reason that the direct route gives.
+    """
+    replay = {**payload_dump, "trial": "replay"}
+    try:
+        if analysis == "simulate":
+            require_first_step(resolve_experiment(replay, max_steps=JOB_MAX_STEPS))
+        else:
+            require_first_steps(
+                _SWEEP_REQUESTS[analysis].model_validate(replay), max_steps=JOB_MAX_STEPS
+            )
+    except (EquationRefusal, HeatmapRefused, ModelInputError, ModelSimulationFailure) as refusal:
+        raise AnalysisJobValidationError(
+            "invalid_analysis_payload", **_explained(refusal)
+        ) from refusal
 
 
 def run_analysis_job_task(
@@ -147,7 +235,38 @@ def run_analysis_job_task(
     payload_dump: dict[str, Any],
     _job_context: StudioJobContext,
 ) -> dict[str, object]:
-    """Execute one validated analysis payload and return a public result dict."""
+    """Execute one validated analysis payload and return a public result dict.
+
+    Parameters
+    ----------
+    analysis : AnalysisKind
+        The kind of the analysis.
+    payload_dump : dict[str, Any]
+        The validated payload.
+    _job_context : StudioJobContext
+        Context of the worker, which no analysis needs.
+
+    Returns
+    -------
+    dict[str, object]
+        The result as the direct route gives it.
+
+    Raises
+    ------
+    WorkerRunRefused
+        A run refuses its inputs or cannot compute a finite result. The caller reads a
+        sentence that says which; the diagnostic stays in custody.
+    """
+    try:
+        return _run_analysis(analysis, payload_dump)
+    except (EquationRefusal, ExperimentRejected, ModelInputError) as refusal:
+        raise WorkerRunRefused(ANALYSIS_INPUT_REFUSED, diagnostic=str(refusal)) from refusal
+    except ModelSimulationFailure as failure:
+        raise WorkerRunRefused(ANALYSIS_RUN_FAILED, diagnostic=str(failure)) from failure
+
+
+def _run_analysis(analysis: AnalysisKind, payload_dump: dict[str, Any]) -> dict[str, object]:
+    """Run the selected analysis up to the step limit of a job."""
     if analysis == "simulate":
         spec = resolve_experiment(payload_dump, max_steps=JOB_MAX_STEPS)
         result = run_experiment(spec)
@@ -262,6 +381,7 @@ def submit_analysis_job(
         Every job slot and queue place is taken; the request itself is valid.
     """
     analysis, payload_dump, sim_count, duration, dt = validate_analysis_job_request(req)
+    require_analysis_starts(analysis, payload_dump)
 
     try:
         record = job_manager.submit_process_task(

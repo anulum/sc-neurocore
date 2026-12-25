@@ -864,12 +864,35 @@ def resolve_experiment(
     return resolve_model_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
 
 
+def first_step_arguments(spec: ExperimentSpec) -> dict[str, Any]:
+    """Return the arguments of a run that computes only the first step of an experiment.
+
+    The step gets the first sample of the run's own drive. The duration stays, so that a
+    sweep of the time step refuses a step that no longer fits into it.
+
+    Parameters
+    ----------
+    spec : ExperimentSpec
+        The resolved experiment.
+
+    Returns
+    -------
+    dict[str, Any]
+        The run arguments of the experiment, stopped after one step of that drive.
+    """
+    run = spec.run_kwargs
+    drive = _make_current_trace(
+        run["protocol"], run["current"], spec.n_steps, dt=spec.dt, frequency_hz=run["frequency_hz"]
+    )
+    return {**run, "protocol": "constant", "current": float(drive[0]), "max_steps": 1}
+
+
 def require_first_step(spec: ExperimentSpec) -> None:
-    """Compute the first step of an equation run, and pass on what it refuses.
+    """Compute the first step of a run, and pass on what it refuses.
 
     An equation that cannot be read, or that names a value nobody gave, fails in the first
-    step of every run. The step gets the first sample of the run's own drive. A catalogue
-    model has no texts of its own, so nothing is computed for one.
+    step of every run, and a catalogue model checks its parameters together only when it is
+    constructed for one.
 
     Parameters
     ----------
@@ -880,19 +903,18 @@ def require_first_step(spec: ExperimentSpec) -> None:
     ------
     EquationRefusal
         An equation, the threshold or the reset cannot be read.
+    ModelInputError
+        The constructor of the model refuses the parameters.
     ModelSimulationFailure
         The first step cannot be computed.
     """
+    from sc_neurocore.studio.model_simulate import simulate_model
     from sc_neurocore.studio.simulation import simulate
 
-    if spec.source != "ode":
-        return
-    run = spec.run_kwargs
-    drive = _make_current_trace(
-        run["protocol"], run["current"], spec.n_steps, dt=spec.dt, frequency_hz=run["frequency_hz"]
-    )
-    first = {"protocol": "constant", "current": float(drive[0]), "duration": spec.dt}
-    simulate(**{**run, **first})
+    if spec.source == "model":
+        simulate_model(**first_step_arguments(spec))
+    else:
+        simulate(**first_step_arguments(spec))
 
 
 def run_experiment(spec: ExperimentSpec) -> dict[str, Any]:
@@ -921,6 +943,7 @@ __all__ = [
     "SIMULATION_JOB_ROUTE",
     "ExperimentRejected",
     "ExperimentSpec",
+    "first_step_arguments",
     "require_first_step",
     "resolve_experiment",
     "resolve_model_experiment",

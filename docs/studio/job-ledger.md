@@ -189,6 +189,28 @@ job records identify `execution_model: process`. Completed heatmaps index rates
 by y row and x column. A refused or failed simulation makes the job fail
 and the public error directs callers to check the sweep parameters and ranges.
 
+Before a job is admitted, Studio computes the first step of its runs: of a
+simulation, of every current or swept value, of both perturbations of every
+parameter, and of a heatmap so many runs that every value of both axes occurs
+once. A name that the model does not have, a value that its constructor
+refuses, an equation that cannot be read or computed, a run of more steps than
+a job may take and a wrong field are answered with HTTP 422, and no job is
+stored:
+
+```json
+{
+  "error": "invalid_analysis_payload",
+  "model": "AiharaMapNeuron",
+  "field": "constructor",
+  "reason": "model constructor rejected the supplied parameters"
+}
+```
+
+`reason` is the text that the direct route of the analysis gives. `model` and
+`field` are present when the refusal is about one. A fault that only a later
+step or another pair of heatmap values shows ends the job, and its public error
+says whether an input was refused or a run could not compute a finite result.
+
 Candidate simulation and reference review use two registered requester-owned
 process tasks in the `analysis` resource class. Their HTTP entrypoints return
 `studio.candidate.job.v1` admission receipts, with exact request and canonical

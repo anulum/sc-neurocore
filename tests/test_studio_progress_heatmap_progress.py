@@ -678,13 +678,15 @@ def test_bad_parameter_cannot_complete_as_silence(client: TestClient) -> None:
         "reason": "Invalid simulation input",
     }
     assert "result" not in frame
-    job = _job(client, body)
-    assert job["status"] == "failed", job
-    assert job["error"] == (
-        "The heatmap could not measure every requested point. Check both sweep parameters and ranges."
-    )
-    assert job["result"] is None
-    assert job["artifacts"] == []
+    job = client.post("/api/analysis/jobs", json={"analysis": "heatmap", "payload": body})
+    assert job.status_code == 422, job.text
+    assert job.json()["detail"] == {
+        "error": "invalid_analysis_payload",
+        "model": GRID["model_name"],
+        "field": "params.unknown_param",
+        "reason": "unknown parameter",
+    }
+    assert client.get("/api/studio/jobs").json()["jobs"] == []
 
 
 @pytest.mark.parametrize(
