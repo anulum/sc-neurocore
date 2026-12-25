@@ -2807,6 +2807,8 @@ export interface ProgressMessage {
   step?: string;
   pct?: number;
   msg?: string;
+  /** Beside the `msg` of an error: what the HTTP route answers when it refuses the same request. */
+  detail?: unknown;
   result?: unknown;
 }
 

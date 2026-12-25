@@ -74,6 +74,12 @@ Studio names every such field and the rule it breaks, for example
 `dt: Input should be greater than 0`. Several faults are separated by
 semicolons. A place inside a field is written with dots, as in `params.tau`.
 
+A value of the right form that the service cannot use is named in the same way,
+for example `params.nonsense: unknown parameter`. A direct run, an analysis job
+and a live characterisation give the same sentence. If the reason names the
+field itself, it stands alone. A model that the service does not have is named:
+`NoSuchNeuron: unknown model`.
+
 An equation, threshold or reset that the reader refuses is answered with the
 reason and the text to repair, for example
 `Invalid equation syntax: 'v >'`. Every route that runs equations gives it, the

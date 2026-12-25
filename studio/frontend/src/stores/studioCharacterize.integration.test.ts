@@ -256,6 +256,18 @@ describe("over the progress socket", () => {
     expect(get()).toMatchObject(nothingShown);
   }, 60_000);
 
+  it("names the value that the service refuses and the reason", async () => {
+    const refusalOf = async (change: Partial<ReturnType<typeof get>>) => {
+      useStudioStore.setState(change);
+      get().runCharacterize();
+      await ended();
+      return get().error;
+    };
+    expect(await refusalOf({ modelParams: { a: 1, nonsense: 2 } })).toBe("params.nonsense: unknown parameter");
+    expect(await refusalOf({ modelParams: { a: 1 }, duration: -1 })).toBe("duration: Input should be greater than 0");
+    expect(seen).toMatchObject({ submitted: 2, http: 0 });
+  }, 60_000);
+
   it("names an input that is no number, before a run and in the middle of one", async () => {
     useStudioStore.setState({ dt: Number.NaN });
     expect(() => { get().runCharacterize(); }).not.toThrow();

@@ -101,6 +101,21 @@ function shapeFault(fault: unknown): string {
 }
 
 /**
+ * Say why one value was refused, with the place that it stands in.
+ *
+ * A reason such as "unknown parameter" means nothing without its place. One that names the place itself stands alone, and
+ * a model that the service does not know is named by its name.
+ *
+ * @param reason - What the service says of the value.
+ * @param detail - The refusal it stands in, which may have the `field` and the `model`.
+ * @returns The sentence.
+ */
+function placedReason(reason: string, { field, model }: Record<string, unknown>): string {
+  const place = field === "name" && typeof model === "string" ? model : field;
+  return typeof place !== "string" || place === "" || reason.split(/[^\w.]+|\.(?!\w)/).includes(place) ? reason : `${place}: ${reason}`;
+}
+
+/**
  * Read a displayable sentence out of a server's `detail`.
  *
  * A numerical model failure arrives as structured fields (`model`, `backend`,
@@ -108,14 +123,13 @@ function shapeFault(fault: unknown): string {
  * the Studio showed only that code. It is now said in full. A refusal with
  * several reasons lists them under `errors`, and all of them are said. A
  * request of a refused shape arrives as a list with the place (`loc`) and the
- * rule (`msg`) of every fault, and each is said with the field it is about.
- * A code that stands alone is said in words.
+ * rule (`msg`) of every fault, and each is said with the field it is about, as
+ * is a `reason` beside a `field`. A code that stands alone is said in words.
  *
  * @param detail - The `detail` field, of any shape.
- * @param status - The HTTP status, used when the detail says nothing usable.
- * @returns A sentence to show, never an empty string.
+ * @returns A sentence to show, or `null` when the detail says nothing usable.
  */
-export function errorMessage(detail: unknown, status: number): string {
+export function detailText(detail: unknown): string | null {
   if (typeof detail === "string" && detail.length > 0) {
     return refusalText(detail);
   }
@@ -137,7 +151,7 @@ export function errorMessage(detail: unknown, status: number): string {
     for (const key of ["message", "reason", "error"]) {
       const value = record[key];
       if (typeof value === "string" && value.length > 0) {
-        return refusalText(value);
+        return key === "reason" ? placedReason(refusalText(value), record) : refusalText(value);
       }
     }
     if (Array.isArray(record.errors)) {
@@ -145,7 +159,18 @@ export function errorMessage(detail: unknown, status: number): string {
       if (reasons.length > 0) return reasons.map(refusalText).join("; ").replaceAll(".; ", ". ");
     }
   }
-  return `${status}`;
+  return null;
+}
+
+/**
+ * Say why a request failed.
+ *
+ * @param detail - The `detail` field of the answer, of any shape.
+ * @param status - The HTTP status, used when the detail says nothing usable.
+ * @returns A sentence to show, never an empty string.
+ */
+export function errorMessage(detail: unknown, status: number): string {
+  return detailText(detail) ?? String(status);
 }
 
 /** How a gateway answers, such as the server that hands out the page, when it does not reach the service. */

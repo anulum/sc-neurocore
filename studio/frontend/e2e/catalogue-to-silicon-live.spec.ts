@@ -582,13 +582,10 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
   await page.getByRole("button", { name: `Open project ${name} r1`, exact: true }).click();
   const rejection = await refused;
   expect(rejection.status()).toBe(422);
-  expect(await rejection.json()).toMatchObject({
-    detail: {
-      error: "experiment_rejected",
-      field: "seed",
-      reason: "PoissonNeuron accepts a seed in [0, 65535]; received 9223372036854775807",
-    },
-  });
+  const refusal = {
+    error: "experiment_rejected", field: "seed", reason: "PoissonNeuron accepts a seed in [0, 65535]; received 9223372036854775807",
+  };
+  expect(await rejection.json()).toMatchObject({ detail: refusal });
   await expect(page.getByRole("textbox", { name: "seed", exact: true })).toHaveValue("9223372036854775807");
 
   const characterize = page.getByRole("banner").getByRole("button", { name: "Characterize", exact: true });
@@ -601,11 +598,14 @@ test("legacy large seed reaches the real progress socket exactly and preserves t
     sent, received, characterize.click(),
   ]);
   expect(String(sentFrame.payload)).toContain('"seed":9223372036854775807');
-  const failure = JSON.parse(String(receivedFrame.payload)) as { type: string; msg: string };
+  const failure = JSON.parse(String(receivedFrame.payload)) as { type: string; msg: string; detail?: unknown };
   expect(failure.type).toBe("error");
   expect(failure.msg).toBe("seed: the model accepts integers in [0, 65535]");
-  await expect(page.getByRole("alert").filter({ hasText: failure.msg })).toBeVisible();
+  // The page says the detail, in the words that it has for the refused run.
+  expect(failure.detail).toMatchObject(refusal);
   await expect(characterize).toBeEnabled();
+  await expect(page.getByRole("alert").filter({ hasText: refusal.reason })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: failure.msg })).toHaveCount(0);
 });
 
 test("a recurrence keeps its display interval separate from the hardware clock", {

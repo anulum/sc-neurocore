@@ -198,6 +198,14 @@ describe("characterisation store state helpers", () => {
       msg: "worker failed",
       type: "error",
     })).toEqual(characterizeFailureState("worker failed"));
+    // The message of a refusal is general; its detail is what the HTTP route says of the same request.
+    const refused = { type: "error" as const, msg: "Invalid simulation input" };
+    expect(characterizeProgressMessageState({
+      ...refused, detail: { error: "invalid_model_input", model: "AdExNeuron", field: "params.tau", reason: "must be a finite number" },
+    })).toEqual(characterizeFailureState("params.tau: must be a finite number"));
+    for (const detail of [undefined, null, {}, ""]) {
+      expect(characterizeProgressMessageState({ ...refused, detail })).toEqual(characterizeFailureState(refused.msg));
+    }
     expect(characterizeProgressMessageState({ type: "heartbeat" })).toBeNull();
     expect(characterizeProgressMessageState({ type: "progress", pct: Number.POSITIVE_INFINITY }))
       .toEqual({ progressMsg: "", progressPct: 0 });

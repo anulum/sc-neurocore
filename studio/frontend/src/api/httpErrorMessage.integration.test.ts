@@ -12,7 +12,8 @@ import type { Window } from "happy-dom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
-import { StudioRequestError, compileModelVerilog, simulateODE } from "./client";
+import { submitAnalysisJob } from "./analysisApi";
+import { StudioRequestError, compileModelVerilog, simulateModel, simulateODE } from "./client";
 
 const dom = window as unknown as Window;
 const settings = dom.happyDOM.settings.fetch;
@@ -57,5 +58,26 @@ describe("a request the service refuses for its shape", () => {
       model_name: "LapicqueNeuron", params: { tau: Number.NaN }, integrator: "exp_euler", q_format: "Q8.8",
     }));
     expect(refusal.message).toBe("params.tau: Input should be a valid number");
+  });
+});
+
+describe("a request the service refuses for a value", () => {
+  const model = { model_name: "AdExNeuron", current: 0, duration: 20, dt: 0.1 };
+  const equations = { equations: ["dv/dt = -v"], init: { v: 0 }, current: 0, duration: 20, dt: 0.1 };
+
+  it("names the field beside the reason, in a run and in a job alike", async () => {
+    const params = { nonsense: 1 };
+    expect((await refusalOf(simulateModel({ ...model, params }))).message).toBe("params.nonsense: unknown parameter");
+    const job = await refusalOf(submitAnalysisJob({ analysis: "fi_curve", payload: { ...model, params, i_min: 0, i_max: 1, i_steps: 2 } }));
+    expect(job.message).toBe("params.nonsense: unknown parameter");
+  });
+
+  it("names a model that it does not have", async () => {
+    expect((await refusalOf(simulateModel({ ...model, model_name: "NoSuchNeuron", params: {} }))).message).toBe("NoSuchNeuron: unknown model");
+  });
+
+  it("does not say the field twice when the reason names it", async () => {
+    const refusal = await refusalOf(simulateODE({ ...equations, threshold: "v > 1", reset: "v -= 15" }));
+    expect(refusal.message).toMatch(/^Cannot parse reset: 'v -= 15'/);
   });
 });

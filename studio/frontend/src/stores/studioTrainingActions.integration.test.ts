@@ -440,7 +440,7 @@ describe("the runs of the service", () => {
       expect(get()).toMatchObject({ trainingJobId: finished, trainingStatus: "completed", error: null });
 
       await get().startTraining();
-      const refused = { trainingStatus: "failed", error: "'unknown' is not supported.", trainingJobId: null };
+      const refused = { trainingStatus: "failed", error: "dataset: 'unknown' is not supported.", trainingJobId: null };
       expect(get()).toMatchObject(refused);
       // A new list brings no other run in the place of the refusal.
       await get().loadTrainingJobs();

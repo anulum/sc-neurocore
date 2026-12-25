@@ -52,6 +52,24 @@ describe("server error sentences", () => {
     expect(errorMessage(null, 503)).toBe("503");
   });
 
+  it("says the place of the refused value before a reason that does not name it", () => {
+    const refused = (reason: string, field: unknown, model: unknown = "AdExNeuron") =>
+      errorMessage({ error: "invalid_model_input", model, field, reason }, 422);
+    expect(refused("unknown parameter", "params.nonsense")).toBe("params.nonsense: unknown parameter");
+    expect(refused("must be a finite number", "params.tau")).toBe("params.tau: must be a finite number");
+    // A longer name that begins or ends alike is another place.
+    expect(refused("reset_value must be a number", "reset")).toBe("reset: reset_value must be a number");
+    expect(refused("params.tau_m must be a number", "params.tau")).toBe("params.tau: params.tau_m must be a number");
+    // The reason says the place itself.
+    expect(refused("Cannot parse reset: 'v -= 15'", "reset")).toBe("Cannot parse reset: 'v -= 15'");
+    expect(refused("the model cannot take params.tau.", "params.tau")).toBe("the model cannot take params.tau.");
+    // An unknown model is known by its name, not by the field that held it.
+    expect(refused("unknown model", "name", "NoSuchNeuron")).toBe("NoSuchNeuron: unknown model");
+    expect(refused("unknown model", "name", null)).toBe("name: unknown model");
+    // A refusal without a place has its reason alone.
+    for (const none of [undefined, null, "", 7]) expect(refused("the records contradict each other", none)).toBe("the records contradict each other");
+  });
+
   it("says every reason of a refusal that lists several, and the status when none can be read", () => {
     expect(errorMessage({ errors: ["dt must be positive", "", 7, "duration must be positive"] }, 422))
       .toBe("dt must be positive; duration must be positive");

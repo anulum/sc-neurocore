@@ -19,6 +19,7 @@ import type { SimulationSeedInput } from "./simulationSeed";
  */
 import { intervalStatisticsFit, type DecodedSpikeStats } from "./analysisResponseReader";
 import type { CharacterizeResponse, ProgressMessage, SpikeStats, StudioTrialMode } from "./api/client";
+import { detailText } from "./api/http";
 
 /** What a characterisation is asked to run over. */
 export interface CharacterizeRequestInput {
@@ -157,6 +158,8 @@ export function characterizeFailureState(
 /**
  * The progress message for one step of a characterisation.
  *
+ * The `msg` of a refusal only says that the input is invalid. Its `detail` names the value and the reason.
+ *
  * @param message - The step's message.
  * @returns The patch.
  */
@@ -170,7 +173,7 @@ export function characterizeProgressMessageState(
       : characterizeFailureState("Malformed characterisation result");
   }
   if (message.type === "error") {
-    return characterizeFailureState(message.msg, "Characterisation failed");
+    return characterizeFailureState(detailText(message.detail) ?? message.msg, "Characterisation failed");
   }
   return null;
 }
