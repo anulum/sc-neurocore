@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6022
+expected_file_count = 6025
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24119,3 +24119,15 @@ rationale = "Write a wrapper that puts registers before and behind a compiled ne
 [[file]]
 path = "tests/test_equivalence_check_vacuous_proofs.py"
 rationale = "Hold that an equivalence proof compares its modules before it reports a pass."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/ip_xact.py"
+rationale = "Describe a neuron or its bus wrapper as a block that Vivado can place."
+
+[[file]]
+path = "tests/test_ip_xact.py"
+rationale = "Compare the IP-XACT component with the circuits and registers that it describes."
+
+[[file]]
+path = "tests/test_ip_xact_vivado.py"
+rationale = "Let Vivado place, connect and synthesise the generated IP blocks."

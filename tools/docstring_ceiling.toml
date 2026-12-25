@@ -560,7 +560,6 @@
 "src/sc_neurocore/hdl_gen/_pcie_live_parameter_bank.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/hdl_gen/aer_emitter.py" = { DOC105 = 1, DOC203 = 1, DOC301 = 1, DOC501 = 3, DOC503 = 3 }
 "src/sc_neurocore/hdl_gen/bus_interface.py" = { DOC105 = 2 }
-"src/sc_neurocore/hdl_gen/ip_xact.py" = { DOC105 = 1 }
 "src/sc_neurocore/hdl_gen/kuramoto_emitter.py" = { D100 = 1, DOC301 = 1 }
 "src/sc_neurocore/hdl_gen/lfsr16_emitter.py" = { DOC105 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/hdl_gen/online_learning_emitter.py" = { DOC301 = 1 }

@@ -354,30 +354,50 @@ present one, and that path has to fit into one clock.
 
 ## IP-XACT Packaging (Vivado IP Integrator)
 
-Generate IEEE 1685 IP-XACT XML for drag-and-drop integration in Vivado:
+`generate_ip_xact` writes the `component.xml` with which Vivado IP Integrator shows a
+circuit as a block. The folder of the IP holds that file and the Verilog files that it
+names: the neuron and, for a bus, the wrapper from above.
 
 ```python
+import shutil
+from pathlib import Path
+
 from sc_neurocore.hdl_gen.ip_xact import generate_ip_xact
+
+folder = Path("ip")
+folder.mkdir()
+for source in ("sc_lif.v", "sc_lif_axi_lite.v"):
+    shutil.copy(source, folder)
 
 xml = generate_ip_xact(
     "sc_lif",
     vendor="anulum.li",
     version="1.0",
-    data_width=16,
-    params={"P_V_REST": 16, "P_V_THRESH": 16},
+    data_width=ports.data_width,
+    params=params,
     bus="axi_lite",
 )
-
-with open("component.xml", "w") as f:
-    f.write(xml)
+(folder / "component.xml").write_text(xml, encoding="utf-8")
 ```
 
-The generated XML includes:
+In the Tcl console of a project with a block design:
 
-- Bus interfaces (AXI4-Lite slave, clock, reset)
-- Port definitions with bit widths
-- File sets referencing the Verilog source
-- Parameter definitions
+```tcl
+set_property ip_repo_paths ip [current_project]
+update_ip_catalog
+create_bd_cell -type ip -vlnv anulum.li:sc_neurocore:sc_lif:1.0 neuron
+```
+
+| `bus` | Top module | What the block shows |
+|-------|------------|----------------------|
+| `"axi_lite"` | `sc_lif_axi_lite` | the slave `S_AXI` with its clock, its active-low reset and the registers of the [register map](#register-map) |
+| `"wishbone"` | `sc_lif_wb` | single ports with clock and reset, because Vivado has no Wishbone interface |
+| `"none"` | `sc_lif` | `I_t`, one input per parameter, `spike_out` and one output per name in `state_vars` |
+
+Vivado offers a block only for parts of the device families that the component names.
+The default covers the 7 series, UltraScale and UltraScale+; pass `families` with
+Vivado's names for others. The widths are fixed in the component: write a new one when
+the neuron or the bus changes.
 
 ---
 

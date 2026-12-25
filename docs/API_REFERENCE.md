@@ -28980,30 +28980,46 @@ str
 
 ## Module `hdl_gen.ip_xact`
 
-### Function `generate_ip_xact(module_name, *, vendor, library, version, data_width, params, bus)`
-Generate IP-XACT component XML.
+### Function `generate_ip_xact(module_name, *, vendor, library, version, data_width, params, bus, state_vars, addr_width, bus_data_width, families)`
+Return the ``component.xml`` of a neuron module or of its bus wrapper.
+
+The component names the files ``<module_name>.v`` and, with a bus, the wrapper of
+:func:`~sc_neurocore.hdl_gen.bus_interface.generate_bus_wrapper` in
+``<module_name>_axi_lite.v`` or ``<module_name>_wb.v``. The wrapper is then the top
+module, and its registers form a memory map.
 
 Parameters
 ----------
 module_name : str
-    Top-level Verilog module name.
-vendor : str
-    IP vendor identifier.
-library : str
-    IP library name.
-version : str
-    IP version string.
+    Neuron module compiled with ``control_ports=True``; also the name of the IP.
+vendor, library, version : str
+    Rest of the identity under which the catalogue lists the IP.
 data_width : int
-    Neuron data width.
-params : dict, optional
-    Verilog parameters.
-bus : str
-    Bus interface type.
+    Bit width of ``I_t`` and of the state outputs.
+params : dict of str to int, optional
+    Bit width by parameter input of the neuron, as the bus wrapper takes them.
+bus : {"none", "axi_lite", "wishbone"}
+    Wrapper to describe; ``"none"`` describes the neuron itself. Vivado has no
+    Wishbone interface, so the ports of that bus stay single ports.
+state_vars : iterable of str, optional
+    State names, each an output ``<state>_out``; the single state ``v`` by default.
+    A bus wrapper does not lead them out.
+addr_width, bus_data_width : int
+    Widths of the bus, as given to the wrapper.
+families : iterable of str
+    Device families, by Vivado's names, for which Vivado offers the IP. It refuses
+    the block for a part of any other family.
 
 Returns
 -------
 str
-    IP-XACT XML string.
+    IP-XACT 1685-2009 text.
+
+Raises
+------
+ValueError
+    If the bus is unknown, no family is named, or a name or width does not fit the
+    module.
 
 ---
 
