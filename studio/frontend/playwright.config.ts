@@ -41,6 +41,7 @@ export default defineConfig({
     "operator-readiness-live.spec.ts",
     "project-compiler-custody-live.spec.ts", "refused-edit-live.spec.ts",
     "render-timing-live.spec.ts",
+    "recording-form-live.spec.ts",
     "review-live.spec.ts",
     "share-link-live.spec.ts",
     "sign-out-live.spec.ts",

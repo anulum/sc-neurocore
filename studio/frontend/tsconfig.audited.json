@@ -51,6 +51,7 @@
     "e2e/module-federation-opaque.spec.ts",
     "e2e/balanced-network-live.spec.ts",
     "e2e/fit-live.spec.ts",
+    "e2e/recording-form-live.spec.ts",
     "e2e/fit-panel-live.test.tsx",
     "e2e/frequency-response-live.spec.ts",
     "e2e/federation-host/vite.config.ts",

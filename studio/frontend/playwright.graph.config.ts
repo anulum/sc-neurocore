@@ -49,7 +49,7 @@ export default defineConfig({
   // Live-backend browser contracts over the built bundle: the network canvas,
   // the guided workflow's truthfulness under races and failures,
   // candidate-model authoring, scientific sweep replay, workbench accessibility,
-  // parameter fitting,
+  // the recording form, parameter fitting,
   // review comments, notebook export and the network tutorial notebook.
   testMatch: [
     "network-canvas-live.spec.ts",
@@ -62,6 +62,7 @@ export default defineConfig({
     "heatmap-live.spec.ts",
     "trace-data-custody-live.spec.ts",
     "fit-live.spec.ts",
+    "recording-form-live.spec.ts",
     "review-live.spec.ts",
     "notebook-export-live.spec.ts",
   ],

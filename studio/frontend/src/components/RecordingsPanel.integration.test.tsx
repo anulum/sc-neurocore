@@ -375,16 +375,45 @@ describe("a recording", () => {
     await enter("Format", "csv");
     expect(field("Samples")?.value).toBe("");
     await enter("Format", "legacy-rle");
-    for (const [rows, channels, enough] of [["9007199254740992", "1", false], ["1e1", "1", false], ["4", "0", false], ["4", "2", true]] as const) {
+    for (const [rows, channels, enough] of [["9007199254740992", "1", false], ["1e", "1", false], ["4", "0", false], ["", "2", false], ["4e0", "2", true]] as const) {
       await enter("Samples", rows);
       await enter("Channels", channels);
       await shows(() => usable("Inspect") === enough);
       expect(usable("Compress")).toBe(enough);
     }
-    // Neither of these can be meant, so the service is asked for its own choice.
-    await enter("Sample rate", "0");
-    await enter("Samples per frame", "0");
+    // An entry that is no number above zero is named beside its field, and nothing is sent with it or without it.
+    const sent = requests.length;
+    for (const [label, off] of [["Sample rate (Hz)", ["Inspect", "Compress"]], ["Samples per frame", ["Compress"]]] as const) {
+      for (const entry of ["0", "-1", "2.5", "8e"]) {
+        await enter(label, entry);
+        await shows(() => alerts().length === 1);
+        expect(alerts()).toEqual([`${label}: enter a whole number above zero, or leave the field empty.`]);
+        const refused = field(label);
+        expect(refused?.getAttribute("aria-invalid")).toBe("true");
+        expect(document.getElementById(refused?.getAttribute("aria-describedby") ?? "")?.textContent).toBe(alerts()[0]);
+        expect(["Inspect", "Compress"].filter((name) => !usable(name))).toEqual(off);
+      }
+      await enter(label, "");
+      await shows(() => alerts().length === 0);
+      expect(field(label)?.hasAttribute("aria-describedby")).toBe(false);
+      expect(usable("Inspect") && usable("Compress")).toBe(true);
+    }
+    expect(requests).toHaveLength(sent);
+    // An empty field leaves the choice to the service; a number counts in every spelling.
     press("Compress");
+    await shows(() => status() === "Recording verified.");
+    const free = await record();
+    await enter("Sample rate (Hz)", "8e3");
+    await enter("Samples per frame", "2.0");
+    press("Compress");
+    await shows(() => status() !== "Recording verified.");
+    await shows(() => status() === "Recording verified.");
+    expect((await record()).job_id).not.toBe(free.job_id);
+    expect((await record()).result).toMatchObject({ rows: 4, sample_rate_hz: 8000, frames: 2 });
+    await enter("Sample rate (Hz)", "");
+    await enter("Samples per frame", "");
+    press("Compress");
+    await shows(() => status() !== "Recording verified.");
     await shows(() => status() === "Recording verified.");
     expect((await record()).result).toMatchObject({ codec: choices("Family")[0], rows: 4, channels: 2, sample_rate_hz: null, frames: 1 });
     expect([...(receipt()?.querySelectorAll("td") ?? [])].map((cell) => cell.textContent)).toEqual(["0", "1", "1", "0", "0", "0", "1", "1"]);

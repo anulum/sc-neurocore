@@ -22,8 +22,10 @@ import ProjectDatasets from "./ProjectDatasets";
 import PropheseeRecordingDetails from "./PropheseeRecordingDetails";
 import RecordingReceipt from "./RecordingReceipt";
 import SpikeLogReceipt from "./SpikeLogReceipt";
+import WholeNumberField from "./WholeNumberField";
 import { failureText } from "../failureText";
 import { forWhoAsked } from "../personAtPage";
+import { wholeNumberEntry } from "../wholeNumberEntry";
 
 /** State needed to cancel either staging or an admitted run. */
 interface RecordingRun {
@@ -100,18 +102,6 @@ function fileFormat(file: File): RecordingFormat | "" {
 }
 
 /**
- * Parse an optional recording geometry input.
- *
- * @param text - Value entered by the operator.
- * @returns A positive safe integer when the entry is valid.
- */
-function positiveInteger(text: string): number | undefined {
-  if (!/^\d+$/.test(text)) return undefined;
-  const value = Number(text);
-  return Number.isSafeInteger(value) && value > 0 ? value : undefined;
-}
-
-/**
  * Run the standalone file-to-codec workflow against the installed Studio API.
  *
  * @returns The standalone recording panel.
@@ -164,8 +154,12 @@ export default function RecordingsPanel() {
   const codec = compatible.find(item => item.name === codecName) ?? compatible[0];
   const variant = codec?.variants.find(item => item.name === variantName) ?? codec?.variants[0];
   const backend = variant?.backends.includes(backendName) ? backendName : variant?.backends[0];
-  const geometryReady = format !== "" && !spikeLogUnavailable && !eventUnavailable && (
-    !explicitGeometry || !!(positiveInteger(rows) && positiveInteger(channels))
+  const rowCount = wholeNumberEntry(rows), channelCount = wholeNumberEntry(channels);
+  const rateAsked = format !== "" && format !== "wav" && !saved && !spikeLog && !eventImport;
+  const rate = rateAsked ? wholeNumberEntry(sampleRate) : "empty";
+  const frame = wholeNumberEntry(frameRows);
+  const sourceReady = format !== "" && !spikeLogUnavailable && !eventUnavailable && rate !== "unusable" && (
+    !explicitGeometry || (typeof rowCount === "number" && typeof channelCount === "number")
   );
 
   /**
@@ -174,7 +168,7 @@ export default function RecordingsPanel() {
    * @param action - Operation selected by the operator.
    */
   async function run(action: RecordingAction) {
-    if (file === null || format === "" || catalogue === null || active.current !== null || !geometryReady) return;
+    if (file === null || format === "" || catalogue === null || active.current !== null || !sourceReady) return;
     const target = action === "import" && catalogue.dataset_attachment_available ? projectRevision : null;
     const controller = new AbortController();
     const runState: RecordingRun = { controller, jobId: null, submitting: false, cancelRequested: false };
@@ -190,14 +184,14 @@ export default function RecordingsPanel() {
       });
       uploadId = staged.upload_id;
       const options: RecordingOptions = {};
-      if (explicitGeometry) {
-        options.rows = positiveInteger(rows);
-        options.channels = positiveInteger(channels);
+      if (explicitGeometry && typeof rowCount === "number" && typeof channelCount === "number") {
+        options.rows = rowCount;
+        options.channels = channelCount;
       }
-      if (!spikeLog && !eventImport && positiveInteger(sampleRate) !== undefined) options.sample_rate_hz = positiveInteger(sampleRate);
+      if (typeof rate === "number") options.sample_rate_hz = rate;
       if (action === "encode" && codec && variant && backend) {
         Object.assign(options, { codec: codec.name, variant: variant.name, backend });
-        if (positiveInteger(frameRows) !== undefined) options.frame_rows = positiveInteger(frameRows);
+        if (typeof frame === "number") options.frame_rows = frame;
       }
       controller.signal.throwIfAborted();
       runState.submitting = true;
@@ -284,18 +278,16 @@ export default function RecordingsPanel() {
           </select>
         </label>
         {explicitGeometry && <>
-          <label>Samples <input type="number" min="1" value={rows} onChange={e => { setRows(e.target.value); }} /></label>
-          <label>Channels <input type="number" min="1" value={channels} onChange={e => { setChannels(e.target.value); }} /></label>
+          <WholeNumberField label="Samples" text={rows} onText={setRows} />
+          <WholeNumberField label="Channels" text={channels} onText={setChannels} />
         </>}
-        {format !== "" && format !== "wav" && !saved && !spikeLog && !eventImport && (
-          <label>Sample rate (Hz) <input type="number" min="1" value={sampleRate} onChange={e => { setSampleRate(e.target.value); }} /></label>
-        )}
+        {rateAsked && <WholeNumberField label="Sample rate (Hz)" text={sampleRate} optional onText={setSampleRate} />}
         {format === "npy" && (
           <label><input type="checkbox" checked={binaryRaster} onChange={e => { setBinaryRaster(e.target.checked); }} /> Binary spike raster</label>
         )}
-        <button type="button" disabled={!file || !geometryReady} onClick={() => { void run("inspect"); }}>Inspect</button>
+        <button type="button" disabled={!file || !sourceReady} onClick={() => { void run("inspect"); }}>Inspect</button>
         {eventImport && (
-          <button type="button" disabled={!file || !geometryReady} onClick={() => { void run("import"); }}>
+          <button type="button" disabled={!file || !sourceReady} onClick={() => { void run("import"); }}>
             {catalogue?.dataset_attachment_available && projectRevision !== null
               ? "Import " + eventLabel + " into project" : "Import " + eventLabel}
           </button>
@@ -308,7 +300,7 @@ export default function RecordingsPanel() {
         <p role="alert">{eventLabel} processing is unavailable in this Studio installation.</p>
       )}
       {!saved && !spikeLog && !eventImport && format !== "" && file !== null && (
-        <fieldset disabled={busy || catalogue === null || !geometryReady}>
+        <fieldset disabled={busy || catalogue === null || !sourceReady}>
           <legend>Codec</legend>
           <label>Family <select value={codec?.name ?? ""} onChange={e => { setCodecName(e.target.value); }}>
             {compatible.map(item => <option key={item.name} value={item.name}>{item.name}</option>)}
@@ -319,14 +311,14 @@ export default function RecordingsPanel() {
           <label>Backend <select value={backend ?? ""} onChange={e => { setBackendName(e.target.value); }}>
             {variant?.backends.map(item => <option key={item} value={item}>{item}</option>)}
           </select></label>
-          <label>Samples per frame <input type="number" min="1" value={frameRows} onChange={e => { setFrameRows(e.target.value); }} /></label>
+          <WholeNumberField label="Samples per frame" text={frameRows} optional onText={setFrameRows} />
           {variant && <>
             <p>Fidelity: {variant.fidelity.replaceAll("_", " ")}</p>
             {variant.notes.length > 0 && (
               <ul>{variant.notes.map(note => <li key={note}>{note}</li>)}</ul>
             )}
           </>}
-          <button type="button" disabled={backend === undefined} onClick={() => { void run("encode"); }}>Compress</button>
+          <button type="button" disabled={backend === undefined || frame === "unusable"} onClick={() => { void run("encode"); }}>Compress</button>
         </fieldset>
       )}
       {saved && <fieldset disabled={!file || busy || catalogue === null}>
