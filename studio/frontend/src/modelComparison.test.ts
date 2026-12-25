@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ModelSummary } from "./api/client";
-import { buildComparisonRows } from "./modelComparison";
+import { buildComparisonRows, toggledComparison } from "./modelComparison";
 
 const summary = (o: Partial<ModelSummary>): ModelSummary =>
   ({
@@ -22,6 +22,17 @@ const summary = (o: Partial<ModelSummary>): ModelSummary =>
     docstring: "", display_name: "X", provenance: null,
     ...o,
   }) as ModelSummary;
+
+describe("toggledComparison", () => {
+  it("adds a model behind the others and takes it out again", () => {
+    expect(toggledComparison(["A"], "B", 2)).toEqual(["A", "B"]);
+    expect(toggledComparison(["A", "B"], "A", 2)).toEqual(["B"]);
+  });
+
+  it("takes no model that has no place", () => {
+    expect(toggledComparison(["A", "B"], "C", 2)).toEqual(["A", "B"]);
+  });
+});
 
 describe("buildComparisonRows", () => {
   it("returns no rows for an empty selection", () => {

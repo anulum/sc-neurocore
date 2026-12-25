@@ -7,7 +7,7 @@
 // SC-NeuroCore — The list of equation templates, which names the one on the page
 
 import { useEffect } from "react";
-import { templateOnPage } from "../modelSelectionStoreState";
+import { chooseListedTemplate, templateOnPage } from "../modelSelectionStoreState";
 import { useStudioStore } from "../stores/studio";
 
 /**
@@ -28,7 +28,7 @@ export default function TemplateLibrary() {
     <select
       aria-label="ODE templates"
       value={templateOnPage(work.templates, work)}
-      onChange={(e) => { selectTemplate(e.target.value); }}
+      onChange={(e) => { chooseListedTemplate(e.target.value, selectTemplate); }}
     >
       <option value="" disabled>ODE templates...</option>
       {work.templates.map((t) => (

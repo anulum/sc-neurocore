@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from "react";
 import { useStudioStore } from "../stores/studio";
-import { buildComparisonRows } from "../modelComparison";
+import { buildComparisonRows, toggledComparison } from "../modelComparison";
 import { shortModelLabels } from "../modelShortName";
 
 /** How many models the side-by-side table holds. */
@@ -30,13 +30,12 @@ export const SIDE_BY_SIDE_LIMIT = 4;
 export default function ModelComparison() {
   const { models, selectedModelName } = useStudioStore();
   /** What the reader chose, or `null` while the table still follows the open model. */
-  const [picked, setPicked] = useState<string[] | null>(null);
+  const [picked, setPicked] = useState<readonly string[] | null>(null);
   const labels = useMemo(() => shortModelLabels(models.map((m) => m.name)), [models]);
   const SHORT = (name: string) => labels.get(name) ?? name;
 
-  const selection = useMemo(
-    () => picked ?? (selectedModelName ? [selectedModelName] : []), [picked, selectedModelName],
-  );
+  const followed = useMemo(() => (selectedModelName ? [selectedModelName] : []), [selectedModelName]);
+  const selection = picked ?? followed;
   const chosen = useMemo(
     () => selection.map((n) => models.find((m) => m.name === n)).filter((m) => m !== undefined),
     [selection, models],
@@ -49,10 +48,9 @@ export default function ModelComparison() {
    * @param name - The model to toggle.
    */
   function toggle(name: string) {
-    setPicked(selection.includes(name) ? selection.filter((n) => n !== name) : [...selection, name]);
+    setPicked((held) => toggledComparison(held ?? followed, name, SIDE_BY_SIDE_LIMIT));
   }
 
-  // A full table closes the other boxes, so no click asks for a fifth model.
   const full = selection.length >= SIDE_BY_SIDE_LIMIT;
   return (
     <div className="panel-section">

@@ -41,6 +41,22 @@ function presentOrDash(value: string | undefined): string {
 }
 
 /**
+ * Put a model into the comparison, or take it out again.
+ *
+ * The page closes the other boxes once the table is full. This check stands behind them, so that a choice which still
+ * arrives gets no column that the table has no place for.
+ *
+ * @param names - The models in the table, in column order.
+ * @param name - The model that was chosen.
+ * @param limit - How many models the table holds.
+ * @returns The models in the table afterwards; a model without a free place is not taken.
+ */
+export function toggledComparison(names: readonly string[], name: string, limit: number): readonly string[] {
+  if (names.includes(name)) return names.filter((held) => held !== name);
+  return names.length < limit ? [...names, name] : names;
+}
+
+/**
  * Build the rows of a side-by-side model comparison.
  *
  * Each row is one attribute and its values line up positionally with the

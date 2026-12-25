@@ -11,6 +11,7 @@ import type { ModelDetail, ModelSummary, NeuronTemplate, PresetSummary } from ".
 import { defaultEquationIrConfiguration } from "./equationIrConfig";
 import { freshEquationWork, settledEquationsState, type StudioEquationWork } from "./studioEquationWork";
 import {
+  chooseListedTemplate,
   formerResultsClearedState,
   modelDefaultParameters,
   modelParameterKind,
@@ -207,6 +208,12 @@ describe("model selection store state helpers", () => {
     // A seed beyond the safe integers is held as a bigint, which plain JSON refuses.
     expect(templateOnPage(templates, { ...work, seed: 2n ** 62n })).toBe("");
     expect(templateOnPage([], work)).toBe("");
+  });
+
+  it("asks for the template of a chosen line, and for none by the line that names the list", () => {
+    const asked: string[] = [];
+    for (const name of ["", "lif"]) chooseListedTemplate(name, (chosen) => { asked.push(chosen); });
+    expect(asked).toEqual(["lif"]);
   });
 
   it("builds model selection and default parameter patches", () => {

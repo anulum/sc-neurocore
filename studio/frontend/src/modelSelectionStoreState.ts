@@ -279,6 +279,19 @@ export function templateOnPage(templates: readonly NeuronTemplate[], work: Templ
 }
 
 /**
+ * Answer a choice in the list of templates.
+ *
+ * The first line of the list only names it and cannot be chosen. This check stands behind it, so that a choice of that
+ * line which still arrives asks for no template.
+ *
+ * @param name - The name behind the chosen line, empty for the first one.
+ * @param select - Opens the template of a name.
+ */
+export function chooseListedTemplate(name: string, select: (name: string) => void): void {
+  if (name !== "") select(name);
+}
+
+/**
  * Record that a model was chosen, before its contract has arrived.
  *
  * @param selectedModelName - The model's name.
