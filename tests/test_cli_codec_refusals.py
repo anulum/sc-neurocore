@@ -23,8 +23,8 @@ from hypothesis import strategies as st
 
 from sc_neurocore.cli import main
 from sc_neurocore.cli.codec.recording import RecordingOptions, decode_recording, encode_recording
-from sc_neurocore.cli.codec.refusals import RecordingRefusal, refused_as
 from sc_neurocore.spike_codec import list_codec_descriptors
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 _RASTER = np.random.default_rng(5).integers(0, 2, (60, 3), dtype=np.int8)
 _VARIANTS = [

@@ -18,7 +18,8 @@ from typing import BinaryIO
 
 import numpy as np
 
-from .refusals import RecordingRefusal
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal
+
 from .samples import SampleInput, Samples
 
 _LENGTH = struct.Struct("<I")

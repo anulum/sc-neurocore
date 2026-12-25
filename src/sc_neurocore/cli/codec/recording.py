@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from sc_neurocore.spike_codec import describe_codec
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 from .file import (
     MAX_FRAME_VALUES,
@@ -28,7 +29,6 @@ from .file import (
     read_codec_header,
     write_codec_file,
 )
-from .refusals import RecordingRefusal, refused_as
 
 if TYPE_CHECKING:
     from .samples import OutputField, SampleInput, Samples

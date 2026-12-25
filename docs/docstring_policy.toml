@@ -23985,7 +23985,7 @@ path = "tests/test_studio_recording_refusals.py"
 rationale = "Read the reason for a refused recording from the job service."
 
 [[file]]
-path = "src/sc_neurocore/cli/codec/refusals.py"
+path = "src/sc_neurocore/spike_codec/recording_refusals.py"
 rationale = "Name the closed list of reasons for refusing a recording."
 
 [[file]]

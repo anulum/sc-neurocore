@@ -8803,53 +8803,6 @@ DecodedRecording
 
 ---
 
-## Module `cli.codec.refusals`
-
-### Class `RecordingRefusal`
-Refuse a recording for one of a closed list of reasons.
-
-The message is a diagnostic and may quote the parser that failed. A
-service that answers other people chooses its own words by ``reason``.
-
-Parameters
-----------
-reason : RecordingReason
-    What is wrong with the recording, the codec file or the choice.
-message : str
-    Diagnostic for the person who runs the command.
-
-Attributes
-----------
-reason : RecordingReason
-    The reason given at construction.
-
-- **__init__**(reason, message)
-- **fault_type**()
-  - Type name of the fault behind the refusal, ``ValueError`` without one.
-
-### Function `refused_as(reason, *faults)`
-Refuse for ``reason`` whatever a parser or a codec raises inside the block.
-
-Parameters
-----------
-reason : RecordingReason
-    The reason given to a fault that does not carry one yet.
-*faults : type&#91;Exception&#93;
-    Types that count as a refusal in addition to ``ValueError``.
-
-Yields
-------
-None
-    The block runs once.
-
-Raises
-------
-RecordingRefusal
-    In place of a fault of the block, with its message and with the fault
-    as its cause. A refusal raised inside keeps its own reason.
-
----
-
 ## Module `cli.codec.routes`
 
 ### Class `FileEncoder`
@@ -51287,6 +51240,53 @@ HEADER_MAGIC_QUANTISED : bytes, default=b"PSCQ"
   - Compress spike raster using predictive error coding.
 - **decompress**(data, T, N)
   - Decompress to spike raster.
+
+---
+
+## Module `spike_codec.recording_refusals`
+
+### Class `RecordingRefusal`
+Refuse a recording for one of a closed list of reasons.
+
+The message is a diagnostic and may quote the parser that failed. A
+service that answers other people chooses its own words by ``reason``.
+
+Parameters
+----------
+reason : RecordingReason
+    What is wrong with the recording, the codec file or the choice.
+message : str
+    Diagnostic for the person who runs the command.
+
+Attributes
+----------
+reason : RecordingReason
+    The reason given at construction.
+
+- **__init__**(reason, message)
+- **fault_type**()
+  - Type name of the fault behind the refusal, ``ValueError`` without one.
+
+### Function `refused_as(reason, *faults)`
+Refuse for ``reason`` whatever a parser or a codec raises inside the block.
+
+Parameters
+----------
+reason : RecordingReason
+    The reason given to a fault that does not carry one yet.
+*faults : type&#91;Exception&#93;
+    Types that count as a refusal in addition to ``ValueError``.
+
+Yields
+------
+None
+    The block runs once.
+
+Raises
+------
+RecordingRefusal
+    In place of a fault of the block, with its message and with the fault
+    as its cause. A refusal raised inside keeps its own reason.
 
 ---
 

@@ -23,7 +23,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
 
-from .refusals import RecordingRefusal, refused_as
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 _MAGIC = b"SC-CODEC\x01"
 _LENGTH = struct.Struct("!I")

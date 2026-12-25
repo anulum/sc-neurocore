@@ -26,7 +26,7 @@ from fastapi.testclient import TestClient
 from numpy.typing import ArrayLike
 
 from sc_neurocore.cli.codec.recording import RecordingOptions, encode_recording
-from sc_neurocore.cli.codec.refusals import RecordingReason
+from sc_neurocore.spike_codec.recording_refusals import RecordingReason
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.recording_limits import RecordingLimits
 from sc_neurocore.studio.platform.settings import StudioRuntimeSettings

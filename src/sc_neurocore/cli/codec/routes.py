@@ -26,9 +26,9 @@ from sc_neurocore.spike_codec import (
     get_codec,
     probe_codec,
 )
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 from .file import MAX_FRAME_VALUES, CodecFileHeader
-from .refusals import RecordingRefusal, refused_as
 from .samples import OutputField, Samples
 
 _OPTIONS = {

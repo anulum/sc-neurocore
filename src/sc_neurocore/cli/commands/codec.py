@@ -40,7 +40,7 @@ _PROCESSING_ERRORS = (
 
 
 def _failure(error: Exception) -> dict[str, str]:
-    from ..codec.refusals import RecordingRefusal
+    from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal
 
     kind = error.fault_type if isinstance(error, RecordingRefusal) else type(error).__name__
     return {"error": str(error), "type": kind}

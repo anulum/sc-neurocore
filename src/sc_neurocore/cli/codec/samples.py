@@ -24,7 +24,7 @@ from zipfile import ZIP_STORED, ZIP64_LIMIT, ZipFile
 import numpy as np
 from numpy.typing import NDArray
 
-from .refusals import RecordingRefusal, refused_as
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal, refused_as
 
 Samples = NDArray[np.generic]
 # What NumPy lets through, beside ValueError, when the header of an array file is damaged.

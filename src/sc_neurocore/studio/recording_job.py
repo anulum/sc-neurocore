@@ -26,9 +26,9 @@ from sc_neurocore.cli.codec.recording import (
     open_recording_source,
     recording_header,
 )
-from sc_neurocore.cli.codec.refusals import RecordingRefusal
 from sc_neurocore.cli.codec.routes import check_file_options, decoded_fields
 from sc_neurocore.cli.codec.samples import Samples
+from sc_neurocore.spike_codec.recording_refusals import RecordingRefusal
 from sc_neurocore.studio.event_recording import run_event_recording
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused

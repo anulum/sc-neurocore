@@ -19,7 +19,7 @@ RECORDING_SEED_CHANGED = (
 RECORDING_DECODED_LIMIT = (
     "The decoded recording would exceed the size limit of this Studio installation."
 )
-#: One sentence for every ``RecordingReason`` of :mod:`sc_neurocore.cli.codec.refusals`.
+#: One sentence for every ``RecordingReason`` of :mod:`sc_neurocore.spike_codec.recording_refusals`.
 RECORDING_REFUSED: Mapping[str, str] = MappingProxyType(
     {
         "codec_backend": "The chosen backend is not available for this codec in this installation.",
