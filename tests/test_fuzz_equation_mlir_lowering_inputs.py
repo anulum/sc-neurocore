@@ -16,7 +16,7 @@ from hypothesis import strategies as st
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
 from sc_neurocore.compiler.mlir_emitter import MLIREmitter, MLIRNode
-from sc_neurocore.hdl_gen._ident import sanitize_ident
+from sc_neurocore.hdl_gen._ident import equation_ident, sanitize_ident
 from sc_neurocore.neurons.equation_names import name_as_read
 
 _VALID_IDENT = st.from_regex(r"[A-Za-z_][A-Za-z0-9_]{0,30}", fullmatch=True).filter(
@@ -29,7 +29,7 @@ _MALICIOUS_IDENT = st.text(min_size=1, max_size=80).filter(
 )
 #: An equation reads the letter of ordinal indicators and of ligatures as a plain one.
 _MALICIOUS_PARAMETER = st.text(min_size=1, max_size=80).filter(
-    lambda value: not _is_valid_identifier(name_as_read(value))
+    lambda value: not _is_valid_parameter(value)
 )
 _MALICIOUS_SIGNAL = st.text(min_size=1, max_size=80).filter(
     lambda value: not _is_valid_signal_name(value)
@@ -40,6 +40,15 @@ def _is_valid_identifier(value: str) -> bool:
     """Return whether the emitters take a name for a module or a parameter."""
     try:
         sanitize_ident(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _is_valid_parameter(value: str) -> bool:
+    """Return whether an equation takes a parameter name, which the module writes after ``P_``."""
+    try:
+        equation_ident(name_as_read(value), state=False)
     except ValueError:
         return False
     return True
@@ -90,9 +99,10 @@ def test_fuzz_equation_to_fpga_rejects_invalid_module_names(module_name: str) ->
         allow_infinity=False,
     ),
 )
+@example(param_name="local", value=1.0)
 @settings(max_examples=80, deadline=None)
 def test_fuzz_equation_to_fpga_accepts_valid_parameter_names(param_name: str, value: float) -> None:
-    """Any valid name that the equation does not use otherwise becomes a parameter."""
+    """A name that is free becomes a parameter, also ``local``, which is written ``P_LOCAL``."""
     _, verilog = equation_to_fpga(
         f"dv/dt = {param_name}",
         params={param_name: value},
@@ -106,6 +116,7 @@ def test_fuzz_equation_to_fpga_accepts_valid_parameter_names(param_name: str, va
 
 @given(param_name=_MALICIOUS_PARAMETER)
 @example(param_name="A\u00b9")
+@example(param_name="wire")
 @settings(max_examples=120, deadline=None)
 def test_fuzz_equation_to_fpga_rejects_invalid_parameter_names(param_name: str) -> None:
     """Any other text is refused as a parameter name."""
