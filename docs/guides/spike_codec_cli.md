@@ -176,8 +176,11 @@ A failed decode leaves an existing destination untouched even with
 
 Waveform codecs also accept uncompressed signed 16-bit PCM WAV. Use
 `--sample-rate` for NPY input to the spike-event codec. WAV supplies its
-own sample rate. Every PCM frame must contain one complete sample per
-channel. The reader checks the data size against both the file and the RIFF
+own positive sample rate. The format header must declare 16 bits per
+sample and a frame size of two bytes per channel. Extensible WAV must
+also declare 16 valid bits. A 12-bit signal stored in two bytes needs
+an explicit conversion to PCM16 first. Every frame must contain one
+complete sample per channel. The reader checks the data size against both the file and the RIFF
 container before reporting the frame count. If the audio is incomplete,
 encoding fails and preserves any existing output. The batch example
 reports the error and continues with the next input.

@@ -265,7 +265,10 @@ defines the timing boundary and links the raw samples.
 Install the base wheel and matching engine wheel in a clean environment
 using the pinned dependencies in `requirements/wheels-test.txt`. Run
 from outside the checkout. The original mono PCM16 challenge recording
-supplies the waveform and event samples. Raster families use the
+supplies the waveform and event samples. The installed check requires
+a nonempty PCM16 WAV sampled at 3 kHz or higher. It checks the declared
+precision and frame size and rejects partial frames and truncated audio
+before writing a report. Raster families use the
 deterministic LIF simulation. Omit the recording to use simulated input
 for both.
 
@@ -295,7 +298,10 @@ round-trip duration. [Measured hardware and results](../docs/benchmarks/BENCHMAR
 ### Recorded spike-event and band-power streams
 
 Install the matching Python and optimised engine wheels in a fresh environment.
-Use the original PCM16 challenge recording and
+The spike-event and whole-waveform runners require nonempty PCM16 WAV
+data. Each frame must include one 16-bit sample per channel. If the final frame
+is incomplete or the declared data are truncated, the runner stops before
+measuring either backend. Use the original PCM16 challenge recording and
 [S001R01.edf](https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf).
 
 ```bash

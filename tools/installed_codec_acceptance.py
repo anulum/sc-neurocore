@@ -80,7 +80,7 @@ def _exports(checkout: Path) -> set[str]:
         )
     if Path(spike_codec.__file__).resolve().is_relative_to(checkout):
         raise ValueError("codec package came from the checkout")
-    return names | {"sc_neurocore.spike_codec._world_model"}
+    return names | {"sc_neurocore.spike_codec._world_model", "sc_neurocore.spike_codec._pcm"}
 
 
 def _installation(

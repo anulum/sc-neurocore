@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5952
+    "test_files": 5955
   },
   "documentation": {
     "public_pages": [
@@ -5754,6 +5754,7 @@
       "tests/test_identity_substrate_trace_encoder.py",
       "tests/test_ih_neuron_backends.py",
       "tests/test_industrial_applications.py",
+      "tests/test_installed_codec_acquisition.py",
       "tests/test_installed_codec_workflow.py",
       "tests/test_integration/test_cross_module_adaptive_loop.py",
       "tests/test_integration/test_cross_module_core_types.py",
@@ -7226,6 +7227,7 @@
       "tests/test_pareto_engine_binding_runtime.py",
       "tests/test_partition_engine_binding.py",
       "tests/test_patterns_engine_binding_runtime.py",
+      "tests/test_pcm16_layout.py",
       "tests/test_perfect_integrator_backend_auto_dispatch.py",
       "tests/test_perfect_integrator_backend_c_abi.py",
       "tests/test_perfect_integrator_backend_loading.py",
@@ -9255,6 +9257,7 @@
       "tests/test_viz_plots_voltage_trace.py",
       "tests/test_viz_plots_weight_matrix.py",
       "tests/test_viz_web_viz.py",
+      "tests/test_waveform_benchmark_inputs.py",
       "tests/test_waveform_codec_backends.py",
       "tests/test_waveform_codec_decoder_lossless.py",
       "tests/test_waveform_codec_polyglot_contracts.py",

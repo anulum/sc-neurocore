@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6106
+expected_file_count = 6110
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24455,3 +24455,19 @@ rationale = "Every generated file keeps the names of nodes inside its comments."
 [[file]]
 path = "tests/test_simulation_event_masks.py"
 rationale = "Reject incomplete event intervals before building a binary raster."
+
+[[file]]
+path = "tests/test_waveform_benchmark_inputs.py"
+rationale = "Require complete frames for waveform comparisons."
+
+[[file]]
+path = "src/sc_neurocore/spike_codec/_pcm.py"
+rationale = "Check the PCM sample layout against the WAV header."
+
+[[file]]
+path = "tests/test_installed_codec_acquisition.py"
+rationale = "Check PCM acquisition with the installed codec package."
+
+[[file]]
+path = "tests/test_pcm16_layout.py"
+rationale = "Exercise WAV layout validation across the three recording entry points."

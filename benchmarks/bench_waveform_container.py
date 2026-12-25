@@ -16,7 +16,6 @@ import json
 import math
 import os
 import statistics
-import wave
 import zlib
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
@@ -28,12 +27,13 @@ import numpy as np
 
 from bench_isi_codec import _module_hash
 from bench_predictive_codec import _host
-from bench_waveform_stream_fixture import SAMPLE_RATE, read_recording
+from bench_waveform_stream_fixture import SAMPLE_RATE, read_pcm16, read_recording
 from sc_neurocore.spike_codec import WaveformCodec, WaveformDecodeResult
 
 _MODES = ("spike", "waveform", "full", "lossless", "lossless_rice")
 _BACKENDS = ("python", "rust")
 _SOURCES = (
+    "src/sc_neurocore/spike_codec/_pcm.py",
     "Cargo.lock",
     "engine/Cargo.toml",
     "engine/src/waveform_codec.rs",
@@ -50,14 +50,8 @@ _SOURCES = (
 
 def _wav(path: Path) -> tuple[np.ndarray[Any, Any], int]:
     """Read a PCM16 WAV as channel-interleaved rows with its acquisition rate."""
-    with wave.open(str(path), "rb") as reader:
-        if reader.getsampwidth() != 2:
-            raise ValueError("the reference recording must be PCM16")
-        frames = reader.getnframes()
-        channels = reader.getnchannels()
-        rate = reader.getframerate()
-        samples = np.frombuffer(reader.readframes(frames), dtype="<i2").reshape(frames, channels)
-    return np.asarray(samples, dtype=np.int16), rate
+    raw, channels, rate = read_pcm16(path)
+    return np.frombuffer(raw, dtype="<i2").reshape(-1, channels), rate
 
 
 def _shape_reference(values: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
@@ -221,6 +215,7 @@ def main() -> None:
         "installed_sha256": {
             name: _module_hash(name)
             for name in (
+                "sc_neurocore.spike_codec._pcm",
                 "sc_neurocore.spike_codec.waveform_codec",
                 "sc_neurocore.spike_codec.waveform_compression",
                 "sc_neurocore_engine.sc_neurocore_engine",

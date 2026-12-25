@@ -4,17 +4,20 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SC-NeuroCore — Recorded EEG fixture for waveform-stream measurements
+# SC-NeuroCore — PCM and EEG inputs for waveform measurements
 
-"""Read the original digital values from the pinned 64-channel PhysioNet recording."""
+"""Read complete PCM16 frames and the pinned PhysioNet EEG recording."""
 
 from __future__ import annotations
 
 import hashlib
+import wave
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from sc_neurocore.spike_codec._pcm import pcm16_data_size
 
 SOURCE = "https://physionet.org/files/eegmmidb/1.0.0/S001/S001R01.edf"
 SHA256 = "4743b736131a7e147c150e8b37711029b6cda5e356c4b3e8261a03cdcaaf8b0c"
@@ -39,3 +42,18 @@ def read_recording(path: Path) -> np.ndarray[Any, Any]:
     return np.ascontiguousarray(
         data.transpose(0, 2, 1).reshape(records * SAMPLE_RATE, electrodes), dtype=np.int16
     )
+
+
+def read_pcm16(path: Path) -> tuple[bytes, int, int]:
+    """Return complete interleaved samples, channel count and sample rate."""
+    with path.open("rb") as source, wave.open(source, "rb") as reader:
+        if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
+            raise ValueError(f"{path.name}: expected uncompressed PCM16")
+        channels = reader.getnchannels()
+        declared = pcm16_data_size(source)
+        if not declared or declared % (2 * channels):
+            raise ValueError(f"{path.name}: expected nonempty complete PCM16 frames")
+        samples = reader.readframes(reader.getnframes())
+        if len(samples) != declared:
+            raise ValueError(f"{path.name}: truncated PCM16 recording")
+        return samples, channels, reader.getframerate()

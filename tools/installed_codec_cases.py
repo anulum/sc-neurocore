@@ -34,6 +34,7 @@ from sc_neurocore.spike_codec import (
     StreamingSpikeCodec,
     WaveformCodec,
 )
+from sc_neurocore.spike_codec._pcm import pcm16_data_size
 
 Raster = NDArray[np.int8]
 Samples = NDArray[np.int16]
@@ -96,12 +97,19 @@ def acquisition(recording: Path | None) -> tuple[Raster, Samples, int]:
         raise ValueError("simulated acquisition lacks both active and inactive samples")
     if recording is None:
         return raster, np.rint(voltage * 16000).astype(np.int16), 20000
-    with wave.open(str(recording), "rb") as reader:
+    with recording.open("rb") as source, wave.open(source, "rb") as reader:
         channels = reader.getnchannels()
         rate = reader.getframerate()
-        samples = reader.readframes(reader.getnframes())
-        if reader.getsampwidth() != 2 or not samples or rate < 3000:
+        if reader.getsampwidth() != 2 or rate < 3000:
             raise ValueError("expected a nonempty high-rate PCM16 recording")
+        declared = pcm16_data_size(source)
+        if not declared:
+            raise ValueError("expected a nonempty high-rate PCM16 recording")
+        if declared % (2 * channels):
+            raise ValueError("incomplete PCM16 frame in the supplied recording")
+        samples = reader.readframes(reader.getnframes())
+        if len(samples) != declared:
+            raise ValueError("truncated PCM16 recording")
     return raster, np.frombuffer(samples, dtype="<i2").reshape(-1, channels), rate
 
 
