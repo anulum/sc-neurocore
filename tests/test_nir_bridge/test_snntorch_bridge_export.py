@@ -189,9 +189,9 @@ def test_real_graph_structures_that_a_torch_sequence_cannot_preserve_are_refused
         nodes["linear"] = nir.Scale(np.ones(3))
     elif case == "fractional-delay":
         nodes["linear"] = nir.Delay(np.full(3, 0.5))
-    else:
-        nodes["linear"] = nir.Linear(np.eye(3, dtype=np.complex128) * (1 + 2j))
     network = from_nir(nir.NIRGraph(nodes=nodes, edges=edges))
+    if case == "complex":
+        _changed(network, "linear", weight=np.eye(3, dtype=np.complex128) * (1 + 2j))
     with pytest.raises(ValueError, match=message):
         to_snntorch(network)
 
