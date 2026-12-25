@@ -82,7 +82,7 @@ from sc_neurocore.studio.state_layout import declared_state
 
 EXPERIMENT_SCHEMA_VERSION = "studio.experiment-spec.v1"
 JOB_MAX_STEPS = 2_000_000
-SIMULATION_JOB_ROUTE = "POST /api/analysis/jobs (analysis=simulate)"
+SIMULATION_JOB_ROUTE = "POST /api/analysis/jobs"
 DEFAULT_NOISE_SEED = 0
 FRESH_SEED_BITS = 16
 
@@ -275,12 +275,20 @@ def _steps(duration: float, dt: float, *, max_steps: int, legacy_clock: bool) ->
             field="duration",
             reason=f"duration {duration} ms with dt {dt} ms yields no complete step",
         )
+    if requested > max(max_steps, JOB_MAX_STEPS):
+        raise ExperimentRejected(
+            field="duration",
+            reason=(
+                f"{requested} steps exceed the limit of {JOB_MAX_STEPS} for one run of a job; "
+                "the run is not shortened, reduce duration or increase dt"
+            ),
+        )
     if requested > max_steps:
         raise ExperimentRejected(
             field="duration",
             reason=(
                 f"{requested} steps exceed the synchronous limit of {max_steps}; the run is not "
-                "shortened, submit it as a simulation job or reduce duration or dt"
+                "shortened, submit it as a job, reduce duration or increase dt"
             ),
             execution_mode="job_required",
         )

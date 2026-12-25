@@ -40,7 +40,7 @@ def _poll_job_completed(
     while time.monotonic() < deadline:
         response = client.get(status_route)
         assert response.status_code == 200
-        last = response.json()
+        last = dict(response.json())
         if last.get("status") == "completed":
             return last
         if last.get("status") in {"failed", "timed_out", "cancelled"}:
@@ -274,6 +274,158 @@ def test_macro_step_job_refuses_adjacent_clock_and_runs_exact_profile(tmp_path: 
         result = complete["result"]
         assert result["time"] == [0.5, 1.0, 1.5, 2.0]
         assert result["effective_inputs"]["dt"] == 0.01
+
+
+LONG_RUN = {
+    "equations": ["dv/dt = a * I"],
+    "threshold": "v > 1",
+    "reset": "v = 0",
+    "params": {"a": 0.01},
+    "current": 1.0,
+    "duration": 10_000.1,
+    "dt": 0.1,
+}
+SWEEPS: dict[str, dict[str, Any]] = {
+    "fi_curve": {"i_min": 1.0, "i_max": 2.0, "i_steps": 2},
+    "bifurcation": {
+        "sweep_param": "a",
+        "sweep_min": 0.01,
+        "sweep_max": 0.02,
+        "sweep_steps": 5,
+    },
+    "heatmap": {
+        "param_x": "a",
+        "x_min": 0.01,
+        "x_max": 0.02,
+        "x_steps": 3,
+        "param_y": "b",
+        "y_min": 0.0,
+        "y_max": 1.0,
+        "y_steps": 3,
+    },
+    "sensitivity": {},
+}
+SWEEP_ROUTES = {
+    "fi_curve": "/api/fi-curve",
+    "bifurcation": "/api/bifurcation",
+    "heatmap": "/api/heatmap",
+    "sensitivity": "/api/sensitivity",
+}
+
+
+@pytest.mark.parametrize("analysis", SWEEPS)
+def test_a_job_runs_the_sweep_that_the_direct_route_sends_to_it(
+    tmp_path: Path, analysis: str
+) -> None:
+    """A run one step above the synchronous limit is refused directly and measured by a job."""
+    payload = {**LONG_RUN, **SWEEPS[analysis]}
+    if analysis == "heatmap":
+        payload["equations"] = ["dv/dt = a * I + 0 * b"]
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        direct = client.post(SWEEP_ROUTES[analysis], json=payload)
+        assert direct.status_code == 422, direct.text
+        assert direct.json()["detail"] == {
+            "error": "experiment_rejected",
+            "field": "duration",
+            "reason": (
+                "100001 steps exceed the synchronous limit of 100000; the run is not shortened, "
+                "submit it as a job, reduce duration or increase dt"
+            ),
+            "execution_mode": "job_required",
+            "recommended_route": "POST /api/analysis/jobs",
+        }
+        admitted = client.post(
+            "/api/analysis/jobs", json={"analysis": analysis, "payload": payload}
+        )
+        assert admitted.status_code == 200, admitted.text
+        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    result = record["result"]
+    slow, fast = (_rate(payload, drive) for drive in (0.01, 0.02))
+    if analysis == "fi_curve":
+        assert result["rates"] == [slow, fast]
+    elif analysis == "bifurcation":
+        assert [round(min(extrema)) for extrema in result["attractors"]] == [0] * 5
+    elif analysis == "heatmap":
+        assert [[row[0], row[-1]] for row in result["rates"]] == [[slow, fast]] * 3
+    else:
+        assert result["base_rate"] == slow
+
+
+def _rate(payload: dict[str, Any], drive: float) -> float:
+    """Return the published rate of an integrator from the steps up to its threshold."""
+    level = 0.0
+    needed = 0
+    while level <= 1.0:
+        level += drive * payload["dt"]
+        needed += 1
+    steps = round(payload["duration"] / payload["dt"])
+    return round(float((steps // needed) / (steps * payload["dt"]) * 1000.0), 2)
+
+
+@pytest.mark.parametrize("first", [0.625, 0.125], ids=["last point", "first point"])
+def test_a_sweep_of_the_time_step_is_not_shortened(tmp_path: Path, first: float) -> None:
+    """One point needs one step more than the direct route runs; the job runs all of it."""
+    payload: dict[str, Any] = {
+        "model_name": "PoissonNeuron",
+        "duration": 12_500.125,
+        "dt": None,
+        "param_x": "dt_ms",
+        "x_min": first,
+        "x_max": 0.75 - first,
+        "x_steps": 3,
+        "param_y": "rate_hz",
+        "y_min": 50.0,
+        "y_max": 100.0,
+        "y_steps": 3,
+    }
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        shorter = client.post("/api/heatmap", json={**payload, "duration": 12_500.0})
+        assert shorter.status_code == 200, shorter.text
+        direct = client.post("/api/heatmap", json=payload)
+        assert direct.status_code == 422, direct.text
+        detail = direct.json()["detail"]
+        assert detail["reason"].startswith("100001 steps exceed the synchronous limit of 100000;")
+        assert detail["execution_mode"] == "job_required"
+        admitted = client.post(
+            "/api/analysis/jobs", json={"analysis": "heatmap", "payload": payload}
+        )
+        assert admitted.status_code == 200, admitted.text
+        record = _poll_job_completed(client, admitted.json()["status_route"], timeout_s=120.0)
+    assert record["result"]["x_values"] == [first, 0.375, 0.75 - first]
+
+
+def test_a_run_above_the_limit_of_a_job_is_refused_before_admission(tmp_path: Path) -> None:
+    """The refusal names no other route, because none runs it, and no job is stored."""
+    payload = {**LONG_RUN, "duration": 200_000.1}
+    root = tmp_path / "jobs"
+    with TestClient(
+        create_app(StudioRuntimeSettings(job_root_path=str(root))),
+        base_url="http://127.0.0.1",
+        headers={"sec-fetch-site": "none"},
+    ) as client:
+        refused = client.post(
+            "/api/analysis/jobs", json={"analysis": "simulate", "payload": payload}
+        )
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"] == {
+            "error": "experiment_rejected",
+            "field": "duration",
+            "reason": (
+                "2000001 steps exceed the limit of 2000000 for one run of a job; "
+                "the run is not shortened, reduce duration or increase dt"
+            ),
+            "execution_mode": "refused",
+            "recommended_route": None,
+        }
+        assert client.get("/api/studio/jobs").json()["jobs"] == []
 
 
 def test_over_budget_heatmap_recommends_existing_analysis_jobs_route() -> None:

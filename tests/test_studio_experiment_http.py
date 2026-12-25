@@ -513,15 +513,15 @@ class TestOversizedRuns:
         }
 
     def test_synchronous_route_refuses_with_a_job_pointer(self, client: TestClient) -> None:
-        """Refuse oversized synchronous runs with an actionable simulate-job route."""
-        response = _post(client, MODEL, {"model_name": "AdExNeuron", "duration": 1e7})
+        """Refuse an oversized synchronous run with the route of the job that runs it."""
+        response = _post(client, MODEL, {"model_name": "AdExNeuron", "duration": 1e5})
         assert response.status_code == 422
         detail = response.json()["detail"]
         assert detail["error"] == "experiment_rejected"
         assert detail["execution_mode"] == "job_required"
-        assert "analysis=simulate" in detail["recommended_route"]
+        assert detail["recommended_route"] == "POST /api/analysis/jobs"
         assert "not shortened" in detail["reason"]
-        playground = _post(client, ODE, {"equations": ["dv/dt = -v"], "duration": 1e6, "dt": 0.1})
+        playground = _post(client, ODE, {"equations": ["dv/dt = -v"], "duration": 2e5, "dt": 0.1})
         assert playground.status_code == 422
         assert playground.json()["detail"]["execution_mode"] == "job_required"
 

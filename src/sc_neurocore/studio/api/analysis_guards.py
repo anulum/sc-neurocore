@@ -315,28 +315,56 @@ def _attach_analysis_metadata(
     )
 
 
-def run_fi_curve_analysis(request: FICurveRequest) -> dict[str, Any]:
-    """Resolve one trial for the sweep and reset to it at each current."""
+def run_fi_curve_analysis(request: FICurveRequest, *, max_steps: int = MAX_STEPS) -> dict[str, Any]:
+    """Resolve one trial for the sweep and reset to it at each current.
+
+    Parameters
+    ----------
+    request : FICurveRequest
+        The validated request.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+
+    Returns
+    -------
+    dict[str, Any]
+        The measured analysis with its trial and its metadata.
+    """
     config = request.model_dump()
     start = {**config, "current": request.i_min}
     if request.model_name:
-        spec = resolve_model_experiment({**start, "name": request.model_name})
+        spec = resolve_model_experiment({**start, "name": request.model_name}, max_steps=max_steps)
         simulate_point = partial(simulate_model, **spec.run_kwargs)
     else:
-        spec = resolve_ode_experiment(start)
+        spec = resolve_ode_experiment(start, max_steps=max_steps)
         simulate_point = partial(simulate, **spec.run_kwargs)
     result = fi_curve_sweep(simulate_point, request.i_min, request.i_max, request.i_steps)
     result["randomness"] = spec.to_public_dict()["randomness"]
     return _attach_analysis_metadata("fi_curve", config, result)
 
 
-def run_sensitivity_analysis(request: SensitivityRequest) -> dict[str, Any]:
-    """Hold the resolved seed and drive fixed while estimating parameter elasticity."""
+def run_sensitivity_analysis(
+    request: SensitivityRequest, *, max_steps: int = MAX_STEPS
+) -> dict[str, Any]:
+    """Hold the resolved seed and drive fixed while estimating parameter elasticity.
+
+    Parameters
+    ----------
+    request : SensitivityRequest
+        The validated request.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+
+    Returns
+    -------
+    dict[str, Any]
+        The measured analysis with its trial and its metadata.
+    """
     config = request.model_dump()
     spec = (
-        resolve_model_experiment({**config, "name": request.model_name})
+        resolve_model_experiment({**config, "name": request.model_name}, max_steps=max_steps)
         if request.model_name
-        else resolve_ode_experiment(config)
+        else resolve_ode_experiment(config, max_steps=max_steps)
     )
 
     def simulate_point(*, params: dict[str, float | int]) -> dict[str, Any]:
@@ -395,6 +423,7 @@ def _run_parameter_sweep(
     sweep: Callable[[Callable[..., dict[str, Any]]], dict[str, Any]],
     *,
     seed_axis: bool,
+    max_steps: int,
 ) -> dict[str, Any]:
     """Measure a sweep with one resolved trial or an explicit seed coordinate."""
     model_name = request.get("model_name")
@@ -414,10 +443,11 @@ def _run_parameter_sweep(
         nonlocal spec, randomness
         if spec is None:
             if model_name:
-                spec = resolve_model_experiment({**point, "name": model_name})
+                spec = resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
             else:
                 spec = resolve_ode_experiment(
-                    {**point, "dt": resolve_request_timestep(point.get("dt"))}
+                    {**point, "dt": resolve_request_timestep(point.get("dt"))},
+                    max_steps=max_steps,
                 )
             if not seed_axis:
                 randomness = spec.to_public_dict()["randomness"]
@@ -425,7 +455,11 @@ def _run_parameter_sweep(
         if model_name:
             if randomness["seed"] is not None:
                 params = {**params, "seed": randomness["seed"]}
-            return simulate_model(**{**spec.run_kwargs, "param_overrides": params})
+            run = simulate_model(**{**spec.run_kwargs, "param_overrides": params})
+            if run["effective_inputs"]["step_ms"] < spec.dt:
+                # A shorter swept time step needs more steps than the first point did.
+                resolve_model_experiment({**point, "name": model_name}, max_steps=max_steps)
+            return run
         return simulate(**{**spec.run_kwargs, "params": params})
 
     result = sweep(simulate_point)
@@ -433,8 +467,28 @@ def _run_parameter_sweep(
     return result
 
 
-def run_bifurcation_analysis(request: BifurcationRequest) -> dict[str, Any]:
-    """Measure seeded late-trace extrema for each point of the requested axis."""
+def run_bifurcation_analysis(
+    request: BifurcationRequest, *, max_steps: int = MAX_STEPS
+) -> dict[str, Any]:
+    """Measure seeded late-trace extrema for each point of the requested axis.
+
+    Parameters
+    ----------
+    request : BifurcationRequest
+        The validated request.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+
+    Returns
+    -------
+    dict[str, Any]
+        The measured analysis with its trial and its metadata.
+
+    Raises
+    ------
+    ExperimentRejected
+        A swept seed is no exact integer of the plot, or competes with another one.
+    """
     config = request.model_dump()
     seed_axis = validate_parameter_sweep_trial(config, request.sweep_param)
     if seed_axis and max(abs(request.sweep_min), abs(request.sweep_max)) >= 2**53:
@@ -450,14 +504,32 @@ def run_bifurcation_analysis(request: BifurcationRequest) -> dict[str, Any]:
         n_values=request.sweep_steps,
         variable=request.variable,
     )
-    result = _run_parameter_sweep(config, sweep, seed_axis=seed_axis)
+    result = _run_parameter_sweep(config, sweep, seed_axis=seed_axis, max_steps=max_steps)
     return _attach_analysis_metadata("bifurcation", config, result)
 
 
 def run_heatmap_analysis(
-    request: dict[str, Any], progress: HeatmapProgress | None = None
+    request: dict[str, Any],
+    progress: HeatmapProgress | None = None,
+    *,
+    max_steps: int = MAX_STEPS,
 ) -> dict[str, Any]:
-    """Measure a grid with one resolved trial, or a seed specified by an axis."""
+    """Measure a grid with one resolved trial, or a seed specified by an axis.
+
+    Parameters
+    ----------
+    request : dict[str, Any]
+        The validated request.
+    progress : HeatmapProgress | None, default=None
+        Told the number of finished points before each run.
+    max_steps : int, default=MAX_STEPS
+        Steps that one run may take: the synchronous limit, or the limit of a job.
+
+    Returns
+    -------
+    dict[str, Any]
+        The measured analysis with its trial and its metadata.
+    """
     seed_axis = validate_parameter_sweep_trial(request, request["param_x"], request["param_y"])
     sweep = partial(
         heatmap_2d,
@@ -472,5 +544,5 @@ def run_heatmap_analysis(
         y_steps=request["y_steps"],
         progress=progress,
     )
-    result = _run_parameter_sweep(request, sweep, seed_axis=seed_axis)
+    result = _run_parameter_sweep(request, sweep, seed_axis=seed_axis, max_steps=max_steps)
     return _attach_analysis_metadata("heatmap", request, result)

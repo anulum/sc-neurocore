@@ -317,7 +317,7 @@ class TestEffectiveConfiguration:
     def test_oversized_synchronous_run_is_refused_not_shortened(self) -> None:
         """Route oversized runs to jobs and refuse durations without one complete step."""
         with pytest.raises(ExperimentRejected) as info:
-            resolve_model_experiment({"name": "AdExNeuron", "duration": 1e7})
+            resolve_model_experiment({"name": "AdExNeuron", "duration": 1e5})
         rejection = info.value
         assert rejection.execution_mode == "job_required"
         assert rejection.to_public_detail()["recommended_route"]
@@ -326,6 +326,23 @@ class TestEffectiveConfiguration:
             {"name": "AdExNeuron", "duration": 1e5}, max_steps=JOB_MAX_STEPS
         )
         assert spec.n_steps == 1_000_000
+        longest: dict[str, Any] = {
+            "equations": ["dv/dt = -v"],
+            "dt": 0.5,
+            "duration": 0.5 * JOB_MAX_STEPS,
+        }
+        assert resolve_ode_experiment(longest, max_steps=JOB_MAX_STEPS).n_steps == JOB_MAX_STEPS
+        above = {**longest, "duration": longest["duration"] + 0.5}
+        spec = resolve_ode_experiment(above, max_steps=JOB_MAX_STEPS + 1)
+        assert spec.n_steps == JOB_MAX_STEPS + 1
+        with pytest.raises(ExperimentRejected) as info:
+            resolve_ode_experiment(above)
+        assert info.value.execution_mode == "refused"
+        assert info.value.to_public_detail()["recommended_route"] is None
+        assert info.value.reason == (
+            "2000001 steps exceed the limit of 2000000 for one run of a job; "
+            "the run is not shortened, reduce duration or increase dt"
+        )
         with pytest.raises(ExperimentRejected) as info:
             resolve_ode_experiment({"equations": ["dv/dt = -v"], "duration": 0.01, "dt": 0.1})
         assert "no complete step" in info.value.reason

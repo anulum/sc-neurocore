@@ -182,7 +182,9 @@ curves, bifurcation sweeps, heatmaps and sensitivity analysis. The worker
 revalidates the request and executes the same analysis implementation as the
 synchronous surface. Parameter order travels as an explicit sequence, so JSON
 key sorting cannot change the ordering of equal sensitivity values or the
-result's evidence seal. The public receipt remains `studio.analysis.job.v1`;
+result's evidence seal. Each run of a sweep may take as many steps as a
+simulation job, up to 2 000 000, and is never shortened. The public receipt
+remains `studio.analysis.job.v1`;
 job records identify `execution_model: process`. Completed heatmaps index rates
 by y row and x column. A refused or failed simulation makes the job fail
 and the public error directs callers to check the sweep parameters and ranges.

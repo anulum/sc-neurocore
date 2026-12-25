@@ -165,17 +165,26 @@ def run_analysis_job_task(
             scope=simulation_scope(result),
         )
     if analysis == "fi_curve":
-        return run_fi_curve_analysis(FICurveRequest.model_validate(payload_dump))
+        return run_fi_curve_analysis(
+            FICurveRequest.model_validate(payload_dump), max_steps=JOB_MAX_STEPS
+        )
     if analysis == "bifurcation":
-        return run_bifurcation_analysis(BifurcationRequest.model_validate(payload_dump))
+        return run_bifurcation_analysis(
+            BifurcationRequest.model_validate(payload_dump), max_steps=JOB_MAX_STEPS
+        )
     if analysis == "heatmap":
         try:
             return dict(
-                run_heatmap_analysis(HeatmapRequest.model_validate(payload_dump).model_dump())
+                run_heatmap_analysis(
+                    HeatmapRequest.model_validate(payload_dump).model_dump(),
+                    max_steps=JOB_MAX_STEPS,
+                )
             )
         except HeatmapRefused as refusal:
             raise AuthoredRefusal(HEATMAP_INCOMPLETE_MESSAGE) from refusal
-    return run_sensitivity_analysis(SensitivityRequest.model_validate(payload_dump))
+    return run_sensitivity_analysis(
+        SensitivityRequest.model_validate(payload_dump), max_steps=JOB_MAX_STEPS
+    )
 
 
 def execute_analysis_process_task(

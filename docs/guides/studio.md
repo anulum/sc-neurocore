@@ -724,9 +724,11 @@ the result cache:
   digest and the declared variables for the playground).
 - `numerical` — method, family, effective `dt` with its source (`override`,
   `model_default`, `model_attribute`, `studio_default`), sub-steps and time
-  unit; `steps` — the exact step count and effective duration. An oversized
-  synchronous run is refused with `execution_mode = job_required` and the job
-  route, never shortened.
+  unit; `steps` — the exact step count and effective duration. A synchronous
+  run of more than 100 000 steps is refused with
+  `execution_mode = job_required` and the job route, never shortened. One run
+  of a job may take 2 000 000 steps; a longer one is refused on every route
+  with `execution_mode = refused`.
 - `initial_state` — typed initial values (descriptor-declared for models;
   playground equation variables default to 0.0, and additional initial values
   declare held state). Held variables keep their value between steps unless
