@@ -118,8 +118,18 @@ def test_the_linter_finds_no_instruction_in_a_node_name(
 
 def test_a_learning_connection_of_such_nodes_stays_in_the_comment() -> None:
     """The folded circuit names both ends above the weights that learn."""
-    network: NeuronGraph = from_scnetwork(from_nir(_graph(_NAME, 2)))
-    connection = next(c for c in network.connections if c.src != network.input_pop)
+    one = np.ones(2)
+    cells = nir.LIF(tau=2 * one, r=one, v_leak=0 * one, v_threshold=one)
+    nodes = {
+        "input": nir.Input(np.array([2])),
+        f"{_NAME} a": cells,
+        "weights": nir.Linear(np.eye(2)),
+        f"{_NAME} b": cells,
+        "output": nir.Output(np.array([2])),
+    }
+    graph = nir.NIRGraph(nodes=nodes, edges=list(zip(nodes, list(nodes)[1:])), type_check=False)
+    network: NeuronGraph = from_scnetwork(from_nir(graph))
+    (connection,) = [c for c in network.connections if c.src == f"{_NAME} a"]
     connection.plasticity = STDPRule()
 
     top = compile_network_to_fpga(network, interconnect="folded").top_module
