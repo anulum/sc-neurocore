@@ -28,6 +28,7 @@ import { studioAnalysisKey } from "./studioExperimentKey";
 import { canonicalSealText } from "./evidenceSeal";
 
 import type { AnalysisJobKind, AnalysisJobRequestBody } from "./api/client";
+import type { ModelParameters } from "./modelInputs";
 import { isAnalysisJobBusy, type AnalysisJobViewState } from "./analysisJob";
 import {
   buildAnalysisJobRequest,
@@ -64,6 +65,8 @@ export interface StudioAnalysisJobIntegrationInput {
   analysis: AnalysisJobKind;
   sweepParam: string;
   sweepParamY: string;
+  /** The values of a model's parameters, also of those that the simulation leaves to it. */
+  sweepValues?: ModelParameters;
   seedSweep?: StudioSeedSweepContext | null;
 }
 
@@ -111,7 +114,7 @@ export function resolveStudioAnalysisJobIntegration(
   const selectionResult = buildStudioAnalysisJobSelection({
     analysis: input.analysis,
     sourceMode: input.simulation.sourceMode,
-    modelParams: input.simulation.modelParams,
+    modelParams: input.sweepValues ?? input.simulation.modelParams,
     odeParams: input.simulation.odeParams,
     sweepParam: input.sweepParam,
     sweepParamY: input.sweepParamY,
@@ -234,6 +237,7 @@ export function useStudioAnalysisJobIntegration(
       input.simulation,
       input.sweepParam,
       input.sweepParamY,
+      input.sweepValues,
       input.seedSweep,
       options.disabled,
       options.capabilityEnabled,

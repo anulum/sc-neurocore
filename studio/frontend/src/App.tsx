@@ -7,7 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { precisionFormat } from "./studioSimulationConfig";
-import { studioSeedSweepContext } from "./stores/studioHeavyAnalysis";
+import { studioSeedSweepContext, studioSweepValues } from "./stores/studioHeavyAnalysis";
 import { studioSimulationConfigInput } from "./studioSimulationConfigInput";
 import { hasCosimParity } from "./cosimVerdict";
 import ListLoadNotices from "./components/ListLoadNotices";
@@ -129,8 +129,9 @@ export default function App() {
   const hasPhase = vars.length >= 2;
   const hasISI = s.result?.stats.isi_histogram != null;
   const seedSweep = studioSeedSweepContext(s);
+  const sweepValues = studioSweepValues(s);
   const paramKeys = [...new Set([
-    ...Object.keys(s.sourceMode === "model" ? s.modelParams : s.odeParams),
+    ...Object.keys(sweepValues),
     ...(seedSweep ? ["seed"] : []),
   ])];
   const pattern = s.result?.pattern;
@@ -146,7 +147,7 @@ export default function App() {
   // A chosen model runs with its own parameters and step, which come with its details.
   const held = s.isSimulating || unopenedModel(s) !== null;
   const analysisJob = useStudioAnalysisJobIntegration({
-    simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, seedSweep,
+    simulation, analysis: analysisKind, sweepParam: s.sweepParam, sweepParamY: s.sweepParamY, sweepValues, seedSweep,
   }, { disabled: held, capabilityEnabled: !panelUnavailable(analysisPanel),
     applyPatch: (patch) => { applyStudioPanelAnalysisPatch(patch, useStudioStore.getState, useStudioStore.setState); } });
 

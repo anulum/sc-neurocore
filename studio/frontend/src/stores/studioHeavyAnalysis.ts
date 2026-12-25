@@ -8,6 +8,8 @@
 // Async heavy-analysis orchestration for the Studio store.
 
 import type { AnalysisJobKind } from "../api/client";
+import type { ModelParameters } from "../modelInputs";
+import { modelDefaultParameters } from "../modelSelectionStoreState";
 import { buildStudioAnalysisJobSelection } from "../studioAnalysisJobSelection";
 import { runStudioAnalysisJob } from "../studioAnalysisJobRunner";
 import { studioAnalysisFailureState, studioRunRefusalState } from "../studioAnalysisState";
@@ -91,6 +93,21 @@ export function simulationConfigInput(s: StudioState): StudioSimulationConfigInp
 }
 
 /**
+ * Give the value of everything that can be swept.
+ *
+ * An experiment can leave a parameter to its model, as one that was saved before the model had it.
+ *
+ * @param state - The store as it stands.
+ * @returns The values by name, the model's own where the experiment sets none.
+ */
+export function studioSweepValues(
+  { modelDetail, modelParams, odeParams, sourceMode }: Pick<StudioState, "modelDetail" | "modelParams" | "odeParams" | "sourceMode">,
+): ModelParameters {
+  if (sourceMode === "ode") return odeParams;
+  return modelDetail === null ? modelParams : { ...modelDefaultParameters(modelDetail), ...modelParams };
+}
+
+/**
  * Derive the identity of an analysis or report invalid input without submitting.
  *
  * @param kind - The analysis.
@@ -152,7 +169,7 @@ export async function runStoreHeavyAnalysis(
   const selection = buildStudioAnalysisJobSelection({
     analysis: kind,
     sourceMode: s.sourceMode,
-    modelParams: s.modelParams,
+    modelParams: studioSweepValues(s),
     odeParams: s.odeParams,
     sweepParam: s.sweepParam,
     sweepParamY: s.sweepParamY,
