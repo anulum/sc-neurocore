@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, TypeAlias
 
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.evidence_classification import (
     StudioEvidenceClassification,
     StudioEvidenceStatus,
@@ -61,7 +62,6 @@ class StudioProjectSaveManifest:
 
     def to_public_dict(self) -> dict[str, JsonValue]:
         """Return the public, path-free project save response."""
-
         return {
             "evidence_classification": validate_studio_evidence_classification(
                 self.evidence_classification
@@ -110,7 +110,6 @@ def build_project_save_manifest(
     ValueError
         If the state or payload cannot be encoded as portable JSON.
     """
-
     return StudioProjectSaveManifest(
         name=name,
         saved_at=saved_at,
@@ -127,16 +126,14 @@ def dump_project_payload(payload: Mapping[str, Any]) -> str:
     project files, while rejecting non-standard JSON values such as NaN and
     Infinity so saved projects remain portable across runtimes.
     """
-
     try:
         return json.dumps(payload, indent=2, default=str, allow_nan=False)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Project payload must be portable JSON.") from exc
+        raise AuthoredRefusal("Project payload must be portable JSON.") from exc
 
 
 def _sha256_json(payload: Mapping[str, Any]) -> str:
     """Return a stable SHA-256 digest over canonical JSON."""
-
     try:
         encoded = json.dumps(
             payload,
@@ -146,5 +143,5 @@ def _sha256_json(payload: Mapping[str, Any]) -> str:
             sort_keys=True,
         ).encode("utf-8")
     except (TypeError, ValueError) as exc:
-        raise ValueError("Project payload must be portable JSON.") from exc
+        raise AuthoredRefusal("Project payload must be portable JSON.") from exc
     return hashlib.sha256(encoded).hexdigest()

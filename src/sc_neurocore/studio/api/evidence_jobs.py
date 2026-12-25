@@ -14,10 +14,12 @@ from collections.abc import Iterator, Mapping, Sequence
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
+from sc_neurocore.studio.evidence_refusals import EVIDENCE_OF_JOB_UNUSABLE, EvidenceRefusal
 from sc_neurocore.studio.platform.evidence_bundle import (
     StudioArtifactReader,
     write_studio_evidence_bundle,
 )
+from sc_neurocore.studio.platform.evidence_bundle_records import check_evidence_records
 from sc_neurocore.studio.platform.evidence_limits import validate_evidence_input_limit
 from sc_neurocore.studio.platform.jobs import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import (
@@ -75,7 +77,7 @@ def _check_budget(
         total += artifact.size_bytes
         if total > limit:
             raise EvidenceInputLimitExceeded("Studio evidence input byte limit exceeded.")
-    for chunk in json.JSONEncoder(sort_keys=True, allow_nan=False).iterencode(dict(payload)):
+    for chunk in json.JSONEncoder(sort_keys=True).iterencode(dict(payload)):
         total += len(chunk.encode("utf-8"))
         if total > limit:
             raise EvidenceInputLimitExceeded("Studio evidence input byte limit exceeded.")
@@ -156,9 +158,9 @@ def prepare_evidence_process_payload(
 
     Parameters
     ----------
-    inputs : mapping
+    inputs : Mapping[str, object]
         Every original writer input category, excluding executable callbacks.
-    records : sequence of StudioJobRecord
+    records : Sequence[StudioJobRecord]
         Complete source snapshots; declared artifact sizes contribute to the cap.
     max_input_bytes : int
         Positive aggregate byte ceiling for encoded metadata and all seed copies.
@@ -172,6 +174,8 @@ def prepare_evidence_process_payload(
     ------
     EvidenceInputLimitExceeded
         Aggregate metadata and declared binary bytes exceed the configured cap.
+    EvidenceRecordRefused
+        A supplied record cannot go into a bundle, or records contradict each other.
     ValueError
         The limit, JSON input envelope or declared sizes are invalid.
     """
@@ -183,6 +187,7 @@ def prepare_evidence_process_payload(
     }
     _Envelope.model_validate(payload)
     _check_budget(payload, records, limit)
+    check_evidence_records(inputs)
     return payload
 
 
@@ -195,7 +200,7 @@ def execute_evidence_bundle_task(
     ----------
     context : StudioJobContext
         Registered worker's bounded seed and output context.
-    payload : mapping
+    payload : Mapping[str, object]
         Exact inputs, complete records and API-selected max_input_bytes.
 
     Returns
@@ -205,8 +210,11 @@ def execute_evidence_bundle_task(
 
     Raises
     ------
+    EvidenceRefusal
+        The evidence of a selected job is damaged or contradicts a supplied record.
+        The supplied records alone have been checked before the job was admitted.
     ValueError
-        Envelope, record, byte budget, seed integrity or evidence validation fails.
+        Envelope, record, byte budget or seed integrity fails.
     """
     envelope = _Envelope.model_validate(dict(payload))
     limit = validate_evidence_input_limit(envelope.max_input_bytes)
@@ -222,8 +230,8 @@ def execute_evidence_bundle_task(
         return StudioJobArtifactPayload(artifact=artifact, payload=context.read_seed_input(name))
 
     inputs = envelope.inputs
-    return dict(
-        write_studio_evidence_bundle(
+    try:
+        bundle = write_studio_evidence_bundle(
             context,
             project_payload=inputs.project_payload,
             simulation_payloads=inputs.simulation_payloads,
@@ -237,5 +245,7 @@ def execute_evidence_bundle_task(
             command_replay=inputs.command_replay,
             job_records=records,
             artifact_reader=reader,
-        ).to_public_dict()
-    )
+        )
+    except EvidenceRefusal as refusal:
+        raise EvidenceRefusal(EVIDENCE_OF_JOB_UNUSABLE) from refusal
+    return dict(bundle.to_public_dict())

@@ -28,6 +28,7 @@ from sc_neurocore.studio.api.schemas import (
     StudioAuditQuarantineArchiveValidateRequest,
     StudioEvidenceBundleRequest,
 )
+from sc_neurocore.studio.evidence_refusals import EvidenceRecordRefused
 from sc_neurocore.studio.platform import (
     STUDIO_AUDIT_QUARANTINE_RESTORE_OWNER,
     AuditExportValue,
@@ -41,6 +42,87 @@ from sc_neurocore.studio.platform import (
 from sc_neurocore.studio.platform.jobs_admission import StudioJobQueueFull
 from sc_neurocore.studio.project import load_project
 from sc_neurocore.studio.project_manifest import build_project_save_manifest
+
+
+_REQUEST_FIELDS = {
+    "project_payload": "project_name",
+    "simulation_payloads": "simulation_results",
+    "analysis_payloads": "analysis_results",
+    "model_scan_payloads": "model_scan_results",
+    "weight_restore_payloads": "weight_restore_results",
+    "weight_restore_attach_payloads": "weight_restore_attach_results",
+    "audit_export": "include_audit",
+    "": None,
+}
+
+
+def _refused_record(refusal: EvidenceRecordRefused) -> dict[str, object]:
+    """Return the answer for a record that cannot go into a bundle.
+
+    Parameters
+    ----------
+    refusal : EvidenceRecordRefused
+        Reason and place of the record in the arguments of the bundle writer.
+
+    Returns
+    -------
+    dict[str, object]
+        A fixed code, the reason, the field of the request that holds the record and the
+        position in this field. The field is None if several records contradict each
+        other, and the position is None outside a list.
+    """
+    return {
+        "error": "evidence_record_refused",
+        "reason": str(refusal),
+        "field": _REQUEST_FIELDS.get(refusal.source, refusal.source),
+        "index": refusal.index,
+    }
+
+
+def _bundled_project(export_request: StudioEvidenceBundleRequest) -> dict[str, Any] | None:
+    """Load the project that a bundle names and compare it with the receipt of its save.
+
+    Parameters
+    ----------
+    export_request : StudioEvidenceBundleRequest
+        Request that may name a project and carry the receipt of a save.
+
+    Returns
+    -------
+    dict[str, Any] | None
+        The stored project, or ``None`` when the request names none.
+
+    Raises
+    ------
+    HTTPException
+        404 for an absent project, 409 for a receipt of another content.
+    """
+    project_name = export_request.project_name
+    if project_name is None:
+        return None
+    loaded_project: dict[str, Any] = _safe(
+        lambda: load_project(
+            project_name,
+            revision=export_request.project_revision,
+            project_id=export_request.project_id,
+        )
+    )
+    if "error" in loaded_project:
+        raise HTTPException(status_code=404, detail=loaded_project["error"])
+    replay = export_request.command_replay or {}
+    if replay.get("route") == "/api/project/save" and "request_sha256" in replay:
+        # A save receipt hashes the original payload, without history metadata.
+        payload = {key: loaded_project[key] for key in ("name", "saved_at", "version", "state")}
+        receipt = build_project_save_manifest(
+            name=project_name,
+            saved_at=payload["saved_at"],
+            version=payload["version"],
+            state=payload["state"],
+            project_payload=payload,
+        )
+        if receipt.project_sha256 != replay["request_sha256"]:
+            raise HTTPException(status_code=409, detail="project_receipt_mismatch")
+    return loaded_project
 
 
 def build_audit_router(context: StudioApiContext) -> APIRouter:
@@ -211,34 +293,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
         request: Request,
     ) -> dict[str, object]:
         """Create a path-confined evidence bundle as a Studio worker artifact."""
-        project_payload: dict[str, Any] | None = None
-        if export_request.project_name is not None:
-            project_name = export_request.project_name
-            loaded_project = _safe(
-                lambda: load_project(
-                    project_name,
-                    revision=export_request.project_revision,
-                    project_id=export_request.project_id,
-                )
-            )
-            if "error" in loaded_project:
-                raise HTTPException(status_code=404, detail=loaded_project["error"])
-            replay = export_request.command_replay or {}
-            if replay.get("route") == "/api/project/save" and "request_sha256" in replay:
-                # A save receipt hashes the original payload, without history metadata.
-                payload = {
-                    key: loaded_project[key] for key in ("name", "saved_at", "version", "state")
-                }
-                receipt = build_project_save_manifest(
-                    name=project_name,
-                    saved_at=payload["saved_at"],
-                    version=payload["version"],
-                    state=payload["state"],
-                    project_payload=payload,
-                )
-                if receipt.project_sha256 != replay["request_sha256"]:
-                    raise HTTPException(status_code=409, detail="project_receipt_mismatch")
-            project_payload = loaded_project
+        project_payload = _bundled_project(export_request)
         job_records = []
         for job_id in export_request.job_ids:
             try:
@@ -283,6 +338,8 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
                 payload=payload,
                 seed_inputs=EvidenceSeedInputs(job_records, studio_job_manager.read_artifact),
             )
+        except EvidenceRecordRefused as refusal:
+            raise HTTPException(422, _refused_record(refusal)) from None
         except EvidenceInputLimitExceeded as exc:
             raise HTTPException(413, "studio_evidence_input_limit_exceeded") from exc
         except StudioJobQueueFull:

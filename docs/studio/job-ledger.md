@@ -834,7 +834,10 @@ The per-artifact limit still applies independently. An oversized selection retur
 HTTP 413 with `studio_evidence_input_limit_exceeded` before job admission, without
 dropping inputs. Invalid explicit limits refuse startup. This is a configurable
 operational budget, not a scientific restriction or a total process-RAM guarantee.
-Source transfer/integrity failure returns `studio_job_failed`; a failure after
+A supplied record that cannot go into a bundle returns HTTP 422 with its reason,
+also before job admission. Damaged evidence of a selected job is found by the
+worker, and the error of the export job says to leave that job out or to run it
+again. Source transfer/integrity failure returns `studio_job_failed`; a failure after
 admission retains its failed job and may retain partial seed files. No automatic
 source deletion or migration occurs. Same-user processes remain non-isolated.
 

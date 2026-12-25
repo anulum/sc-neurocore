@@ -38,6 +38,7 @@ from sc_neurocore.studio.evidence_classification import (
     validate_studio_evidence_classification,
     validate_studio_evidence_status,
 )
+from sc_neurocore.studio.evidence_refusals import EvidenceRefusal
 from sc_neurocore.studio.evidence_seal import EVIDENCE_SEAL_ALGORITHM, seal_sha256
 
 #: Contract version of the per-subject receipt block.
@@ -60,7 +61,7 @@ EVIDENCE_BINDINGS: frozenset[str] = frozenset({"exported", "produced"})
 UTC = timezone.utc
 
 
-class EvidenceReceiptError(ValueError):
+class EvidenceReceiptError(EvidenceRefusal, ValueError):
     """Raised when a receipt is malformed and cannot be read at all."""
 
 

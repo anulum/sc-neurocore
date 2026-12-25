@@ -53348,6 +53348,8 @@ Raises
 ------
 EvidenceInputLimitExceeded
     Aggregate metadata and declared binary bytes exceed the configured cap.
+EvidenceRecordRefused
+    A supplied record cannot go into a bundle, or records contradict each other.
 ValueError
     The limit, JSON input envelope or declared sizes are invalid.
 
@@ -53368,8 +53370,11 @@ dict&#91;str, object&#93;
 
 Raises
 ------
+EvidenceRefusal
+    The evidence of a selected job is damaged or contradicts a supplied record.
+    The supplied records alone have been checked before the job was admitted.
 ValueError
-    Envelope, record, byte budget, seed integrity or evidence validation fails.
+    Envelope, record, byte budget or seed integrity fails.
 
 ---
 
@@ -56502,6 +56507,30 @@ EvidenceReceiptError
 
 ### Function `is_sha256_hex(value)`
 Return whether ``value`` is a lowercase 64-character SHA-256 digest.
+
+---
+
+## Module `studio.evidence_refusals`
+
+### Class `EvidenceRefusal`
+A reason written for the caller why evidence cannot go into a bundle.
+
+
+### Class `EvidenceRecordRefused`
+A supplied record that cannot go into a bundle, with its place in the request.
+
+Parameters
+----------
+reason : str
+    Sentence for the caller. A reason that quotes a very long value of the record is
+    cut after 1000 characters.
+source : str
+    Argument of the bundle writer that holds the record, or an empty string if
+    several records contradict each other.
+index : int, optional
+    Position of the record in that argument, if it is a list.
+
+- **__init__**(reason, \*, source, index)
 
 ---
 
@@ -59966,9 +59995,100 @@ StudioEvidenceBundleResult
 
 Raises
 ------
+EvidenceRecordRefused
+    If a supplied record or the replay metadata cannot go into a bundle, or if
+    records contradict each other. Nothing is written for a record that is refused.
 ValueError
-    If replay metadata is not JSON-safe or job artifacts are supplied
-    without an artifact reader.
+    If job artifacts are supplied without an artifact reader or do not match
+    their record.
+
+---
+
+## Module `studio.platform.evidence_bundle_records`
+
+### Class `SealedEvidenceRecord`
+A checked record as it goes into the bundle.
+
+Parameters
+----------
+entry_type : str
+    Kind of the record in the manifest of the bundle.
+path : str
+    Path of the record in the bundle.
+classification : str
+    Evidence class of the record.
+payload : dict
+    The record with its evidence receipt.
+
+
+### Function `seal_evidence_records(*, project_payload, simulation_payloads, analysis_payloads, model_scan_payloads, weight_restore_payloads, weight_restore_attach_payloads, default_flow_runs, default_flow_attestations)`
+Check every classified record of a bundle and give it a receipt.
+
+Parameters
+----------
+project_payload, simulation_payloads, analysis_payloads, model_scan_payloads
+    Records as :func:`write_studio_evidence_bundle` takes them.
+weight_restore_payloads, weight_restore_attach_payloads
+    Records of restored training weights, likewise.
+default_flow_runs, default_flow_attestations
+    Records of guided flows, likewise. An attestation is compared with the run of
+    the same preset and flow, if that run is among the records.
+
+Returns
+-------
+tuple of SealedEvidenceRecord
+    The records in the order in which the bundle lists them.
+
+Raises
+------
+EvidenceRecordRefused
+    If a record cannot go into a bundle. It names the argument and the position.
+
+### Function `bundle_json_object(payload, source)`
+Return an unclassified part of the bundle as portable JSON.
+
+Parameters
+----------
+payload : mapping
+    The audit excerpt or the replay metadata.
+source : {"audit_export", "command_replay"}
+    Argument of the bundle writer that holds it.
+
+Returns
+-------
+dict
+    The same values.
+
+Raises
+------
+EvidenceRecordRefused
+    If a value is not finite or not JSON.
+
+### Function `refuse_contradictions(chain)`
+Refuse a bundle whose records contradict each other.
+
+Parameters
+----------
+chain : EvidenceChainReport
+    Verdicts over the records.
+
+Raises
+------
+EvidenceRecordRefused
+    With the path, the verdict and the reason of every contradicting record.
+
+### Function `check_evidence_records(inputs)`
+Refuse records that the bundle writer would refuse, before a job is started.
+
+Parameters
+----------
+inputs : mapping
+    Arguments of the bundle writer without job records and readers.
+
+Raises
+------
+EvidenceRecordRefused
+    If a record cannot go into a bundle or the records contradict each other.
 
 ---
 

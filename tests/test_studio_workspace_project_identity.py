@@ -215,6 +215,19 @@ def test_an_evidence_bundle_names_a_project_only_by_its_name(client: TestClient)
     assert "project_id requires project_name" in refused.text
 
 
+def test_the_replay_of_another_route_is_not_compared_with_the_project(client: TestClient) -> None:
+    """Only the receipt of a save says what the project beside it holds."""
+    _answer(_save(client, ADEX, None))
+    replay = {"method": "POST", "route": "/api/compile", "request_sha256": "0" * 64}
+    bundle = {"include_audit": False, "project_name": "study", "command_replay": replay}
+
+    assert _answer(client.post("/api/studio/evidence/bundle", json=bundle))["job_id"]
+
+    replay["route"] = "/api/project/save"
+    refused = client.post("/api/studio/evidence/bundle", json=bundle)
+    assert (refused.status_code, refused.json()["detail"]) == (409, "project_receipt_mismatch")
+
+
 def test_a_view_of_a_deleted_project_is_refused_while_the_name_is_free(
     client: TestClient, root: Path
 ) -> None:

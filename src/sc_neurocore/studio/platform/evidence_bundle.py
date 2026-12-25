@@ -40,12 +40,7 @@ from sc_neurocore.studio.evidence_classification import (
     STUDIO_EVIDENCE_CLASSIFICATIONS,
     STUDIO_EVIDENCE_TERMINAL_STATUSES,
 )
-from sc_neurocore.studio.evidence_receipt import (
-    EvidenceDependency,
-    attach_evidence_receipt,
-    read_evidence_receipt,
-)
-from sc_neurocore.studio import evidence_scope
+from sc_neurocore.studio.evidence_receipt import read_evidence_receipt
 from sc_neurocore.studio.platform.jobs import (
     StudioJobArtifactPayload,
     StudioJobContext,
@@ -55,19 +50,14 @@ from sc_neurocore.studio.platform.evidence_bundle_payloads import (
     JsonScalar,
     JsonValue,
     _action_evidence_payload,
-    _analysis_result_payload,
-    _default_flow_attestation_payload,
-    _default_flow_fingerprints,
-    _default_flow_key,
-    _default_flow_run_payload,
     _is_action_evidence_artifact,
     _json_object,
-    _model_scan_payload,
-    _project_workspace_payload,
     _safe_bundle_artifact_path,
-    _simulation_result_payload,
-    _weight_restore_attach_payload,
-    _weight_restore_payload,
+)
+from sc_neurocore.studio.platform.evidence_bundle_records import (
+    bundle_json_object,
+    refuse_contradictions,
+    seal_evidence_records,
 )
 
 STUDIO_EVIDENCE_BUNDLE_SCHEMA_VERSION = "studio.evidence-bundle.v1"
@@ -128,12 +118,12 @@ def write_studio_evidence_bundle(
 
     Parameters
     ----------
-    context:
+    context : StudioJobContext
         Studio job context that owns the bundle files and enforces artifact
         path confinement, byte ceilings, and SHA-256 manifests.
-    project_payload:
+    project_payload : Mapping[str, object] | None, default=None
         Optional saved Studio project payload from ``load_project``.
-    simulation_payloads:
+    simulation_payloads : Sequence[Mapping[str, object]], default=()
         Optional Studio simulation responses carrying run metadata. Both
         ``studio.simulation-run.v2``, which the Studio emits, and
         ``studio.simulation-run.v1``, which older exports carry, are accepted:
@@ -142,42 +132,42 @@ def write_studio_evidence_bundle(
         ``raw_sha256`` over the full-resolution block and
         ``state_custody_complete`` — so a v1 payload in a bundle records a run
         whose custody was never established, and says so by their absence.
-    analysis_payloads:
+    analysis_payloads : Sequence[Mapping[str, object]], default=()
         Optional Studio analysis responses carrying ``studio.analysis-result.v1``
         analysis metadata.
-    model_scan_payloads:
+    model_scan_payloads : Sequence[Mapping[str, object]], default=()
         Optional Studio model-scan responses carrying ``studio.model-scan.v1``
         scan metadata classified as analysis evidence.
-    weight_restore_payloads:
+    weight_restore_payloads : Sequence[Mapping[str, object]], default=()
         Optional Studio training weight-restore responses carrying
         ``studio.training.weight-restore.v1`` materialization evidence classified
         as training evidence.
-    weight_restore_attach_payloads:
+    weight_restore_attach_payloads : Sequence[Mapping[str, object]], default=()
         Optional Studio training weight-restore attach responses carrying
         ``studio.training.weight-restore-attach.v1`` evidence classified as
         training evidence.
-    default_flow_runs:
+    default_flow_runs : Sequence[Mapping[str, object]], default=()
         Optional guided default-flow run responses carrying reproducibility
         fingerprints.
-    default_flow_attestations:
+    default_flow_attestations : Sequence[Mapping[str, object]], default=()
         Optional guided default-flow attestations for the supplied run
         responses.
-    job_records:
+    job_records : Sequence[StudioJobRecord], default=()
         Completed or failed Studio job records to preserve with their declared
         artifacts. Artifacts ending in ``evidence.json`` must carry the
         ``studio.action-evidence.v1`` contract and are classified as
         first-class action evidence in the bundle manifest.
-    artifact_reader:
+    artifact_reader : StudioArtifactReader | None, default=None
         Reader used to fetch verified job artifact bytes. Required when
         ``job_records`` contains artifacts. Returned metadata and bytes are
         checked against the captured source record before copying; a newer
         or substituted declaration cannot silently change that snapshot.
-    audit_export:
+    audit_export : Mapping[str, object] | None, default=None
         Optional path-free audit export payload.
-    command_replay:
+    command_replay : Mapping[str, object] | None, default=None
         Optional JSON replay metadata, such as API method, route, request
         digest, and operator note.
-    clock:
+    clock : Callable[[], datetime] | None, default=None
         Optional UTC clock for deterministic tests.
 
     Returns
@@ -187,9 +177,12 @@ def write_studio_evidence_bundle(
 
     Raises
     ------
+    EvidenceRecordRefused
+        If a supplied record or the replay metadata cannot go into a bundle, or if
+        records contradict each other. Nothing is written for a record that is refused.
     ValueError
-        If replay metadata is not JSON-safe or job artifacts are supplied
-        without an artifact reader.
+        If job artifacts are supplied without an artifact reader or do not match
+        their record.
     """
     now = (clock or _utc_now)().astimezone(UTC).replace(microsecond=0)
     bundle_id = f"seb_{context.job_id}"
@@ -197,157 +190,31 @@ def write_studio_evidence_bundle(
     entries: list[dict[str, JsonValue]] = []
     subjects: dict[str, Mapping[str, JsonValue]] = {}
 
-    if project_payload is not None:
-        payload = _project_workspace_payload(project_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "project",
-                "evidence/project.json",
-                payload,
-                evidence_classification="project_workspace",
-                scope=evidence_scope.project_scope(payload),
-            )
+    for sealed in seal_evidence_records(
+        project_payload=project_payload,
+        simulation_payloads=simulation_payloads,
+        analysis_payloads=analysis_payloads,
+        model_scan_payloads=model_scan_payloads,
+        weight_restore_payloads=weight_restore_payloads,
+        weight_restore_attach_payloads=weight_restore_attach_payloads,
+        default_flow_runs=default_flow_runs,
+        default_flow_attestations=default_flow_attestations,
+    ):
+        entry = _write_json_entry(
+            context, written_paths, sealed.entry_type, sealed.path, sealed.payload
         )
+        entry["evidence_classification"] = sealed.classification
+        entry["receipt_id"] = _receipt_id_of(sealed.payload)
+        subjects[str(entry["bundle_path"])] = sealed.payload
+        entries.append(entry)
 
-    for index, simulation_payload in enumerate(simulation_payloads):
-        payload = _simulation_result_payload(simulation_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "simulation_result",
-                f"evidence/simulations/{index:03d}.json",
-                payload,
-                evidence_classification="simulation",
-                scope=evidence_scope.simulation_scope(payload),
-            )
-        )
-
-    for index, analysis_payload in enumerate(analysis_payloads):
-        payload = _analysis_result_payload(analysis_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "analysis_result",
-                f"evidence/analyses/{index:03d}.json",
-                payload,
-                evidence_classification="analysis",
-                scope=evidence_scope.analysis_scope(payload, {}),
-            )
-        )
-
-    for index, model_scan_payload in enumerate(model_scan_payloads):
-        payload = _model_scan_payload(model_scan_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "model_scan_result",
-                f"evidence/model-scans/{index:03d}.json",
-                payload,
-                evidence_classification="analysis",
-                scope=evidence_scope.model_scan_scope(payload),
-            )
-        )
-
-    for index, weight_restore_payload in enumerate(weight_restore_payloads):
-        payload = _weight_restore_payload(weight_restore_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "training_weight_restore_result",
-                f"evidence/training-weight-restores/{index:03d}.json",
-                payload,
-                evidence_classification="training",
-                scope=evidence_scope.weight_restore_scope(payload),
-                depends_on=evidence_scope.weight_restore_dependencies(payload),
-            )
-        )
-
-    for index, weight_restore_attach_payload in enumerate(weight_restore_attach_payloads):
-        payload = _weight_restore_attach_payload(weight_restore_attach_payload)
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "training_weight_restore_attach_result",
-                f"evidence/training-weight-restore-attaches/{index:03d}.json",
-                payload,
-                evidence_classification="training",
-                scope=evidence_scope.weight_restore_attach_scope(payload),
-                depends_on=evidence_scope.weight_restore_attach_dependencies(payload),
-            )
-        )
-
-    default_flow_run_fingerprints: dict[tuple[str, str], tuple[str, str]] = {}
-    for index, default_flow_run in enumerate(default_flow_runs):
-        payload = _default_flow_run_payload(default_flow_run)
-        default_flow_run_fingerprints[_default_flow_key(payload)] = _default_flow_fingerprints(
-            payload
-        )
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "default_flow_run",
-                f"evidence/default-flows/runs/{index:03d}.json",
-                payload,
-                evidence_classification="default_flow",
-                scope=evidence_scope.default_flow_run_scope(payload),
-            )
-        )
-
-    for index, default_flow_attestation in enumerate(default_flow_attestations):
-        payload = _default_flow_attestation_payload(
-            default_flow_attestation,
-            run_fingerprints=default_flow_run_fingerprints,
-        )
-        entries.append(
-            _write_sealed_entry(
-                context,
-                written_paths,
-                subjects,
-                "default_flow_attestation",
-                f"evidence/default-flows/attestations/{index:03d}.json",
-                payload,
-                evidence_classification="default_flow",
-                scope=evidence_scope.default_flow_attestation_scope(payload),
-                depends_on=evidence_scope.default_flow_attestation_dependencies(payload),
-            )
-        )
-
-    if audit_export is not None:
-        entries.append(
-            _write_json_entry(
-                context,
-                written_paths,
-                "audit_export",
-                "evidence/audit-export.json",
-                _json_object(audit_export, "Studio audit export must be JSON."),
-            )
-        )
-
-    if command_replay is not None:
-        entries.append(
-            _write_json_entry(
-                context,
-                written_paths,
-                "command_replay",
-                "evidence/command-replay.json",
-                _json_object(command_replay, "Studio command replay must be JSON."),
-            )
-        )
+    for entry_type, path, unclassified in (
+        ("audit_export", "evidence/audit-export.json", audit_export),
+        ("command_replay", "evidence/command-replay.json", command_replay),
+    ):
+        if unclassified is not None:
+            payload = bundle_json_object(unclassified, entry_type)
+            entries.append(_write_json_entry(context, written_paths, entry_type, path, payload))
 
     if any(record.artifacts for record in job_records) and artifact_reader is None:
         raise ValueError("Studio evidence bundle requires an artifact reader for jobs.")
@@ -395,12 +262,7 @@ def write_studio_evidence_bundle(
             entries.append(entry)
 
     chain = verify_evidence_chain(subjects, now=now)
-    contradicted = chain.contradicted()
-    if contradicted:
-        raise ValueError(
-            "Studio evidence bundle contradicts itself: "
-            + "; ".join(f"{entry.name} {entry.verdict} — {entry.reason}" for entry in contradicted)
-        )
+    refuse_contradictions(chain)
     chain_entry = _write_json_entry(
         context,
         written_paths,
@@ -508,44 +370,6 @@ def _write_json_entry(
         "size_bytes": artifact.size_bytes,
         "type": entry_type,
     }
-
-
-def _write_sealed_entry(
-    context: StudioJobContext,
-    written_paths: list[str],
-    subjects: dict[str, Mapping[str, JsonValue]],
-    entry_type: str,
-    relative_path: str,
-    payload: Mapping[str, JsonValue],
-    *,
-    evidence_classification: str,
-    scope: Mapping[str, str],
-    depends_on: Sequence[EvidenceDependency] = (),
-) -> dict[str, JsonValue]:
-    """Write one classified subject, sealing it when it arrives unsealed.
-
-    A payload that already carries a produced receipt keeps it: re-sealing here
-    would replace an attestation of what ran with an attestation of what was
-    handed over.
-    """
-    sealed = payload
-    if read_evidence_receipt(payload) is None:
-        sealed = cast(
-            dict[str, JsonValue],
-            attach_evidence_receipt(
-                payload,
-                lane=evidence_classification,
-                status="completed",
-                binding="exported",
-                scope=scope,
-                depends_on=depends_on,
-            ),
-        )
-    entry = _write_json_entry(context, written_paths, entry_type, relative_path, sealed)
-    entry["evidence_classification"] = evidence_classification
-    entry["receipt_id"] = _receipt_id_of(sealed)
-    subjects[str(entry["bundle_path"])] = sealed
-    return entry
 
 
 def _receipt_id_of(payload: Mapping[str, JsonValue]) -> str:

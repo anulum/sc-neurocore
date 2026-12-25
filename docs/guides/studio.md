@@ -1687,6 +1687,8 @@ selected analysis responses carrying `studio.analysis-result.v1` analysis
 metadata, selected default-flow run and attestation responses, selected job
 records, verified copies of selected job artefacts, a bounded audit export,
 and command replay metadata such as method, route, and request body digest.
+A record that lacks its metadata, or that contradicts another record, is refused
+with HTTP 422 and the reason before the job starts.
 Bundle files are declared job artefacts under `evidence/`, with simulation
 payloads stored under `evidence/simulations/`, analysis payloads stored under
 `evidence/analyses/`, selected `studio.model-scan.v1` model-scan payloads

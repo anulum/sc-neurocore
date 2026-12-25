@@ -276,6 +276,26 @@ For a replay of `/api/project/save`, the supplied `request_sha256` must
 match the saved project digest or the server returns HTTP 409. No bundle
 is created on a mismatch.
 
+A record that cannot go into a bundle is refused with HTTP 422 before a job
+starts. The answer says which record it is and why:
+
+```json
+{
+  "detail": {
+    "error": "evidence_record_refused",
+    "reason": "Studio simulation payload requires run metadata.",
+    "field": "simulation_results",
+    "index": 1
+  }
+}
+```
+
+`field` is the field of the request and `index` the position in its list,
+counted from 0. `index` is `null` for a field that holds no list. Records that
+contradict each other, such as a restored checkpoint attached to a model of
+another shape, are refused together: `field` and `index` are `null`, and the
+reason names the records.
+
 Project, compile and synthesis export indicators require a bundle captured for
 the current surface context, with matching bundle and job identifiers. Changing
 that context withdraws completion without deleting the historical download.

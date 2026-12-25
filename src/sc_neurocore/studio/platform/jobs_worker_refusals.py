@@ -18,6 +18,7 @@ process boundary.
 """
 
 from sc_neurocore.refusals import AuthoredRefusal
+from sc_neurocore.studio.evidence_refusals import EVIDENCE_OF_JOB_UNUSABLE
 from sc_neurocore.studio.platform.jobs_failures import (
     GENERIC_JOB_FAILURE,
     StudioJobError,
@@ -141,6 +142,7 @@ _MESSAGES = {
     "stored_weights_no_model": STORED_WEIGHTS_NO_MODEL,
     "stored_weights_key": STORED_WEIGHTS_KEY,
     "stored_weights_resume": STORED_WEIGHTS_RESUME,
+    "evidence_of_job_unusable": EVIDENCE_OF_JOB_UNUSABLE,
     "dataset_export": "The selected signed DVS dataset could not be exported.",
     "recording_source": "Recording source is unavailable or exceeds its limit.",
     "recording_result_size": "Recording result exceeds its configured size limit.",

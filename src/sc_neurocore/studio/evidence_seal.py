@@ -47,6 +47,8 @@ from decimal import Decimal
 import hashlib
 import math
 
+from sc_neurocore.studio.evidence_refusals import EvidenceRefusal
+
 #: Contract version of the canonical form. A change to the normal form is a
 #: change of digest for the same value, so it takes a new version.
 EVIDENCE_SEAL_SCHEMA_VERSION = "studio.evidence-seal.v1"
@@ -66,7 +68,7 @@ _SHORT_ESCAPES = {
 }
 
 
-class EvidenceSealError(ValueError):
+class EvidenceSealError(EvidenceRefusal, ValueError):
     """Raised when a value cannot be sealed identically in both runtimes."""
 
 
