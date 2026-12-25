@@ -135,7 +135,8 @@ describe("multiModelDescription", () => {
     expect(multiModelDescription([a, b])).toBe(
       "Multi-model overlay of 2 runs, each model's first state on one shared axis. " +
         "AdExNeuron: v from -70 to 20, 1 spike (12 Hz); Model 2: v from -70 to 20, 3 spikes (30 Hz). " +
-        "Time steps: AdExNeuron 0.1 ms, Model 2 0.1 ms.",
+        "Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from " +
+        "the trace. Time steps: AdExNeuron 0.1 ms, Model 2 0.1 ms.",
     );
   });
 });

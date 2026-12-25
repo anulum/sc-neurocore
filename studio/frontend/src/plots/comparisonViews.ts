@@ -24,7 +24,7 @@ import {
   PLOT_AXIS as AXIS,
   PLOT_COLORS as COLORS,
 } from "../simulationPlotCanvas";
-import { formatReading, multiModelDriveNote, runName } from "../plotAccessibility";
+import { formatReading, multiModelDriveNote, OWN_DEFAULTS_NOTE, runName } from "../plotAccessibility";
 import { roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
@@ -164,7 +164,7 @@ export function drawCompareView(ctx: CanvasRenderingContext2D, frame: PlotFrame,
  * Here the scale *is* shared, and deliberately: the point of the overlay is to
  * compare magnitudes across models, which per-run scaling would destroy. Each
  * legend entry names the state drawn, because the first state of one model
- * need not be the quantity another model calls first; a note under the legend
+ * need not be the quantity another model calls first; notes under the legend
  * says which drive the runs had, since one current is a different stimulus in
  * each model's own units.
  *
@@ -179,8 +179,9 @@ export function drawMultiModelView(ctx: CanvasRenderingContext2D, frame: PlotFra
     const variable = Object.keys(r.states)[0] ?? "no state";
     return { text: `${runName(r, i)} · ${variable} (${formatReading(r.stats.rate_hz)} Hz)`, colour: colourOf(i) };
   }));
-  const note = multiModelDriveNote(multiResults);
-  const { top } = writeRows(ctx, legend, textRows(ctx, note === null ? [] : [{ text: note, colour: AXIS }], frame.plotWidth,
+  const drive = multiModelDriveNote(multiResults);
+  const notes = drive === null ? [OWN_DEFAULTS_NOTE] : [drive, OWN_DEFAULTS_NOTE];
+  const { top } = writeRows(ctx, legend, textRows(ctx, notes.map((text) => ({ text, colour: AXIS })), frame.plotWidth,
     frame.height - frame.bottom - legend.top - LEAST_PANEL));
   const ph = frame.height - top - frame.bottom;
 

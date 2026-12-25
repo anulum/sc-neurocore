@@ -117,6 +117,10 @@ export function multiModelDriveNote(runs: readonly SimulateResponse[]): string |
   return `${drive}, read in each model's own current units.`;
 }
 
+/** What an overlay does not show by itself: the page's model can run there with other settings than in the trace. */
+export const OWN_DEFAULTS_NOTE =
+  "Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from the trace.";
+
 /**
  * Describe the multi-model overlay in one sentence.
  *
@@ -138,7 +142,7 @@ export function multiModelDescription(runs: readonly SimulateResponse[]): string
   const steps = runs.map((run, i) => `${runName(run, i)} ${formatReading(run.dt)} ms`);
   return `Multi-model overlay of ${runs.length} ${runs.length === 1 ? "run" : "runs"}, ` +
     `each model's first state on one shared axis. ${parts.join("; ")}.` +
-    `${note === null ? "" : ` ${note}`} Time steps: ${steps.join(", ")}.`;
+    `${note === null ? "" : ` ${note}`} ${OWN_DEFAULTS_NOTE} Time steps: ${steps.join(", ")}.`;
 }
 
 /**

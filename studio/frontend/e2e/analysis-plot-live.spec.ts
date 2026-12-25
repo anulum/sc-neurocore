@@ -96,6 +96,34 @@ test("inspecting a completed simulation returns to Trace without starting a seco
   expect(submissions).toEqual(["POST"]);
 });
 
+test("the overlay says that the page's model runs there with its own defaults, and so it does", async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem("sc-studio-onboarding-dismissed", "true"); });
+  await page.goto("./");
+  await page.getByPlaceholder("Search models...").fill("AdExNeuron");
+  await page.getByTestId("model-contract-AdExNeuron").locator("..").click();
+  const adaptation = page.getByTestId("slider-tau_w");
+  await expect(adaptation).toBeVisible();
+  const most = Number(await adaptation.getAttribute("max"));
+  const edited = page.waitForResponse((reply) => {
+    if (new URL(reply.url()).pathname !== "/api/models/simulate" || !reply.ok()) return false;
+    const { params } = reply.request().postDataJSON() as { params: Record<string, number> };
+    return params.tau_w === most;
+  });
+  await adaptation.fill(String(most));
+  const shown = await (await edited).json() as { spike_count: number };
+  const [answer] = await Promise.all([
+    page.waitForResponse((reply) => new URL(reply.url()).pathname === "/api/multi-simulate" && reply.ok()),
+    page.getByRole("button", { name: "Overlay current", exact: true }).click(),
+  ]);
+  const [run] = await answer.json() as { spike_count: number }[];
+  const overlay = page.getByRole("img", { name: /^Multi-model overlay of 1 run, / });
+  await expect(overlay).toHaveAccessibleName(new RegExp(`AdExNeuron: .* ${String(run?.spike_count)} spikes? `));
+  await expect(overlay).toHaveAccessibleName(
+    /Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from the trace\./,
+  );
+  expect(run?.spike_count).not.toBe(shown.spike_count);
+});
+
 test("keeps state error separate from spike timing in a compiled precision comparison", async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem("sc-studio-onboarding-dismissed", "true");

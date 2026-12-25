@@ -190,7 +190,7 @@ describe("drawMultiModelView", () => {
     expect(entries).toHaveLength(2);
   });
 
-  it("says which drive the runs had and that its units are each model's", () => {
+  it("says which drive the runs had, that its units are each model's, and that each has its own defaults", () => {
     const driven = (name: string) => completedRun({ v: [-65, -60] }, { model_name: name, experiment: {
       schema_version: "studio.experiment-spec.v1", source: "model", model: { name },
       numerical: { method: "euler", family: "explicit", dt: 0.1, dt_source: "request", substeps: 1, time_unit: "ms" },
@@ -202,20 +202,25 @@ describe("drawMultiModelView", () => {
       experiment_sha256: "3".repeat(64), cache: { key: "", cacheable: false },
     } });
 
-    const sentence = "Every model had the same drive (constant, I = 10), read in each model's own current units.";
+    const said = "Every model had the same drive (constant, I = 10), read in each model's own current units. " +
+      "Every model runs with its own default parameters and time step, the page's model too, so its curve can differ from the trace.";
     const runs = [driven("AdExNeuron"), driven("EnergyLIFNeuron")];
-    expect(labels(draw(drawMultiModelView, runs, plotFrame(800, 300)))).toContain(sentence);
+    /** What stands between the legend and the plot, row by row. */
+    const noted = ({ texts }: Drawing) => texts.filter(({ text, at: [x] }) => x === FRAME.left && said.includes(text));
+    // Each of the two sentences begins a row of its own.
+    const wide = noted(draw(drawMultiModelView, runs, plotFrame(1000, 300))).map(({ text }) => text);
+    expect([wide.length, wide.join(" ")]).toEqual([2, said]);
 
-    // In a narrow panel it takes several rows, between the legend and the plot.
+    // In a narrow panel they take several rows.
     const narrow = draw(drawMultiModelView, runs);
-    const rows = narrow.texts.filter(({ text, at: [x] }) => x === FRAME.left && sentence.includes(text));
-    expect(rows.map(({ text }) => text).join(" ")).toBe(sentence);
-    expect(rows.length).toBeGreaterThan(1);
+    const rows = noted(narrow);
+    expect(rows.map(({ text }) => text).join(" ")).toBe(said);
+    expect(rows.length).toBeGreaterThan(4);
     const [panel] = panels(narrow);
     expect(panel?.y).toBe((rows.at(-1)?.at[1] ?? NaN) + 4);
-    // The plot keeps a height of 40, so in a low panel the sentence is left out and not cut.
+    // The plot keeps a height of 40, so in a low panel the sentences are left out and not cut.
     const low = draw(drawMultiModelView, runs, plotFrame(400, 135));
-    expect(labels(low).some((label) => sentence.includes(label) && label.includes(" "))).toBe(false);
+    expect(labels(low).some((label) => said.includes(label) && label.includes(" "))).toBe(false);
     expect(panels(low)[0]?.height).toBeGreaterThanOrEqual(40);
   });
 
@@ -223,9 +228,13 @@ describe("drawMultiModelView", () => {
     const drawing = draw(drawMultiModelView, [run([-65, -60], "AdEx")]);
 
     const legend = drawing.texts.find(({ text }) => text.startsWith("AdEx · v"));
+    // A run that does not record its drive still says that it had its own defaults.
+    const note = drawing.texts.filter(({ at: [x, y] }) => x === FRAME.left && y > (legend?.at[1] ?? NaN));
     const [panel] = panels(drawing);
     if (!legend || !panel) throw new Error("Expected a legend and a panel");
-    expect(panel.y).toBe(legend.at[1] + 4);
+    const under = note.filter(({ at: [, y] }) => y < panel.y);
+    expect(under.map(({ text }) => text).join(" ")).toMatch(/^Every model runs with its own default parameters .+ from the trace\.$/);
+    expect(panel.y).toBe((under.at(-1)?.at[1] ?? NaN) + 4);
   });
 
   it("wraps the palette rather than running off the end of it", () => {
