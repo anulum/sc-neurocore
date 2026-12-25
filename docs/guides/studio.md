@@ -484,6 +484,12 @@ compile-only until a maintained bit-true reference lowerer exists; Studio
 disables the parity action and blocks model-mode guided synthesis rather than
 claiming an approximate pass.
 
+The panel of the model gives the number of **steps** that the service makes in
+the duration that is set. A model whose step is in seconds, or combines many
+small steps in one, is counted in the time that one of its steps lasts. A run may
+take 100,000 steps; for a longer one the panel names that limit, and the service
+refuses it instead of shortening it.
+
 **Pattern filter:** click a pattern badge in the model list to filter.
 
 **Reference documentation** in the sidebar opens the selected model's page from

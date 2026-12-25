@@ -118,7 +118,7 @@ describe("the contract of the open model", () => {
     expect(line("terminal-reason")).toBe(`terminal:none — ${reasoned.terminal_reason}`);
   }, 60_000);
 
-  it("gives way to the reader's own equations, and counts no more steps than a run takes", () => {
+  it("gives way to the reader's own equations, and says when a run would take too many steps", () => {
     act(() => {
       useStudioStore.setState({
         sourceMode: "ode", equations: ["dv/dt = -v + a*u", "du/dt = -u + b + c"], odeParams: { a: 1, b: 2, c: 3 }, odeInit: { v: 0, u: 0 },
@@ -127,7 +127,7 @@ describe("the contract of the open model", () => {
     });
     expect(lines()).toEqual({ "eqs:": "2", "vars:": "v, u", "params:": "3", "steps:": "250" });
     act(() => { useStudioStore.setState({ dt: 0.001, duration: 4000 }); });
-    expect(lines()["steps:"]).toBe((100_000).toLocaleString());
+    expect(lines()["steps:"]).toBe(`${(4_000_000).toLocaleString()} · a run may take ${(100_000).toLocaleString()}`);
   });
 });
 

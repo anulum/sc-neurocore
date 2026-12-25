@@ -13,6 +13,7 @@ import CopyCitation from "./CopyCitation";
 import EvidenceTierBadge, { DualAxisBadge } from "./EvidenceTierBadge";
 import ModelCapabilitiesStrip from "./ModelCapabilities";
 import { perfectBadge, verifiedTiers, verifiedTiersSource } from "../modelReadinessBadge";
+import { runStepsText, stepMilliseconds } from "../studioRunSteps";
 import { copyModelLinkInRuntime } from "../studioShareRuntime";
 
 /**
@@ -27,7 +28,7 @@ export default function ModelInfo() {
 
   const citation = modelDetail ? formatCitation(modelDetail.provenance, modelDetail.name) : "";
 
-  const nSteps = Math.min(Math.floor(duration / dt), 100_000);
+  const steps = runStepsText(duration, stepMilliseconds(dt, sourceMode === "model" ? modelDetail : null));
 
   if (sourceMode === "model" && modelDetail) {
     const prov = modelDetail.provenance;
@@ -157,7 +158,7 @@ export default function ModelInfo() {
           </div>
           <div className="info-item">
             <span className="info-label">steps:</span>
-            <span className="info-value">{nSteps.toLocaleString()}</span>
+            <span className="info-value">{steps}</span>
           </div>
         </div>
       </div>
@@ -180,7 +181,7 @@ export default function ModelInfo() {
       </div>
       <div className="info-item">
         <span className="info-label">steps:</span>
-        <span className="info-value">{nSteps.toLocaleString()}</span>
+        <span className="info-value">{steps}</span>
       </div>
     </div>
   );

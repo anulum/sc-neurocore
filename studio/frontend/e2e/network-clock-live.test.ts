@@ -54,3 +54,17 @@ it("keeps custom millisecond steps after leaving a seconds-based model", async (
   expect(networkResult?.dt).toBe(0.25);
   expect(networkResult?.rate_time).toEqual(Array.from({ length: 40 }, (_, i) => i * 0.25));
 }, 60_000);
+
+it("loses no step when the seconds of the model become milliseconds", async () => {
+  const detail = await fetchModelDetail("AstrocyteModel");
+  useStudioStore.setState({
+    ...studioInitialData, ...modelDetailLoadedState(detail), selectedModelName: detail.name,
+    duration: 82, dt: 0.0041,
+  });
+  await useStudioStore.getState().runNetwork();
+  const { error, networkResult } = useStudioStore.getState();
+  expect(error).toBeNull();
+  // 0.0041 * 1000 is a little more than 4.1, and 82 ms would then hold nineteen steps.
+  expect(networkResult?.dt).toBe(4.1);
+  expect(networkResult?.rate_time).toHaveLength(20);
+}, 60_000);

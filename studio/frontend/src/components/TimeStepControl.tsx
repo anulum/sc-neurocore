@@ -9,23 +9,13 @@
 import { useState } from "react";
 
 import type { ModelDetail } from "../api/client";
+import { milliseconds } from "../studioRunSteps";
 
 /** Native clock value and the catalogue that owns it. */
 interface TimeStepProps {
   detail: ModelDetail;
   value: number;
   onChange: (value: number) => void;
-}
-
-/**
- * Move the decimal point before rounding to a float, as the scheduler does.
- *
- * @param seconds - Interval in the native clock unit.
- * @returns Elapsed milliseconds per sample.
- */
-function milliseconds(seconds: number): number {
-  const [mantissa, exponent] = seconds.toExponential().split("e");
-  return Number(`${mantissa}e${Number(exponent) + 3}`);
 }
 
 /**
