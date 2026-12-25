@@ -83,6 +83,7 @@ def _guard_analysis_request(
     dt: float | None,
     model_name: str | None = None,
     params: Mapping[str, object] | None = None,
+    has_job: bool = True,
 ) -> None:
     """Reject an analysis request whose projected synchronous cost is over budget.
 
@@ -106,6 +107,9 @@ def _guard_analysis_request(
     params:
         Model overrides that can set the effective integration clock.
 
+    has_job:
+        Whether a job can answer the request, so that the refusal names its route.
+
     Raises
     ------
     HTTPException
@@ -117,11 +121,16 @@ def _guard_analysis_request(
         if model_name
         else ModelCostFactors(dt=resolve_request_timestep(dt), substeps=1, state_count=1)
     )
-    _guard_weighted_analysis(budget, simulation_count, duration, factors)
+    _guard_weighted_analysis(budget, simulation_count, duration, factors, has_job=has_job)
 
 
 def _guard_weighted_analysis(
-    budget: AnalysisBudget, simulation_count: int, duration: float, factors: ModelCostFactors
+    budget: AnalysisBudget,
+    simulation_count: int,
+    duration: float,
+    factors: ModelCostFactors,
+    *,
+    has_job: bool = True,
 ) -> None:
     """Enforce the configured limits against an already resolved work projection."""
     try:
@@ -133,7 +142,7 @@ def _guard_weighted_analysis(
         )
         enforce_analysis_budget(cost, budget)
     except AnalysisBudgetError as exc:
-        retryable = exc.limit != "timestep"
+        retryable = has_job and exc.limit != "timestep"
         detail: dict[str, object] = dict(exc.to_public_detail())
         detail.update(
             {
@@ -294,7 +303,10 @@ def _guard_model_scan_request(
 
 
 def _guard_simulation_request(
-    budget: AnalysisBudget, request: ModelSimulateRequest | SimulateRequest
+    budget: AnalysisBudget,
+    request: ModelSimulateRequest | SimulateRequest,
+    *,
+    has_job: bool = True,
 ) -> None:
     """Apply the same single-run budget to simulations and replay exports."""
     model = request if isinstance(request, ModelSimulateRequest) else None
@@ -305,6 +317,7 @@ def _guard_simulation_request(
         dt=request.dt,
         model_name=model.name if model is not None else None,
         params=model.params if model is not None else None,
+        has_job=has_job,
     )
 
 

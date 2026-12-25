@@ -259,7 +259,9 @@ def _experiment_limit(value: object) -> int:
         raise ExperimentRejected(field="max_steps", reason="must be a positive integer") from exc
 
 
-def _steps(duration: float, dt: float, *, max_steps: int, legacy_clock: bool) -> int:
+def _steps(
+    duration: float, dt: float, *, max_steps: int, legacy_clock: bool, has_job: bool = True
+) -> int:
     ratio = duration / dt
     if not math.isfinite(ratio):
         raise ExperimentRejected(
@@ -274,6 +276,14 @@ def _steps(duration: float, dt: float, *, max_steps: int, legacy_clock: bool) ->
         raise ExperimentRejected(
             field="duration",
             reason=f"duration {duration} ms with dt {dt} ms yields no complete step",
+        )
+    if requested > max_steps and not has_job:
+        raise ExperimentRejected(
+            field="duration",
+            reason=(
+                f"{requested} steps exceed the limit of {max_steps} for this request, which no "
+                "job runs; the run is not shortened, reduce duration or increase dt"
+            ),
         )
     if requested > max(max_steps, JOB_MAX_STEPS):
         raise ExperimentRejected(
@@ -437,7 +447,7 @@ def _model_randomness(
 
 
 def _model_execution(
-    request: Mapping[str, Any], max_steps: int, *, legacy_clock: bool = False
+    request: Mapping[str, Any], max_steps: int, *, legacy_clock: bool = False, has_job: bool = True
 ) -> tuple[ModelRunInputs, dict[str, Any], dict[str, Any], int]:
     """Resolve constructor inputs and the randomness shared by model runs and analysis."""
     name = request["name"]
@@ -473,7 +483,13 @@ def _model_execution(
         "max_steps": max_steps,
         "legacy_clock": legacy_clock,
     }
-    n_steps = _steps(duration, inputs.step_ms, max_steps=max_steps, legacy_clock=legacy_clock)
+    n_steps = _steps(
+        duration,
+        inputs.step_ms,
+        max_steps=max_steps,
+        legacy_clock=legacy_clock,
+        has_job=has_job,
+    )
     return inputs, randomness, run_kwargs, n_steps
 
 
@@ -500,7 +516,11 @@ def run_model_analysis_sample(request: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def resolve_model_experiment(
-    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
+    request: Mapping[str, Any],
+    *,
+    max_steps: int = MAX_STEPS,
+    legacy_clock: bool = False,
+    has_job: bool = True,
 ) -> ExperimentSpec:
     """Resolve a catalogue-model request into its effective experiment.
 
@@ -511,9 +531,12 @@ def resolve_model_experiment(
         ``current``, ``protocol``, ``frequency_hz``, ``seed``, ``trial``.
     max_steps : int
         Positive integer step limit for this caller. A larger run is rejected
-        with ``execution_mode = job_required``.
+        with ``execution_mode = job_required`` when a job can answer the request.
     legacy_clock : bool
         Restore the sampling convention of a sealed v1 or v2 replay only.
+    has_job : bool, default=True
+        Whether a job can answer the request, so that a run above ``max_steps`` is
+        referred to it.
 
     Raises
     ------
@@ -526,7 +549,7 @@ def resolve_model_experiment(
     """
     max_steps = _experiment_limit(max_steps)
     inputs, randomness, run_kwargs, n_steps = _model_execution(
-        request, max_steps, legacy_clock=legacy_clock
+        request, max_steps, legacy_clock=legacy_clock, has_job=has_job
     )
     name = run_kwargs["name"]
     duration = run_kwargs["duration"]
@@ -694,7 +717,11 @@ def validate_simulation_admission(
 
 
 def resolve_ode_experiment(
-    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
+    request: Mapping[str, Any],
+    *,
+    max_steps: int = MAX_STEPS,
+    legacy_clock: bool = False,
+    has_job: bool = True,
 ) -> ExperimentSpec:
     """Resolve an equation-playground request into its effective experiment.
 
@@ -710,6 +737,9 @@ def resolve_ode_experiment(
         Positive integer limit on the number of complete time steps.
     legacy_clock : bool
         Restore the sampling convention of a sealed v1 or v2 replay only.
+    has_job : bool, default=True
+        Whether a job can answer the request, so that a run above ``max_steps`` is
+        referred to it.
 
     Raises
     ------
@@ -774,7 +804,7 @@ def resolve_ode_experiment(
             "generator": None,
             "note": "deterministic equations: a fresh trial equals a replay",
         }
-    n_steps = _steps(duration, dt, max_steps=max_steps, legacy_clock=legacy_clock)
+    n_steps = _steps(duration, dt, max_steps=max_steps, legacy_clock=legacy_clock, has_job=has_job)
     try:
         samples = _make_current_trace(protocol, current, n_steps, dt=dt, frequency_hz=frequency_hz)
     except ModelInputError as refusal:
@@ -841,7 +871,11 @@ def resolve_ode_experiment(
 
 
 def resolve_experiment(
-    request: Mapping[str, Any], *, max_steps: int = MAX_STEPS, legacy_clock: bool = False
+    request: Mapping[str, Any],
+    *,
+    max_steps: int = MAX_STEPS,
+    legacy_clock: bool = False,
+    has_job: bool = True,
 ) -> ExperimentSpec:
     """Resolve a model or equation request into its effective experiment.
 
@@ -853,6 +887,9 @@ def resolve_experiment(
         Positive integer limit on the number of complete time steps.
     legacy_clock : bool
         Restore the sampling convention of a sealed v1 or v2 replay only.
+    has_job : bool, default=True
+        Whether a job can answer the request, so that a run above ``max_steps`` is
+        referred to it.
 
     Returns
     -------
@@ -860,8 +897,12 @@ def resolve_experiment(
         Validated numerical settings and execution inputs.
     """
     if "equations" in request:
-        return resolve_ode_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
-    return resolve_model_experiment(request, max_steps=max_steps, legacy_clock=legacy_clock)
+        return resolve_ode_experiment(
+            request, max_steps=max_steps, legacy_clock=legacy_clock, has_job=has_job
+        )
+    return resolve_model_experiment(
+        request, max_steps=max_steps, legacy_clock=legacy_clock, has_job=has_job
+    )
 
 
 def first_step_arguments(spec: ExperimentSpec) -> dict[str, Any]:

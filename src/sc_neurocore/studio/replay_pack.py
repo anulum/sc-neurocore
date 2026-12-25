@@ -406,8 +406,8 @@ def build_replay_pack(request: Mapping[str, Any], *, max_steps: int = MAX_STEPS)
     request : mapping
         A Studio simulate request (catalogue model or equation playground).
     max_steps : int
-        Largest synchronous step count; a larger run is refused by the
-        experiment contract with ``execution_mode = job_required``.
+        Largest step count; a larger run is refused by the experiment
+        contract, because no job builds a pack.
 
     Returns
     -------
@@ -422,7 +422,7 @@ def build_replay_pack(request: Mapping[str, Any], *, max_steps: int = MAX_STEPS)
         From the experiment contract: invalid randomness, no complete step or
         an oversized run.
     """
-    first = resolve_experiment(request, max_steps=max_steps)
+    first = resolve_experiment(request, max_steps=max_steps, has_job=False)
     sealed_request = pinned_request(request, first)
     spec = resolve_experiment(sealed_request, max_steps=max_steps)
     result = run_experiment(spec)

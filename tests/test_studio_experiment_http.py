@@ -525,6 +525,43 @@ class TestOversizedRuns:
         assert playground.status_code == 422
         assert playground.json()["detail"]["execution_mode"] == "job_required"
 
+    @pytest.mark.parametrize("steps", [100_001, 2_000_001])
+    @pytest.mark.parametrize(
+        "route",
+        [
+            "/api/classify",
+            "/api/characterize",
+            "/api/export/svg",
+            "/api/export/replay-pack",
+            "/api/export/replay-notebook",
+            "/api/compare",
+            "/api/multi-simulate",
+        ],
+    )
+    def test_a_route_that_no_job_replaces_recommends_none(
+        self, client: TestClient, route: str, steps: int
+    ) -> None:
+        """No job gives the answer of these routes, so the limit is final."""
+        clock = {"dt": 0.1, "duration": steps / 10.0}
+        equations = {"equations": ["dv/dt = -v"], **clock}
+        body = equations if route == "/api/classify" else {"name": "AdExNeuron", **clock}
+        if "replay" in route:
+            body["mode"] = "model"
+        if route == "/api/compare":
+            body = {"config_a": {"name": "AdExNeuron", "duration": 1.0}, "config_b": equations}
+        response = client.post(route, json=[body] if route == "/api/multi-simulate" else body)
+        assert response.status_code == 422, response.text
+        assert response.json()["detail"] == {
+            "error": "experiment_rejected",
+            "field": "duration",
+            "reason": (
+                f"{steps} steps exceed the limit of 100000 for this request, which no job runs; "
+                "the run is not shortened, reduce duration or increase dt"
+            ),
+            "execution_mode": "refused",
+            "recommended_route": None,
+        }
+
     def test_simulate_job_runs_the_same_contract_asynchronously(self) -> None:
         """Execute the same experiment contract through a real simulate job."""
         with TestClient(

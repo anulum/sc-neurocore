@@ -56,7 +56,7 @@ def build_export_router(context: StudioApiContext) -> APIRouter:
     )
     def export_svg(req: ModelSimulateRequest) -> Response:
         """Render the scalar trace of the catalogue experiment, and say which run it shows."""
-        result = run_catalogue_simulation(req, context.analysis_budget)
+        result = run_catalogue_simulation(req, context.analysis_budget, has_job=False)
         seed = result["experiment"]["randomness"]["seed"]
         shown = (
             f"{result['model_name']}, time step {result['dt']} ms, "

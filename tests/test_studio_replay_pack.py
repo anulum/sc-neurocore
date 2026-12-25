@@ -26,7 +26,11 @@ from typing import Any, cast
 
 import pytest
 
-from sc_neurocore.studio.experiment_spec import resolve_experiment, run_experiment
+from sc_neurocore.studio.experiment_spec import (
+    ExperimentRejected,
+    resolve_experiment,
+    run_experiment,
+)
 from sc_neurocore.studio.replay_pack import (
     MAX_PACK_BYTES,
     REPLAY_PACK_SCHEMA_VERSION,
@@ -541,6 +545,18 @@ class TestRefusalsBeforeExecution:
             result["raw"]["vector_snapshots_only"] = ["u"]
         with pytest.raises(ReplayRejected):
             replay_expectation(result)
+
+    def test_a_run_above_the_limit_is_not_referred_to_a_job(self) -> None:
+        """No job builds a pack, so the limit of the caller is the last word."""
+        request = {"name": "SCLapicqueLIFNeuron", "dt": 0.25, "duration": 1.0}
+        assert build_replay_pack(request, max_steps=4)["experiment"]["steps"]["n_steps"] == 4
+        with pytest.raises(ExperimentRejected) as oversized:
+            build_replay_pack(request, max_steps=3)
+        assert oversized.value.execution_mode == "refused"
+        assert oversized.value.reason == (
+            "4 steps exceed the limit of 3 for this request, which no job runs; "
+            "the run is not shortened, reduce duration or increase dt"
+        )
 
     def test_export_refuses_a_pack_its_reader_cannot_load(self) -> None:
         """The writer enforces the same byte ceiling as the standalone reader.

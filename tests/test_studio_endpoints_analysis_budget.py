@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
@@ -19,6 +21,8 @@ from tests.studio_endpoints_support import (
     _budget_client,
 )
 from tests.studio_endpoints_support import client as client
+
+JOBS = "POST /api/analysis/jobs"
 
 
 class TestAnalysisBudgetEnforcement:
@@ -155,6 +159,80 @@ class TestAnalysisBudgetEnforcement:
                 with pytest.raises(WebSocketDisconnect) as terminal:
                     peer.receive_json()
                 assert terminal.value.code == 1008
+
+    @pytest.mark.parametrize(
+        ("route", "has_job"),
+        [
+            ("/api/simulate", True),
+            ("/api/models/simulate", True),
+            ("/api/fi-curve", True),
+            ("/api/freq-response", True),
+            ("/api/bifurcation", True),
+            ("/api/sensitivity", True),
+            ("/api/heatmap", True),
+            ("/api/precision", False),
+            ("/api/classify", False),
+            ("/api/characterize", False),
+            ("/api/export/svg", False),
+            ("/api/export/replay-pack", False),
+            ("/api/export/replay-notebook", False),
+        ],
+    )
+    def test_a_job_is_recommended_only_where_one_gives_the_answer(
+        self, route: str, has_job: bool
+    ) -> None:
+        """A budget is exceeded alike on every route; only a job of the same kind helps."""
+        body: dict[str, Any] = {"duration": 1.0, "dt": 0.25}
+        if route in {"/api/models/simulate", "/api/characterize"} or "export" in route:
+            body["name"] = "AdExNeuron"
+        else:
+            body.update(equations=["dv/dt = a * b * I"], params={"a": 1.0, "b": 1.0})
+        if "replay" in route:
+            body["mode"] = "model"
+        if route == "/api/bifurcation":
+            body.update(sweep_param="a", sweep_min=1.0, sweep_max=2.0)
+        if route == "/api/heatmap":
+            body.update(param_x="a", x_min=1.0, x_max=2.0, param_y="b", y_min=1.0, y_max=2.0)
+        with _budget_client(max_sync_analysis_steps_per_simulation=3) as limited:
+            refusal = limited.post(route, json=body)
+        assert refusal.status_code == 422, refusal.text
+        detail = refusal.json()["detail"]
+        assert detail["limit"] == "steps_per_simulation"
+        assert (
+            detail["execution_mode"],
+            detail["async_required"],
+            detail["recommended_route"],
+        ) == (("job_required", True, JOBS) if has_job else ("refused", False, None))
+
+    @pytest.mark.parametrize(
+        ("payload", "recommended"),
+        [
+            ({"op": "characterize", "config": {"name": "LIFNeuron"}}, None),
+            (
+                {
+                    "op": "heatmap",
+                    "config": {"name": "LIFNeuron", "param_x": "tau_m", "param_y": "v_thresh"},
+                },
+                JOBS,
+            ),
+            ({"op": "scan"}, "POST /api/models/scan/jobs"),
+        ],
+    )
+    def test_the_live_connection_enforces_the_budget_of_every_operation(
+        self, payload: dict[str, Any], recommended: str | None
+    ) -> None:
+        """An operation over the budget ends at once and names the job that can run it."""
+        with (
+            _budget_client(max_sync_analysis_steps_per_simulation=50) as limited,
+            limited.websocket_connect(
+                "ws://127.0.0.1:8001/ws/progress", headers={"origin": "http://127.0.0.1:8001"}
+            ) as peer,
+        ):
+            peer.send_json(payload)
+            while (frame := peer.receive_json())["type"] == "heartbeat":
+                pass
+        assert (frame["type"], frame["code"]) == ("error", "analysis_budget_exceeded")
+        assert frame.get("recommended_route") == recommended
 
     def test_heatmap_rejected_over_step_budget(self) -> None:
         """A heatmap over the step budget is rejected with the projected and allowed steps."""

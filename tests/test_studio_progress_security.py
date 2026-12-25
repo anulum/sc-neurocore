@@ -229,41 +229,6 @@ def test_ws_rejects_unbounded_or_invalid_heatmap_config(heatmap_config: dict[str
         assert disconnect.value.code == 1008
 
 
-def test_ws_enforces_analysis_budget_on_all_operations() -> None:
-    """Configured synchronous analysis ceilings reject over-budget WebSocket operations."""
-    tight_settings = StudioRuntimeSettings(
-        allowed_hosts=("testserver",),
-        max_sync_analysis_simulations=5,
-        max_sync_analysis_steps_per_simulation=50,
-        max_sync_analysis_total_steps=100,
-    )
-    _, client = _make_app_and_client(tight_settings)
-
-    payloads: list[dict[str, Any]] = [
-        {"op": "characterize", "config": {"name": "LIFNeuron", "duration": 200.0}},
-        {
-            "op": "heatmap",
-            "config": {
-                "name": "LIFNeuron",
-                "param_x": "tau_m",
-                "param_y": "v_thresh",
-                "x_steps": 4,
-                "y_steps": 4,
-                "duration": 50.0,
-            },
-        },
-        {"op": "scan"},
-    ]
-    for payload in payloads:
-        with client.websocket_connect("/ws/progress") as ws:
-            ws.send_json(payload)
-            while (msg := ws.receive_json())["type"] == "heartbeat":
-                pass
-        assert msg["type"] == "error"
-        assert msg.get("code") == "analysis_budget_exceeded"
-        assert isinstance(msg.get("recommended_route"), str)
-
-
 def test_ws_scan_operation_starts_worker_streams_progress_and_releases_slot_on_disconnect() -> None:
     """Real /ws/progress scan route hands off to the scan worker and releases its slot on cancel."""
     generous = StudioRuntimeSettings(

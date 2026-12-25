@@ -202,13 +202,16 @@ def test_a_figure_of_a_deterministic_model_says_so(tmp_path: Path) -> None:
 def test_svg_export_uses_model_resolution_and_admission_refusals(
     tmp_path: Path, inputs: dict[str, Any], expected_mode: str
 ) -> None:
-    """The ordinary and SVG endpoints agree on refusals before a model runs."""
+    """Both endpoints refuse before a model runs, and only a plain run is sent to a job."""
     client = _client(tmp_path, max_sync_steps=3)
     simulated = client.post("/api/models/simulate", json=inputs)
     exported = client.post("/api/export/svg", json=inputs)
     assert simulated.status_code == exported.status_code == 422
-    assert exported.json() == simulated.json()
-    assert exported.json()["detail"]["execution_mode"] == expected_mode
+    drawn, plain = exported.json()["detail"], simulated.json()["detail"]
+    assert plain["execution_mode"] == expected_mode
+    assert (drawn["execution_mode"], drawn["recommended_route"]) == ("refused", None)
+    referral = ("execution_mode", "recommended_route", "async_required")
+    assert all(drawn[name] == plain[name] for name in plain if name not in referral)
 
 
 def test_progress_websocket_closes_when_policy_audit_fails(tmp_path: Path) -> None:

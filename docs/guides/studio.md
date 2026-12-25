@@ -728,7 +728,11 @@ the result cache:
   run of more than 100 000 steps is refused with
   `execution_mode = job_required` and the job route, never shortened. One run
   of a job may take 2 000 000 steps; a longer one is refused on every route
-  with `execution_mode = refused`.
+  with `execution_mode = refused`. The same answer is given at the synchronous
+  limit where no job can replace the route: for a classification, a
+  characterisation, a precision comparison, a comparison of two runs, several
+  runs in one request, a figure and a replay pack or notebook. A single run of
+  a comparison can go to a job of its own.
 - `initial_state` — typed initial values (descriptor-declared for models;
   playground equation variables default to 0.0, and additional initial values
   declare held state). Held variables keep their value between steps unless
@@ -742,8 +746,8 @@ the result cache:
   prefix of a finite request when a step cap applies.
   Analysis cost projection refuses an unrepresentable clock in synchronous
   requests, progress streams and job submissions. Adjust the duration or
-  timestep before retrying. Eligible requests above a synchronous work
-  budget still receive the job route.
+  timestep before retrying. Requests above a synchronous work budget receive
+  the job route when a job of the same kind exists.
   Ordinary sine requests retain their established sample bytes. If an
   intermediate product overflows, the sampler rescales the phase before
   deciding whether it can be represented. Zero modulation preserves the

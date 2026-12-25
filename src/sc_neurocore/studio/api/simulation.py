@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from typing import Any, Literal, cast
 
 from fastapi import APIRouter, HTTPException, Request
@@ -93,10 +94,10 @@ from sc_neurocore.studio.trace_import import TraceImportError, import_voltage_tr
 _cache = SimulationCache()
 
 
-def _resolve_or_422(request: dict[str, Any]) -> ExperimentSpec:
+def _resolve_or_422(request: dict[str, Any], *, has_job: bool = True) -> ExperimentSpec:
     """Resolve the effective experiment or raise the structured 422."""
     try:
-        return resolve_experiment(request)
+        return resolve_experiment(request, has_job=has_job)
     except ExperimentRejected as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
 
@@ -113,6 +114,9 @@ def _resolve_or_422_model(
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
     except ModelInputError as exc:
         raise HTTPException(status_code=422, detail=exc.to_public_detail()) from None
+
+
+_resolve_without_job = partial(resolve_experiment, has_job=False)
 
 
 def _resolve_for_script(request: dict[str, Any]) -> ExperimentSpec:
@@ -185,19 +189,21 @@ def _sealed_simulation(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_catalogue_simulation(
-    request: ModelSimulateRequest, analysis_budget: AnalysisBudget
+    request: ModelSimulateRequest, analysis_budget: AnalysisBudget, *, has_job: bool = True
 ) -> dict[str, Any]:
     """Resolve and run the same catalogue experiment for JSON and SVG consumers.
 
     A replay can reuse the sealed result. A fresh run uses the synchronous
     admission budget and the simulator's structured HTTP refusal contract.
+    A run above a limit is referred to a job unless the caller needs an answer
+    that no job gives.
     """
     payload = request.model_dump()
-    spec = _resolve_or_422_model(payload)
+    spec = _resolve_or_422_model(payload, resolve=partial(resolve_experiment, has_job=has_job))
     cached = _cached_replay(spec)
     if cached is not None:
         return cached
-    _guard_simulation_request(analysis_budget, request)
+    _guard_simulation_request(analysis_budget, request, has_job=has_job)
     return cast(
         "dict[str, Any]",
         _safe(lambda: _run_and_record(spec, source="model", request_payload=payload)),
@@ -289,7 +295,10 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
                 for config in (req.config_a, req.config_b)
             ]
             _guard_multi_config_analysis_request(analysis_budget, requests)
-            left, right = (_resolve_or_422_model(config.model_dump()) for config in requests)
+            left, right = (
+                _resolve_or_422_model(config.model_dump(), resolve=_resolve_without_job)
+                for config in requests
+            )
             payload = {"a": run_experiment(left), "b": run_experiment(right)}
             return attach_analysis_result_manifest(
                 analysis_type="compare",
@@ -380,7 +389,11 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
     def api_precision(req: PrecisionRequest) -> Any:
         # Three runs: float64 reference, bit-true kernel, parameter-quantised float64.
         _guard_analysis_request(
-            analysis_budget, simulation_count=3, duration=req.duration, dt=req.dt
+            analysis_budget,
+            simulation_count=3,
+            duration=req.duration,
+            dt=req.dt,
+            has_job=False,
         )
 
         def fn() -> dict[str, Any]:
@@ -480,8 +493,8 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         ``python -m sc_neurocore.studio.replay_pack <pack.json>``.
         """
         payload = _request_payload(req)
-        _resolve_or_422_model(payload)
-        _guard_simulation_request(analysis_budget, req)
+        _resolve_or_422_model(payload, resolve=_resolve_without_job)
+        _guard_simulation_request(analysis_budget, req, has_job=False)
         return _safe(lambda: build_replay_pack(payload))
 
     @router.post("/api/export/replay-notebook", responses=MODEL_RUN_ERROR_RESPONSES)
@@ -495,8 +508,8 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         from sc_neurocore.studio.replay_notebook import notebook_from_pack
 
         payload = _request_payload(req)
-        _resolve_or_422_model(payload)
-        _guard_simulation_request(analysis_budget, req)
+        _resolve_or_422_model(payload, resolve=_resolve_without_job)
+        _guard_simulation_request(analysis_budget, req, has_job=False)
         return _safe(lambda: notebook_from_pack(build_replay_pack(payload)))
 
     @router.post("/api/classify", responses=MODEL_RUN_ERROR_RESPONSES)
@@ -507,9 +520,13 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         stochastic run records its seed so the classification can be replayed.
         """
         _guard_analysis_request(
-            analysis_budget, simulation_count=1, duration=req.duration, dt=req.dt
+            analysis_budget,
+            simulation_count=1,
+            duration=req.duration,
+            dt=req.dt,
+            has_job=False,
         )
-        spec = _resolve_or_422(req.model_dump())
+        spec = _resolve_or_422(req.model_dump(), has_job=False)
 
         def fn() -> dict[str, Any]:
             result = run_experiment(spec)
@@ -532,6 +549,7 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
             dt=req.dt,
             model_name=req.name,
             params=req.params,
+            has_job=False,
         )
 
         def fn() -> dict[str, Any]:
@@ -547,7 +565,10 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         if configs:
             _guard_multi_config_analysis_request(analysis_budget, configs[:4])
 
-        specs = [_resolve_or_422_model(cfg.model_dump()) for cfg in configs[:4]]
+        specs = [
+            _resolve_or_422_model(cfg.model_dump(), resolve=_resolve_without_job)
+            for cfg in configs[:4]
+        ]
 
         def fn() -> list[dict[str, Any]]:
             results: list[dict[str, Any]] = []

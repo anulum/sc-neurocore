@@ -329,7 +329,7 @@ def characterize_catalogue(
     request: dict[str, Any], *, progress: CharacterizeProgress = _no_progress
 ) -> dict[str, Any]:
     """Measure one recorded trial across the baseline, sweep and perturbations."""
-    spec = resolve_model_experiment(request)
+    spec = resolve_model_experiment(request, has_job=False)
     replay = pinned_request(request, spec)
     inputs = resolve_model_run_inputs(request["name"], replay.get("params"), request.get("dt"))
     integer_params = frozenset(

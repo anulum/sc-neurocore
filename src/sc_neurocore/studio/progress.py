@@ -611,6 +611,7 @@ async def ws_progress_handler(
                 dt=char_cfg.dt,
                 model_name=char_cfg.name,
                 params=char_cfg.params,
+                has_job=False,
             )
         except HTTPException as exc:
             await _send_error_and_close(websocket, _budget_error_payload(exc), code=1008)
