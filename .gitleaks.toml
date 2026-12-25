@@ -42,6 +42,7 @@ paths = [
     '''^tests/fixtures/studio/native_clock_v2/adex\.json$''',
     '''^tests/fixtures/studio/native_clock_v2/astrocyte\.json$''',
     '''^tests/fixtures/studio_cazelles_legacy_current\.json$''',
+    '''^tests/fixtures/studio_replay_4_3_0_reset_name\.json$''',
     '''^tests/fixtures/studio_replay_v2_decimal_model\.json$''',
     '''^tests/fixtures/studio_replay_v2_decimal_ode\.json$''',
 ]
@@ -83,3 +84,12 @@ condition = "AND"
 paths = ['''^studio/frontend/e2e/outdated-results-live\.spec\.ts$''']
 regexTarget = "secret"
 regexes = ['''^Izhikevich2007Neuron$''']
+
+# The key with which a test names one submission of a review comment. It opens nothing.
+[[allowlists]]
+description = "Submission key of a review comment in a Studio test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^tests/test_studio_workspace_review_submission\.py$''']
+regexTarget = "secret"
+regexes = ['''^4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b11$''']

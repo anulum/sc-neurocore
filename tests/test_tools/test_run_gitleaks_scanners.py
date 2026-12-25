@@ -43,6 +43,7 @@ REPLAY_PACKS = (
     "studio/native_clock_v2/adex",
     "studio/native_clock_v2/astrocyte",
     "studio_cazelles_legacy_current",
+    "studio_replay_4_3_0_reset_name",
     "studio_replay_v2_decimal_model",
     "studio_replay_v2_decimal_ode",
 )
@@ -261,7 +262,7 @@ def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists()
     assert "allowlist" not in config
     assert "rules" not in config
     allowlists = config["allowlists"]
-    assert len(allowlists) == 6
+    assert len(allowlists) == 7
     for allowlist in allowlists:
         assert set(allowlist) == {
             "description",
@@ -287,6 +288,7 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
     lapicque_bench = "benchmarks/results/bench_lapicque.json"
     vip = "engine/src/neurons/interneurons/vip_neuron.rs"
     browser_test = "studio/frontend/e2e/outdated-results-live.spec.ts"
+    submission_test = "tests/test_studio_workspace_review_submission.py"
     reviewed = [
         (RULE, lapicque_bench, _hex64("a reviewed content digest")),
         (RULE, "benchmarks/results/local_python_2026-06-17_lapicque_exact_flow.json", _hex64("b")),
@@ -298,11 +300,13 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
         (RULE, "tests/test_rust_python_neuron_parity.py", "py_izhikevich2007_simulate"),
         (RULE, "tools/emit_catalogue_formal.py", "sc_lapicque_1907"),
         (RULE, browser_test, "Izhikevich2007Neuron"),
+        (RULE, submission_test, "4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b11"),
     ]
     planted = [
         (RULE, lapicque_bench, _base62("planted in an allowlisted JSON file")),
         (RULE, vip, _base62("planted in the allowlisted Rust file")),
         (RULE, browser_test, _base62("planted in the allowlisted browser test")),
+        (RULE, submission_test, "4c1f3f0e-6f0a-4e0c-9d4b-0d5a2f9a7b12"),
         (RULE, "tools/planted_settings.py", _hex64("a digest-shaped key in an unnamed file")),
         (RULE, "tests/fixtures/studio_replay_v9.json", _hex64("a pack nobody reviewed")),
         *((RULE, f"tests/fixtures/{name}.json", _base62(name)) for name in REPLAY_PACKS),
