@@ -164,7 +164,7 @@ const figures = (title: string) => Object.fromEntries([...section(title).querySe
 ]));
 
 /** Every warning on the panel, in its order. */
-const warnings = () => [...host.querySelectorAll(".admin-warning")].map((warning) => warning.textContent);
+const warnings = () => [...host.querySelectorAll('.admin-warning[role="alert"]')].map((warning) => warning.textContent);
 /** Wait until the panel's own request is over: its controls are locked while one is on its way. */
 const settled = () => shows(() => !button("Refresh audit status").disabled && !get().auditLoading);
 /**
@@ -548,7 +548,7 @@ describe("the audit log", () => {
       await shows(() => warnings().length > 1);
       await settled();
       expect(figures("Audit")).toMatchObject({ Health: "unhealthy", Events: "unknown" });
-      expect([...section("Audit").querySelectorAll(".admin-warning")].map((warning) => warning.textContent)).toEqual([
+      expect([...section("Audit").querySelectorAll('.admin-warning[role="alert"]')].map((warning) => warning.textContent)).toEqual([
         "The service could not write to its audit log, so it does not confirm this request.",
         "The audit log cannot be written: a folder stands where its file should be.",
       ]);

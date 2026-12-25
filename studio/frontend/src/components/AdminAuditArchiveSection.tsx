@@ -210,16 +210,16 @@ export default function AdminAuditArchiveSection({
         <div><span>Restore rows</span><strong>{archive.restoreRows}</strong></div>
         <div><span>Restore job</span><strong>{archive.restoreJobId}</strong></div>
       </div>
-      {archive.error && <div className="admin-warning">{archive.error}</div>}
-      {restoreInputError !== null && <div className="admin-warning">{restoreInputError}</div>}
+      {archive.error && <div className="admin-warning" role="alert">{archive.error}</div>}
+      {restoreInputError !== null && <div className="admin-warning" role="alert">{restoreInputError}</div>}
       {archive.validationErrors !== "none" && (
-        <div className="admin-warning">{archive.validationErrors}</div>
+        <div className="admin-warning" role="alert">{archive.validationErrors}</div>
       )}
       {archive.validationWarnings !== "none" && (
-        <div className="admin-warning">{archive.validationWarnings}</div>
+        <div className="admin-warning" role="alert">{archive.validationWarnings}</div>
       )}
       {archive.notPurged.map(({ jobId, message }) => (
-        <div key={jobId} className="admin-warning">{message}</div>
+        <div key={jobId} className="admin-warning" role="alert">{message}</div>
       ))}
       <div className="admin-audit-list">
         {archive.listedEntries.length === 0 ? (

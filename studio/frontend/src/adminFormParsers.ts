@@ -152,7 +152,8 @@ export function identityUpdateFromForm(form: FormData, expiresAt: string | null)
  * records nothing of the sort.
  *
  * @param form - The submitted form.
- * @returns The request body, or why there is none: every field that cannot be read, by its name on the page.
+ * @returns The request body, or why there is none: every job that is named more than once, and every field that cannot
+ *   be read, by its name on the page.
  */
 export function evidenceBundleRequestFromForm(form: FormData): { request: StudioEvidenceBundleRequest } | { refused: string } {
   const method = optionalText(form.get("replayMethod"));
@@ -173,7 +174,9 @@ export function evidenceBundleRequestFromForm(form: FormData): { request: Studio
     commandReplay.note = note;
   }
 
-  const refused: string[] = [];
+  const jobIds = textList(form.get("jobIds"));
+  const repeated = new Set(jobIds.filter((id, place) => jobIds.indexOf(id) < place));
+  const refused: string[] = repeated.size === 0 ? [] : [`Job IDs must name each job once: ${[...repeated].join(", ")}`];
   const records = (field: string, label: string) => {
     const read = jsonObjects(form.get(field));
     if (typeof read !== "string") return read;
@@ -187,7 +190,7 @@ export function evidenceBundleRequestFromForm(form: FormData): { request: Studio
     default_flow_attestations: records("defaultFlowAttestations", "Flow Attestation JSON"),
     default_flow_runs: records("defaultFlowRuns", "Flow Run JSON"),
     include_audit: form.get("includeAudit") === "on",
-    job_ids: textList(form.get("jobIds")),
+    job_ids: jobIds,
     model_scan_results: records("modelScanResults", "Model Scan JSON"),
     project_name: optionalText(form.get("projectName")),
     simulation_results: records("simulationResults", "Simulation JSON"),

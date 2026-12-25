@@ -97,6 +97,15 @@ describe("evidenceBundleRequestFromForm", () => {
     });
   });
 
+  it("names each job that is there more than once, and gives no request", () => {
+    const form = new FormData();
+    form.set("jobIds", "sj_a, sj_b, sj_a,sj_c , sj_b, sj_a");
+    form.set("defaultFlowRuns", "7");
+    expect(evidenceBundleRequestFromForm(form)).toEqual({
+      refused: "Job IDs must name each job once: sj_a, sj_b; Flow Run JSON must be a JSON object or a list of them",
+    });
+  });
+
   it("names every field that cannot be read, and gives no request", () => {
     const form = new FormData();
     form.set("simulationResults", '{"run": 1}');

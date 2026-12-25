@@ -178,7 +178,7 @@ const settled = () => shows(() => !get().auditLoading && !button(CREATE).disable
 /** The requests that change something, or ask the service to check something. */
 const sent = () => requests.filter((request) => !request.call.startsWith("GET "));
 /** Every warning of the section, in its order. */
-const warnings = () => [...section().querySelectorAll(".admin-warning")].map((warning) => warning.textContent);
+const warnings = () => [...section().querySelectorAll('.admin-warning[role="alert"]')].map((warning) => warning.textContent);
 /** What the section's list says, row by row. */
 const rows = () => [...section().querySelectorAll(".admin-audit-row")].map((row) => row.textContent);
 /** The section's figures by their labels. */

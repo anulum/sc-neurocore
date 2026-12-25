@@ -177,7 +177,7 @@ function holdAnswer(path: string): () => void {
 }
 
 /** Every warning on the panel, in its order. */
-const warnings = () => [...host.querySelectorAll(".admin-warning")].map((warning) => warning.textContent);
+const warnings = () => [...host.querySelectorAll('.admin-warning[role="alert"]')].map((warning) => warning.textContent);
 
 const BUNDLE = "/api/studio/evidence/bundle";
 /** What each row of a kind reads, part by part, without its buttons. */
@@ -331,6 +331,18 @@ describe("a bundle", () => {
 });
 
 describe("evidence typed for a bundle", () => {
+  it("is refused by the page when it names a job twice, and goes out once it names it once", async () => {
+    type("Evidence job IDs", `${compiled.job_id}, ${failed.job_id}, ${compiled.job_id}`);
+    await ask();
+    expect(bundles()).toEqual([]);
+    expect(warnings()).toEqual([`Job IDs must name each job once: ${compiled.job_id}`]);
+    type("Evidence job IDs", `${compiled.job_id}, ${failed.job_id}`);
+    await ask();
+    expect(bundles()).toMatchObject([{ job_ids: [compiled.job_id, failed.job_id] }]);
+    await shows(() => exporting() === "ready" && get().evidenceBundle !== null);
+    expect(warnings()).toEqual([]);
+  }, 60_000);
+
   const bundles = () => requests.filter(({ call }) => call === "POST /api/studio/evidence/bundle").map(({ body }) => body);
   /** Ask for the bundle and wait until the page has either sent it or changed what it says; neither waits for an answer. */
   const ask = async () => {

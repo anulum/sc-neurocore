@@ -462,8 +462,8 @@ export default function AdminPanelView({
           <div><span>Identity denied</span><strong>{logged(model.audit.identityLifecycleDenied)}</strong></div>
           <div><span>Latest identity</span><strong>{logged(model.audit.latestIdentityLifecycleAction ?? "none")}</strong></div>
         </div>
-        {model.audit.error && <div className="admin-warning">{model.audit.error}</div>}
-        {model.audit.lastError && <div className="admin-warning">{model.audit.lastError}</div>}
+        {model.audit.error && <div className="admin-warning" role="alert">{model.audit.error}</div>}
+        {model.audit.lastError && <div className="admin-warning" role="alert">{model.audit.lastError}</div>}
         {model.recentAuditEvents.length > 0 && (
           <div className="admin-audit-list">
             {/* By place: a log written before its events had digests can hold equal events, and a row keeps no state. */}
@@ -585,7 +585,7 @@ export default function AdminPanelView({
         </div>
         {evidenceInputError !== null && <div className="admin-warning" role="alert">{evidenceInputError}</div>}
         {model.evidenceBundle.error && (
-          <div className="admin-warning">{model.evidenceBundle.error}</div>
+          <div className="admin-warning" role="alert">{model.evidenceBundle.error}</div>
         )}
         {model.evidenceBundle.entries.length > 0 && (
           <div className="admin-audit-list">
