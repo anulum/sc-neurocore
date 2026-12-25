@@ -422,7 +422,10 @@ describe("describePhase", () => {
     };
     const report = describePhase(run(), reversed);
     expect(report?.sentence).toContain("ending at (1.5, -68)");
-    expect(report?.sentence).toContain("partial domain: w 25%, v 0%");
+    expect(report?.sentence).toContain("w-nullcline 1 point, v-nullcline 2 points; partial domain: w 25%, v 0% of samples invalid, no contour there.");
+    expect(describePhase(run({ current_trace: [0, 4] }), { ...nullclines, current: 0, held: { z: 2 } })?.sentence).toContain(
+      "w-nullcline 1 point; nullclines for a current of 0, the drive ran from 0 to 4; nullclines in the plane z = 2.",
+    );
     expect(report?.table.rows.map(row => row[0])).toEqual(["w", "v"]);
     expect(describePhase(run({ states: { v: [1], w: [] } }), reversed)).toBeNull();
     expect(describePhase(run({ states: { w: [1], u: [2] } }), reversed)).toBeNull();

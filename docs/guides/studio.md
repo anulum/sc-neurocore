@@ -901,6 +901,9 @@ zero:
   variable outside the two swept ones held at `held` (default: its initial
   value) and the diffusion-noise symbol at zero; `domain.status` and the
   invalid fractions are returned, and the phase view labels a partial domain.
+  Under a drive that changes the Studio asks for the nullclines at zero
+  current. The phase view then names that current and the range of the drive,
+  and for more than two variables the plane in which the nullclines lie.
 
 ### Precision comparison
 

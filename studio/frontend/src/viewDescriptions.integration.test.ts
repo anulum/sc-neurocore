@@ -8,7 +8,7 @@
 // @vitest-environment node
 
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { CharacterizeResponse, CompareResponse, FICurveResponse, FreqResponse, PrecisionResponse, SimulateResponse } from "./api/types";
+import type { CharacterizeResponse, CompareResponse, FICurveResponse, FreqResponse, NullclineResponse, PrecisionResponse, SimulateResponse } from "./api/types";
 import { readFreqResponse } from "./analysisResponseReader";
 import { startCandidateTestServer, type CandidateTestServer } from "./candidateTestServer";
 import { describeView, type ViewResults } from "./viewDescriptions";
@@ -82,6 +82,25 @@ it("describes the frequencies and phase reference from the actual drive sweep", 
   expect(description?.table.rows.map(row => Number(row[0]))).toEqual([10, expect.closeTo(Math.sqrt(1000), 1), 100]);
   expect(description?.table.caption).toContain("Phase reference");
 });
+
+it("names the current and the plane of nullclines that the run did not keep to", async () => {
+  const ranges = { v: [-2.5, 2.5], w: [-1, 2] };
+  const planar = {
+    equations: ["dv/dt = v - v**3/3 - w + I", "dw/dt = 0.08*(v + 0.7 - 0.8*w)"], params: {}, init: { v: -1.2, w: -0.6 },
+    threshold: "v > 1", reset: "", dt: 0.1, duration: 100, current: 0.5,
+  };
+  const spatial = { ...planar, equations: ["dv/dt = v - v**3/3 - w - z + I", ...planar.equations.slice(1), "dz/dt = 0.01*(v - z)"], init: { ...planar.init, z: 0.1 } };
+  const spoken = async (system: typeof planar, protocol: string, current: number, held: Record<string, number>) => {
+    const result = await measure<SimulateResponse>("simulate", { ...system, protocol });
+    const nullclineResult = await measure<NullclineResponse>("nullclines", {
+      equations: system.equations, params: system.params, var_names: ["v", "w"], ranges, grid_size: 40, current, held,
+    });
+    return describeView("phase", { ...views, result, nullclineResult }, false)?.sentence;
+  };
+  expect(await spoken(planar, "constant", 0.5, {})).toMatch(/w-nullcline \d+ points\.$/u);
+  expect(await spoken(planar, "step", 0, {})).toMatch(/w-nullcline \d+ points; nullclines for a current of 0, the drive ran from 0 to 0\.5\.$/u);
+  expect(await spoken(spatial, "constant", 0.5, { z: 0.1 })).toMatch(/w-nullcline \d+ points; nullclines in the plane z = 0\.1\.$/u);
+}, 30_000);
 
 it("describes the recorded spikes and firing pattern for a characterised model", async () => {
   const result = await measure<CharacterizeResponse>("characterize", {

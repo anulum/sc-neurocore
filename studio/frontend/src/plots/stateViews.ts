@@ -37,6 +37,7 @@ import {
   PLOT_PANEL_BG as PANEL_BG,
   VERTICAL_AXIS_WIDTH,
 } from "../simulationPlotCanvas";
+import { formatReading } from "../plotAccessibility";
 import { roomAround, type PlotFrame } from "./plotFrame";
 import { PLOT_ROW, textRows, writeLegend, writeRows, type PlotText } from "./plotText";
 
@@ -64,7 +65,7 @@ export function phaseAxes(result: SimulateResponse, field: NullclineResponse | n
  * @param field - Solver response including the optional domain verdict.
  * @returns Domain warning or an empty string when no gaps are reported.
  */
-export function phaseDomainWarning(field: NullclineResponse): string {
+function phaseDomainWarning(field: NullclineResponse): string {
   const domain = field.domain;
   if (!domain || domain.status === "complete") return "";
   const fractions = Object.entries(domain.invalid_fraction)
@@ -73,6 +74,33 @@ export function phaseDomainWarning(field: NullclineResponse): string {
   return domain.status === "empty"
     ? `field undefined on the whole grid (${fractions} invalid)`
     : `partial domain: ${fractions} of samples invalid, no contour there`;
+}
+
+/**
+ * Say what the nullclines do not share with the run they are drawn over.
+ *
+ * The solver takes one current, zero under a drive that changes, and holds
+ * every variable beyond the two drawn at one value. The run keeps to neither.
+ *
+ * @param result - The run.
+ * @param field - Its nullclines, or `null` for none.
+ * @returns The remarks; none when the nullclines are those of the whole run.
+ */
+export function phaseRemarks(result: SimulateResponse, field: NullclineResponse | null): string[] {
+  if (field === null) return [];
+  const remarks: string[] = [];
+  const { current, held = {} } = field;
+  const drive = result.current_trace;
+  if (current !== undefined && drive.some((value) => value !== current)) {
+    const [low, high] = [Math.min, Math.max].map((edge) => formatReading(drive.reduce((a, b) => edge(a, b))));
+    remarks.push(`nullclines for a current of ${formatReading(current)}, the drive ran from ${low} to ${high}`);
+  }
+  const plane = Object.entries(held).map(([name, value]) => `${name} = ${formatReading(value)}`);
+  if (plane.length > 0) remarks.push(`nullclines in the plane ${plane.join(", ")}`);
+  // Invalid part of the field (domain errors, overflow, non-finite values): not zero.
+  const gaps = phaseDomainWarning(field);
+  if (gaps !== "") remarks.push(gaps);
+  return remarks;
 }
 
 /**
@@ -98,9 +126,8 @@ export function drawPhasePortraitView(ctx: CanvasRenderingContext2D,
   const legend = writeLegend(ctx, frame, nullclineResult === null ? [] : [
     { text: `d${at(vars, 0)}/dt=0`, colour: "#ff5252" }, { text: `d${at(vars, 1)}/dt=0`, colour: "#81c784" },
   ]);
-  // Invalid part of the field (domain errors, overflow, non-finite values): not zero.
-  const warning = nullclineResult === null ? "" : phaseDomainWarning(nullclineResult);
-  const { top } = writeRows(ctx, legend, textRows(ctx, warning === "" ? [] : [{ text: warning, colour: "#ffb74d" }], frame.plotWidth));
+  const remarks = phaseRemarks(result, nullclineResult).map((text) => ({ text, colour: "#ffb74d" }));
+  const { top } = writeRows(ctx, legend, textRows(ctx, remarks, frame.plotWidth));
   const ph = frame.height - top - frame.bottom;
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   for (const value of xData) {

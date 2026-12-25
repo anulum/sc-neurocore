@@ -187,6 +187,12 @@ const views: Record<string, Draw> = {
       domain: { status: "partial", invalid_fraction: { v: 0.25, u: 0.5 } },
     });
   },
+  "a phase portrait of one plane under another drive": (ctx, frame) => {
+    drawPhasePortraitView(ctx, frame, { ...run, current_trace: [0, 12.5] }, {
+      analysis_metadata, var_names: ["v", "u"], nullcline_0: { variable: "v", points: [] }, nullcline_1: { variable: "u", points: [] },
+      current: 0, held: { sodium_activation: 0.0529, sodium_inactivation: 0.5961, potassium_activation: 0.3177 },
+    });
+  },
   "a trace of many states under a recording": (ctx, frame) => {
     const states = Object.fromEntries(["v_soma", "v_dendrite", "adaptation", "calcium", "h", "m", "n"].map((name) => [name, wave]));
     drawTraceView(ctx, frame, completedRun(states), {

@@ -103,6 +103,28 @@ describe("drawPhasePortraitView", () => {
     ]);
     expect(drawing.rects.filter(({ outline }) => outline).map(({ y, height }) => [y, height])).toEqual([[22, 246]]);
   });
+
+  it("says when its nullclines hold for one current and one plane of a run that kept to neither", () => {
+    /** An answer that does not say for which current it holds. */
+    const unstated: NullclineResponse = {
+      analysis_metadata: METADATA, var_names: ["v", "w"],
+      nullcline_0: { points: [[-65, 0]], variable: "v" }, nullcline_1: { points: [], variable: "w" },
+    };
+    /** What is written in the colour of a warning, beside the drive the run had. */
+    const remarks = (current_trace: number[], changes: Partial<NullclineResponse>): string[] =>
+      draw((ctx, frame) => { drawPhasePortraitView(ctx, frame, completedRun(states, { current_trace }), { ...unstated, ...changes }); }, WIDE)
+        .texts.filter(({ colour }) => colour === "#ffb74d").map(({ text }) => text);
+
+    expect(remarks([0, 0.5, -0.25], {})).toEqual([]);
+    expect(remarks([0, 0, 0], { current: 0 })).toEqual([]);
+    expect(remarks([0, 0.5, -0.25], { current: 0 })).toEqual(["nullclines for a current of 0, the drive ran from -0.25 to 0.5"]);
+    expect(remarks([0.5, 0.5, 0.5], { current: 0.5, held: {} })).toEqual([]);
+    expect(remarks([0, 0, 0], { current: 0, held: { z: 1.23456, h: -2 } })).toEqual(["nullclines in the plane z = 1.235, h = -2"]);
+    expect(remarks([0, 3, 0], { current: 0, held: { z: 0 }, domain: { status: "empty", invalid_fraction: { v: 1, w: 1 } } })).toEqual([
+      "nullclines for a current of 0, the drive ran from 0 to 3", "nullclines in the plane z = 0",
+      "field undefined on the whole grid (v 100%, w 100% invalid)",
+    ]);
+  });
 });
 
 describe("drawCharacterizeView", () => {

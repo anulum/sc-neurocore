@@ -25,7 +25,7 @@ import {
   unmeasuredFrequencyExplanation,
 } from "./frequencyResponsePresentation";
 import { stateDivergence } from "./plots/comparisonViews";
-import { phaseAxes, phaseDomainWarning } from "./plots/stateViews";
+import { phaseAxes, phaseRemarks } from "./plots/stateViews";
 import type {
   BifurcationResponse,
   CharacterizeResponse,
@@ -491,7 +491,6 @@ export function describePhase(result: SimulateResponse, nullclines: NullclineRes
   const rows = traceDataRows(result);
   const x = at(rows, rows.findIndex(row => row.variable === axes.vars[0]));
   const y = at(rows, rows.findIndex(row => row.variable === axes.vars[1]));
-  const warning = nullclines && phaseDomainWarning(nullclines);
   const nullclineText = nullclines === null
     ? "nullclines not computed"
     : `${nullclines.nullcline_0.variable}-nullcline ${count(nullclines.nullcline_0.points.length, "point")}, ` +
@@ -499,7 +498,7 @@ export function describePhase(result: SimulateResponse, nullclines: NullclineRes
   return {
     sentence: `Phase portrait of ${y.variable} against ${x.variable}: ${x.variable} from ${r(x.minimum)} to ` +
       `${r(x.maximum)}, ${y.variable} from ${r(y.minimum)} to ${r(y.maximum)}, ending at ` +
-      `(${r(x.final)}, ${r(y.final)}); ${nullclineText}${warning ? ". " + warning : ""}.`,
+      `(${r(x.final)}, ${r(y.final)}); ${[nullclineText, ...phaseRemarks(result, nullclines)].join("; ")}.`,
     table: {
       caption: "Phase portrait: the two states drawn",
       columns: ["State", "Minimum", "Maximum", "Final"],
