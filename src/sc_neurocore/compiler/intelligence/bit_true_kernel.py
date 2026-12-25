@@ -42,7 +42,7 @@ import re
 from ...neurons.equation_builder import EquationNeuron
 from ...hdl_gen._ident import sanitize_ident
 from ..c_fixed_emitter import (
-    _emit_c_fixed_expr,
+    _emit_neuron_expr,
     emit_c_fixed_expr,
     kernel_accumulator_type,
     kernel_integer_literal,
@@ -885,7 +885,7 @@ def generate_bittrue_kernel_from_neuron(
         )
     else:
         for var, expr in neuron.equations.items():
-            result, s, t, _fv, lut, _used = _emit_c_fixed_expr(
+            result, s, t, lut = _emit_neuron_expr(
                 expr, state_map, param_map, q, lang=language, lut_start=lut
             )
             derivs[var] = result
@@ -908,7 +908,7 @@ def generate_bittrue_kernel_from_neuron(
     reset_exprs: dict[str, str] = {}
     reset_stmts: list[str] = []
     for var, expr in neuron.reset_rules.items():
-        result, s, t, _fv, lut, _used = _emit_c_fixed_expr(
+        result, s, t, lut = _emit_neuron_expr(
             expr, candidate_map, param_map, q, lang=language, lut_start=lut
         )
         reset_exprs[var] = result
@@ -918,7 +918,7 @@ def generate_bittrue_kernel_from_neuron(
     spike_value_expr = ""
     spike_value_source = neuron.spike_value_expr
     if spike_value_source:
-        spike_value_expr, s, t, _fv, lut, _used = _emit_c_fixed_expr(
+        spike_value_expr, s, t, lut = _emit_neuron_expr(
             spike_value_source, candidate_map, param_map, q, lang=language, lut_start=lut
         )
         reset_stmts.extend(s)
@@ -1048,7 +1048,7 @@ def _rk4_statements(
         nonlocal lut
         names: dict[str, str] = {}
         for var, expr in neuron.equations.items():
-            result, s, t, _fv, lut, _used = _emit_c_fixed_expr(
+            result, s, t, lut = _emit_neuron_expr(
                 expr, stage_map, param_map, q, lang=language, lut_start=lut
             )
             stmts.extend(s)
@@ -1122,7 +1122,7 @@ def _sequential_statements(
             expression = f"(({f_expr}) * {dt}) * exprel((({a_expr})) * {dt})"
         else:
             expression = f_expr
-        result, s, tbl, _fv, lut, _used = _emit_c_fixed_expr(
+        result, s, tbl, lut = _emit_neuron_expr(
             expression, render, param_map, q, lang=language, lut_start=lut
         )
         stmts.extend(s)

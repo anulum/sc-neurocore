@@ -45,9 +45,9 @@ from sc_neurocore.compiler.intelligence.bit_true_kernel import kernel_arithmetic
 from sc_neurocore.compiler.q_format import QFormat
 from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
-from sc_neurocore.hdl_gen import HardwareNameRefused
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
 from sc_neurocore.neurons.equation_refusals import EquationRefusal
+from sc_neurocore.refusals import AuthoredRefusal
 from sc_neurocore.studio.analysis_contract import (
     MODEL_DEFINED_UNIT,
     MetricContract,
@@ -264,7 +264,7 @@ def _sha256_json(payload: object) -> str:
 def _bit_true_run(
     neuron: EquationNeuron, q: Q88, drive_words: np.ndarray[Any, Any]
 ) -> BitTrueTrace:
-    """Run the kernel, and refuse a state name that no circuit can carry as the caller's input."""
+    """Run the kernel, and answer a text that no circuit can hold with the generator's reason."""
     try:
         return run_bittrue_kernel(
             neuron,
@@ -274,7 +274,7 @@ def _bit_true_run(
             rounding=q.rounding,
             drive_words=drive_words,
         )
-    except HardwareNameRefused as exc:
+    except AuthoredRefusal as exc:
         raise _input_error("equations", str(exc)) from exc
 
 

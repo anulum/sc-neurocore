@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 from ...neurons.equation_builder import EquationNeuron
-from ..c_fixed_emitter import _emit_c_fixed_expr, kernel_accumulator_type
+from ..c_fixed_emitter import _emit_neuron_expr, kernel_accumulator_type
 from ..verilog_compiler_config import Q88
 
 
@@ -74,7 +74,7 @@ def _lower_threshold(
     source = _probability(neuron) if stochastic else neuron.threshold_expr
     if not source:
         return "", [], lut
-    result, statements, extra, _, lut, _ = _emit_c_fixed_expr(
+    result, statements, extra, lut = _emit_neuron_expr(
         source, candidates, parameters, q, lang=language, lut_start=lut, condition=not stochastic
     )
     tables.update(extra)

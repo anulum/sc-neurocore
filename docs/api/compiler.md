@@ -1142,9 +1142,13 @@ dividend's sign; all three generated backends therefore add one period when the
 raw remainder is negative. Zero, negative, dynamic, non-finite, underflowed, and
 out-of-range divisors fail compilation.
 
-The whole-neuron bit-true C/Rust generator currently mirrors `method="euler"`
-and `method="map"`. It rejects other integrators rather than attaching a
-bit-identity claim to a recurrence it does not lower.
+The whole-neuron bit-true C/Rust generator mirrors `method="euler"`, `"map"`,
+`"rk4"`, `"exp_euler"` and `"gauss_seidel"`. It rejects other integrators rather
+than attaching a bit-identity claim to a recurrence it does not lower. A name in
+an equation, threshold, reset or graded value that is not a state, a parameter
+or a constant of the neuron is refused by this generator and by the RTL compile;
+`generate_bittrue_kernel`, which lowers bare derivatives, takes such a name as an
+argument of the step.
 
 The equation builder validates every equation, threshold, and reset expression
 through an AST allowlist and runs the checked tree as a program of plain

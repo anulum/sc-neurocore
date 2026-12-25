@@ -49,6 +49,7 @@ from .function_unit_ir import Program, emit_c
 from .power_unit_programs import power_program
 from .function_unit_programs import program
 from .random_unit_programs import program as random_program
+from .rtl_refusals import RtlCompileRefusal
 from .expr_lut_tables import SUPPORTED_FUNCTIONS
 from .verilog_compiler_config import Q88
 
@@ -635,3 +636,36 @@ def _emit_c_fixed_expr(
         emitter._lut_count,
         emitter.input_used,
     )
+
+
+def _emit_neuron_expr(
+    expr_str: str,
+    state_map: dict[str, str],
+    param_map: dict[str, int],
+    q: Q88,
+    *,
+    lang: str,
+    lut_start: int,
+    condition: bool = False,
+) -> tuple[str, list[str], dict[str, list[int]], int]:
+    """Emit one expression of a whole neuron, whose step takes no argument but the current.
+
+    A free name is an argument of a kernel made from one expression. The kernel of a
+    neuron would read an identifier that is declared nowhere, so it is refused here as
+    the RTL refuses it.
+    """
+    result, statements, tables, free_vars, lut, _ = _emit_c_fixed_expr(
+        expr_str,
+        state_map,
+        param_map,
+        q,
+        lang=lang,
+        lut_start=lut_start,
+        condition=condition,
+    )
+    if free_vars:
+        raise RtlCompileRefusal(
+            f"the equation reads {free_vars[0]!r}, which is not a state, a parameter or a "
+            "constant of this neuron; the kernel has no value for it"
+        )
+    return result, statements, tables, lut

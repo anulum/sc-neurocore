@@ -88,6 +88,26 @@ def test_malformed_equation_has_an_authored_http_reason(
     assert detail == {"error": "invalid_model_input", "model": "ode", "field": "equations"}
 
 
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+def test_a_reset_that_reads_an_unknown_name_is_refused(client: TestClient, route: str) -> None:
+    """The kernel holds every rule, also one that the reference run never reaches."""
+    response = client.post(route, json={**LIF, "reset": "v = E_rest", "current": 0.0})
+    assert (response.status_code, response.json()) == (
+        422,
+        {
+            "detail": {
+                "error": "invalid_model_input",
+                "model": "ode",
+                "field": "equations",
+                "reason": (
+                    "the equation reads 'E_rest', which is not a state, a parameter or a "
+                    "constant of this neuron; the kernel has no value for it"
+                ),
+            }
+        },
+    )
+
+
 def test_a_value_that_no_request_can_hold_gets_a_fixed_reason() -> None:
     """A caller of the library reads no interpreter text for a name that is no text."""
     params: dict[Any, float] = {1: 2.0}
