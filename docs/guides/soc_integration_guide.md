@@ -296,6 +296,33 @@ attributes both kept all 51. Set the equivalent in a tool that does not know the
 names, count the registers after synthesis, and place each copy in a region of its
 own. The wrapper alone does not certify a design.
 
+### Clock Gating
+
+```python
+from sc_neurocore.compiler.intelligence import generate_power_domain_wrapper
+
+gated = generate_power_domain_wrapper(
+    "sc_lif",
+    data_width=ports.data_width,
+    state_vars=list(ports.states),
+    wakeup_cycles=4,
+    params=params,
+)
+
+with open("sc_lif_pg.v", "w") as f:
+    f.write(gated)
+```
+
+The clock of the neuron in `sc_lif_pg` runs only in clocks in which it steps. While
+`en` is low or `power_down` is high its registers keep their words, and the neuron
+goes on where it stopped. After a sleep request or a reset, `power_state` falls after
+`wakeup_cycles` rising edges without `power_down`; the first step follows one edge
+later. Drive the inputs from registers on the rising edge of `clk`.
+
+The supply stays on, so the wrapper saves switching power and no leakage. On an FPGA
+the gate is a lookup table in the clock path: let the synthesis tool turn it into a
+clock enable, or leave the module as it is and use `en`.
+
 ---
 
 ## IP-XACT Packaging (Vivado IP Integrator)

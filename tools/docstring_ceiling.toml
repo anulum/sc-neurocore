@@ -351,7 +351,6 @@
 "src/sc_neurocore/compiler/intelligence/pareto_explorer.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/pim_layout.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/pipeline_wrapper.py" = { DOC105 = 1 }
-"src/sc_neurocore/compiler/intelligence/power_domain_wrapper.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/pqc_protection.py" = { DOC105 = 1 }
 "src/sc_neurocore/compiler/intelligence/provenance_chain.py" = { D202 = 1, DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/reconfig_planner.py" = { DOC105 = 1 }

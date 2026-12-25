@@ -14708,28 +14708,48 @@ float
 
 ## Module `compiler.intelligence.power_domain_wrapper`
 
-### Function `generate_power_domain_wrapper(module_name, *, data_width, state_vars, always_on_signals, wakeup_cycles)`
-Generate a clock/power gating wrapper for always-on edge deployment.
+### Function `generate_power_domain_wrapper(module_name, *, data_width, state_vars, always_on_signals, wakeup_cycles, params)`
+Write a neuron module behind a gated clock with a sleep request.
 
-Creates a wrapper module with ICG and power-down state retention.
+The clock of the neuron runs only in clocks in which it steps. While ``en`` is low
+or ``power_down`` is high its registers do not switch and keep their words, so the
+neuron goes on where it stopped. The wrapper does not switch the supply: a design
+that does needs retention registers, which
+:func:`~sc_neurocore.compiler.intelligence.generate_power_intent` requests.
 
 Parameters
 ----------
 module_name : str
-    Inner neuron module name.
+    Name of a neuron module compiled with ``control_ports=True``.
 data_width : int
-    Data width.
+    Data width of the inner module.
 state_vars : list&#91;str&#93;, optional
-    State variables to retain. Defaults to ``&#91;"v"&#93;``.
+    States that the wrapper puts out, as
+    :class:`~sc_neurocore.compiler.neuron_ports.NeuronPorts` lists them. Defaults to
+    ``&#91;"v"&#93;``.
 always_on_signals : list&#91;str&#93;, optional
-    Signals kept in the always-on domain. Defaults to ``&#91;"spike_out"&#93;``.
+    Outputs that logic outside the gated clock drives. ``&#91;"spike_out"&#93;``, the
+    default, is the only choice.
 wakeup_cycles : int
-    Clock cycles required to exit power-down.
+    Rising clock edges without ``power_down`` before the neuron may step again, at
+    least 1. The wait also follows a reset.
+params : mapping of str to int, optional
+    Bit width of every parameter input of the module, as
+    ``NeuronPorts.parameter_widths`` gives it. The wrapper has the same inputs.
 
 Returns
 -------
 str
-    Synthesisable Verilog power domain wrapper.
+    Synthesisable module ``<module_name>_pg`` with the ports of the neuron, the input
+    ``power_down`` and the output ``power_state``, which is 0 when the neuron may
+    step. Drive the inputs from registers on the rising edge of ``clk``.
+
+Raises
+------
+ValueError
+    If ``wakeup_cycles`` is not a positive integer, ``always_on_signals`` names
+    anything but ``spike_out``, a name is no identifier, a name would be declared
+    twice or a width is not a positive integer.
 
 ---
 

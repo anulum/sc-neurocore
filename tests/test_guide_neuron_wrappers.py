@@ -25,18 +25,18 @@ _BENCH = """
 module bench;
 reg clk = 0, rst = 0, en = 0; reg signed [15:0] I_t = 16'sd512;
 always #5 clk = !clk;
-wire signed [15:0] plain, voted; wire plain_spike, spike, seu;
-sc_lif neuron(.clk(clk), .rst(rst), .en(en), .I_t(I_t), %(inputs)s, .v_out(plain), .spike_out(plain_spike));
-sc_lif_tmr dut(.clk(clk), .rst(rst), .en(en), .I_t(I_t), %(inputs)s, .v_voted(voted), .spike_out(spike), .seu_detected(seu));
+wire signed [15:0] plain, word; wire plain_spike, spike, flag;
+sc_lif neuron(.clk(clk), .rst(rst), .en(%(step)s), .I_t(I_t), %(inputs)s, .v_out(plain), .spike_out(plain_spike));
+%(name)s dut(.clk(clk), .rst(rst), .en(en), .I_t(I_t), %(inputs)s, %(outputs)s, .spike_out(spike));
 integer spikes, differences;
 initial begin
   spikes = 0; differences = 0;
   @(negedge clk) rst = 1; @(negedge clk) rst = 0; en = 1;
   repeat (200) @(negedge clk) begin
     spikes = spikes + plain_spike;
-    if ({voted, spike, seu} !== {plain, plain_spike, 1'b0}) differences = differences + 1;
+    if ({word, spike} !== {plain, plain_spike}) differences = differences + 1;
   end
-  $display("%%0d %%0d", spikes, differences);
+  $display("%%0d %%0d %%0d", spikes, differences, flag);
   $finish(0);
 end
 endmodule
@@ -64,15 +64,23 @@ def followed(tmp_path: Path) -> tuple[Path, dict[str, Any]]:
 
 
 @needs_icarus
-def test_the_redundant_neuron_of_the_guide_equals_its_neuron(
-    followed: tuple[Path, dict[str, Any]],
+@pytest.mark.parametrize(
+    ("name", "outputs", "step"),
+    [
+        ("sc_lif_tmr", ".v_voted(word), .seu_detected(flag)", "en"),
+        ("sc_lif_pg", ".power_down(1'b0), .v_out(word), .power_state(flag)", "en && !flag"),
+    ],
+)
+def test_a_wrapped_neuron_of_the_guide_equals_its_neuron(
+    followed: tuple[Path, dict[str, Any]], name: str, outputs: str, step: str
 ) -> None:
     """The files of the guide elaborate together and agree on every clock."""
     directory, names = followed
     words = names["ports"].parameters
-    inputs = ", ".join(f".{name}(16'd{word})" for name, word in words.items())
-    sources = [(directory / name).read_text("utf-8") for name in ("sc_lif_tmr.v", "sc_lif.v")]
-    (report,) = simulate(directory, _BENCH % {"inputs": inputs}, *sources)
-    spikes, differences = map(int, report.split())
-    assert differences == 0
+    inputs = ", ".join(f".{port}(16'd{word})" for port, word in words.items())
+    sources = [(directory / file).read_text("utf-8") for file in (f"{name}.v", "sc_lif.v")]
+    bench = _BENCH % {"name": name, "inputs": inputs, "outputs": outputs, "step": step}
+    (report,) = simulate(directory, bench, *sources)
+    spikes, differences, flag = map(int, report.split())
+    assert (differences, flag) == (0, 0)
     assert spikes > 10
