@@ -40,7 +40,7 @@ import {
   studioAnalysisFailureState,
   type StudioAnalysisFailureStatePatch,
 } from "./studioAnalysisState";
-import { buildStudioAnalysisJobSelection, type StudioSeedSweepContext } from "./studioAnalysisJobSelection";
+import { buildStudioAnalysisJobSelection, type StudioSeedSweepContext, type StudioSweepLimit } from "./studioAnalysisJobSelection";
 import {
   studioAnalysisResultSink,
   type StudioAnalysisResultSinkPatch,
@@ -67,6 +67,8 @@ export interface StudioAnalysisJobIntegrationInput {
   sweepParamY: string;
   /** The values of a model's parameters, also of those that the simulation leaves to it. */
   sweepValues?: ModelParameters;
+  /** What the model says of the values that its parameters take. */
+  sweepLimits?: Readonly<Record<string, StudioSweepLimit>>;
   seedSweep?: StudioSeedSweepContext | null;
 }
 
@@ -118,6 +120,7 @@ export function resolveStudioAnalysisJobIntegration(
     odeParams: input.simulation.odeParams,
     sweepParam: input.sweepParam,
     sweepParamY: input.sweepParamY,
+    sweepLimits: input.sweepLimits,
     seedSweep: input.seedSweep,
   });
   if (!selectionResult.ok) {
@@ -238,6 +241,7 @@ export function useStudioAnalysisJobIntegration(
       input.sweepParam,
       input.sweepParamY,
       input.sweepValues,
+      input.sweepLimits,
       input.seedSweep,
       options.disabled,
       options.capabilityEnabled,

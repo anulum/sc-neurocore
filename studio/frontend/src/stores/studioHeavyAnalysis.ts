@@ -21,7 +21,7 @@ import type { StudioSimulationConfigInput } from "../studioSimulationConfig";
 import { studioAnalysisResultViewTab } from "../studioAnalysisResultSink";
 import { runBegunState, runWithdrawnState } from "../withdrawnRuns";
 import type { StudioState } from "./studioTypes";
-import type { StudioSeedSweepContext } from "../studioAnalysisJobSelection";
+import type { StudioSeedSweepContext, StudioSweepLimit } from "../studioAnalysisJobSelection";
 import { studioStageExperimentKey } from "./studioStageFailure";
 
 /**
@@ -108,6 +108,21 @@ export function studioSweepValues(
 }
 
 /**
+ * Give what the open model says of the values that its parameters take.
+ *
+ * @param state - The store as it stands.
+ * @returns The limits by name; none for equations, or while the model's details are not there.
+ */
+export function studioSweepLimits(
+  { modelDetail, sourceMode }: Pick<StudioState, "modelDetail" | "sourceMode">,
+): Record<string, StudioSweepLimit> {
+  if (sourceMode === "ode" || modelDetail === null) return {};
+  const ranges = new Map(modelDetail.params.map(({ name, range }) => [name, range]));
+  return Object.fromEntries(Object.entries(modelDetail.parameter_kinds ?? {})
+    .map(([name, kind]) => [name, { range: ranges.get(name) ?? null, whole: kind === "int" }]));
+}
+
+/**
  * Derive the identity of an analysis or report invalid input without submitting.
  *
  * @param kind - The analysis.
@@ -173,6 +188,7 @@ export async function runStoreHeavyAnalysis(
     odeParams: s.odeParams,
     sweepParam: s.sweepParam,
     sweepParamY: s.sweepParamY,
+    sweepLimits: studioSweepLimits(s),
     seedSweep: studioSeedSweepContext(s),
   });
   if (!selection.ok) {

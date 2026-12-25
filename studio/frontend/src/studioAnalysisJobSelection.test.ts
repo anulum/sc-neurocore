@@ -243,6 +243,65 @@ describe("buildStudioAnalysisJobSelection fail-closed", () => {
     })).toMatchObject({ ok: true, selection: { sweep: { sweepParam: "tau", parameterValue: -1e-9 } } });
   });
 
+  describe("within what the model takes", () => {
+    /** The axis of a sweep of one parameter with these limits, or why there is none. */
+    const sweep = (value: number, range: [number, number] | null, whole: boolean, input: Partial<StudioAnalysisJobSelectionInput> = {}) => {
+      const result = buildStudioAnalysisJobSelection({
+        ...base, analysis: "bifurcation", modelParams: { ...modelParams, x: value }, odeParams: { x: value },
+        sweepParam: "x", sweepLimits: { x: { range, whole } }, ...input,
+      });
+      if (!result.ok) return result.error;
+      if (result.selection.analysis !== "bifurcation") throw new Error("Another analysis came back.");
+      return result.selection.sweep.axis;
+    };
+
+    it.each([
+      ["both ends", 0.8, [0.5, 1], 0.5, 1],
+      ["neither end", 10, [0, 100], 2, 30],
+      ["the end that a negative value reaches", -50, [-90, -5], -10, -90],
+      ["no end, where the value itself is outside", 5, [0, 1], 1, 15],
+      ["no end, where the model declares none", 10, null, 2, 30],
+    ] as const)("holds the span to %s", (_, value, range, min, max) => {
+      const axis = sweep(value, range && [...range], false);
+      expect(axis).toMatchObject({ steps: 40 });
+      expect(axis).toHaveProperty("min", expect.closeTo(min, 12));
+      expect(axis).toHaveProperty("max", expect.closeTo(max, 12));
+    });
+
+    it.each([
+      ["one by one", 4, [1, 64], { min: 1, max: 12, steps: 12 }],
+      ["evenly apart, where there are more than points", 200, [0, 1000], { min: 40, max: 595, steps: 38 }],
+      ["below 0", -5, null, { min: -15, max: -1, steps: 15 }],
+      ["further up, where the span holds too few", 1, [0, 100], { min: 1, max: 5, steps: 5 }],
+      ["further down, where there is no more room above", 3, [0, 4], { min: 0, max: 4, steps: 5 }],
+    ] as const)("sweeps whole numbers %s", (_, value, range, axis) => {
+      expect(sweep(value, range && [...range], true)).toEqual(axis);
+    });
+
+    it("refuses a parameter that takes too few values, and names the axis", () => {
+      expect(sweep(2, [1, 2], true)).toBe("analysis_selection_sweep_values_few");
+      expect(sweep(3, [3, 3], false)).toBe("analysis_selection_sweep_values_few");
+      expect(sweep(2, [1, 2], true, { analysis: "heatmap", sweepParamY: "tau" })).toBe("analysis_selection_heatmap_values_x_few");
+      expect(sweep(2, [1, 2], true, { analysis: "heatmap", sweepParam: "tau", sweepParamY: "x" })).toBe("analysis_selection_heatmap_values_y_few");
+    });
+
+    it("lays both axes of a heatmap within the limits, with the points of a heatmap", () => {
+      const result = buildStudioAnalysisJobSelection({
+        ...base, analysis: "heatmap", sweepParam: "tau", sweepParamY: "e_l",
+        sweepLimits: { tau: { range: [1, 20], whole: true }, e_l: { range: [-90, -40], whole: false } },
+      });
+      expect(result).toMatchObject({ ok: true, selection: { sweep: {
+        xAxis: { min: 2, max: 20, steps: 10 }, yAxis: { min: -40, max: -90, steps: 15 },
+      } } });
+    });
+
+    it("gives no limits to a parameter without them, to one with an inherited name, and to an equation", () => {
+      expect(sweep(10, null, true, { sweepLimits: {} })).toBeUndefined();
+      expect(sweep(10, null, true, { sweepParam: "valueOf", modelParams: { valueOf: 10 }, sweepLimits: {} })).toBeUndefined();
+      expect(sweep(10, [9, 11], true, { sourceMode: "ode" })).toBeUndefined();
+    });
+  });
+
   it("rejects heatmap blank/missing/non-finite/identical and wrong mode maps", () => {
     expect(
       buildStudioAnalysisJobSelection({

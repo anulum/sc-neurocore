@@ -533,6 +533,12 @@ current simulation:
 | Precision | Fixed-point precision | Float64 vs bit-true fixed-point kernel run + parameter-quantisation run, error traces |
 | Verilog RTL | RTL | Generated Verilog from the selected schema-backed model or custom ODE |
 
+A bifurcation or heatmap sweeps a parameter from a fifth to three times its value, in 40 points or in 15 along each
+axis. The sweep stays within the range that the model declares for the parameter, and a parameter that counts whole
+things is swept in whole numbers, which can take fewer points. The whole sweep is refused when the model cannot take
+one of its values together with the other settings. A saved project keeps the settings and not the results: after it is
+opened, the sweep has to be run again.
+
 ### Trace View
 
 The main view shows:

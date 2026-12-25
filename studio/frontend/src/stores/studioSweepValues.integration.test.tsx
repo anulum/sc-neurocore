@@ -103,9 +103,9 @@ it("sweeps such a parameter around the value that its model has, by both ways of
   await settle();
   const { heatmapResult } = get();
   expect([get().error, heatmapResult?.param_x, heatmapResult?.param_y]).toEqual([null, "a", "c"]);
-  // From a fifth to three times the value: 0.025 of the project, -50 of the model.
+  // From a fifth to three times the value, within the model's range: 0.025 of the project, -50 of the model.
   const ends = (values: readonly number[] = []) => [values[0], values.at(-1)].map((value) => Number((value ?? Number.NaN).toPrecision(6))).sort((a, b) => a - b);
-  expect([ends(heatmapResult?.x_values), ends(heatmapResult?.y_values)]).toEqual([[0.005, 0.075], [-150, -10]]);
+  expect([ends(heatmapResult?.x_values), ends(heatmapResult?.y_values)]).toEqual([[0.005, 0.075], [-90, -40]]);
 
   act(() => { useStudioStore.setState({ heatmapResult: null }); });
   const start = [...host.querySelectorAll("button")].find(({ textContent }) => textContent === "Run async analysis");
