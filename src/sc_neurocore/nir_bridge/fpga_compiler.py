@@ -73,7 +73,6 @@ from .fpga_neuron_rtl import (
     _heterogeneous_param_names as _heterogeneous_param_names,
     _neuron_param_override as _neuron_param_override,
     _param_neuron_literal as _param_neuron_literal,
-    _population_module_signature as _population_module_signature,
     _population_neuron as _population_neuron,
     population_graded as population_graded,
     _population_params_are_uniform as _population_params_are_uniform,
@@ -82,7 +81,6 @@ from .fpga_neuron_rtl import (
     check_shared_templates as check_shared_templates,
     plan_population_modules as _plan_population_modules,
     same_type_timesteps_match as _same_type_timesteps_match,
-    _type_default_qparams as _type_default_qparams,
     build_neuron_module as _build_neuron_module,
 )
 from .fpga_scnir_hierarchy import (

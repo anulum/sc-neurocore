@@ -37,26 +37,6 @@ def _representative_param(values: np.ndarray[Any, Any], label: str) -> float:
     return float(arr[0])
 
 
-def _type_default_qparams(pops: Sequence[NeuronSpec], data_width: int) -> dict[str, dict[str, int]]:
-    """First-population, first-neuron quantised parameters per neuron type.
-
-    Values are stored as the unsigned two's-complement bit pattern the neuron
-    module declares as its parameter default, so the top level only overrides a
-    neuron whose quantised parameter differs.
-    """
-    mask = (1 << data_width) - 1
-    defaults: dict[str, dict[str, int]] = {}
-    for pop in pops:
-        if pop.neuron_type in defaults:
-            continue
-        entry: dict[str, int] = {}
-        for pname, pval in pop.params.items():
-            arr = np.atleast_1d(np.asarray(pval).reshape(-1))
-            entry[pname] = int(arr[0]) & mask
-        defaults[pop.neuron_type] = entry
-    return defaults
-
-
 def _neuron_param_override(
     pop: NeuronSpec,
     neuron_idx: int,
@@ -247,17 +227,6 @@ def _template_semantics(pop: NeuronSpec) -> str:
         if key not in ("default_params", "random_stream")
     }
     return json.dumps(semantics, sort_keys=True, default=repr)
-
-
-def _population_module_signature(pop: NeuronSpec) -> tuple[Any, ...]:
-    """Build the exact parameter and template signature for shared module reuse."""
-    params = _resolved_population_params(pop.neuron_type, pop)
-    return (
-        pop.neuron_type,
-        float(pop.dt),
-        tuple((name, params[name]) for name in sorted(params)),
-        _template_semantics(pop),
-    )
 
 
 def check_shared_templates(pops: Sequence[NeuronSpec]) -> None:
