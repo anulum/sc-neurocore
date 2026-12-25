@@ -62582,12 +62582,34 @@ Registration is evidence of startup, not proof of later group termination.
 
 ## Module `studio.platform.jobs_worker_guard`
 
-### Function `arm_worker_guard(supervisor)`
+### Function `arm_worker_guard(supervisor, *, allowance)`
 Arm before importing task code; refuse execution without a ready guard.
 
 The guard shares the worker's dedicated group. It survives worker GIL stalls
 and is stopped with the group by normal supervisor reaping. It never signals
 a group supplied by an unrelated process: its own membership retains custody.
+
+Parameters
+----------
+supervisor : str
+    Identity of the process whose death ends the group.
+allowance : float | None, default=None
+    Seconds that the guard may take to report itself ready. ``None`` asks
+    :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` now.
+
+Returns
+-------
+subprocess.Popen&#91;bytes&#93;
+    The armed guard, a child of this process.
+
+Raises
+------
+ValueError
+    This process does not lead its own session.
+BaseException
+    The guard did not report itself ready, for example with
+    :class:`~sc_neurocore.studio.platform.worker_host.WorkerStartLate` when its time was
+    over. The guard has been stopped then.
 
 ### Function `main()`
 Stop the worker's group on supervisor death or prolonged unknown liveness.
@@ -62686,12 +62708,13 @@ diagnostic : str
 - **__init__**(sentence, \*, diagnostic)
 
 ### Function `worker_refusal_code(error)`
-Encode only a typed authored refusal in the reviewed worker vocabulary.
+Encode a typed authored refusal or a late start in the reviewed worker vocabulary.
 
 Parameters
 ----------
 error : BaseException
-    Source-produced exception, whose type and exact authored wording are checked.
+    Source-produced exception, whose type and exact authored wording are checked. A
+    late start is known by its type alone.
 
 Returns
 -------
@@ -67591,8 +67614,26 @@ ValueError
 
 ## Module `studio.platform.worker_host`
 
+### Class `WorkerStartLate`
+A step of a worker's start did not end in the time that the host was given for it.
+
+
 ### Function `require_worker_host()`
 Refuse Studio execution before creating state on a non-POSIX host.
+
+### Function `worker_start_allowance()`
+Return how long the host may take to start one more interpreter for this process.
+
+The measure is the host's own: the time from the start of this process to this call,
+as the kernel recorded it. A busy host was slow with this process too, and gets
+:data:`START_ALLOWANCE_FACTOR` times as long for the next one. A process that waits for
+something else first asks before that wait, which says nothing about a start.
+
+Returns
+-------
+float
+    Seconds, never fewer than :data:`LEAST_START_SECONDS`, which is also the answer
+    where the start of the process cannot be read.
 
 ---
 

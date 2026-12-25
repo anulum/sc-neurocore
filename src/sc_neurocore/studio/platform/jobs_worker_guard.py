@@ -19,33 +19,58 @@ import sys
 import time
 
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_is_alive
+from sc_neurocore.studio.platform.worker_host import WorkerStartLate, worker_start_allowance
 
 
-def _await_ready(descriptor: int) -> None:
-    """Read only the readiness token, with a three-second monotonic deadline."""
+def _await_ready(descriptor: int, allowance: float) -> None:
+    """Read only the readiness token, and wait no longer than ``allowance`` seconds for it."""
     expected = b"ready\n"
     received = b""
-    deadline = time.monotonic() + 3.0
+    deadline = time.monotonic() + allowance
     while received != expected:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([descriptor], [], [], remaining)[0]:
-            raise RuntimeError("Worker lifetime guard readiness timed out.")
+            raise WorkerStartLate("Worker lifetime guard readiness timed out.")
         chunk = os.read(descriptor, len(expected) - len(received))
         received += chunk
         if not chunk or not expected.startswith(received):
             raise RuntimeError("Worker lifetime guard failed to arm.")
 
 
-def arm_worker_guard(supervisor: str) -> subprocess.Popen[bytes]:
+def arm_worker_guard(supervisor: str, *, allowance: float | None = None) -> subprocess.Popen[bytes]:
     """Arm before importing task code; refuse execution without a ready guard.
 
     The guard shares the worker's dedicated group. It survives worker GIL stalls
     and is stopped with the group by normal supervisor reaping. It never signals
     a group supplied by an unrelated process: its own membership retains custody.
+
+    Parameters
+    ----------
+    supervisor : str
+        Identity of the process whose death ends the group.
+    allowance : float | None, default=None
+        Seconds that the guard may take to report itself ready. ``None`` asks
+        :func:`~sc_neurocore.studio.platform.worker_host.worker_start_allowance` now.
+
+    Returns
+    -------
+    subprocess.Popen[bytes]
+        The armed guard, a child of this process.
+
+    Raises
+    ------
+    ValueError
+        This process does not lead its own session.
+    BaseException
+        The guard did not report itself ready, for example with
+        :class:`~sc_neurocore.studio.platform.worker_host.WorkerStartLate` when its time was
+        over. The guard has been stopped then.
     """
     group = os.getpgrp()
     if group != os.getpid():
         raise ValueError("Worker guard requires a dedicated session leader.")
+    if allowance is None:
+        allowance = worker_start_allowance()
     process = subprocess.Popen(
         [sys.executable, "-m", __name__, supervisor, str(group)],
         stdin=subprocess.DEVNULL,
@@ -55,7 +80,7 @@ def arm_worker_guard(supervisor: str) -> subprocess.Popen[bytes]:
     assert process.stdout is not None
     try:
         with process.stdout:
-            _await_ready(process.stdout.fileno())
+            _await_ready(process.stdout.fileno(), allowance)
     except BaseException:
         # A rejected handshake must not abandon the direct guard child.
         # The outer supervisor still owns whole-group cleanup if this fails.

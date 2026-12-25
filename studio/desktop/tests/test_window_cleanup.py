@@ -34,7 +34,7 @@ from studio.desktop.tests.test_window import (
     _wait,
 )
 from tests.studio_seccomp_support import Refusal, install_refusals
-from tests.test_studio_jobs_guard_cleanup import _children, _runs
+from tests.studio_worker_guard_support import children, runs
 
 pytestmark = pytest.mark.usefixtures("application")
 
@@ -197,17 +197,17 @@ def test_close_during_active_admission_waits_for_the_startup_owner(
     """
     with _shown(desktop_backend) as window:
         (startup,) = window.findChildren(QThread)
-        children: list[int] = []
+        backends: list[int] = []
         deadline = time.monotonic() + 30
-        while not children:
-            children = [
+        while not backends:
+            backends = [
                 pid
-                for pid in _children(os.getpid())
-                if _runs(pid, "sc_neurocore.studio.desktop.backend")
+                for pid in children(os.getpid())
+                if runs(pid, "sc_neurocore.studio.desktop.backend")
             ]
             assert time.monotonic() < deadline, "No real admission child was observed."
             time.sleep(0.005)
-        (pid,) = children
+        (pid,) = backends
         pidfd = os.pidfd_open(pid)
         try:
             signal.pidfd_send_signal(pidfd, signal.SIGSTOP)

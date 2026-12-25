@@ -620,6 +620,9 @@ like this:
 }
 ```
 
+A job that the host was too busy to start answers `503` with the code
+`studio_host_too_busy` in the same form; the same request may succeed later.
+
 The reason names stored weights that cannot be loaded, a worker that ended
 without a result, or a cancelled job; any other fault reads `Studio job
 failed.` The diagnostic text stays with the operator. An attach whose stored

@@ -989,7 +989,7 @@
     "python_model_source_modules": 176,
     "rust_pyo3_model_wrappers": 208,
     "studio_catalogue_models": 185,
-    "test_files": 5961
+    "test_files": 5963
   },
   "documentation": {
     "public_pages": [
@@ -3810,6 +3810,7 @@
       "tests/studio_training_evidence_support.py",
       "tests/studio_training_support.py",
       "tests/studio_training_weights_support.py",
+      "tests/studio_worker_guard_support.py",
       "tests/studio_worker_limit_tasks.py",
       "tests/studio_workspace_durability.py",
       "tests/studio_workspace_review_durability.py",
@@ -8360,6 +8361,7 @@
       "tests/test_studio_jobs_architecture.py",
       "tests/test_studio_jobs_artifact_refusals.py",
       "tests/test_studio_jobs_artifacts.py",
+      "tests/test_studio_jobs_busy_host.py",
       "tests/test_studio_jobs_cancel_race.py",
       "tests/test_studio_jobs_capacity_custody.py",
       "tests/test_studio_jobs_capacity_recovery.py",

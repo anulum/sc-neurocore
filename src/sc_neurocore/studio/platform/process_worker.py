@@ -27,6 +27,7 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
     SpikeLogWireRefused,
     worker_refusal_code,
 )
+from sc_neurocore.studio.platform.worker_host import worker_start_allowance
 
 _ProcessTask = Callable[[StudioJobContext, Mapping[str, object]], dict[str, object]]
 
@@ -57,6 +58,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.supervisor is not None:
             from sc_neurocore.studio.platform.jobs_worker_guard import arm_worker_guard
 
+            # Before the wait for the grant, which says nothing about the host's speed.
+            allowance = worker_start_allowance()
             if args.grant_socket is None:
                 from sc_neurocore.studio.platform.jobs_worker_registration import (
                     await_worker_registration,
@@ -72,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 receive_socket_grant(
                     Path(args.grant_socket), expected_server_uid=args.grant_server_uid
                 )
-            guard = arm_worker_guard(args.supervisor)
+            guard = arm_worker_guard(args.supervisor, allowance=allowance)
             if guard.poll() is not None:
                 raise RuntimeError("Worker lifetime guard exited before task startup.")
         limits = (

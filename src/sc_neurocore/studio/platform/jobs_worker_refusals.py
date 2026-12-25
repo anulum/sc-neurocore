@@ -25,6 +25,7 @@ from sc_neurocore.studio.platform.jobs_failures import (
 )
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES
+from sc_neurocore.studio.platform.worker_host import WorkerStartLate
 from sc_neurocore.studio.recording_refusals import (
     RECORDING_DECODED_LIMIT,
     RECORDING_REFUSED,
@@ -47,6 +48,10 @@ from sc_neurocore.studio.training_refusals import (
 )
 
 WORKER_FAILURE_SCHEMA = "studio.worker.failure.v1"
+HOST_TOO_BUSY = (
+    "The host of the service was too busy to start this work in time. "
+    "Nothing was computed; try again."
+)
 SPIKE_LOG_UNAVAILABLE = "Spike Log inspection is unavailable in this Studio installation."
 SPIKE_LOG_WIRE_FAILED = "Spike Log wire inspection failed."
 SPIKE_LOG_EVIDENCE_REFUSED = "Spike Log detached evidence could not be verified."
@@ -90,6 +95,7 @@ ANALYSIS_RUN_FAILED = (
     "Check the parameters, the timestep and the swept range."
 )
 _MESSAGES = {
+    "host_too_busy": HOST_TOO_BUSY,
     "analysis_input": ANALYSIS_INPUT_REFUSED,
     "analysis_run": ANALYSIS_RUN_FAILED,
     "heatmap_incomplete": HEATMAP_INCOMPLETE_MESSAGE,
@@ -192,18 +198,21 @@ class WorkerRunRefused(AuthoredRefusal):
 
 
 def worker_refusal_code(error: BaseException) -> str | None:
-    """Encode only a typed authored refusal in the reviewed worker vocabulary.
+    """Encode a typed authored refusal or a late start in the reviewed worker vocabulary.
 
     Parameters
     ----------
     error : BaseException
-        Source-produced exception, whose type and exact authored wording are checked.
+        Source-produced exception, whose type and exact authored wording are checked. A
+        late start is known by its type alone.
 
     Returns
     -------
     str or None
         Finite refusal code, or no code for an unmarked or cross-domain fault.
     """
+    if isinstance(error, WorkerStartLate):
+        return _CODES[HOST_TOO_BUSY]
     if isinstance(error, WorkerRunRefused):
         return _CODES.get(error.sentence)
     return _CODES.get(str(error)) if isinstance(error, AuthoredRefusal) else None

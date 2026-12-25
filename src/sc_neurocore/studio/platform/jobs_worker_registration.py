@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from sc_neurocore.studio.platform.jobs_ledger_connections import DEFAULT_BUSY_TIMEOUT_MS
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
+from sc_neurocore.studio.platform.worker_host import WorkerStartLate
 
 if TYPE_CHECKING:
     from sc_neurocore.studio.platform.jobs_ledger import StudioJobLedger
@@ -88,7 +89,7 @@ def await_worker_registration(descriptor: int) -> None:
     while True:
         remaining = deadline - time.monotonic()
         if remaining <= 0 or not select.select([descriptor], [], [], remaining)[0]:
-            raise RuntimeError("Worker registration timed out.")
+            raise WorkerStartLate("Worker registration timed out.")
         part = os.read(descriptor, len(expected) + 1 - len(received))
         if not part and received == expected:
             return

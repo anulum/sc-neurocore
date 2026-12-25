@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6127
+expected_file_count = 6130
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24539,3 +24539,15 @@ rationale = "Requests that the synthesis routes refuse get their reason and leav
 [[file]]
 path = "tests/test_studio_model_cosim_inner_steps.py"
 rationale = "RTL that takes several clocks for a model step is compared once per step."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/jobs_worker_guard.py"
+rationale = "The guard's handshake, its deadline and its refusals are documented where it is armed."
+
+[[file]]
+path = "tests/studio_worker_guard_support.py"
+rationale = "Shared by the tests that stop a worker's guard; each helper says what it looks for."
+
+[[file]]
+path = "tests/test_studio_jobs_busy_host.py"
+rationale = "Work on a slow host, and what the caller hears when a worker starts too late."

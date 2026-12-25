@@ -40,6 +40,7 @@ from sc_neurocore.studio.platform import (
 )
 from sc_neurocore.studio.platform.api_process_lock import hold_identity_store
 from sc_neurocore.studio.platform.jobs_models import StudioJobRecord
+from sc_neurocore.studio.platform.jobs_worker_refusals import HOST_TOO_BUSY
 from sc_neurocore.studio.platform.storage_configuration import StorageBoundaryConfiguration
 from sc_neurocore.studio.platform.storage_launcher_client_settings import LauncherClientSettings
 from sc_neurocore.studio.platform.storage_mode import require_available_storage
@@ -104,7 +105,8 @@ class StudioApiContext:
         -------
         StudioJobRecord
             The final record, also of a job that failed, was cancelled or timed out.
-            A job that has not ended in time is refused with HTTP 503.
+            A job that has not ended in time, or that the host was too busy to start,
+            is refused with HTTP 503.
         """
         submitted = self.studio_job_manager.submit_process_task(
             kind=kind,
@@ -118,7 +120,7 @@ class StudioApiContext:
             submitted.job_id,
             timeout_seconds=self.settings.job_default_timeout_seconds + 1.0,
         )
-        if ended.status in {"pending", "running", "cancelling"}:
+        if ended.status in {"pending", "running", "cancelling"} or _host_was_too_busy(ended):
             _refuse_incomplete_job(ended)
         return ended
 
@@ -186,6 +188,23 @@ def _job_receipt(completed: StudioJobRecord) -> dict[str, Any]:
     }
 
 
+def _host_was_too_busy(ended: StudioJobRecord) -> bool:
+    """Say whether a job failed because its worker could not start in time.
+
+    Parameters
+    ----------
+    ended : StudioJobRecord
+        The job's record when the wait ended.
+
+    Returns
+    -------
+    bool
+        ``True`` for that failure alone: the task did not run, so it says nothing
+        about the request, and the same request may succeed.
+    """
+    return ended.status == "failed" and ended.public_error == HOST_TOO_BUSY
+
+
 def _refuse_incomplete_job(ended: StudioJobRecord) -> NoReturn:
     """Refuse a synchronous process job that did not complete with a result.
 
@@ -197,18 +216,20 @@ def _refuse_incomplete_job(ended: StudioJobRecord) -> NoReturn:
     Raises
     ------
     HTTPException
-        503 while the job is still pending, running or cancelling; 504 when it
-        timed out; 500 otherwise, also for a completed job without a result,
-        with the public reason of the job and its id.
+        503 while the job is still pending, running or cancelling, and with the
+        public reason and the id of a job that the host was too busy to start;
+        504 when it timed out; 500 otherwise, also for a completed job without a
+        result, with the public reason of the job and its id.
     """
     if ended.status in {"pending", "running", "cancelling"}:
         raise HTTPException(503, "studio_job_wait_exceeded")
     if ended.status == "timed_out":
         raise HTTPException(504, "studio_job_timed_out")
+    busy = _host_was_too_busy(ended)
     raise HTTPException(
-        500,
+        503 if busy else 500,
         {
-            "error": "studio_job_failed",
+            "error": "studio_host_too_busy" if busy else "studio_job_failed",
             "message": ended.public_error or f"Studio job ended as {ended.status}.",
             "job_id": ended.job_id,
         },

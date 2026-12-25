@@ -27,7 +27,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_is_alive,
 )
 from tests.test_studio_desktop_runtime import _environment, _request
-from tests.test_studio_jobs_guard_cleanup import _children, _runs
+from tests.studio_worker_guard_support import children, runs
 
 
 def test_launcher_loss_stops_owned_backend_and_real_analysis_worker(tmp_path: Path) -> None:
@@ -204,8 +204,8 @@ def test_normal_close_cancels_an_actual_worker_and_retains_its_record(tmp_path: 
         while not identities:
             identities = {
                 pid: supervisor_identity(pid)
-                for pid in _children(instance.pid)
-                if _runs(pid, "sc_neurocore.studio.platform.process_worker")
+                for pid in children(instance.pid)
+                if runs(pid, "sc_neurocore.studio.platform.process_worker")
             }
             assert time.monotonic() < deadline, "No real analysis worker was observed."
             time.sleep(0.01)

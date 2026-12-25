@@ -30,6 +30,7 @@ from sc_neurocore.studio.platform.jobs_worker_registration import (
     await_worker_registration,
     start_worker_registration,
 )
+from tests.studio_worker_guard_support import end_ready_guard
 
 #: The longest a worker subprocess of these tests may take to start, wait for its grant (which it
 #: abandons after ``REGISTRATION_GRANT_SECONDS``), write its evidence and exit. Coverage runners are loaded and slow, and the
@@ -124,7 +125,8 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             "raise SystemExit(code)\n",
         ]
     elif case in {"grant-silent", "registration-behind-held-lock"}:
-        # Observe the real grant wait after interpreter and coverage startup.
+        # The real entry point runs unchanged; a profile hook only marks the moment
+        # at which the worker begins to wait for its grant.
         entrypoint = [
             "-c",
             "import sys\n"
@@ -132,29 +134,14 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             "from sc_neurocore.studio.platform import jobs_worker_registration as registration\n"
             "from sc_neurocore.studio.platform.process_worker import main\n"
             "marker = Path(sys.argv.pop(1))\n"
-            "receive = registration.await_worker_registration\n"
-            "def observe_wait(descriptor):\n"
-            "    marker.touch()\n"
-            "    receive(descriptor)\n"
-            "registration.await_worker_registration = observe_wait\n"
+            "wait = registration.await_worker_registration.__code__\n"
+            "def observe(frame, event, argument):\n"
+            "    if event == 'call' and frame.f_code is wait:\n"
+            "        sys.setprofile(None)\n"
+            "        marker.touch()\n"
+            "sys.setprofile(observe)\n"
             "raise SystemExit(main())\n",
             str(grant_wait),
-        ]
-    elif case == "early-guard-exit":
-        # Keep real registration and guard readiness, then stop the guard
-        # before the worker's startup check can accept it.
-        entrypoint = [
-            "-c",
-            "import sc_neurocore.studio.platform.jobs_worker_guard as guards\n"
-            "real_arm = guards.arm_worker_guard\n"
-            "def arm_then_exit(supervisor):\n"
-            "    guard = real_arm(supervisor)\n"
-            "    guard.kill()\n"
-            "    guard.wait(timeout=5)\n"
-            "    return guard\n"
-            "guards.arm_worker_guard = arm_then_exit\n"
-            "from sc_neurocore.studio.platform.process_worker import main\n"
-            "raise SystemExit(main())\n",
         ]
     child: subprocess.Popen[bytes] | None = None
     try:
@@ -219,6 +206,8 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             assert not registration.is_alive()
         else:
             registration = start_worker_registration(ledger, job_id, child, supervisor)
+            if case == "early-guard-exit":
+                end_ready_guard(child.pid)
             registration.join(timeout=WORKER_PROCESS_BUDGET_S)
             assert not registration.is_alive()
         # The registration sender owns stdin and has already closed it.
@@ -230,6 +219,8 @@ def test_managed_worker_registers_before_task_import(tmp_path: Path, case: str) 
             assert b"sqlite3.connect events: 0" in stderr
         evidence = json.loads(result.read_text())
         assert evidence["status"] == ("completed" if valid else "failed")
+        # Only a start that took too long is told to the caller as a busy host.
+        assert evidence["refusal_code"] == ("host_too_busy" if case == "grant-silent" else None)
         if case == "grant-silent":
             assert evidence["error"] == "Worker registration timed out."
         if case in {"early-guard-exit", "partial-limits"}:

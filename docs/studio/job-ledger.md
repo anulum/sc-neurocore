@@ -569,6 +569,12 @@ not stop timeout/cancellation monitoring. Late registration rechecks captured
 identity and current admission; a dead or inactive worker receives no grant.
 Startup failure closes the pipe and reaps the already spawned group. The existing
 independent lifetime guard is armed after registration and before task import.
+The guard is a second interpreter, and the host says how long its start may take:
+ten times as long as the worker itself needed from its start to the wait for its
+grant, and never less than 3 s. In 400 starts on a host whose load was four
+times its processors, no guard took four times as long as its worker.
+A worker whose grant or guard does not come in time ends its job as failed
+before the task is imported, and the job says that the host was too busy.
 This is a trusted-parent local bootstrap, not a different-UID sandbox or an
 authentication mechanism against arbitrary same-UID processes. Standalone workers
 without managed supervision retain their separate unmanaged execution mode.
@@ -868,7 +874,9 @@ also before job admission. Damaged evidence of a selected job is found by the
 worker, and the error of the export job says to leave that job out or to run it
 again. Source transfer/integrity failure returns `studio_job_failed`. A route that
 waits for its job, such as a compile, a synthesis or an export, answers a failed one with
-HTTP 500, that code as `error`, the public reason as `message` and the `job_id`. A failure after
+HTTP 500, that code as `error`, the public reason as `message` and the `job_id`. A job that the
+host was too busy to start is answered with HTTP 503 and `studio_host_too_busy` in the same
+form: nothing of the task ran, so the same request may succeed later. A failure after
 admission retains its failed job and may retain partial seed files. No automatic
 source deletion or migration occurs. Same-user processes remain non-isolated.
 

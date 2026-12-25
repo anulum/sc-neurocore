@@ -23,7 +23,7 @@ import pytest
 from sc_neurocore.studio.desktop import DesktopStartRefused
 from sc_neurocore.studio.desktop.runtime import DesktopBackend
 from tests.test_studio_desktop_runtime import _environment, _request
-from tests.test_studio_jobs_guard_cleanup import _children, _runs
+from tests.studio_worker_guard_support import children, runs
 
 
 def test_pre_cancelled_start_does_not_spawn_or_retain_an_origin(tmp_path: Path) -> None:
@@ -114,16 +114,16 @@ def test_interrupted_admission_collects_its_actual_child_and_allows_restart(
     worker.start()
     try:
         deadline = time.monotonic() + 30
-        children: list[int] = []
-        while not children:
-            children = [
+        backends: list[int] = []
+        while not backends:
+            backends = [
                 pid
-                for pid in _children(os.getpid())
-                if _runs(pid, "sc_neurocore.studio.desktop.backend")
+                for pid in children(os.getpid())
+                if runs(pid, "sc_neurocore.studio.desktop.backend")
             ]
             assert worker.is_alive() and time.monotonic() < deadline
             time.sleep(0.005)
-        (pid,) = children
+        (pid,) = backends
         with os.fdopen(os.pidfd_open(pid), "rb", buffering=0) as handle:
             try:
                 signal.pidfd_send_signal(handle.fileno(), signal.SIGSTOP)
@@ -253,16 +253,16 @@ def test_configuration_write_failure_retains_the_previous_admitted_origin(
     worker.start()
     try:
         deadline = time.monotonic() + 30
-        children: list[int] = []
-        while not children:
-            children = [
+        backends: list[int] = []
+        while not backends:
+            backends = [
                 pid
-                for pid in _children(os.getpid())
-                if _runs(pid, "sc_neurocore.studio.desktop.backend")
+                for pid in children(os.getpid())
+                if runs(pid, "sc_neurocore.studio.desktop.backend")
             ]
             assert worker.is_alive() and time.monotonic() < deadline
             time.sleep(0.005)
-        (pid,) = children
+        (pid,) = backends
         backend.paths.config.chmod(0o500)
         worker.join(timeout=40)
         assert not worker.is_alive()

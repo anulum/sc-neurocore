@@ -16,89 +16,28 @@ which the guard became ready first is detected and repeated.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 import os
 import signal
 import subprocess
 import sys
-import threading
-import time
 
 import pytest
 
 from sc_neurocore.studio.platform.jobs import StudioJobManager
-from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
 from sc_neurocore.studio.platform.jobs_ledger_supervisor import supervisor_identity
-from sc_neurocore.studio.platform.jobs_process_protocol import _process_worker_environment
 from sc_neurocore.studio.platform.jobs_process_state import group_survivors
+from sc_neurocore.studio.platform.jobs_worker_refusals import HOST_TOO_BUSY
+from tests.studio_worker_guard_support import (
+    GUARD_MODULE,
+    GuardInterrupter,
+    guard_gone,
+    next_worker,
+)
 
-GUARD_MODULE = "sc_neurocore.studio.platform.jobs_worker_guard"
 ATTEMPTS = 20
-
-
-def _children(pid: int) -> list[int]:
-    found: list[int] = []
-    try:
-        tasks = os.listdir(f"/proc/{pid}/task")
-    except FileNotFoundError:
-        return found
-    for task in tasks:
-        try:
-            with open(f"/proc/{pid}/task/{task}/children", encoding="ascii") as handle:
-                found.extend(int(item) for item in handle.read().split())
-        except FileNotFoundError:
-            continue
-    return found
-
-
-def _runs(pid: int, module: str) -> bool:
-    """Return whether ``pid`` has executed ``python -m module``.
-
-    A forked child shows its parent's command line until it executes, so only
-    the exact ``-m`` argument pair identifies the new interpreter.
-    """
-    try:
-        with open(f"/proc/{pid}/cmdline", "rb") as handle:
-            return b"\0-m\0" + module.encode() + b"\0" in handle.read()
-    except (FileNotFoundError, ProcessLookupError):
-        return False
-
-
-class GuardInterrupter(threading.Thread):
-    """Signal the first guard started under ``parent()`` the moment it appears."""
-
-    def __init__(self, parent: Callable[[], int | None], number: signal.Signals) -> None:
-        super().__init__(daemon=True)
-        self._parent = parent
-        self._number = number
-        self._halt = threading.Event()
-        self.guard: int | None = None
-
-    def run(self) -> None:
-        """Signal the first lifetime guard that appears under the worker."""
-        deadline = time.monotonic() + 30.0
-        while not self._halt.is_set() and time.monotonic() < deadline:
-            owner = self._parent()
-            for child in [] if owner is None else _children(owner):
-                if _runs(child, GUARD_MODULE):
-                    os.kill(child, self._number)
-                    self.guard = child
-                    return
-
-    def finish(self) -> None:
-        """Stop looking for a guard and wait for the thread to end."""
-        self._halt.set()
-        self.join(timeout=10.0)
-
-
-def _guard_gone(pid: int) -> bool:
-    try:
-        with open(f"/proc/{pid}/stat", encoding="ascii") as handle:
-            return handle.read().rsplit(")", 1)[-1].split()[0] in {"Z", "X"}
-    except FileNotFoundError:
-        return True
+REPOSITORY = Path(__file__).resolve().parents[1]
 
 
 @pytest.mark.parametrize(
@@ -126,14 +65,17 @@ def test_worker_refuses_to_start_without_a_ready_guard(
         for _ in range(ATTEMPTS):
             worker = subprocess.Popen(
                 [sys.executable, "-c", program, supervisor_identity(supervisor.pid)],
-                env=_process_worker_environment(),
+                env={
+                    **os.environ,
+                    "PYTHONPATH": os.pathsep.join((str(REPOSITORY / "src"), str(REPOSITORY))),
+                },
                 start_new_session=True,
                 stdout=subprocess.PIPE,
                 text=True,
             )
             interrupter = GuardInterrupter(lambda: worker.pid, number)
             interrupter.start()
-            output, _ = worker.communicate(timeout=60.0)
+            output, _ = worker.communicate(timeout=120.0)
             interrupter.finish()
             with suppress(ProcessLookupError):
                 os.killpg(worker.pid, signal.SIGKILL)
@@ -141,7 +83,7 @@ def test_worker_refuses_to_start_without_a_ready_guard(
                 continue
             assert output.strip() == message
             assert worker.returncode == 0
-            assert interrupter.guard is not None and _guard_gone(interrupter.guard)
+            assert interrupter.guard is not None and guard_gone(interrupter.guard)
             return
         pytest.fail("every guard became ready before it could be interrupted")
     finally:
@@ -163,23 +105,13 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
     manager = StudioJobManager(
         root=tmp_path / "jobs",
         allowed_kinds=frozenset({"analysis"}),
-        default_timeout_seconds=30.0,
+        default_timeout_seconds=120.0,
         max_concurrent_jobs=1,
         max_queued_jobs=0,
     )
     try:
         for _ in range(ATTEMPTS):
-            workers: list[int] = []
-
-            def worker() -> int | None:
-                if not workers:
-                    workers.extend(
-                        pid
-                        for pid in _children(os.getpid())
-                        if _runs(pid, "sc_neurocore.studio.platform.process_worker")
-                    )
-                return workers[0] if workers else None
-
+            worker = next_worker()
             interrupter = GuardInterrupter(worker, signal.SIGSTOP)
             interrupter.start()
             job = manager.submit_process_task(
@@ -189,19 +121,20 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
                 task_path="guard_cleanup_probe:run",
                 payload={},
             )
-            record = manager.wait(job.job_id, 60.0)
+            record = manager.wait(job.job_id, 121.0)
             interrupter.finish()
             if record.status == "completed":
                 module.with_suffix(".imported").unlink()
                 continue
             assert record.status == "failed"
             # The fault's own text is the record's private diagnostic; the
-            # public view is the fixed fallback.
+            # caller learns that the host had no time for the work.
             assert record.error == "Worker lifetime guard readiness timed out."
-            assert record.public_error == GENERIC_JOB_FAILURE
+            assert record.public_error == HOST_TOO_BUSY
             assert not module.with_suffix(".imported").exists()
-            assert interrupter.guard is not None and _guard_gone(interrupter.guard)
-            assert not group_survivors(workers[0])
+            assert interrupter.guard is not None and guard_gone(interrupter.guard)
+            group = worker()
+            assert group is not None and not group_survivors(group)
             assert manager.status().unreaped_workers == ()
             retry = manager.submit_process_task(
                 kind="analysis",
@@ -210,7 +143,7 @@ def test_supervisor_reaps_after_guard_start_failure(tmp_path: Path) -> None:
                 task_path="tests.studio_job_tasks:process_echo_task",
                 payload={"retry": True},
             )
-            assert manager.wait(retry.job_id, 60.0).status == "completed"
+            assert manager.wait(retry.job_id, 121.0).status == "completed"
             return
         pytest.fail("every guard became ready before it could be interrupted")
     finally:

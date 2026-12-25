@@ -31,7 +31,7 @@ from sc_neurocore.studio.platform.jobs_ledger_supervisor import (
     supervisor_identity,
     supervisor_is_alive,
 )
-from tests.test_studio_jobs_guard_cleanup import _children, _runs
+from tests.studio_worker_guard_support import children, runs
 
 
 def _window_identifier(pid: int) -> str | None:
@@ -47,7 +47,7 @@ def _window_identifier(pid: int) -> str | None:
 
 
 def _renderer_process(pid: int) -> int | None:
-    pending = _children(pid)
+    pending = children(pid)
     while pending:
         child = pending.pop()
         try:
@@ -59,7 +59,7 @@ def _renderer_process(pid: int) -> int | None:
             and b"--type=renderer" in command.replace(b"\0", b" ").split()
         ):
             return child
-        pending.extend(_children(child))
+        pending.extend(children(child))
     return None
 
 
@@ -202,12 +202,12 @@ def test_module_entry_opens_its_real_window_and_closes_the_owned_backend(
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             with opener.open(origin + "/api/health", timeout=5) as response:
                 assert json.loads(response.read(4097)) == {"status": "ok"}
-            children = [
+            backends = [
                 pid
-                for pid in _children(application.pid)
-                if _runs(pid, "sc_neurocore.studio.desktop.backend")
+                for pid in children(application.pid)
+                if runs(pid, "sc_neurocore.studio.desktop.backend")
             ]
-            (backend_pid,) = children
+            (backend_pid,) = backends
             identity = supervisor_identity(backend_pid)
             assert supervisor_is_alive(identity) is True
             (tmp_path / "startup-receipt.json").write_text(
