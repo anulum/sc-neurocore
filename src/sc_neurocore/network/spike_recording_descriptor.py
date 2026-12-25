@@ -18,7 +18,12 @@ from pathlib import Path
 import re
 from typing import BinaryIO
 
-from sc_neurocore.cli.codec.file import CodecFileHeader, iter_codec_packets, read_codec_header
+from sc_neurocore.cli.codec.file import (
+    CodecFileHeader,
+    iter_codec_packets,
+    read_codec_header,
+    unique_json_fields,
+)
 from sc_neurocore.spike_codec import describe_codec
 
 _SCHEMA = "sc-neurocore.simulation-spike-recording.v1"
@@ -181,7 +186,7 @@ def verify_simulation_recording(descriptor: Path) -> SimulationSpikeRecording:
         data = stream.read(_MAX_DESCRIPTOR_BYTES + 1)
     if len(data) > _MAX_DESCRIPTOR_BYTES:
         raise ValueError("simulation recording descriptor exceeds its size limit")
-    values: object = json.loads(data)
+    values: object = json.loads(data, object_pairs_hook=unique_json_fields)
     if (
         not isinstance(values, dict)
         or set(values) != _FIELDS

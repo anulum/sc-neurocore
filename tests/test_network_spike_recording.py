@@ -313,3 +313,27 @@ def test_pair_verifier_refuses_valid_lossy_codec_bytes(
     )
     with pytest.raises(ValueError, match="requires a lossless raster codec"):
         verify_simulation_recording(descriptor)
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        '"start_step":17',
+        '"step_seconds_hex":"0x1.0p-2"',
+        '"codec_sha256":"' + "0" * 64 + '"',
+        '"channels":4',
+        r'"network\u005fseed":"7"',
+    ],
+)
+def test_simulation_descriptor_rejects_repeated_fields(tmp_path: Path, extra: str) -> None:
+    """Reject ambiguous captures even when the last field matches the original recording."""
+    network, monitor = _build(0.001, [1.0] * 8 + [0.0] * 9)
+    network.run(0.017, dt=0.001, backend="python")
+    descriptor = tmp_path / "simulation.json"
+    saved = export_spike_recording(network, monitor, descriptor, backend="python", frame_rows=5)
+    original = descriptor.read_text(encoding="utf-8")
+    descriptor.write_text("{" + extra + "," + original[1:], encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate field"):
+        verify_simulation_recording(descriptor)
+    descriptor.write_text(original, encoding="utf-8")
+    assert verify_simulation_recording(descriptor) == saved

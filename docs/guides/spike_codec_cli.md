@@ -957,7 +957,9 @@ retains the quiet tail. The file keeps the integer 1,000 Hz sampling rate.
 The JSON descriptor also keeps the exact represented step duration, the
 absolute half-open capture interval and the network seed. Copy both
 files together. The digest-named codec file can be shared by descriptors
-whose binary content matches.
+whose binary content matches. Each descriptor field must occur exactly once.
+The verifier rejects repeated keys even when both values agree, so readers
+cannot select different clocks or seeds from the same file.
 
 A late monitor requires `allow_partial=True`; its first decoded row
 then represents the descriptor's `start_step`. A complete window may
