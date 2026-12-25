@@ -258,7 +258,7 @@ describe("saving against a revision", () => {
     expect(get().error).toBe(await refusalOf(() => saveProject("unwritable", {})));
   }, 90_000);
 
-  it.each([409, 503])("clears its own %i refusal when the project is saved after all", async (status) => {
+  it.each([409, 503])("clears its own %i notice when the project is saved after all, and leaves the edit it has not saved", async (status) => {
     const name = `cleared-${String(status)}`;
     await staleProject(name);
     const letGo = status === 503 ? occupy(name) : () => undefined;
@@ -268,11 +268,11 @@ describe("saving against a revision", () => {
     await settled();
     expect(get().projectSaveNotice?.name).toBe(name);
     expect(offered() === undefined).toBe(status === 503);
-    useStudioStore.setState({ error: "A job failed." });
+    const { refusedEdits } = get();
+    useStudioStore.setState({ error: "A job failed.", duration: 77 });
     await get().saveProjectToServer(name);
-    expect(get()).toMatchObject({
-      projectSaveNotice: null, refusedEdits: [], error: "A job failed.", projectRevision: { name, revision: 3 },
-    });
+    expect(get()).toMatchObject({ projectSaveNotice: null, error: "A job failed.", projectRevision: { name, revision: 3 } });
+    expect(get().refusedEdits).toEqual(refusedEdits);
   }, 90_000);
 
   it.each([409, 503])("keeps a later %i refusal when an older save succeeds", async (status) => {
@@ -289,6 +289,7 @@ describe("saving against a revision", () => {
     const answer = holdAnswer(SAVE);
     const older = get().saveProjectToServer(name);
     await answer.answered;
+    useStudioStore.setState({ duration: 78 });
     const latest = await refuse();
     const { refusedEdits } = get();
     expect(latest?.name).toBe(name);
@@ -297,9 +298,9 @@ describe("saving against a revision", () => {
     await older;
     expect(get().projectRevision).toMatchObject({ name, revision: 3 });
     expect(get().projectSaveNotice).toBe(latest);
-    // It settles what was refused before it was asked for, and nothing refused after that.
+    // What it saved is neither the edit refused before it nor the one refused after it.
     expect(refusedEdits).toHaveLength(status === 409 ? 2 : 0);
-    expect(get().refusedEdits).toEqual(refusedEdits.slice(-1));
+    expect(get().refusedEdits).toEqual(refusedEdits);
   }, 90_000);
 
   it("lists a save that completes after another project was opened, and leaves that project open", async () => {

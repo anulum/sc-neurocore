@@ -102,6 +102,15 @@ async function submit(duration: number): Promise<() => Promise<void>> {
   return async () => { answer.release(); await saving; };
 }
 
+/** The button with a text, if the page has it. */
+const button = (text: string) => [...host.querySelectorAll("button")].find((one) => one.textContent.trim() === text);
+/** Open the project's newest revision and give the work there a duration of its own. */
+async function reopen(duration: number): Promise<void> {
+  await get().loadProjectFromServer(name);
+  await expect.poll(() => get().projectRevision?.revision).toBe(2);
+  useStudioStore.setState({ duration });
+}
+
 const forms = () => Array.from(host.querySelectorAll("form"));
 const form = () => host.querySelector("form");
 /** The field for the name of the branch. */
@@ -115,6 +124,72 @@ const offered = () => get().refusedEdits.map(({ state }) => state.duration);
 const canKeep = () => host.querySelector<HTMLButtonElement>("form button")?.disabled === false;
 /** What the project holds that a refused edit was kept as. */
 const keptAs = async (branch: string) => (await loadProject(branch)).state;
+
+describe("a refused edit", () => {
+  it("stays on offer when other work is saved under its name, and can still be kept", async () => {
+    await (await submit(110))();
+    await reopen(130);
+    await get().saveProjectToServer(name);
+    expect(get()).toMatchObject({ projectRevision: { name, revision: 3 }, projectSaveNotice: null });
+    expect(offered()).toEqual([110]);
+    await expect.poll(form).not.toBeNull();
+    const branch = `${name}-kept`;
+    field().value = branch;
+    form()?.requestSubmit();
+    await expect.poll(() => host.textContent, { timeout: 30_000 }).toContain(`Kept as "${branch}".`);
+    expect(await keptAs(branch)).toMatchObject({ duration: 110 });
+    expect(await loadProject(name)).toMatchObject({ state: { duration: 130 } });
+  }, 60_000);
+
+  it("is settled by a save that holds the same", async () => {
+    await (await submit(110))();
+    const [edit] = get().refusedEdits;
+    await get().loadProjectFromServer(name);
+    await expect.poll(() => get().projectRevision?.revision).toBe(2);
+    useStudioStore.setState(edit?.state ?? {});
+    await get().saveProjectToServer(name);
+    expect(get()).toMatchObject({ projectRevision: { name, revision: 3 }, refusedEdits: [] });
+  }, 60_000);
+
+  it("is let go only after a second press, and not while an edit is being kept", async () => {
+    await (await submit(110))();
+    await expect.poll(form).not.toBeNull();
+    button("Discard refused edit")?.click();
+    await expect.poll(() => host.querySelector('[role="group"]')?.textContent).toContain("This edit is saved nowhere.");
+    button("Leave it here")?.click();
+    await expect.poll(() => button("Discard refused edit")).toBeDefined();
+    expect(offered()).toEqual([110]);
+
+    button("Discard refused edit")?.click();
+    await expect.poll(() => button("Discard it for good")).toBeDefined();
+    const answer = holdAnswer(BRANCH);
+    form()?.requestSubmit();
+    await answer.answered;
+    await expect.poll(() => button("Discard it for good")?.disabled).toBe(true);
+    const [edit] = get().refusedEdits;
+    get().discardRefusedEdit(edit?.submission ?? NaN);
+    expect(offered()).toEqual([110]);
+    answer.release();
+    await expect.poll(offered, { timeout: 30_000 }).toEqual([]);
+    expect(await keptAs(`${name} (from revision 1)`)).toMatchObject({ duration: 110 });
+  }, 60_000);
+
+  it("that is discarded is gone, and the one beside it stays", async () => {
+    await (await submit(110))();
+    await reopen(130);
+    await saveProject(name, { duration: 95 }, 2);
+    await (await submit(130))();
+    await expect.poll(() => forms().length).toBe(2);
+    const discard = () => [...forms()[0]?.querySelectorAll("button") ?? []].at(-1);
+    expect(discard()?.textContent).toBe("Discard refused edit");
+    discard()?.click();
+    await expect.poll(() => button("Discard it for good")).toBeDefined();
+    button("Discard it for good")?.click();
+    await expect.poll(() => forms().length).toBe(1);
+    expect(offered()).toEqual([130]);
+    expect(form()?.getAttribute("aria-label")).toBe("Keep refused edit");
+  }, 60_000);
+});
 
 describe("two edits that are refused", () => {
   it("in the order they were submitted are offered one after the other, each with a name of its own", async () => {

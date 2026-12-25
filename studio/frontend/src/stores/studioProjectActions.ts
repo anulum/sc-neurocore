@@ -33,6 +33,7 @@ import { requireStudioEquations } from "../studioEquationText";
 import { settledEquationsState, studioEquationWork } from "../studioEquationWork";
 import { studioSaveTurn, studioWorkEdited, studioWorkspaceVersions } from "../studioWorkspaceOrder";
 import { askedNow } from "../personAtPage";
+import { stringifyStudioJson } from "../studioJson";
 import { restoreModelCompilerChoices, type SavedModelCompilerChoices } from "../modelCompilerPersistence";
 import { compilerConfigurationInvalidatedState } from "../compilerStoreState";
 import { listLoad } from "./studioListLoad";
@@ -40,7 +41,7 @@ import type { StudioRefusedEdit, StudioState, StudioStoreActions } from "./studi
 
 /** The server project actions: saving, branching a refused edit, loading, listing, deleting and restoring projects. */
 export type StudioProjectActions = Pick<StudioStoreActions,
-  "saveProjectToServer" | "keepRefusedEdit" | "loadProjectFromServer" | "listServerProjects" | "deleteServerProject" | "listDeletedServerProjects" | "restoreDeletedServerProject">;
+  "saveProjectToServer" | "keepRefusedEdit" | "discardRefusedEdit" | "loadProjectFromServer" | "listServerProjects" | "deleteServerProject" | "listDeletedServerProjects" | "restoreDeletedServerProject">;
 
 /**
  * Clear feedback for the completed project only if it still belongs to the
@@ -68,6 +69,21 @@ function remainingFeedback<T extends { name: string }>(name: string, before: T |
 function withRefusedEdit(edits: StudioRefusedEdit[], refused: StudioRefusedEdit): StudioRefusedEdit[] {
   return [...edits.filter(edit => edit.name !== refused.name || edit.work !== refused.work), refused]
     .sort((one, other) => one.submission - other.submission);
+}
+
+/**
+ * Tell which refused edits a successful save leaves without a place of their own.
+ *
+ * A refused edit is held nowhere else, so it stays on offer, unless what was saved under its name is the very same.
+ *
+ * @param edits - The edits offered.
+ * @param name - The project saved.
+ * @param state - What was saved.
+ * @returns The edits that are still to be offered.
+ */
+function unsavedEdits(edits: StudioRefusedEdit[], name: string, state: object): StudioRefusedEdit[] {
+  const saved = stringifyStudioJson(state);
+  return edits.filter(edit => edit.name !== name || stringifyStudioJson(edit.state) !== saved);
 }
 
 /**
@@ -103,10 +119,7 @@ export function createStudioProjectActions(
   };
   return {
   saveProjectToServer: async (name) => {
-    const { projectRevision, projectSaveNotice, refusedEdits } = get();
-    // What was refused under this name before is settled by an answer to this save.
-    const others = (current: StudioState): StudioRefusedEdit[] =>
-      current.refusedEdits.filter(edit => edit.name !== name || !refusedEdits.includes(edit));
+    const { projectRevision, projectSaveNotice } = get();
     const turn = studioSaveTurn(versions, name);
     const awaited = askedNow();
     const from = studioProjectSavedFrom(projectRevision, name);
@@ -114,15 +127,15 @@ export function createStudioProjectActions(
     let submitted: ReturnType<typeof studioProjectSaveState> | undefined;
     try {
       requireStudioEquations(get());
-      submitted = structuredClone(studioProjectSaveState(get()));
-      const settledEquations = studioEquationWork(submitted);
-      const projectSaveResult = await apiSaveProject(name, submitted, expected, projectId);
+      const state = submitted = structuredClone(studioProjectSaveState(get()));
+      const settledEquations = studioEquationWork(state);
+      const projectSaveResult = await apiSaveProject(name, state, expected, projectId);
       if (!awaited()) return null;
       const binds = turn.accepted();
       set(current => ({
         ...(binds && { ...studioProjectSavedState(projectSaveResult), settledEquations }),
         projectSaveNotice: remainingFeedback(name, projectSaveNotice, current.projectSaveNotice),
-        refusedEdits: others(current),
+        refusedEdits: unsavedEdits(current.refusedEdits, name, state),
       }));
       await get().listServerProjects();
       return null;
@@ -136,8 +149,7 @@ export function createStudioProjectActions(
         set(current => ({
           ...(rejected && { projectBranchMessage: null }),
           projectSaveNotice: { name, message: error },
-          refusedEdits: conflict.refusedEdit === null ? others(current)
-            : rejected === null ? current.refusedEdits : withRefusedEdit(current.refusedEdits, rejected),
+          refusedEdits: rejected === null ? current.refusedEdits : withRefusedEdit(current.refusedEdits, rejected),
         }));
       } else {
         set(current => ({
@@ -182,6 +194,11 @@ export function createStudioProjectActions(
     } finally {
       set({ keepingRefusedEdit: false });
     }
+  },
+
+  discardRefusedEdit: (submission) => {
+    if (get().keepingRefusedEdit) return;
+    set(({ refusedEdits }) => ({ refusedEdits: refusedEdits.filter(edit => edit.submission !== submission) }));
   },
 
   loadProjectFromServer: async (name, revision = null) => {

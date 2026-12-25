@@ -494,6 +494,8 @@ export interface StudioState extends StudioSettledEquations {
    * conflict adds: there is nothing to keep otherwise.
    */
   keepRefusedEdit: (submission: number, branchName?: string) => Promise<void>;
+  /** Offer a refused edit no longer; it is held nowhere else. A no-op while an edit is being kept. */
+  discardRefusedEdit: (submission: number) => void;
   /**
    * Apply the workspace a share link was opened with.
    *

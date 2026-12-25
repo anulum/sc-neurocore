@@ -6,10 +6,36 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — recover a submitted workspace after a save conflict
 
+import { useState } from "react";
+
 import { useStudioStore } from "../stores/studio";
 
 /**
- * Offer to save each refused submission under a separate project name.
+ * Let a refused edit go, after a second press: it is held nowhere but in this tab.
+ *
+ * @param props - Component props.
+ * @param props.submission - The edit's place among the saves.
+ * @param props.disabled - Whether an edit is being kept.
+ * @returns The control.
+ */
+function DiscardEdit({ submission, disabled }: { submission: number; disabled: boolean }) {
+  const discard = useStudioStore(s => s.discardRefusedEdit);
+  const [asked, setAsked] = useState(false);
+  const style = "btn-simulate btn btn--ghost";
+  if (!asked) {
+    return <button type="button" className={style} disabled={disabled} onClick={() => { setAsked(true); }}>Discard refused edit</button>;
+  }
+  return (
+    <span role="group" aria-label="Discard this edit?">
+      This edit is saved nowhere.{" "}
+      <button type="button" className={style} disabled={disabled} onClick={() => { discard(submission); }}>Discard it for good</button>{" "}
+      <button type="button" className={style} onClick={() => { setAsked(false); }}>Leave it here</button>
+    </span>
+  );
+}
+
+/**
+ * Offer to save each refused submission under a separate project name, or to let it go.
  *
  * A name typed here is for the submission it was typed beside: each submission has a form of its own, and the one that
  * takes the place of an earlier one begins anew.
@@ -37,6 +63,7 @@ export default function RefusedProjectEdit() {
             <button type="submit" className="btn-simulate btn btn--ghost" disabled={busy}>
               Keep refused edit
             </button>
+            <DiscardEdit submission={submission} disabled={busy} />
           </form>
         );
       })}

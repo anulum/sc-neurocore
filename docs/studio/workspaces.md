@@ -309,9 +309,11 @@ branch from: enter a name, and the edit is saved as a project of its own.
 When you save the same work again and that is refused as well, the form is for
 the later submission and starts without a name. If you opened another project in
 between, both edits stay, each with a form of its own, numbered in the order
-they were submitted. They are kept in this tab only: wait for **Kept as** before
-reloading or closing it. Refresh the project list to reopen the recovered edit
-at revision 1 and compare it with the original.
+they were submitted. Saving other work under the project's name does not take
+them away; they stay until you keep them or choose **Discard refused edit**. They
+are held in this tab only: wait for **Kept as** before reloading or closing it.
+Refresh the project list to reopen the recovered edit at revision 1 and compare
+it with the original.
 
 If you want the changes currently visible in the editor, or your installation
 only offers **Save project**, save a copy before changing the editor again.
