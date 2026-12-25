@@ -11,6 +11,7 @@
 from copy import deepcopy
 
 from torch import fx, nn
+from torch.fx.proxy import TraceError
 
 from .if_resources import admit_parameter_storage
 from .qcfs import QCFSActivation
@@ -66,6 +67,6 @@ def capture_inference_graph(model: nn.Module, max_working_bytes: int) -> fx.Grap
             graph = tracer.trace(copied)
         except TypeError as error:
             raise ValueError("source forward is incompatible with single-input tracing") from error
-        except fx.proxy.TraceError as error:
+        except TraceError as error:
             raise ValueError("source model has untraceable data-dependent control flow") from error
         return fx.GraphModule(copied, graph).eval()

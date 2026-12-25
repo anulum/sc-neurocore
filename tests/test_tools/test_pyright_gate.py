@@ -23,7 +23,6 @@ OPEN_FILES = {
     f"src/sc_neurocore/{name}"
     for name in (
         "accel/jax_backend.py",
-        "conversion/model_trace.py",
         "layers/jax_dense_layer.py",
         "nir_bridge/export.py",
     )
