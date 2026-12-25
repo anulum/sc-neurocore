@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from importlib.util import find_spec
 from io import BytesIO
 
 from sc_neurocore.studio.platform.training_weights import (
@@ -18,6 +19,7 @@ from sc_neurocore.studio.platform.training_weights import (
 )
 from sc_neurocore.studio.training_refusals import (
     STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NEED_PYTORCH,
     STORED_WEIGHTS_NO_CHECKPOINT,
     STORED_WEIGHTS_NO_MODEL,
     STORED_WEIGHTS_RESUME,
@@ -25,6 +27,23 @@ from sc_neurocore.studio.training_refusals import (
     STORED_WEIGHTS_UNREADABLE,
     TrainingRefusal,
 )
+
+
+def _checkpoint(payload: bytes) -> Mapping[str, object]:
+    """Read a checkpoint of the expected schema, or say why it cannot be read."""
+    if find_spec("torch") is None:
+        raise TrainingRefusal(STORED_WEIGHTS_NEED_PYTORCH)
+    import torch  # local import: torch is an optional research dependency.
+
+    try:
+        loaded = torch.load(BytesIO(payload), weights_only=True, map_location="cpu")
+    except Exception as exc:  # torch raises many concrete deserialization types.
+        raise TrainingRefusal(STORED_WEIGHTS_UNREADABLE) from exc
+    if not isinstance(loaded, Mapping):
+        raise TrainingRefusal(STORED_WEIGHTS_NO_CHECKPOINT)
+    if loaded.get("schema_version") != STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION:
+        raise TrainingRefusal(STORED_WEIGHTS_SCHEMA)
+    return loaded
 
 
 def load_training_weight_state_dict(payload: bytes) -> Mapping[str, object]:
@@ -53,21 +72,11 @@ def load_training_weight_state_dict(payload: bytes) -> Mapping[str, object]:
     Raises
     ------
     TrainingRefusal
-        If the payload cannot be safely deserialized, does not carry the
-        expected schema, or does not contain a string-keyed model state
-        dictionary.
+        If PyTorch is not installed, or the payload cannot be safely
+        deserialized, does not carry the expected schema, or does not contain a
+        string-keyed model state dictionary.
     """
-    import torch  # local import: torch is an optional research dependency.
-
-    try:
-        loaded = torch.load(BytesIO(payload), weights_only=True, map_location="cpu")
-    except Exception as exc:  # torch raises many concrete deserialization types.
-        raise TrainingRefusal(STORED_WEIGHTS_UNREADABLE) from exc
-    if not isinstance(loaded, Mapping):
-        raise TrainingRefusal(STORED_WEIGHTS_NO_CHECKPOINT)
-    if loaded.get("schema_version") != STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION:
-        raise TrainingRefusal(STORED_WEIGHTS_SCHEMA)
-    state_dict = loaded.get("model_state_dict")
+    state_dict = _checkpoint(payload).get("model_state_dict")
     if not isinstance(state_dict, Mapping) or not state_dict:
         raise TrainingRefusal(STORED_WEIGHTS_NO_MODEL)
     for key in state_dict:
@@ -99,20 +108,10 @@ def load_training_resume_block(payload: bytes) -> Mapping[str, object]:
     Raises
     ------
     TrainingRefusal
-        The payload cannot be safely deserialized or carries an unsupported
-        schema.
+        PyTorch is not installed, or the payload cannot be safely deserialized
+        or carries an unsupported schema.
     """
-    import torch  # local import: torch is an optional research dependency.
-
-    try:
-        loaded = torch.load(BytesIO(payload), weights_only=True, map_location="cpu")
-    except Exception as exc:  # torch raises many concrete deserialization types.
-        raise TrainingRefusal(STORED_WEIGHTS_UNREADABLE) from exc
-    if not isinstance(loaded, Mapping):
-        raise TrainingRefusal(STORED_WEIGHTS_NO_CHECKPOINT)
-    if loaded.get("schema_version") != STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION:
-        raise TrainingRefusal(STORED_WEIGHTS_SCHEMA)
-    resume = loaded.get("resume_state")
+    resume = _checkpoint(payload).get("resume_state")
     if resume is None:
         return {}
     if not isinstance(resume, Mapping):

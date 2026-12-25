@@ -31,11 +31,13 @@ from sc_neurocore.studio.recording_refusals import (
 )
 from sc_neurocore.studio.training_refusals import (
     STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NEED_PYTORCH,
     STORED_WEIGHTS_NO_CHECKPOINT,
     STORED_WEIGHTS_NO_MODEL,
     STORED_WEIGHTS_RESUME,
     STORED_WEIGHTS_SCHEMA,
     STORED_WEIGHTS_UNREADABLE,
+    TRAINING_NEEDS_PYTORCH,
     TRAINING_SPLIT_EMPTY,
     TRAINING_THRESHOLD_DIVERGED,
     TRAINING_WEIGHT_DIVERGED,
@@ -125,10 +127,12 @@ _MESSAGES = {
         "The MNIST dataset needs torchvision, which is not installed here; "
         "install it or choose the synthetic dataset. No other data was substituted."
     ),
+    "training_needs_pytorch": TRAINING_NEEDS_PYTORCH,
     "training_split_empty": TRAINING_SPLIT_EMPTY,
     "training_validation_empty": VALIDATION_SPLIT_EMPTY,
     "training_weight_diverged": TRAINING_WEIGHT_DIVERGED,
     "training_threshold_diverged": TRAINING_THRESHOLD_DIVERGED,
+    "stored_weights_need_pytorch": STORED_WEIGHTS_NEED_PYTORCH,
     "stored_weights_unreadable": STORED_WEIGHTS_UNREADABLE,
     "stored_weights_no_checkpoint": STORED_WEIGHTS_NO_CHECKPOINT,
     "stored_weights_schema": STORED_WEIGHTS_SCHEMA,

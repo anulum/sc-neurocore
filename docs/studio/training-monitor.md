@@ -740,6 +740,10 @@ Training requires PyTorch:
 pip install sc-neurocore[research]
 ```
 
+Without PyTorch a run is still accepted and then fails at once. Its status and
+its `error` event name the reason and the command above. A weight restore and a
+run that starts from stored weights fail in the same way.
+
 For MNIST, torchvision is also needed. Without it an MNIST run fails with
 that reason before training; no other data is substituted under the MNIST
 name.

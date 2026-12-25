@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6010
+expected_file_count = 6011
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24071,3 +24071,7 @@ rationale = "Run compiled neurons whose bus registers start with the parameters 
 [[file]]
 path = "tests/test_guide_bus_workflows.py"
 rationale = "Follow the hardware guides and run the circuits and drivers that they write."
+
+[[file]]
+path = "tests/test_studio_training_without_pytorch.py"
+rationale = "Run the Studio without PyTorch and require that a training run and a restore name what is missing."

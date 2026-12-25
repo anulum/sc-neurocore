@@ -29,9 +29,11 @@ output and arbitrary worker error text use the fixed fallback. The codes cover
 every reason for which a recording is refused. A worker's
 reported code describes its claimed reason; it does not prove the incident.
 Cross-domain process reasons outside this finite vocabulary remain diagnostic.
-The vocabulary also holds two training reasons that tell the caller how to
-start the run again: MNIST without torchvision, and a conversion run whose
-validation split serves no samples.
+The vocabulary also holds the training reasons that tell the caller how to
+start the run again: an installation without PyTorch, MNIST without
+torchvision, a training or validation split that serves no samples, and a run
+that diverged. The reasons for which stored weights cannot be loaded are part
+of it too.
 
 Process payloads, thread/process task results, context event logs and consumed
 control commands require finite JSON numbers. NaN, infinity and numeric input

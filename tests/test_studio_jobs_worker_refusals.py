@@ -21,6 +21,7 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
 )
 from sc_neurocore.studio.training_refusals import (
     STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NEED_PYTORCH,
     STORED_WEIGHTS_NO_CHECKPOINT,
     STORED_WEIGHTS_NO_MODEL,
     STORED_WEIGHTS_RESUME,
@@ -58,6 +59,7 @@ def test_graph_codes_render_only_fixed_source_owned_messages(code: str, message:
     "message",
     [
         STORED_WEIGHTS_KEY,
+        STORED_WEIGHTS_NEED_PYTORCH,
         STORED_WEIGHTS_NO_CHECKPOINT,
         STORED_WEIGHTS_NO_MODEL,
         STORED_WEIGHTS_RESUME,

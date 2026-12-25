@@ -14,6 +14,11 @@ from typing import Literal
 
 from sc_neurocore.refusals import AuthoredRefusal
 
+_INSTALL_PYTORCH = (
+    "PyTorch, which is not installed here. Install it with: pip install sc-neurocore[research]"
+)
+TRAINING_NEEDS_PYTORCH = f"Training needs {_INSTALL_PYTORCH}"
+STORED_WEIGHTS_NEED_PYTORCH = f"Reading stored training weights needs {_INSTALL_PYTORCH}"
 TRAINING_SPLIT_EMPTY = "The training split served no samples; a run cannot be fitted on none."
 VALIDATION_SPLIT_EMPTY = "The validation split served no samples; a run cannot be judged on none."
 TRAINING_WEIGHT_DIVERGED = (

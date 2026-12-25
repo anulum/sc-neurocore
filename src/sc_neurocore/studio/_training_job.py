@@ -53,7 +53,11 @@ from sc_neurocore.studio.training_contract import (
     TrainingConfigError,
     resolve_training_config,
 )
-from sc_neurocore.studio.training_refusals import require_served_samples
+from sc_neurocore.studio.training_refusals import (
+    TRAINING_NEEDS_PYTORCH,
+    TrainingRefusal,
+    require_served_samples,
+)
 from sc_neurocore.studio.training_resume import (
     TrainingResumeMismatch,
     TrainingResumeState,
@@ -339,7 +343,7 @@ class TrainingJob:
     def _train_seeded(self, context: StudioJobContext | None) -> None:
         """Execute the Torch training loop and capture terminal weights."""
         if not HAS_TORCH:
-            raise RuntimeError("PyTorch not installed. pip install sc-neurocore[research]")
+            raise TrainingRefusal(TRAINING_NEEDS_PYTORCH)
 
         import torch
 

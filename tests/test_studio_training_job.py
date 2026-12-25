@@ -36,6 +36,7 @@ from sc_neurocore.studio.platform.training_weights import (
     TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
 from sc_neurocore.studio.training import TRAINING_EVENT_LOG_ARTIFACT_PATH, TrainingJob
+from sc_neurocore.studio.training_refusals import TRAINING_NEEDS_PYTORCH
 from tests.studio_reduced_interpreter import (
     PACKAGE_ROOT,
     reduced_interpreter,
@@ -268,7 +269,7 @@ def test_training_job_fails_cleanly_when_torch_is_unavailable(tmp_path: Path) ->
     assert answer["torch_installed"] is False
     assert answer["has_torch"] is False
     assert answer["status"] == "failed"
-    assert answer["error"] == "PyTorch not installed. pip install sc-neurocore[research]"
+    assert answer["error"] == TRAINING_NEEDS_PYTORCH
 
 
 def test_an_analysis_worker_does_not_import_torch() -> None:
@@ -294,17 +295,48 @@ def test_an_analysis_worker_does_not_import_torch() -> None:
     assert probe.stdout.strip() == "False"
 
 
-def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
+_WITH_MNIST_FILES = """
+import json
+import sys
+import threading
+from pathlib import Path
+
+import torch
+
+from sc_neurocore.studio.platform.jobs import StudioJobContext
+from sc_neurocore.studio.training import TrainingJob
+
+work_dir = Path(sys.argv[1])
+work_dir.mkdir()
+torch.manual_seed(11)
+context = StudioJobContext(
+    job_id=work_dir.name,
+    work_dir=work_dir,
+    cancel_event=threading.Event(),
+    max_artifact_bytes=50_000_000,
+)
+job = TrainingJob(
+    {
+        "dataset": "mnist",
+        "epochs": 1,
+        "batch_size": 4,
+        "hidden": [4],
+        "timesteps": 1,
+        "max_grad_norm": 0.0,
+    },
+    job_id=context.job_id,
+)
+print(json.dumps({"status": job.run_blocking(context)["training_status"]}))
+"""
+
+
+def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(tmp_path: Path) -> None:
     """The MNIST route reads real MNIST files through the real torchvision dataset, end to end.
 
     A small dataset in the MNIST file format sits where Studio looks for it,
-    ``~/.cache/mnist`` under a home directory owned by the test, so torchvision
+    ``~/.cache/mnist`` under the home directory of a child process, so torchvision
     finds the files present and loads them without downloading anything.
     """
-    torch = import_module("torch")
     import_module("torchvision")
     home = tmp_path / "home"
     raw = home / ".cache" / "mnist" / "MNIST" / "raw"
@@ -317,27 +349,14 @@ def test_mnist_adapter_trains_through_a_protocol_compatible_dataset(
         (raw / f"{prefix}-labels-idx1-ubyte").write_bytes(
             struct.pack(">II", 2049, count) + bytes(index % 10 for index in range(count))
         )
-    monkeypatch.setenv("HOME", str(home))
-    torch.manual_seed(11)
-    context = _context(tmp_path, "sj_training_mnist")
-    job = TrainingJob(
-        {
-            "dataset": "mnist",
-            "epochs": 1,
-            "batch_size": 4,
-            "hidden": [4],
-            "timesteps": 1,
-            "max_grad_norm": 0.0,
-        },
-        job_id=context.job_id,
+    work_dir = tmp_path / "sj_training_mnist"
+
+    answer = run_in_reduced_interpreter(
+        Path(sys.executable), _WITH_MNIST_FILES, str(work_dir), environment={"HOME": str(home)}
     )
 
-    result = job.run_blocking(context)
-
-    assert result["training_status"] == "completed"
-    metadata = json.loads(
-        (tmp_path / context.job_id / TRAINING_WEIGHT_METADATA_ARTIFACT_PATH).read_text()
-    )
+    assert answer["status"] == "completed"
+    metadata = json.loads((work_dir / TRAINING_WEIGHT_METADATA_ARTIFACT_PATH).read_text())
     assert metadata["architecture"] == "784->4->10"
 
 

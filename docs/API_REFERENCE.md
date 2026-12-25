@@ -65761,9 +65761,9 @@ Mapping&#91;str, object&#93;
 Raises
 ------
 TrainingRefusal
-    If the payload cannot be safely deserialized, does not carry the
-    expected schema, or does not contain a string-keyed model state
-    dictionary.
+    If PyTorch is not installed, or the payload cannot be safely
+    deserialized, does not carry the expected schema, or does not contain a
+    string-keyed model state dictionary.
 
 ### Function `load_training_resume_block(payload)`
 Deserialize the saved run position from a verified checkpoint payload.
@@ -65788,8 +65788,8 @@ Mapping&#91;str, object&#93;
 Raises
 ------
 TrainingRefusal
-    The payload cannot be safely deserialized or carries an unsupported
-    schema.
+    PyTorch is not installed, or the payload cannot be safely deserialized
+    or carries an unsupported schema.
 
 ---
 

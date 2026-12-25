@@ -8,6 +8,7 @@
 
 """Keep actual filesystem diagnostics private while retaining deliberate reasons."""
 
+import errno
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -195,6 +196,7 @@ def test_null_seed_is_an_authored_refusal_before_worker_start(tmp_path: Path) ->
 @pytest.mark.parametrize("execution", ["blocking", "legacy-thread"])
 def test_training_producer_keeps_real_runtime_fault_private(tmp_path: Path, execution: str) -> None:
     """Actual training startup exposes a safe event and retains its failure locally."""
+    pytest.importorskip("torch")
     context = StudioJobContext(
         job_id="sj_training_runtime_fault",
         work_dir=tmp_path,
@@ -215,13 +217,10 @@ def test_training_producer_keeps_real_runtime_fault_private(tmp_path: Path, exec
         event_sink=persist,
     )
     if execution == "blocking":
-        with pytest.raises((OSError, RuntimeError)) as caught:
+        with pytest.raises(OSError) as caught:
             job.run_blocking(context)
         assert job.error == str(caught.value)
-        if isinstance(caught.value, OSError):
-            assert caught.value.errno == 36 and str(tmp_path) in str(caught.value)
-        else:
-            assert str(caught.value).startswith("PyTorch not installed.")
+        assert caught.value.errno == errno.ENAMETOOLONG and str(tmp_path) in str(caught.value)
         for name in ("training/status.json", "training/evidence.json"):
             payload = (tmp_path / name).read_text()
             assert GENERIC_JOB_FAILURE in payload and str(tmp_path) not in payload
@@ -232,7 +231,7 @@ def test_training_producer_keeps_real_runtime_fault_private(tmp_path: Path, exec
             time.sleep(0.01)
         assert job.status == "failed"
         assert job.error is not None
-        assert str(tmp_path) in job.error or job.error.startswith("PyTorch not installed.")
+        assert str(tmp_path) in job.error
     assert job.status == "failed"
     events = (tmp_path / "training/events.jsonl").read_text()
     assert GENERIC_JOB_FAILURE in events and str(tmp_path) not in events
