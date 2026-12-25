@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import math
 import textwrap
+from typing import Sequence
 
 from sc_neurocore.asic_flow.design import DesignParams
 from sc_neurocore.asic_flow.pdk import PDKConfig
+from sc_neurocore.asic_flow.physical import PhysicalRules
 
 
 class SynthesisGenerator:
@@ -121,65 +123,140 @@ stat -liberty {pdk.liberty_file}
 """
 
 
+def _refusal(reason: str) -> str:
+    return f"puts stderr {{error: {reason}}}\nexit 1\n"
+
+
+def _layout_refusal(pdk: PDKConfig) -> str:
+    return _refusal(
+        f"the process {pdk.pdk_type.value} has no layout rules;"
+        " state them in PDKConfig.physical_rules"
+    )
+
+
+_LOOSE_SUPPLY_PINS = """\
+# The check of the grid sees only pins that belong to a net
+set loose {}
+foreach cell [[ord::get_db_block] getInsts] {
+    foreach pin [$cell getITerms] {
+        if {[$pin getSigType] in {POWER GROUND} && [$pin getNet] eq "NULL"} {
+            lappend loose [$cell getName]/[[$pin getMTerm] getName]
+        }
+    }
+}
+if {[llength $loose]} {
+    puts stderr "error: [llength $loose] supply pins belong to no net, such as [lindex $loose 0]"
+    exit 1
+}
+"""
+
+
 class FloorplanGenerator:
     """Generates OpenROAD floorplan TCL scripts."""
 
     @staticmethod
     def generate(pdk: PDKConfig, design: DesignParams) -> str:
-        """Render the OpenROAD floorplan and optional two-net power grid."""
-        die = design.die_area_um
-        core = design.core_area_um
-        power = design.power_nets
+        """Render the script that lays out the core, its power grid and the ports.
 
-        power_ring = ""
-        if len(power) >= 2:
-            power_ring = textwrap.dedent(f"""\
-# Power grid
-add_global_connection -net {power[0]} -pin_pattern "VPWR|VDD|vdd" -power
-add_global_connection -net {power[1]} -pin_pattern "VGND|VSS|vss" -ground
+        The script reads the synthesised netlist and writes the database
+        ``<top>_floorplan.odb``. It ends with an error when a cell is not connected to the
+        power grid.
 
-set_voltage_domain -name CORE -power {power[0]} -ground {power[1]}
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with its files and its ``physical_rules``. Without these rules the
+            script only says so and ends with an error.
+        design : DesignParams
+            Areas and power nets. The first net is the supply and the second the ground of
+            every cell. With fewer than two power nets the script builds no power grid. With
+            more it only says that it cannot supply them, and ends with an error.
 
-define_pdn_grid -name core_grid -pins {{{power[0]} {power[1]}}} \\
-    -voltage_domains CORE
-
-add_pdn_stripe -grid core_grid -layer met1 -width 0.48 -pitch 5.44 \\
-    -offset 0 -followpins
-add_pdn_stripe -grid core_grid -layer met4 -width 1.6 -pitch 27.14 \\
-    -offset 13.57
-add_pdn_stripe -grid core_grid -layer met5 -width 1.6 -pitch 27.2 \\
-    -offset 13.6
-
-add_pdn_connect -grid core_grid -layers {{met1 met4}}
-add_pdn_connect -grid core_grid -layers {{met4 met5}}
-""")
-
-        return textwrap.dedent(f"""\
+        Returns
+        -------
+        str
+            Script for ``openroad -exit``.
+        """
+        rules = pdk.physical_rules
+        if rules is None:
+            return _layout_refusal(pdk)
+        if len(design.power_nets) > 2:
+            return _refusal(
+                "the power grid joins one supply and one ground;"
+                f" the design names {', '.join(design.power_nets)}"
+            )
+        die = " ".join(f"{edge:g}" for edge in design.die_area_um)
+        core = " ".join(f"{edge:g}" for edge in design.core_area_um)
+        # Each command adds tracks, so those of the LEF stay out when the process states its own
+        tracks = "\n".join(
+            f"make_tracks {track.layer}"
+            f" -x_offset {track.offset_um:g} -x_pitch {track.pitch_um:g}"
+            f" -y_offset {track.offset_um:g} -y_pitch {track.pitch_um:g}"
+            for track in rules.tracks
+        )
+        row_cells = ""
+        if rules.end_cap:
+            row_cells += f" -endcap_master {rules.end_cap}"
+        if rules.well_tap:
+            row_cells += (
+                f" -tapcell_master {rules.well_tap} -distance {rules.well_tap_distance_um:g}"
+            )
+        return f"""\
 # SC-NeuroCore ASIC Floorplan — OpenROAD
-# Die: {die[2] - die[0]}×{die[3] - die[1]} µm
-
-# Read technology
+{pdk.tcl_prologue}
+read_liberty {pdk.liberty_file}
 read_lef {pdk.tech_lef}
 read_lef {pdk.lef_file}
-
-# Read synthesized netlist
 read_verilog synth_{design.top_module}.v
 link_design {design.top_module}
-
-# Read timing constraints
 read_sdc constraints.sdc
 
-# Initialize floorplan
-initialize_floorplan \\
-    -die_area {{{die[0]} {die[1]} {die[2]} {die[3]}}} \\
-    -core_area {{{core[0]} {core[1]} {core[2]} {core[3]}}} \\
-    -site unithd
+initialize_floorplan -site {rules.site} \\
+    -die_area {{{die}}} \\
+    -core_area {{{core}}}
+{tracks or "make_tracks"}
 
-# IO placement
-place_pins -hor_layers met3 -ver_layers met2
+# Constant inputs get their value from a cell
+insert_tiecells {rules.tie_high}
+insert_tiecells {rules.tie_low}
+{f"tapcell{row_cells}" if row_cells else ""}
+{FloorplanGenerator._power_grid(rules, design.power_nets)}
+place_pins -hor_layers {rules.pin_layers[0]} -ver_layers {rules.pin_layers[1]}
+write_db {design.top_module}_floorplan.odb
+"""
 
-{power_ring}
-""")
+    @staticmethod
+    def _power_grid(rules: PhysicalRules, nets: Sequence[str]) -> str:
+        if len(nets) < 2:
+            return ""
+        power, ground = nets
+        lines = []
+        for net, pins, kind in (
+            (power, rules.power_pins, "-power"),
+            (ground, rules.ground_pins, "-ground"),
+        ):
+            lines += [
+                f"add_global_connection -net {net} -pin_pattern {{^{pin}$}} {kind}" for pin in pins
+            ]
+        layers = [rules.rail_layer, *(strap.layer for strap in rules.straps)]
+        lines += [
+            "global_connect",
+            f"set_voltage_domain -name CORE -power {power} -ground {ground}",
+            f"define_pdn_grid -name core -voltage_domains CORE -pins {{{' '.join(layers[1:])}}}",
+            f"add_pdn_stripe -grid core -layer {rules.rail_layer} -width {rules.rail_width_um:g}"
+            " -followpins",
+        ]
+        lines += [
+            f"add_pdn_stripe -grid core -layer {strap.layer} -width {strap.width_um:g}"
+            f" -spacing {strap.spacing_um:g} -offset {strap.offset_um:g} -pitch {strap.pitch_um:g}"
+            for strap in rules.straps
+        ]
+        lines += [
+            f"add_pdn_connect -grid core -layers {{{lower} {upper}}}"
+            for lower, upper in zip(layers, layers[1:])
+        ]
+        lines += ["pdngen", f"check_power_grid -net {power}", f"check_power_grid -net {ground}"]
+        return "\n".join(["# Power grid", *lines, _LOOSE_SUPPLY_PINS])
 
 
 class PlaceRouteGenerator:
@@ -187,44 +264,128 @@ class PlaceRouteGenerator:
 
     @staticmethod
     def generate(pdk: PDKConfig, design: DesignParams) -> str:
-        """Render the OpenROAD placement, clock-tree, and routing script."""
-        return textwrap.dedent(f"""\
+        """Render the script that places and routes the design and extracts its wires.
+
+        The script reads ``<top>_floorplan.odb`` and writes ``<top>_final`` as database,
+        DEF, Verilog and SPEF. It first removes such files of an earlier run, and it writes
+        them only when the router left no design rule and no antenna rule broken.
+
+        Parameters
+        ----------
+        pdk : PDKConfig
+            Process with its files and its ``physical_rules``. Without these rules the
+            script only says so and ends with an error.
+        design : DesignParams
+            Name of the design and share of the core that its cells may fill.
+
+        Returns
+        -------
+        str
+            Script for ``openroad -exit``.
+        """
+        rules = pdk.physical_rules
+        if rules is None:
+            return _layout_refusal(pdk)
+        top = design.top_module
+        diode = rules.antenna_diode
+        excluded = ""
+        if pdk.excluded_cells:
+            excluded = f"set_dont_use {{{' '.join(pdk.excluded_cells)}}}\n"
+        extraction = " ".join(f'"{path}"' for path in rules.extraction_rules)
+        wires = "".join(
+            f"set_layer_rc -layer {wire.layer} -resistance {wire.resistance_ohm_per_um}"
+            f" -capacitance {wire.capacitance_ff_per_um}\n"
+            for wire in rules.wires
+        )
+        if wires:
+            wires = f"set_cmd_units -resistance ohm -capacitance fF\n{wires}"
+        return f"""\
 # SC-NeuroCore ASIC Place & Route — OpenROAD
-# Target: {design.top_module}
+# Target: {top}
+{pdk.tcl_prologue}
+foreach suffix {{odb def v spef}} {{ file delete {top}_final.$suffix }}
+set extraction_rules ""
+foreach rules [list {extraction}] {{
+    if {{$extraction_rules eq "" && [file exists $rules]}} {{ set extraction_rules $rules }}
+}}
+if {{$extraction_rules eq ""}} {{
+    puts stderr "error: the process has no installed rules for the extraction of wires"
+    exit 1
+}}
 
-# Global placement
-global_placement -density {design.utilisation:.2f} -pad_left 2 -pad_right 2
+read_liberty {pdk.liberty_file}
+read_db {top}_floorplan.odb
+read_sdc constraints.sdc
+{excluded}# Resistance and capacitance of the wires until they exist
+{wires}set_wire_rc -signal -layer {rules.wire_estimate_layers[0]}
+set_wire_rc -clock -layer {rules.wire_estimate_layers[1]}
+set_routing_layers -signal {"-".join(rules.signal_layers)} -clock {"-".join(rules.clock_layers)}
+# Leave a part of each layer free for the detailed router
+set_global_routing_layer_adjustment {"-".join(rules.signal_layers)} 0.3
 
-# Clock tree synthesis
-clock_tree_synthesis -root_buf {pdk.cell_prefix}buf_2 \\
-    -buf_list {{{pdk.cell_prefix}buf_4 {pdk.cell_prefix}buf_8}} \\
-    -wire_unit 10
-
-# Repair hold violations
+# Placement
+buffer_ports -buffer_cell {pdk.cell_prefix}buf_2
+global_placement -density {design.utilisation:.2f}
 estimate_parasitics -placement
-repair_timing -hold
-
-# Detailed placement
+# A routed wire can be longer than its estimate
+repair_design -slew_margin 20 -cap_margin 20
 detailed_placement
 
-# Check placement
+# Clock tree
+repair_clock_inverters
+# Halves of equal size keep every branch within the limit for the fanout
+clock_tree_synthesis -sink_clustering_enable -clustering_unbalance_ratio 0.5 \\
+    -repair_clock_nets \\
+    -root_buf {rules.clock_root_buffer} \\
+    -buf_list {{{" ".join(rules.clock_buffers)}}}
+set_propagated_clock [all_clocks]
+detailed_placement
+estimate_parasitics -placement
+repair_timing -setup
+repair_timing -hold
+detailed_placement
 check_placement
 
-# Filler cell insertion
-filler_placement {pdk.cell_prefix}fill_1 {pdk.cell_prefix}fill_2
+# Routing
+global_route -guide_file route_{top}.guide -congestion_iterations 30
+repair_antennas {diode}
+detailed_route -output_drc route_drc_{top}.rpt -output_maze route_maze_{top}.log
+for {{set attempt 0}} {{$attempt < 5 && [check_antennas]}} {{incr attempt}} {{
+    repair_antennas {diode}
+    detailed_route -output_drc route_drc_{top}.rpt -output_maze route_maze_{top}.log
+}}
+# The router ends without an error although rules stay broken
+set report [open route_drc_{top}.rpt]
+set broken [regexp -all -line {{^\\s*violation type}} [read $report]]
+close $report
+set antennas [check_antennas]
+if {{$broken || $antennas}} {{
+    puts stderr "error: the routing breaks $broken design rules and $antennas antenna rules"
+    exit 1
+}}
 
-# Global routing
-global_route -guide_file route_{design.top_module}.guide \\
-    -congestion_iterations 30
+filler_placement {{{" ".join(rules.fill_cells)}}}
+global_connect
+check_placement
 
-# Detailed routing
-detailed_route -output_drc route_drc_{design.top_module}.rpt \\
-    -output_maze route_maze_{design.top_module}.log
-
-# Write outputs
-write_def {design.top_module}_final.def
-write_verilog {design.top_module}_final.v
-""")
+# The netlist holds only cells that carry a signal
+set mechanical {{}}
+foreach library [[ord::get_db] getLibs] {{
+    foreach master [$library getMasters] {{
+        set signals 0
+        foreach pin [$master getMTerms] {{
+            if {{[$pin getSigType] ni {{POWER GROUND}}}} {{ incr signals }}
+        }}
+        if {{$signals == 0}} {{ lappend mechanical [$master getName] }}
+    }}
+}}
+write_db {top}_final.odb
+write_def {top}_final.def
+write_verilog -remove_cells $mechanical {top}_final.v
+set_extraction_rules_file $extraction_rules
+extract_parasitics
+write_spef {top}_final.spef
+"""
 
 
 class SDCGenerator:
@@ -280,8 +441,10 @@ create_clock [get_ports {design.clock_name}] \\
     -name {design.clock_name} \\
     -period {period:.3f}
 
-# Clock uncertainty (10% of period)
-set_clock_uncertainty {period * 0.1:.3f} [get_clocks {design.clock_name}]
+# Clock uncertainty: 10% of the period for setup; for hold, which the period does not change,
+# a fixed time
+set_clock_uncertainty -setup {period * 0.1:.3f} [get_clocks {design.clock_name}]
+set_clock_uncertainty -hold {design.hold_uncertainty_ns:.3f} [get_clocks {design.clock_name}]
 
 # Input/output delays (25% of period). The reset is an input too: its release is timed.
 set_input_delay {period * 0.25:.3f} -clock {design.clock_name} [delete_from_list [all_inputs] [get_ports {design.clock_name}]]

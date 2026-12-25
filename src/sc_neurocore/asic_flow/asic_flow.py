@@ -52,6 +52,12 @@ from sc_neurocore.asic_flow.pdk import (
     validate_pdk,
     validate_pdk_installation,
 )
+from sc_neurocore.asic_flow.physical import (
+    PhysicalRules,
+    PowerStraps,
+    RoutingTracks,
+    WireProperties,
+)
 from sc_neurocore.asic_flow.readiness import TapeOutChecklist
 from sc_neurocore.asic_flow.signoff import (
     DEFAULT_CORNERS,
@@ -91,9 +97,12 @@ __all__ = [
     "PDKType",
     "PDKValidationResult",
     "PVTCorner",
+    "PhysicalRules",
     "PlaceRouteGenerator",
+    "PowerStraps",
     "PreSynthEstimator",
     "ResolvedPDKFiles",
+    "RoutingTracks",
     "SCASICOptimisationConfig",
     "SDCGenerator",
     "SignoffCheckResult",
@@ -101,6 +110,7 @@ __all__ = [
     "SignoffSummary",
     "SynthesisGenerator",
     "TapeOutChecklist",
+    "WireProperties",
     "generate_asic_flow_bundle",
     "validate_pdk",
     "validate_pdk_installation",

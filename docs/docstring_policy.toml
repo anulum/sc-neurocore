@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6057
+expected_file_count = 6062
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24259,3 +24259,23 @@ rationale = "The synthesis step of the ASIC flow is run by make and proved equal
 [[file]]
 path = "tests/test_asic_flow/test_timing_with_opensta.py"
 rationale = "The timing step of the ASIC flow is run by make and its slacks compared with sums by hand."
+
+[[file]]
+path = "src/sc_neurocore/asic_flow/physical.py"
+rationale = "Layout rules are public: each name and number of a process states its meaning, unit and source."
+
+[[file]]
+path = "tests/test_asic_flow/test_layout_with_openroad.py"
+rationale = "Each test says what the routed layout of an open process has to hold."
+
+[[file]]
+path = "tests/test_asic_flow/layout_support.py"
+rationale = "The small design and the processes that every test of the layout tools shares."
+
+[[file]]
+path = "tests/test_asic_flow/conftest.py"
+rationale = "One routed layout for each open process, shared by all tests of the flow."
+
+[[file]]
+path = "tools/asic_flow_record.py"
+rationale = "A recorded run with the real tools states what ran, on what, and with which result."

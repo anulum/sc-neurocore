@@ -64,6 +64,7 @@ SYMBOL_OWNERS = {
         "validate_pdk",
         "validate_pdk_installation",
     },
+    "physical": {"PhysicalRules", "PowerStraps", "RoutingTracks", "WireProperties"},
     "readiness": {"TapeOutChecklist"},
     "signoff": {
         "DRCViolation",
@@ -77,6 +78,7 @@ SYMBOL_OWNERS = {
 
 # Module-private helpers each responsibility module defines beside its owned symbols.
 PRIVATE_DEFINITIONS = {
+    "decks": {"_layout_refusal", "_refusal"},
     "signoff": {"_timing_run"},
     "flow": {
         "_build_asic_flow_manifest",

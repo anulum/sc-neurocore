@@ -55,6 +55,9 @@ class DesignParams:
     #: Earliest and latest time in nanoseconds after a clock edge at which the reset is
     #: released; without it the reset has the budget of every other input.
     reset_release_ns: Optional[Tuple[float, float]] = None
+    #: Time in nanoseconds that hold checks keep in reserve for the spread of the clock.
+    #: The default is the value that open_pdks states for GF180MCU.
+    hold_uncertainty_ns: float = 0.25
 
     @property
     def clock_period_ns(self) -> float:

@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from fnmatch import fnmatchcase
 
 import pytest
@@ -74,6 +73,16 @@ class TestPDKConfig:
             cfg = PDKConfig.from_pdk_type(pdk)
             assert cfg.min_feature_nm > 0
 
+    @pytest.mark.parametrize("process", [PDKType.SKY130, PDKType.GF180MCU])
+    def test_the_layout_rules_use_the_top_metal(self, process: PDKType) -> None:
+        """The number of metal layers and the highest routing layer agree."""
+        pdk = PDKConfig.from_pdk_type(process)
+        assert pdk.physical_rules is not None
+        assert pdk.physical_rules.signal_layers[1].lower() in (
+            f"met{pdk.metal_layers}",
+            f"metal{pdk.metal_layers}",
+        )
+
     @pytest.mark.parametrize(
         ("process", "excluded", "ordinary"),
         [
@@ -94,11 +103,11 @@ class TestPDKConfig:
         assert (named(excluded), named(ordinary)) == (True, False)
 
     def test_bind_pdk_root(self) -> None:
-        """Binding PDK_ROOT expands the three paths and keeps every other field."""
+        """Binding PDK_ROOT expands every path, those of the layout rules too, and no more."""
         preset = PDKConfig.from_pdk_type(PDKType.GF180MCU)
         cfg = preset.with_pdk_root("/opt/pdk")
-        paths = ("liberty_file", "lef_file", "tech_lef")
-        assert replace(cfg, **{name: getattr(preset, name) for name in paths}) == preset
+        assert "$PDK_ROOT" not in repr(cfg)
+        assert repr(cfg).replace("/opt/pdk", "$PDK_ROOT") == repr(preset)
         assert cfg.liberty_file.startswith("/opt/pdk/gf180mcuD")
         assert "$PDK_ROOT" not in cfg.lef_file
         assert cfg.nominal_liberty_suffix == "_tt_025C_3v30"

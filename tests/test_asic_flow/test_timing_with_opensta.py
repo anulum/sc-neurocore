@@ -97,7 +97,12 @@ def _flow(
 ) -> tuple[PDKConfig, DesignParams]:
     """Write the netlist, its library and the flow of ``trial`` into a folder."""
     pdk = replace(PDKConfig.from_pdk_type(PDKType.CUSTOM), liberty_file=library)
-    design = DesignParams(top_module="trial", target_frequency_mhz=500.0, reset_release_ns=release)
+    design = DesignParams(
+        top_module="trial",
+        target_frequency_mhz=500.0,
+        reset_release_ns=release,
+        hold_uncertainty_ns=0.2,
+    )
     for name, text in ASICFlowGenerator().generate(pdk, design).to_dict().items():
         (folder / name).write_text(text, encoding="utf-8")
     with (folder / "constraints.sdc").open("a", encoding="utf-8") as constraints:

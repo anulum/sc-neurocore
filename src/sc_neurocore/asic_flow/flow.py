@@ -107,6 +107,8 @@ class ASICFlowGenerator:
 # Usage: make all
 
 TOP = {design.top_module}
+# Threads of the router; the layout does not depend on their number
+THREADS ?= max
 # A tool that fails must fail its step, although its output goes on to the log.
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -122,10 +124,10 @@ synth: | logs
 \tyosys -c synth.tcl 2>&1 | tee logs/synth.log
 
 floorplan: synth | logs
-\topenroad -exit floorplan.tcl 2>&1 | tee logs/floorplan.log
+\topenroad -exit -threads $(THREADS) floorplan.tcl 2>&1 | tee logs/floorplan.log
 
 pnr: floorplan | logs
-\topenroad -exit pnr.tcl 2>&1 | tee logs/pnr.log
+\topenroad -exit -threads $(THREADS) pnr.tcl 2>&1 | tee logs/pnr.log
 
 sta: pnr | logs
 \tsta -exit sta.tcl 2>&1 | tee logs/sta.log
@@ -140,7 +142,8 @@ gdsii: pnr | logs
 \tbash gdsii_export.sh 2>&1 | tee logs/gdsii.log
 
 clean:
-\trm -rf synth_$(TOP).* $(TOP)_final.* $(TOP).gds logs/
+\trm -rf synth_$(TOP).* $(TOP)_floorplan.odb $(TOP)_final.* $(TOP).gds logs/
+\trm -f route_$(TOP).guide route_drc_$(TOP).rpt route_maze_$(TOP).log timing_$(TOP).txt
 """
 
 

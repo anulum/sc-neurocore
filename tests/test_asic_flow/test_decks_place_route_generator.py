@@ -10,6 +10,13 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
 from sc_neurocore.asic_flow.asic_flow import (
     DesignParams,
     PDKConfig,
@@ -43,3 +50,37 @@ class TestPlaceRouteGenerator:
         design = DesignParams()
         tcl = PlaceRouteGenerator.generate(pdk, design)
         assert pdk.cell_prefix in tcl
+
+    def test_a_process_that_states_less_gets_no_empty_command(self) -> None:
+        """Without excluded cells or wire values the deck leaves their commands out."""
+        pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+        rules = pdk.physical_rules
+        assert rules is not None
+        less = replace(pdk, excluded_cells=(), physical_rules=replace(rules, wires=()))
+        stated = PlaceRouteGenerator.generate(pdk, DesignParams()).splitlines()
+        bare = PlaceRouteGenerator.generate(less, DesignParams()).splitlines()
+
+        left_out = [line for line in stated if line not in bare]
+        assert [line.split()[0] for line in left_out] == [
+            "set_dont_use",
+            "set_cmd_units",
+            *["set_layer_rc"] * len(rules.wires),
+        ]
+        assert bare == [line for line in stated if line not in left_out]
+
+    @pytest.mark.skipif(shutil.which("yosys") is None, reason="Yosys is required to run Tcl")
+    @pytest.mark.parametrize("process", [PDKType.TSMC28, PDKType.INTEL16, PDKType.CUSTOM])
+    def test_a_process_without_layout_rules_is_refused(
+        self, tmp_path: Path, process: PDKType
+    ) -> None:
+        """The script names what is missing and ends with an error."""
+        script = tmp_path / "script.tcl"
+        script.write_text(
+            PlaceRouteGenerator.generate(PDKConfig.from_pdk_type(process), DesignParams()),
+            encoding="utf-8",
+        )
+        ended = subprocess.run(
+            ["yosys", "-c", str(script)], cwd=tmp_path, capture_output=True, text=True, timeout=60
+        )
+        assert ended.returncode == 1
+        assert f"the process {process.value} has no layout rules" in ended.stderr

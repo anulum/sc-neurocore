@@ -22,6 +22,11 @@ from sc_neurocore.asic_flow.liberty_corners import (
     SKY130_LIBERTY_SUFFIXES as SKY130_LIBERTY_SUFFIXES,
     SKY130_NOMINAL_LIBERTY_SUFFIX,
 )
+from sc_neurocore.asic_flow.physical import (
+    GF180MCU_PHYSICAL_RULES,
+    SKY130_PHYSICAL_RULES,
+    PhysicalRules,
+)
 
 
 # Cells that the open processes keep out of a design, from the files pnr_excluded.cells and
@@ -62,6 +67,8 @@ class PDKConfig:
     min_feature_nm: int = 130
     #: Names of cells that a design must not use, with ``*`` for any characters.
     excluded_cells: Tuple[str, ...] = ()
+    #: What place-and-route needs beside the files; without it the layout scripts refuse to run.
+    physical_rules: Optional[PhysicalRules] = None
 
     @classmethod
     def from_pdk_type(cls, pdk: PDKType) -> PDKConfig:
@@ -90,6 +97,7 @@ class PDKConfig:
                 metal_layers=5,
                 min_feature_nm=130,
                 excluded_cells=_SKY130_EXCLUDED_CELLS,
+                physical_rules=SKY130_PHYSICAL_RULES,
             ),
             PDKType.GF180MCU: dict(
                 liberty_file="$PDK_ROOT/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib",
@@ -99,9 +107,10 @@ class PDKConfig:
                 clock_period_ns=15.0,
                 voltage_v=3.3,
                 nominal_liberty_suffix=GF180MCU_3V3_NOMINAL_LIBERTY_SUFFIX,
-                metal_layers=6,
+                metal_layers=5,
                 min_feature_nm=180,
                 excluded_cells=_GF180MCU_EXCLUDED_CELLS,
+                physical_rules=GF180MCU_PHYSICAL_RULES,
             ),
             PDKType.TSMC28: dict(
                 liberty_file="$PDK_ROOT/tsmc28/tcbn28hpcplusbwp7t30p140_110a/TSMCHOME/digital/Front_End/timing_power_noise/NLDM/tcbn28hpcplusbwp7t30p140ssgnp0p81v125c.lib",
@@ -152,15 +161,22 @@ class PDKConfig:
 
         The line takes the value from the environment and fails when it is not set.
         """
-        if any("$PDK_ROOT" in path for path in (self.liberty_file, self.lef_file, self.tech_lef)):
+        rules = self.physical_rules.extraction_rules if self.physical_rules else ()
+        paths = (self.liberty_file, self.lef_file, self.tech_lef, *rules)
+        if any("$PDK_ROOT" in path for path in paths):
             return "set PDK_ROOT $::env(PDK_ROOT)\n"
         return ""
 
     def with_pdk_root(self, pdk_root: str) -> PDKConfig:
         """Return a copy with ``$PDK_ROOT`` variables bound to ``pdk_root``."""
         root = str(Path(pdk_root).expanduser())
+        rules = self.physical_rules
+        if rules is not None:
+            files = tuple(path.replace("$PDK_ROOT", root) for path in rules.extraction_rules)
+            rules = replace(rules, extraction_rules=files)
         return replace(
             self,
+            physical_rules=rules,
             liberty_file=self.liberty_file.replace("$PDK_ROOT", root),
             lef_file=self.lef_file.replace("$PDK_ROOT", root),
             tech_lef=self.tech_lef.replace("$PDK_ROOT", root),

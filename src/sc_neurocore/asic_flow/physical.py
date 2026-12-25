@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SC-NeuroCore — Layout rules of the open processes
+
+"""Describe what a layout must know about a process beside its LEF and Liberty files."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Tuple
+
+
+@dataclass(frozen=True)
+class RoutingTracks:
+    """Position of the routing tracks of one layer, in micrometres.
+
+    Attributes
+    ----------
+    layer : str
+        Name of the layer in the technology LEF.
+    offset_um : float
+        Distance of the first track from the left and lower edge of the die.
+    pitch_um : float
+        Distance between two tracks.
+    """
+
+    layer: str
+    offset_um: float
+    pitch_um: float
+
+
+@dataclass(frozen=True)
+class PowerStraps:
+    """Repeated pairs of a power and a ground strap on one layer, in micrometres.
+
+    Attributes
+    ----------
+    layer : str
+        Name of the layer in the technology LEF.
+    width_um : float
+        Width of each strap.
+    spacing_um : float
+        Gap between the power strap and the ground strap of a pair.
+    offset_um : float
+        Distance of the first strap from the edge of the core.
+    pitch_um : float
+        Distance between two pairs.
+    """
+
+    layer: str
+    width_um: float
+    spacing_um: float
+    offset_um: float
+    pitch_um: float
+
+
+@dataclass(frozen=True)
+class WireProperties:
+    """What a wire on one layer adds to its net for each micrometre.
+
+    Attributes
+    ----------
+    layer : str
+        Name of the layer in the technology LEF.
+    resistance_ohm_per_um : float
+        Resistance in ohms for each micrometre.
+    capacitance_ff_per_um : float
+        Capacitance in femtofarads for each micrometre, the neighbours included.
+    """
+
+    layer: str
+    resistance_ohm_per_um: float
+    capacitance_ff_per_um: float
+
+
+@dataclass(frozen=True)
+class PhysicalRules:
+    """Names and numbers of a process that place-and-route needs.
+
+    Cell names are complete; those of fill cells may hold ``*`` for any characters.
+
+    Attributes
+    ----------
+    site : str
+        Placement site of the cells.
+    pin_layers : Tuple[str, str]
+        Layer of the ports on the left and right edge, then of those on the other two.
+    signal_layers : Tuple[str, str]
+        Lowest and highest layer for signals.
+    clock_layers : Tuple[str, str]
+        Lowest and highest layer for the clock.
+    wire_estimate_layers : Tuple[str, str]
+        Layers whose resistance and capacitance stand for a signal and for a clock wire
+        until the wires exist.
+    power_pins : Tuple[str, ...]
+        Pins that every cell connects to the supply, the supply rail first.
+    ground_pins : Tuple[str, ...]
+        Pins that every cell connects to ground, the ground rail first.
+    rail_layer : str
+        Layer of the rails along the rows of cells.
+    rail_width_um : float
+        Width of these rails in micrometres.
+    straps : Tuple[PowerStraps, ...]
+        Straps above the rails, the lower layer first.
+    tie_high : str
+        Cell and pin that give a constant one, as ``cell/pin``.
+    tie_low : str
+        Cell and pin that give a constant zero, as ``cell/pin``.
+    clock_root_buffer : str
+        Buffer at the root of the clock tree.
+    clock_buffers : Tuple[str, ...]
+        Buffers in the rest of the clock tree.
+    antenna_diode : str
+        Cell that protects a gate from the charge of a long wire.
+    fill_cells : Tuple[str, ...]
+        Cells for the gaps between the others.
+    extraction_rules : Tuple[str, ...]
+        Files with the rules that give the wires their resistance and capacitance. The
+        first one that is installed is used.
+    end_cap : str, default=""
+        Cell at both ends of each row; empty for a process without one.
+    well_tap : str, default=""
+        Cell that connects the wells; empty when every cell does so itself.
+    well_tap_distance_um : float, default=0.0
+        Greatest distance from a cell to its well tap in micrometres.
+    tracks : Tuple[RoutingTracks, ...], default=()
+        Tracks of every routing layer; empty when the technology LEF states them.
+    wires : Tuple[WireProperties, ...], default=()
+        Resistance and capacitance that the estimate takes for each layer. When it is empty
+        the technology LEF gives them, which leaves out what a wire shares with its
+        neighbours.
+    """
+
+    site: str
+    pin_layers: Tuple[str, str]
+    signal_layers: Tuple[str, str]
+    clock_layers: Tuple[str, str]
+    wire_estimate_layers: Tuple[str, str]
+    power_pins: Tuple[str, ...]
+    ground_pins: Tuple[str, ...]
+    rail_layer: str
+    rail_width_um: float
+    straps: Tuple[PowerStraps, ...]
+    tie_high: str
+    tie_low: str
+    clock_root_buffer: str
+    clock_buffers: Tuple[str, ...]
+    antenna_diode: str
+    fill_cells: Tuple[str, ...]
+    extraction_rules: Tuple[str, ...]
+    end_cap: str = ""
+    well_tap: str = ""
+    well_tap_distance_um: float = 0.0
+    tracks: Tuple[RoutingTracks, ...] = ()
+    wires: Tuple[WireProperties, ...] = ()
+
+
+# From sky130/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d. The straps
+# are those of the platform sky130hd in OpenROAD-flow-scripts, which also fit a small core;
+# so are the wires, from its setRC.tcl @ 37646784833b4781400bfda391b2abda2b5c8ded.
+SKY130_PHYSICAL_RULES = PhysicalRules(
+    site="unithd",
+    pin_layers=("met3", "met2"),
+    signal_layers=("met1", "met5"),
+    clock_layers=("met3", "met5"),
+    wire_estimate_layers=("met1", "met3"),
+    power_pins=("VPWR", "VPB"),
+    ground_pins=("VGND", "VNB"),
+    rail_layer="met1",
+    rail_width_um=0.48,
+    straps=(
+        PowerStraps("met4", 1.6, 11.97, 13.57, 27.14),
+        PowerStraps("met5", 1.6, 12.0, 13.6, 27.2),
+    ),
+    tie_high="sky130_fd_sc_hd__conb_1/HI",
+    tie_low="sky130_fd_sc_hd__conb_1/LO",
+    clock_root_buffer="sky130_fd_sc_hd__clkbuf_16",
+    clock_buffers=(
+        "sky130_fd_sc_hd__clkbuf_8",
+        "sky130_fd_sc_hd__clkbuf_4",
+        "sky130_fd_sc_hd__clkbuf_2",
+    ),
+    antenna_diode="sky130_fd_sc_hd__diode_2",
+    fill_cells=("sky130_fd_sc_hd__decap_*", "sky130_fd_sc_hd__fill_*"),
+    extraction_rules=(
+        "$PDK_ROOT/sky130A/libs.tech/librelane/rules.openrcx.sky130A.nom.calibre",
+        "$PDK_ROOT/sky130A/libs.tech/openlane/rules.openrcx.sky130A.nom.calibre",
+    ),
+    end_cap="sky130_fd_sc_hd__decap_3",
+    well_tap="sky130_fd_sc_hd__tapvpwrvgnd_1",
+    well_tap_distance_um=13.0,
+    wires=(
+        WireProperties("met1", 1.20565, 0.172375),
+        WireProperties("met2", 1.22132, 0.136233),
+        WireProperties("met3", 0.166281, 0.214962),
+        WireProperties("met4", 0.168093, 0.148128),
+        WireProperties("met5", 0.0183558, 0.154087),
+    ),
+)
+
+# From gf180mcu/librelane of open_pdks @ b0092e12b440ac400e912f06af5d9c849930409d; the wires
+# from setRC.tcl of the platform gf180 in OpenROAD-flow-scripts
+# @ f37895e9ef53f3bcd7c3cce211cfd516489ef95c.
+GF180MCU_PHYSICAL_RULES = PhysicalRules(
+    site="GF018hv5v_mcu_sc7",
+    pin_layers=("Metal3", "Metal2"),
+    signal_layers=("Metal2", "Metal5"),
+    clock_layers=("Metal2", "Metal5"),
+    wire_estimate_layers=("Metal2", "Metal4"),
+    power_pins=("VDD", "VNW"),
+    ground_pins=("VSS", "VPW"),
+    rail_layer="Metal1",
+    rail_width_um=0.6,
+    straps=(
+        PowerStraps("Metal4", 1.6, 1.7, 16.32, 153.6),
+        PowerStraps("Metal5", 1.6, 1.7, 16.65, 153.18),
+    ),
+    tie_high="gf180mcu_fd_sc_mcu7t5v0__tieh/Z",
+    tie_low="gf180mcu_fd_sc_mcu7t5v0__tiel/ZN",
+    clock_root_buffer="gf180mcu_fd_sc_mcu7t5v0__clkbuf_16",
+    clock_buffers=(
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_8",
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_4",
+        "gf180mcu_fd_sc_mcu7t5v0__clkbuf_2",
+    ),
+    antenna_diode="gf180mcu_fd_sc_mcu7t5v0__antenna",
+    fill_cells=("gf180mcu_fd_sc_mcu7t5v0__fillcap_*", "gf180mcu_fd_sc_mcu7t5v0__fill_*"),
+    extraction_rules=(
+        "$PDK_ROOT/gf180mcuD/libs.tech/librelane/rules.openrcx.gf180mcuD.nom",
+        "$PDK_ROOT/gf180mcuD/libs.tech/openlane/rules.openrcx.gf180mcuD.nom",
+    ),
+    end_cap="gf180mcu_fd_sc_mcu7t5v0__endcap",
+    well_tap="gf180mcu_fd_sc_mcu7t5v0__filltie",
+    well_tap_distance_um=20.0,
+    tracks=(
+        RoutingTracks("Metal1", 0.28, 0.56),
+        RoutingTracks("Metal2", 0.28, 0.56),
+        RoutingTracks("Metal3", 0.28, 0.56),
+        RoutingTracks("Metal4", 0.28, 0.56),
+        RoutingTracks("Metal5", 0.45, 0.9),
+    ),
+    wires=(
+        WireProperties("Metal2", 0.225636, 0.135357),
+        WireProperties("Metal3", 0.225636, 0.146141),
+        WireProperties("Metal4", 0.225637, 0.150688),
+        WireProperties("Metal5", 0.0585545, 0.155595),
+    ),
+)

@@ -14,6 +14,7 @@ implementation ownership is split by responsibility:
 | --- | --- |
 | `liberty_corners` | verified Sky130 and GF180MCU Liberty corner tables and PVT descriptors |
 | `pdk` | PDK presets, path resolution, installation checks, and validation |
+| `physical` | layout rules of the open processes: site, layers, supply grid, clock buffers, wires |
 | `design` | physical-design and stochastic-synthesis parameters |
 | `decks` | Yosys, OpenROAD, SDC, and GDSII scripts |
 | `signoff` | STA/DRC/LVS scripts, PVT corners, OCV, and summaries |
@@ -24,7 +25,8 @@ implementation ownership is split by responsibility:
 | `readiness` | evidence-derived tape-out checklist state |
 
 The modules form an acyclic import graph. All 38 historical definitions retain
-their original qualified names and pickle paths. The package root intentionally
+their original qualified names and pickle paths. The four later classes for layout rules
+are available there too. The package root intentionally
 keeps the narrower one-command API:
 
 ```python
@@ -109,10 +111,90 @@ success. Started by hand as a Yosys script, it stopped at the option that keeps 
 generators apart. Without that option it ran, but the other passes came after the mapping
 to gates and left the netlist of a test design unchanged.
 
+## Place and route
+
+`make pnr` turns the netlist into a layout with OpenROAD, in two steps:
+
+| Step | Reads | Writes |
+| --- | --- | --- |
+| `floorplan` | `synth_<top>.v`, `constraints.sdc` | `<top>_floorplan.odb`: rows, well taps, supply grid and ports |
+| `pnr` | `<top>_floorplan.odb`, `constraints.sdc` | `<top>_final.odb`, `.def`, `.v` and `.spef`: placed cells, clock tree, wires and their resistance and capacitance |
+
+The floorplan ends with an error when a cell does not reach the supply grid. The second
+step first removes the results of an earlier run. It ends with an error, and writes none,
+when the cells do not fit into the core or when the router leaves a design rule or an
+antenna rule broken; `route_drc_<top>.rpt` names the places. These rules are those of the
+technology LEF. They do not replace a check with the full rules of the process.
+
+The power grid joins one supply and one ground net to every cell. A design that names more
+nets in `DesignParams.power_nets` is refused, because no cell would get the others.
+
+Before a wire exists, OpenROAD estimates its resistance and capacitance from the length.
+`PhysicalRules.wires` states both for each layer. The values of the presets come from the
+platforms of OpenROAD-flow-scripts and include what neighbouring wires add. Without them the
+technology LEF gives the values, and those are too small: for the neuron in SKY130 they
+gave 44 % of the capacitance that was extracted after routing. The step then found no load
+above its limit, and the check after routing found 35.
+
+`make pnr THREADS=4` limits the threads of the router. Without it, the router uses all
+processors.
+
+Beside the files of a process, a layout needs names and numbers that no file states in one
+place. Both open processes have them in `PDKConfig.physical_rules`. For another process,
+state them yourself; without them, both scripts end at once and say so:
+
+```python
+from dataclasses import replace
+
+from sc_neurocore.asic_flow.asic_flow import (
+    PDKConfig,
+    PDKType,
+    PhysicalRules,
+    PowerStraps,
+    WireProperties,
+)
+
+rules = PhysicalRules(
+    site="CoreSite",
+    pin_layers=("Metal3", "Metal2"),
+    signal_layers=("Metal2", "Metal5"),
+    clock_layers=("Metal2", "Metal5"),
+    wire_estimate_layers=("Metal2", "Metal5"),
+    power_pins=("VDD",),
+    ground_pins=("VSS",),
+    rail_layer="Metal1",
+    rail_width_um=0.44,
+    straps=(PowerStraps("Metal5", 2.2, 2.0, 13.6, 75.6),),
+    tie_high="cells_tiehi/L_HI",
+    tie_low="cells_tielo/L_LO",
+    clock_root_buffer="cells_buf_16",
+    clock_buffers=("cells_buf_8", "cells_buf_4", "cells_buf_2"),
+    antenna_diode="cells_antennanp",
+    fill_cells=("cells_decap_*", "cells_fill_*"),
+    extraction_rules=("/pdk/extraction.rules",),
+    wires=(WireProperties("Metal2", 0.44, 0.169), WireProperties("Metal5", 0.44, 0.0857)),
+)
+process = replace(
+    PDKConfig.from_pdk_type(PDKType.CUSTOM),
+    liberty_file="/pdk/cells.lib",
+    lef_file="/pdk/cells.lef",
+    tech_lef="/pdk/technology.lef",
+    cell_prefix="cells_",
+    physical_rules=rules,
+)
+```
+
+*Added 2026-12-23:* the layout steps of releases 4.0.0 to 4.3.0 did not work. The
+floorplan script stopped at the first path of the process, never loaded the cells' timing,
+and saved nothing. The next script started without a design. The numbers in both were those
+of SKY130 for every process.
+
 ## Check the timing
 
 `constraints.sdc` states the clock, a budget of a quarter of the period for every input
-and output, and the limits on slopes and fanout. The reset is an input like the others:
+and output, and the limits on slopes and fanout. Setup checks keep a tenth of the period in
+reserve for the spread of the clock. Hold checks keep `DesignParams.hold_uncertainty_ns`,
+because a slower clock gives them no more time. The reset is an input like the others:
 its release is checked at each register. State when it is released, if you know it, in
 nanoseconds after a clock edge:
 
@@ -204,7 +286,7 @@ for removed code.
 ## Verification and benchmark evidence
 
 The focused suite contains 244 tests and covers all 663 statements and 98 branches
-across the 12 package files. Its synthesis and equivalence tests run Yosys, its timing
+across the 13 package files. Its synthesis and equivalence tests run Yosys, its timing
 tests OpenSTA. It locks the historical facade, exclusive symbol ownership, the real
 import DAG, pickle paths, package API, removed false mirrors, clock-port SDC exclusion,
 verified per-PDK Sky130 and GF180MCU Liberty corner tables, fail-closed corner refusals,
