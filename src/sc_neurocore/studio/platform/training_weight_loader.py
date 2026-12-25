@@ -16,6 +16,15 @@ from io import BytesIO
 from sc_neurocore.studio.platform.training_weights import (
     STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION,
 )
+from sc_neurocore.studio.training_refusals import (
+    STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NO_CHECKPOINT,
+    STORED_WEIGHTS_NO_MODEL,
+    STORED_WEIGHTS_RESUME,
+    STORED_WEIGHTS_SCHEMA,
+    STORED_WEIGHTS_UNREADABLE,
+    TrainingRefusal,
+)
 
 
 def load_training_weight_state_dict(payload: bytes) -> Mapping[str, object]:
@@ -31,7 +40,7 @@ def load_training_weight_state_dict(payload: bytes) -> Mapping[str, object]:
 
     Parameters
     ----------
-    payload:
+    payload : bytes
         Raw bytes of a ``studio.training.torch-state-dict.v1`` checkpoint that
         was produced by the Studio Training Monitor and already passed digest
         verification.
@@ -43,28 +52,27 @@ def load_training_weight_state_dict(payload: bytes) -> Mapping[str, object]:
 
     Raises
     ------
-    ValueError
+    TrainingRefusal
         If the payload cannot be safely deserialized, does not carry the
         expected schema, or does not contain a string-keyed model state
         dictionary.
     """
-
     import torch  # local import: torch is an optional research dependency.
 
     try:
         loaded = torch.load(BytesIO(payload), weights_only=True, map_location="cpu")
     except Exception as exc:  # torch raises many concrete deserialization types.
-        raise ValueError("Training weight payload could not be deserialized.") from exc
+        raise TrainingRefusal(STORED_WEIGHTS_UNREADABLE) from exc
     if not isinstance(loaded, Mapping):
-        raise ValueError("Training weight payload is not a checkpoint object.")
+        raise TrainingRefusal(STORED_WEIGHTS_NO_CHECKPOINT)
     if loaded.get("schema_version") != STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION:
-        raise ValueError("Training weight payload schema is unsupported.")
+        raise TrainingRefusal(STORED_WEIGHTS_SCHEMA)
     state_dict = loaded.get("model_state_dict")
     if not isinstance(state_dict, Mapping) or not state_dict:
-        raise ValueError("Training weight payload is missing a model state dict.")
+        raise TrainingRefusal(STORED_WEIGHTS_NO_MODEL)
     for key in state_dict:
         if not isinstance(key, str) or not key:
-            raise ValueError("Training weight payload has an invalid state key.")
+            raise TrainingRefusal(STORED_WEIGHTS_KEY)
     return dict(state_dict)
 
 
@@ -78,7 +86,7 @@ def load_training_resume_block(payload: bytes) -> Mapping[str, object]:
 
     Parameters
     ----------
-    payload:
+    payload : bytes
         Raw bytes of a checkpoint that already passed digest verification.
 
     Returns
@@ -90,26 +98,25 @@ def load_training_resume_block(payload: bytes) -> Mapping[str, object]:
 
     Raises
     ------
-    ValueError
+    TrainingRefusal
         The payload cannot be safely deserialized or carries an unsupported
         schema.
     """
-
     import torch  # local import: torch is an optional research dependency.
 
     try:
         loaded = torch.load(BytesIO(payload), weights_only=True, map_location="cpu")
     except Exception as exc:  # torch raises many concrete deserialization types.
-        raise ValueError("Training weight payload could not be deserialized.") from exc
+        raise TrainingRefusal(STORED_WEIGHTS_UNREADABLE) from exc
     if not isinstance(loaded, Mapping):
-        raise ValueError("Training weight payload is not a checkpoint object.")
+        raise TrainingRefusal(STORED_WEIGHTS_NO_CHECKPOINT)
     if loaded.get("schema_version") != STUDIO_TRAINING_TORCH_STATE_DICT_SCHEMA_VERSION:
-        raise ValueError("Training weight payload schema is unsupported.")
+        raise TrainingRefusal(STORED_WEIGHTS_SCHEMA)
     resume = loaded.get("resume_state")
     if resume is None:
         return {}
     if not isinstance(resume, Mapping):
-        raise ValueError("Training weight payload has an invalid resume block.")
+        raise TrainingRefusal(STORED_WEIGHTS_RESUME)
     return dict(resume)
 
 

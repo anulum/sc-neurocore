@@ -1122,7 +1122,6 @@
 "src/sc_neurocore/studio/platform/training_config_storage.py" = { DOC105 = 2, DOC203 = 2 }
 "src/sc_neurocore/studio/platform/training_evidence.py" = { D202 = 13, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
 "src/sc_neurocore/studio/platform/training_process.py" = { DOC105 = 2, DOC109 = 2, DOC110 = 2, DOC503 = 1 }
-"src/sc_neurocore/studio/platform/training_weight_loader.py" = { D202 = 2, DOC105 = 2, DOC109 = 2, DOC110 = 2 }
 "src/sc_neurocore/studio/platform/training_weights.py" = { DOC105 = 9, DOC109 = 9, DOC110 = 9, DOC503 = 6, DOC601 = 3, DOC603 = 3 }
 "src/sc_neurocore/studio/precision_compare.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/presets.py" = { DOC203 = 2 }

@@ -12,8 +12,9 @@ Workers may select a finite code; its public wording belongs to this source.
 Unknown codes, legacy output and arbitrary text never acquire authored status.
 Cross-domain failures outside this vocabulary use the fixed fallback while
 their diagnostic text remains in custody. The training reasons that tell the
-caller how to start the run again are part of the vocabulary; no other
-training reason crosses the process boundary.
+caller how to start the run again, and those for which stored weights cannot
+be loaded, are part of the vocabulary; no other training reason crosses the
+process boundary.
 """
 
 from sc_neurocore.refusals import AuthoredRefusal
@@ -29,6 +30,12 @@ from sc_neurocore.studio.recording_refusals import (
     RECORDING_SEED_CHANGED,
 )
 from sc_neurocore.studio.training_refusals import (
+    STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NO_CHECKPOINT,
+    STORED_WEIGHTS_NO_MODEL,
+    STORED_WEIGHTS_RESUME,
+    STORED_WEIGHTS_SCHEMA,
+    STORED_WEIGHTS_UNREADABLE,
     TRAINING_SPLIT_EMPTY,
     TRAINING_THRESHOLD_DIVERGED,
     TRAINING_WEIGHT_DIVERGED,
@@ -122,6 +129,12 @@ _MESSAGES = {
     "training_validation_empty": VALIDATION_SPLIT_EMPTY,
     "training_weight_diverged": TRAINING_WEIGHT_DIVERGED,
     "training_threshold_diverged": TRAINING_THRESHOLD_DIVERGED,
+    "stored_weights_unreadable": STORED_WEIGHTS_UNREADABLE,
+    "stored_weights_no_checkpoint": STORED_WEIGHTS_NO_CHECKPOINT,
+    "stored_weights_schema": STORED_WEIGHTS_SCHEMA,
+    "stored_weights_no_model": STORED_WEIGHTS_NO_MODEL,
+    "stored_weights_key": STORED_WEIGHTS_KEY,
+    "stored_weights_resume": STORED_WEIGHTS_RESUME,
     "dataset_export": "The selected signed DVS dataset could not be exported.",
     "recording_source": "Recording source is unavailable or exceeds its limit.",
     "recording_result_size": "Recording result exceeds its configured size limit.",

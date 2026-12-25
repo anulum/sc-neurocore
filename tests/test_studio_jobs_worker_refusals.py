@@ -19,6 +19,15 @@ from sc_neurocore.studio.platform.jobs_worker_refusals import (
     worker_job_error,
     worker_refusal_code,
 )
+from sc_neurocore.studio.training_refusals import (
+    STORED_WEIGHTS_KEY,
+    STORED_WEIGHTS_NO_CHECKPOINT,
+    STORED_WEIGHTS_NO_MODEL,
+    STORED_WEIGHTS_RESUME,
+    STORED_WEIGHTS_SCHEMA,
+    STORED_WEIGHTS_UNREADABLE,
+    TrainingRefusal,
+)
 
 
 @pytest.mark.parametrize(
@@ -42,6 +51,26 @@ def test_graph_codes_render_only_fixed_source_owned_messages(code: str, message:
         diagnostic=diagnostic,
     )
     assert str(projected) == diagnostic
+    assert public_job_error(projected) == message
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        STORED_WEIGHTS_KEY,
+        STORED_WEIGHTS_NO_CHECKPOINT,
+        STORED_WEIGHTS_NO_MODEL,
+        STORED_WEIGHTS_RESUME,
+        STORED_WEIGHTS_SCHEMA,
+        STORED_WEIGHTS_UNREADABLE,
+    ],
+)
+def test_the_state_of_stored_weights_reaches_the_public_side(message: str) -> None:
+    """A restore and an attach name why the stored weights cannot be loaded."""
+    code = worker_refusal_code(TrainingRefusal(message))
+    projected = worker_job_error(
+        {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": code}, diagnostic="private"
+    )
     assert public_job_error(projected) == message
 
 

@@ -24,6 +24,12 @@ TRAINING_THRESHOLD_DIVERGED = (
     "The training diverged: a firing threshold of the network is no longer a finite number "
     "above zero. Start again with a lower learning rate."
 )
+STORED_WEIGHTS_UNREADABLE = "Training weight payload could not be deserialized."
+STORED_WEIGHTS_NO_CHECKPOINT = "Training weight payload is not a checkpoint object."
+STORED_WEIGHTS_SCHEMA = "Training weight payload schema is unsupported."
+STORED_WEIGHTS_NO_MODEL = "Training weight payload is missing a model state dict."
+STORED_WEIGHTS_KEY = "Training weight payload has an invalid state key."
+STORED_WEIGHTS_RESUME = "Training weight payload has an invalid resume block."
 
 
 class TrainingRefusal(AuthoredRefusal):

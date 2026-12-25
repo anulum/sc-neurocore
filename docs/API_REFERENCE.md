@@ -65584,7 +65584,7 @@ Mapping&#91;str, object&#93;
 
 Raises
 ------
-ValueError
+TrainingRefusal
     If the payload cannot be safely deserialized, does not carry the
     expected schema, or does not contain a string-keyed model state
     dictionary.
@@ -65611,7 +65611,7 @@ Mapping&#91;str, object&#93;
 
 Raises
 ------
-ValueError
+TrainingRefusal
     The payload cannot be safely deserialized or carries an unsupported
     schema.
 

@@ -161,7 +161,14 @@ def build_training_weights_router(context: StudioApiContext) -> APIRouter:
             raise HTTPException(status_code=503, detail="studio_job_wait_exceeded")
         if completed.status == "timed_out":
             raise HTTPException(status_code=504, detail="studio_job_timed_out")
-        raise HTTPException(status_code=500, detail="studio_job_failed")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": "studio_job_failed",
+                "message": completed.public_error or f"Studio job ended as {completed.status}.",
+                "job_id": completed.job_id,
+            },
+        )
 
     @router.post("/api/studio/training/weight-restore/attach")
     @_training_request

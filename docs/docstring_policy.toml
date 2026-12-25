@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5989
+expected_file_count = 5990
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -23987,3 +23987,7 @@ rationale = "Name the closed list of reasons for refusing a recording."
 [[file]]
 path = "tests/test_cli_codec_refusals.py"
 rationale = "Damage recordings anywhere and require a typed refusal."
+
+[[file]]
+path = "src/sc_neurocore/studio/platform/training_weight_loader.py"
+rationale = "Describe the restricted reading of stored weights and its refusals."

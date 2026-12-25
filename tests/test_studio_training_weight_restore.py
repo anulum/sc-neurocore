@@ -11,6 +11,14 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import signal
+import subprocess
+import sys
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from io import BytesIO
 from pathlib import Path
 from typing import cast
@@ -27,6 +35,11 @@ from sc_neurocore.studio.platform import (
     StudioJobManager,
     StudioRuntimeSettings,
     write_training_weight_checkpoint,
+)
+from sc_neurocore.studio.platform.jobs_failures import GENERIC_JOB_FAILURE
+from sc_neurocore.studio.platform.training_weights import (
+    TRAINING_WEIGHT_ARTIFACT_PATH,
+    TRAINING_WEIGHT_METADATA_ARTIFACT_PATH,
 )
 
 _CONFIG = {"dataset": "synthetic", "epochs": 2}
@@ -91,6 +104,13 @@ def _submit_training_source(
             "weight_checkpoint": weight_checkpoint,
         }
 
+    return _complete_training(manager, task)
+
+
+def _complete_training(
+    manager: StudioJobManager, task: Callable[[StudioJobContext], dict[str, object]]
+) -> str:
+    """Run ``task`` as a training job to its end and return the id of the job."""
     submitted = manager.submit(
         kind="training",
         owner="studio-training",
@@ -102,10 +122,56 @@ def _submit_training_source(
     return completed.job_id
 
 
-def test_weight_restore_materializes_completed_training_job(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
-) -> None:
-    """Restore verified weights without loading web routers in the worker."""
+def restore_and_name_the_imports_of_the_worker(root: Path) -> None:
+    """Restore weights in a Studio of this process, whose workers list what they import."""
+    client = _build_client(root)
+    source_job_id = _submit_training_source(
+        _job_manager(client), weights_bytes=_torch_weights_bytes(), config=_CONFIG
+    )
+    os.environ["PYTHONPROFILEIMPORTTIME"] = "1"
+    response = client.post(
+        "/api/studio/training/weight-restore", json={"source_job_id": source_job_id}
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_the_restore_worker_loads_no_web_router(tmp_path: Path) -> None:
+    """The worker reads the weights without the web framework or the routes of the service."""
+    pytest.importorskip("torch")
+    root = Path(__file__).resolve().parents[1]
+    program = (
+        "import pathlib, sys; "
+        "from tests.test_studio_training_weight_restore import "
+        "restore_and_name_the_imports_of_the_worker as restore; "
+        "restore(pathlib.Path(sys.argv[1]))"
+    )
+    finished = subprocess.run(
+        [sys.executable, "-c", program, str(tmp_path)],
+        cwd=root,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join([str(root / "src"), str(root)])},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert finished.returncode == 0, finished.stderr
+
+    imported = {
+        line.rsplit("|", 1)[-1].strip()
+        for line in finished.stderr.splitlines()
+        if line.startswith("import time:") and "|" in line
+    }
+    router_imports = imported - {"sc_neurocore.studio.api.training_weight_jobs"}
+    assert not {
+        name
+        for name in router_imports
+        if name.startswith(("fastapi.", "sc_neurocore.studio.api.")) or name == "fastapi"
+    }
+    assert "sc_neurocore.studio.platform.training_weight_loader" in imported
+
+
+def test_weight_restore_materializes_completed_training_job(tmp_path: Path) -> None:
+    """The answer names the verified weights and the job that restored them."""
     pytest.importorskip("torch")
     client = _build_client(tmp_path)
     manager = _job_manager(client)
@@ -116,27 +182,12 @@ def test_weight_restore_materializes_completed_training_job(
         config=_CONFIG,
     )
 
-    with monkeypatch.context() as worker_environment:
-        worker_environment.setenv("PYTHONPROFILEIMPORTTIME", "1")
-        response = client.post(
-            "/api/studio/training/weight-restore",
-            json={"source_job_id": source_job_id},
-        )
+    response = client.post(
+        "/api/studio/training/weight-restore",
+        json={"source_job_id": source_job_id},
+    )
 
     assert response.status_code == 200, response.text
-
-    imported = {
-        line.rsplit("|", 1)[-1].strip()
-        for line in capfd.readouterr().err.splitlines()
-        if line.startswith("import time:") and "|" in line
-    }
-    router_imports = imported - {"sc_neurocore.studio.api.training_weight_jobs"}
-    assert not {
-        name
-        for name in router_imports
-        if name.startswith(("fastapi.", "sc_neurocore.studio.api.")) or name == "fastapi"
-    }
-    assert "sc_neurocore.studio.platform.training_weight_loader" in imported
     body = response.json()
     record = manager.record(body["job_id"])
     assert record.execution_model == "process"
@@ -180,13 +231,119 @@ def test_weight_restore_rejects_digest_valid_unloadable_checkpoint(tmp_path: Pat
             "/api/studio/training/weight-restore", json={"source_job_id": source_job_id}
         )
         assert response.status_code == 500
-        assert response.json()["detail"] == "studio_job_failed"
         jobs = [job for job in manager.list_records() if job.job_id != source_job_id]
         assert len(jobs) == 1
+        assert response.json()["detail"] == {
+            "error": "studio_job_failed",
+            "message": "Training weight payload could not be deserialized.",
+            "job_id": jobs[0].job_id,
+        }
         assert jobs[0].execution_model == "process"
         assert jobs[0].status == "failed"
         assert jobs[0].result is None
         assert not jobs[0].artifacts
+
+
+def test_weight_restore_keeps_a_private_reason_private(tmp_path: Path) -> None:
+    """A failure without public words, here metadata nested too deeply, keeps its text."""
+    pytest.importorskip("torch")
+    weights_bytes = _torch_weights_bytes()
+    with _build_client(tmp_path) as client:
+        manager = _job_manager(client)
+        stored = manager.record(
+            _submit_training_source(manager, weights_bytes=weights_bytes, config=_CONFIG)
+        )
+        assert stored.result is not None
+        checkpoint = stored.result["weight_checkpoint"]
+        assert isinstance(checkpoint, dict)
+
+        def task(context: StudioJobContext) -> dict[str, object]:
+            metadata = context.write_artifact(
+                TRAINING_WEIGHT_METADATA_ARTIFACT_PATH, "[" * 200_000 + "]" * 200_000
+            )
+            weights = context.write_artifact(TRAINING_WEIGHT_ARTIFACT_PATH, weights_bytes)
+            entries = {
+                "metadata_artifact": metadata.to_public_dict(),
+                "weights_artifact": weights.to_public_dict(),
+            }
+            return {"training_status": "completed", "weight_checkpoint": {**checkpoint, **entries}}
+
+        source_job_id = _complete_training(manager, task)
+        response = client.post(
+            "/api/studio/training/weight-restore", json={"source_job_id": source_job_id}
+        )
+        assert response.status_code == 500
+        failed = manager.record(response.json()["detail"]["job_id"])
+        assert failed.error is not None
+        assert failed.error not in response.text
+        assert response.json()["detail"] == {
+            "error": "studio_job_failed",
+            "message": GENERIC_JOB_FAILURE,
+            "job_id": failed.job_id,
+        }
+
+
+def _kill_worker(client: TestClient, job_id: str) -> None:
+    """End the worker of the job the way the kernel does when memory runs out."""
+    workers: list[int] = []
+    deadline = time.monotonic() + 30.0
+    while not workers and time.monotonic() < deadline:
+        for process in Path("/proc").glob("[0-9]*"):
+            with suppress(FileNotFoundError, ProcessLookupError):
+                if job_id in (process / "cmdline").read_text(errors="replace"):
+                    workers.append(int(process.name))
+        time.sleep(0.01)
+    (worker,) = workers
+    os.kill(worker, signal.SIGKILL)
+
+
+def _cancel_job(client: TestClient, job_id: str) -> None:
+    """Cancel the job through the service."""
+    assert client.post(f"/api/studio/jobs/{job_id}/cancel").status_code == 200
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="finds the worker in the process table")
+@pytest.mark.parametrize(
+    ("end", "message"),
+    [
+        (_kill_worker, "Studio process worker did not write a result."),
+        (_cancel_job, "Studio job ended as cancelled."),
+    ],
+)
+def test_weight_restore_says_how_its_job_ended(
+    tmp_path: Path, end: Callable[[TestClient, str], None], message: str
+) -> None:
+    """A restore whose worker is killed or cancelled answers with the reason of the job."""
+    pytest.importorskip("torch")
+    with _build_client(tmp_path) as client, ThreadPoolExecutor(1) as requests:
+        manager = _job_manager(client)
+        source_job_id = _submit_training_source(
+            manager, weights_bytes=_torch_weights_bytes(), config=_CONFIG
+        )
+        answer = requests.submit(
+            client.post,
+            "/api/studio/training/weight-restore",
+            json={"source_job_id": source_job_id},
+        )
+        running: list[str] = []
+        deadline = time.monotonic() + 30.0
+        while not running and time.monotonic() < deadline:
+            running = [
+                job.job_id
+                for job in manager.list_records()
+                if job.job_id != source_job_id and job.status == "running"
+            ]
+            time.sleep(0.01)
+        (job_id,) = running
+        end(client, job_id)
+        response = answer.result(timeout=60.0)
+
+    assert response.status_code == 500
+    assert response.json()["detail"] == {
+        "error": "studio_job_failed",
+        "message": message,
+        "job_id": job_id,
+    }
 
 
 def test_weight_restore_rejects_job_without_weights(tmp_path: Path) -> None:

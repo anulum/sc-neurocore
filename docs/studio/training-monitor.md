@@ -602,7 +602,25 @@ is invalid. These lifecycle routes preserve deliberately written training
 refusals; unmarked input faults return `422` with `Invalid input`. Unreadable
 stored ledger data returns `500` with `Internal error`, retaining the data for
 operator repair. HTTP field validation retains its normal FastAPI error shape.
-Worker failures keep the fixed `studio_job_failed` response.
+
+A restore job that fails is answered with `500`, the fixed code, the public
+reason of the job and its id:
+
+```json
+{
+  "detail": {
+    "error": "studio_job_failed",
+    "message": "Training weight payload could not be deserialized.",
+    "job_id": "sj_restore_..."
+  }
+}
+```
+
+The reason names stored weights that cannot be loaded, a worker that ended
+without a result, or a cancelled job; any other fault reads `Studio job
+failed.` The diagnostic text stays with the operator. An attach whose stored
+weights cannot be loaded reports the same reason as the `error` of its job.
+
 The evidence object can be supplied to
 `POST /api/studio/evidence/bundle` under `weight_restore_results` to preserve it
 in an evidence bundle.
