@@ -55,6 +55,13 @@ describe("axisTicks", () => {
     expect(numbers(-0.3, 0.3, 6)).toEqual(["-0.3", "-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3"]);
   });
 
+  it("numbers an axis that runs downwards from its beginning as well", () => {
+    expect(numbers(-0.4, -5)).toEqual(["-1", "-2", "-3", "-4", "-5"]);
+    expect(axisTicks(10, 0, 4)).toEqual(axisTicks(0, 10, 4).reverse());
+    expect(axisTicks(-Infinity, Infinity, 4)).toEqual([]);
+    expect(axisTicks(Infinity, -Infinity, 4)).toEqual([]);
+  });
+
   it("tells the gridlines of a narrow axis apart", () => {
     // Three digits, or two places, gave every line of these axes the same number.
     expect(numbers(-65.004, -65)).toEqual(["-65.004", "-65.003", "-65.002", "-65.001", "-65.000"]);

@@ -227,6 +227,19 @@ describe("drawHeatmapView", () => {
     expect(drawing.texts.filter(({ text }) => text === "a" || text === "b").map(({ text, upwards }) => [text, upwards])).toEqual([["b", true], ["a", false]]);
   });
 
+  it("numbers both axes also where a parameter is swept downwards", () => {
+    const drawing = draw(drawHeatmapView, { ...map, x_values: [-1, -7], y_values: [-2, -10] });
+
+    // The first value stands at the left and at the bottom, and each number at its place between.
+    const numbers = drawing.texts.filter(({ text }) => /^-\d+$/.test(text));
+    const below = numbers.filter(({ at: [, y] }) => y > 268), beside = numbers.filter(({ at: [, y] }) => y <= 268);
+    expect(below.map(({ text }) => text)).toEqual(["-1", "-2", "-3", "-4", "-5", "-6", "-7"]);
+    expect(beside.map(({ text }) => text)).toEqual(["-4", "-6", "-8"]);
+    // The last one is moved to the left, so that it ends on the canvas.
+    below.slice(0, 6).forEach(({ at: [x], width }, i) => { expect(x + width / 2).toBeCloseTo(52 + 56 * i, 2); });
+    beside.forEach(({ at: [, y] }, i) => { expect(y).toBeCloseTo(268 - 61.5 * (i + 1) + 3, 2); });
+  });
+
   it("distinguishes a missing row from measured silence and labels the measured range", () => {
     const drawing = draw(drawHeatmapView, { ...map, rates: [[0, 10]] });
 

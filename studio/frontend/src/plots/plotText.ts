@@ -105,19 +105,21 @@ function decade(value: number): number {
  * Each number has the decimal places its step needs, so two gridlines never
  * bear the same number, however narrow the range. Numbers that would be long
  * are written with a power of ten when that is shorter, all of an axis alike.
+ * An axis may run downwards, as the sweep of a parameter below zero does.
  *
- * @param min - The lowest value on the axis.
- * @param max - The highest value on the axis.
+ * @param from - The value the axis begins with.
+ * @param to - The value it ends with.
  * @param count - Approximate number of ticks desired.
- * @returns The ticks, ascending; none where two samples are too close for a step between them,
- *   or where the axis has no end.
+ * @returns The ticks, from the beginning of the axis to its end; none where two samples are too close for a
+ *   step between them, or where the axis has no end.
  */
-export function axisTicks(min: number, max: number, count: number): AxisTick[] {
+export function axisTicks(from: number, to: number, count: number): AxisTick[] {
+  if (to < from) return axisTicks(to, from, count).reverse();
   const values: number[] = [];
-  if (!Number.isFinite(max - min)) return [];
-  const step = niceStep(max - min, count);
+  if (!Number.isFinite(to - from)) return [];
+  const step = niceStep(to - from, count);
   // Counted in steps, so that no rounding error adds up; a tick a rounding error outside the range is on its edge.
-  for (let k = Math.ceil(min / step - 1e-9); k * step <= max + step * 1e-9; k += 1) {
+  for (let k = Math.ceil(from / step - 1e-9); k * step <= to + step * 1e-9; k += 1) {
     // Neighbouring samples may be closer than one step can advance at this magnitude: never stay on one line.
     if (k + 1 === k) break;
     values.push(k * step);

@@ -174,6 +174,12 @@ const views: Record<string, Draw> = {
       rates: [[0.0625], [3, 1234.5]], rate_min: 0.0625, rate_max: 1234.5,
     });
   },
+  "a heatmap of two parameters below zero": (ctx, frame) => {
+    drawHeatmapView(ctx, frame, {
+      analysis_metadata, param_x: "a", param_y: "b", x_values: [-0.0004, -0.005], y_values: [-12_000, -120_000],
+      rates: [[1, 2], [3, 4]], rate_min: 1, rate_max: 4,
+    });
+  },
   "a spike-triggered average": (ctx, frame) => {
     drawSpikeTriggeredAverageView(ctx, frame, { variable: "v", time_ms: [-50, -25, 0], average: [0, 1, 2], n_spikes: 12_345, left_out: 1, half_window_ms: 2.5 });
   },
