@@ -21,6 +21,7 @@ import type {
 import type { TrainingWeightRestoreVerification } from "../trainingRestore";
 import { useStudioStore } from "../stores/studio";
 import { buildTrainingEvidenceModel, type TrainingEvidenceModel } from "../trainingEvidence";
+import { axisTicks } from "../plots/plotText";
 import { markRender } from "../renderTiming";
 import EvidenceSummaryStrip from "./EvidenceSummaryStrip";
 import { epochsToContinue } from "../trainingResume";
@@ -106,14 +107,13 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
       <text x={2} y={pad.top + ph / 2} fill="var(--text-muted)" fontSize={CHART_FONT_PX} textAnchor="middle" transform={`rotate(-90, 8, ${pad.top + ph / 2})`}>{yLabel}</text>
       <text x={pad.left + pw / 2} y={height - 2} fill="var(--text-muted)" fontSize={CHART_FONT_PX} textAnchor="middle">epoch</text>
       {/* Y ticks */}
-      {[0, 0.5, 1].map((frac) => {
-        const val = yMin + frac * yRange;
-        const y = toY(val);
+      {axisTicks(yMin, yMin + yRange, 3).map(({ value, text }) => {
+        const y = toY(value);
         return (
-          <g key={frac}>
+          <g key={text} data-axis="y">
             <line x1={pad.left - 3} y1={y} x2={pad.left} y2={y} stroke="var(--border)" />
             <text x={pad.left - 5} y={y + 4} fill="var(--text-muted)" fontSize={CHART_FONT_PX} textAnchor="end">
-              {val < 1 ? val.toFixed(3) : val.toFixed(1)}
+              {text}
             </text>
           </g>
         );
@@ -128,7 +128,10 @@ function MetricChart({ data, xKey, yKeys, colors, height, yLabel }: {
       {/* Lines */}
       {yKeys.map((key, ki) => {
         const pts = data.map((d) => ({ x: d[xKey] as number, y: d[key] as number }));
-        if (pts.length < 2) return null;
+        // One epoch makes no line.
+        if (pts.length === 1) {
+          return pts.map(({ x, y }) => <circle key={key} cx={toX(x)} cy={toY(y)} r={3} fill={colors[ki]} />);
+        }
         const path = pts.map((p, i) => `${i === 0 ? "M" : "L"}${toX(p.x).toFixed(1)},${toY(p.y).toFixed(1)}`).join(" ");
         return <path key={key} d={path} fill="none" stroke={colors[ki]} strokeWidth={1.5} />;
       })}

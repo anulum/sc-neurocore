@@ -111,7 +111,7 @@ neuron models:
 
 The monitor displays four live panels:
 
-1. **Loss Curve** — train loss (blue) and val loss (red) per epoch
+1. **Loss Curve** — train loss (blue) and val loss (red) per epoch; a run of one epoch shows a point for each
 2. **Accuracy Curve** — train accuracy (green) and val accuracy (purple)
 3. **Layer Spike Rates** — horizontal bar per spiking layer, showing
    mean firing rate as percentage
