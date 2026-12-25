@@ -399,6 +399,13 @@ div.auth-control {
   margin: 0 12px 12px;
 }
 
+/* What a section says about its own figures, without the weight of a warning. */
+.admin-note {
+  margin: 0 12px 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
 .admin-warning {
   margin: 0 12px 12px;
   padding: 8px;

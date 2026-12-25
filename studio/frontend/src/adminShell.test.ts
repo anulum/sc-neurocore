@@ -85,6 +85,7 @@ const auditExport: StudioAuditExport = {
       timestamp_utc: "2026-06-19T20:01:00Z",
     },
   ],
+  retained_event_count: 37,
   schema_version: "studio.audit.export.v1",
   sink_type: "jsonl",
   truncated: true,
@@ -423,6 +424,7 @@ describe("admin shell model", () => {
       latestIdentityLifecycleAction: null,
       sinkType: "jsonl",
       total: 2,
+      retained: 37,
       truncated: true,
     });
   });

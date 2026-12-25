@@ -536,6 +536,29 @@ describe("the audit log", () => {
     } finally { await rename(aside, log); }
   }, 60_000);
 
+  it("says what its numbers count once it holds more events than an export", async () => {
+    const log = join(server.root, "audit.jsonl"), aside = join(server.root, "audit-aside.jsonl");
+    const note = () => [...section("Audit").querySelectorAll(".admin-note")].map(({ textContent }) => textContent);
+    await expect(loginStudioBrowserUser("bob", "wrong")).rejects.toThrow();
+    const refusal = (await readFile(log, "utf-8")).trimEnd().split("\n").at(-1) ?? "";
+    await rename(log, aside);
+    // With the first export itself these are the hundred events that an export holds.
+    await writeFile(log, `${refusal}\n`.repeat(99), "utf-8");
+    try {
+      button("Export audit events").click();
+      await shows(() => figures("Audit").Events === "100");
+      await settled();
+      expect([figures("Audit").Denied, note()]).toEqual(["99", []]);
+
+      button("Export audit events").click();
+      await shows(() => figures("Audit").Denied === "98");
+      await settled();
+      expect([figures("Audit").Events, note()]).toEqual(["100", ["Counted are the newest 100 of the 101 events in the log."]]);
+      const held = (await readFile(log, "utf-8")).trimEnd().split("\n");
+      expect([held.length, held.filter((row) => row.includes('"decision":"deny"')).length]).toEqual([101, 99]);
+    } finally { await rename(aside, log); }
+  }, 60_000);
+
   it("that cannot be read is called unhealthy with the reason, and an export says that it failed", async () => {
     await withoutAuditLog(async () => {
       button("Refresh audit status").click();

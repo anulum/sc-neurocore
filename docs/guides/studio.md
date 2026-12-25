@@ -1390,7 +1390,8 @@ remain separate from SCPN Studio host admission, capability declarations,
 rollback and installed-backend acceptance.
 
 The Admin panel loads path-free audit health at startup and can request the
-admin-gated audit export endpoint. Development-preview policy mode can still
+admin-gated audit export endpoint. It asks for the newest 100 events and counts
+those; when the log holds more, it says so beside the counts. Development-preview policy mode can still
 use `X-Studio-Principal` plus the `studio.admin` role. A configured identity
 store requires `SC_NEUROCORE_STUDIO_ENFORCE_ROUTE_POLICIES=true` and
 `SC_NEUROCORE_STUDIO_ALLOW_HEADER_PRINCIPAL=false`. Configure

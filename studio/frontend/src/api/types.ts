@@ -988,8 +988,11 @@ export interface StudioAuditEvent {
  */
 export interface StudioAuditExport {
   configured: boolean;
+  /** How many events this export holds. */
   event_count: number;
   events: StudioAuditEvent[];
+  /** How many events the log holds. */
+  retained_event_count: number;
   schema_version: string;
   sink_type: string;
   truncated: boolean;

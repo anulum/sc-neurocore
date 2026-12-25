@@ -92,7 +92,11 @@ export interface AdminAuditModel {
   latestBrowserAuthAction: string | null;
   latestIdentityLifecycleAction: string | null;
   sinkType: string;
+  /** How many events the export holds, which every other count is of. */
   total: number;
+  /** How many events the log holds. */
+  retained: number;
+  /** Whether the log holds events that the export left out. */
   truncated: boolean;
 }
 
@@ -335,6 +339,7 @@ export function buildAdminShellModel(input: AdminShellInput): AdminShellModel {
       latestIdentityLifecycleAction: auditSummary.latestIdentityLifecycleAction,
       sinkType: auditStatus?.sink_type ?? (input.auditExport === null ? "unknown" : auditSummary.sinkType),
       total: auditSummary.total,
+      retained: auditSummary.retained,
       truncated: auditSummary.truncated,
     },
     auditArchive: buildAuditArchiveModel(

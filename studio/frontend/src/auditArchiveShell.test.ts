@@ -57,6 +57,7 @@ function auditExport(overrides: Partial<StudioAuditExport> = {}): StudioAuditExp
     configured: overrides.configured ?? true,
     event_count: overrides.event_count ?? 1,
     events: overrides.events ?? [],
+    retained_event_count: overrides.retained_event_count ?? 1,
     schema_version: overrides.schema_version ?? "studio.audit.export.v1",
     sink_type: overrides.sink_type ?? "jsonl",
     truncated: overrides.truncated ?? false,

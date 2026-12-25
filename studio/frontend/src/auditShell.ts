@@ -43,7 +43,10 @@ import type {
  * counted apart, the latest action in each, and a headline.
  */
 export interface AuditExportSummary {
+  /** How many events the export holds, which every other count is of. */
   total: number;
+  /** How many events the log holds. */
+  retained: number;
   allowed: number;
   denied: number;
   browserAuth: number;
@@ -172,10 +175,9 @@ export type AuditArchiveStatePatch =
  * `unavailable` -- not as an empty log. A deployment with no audit sink and one
  * with an empty one are different states and the panel says which.
  *
- * The totals come from the export's own `event_count` while the breakdowns
- * count the events in hand. They differ when the export is truncated, and the
- * `truncated` flag is carried through so the panel can say so rather than
- * quietly showing a smaller number.
+ * An export holds the newest events up to a limit, and every count is of those.
+ * When it is truncated, the log holds more: the number of events in the log
+ * goes with the `truncated` flag, so that the panel can say what it counted.
  *
  * @param exportPayload - The export, or `null` when none arrived.
  * @returns The summary.
@@ -186,6 +188,7 @@ export function summarizeAuditExport(
   if (exportPayload === null) {
     return {
       total: 0,
+      retained: 0,
       allowed: 0,
       denied: 0,
       browserAuth: 0,
@@ -230,6 +233,7 @@ export function summarizeAuditExport(
 
   return {
     total: exportPayload.event_count,
+    retained: exportPayload.retained_event_count,
     allowed,
     denied,
     browserAuth: browserAuthEvents.length,

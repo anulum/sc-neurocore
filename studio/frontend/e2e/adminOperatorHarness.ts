@@ -142,6 +142,7 @@ export const auditExport = {
       timestamp_utc: "2026-06-20T00:00:00Z",
     },
   ],
+  retained_event_count: 1,
   schema_version: "studio.audit.export.v1",
   sink_type: "jsonl",
   truncated: false,

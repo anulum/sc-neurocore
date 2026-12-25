@@ -65,6 +65,7 @@ function auditExport(overrides: Partial<StudioAuditExport> = {}): StudioAuditExp
     configured: overrides.configured ?? true,
     event_count: overrides.event_count ?? 1,
     events: overrides.events ?? [auditEvent()],
+    retained_event_count: overrides.retained_event_count ?? 1,
     schema_version: overrides.schema_version ?? "studio.audit.export.v1",
     sink_type: overrides.sink_type ?? "jsonl",
     truncated: overrides.truncated ?? false,
@@ -150,13 +151,15 @@ describe("audit shell state contract", () => {
           timestamp_utc: "2026-06-19T18:04:00Z",
         }),
       ],
+      retained_event_count: 41,
       schema_version: "studio.audit.export.v1",
       sink_type: "jsonl",
-      truncated: false,
+      truncated: true,
     };
 
     expect(summarizeAuditExport(exportPayload)).toEqual({
       total: 6,
+      retained: 41,
       allowed: 3,
       denied: 3,
       browserAuth: 1,
@@ -165,7 +168,7 @@ describe("audit shell state contract", () => {
       identityLifecycle: 2,
       identityLifecycleAllowed: 1,
       identityLifecycleDenied: 1,
-      truncated: false,
+      truncated: true,
       sinkType: "jsonl",
       latestAction: "studio.identity.service_account.update",
       latestBrowserAuthAction: "studio.auth.login",
@@ -175,9 +178,15 @@ describe("audit shell state contract", () => {
     });
   });
 
+  it("names no latest event for a log that holds none, and keeps it apart from an export that never arrived", () => {
+    const none = summarizeAuditExport(auditExport({ event_count: 0, events: [], retained_event_count: 0 }));
+    expect(none).toEqual({ ...summarizeAuditExport(null), sinkType: "jsonl", headline: "0 events, 0 denied" });
+  });
+
   it("returns an empty summary for unavailable exports", () => {
     expect(summarizeAuditExport(null)).toEqual({
       total: 0,
+      retained: 0,
       allowed: 0,
       denied: 0,
       browserAuth: 0,

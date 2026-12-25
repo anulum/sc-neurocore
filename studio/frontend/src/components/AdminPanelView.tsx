@@ -462,6 +462,11 @@ export default function AdminPanelView({
           <div><span>Identity denied</span><strong>{logged(model.audit.identityLifecycleDenied)}</strong></div>
           <div><span>Latest identity</span><strong>{logged(model.audit.latestIdentityLifecycleAction ?? "none")}</strong></div>
         </div>
+        {model.audit.truncated && (
+          <p className="admin-note">
+            Counted are the newest {model.audit.total} of the {model.audit.retained} events in the log.
+          </p>
+        )}
         {model.audit.error && <div className="admin-warning" role="alert">{model.audit.error}</div>}
         {model.audit.lastError && <div className="admin-warning" role="alert">{model.audit.lastError}</div>}
         {model.recentAuditEvents.length > 0 && (
