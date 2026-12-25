@@ -50,6 +50,8 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
         ("2nd", f"Invalid state variable: '2nd'. {_RULE}"),
         ("v\n", f"Invalid state variable: 'v\\n'. {_RULE}"),
         ("end", "Invalid state variable: 'end'. It is a reserved word of Verilog."),
+        ("cell", "Invalid state variable: 'cell'. It is a reserved word of Verilog."),
+        ("logic", "Invalid state variable: 'logic'. It is a reserved word of Verilog."),
     ],
 )
 def test_the_refusal_names_the_rule(name: str, reason: str) -> None:
@@ -110,6 +112,8 @@ def test_a_text_for_a_comment_never_ends_it(text: str) -> None:
     [
         ("θ", f"Invalid state variable: 'θ'. {_RULE}"),
         ("end", "Invalid state variable: 'end'. It is a reserved word of Verilog."),
+        ("cell", "Invalid state variable: 'cell'. It is a reserved word of Verilog."),
+        ("logic", "Invalid state variable: 'logic'. It is a reserved word of Verilog."),
     ],
 )
 def test_a_state_that_runs_but_has_no_circuit_is_refused_with_its_reason(

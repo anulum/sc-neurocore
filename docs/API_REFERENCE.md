@@ -11140,7 +11140,8 @@ str
 Raises
 ------
 ValueError
-    If the two names are equal, ``reset_cycles`` is outside its range, or the
+    If a hardware name is invalid or reserved, the two module names are
+    equal, ``reset_cycles`` is outside its range, or the
     interface lacks the clock, the reset or an output.
 
 ---
@@ -13612,7 +13613,7 @@ state. The array processes one neuron per clock cycle.
 Parameters
 ----------
 module_name : str
-    Module name.
+    Verilog module name. Reserved words are refused.
 neuron_count : int
     Number of neurons.
 data_width : int
@@ -14075,7 +14076,7 @@ to-spike-network interfacing on FPGA.
 Parameters
 ----------
 module_name : str
-    Output module name.
+    Verilog module name. Reserved words are refused.
 addr_width : int
     Pixel address width (covers X*Y event space).
 polarity_bit : bool
@@ -15887,7 +15888,7 @@ Parameters
 weights : list&#91;list&#91;int&#93;&#93;
     2D weight matrix &#91;src_neuron&#93;&#91;dst_neuron&#93; in Q-format integers.
 module_name : str
-    ROM module name.
+    Verilog module name. Reserved words are refused. COE and MIF ignore this name.
 data_width : int
     Weight bit width.
 output_format : str
@@ -16632,6 +16633,8 @@ Translate sc-neurocore objects into MLIR text formatted for CIRCT.
 
 ### Function `generate_mlir_bundle(emitter, output_dir, *, circt_opt, run_circt)`
 Write a CIRCT-ready MLIR file, a manifest, and optionally lowered Verilog.
+
+A rejected hardware name leaves the destination directory untouched.
 
 With ``run_circt=False`` (default) the bundle is evidence-first: it records
 whether ``circt-opt`` is available but does not execute it. With

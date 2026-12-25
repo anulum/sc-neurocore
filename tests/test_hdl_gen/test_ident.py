@@ -11,14 +11,23 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
 
 from sc_neurocore.compiler.equation_compiler import equation_to_fpga
+from sc_neurocore.compiler.equivalence_miter import MiterPort, build_equivalence_miter
+from sc_neurocore.compiler.intelligence import (
+    generate_bram_array,
+    generate_dvs_aer_bridge,
+    generate_weight_rom,
+)
+from sc_neurocore.compiler.intelligence import generate_tmr_wrapper as neuron_wrapper
 from sc_neurocore.compiler.mlir_emitter import MLIREmitter, MLIRNode
 from sc_neurocore.export.compiler_export import CompilerExporter
-from sc_neurocore.hdl_gen import sanitize_ident
+from sc_neurocore.hdl_gen import HardwareNameRefused, sanitize_ident
+from sc_neurocore.hdl_gen.tmr_wrapper import generate_tmr_wrapper
 from sc_neurocore.hdl_gen.verilog_generator import VerilogGenerator
 from sc_neurocore.studio.project import load_project
 
@@ -138,3 +147,113 @@ def test_load_project_rejects_malicious_layer_name(
 
     with pytest.raises(ValueError, match="layer name"):
         load_project("malicious")
+
+
+@pytest.mark.parametrize(
+    "word", ["cell", "uwire", "always_ff", "logic", "checker", "global", "nettype", "soft"]
+)
+def test_reserved_identifiers_across_hdl_outputs(word: str) -> None:
+    """Reject exact keywords as modules, instances, ports and external voter references."""
+    with pytest.raises(HardwareNameRefused, match=f"module name: '{word}'"):
+        equation_to_fpga("dv/dt = I", init={"v": 0.0}, module_name=word)
+    with pytest.raises(HardwareNameRefused, match=f"module name: '{word}'"):
+        neuron_wrapper(word)
+    with pytest.raises(HardwareNameRefused, match=f"state name: '{word}'"):
+        neuron_wrapper("dut", state_vars=[word])
+    with pytest.raises(HardwareNameRefused, match=f"parameter name: '{word}'"):
+        neuron_wrapper("dut", params={word: 16})
+    with pytest.raises(HardwareNameRefused, match=f"layer name: '{word}'"):
+        VerilogGenerator().add_layer("Dense", word, {"n_neurons": 4})
+    with pytest.raises(HardwareNameRefused, match=f"input port: '{word}'"):
+        generate_tmr_wrapper("dut", [(word, 1)], [("result", 1)])
+    with pytest.raises(HardwareNameRefused, match=f"output port: '{word}'"):
+        generate_tmr_wrapper("dut", [("data_in", 1)], [(word, 1)])
+    with pytest.raises(HardwareNameRefused, match=f"voter module: '{word}'"):
+        generate_tmr_wrapper("dut", [("data_in", 1)], [("result", 1)], voter_module=word)
+
+
+def test_hdl_keyword_boundaries_in_generated_source() -> None:
+    """Retain case and affixes on ordinary identifiers in the generated wrapper."""
+    rtl = generate_tmr_wrapper("Cell", [("_logic", 1)], [("soft_out", 1)], voter_module="CHECKER")
+    assert "module Cell_tmr" in rtl
+    assert "._logic(_logic)" in rtl
+    assert "CHECKER #(.DATA_WIDTH(1)) voter_soft_out" in rtl
+
+
+@pytest.mark.parametrize("index", [0, 1])
+def test_mlir_instance_and_parameter_names_are_checked_on_each_use(
+    index: int, tmp_path: Path
+) -> None:
+    """Reject keywords even after a previous instance declared the same external module."""
+    emitter = MLIREmitter("Cell")
+    emitter.emit_lfsr(16, 17)
+    emitter.emit_lfsr(16, 23)
+    attributes = emitter.nodes[index].attributes
+    destination = tmp_path / "export" / "design"
+    attributes["sym_name"] = "cell"
+    with pytest.raises(ValueError, match="signal name: 'cell'"):
+        emitter.write_bundle(destination)
+    assert not destination.parent.exists()
+    attributes["sym_name"] = "Cell_1"
+    attributes["parameters"]["logic"] = 1
+    with pytest.raises(ValueError, match="parameter name: 'logic'"):
+        emitter.write_bundle(destination)
+    assert not destination.parent.exists()
+    del attributes["parameters"]["logic"]
+    assert 'hw.instance "Cell_1"' in emitter.generate()
+
+
+def test_refused_mlir_reexport_preserves_existing_bundle(tmp_path: Path) -> None:
+    """Keep the previous MLIR, manifest and any lowered Verilog intact on refusal."""
+    emitter = MLIREmitter("Cell")
+    emitter.emit_and(emitter.emit_lfsr(8, 90), emitter.emit_lfsr(8, 195))
+    lower = shutil.which("circt-opt") is not None
+    bundle = tmp_path / "design"
+    emitter.write_bundle(bundle, run_circt=lower)
+    original = {path.name: path.read_bytes() for path in bundle.iterdir()}
+    assert {"Cell.mlir", "mlir_bundle_manifest.json"} <= original.keys()
+    if lower:
+        assert "Cell.v" in original
+
+    emitter.nodes[1].attributes["parameters"]["logic"] = 1
+    with pytest.raises(ValueError, match="parameter name: 'logic'"):
+        emitter.write_bundle(bundle, run_circt=lower)
+    assert {path.name: path.read_bytes() for path in bundle.iterdir()} == original
+
+
+@pytest.mark.parametrize("target", ["bram", "bridge", "rom"])
+def test_compiler_modules_refuse_reserved_names(target: str) -> None:
+    """Validate the supplied module name before producing Verilog."""
+    with pytest.raises(HardwareNameRefused, match="cell"):
+        if target == "bram":
+            generate_bram_array("cell")
+        elif target == "bridge":
+            generate_dvs_aer_bridge("cell")
+        else:
+            generate_weight_rom([[1]], "cell")
+
+
+@pytest.mark.parametrize("format_name", ["coe", "mif"])
+def test_weight_data_has_no_hdl_module_name(format_name: str) -> None:
+    """A memory initialisation file has no HDL declaration."""
+    assert generate_weight_rom([[1]], "cell", output_format=format_name) == generate_weight_rom(
+        [[1]], output_format=format_name
+    )
+
+
+@pytest.mark.parametrize("role", ["miter", "dut", "reference", "port", "override"])
+def test_miter_checks_generated_and_referenced_names(role: str) -> None:
+    """Check the wrapper and both sides of its instantiation boundary."""
+    ports = [
+        MiterPort("clk", 1, False, "input"),
+        MiterPort("rst_n", 1, False, "input"),
+        MiterPort("cell" if role == "port" else "spike", 1, False, "output"),
+    ]
+    with pytest.raises(HardwareNameRefused, match="cell"):
+        build_equivalence_miter(
+            "cell" if role == "dut" else "design_a",
+            "cell" if role == "reference" else "design_b",
+            ports,
+            miter_name="cell" if role == "miter" else "comparison",
+            ref_params={"cell": 1} if role == "override" else None,
+        )

@@ -13,6 +13,8 @@ Generates Verilog modules to interface event cameras with spike networks.
 
 from __future__ import annotations
 
+from ...hdl_gen._ident import sanitize_ident
+
 
 def generate_dvs_aer_bridge(
     module_name: str = "sc_dvs_aer_bridge",
@@ -31,7 +33,7 @@ def generate_dvs_aer_bridge(
     Parameters
     ----------
     module_name : str
-        Output module name.
+        Verilog module name. Reserved words are refused.
     addr_width : int
         Pixel address width (covers X*Y event space).
     polarity_bit : bool
@@ -46,6 +48,7 @@ def generate_dvs_aer_bridge(
     str
         Synthesisable Verilog module.
     """
+    sanitize_ident(module_name, context="module name")
     total_w = addr_width + (1 if polarity_bit else 0) + timestamp_width
     fifo_addr_w = max(1, (fifo_depth - 1).bit_length())
 

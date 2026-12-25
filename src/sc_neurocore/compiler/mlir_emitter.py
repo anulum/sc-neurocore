@@ -173,7 +173,7 @@ class MLIREmitter:
                 sym_name = sanitize_ident(node.attributes["sym_name"], context="signal name")
                 module_name = sanitize_ident(node.attributes["module"], context="module name")
                 param_bind = ", ".join(
-                    f"{name}: i32 = {value}"
+                    f"{sanitize_ident(name, context='parameter name')}: i32 = {value}"
                     for name, value in node.attributes["parameters"].items()
                 )
                 generic = f"<{param_bind}>" if param_bind else ""
@@ -251,6 +251,8 @@ def generate_mlir_bundle(
 ) -> MLIRBundle:
     """Write a CIRCT-ready MLIR file, a manifest, and optionally lowered Verilog.
 
+    A rejected hardware name leaves the destination directory untouched.
+
     With ``run_circt=False`` (default) the bundle is evidence-first: it records
     whether ``circt-opt`` is available but does not execute it. With
     ``run_circt=True`` it verifies the module and lowers it to Verilog through
@@ -259,12 +261,12 @@ def generate_mlir_bundle(
     is missing or rejects the MLIR, rather than claiming an un-run lowering.
     """
     out = Path(output_dir).expanduser()
-    out.mkdir(parents=True, exist_ok=True)
     safe_module_name = sanitize_ident(emitter.module_name, context="module name")
     mlir_path = out / f"{safe_module_name}.mlir"
     manifest_path = out / "mlir_bundle_manifest.json"
 
     mlir_text = emitter.generate()
+    out.mkdir(parents=True, exist_ok=True)
     mlir_path.write_text(mlir_text + "\n", encoding="utf-8")
 
     op_counts = dict(sorted(Counter(node.op_type for node in emitter.nodes).items()))

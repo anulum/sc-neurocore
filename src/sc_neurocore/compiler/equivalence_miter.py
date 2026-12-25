@@ -36,6 +36,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
+from ..hdl_gen._ident import sanitize_ident
+
 __all__ = ["MiterPort", "parse_module_interface", "build_equivalence_miter"]
 
 # One ANSI port declaration, e.g. ``input wire signed [DATA_WIDTH-1:0] leak_k``.
@@ -265,7 +267,10 @@ def _params_block(params: dict[str, int] | None) -> str:
     """Render a ``#(.NAME(value), ...)`` override block, or ``""`` if empty."""
     if not params:
         return ""
-    body = ", ".join(f".{name}({value})" for name, value in params.items())
+    body = ", ".join(
+        f".{sanitize_ident(name, context='parameter name')}({value})"
+        for name, value in params.items()
+    )
     return f" #({body})"
 
 
@@ -332,14 +337,18 @@ def build_equivalence_miter(
     Raises
     ------
     ValueError
-        If the two names are equal, ``reset_cycles`` is outside its range, or the
+        If a hardware name is invalid or reserved, the two module names are
+        equal, ``reset_cycles`` is outside its range, or the
         interface lacks the clock, the reset or an output.
     """
+    sanitize_ident(miter_name, context="miter module")
+    sanitize_ident(dut_top, context="design module")
+    sanitize_ident(ref_top, context="reference module")
     if dut_top == ref_top:
         raise ValueError("dut_top and ref_top must differ to co-elaborate")
     _check_reset_cycles(reset_cycles)
 
-    names = {p.name for p in io_ports}
+    names = {sanitize_ident(p.name, context="port name") for p in io_ports}
     if clock not in names:
         raise ValueError(f"clock port {clock!r} not in io_ports")
     if reset_n not in names:

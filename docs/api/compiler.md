@@ -1270,6 +1270,12 @@ print(bundle.manifest_path)
 
 The manifest records operation counts and whether `firtool` is available.
 
+Module names, instance names and parameter names follow the
+[HDL identifier rules](hdl_gen.md). Each instance has its own parameter
+bindings, so the emitter checks their names even when the module has
+already been declared. If a name is rejected, the exporter leaves the
+destination untouched.
+
 ### 4.3 Weight Quantiser
 
 ```python

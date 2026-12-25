@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from ...hdl_gen._ident import sanitize_ident
+
 
 def generate_bram_array(
     module_name: str = "sc_neuron_array",
@@ -26,7 +28,7 @@ def generate_bram_array(
     Parameters
     ----------
     module_name : str
-        Module name.
+        Verilog module name. Reserved words are refused.
     neuron_count : int
         Number of neurons.
     data_width : int
@@ -39,6 +41,7 @@ def generate_bram_array(
     str
         Verilog module source code.
     """
+    sanitize_ident(module_name, context="module name")
     idx_w = max(1, (neuron_count - 1).bit_length())
     total_state_w = data_width * state_vars
 

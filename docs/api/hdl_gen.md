@@ -20,6 +20,18 @@ Two cooperating paths out of the Python design space and into silicon:
 from sc_neurocore.hdl_gen import VerilogGenerator, SpiceGenerator
 ```
 
+Use plain ASCII identifiers of 1 to 64 characters for module, layer and
+port names. Start with a letter or underscore and use letters, digits or
+underscores thereafter. The shared `sanitize_ident` check rejects reserved
+words from IEEE 1364-2005 and IEEE 1800-2017 before emission. Names are
+case-sensitive. For example, `cell` and `logic` raise `HardwareNameRefused` (a `ValueError`) with the
+offending name, while `Cell` and `_logic` retain their original spelling.
+
+The BRAM array, DVS–AER bridge and weight ROM check the module name before
+writing Verilog. COE and MIF files contain only memory data and ignore the
+module name. An equivalence miter checks its own name, both module names,
+port names and parameter overrides.
+
 ---
 
 ## 1. Mathematical formalism

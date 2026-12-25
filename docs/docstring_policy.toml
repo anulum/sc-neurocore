@@ -14,11 +14,15 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6117
+expected_file_count = 6122
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
 rationale = "Runs the Mojo SIMD kernel suite and compares against pure-Python equivalents."
+
+[[file]]
+path = "examples/06_hdl_generation.py"
+rationale = "Example 06: Verilog HDL Generation."
 
 [[file]]
 path = "examples/mnist_conv_train.py"
@@ -57,6 +61,10 @@ path = "src/sc_neurocore/compiler/block_floating_quantization.py"
 rationale = "Block floating-point quantisation of weights with one shared exponent for every block."
 
 [[file]]
+path = "src/sc_neurocore/compiler/intelligence/bram_array.py"
+rationale = "Time-multiplexed BRAM-backed neuron array generation."
+
+[[file]]
 path = "src/sc_neurocore/compiler/intelligence/cdc_synchroniser.py"
 rationale = "Write a Verilog module that brings a signal or a word into another clock."
 
@@ -65,8 +73,16 @@ path = "src/sc_neurocore/compiler/intelligence/compilation_report.py"
 rationale = "Generate comprehensive compilation report consolidating all metrics."
 
 [[file]]
+path = "src/sc_neurocore/compiler/intelligence/dvs_bridge.py"
+rationale = "Dynamic Vision Sensor (DVS) to Address-Event Representation (AER) bridge."
+
+[[file]]
 path = "src/sc_neurocore/compiler/intelligence/target_comparison.py"
 rationale = "Compilation comparison across multiple hardware targets."
+
+[[file]]
+path = "src/sc_neurocore/compiler/intelligence/weight_rom.py"
+rationale = "Weight ROM generation utilities for synaptic connections."
 
 [[file]]
 path = "src/sc_neurocore/compiler/multi_target.py"
@@ -107,6 +123,10 @@ rationale = "Run a second implementation beside the proven one and compare the t
 [[file]]
 path = "src/sc_neurocore/experiments/experimental_horizons_demo.py"
 rationale = "Show the photonic, DNA storage, swarm and commitment modules on small inputs."
+
+[[file]]
+path = "src/sc_neurocore/hdl_gen/tmr_wrapper.py"
+rationale = "Auto-generate Triple Modular Redundancy wrappers for Verilog modules."
 
 [[file]]
 path = "src/sc_neurocore/interfaces/bci_closed_loop.py"

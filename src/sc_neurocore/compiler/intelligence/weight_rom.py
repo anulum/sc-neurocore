@@ -14,6 +14,8 @@ Generates synthesisable Verilog ROMs or memory initialisation files
 
 from __future__ import annotations
 
+from ...hdl_gen._ident import sanitize_ident
+
 
 def generate_weight_rom(
     weights: list[list[int]],
@@ -32,7 +34,7 @@ def generate_weight_rom(
     weights : list[list[int]]
         2D weight matrix [src_neuron][dst_neuron] in Q-format integers.
     module_name : str
-        ROM module name.
+        Verilog module name. Reserved words are refused. COE and MIF ignore this name.
     data_width : int
         Weight bit width.
     output_format : str
@@ -80,6 +82,7 @@ def generate_weight_rom(
         return "\n".join(lines)
 
     elif output_format == "verilog":
+        sanitize_ident(module_name, context="module name")
         lines = [
             f"// Auto-generated weight ROM: {module_name}",
             f"// SC-NeuroCore: {n_src}×{n_dst} synaptic weights",

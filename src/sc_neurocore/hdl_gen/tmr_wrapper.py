@@ -60,6 +60,7 @@ def generate_tmr_wrapper(
         Generated Verilog source for the TMR wrapper.
     """
     safe_name = sanitize_ident(module_name, context="TMR target module")
+    voter_module = sanitize_ident(voter_module, context="voter module")
     wrapper_name = f"{safe_name}_tmr"
 
     lines: list[str] = []
