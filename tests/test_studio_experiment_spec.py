@@ -36,6 +36,7 @@ from sc_neurocore.studio.experiment_spec import (
     EXPERIMENT_SCHEMA_VERSION,
     JOB_MAX_STEPS,
     ExperimentRejected,
+    replay_without_a_draw,
     resolve_experiment,
     resolve_model_experiment,
     resolve_ode_experiment,
@@ -592,3 +593,47 @@ class TestRandomnessContract:
         assert first["raw"] == second["raw"]
         assert first["experiment"] == second["experiment"]
         json.dumps(first, allow_nan=False)
+
+
+class TestTheReplayThatJudgesARequest:
+    """A check before the run depends on the inputs alone, never on a draw."""
+
+    @pytest.mark.parametrize(
+        ("model", "source"),
+        [("PoissonNeuron", "model-default"), ("StochasticLIFNeuron", "request")],
+    )
+    def test_a_fresh_request_becomes_one_replay_whatever_its_seed(
+        self, model: str, source: str
+    ) -> None:
+        """The default seed judges, or the least one of a model without a default."""
+        request = {"name": model, "duration": 4.0, "trial": "fresh"}
+        given: list[dict[str, Any]] = [{}, {"seed": 7}, {"params": {"seed": 7}}]
+
+        judged = [_spec(**replay_without_a_draw({**request, **seed})) for seed in given]
+
+        assert len({spec["experiment_sha256"] for spec in judged}) == 1
+        randomness = judged[0]["randomness"]
+        assert (randomness["trial"], randomness["effective_trial"]) == ("replay", "replay")
+        assert randomness["seed_source"] == source
+
+    def test_the_parameters_beside_the_seed_are_judged(self) -> None:
+        """A value of the model survives, so that its refusal does."""
+        request = {"name": "StochasticLIFNeuron", "duration": 4.0, "trial": "fresh"}
+        plain = _spec(**replay_without_a_draw(request))
+        tuned = _spec(**replay_without_a_draw({**request, "params": {"tau_mem": 9.0, "seed": 7}}))
+        assert tuned["parameters"]["tau_mem"] == 9.0
+        assert plain["parameters"]["tau_mem"] != 9.0
+
+    def test_a_replay_that_lacks_its_seed_is_not_helped(self) -> None:
+        """The caller asked for a replay, so the missing seed is the caller's to state."""
+        request = {"name": "StochasticLIFNeuron", "duration": 4.0, "trial": "replay"}
+        assert replay_without_a_draw(request) == request
+        with pytest.raises(ExperimentRejected, match="pass a seed for a replay"):
+            _spec(**replay_without_a_draw(request))
+
+    def test_equations_need_no_model(self) -> None:
+        """The noise of equations has a default seed of its own."""
+        request = {"equations": NOISY, "init": {"v": 0.0}, "duration": 4.0, "dt": 0.1}
+        judged = _spec(**replay_without_a_draw({**request, "trial": "fresh", "seed": 7}))
+        assert judged["randomness"]["seed"] == DEFAULT_NOISE_SEED
+        assert judged["randomness"]["effective_trial"] == "replay"
