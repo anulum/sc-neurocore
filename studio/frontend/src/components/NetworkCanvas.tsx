@@ -14,6 +14,7 @@ import {
   type Node,
   type Edge,
   type OnBeforeDelete,
+  type OnEdgesChange,
   type OnNodesChange,
   type OnConnect,
   type OnDelete,
@@ -35,6 +36,7 @@ import {
 } from "../pipelineEvidence";
 import { CANVAS_TINTS } from "../paletteContrast";
 import {
+  studioChosenProjection,
   studioNodeMoves,
   studioPopulationDriveLabel,
   studioProjectionLabel,
@@ -57,6 +59,14 @@ import GraphJobsPanel from "./GraphJobsPanel";
  * was then placed outside the view: "+ Inh" appeared to do nothing.
  */
 const CANVAS_FIT = { maxZoom: 1, padding: 0.2 } as const;
+
+/**
+ * The keys that delete what is chosen on the canvas.
+ *
+ * The canvas tells a screen reader to press delete, and the library itself
+ * hears only Backspace, which is what that key is called on a Mac alone.
+ */
+const DELETE_KEYS = ["Backspace", "Delete"];
 
 /**
  * Frame every population again whenever one is added or removed.
@@ -250,17 +260,21 @@ export default function NetworkCanvas() {
   const edges: Edge[] = useMemo(() =>
     graphProjections.map((e) => ({
       id: e.id,
+      selected: e.id === selectedProjectionId,
       source: e.source,
       target: e.target,
       label: studioProjectionLabel(e),
-      style: { stroke: "var(--text-muted)", strokeWidth: 1.5 },
-      markerEnd: { type: MarkerType.ArrowClosed, color: "var(--text-muted)" },
+      // The line itself is coloured in the style sheet, which knows the focus.
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: e.id === selectedProjectionId ? "var(--accent)" : "var(--text-muted)",
+      },
       labelStyle: { fontSize: "var(--fs-meta)", fill: "var(--text-secondary)" },
       // The default label plate is white, which left the muted label text
       // unreadable on it.
       labelBgStyle: { fill: "var(--bg-secondary)" },
     })),
-    [graphProjections],
+    [graphProjections, selectedProjectionId],
   );
 
   // The render timing spec reads this mark: the network view, as canvas or as
@@ -281,6 +295,13 @@ export default function NetworkCanvas() {
       updatePopulation(move.id, { position: move.position });
     }
   }, [nodes, graphPopulations, updatePopulation, selectPopulations]);
+
+  // Enter and Escape on a projection reach the canvas only as such a change.
+  const framing = useRef(false);
+  const onEdgesChange: OnEdgesChange = useCallback((changes) => {
+    const chosen = studioChosenProjection(changes, selectedProjectionId, framing.current);
+    if (chosen !== selectedProjectionId) selectProjection(chosen);
+  }, [selectProjection, selectedProjectionId]);
 
   // The library hears the delete key on the whole page. What it deletes is what
   // the canvas shows as chosen, so a key pressed in a dialogue, or in the table,
@@ -515,6 +536,10 @@ export default function NetworkCanvas() {
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onSelectionStart={() => { framing.current = true; }}
+            onSelectionEnd={() => { framing.current = false; }}
+            deleteKeyCode={DELETE_KEYS}
             onBeforeDelete={onBeforeDelete}
             onDelete={onDelete}
             onConnect={onConnect}

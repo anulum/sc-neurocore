@@ -120,11 +120,11 @@ afterAll(async () => {
   await server?.stop();
 });
 
-describe("Backspace on the network canvas", () => {
-  it("takes a population with its projections, and one step back returns them together", async () => {
+describe("the delete key on the network canvas", () => {
+  it.each(["Backspace", "Delete"])("takes a population with its projections by %s, and one step back returns them together", async (key) => {
     const before = network(), steps = get().graphHistory.past.length;
     await press(nodeOf(1), "Enter");
-    await press(nodeOf(1), "Backspace");
+    await press(nodeOf(1), key);
     expect(left()).toEqual({ populations: [0, 2], projections: [[2, 0]] });
     expect(get().graphHistory.past).toHaveLength(steps + 1);
     await click("Undo the last graph edit");
@@ -153,6 +153,27 @@ describe("Backspace on the network canvas", () => {
     expect(network()).toEqual(before);
     await click("Redo the last undone graph edit");
     expect(left()).toEqual({ populations: [0], projections: [] });
+  }, 60_000);
+
+  it.each(["Backspace", "Delete"])("takes a chosen projection alone by %s, and one step back returns it", async (key) => {
+    const before = network(), steps = get().graphHistory.past.length;
+    await act(async () => { get().selectProjection(get().graphProjections[1]?.id ?? ""); await Promise.resolve(); });
+    await press(host, key);
+    expect(left()).toEqual({ populations: [0, 1, 2], projections: [[0, 1], [2, 0]] });
+    expect(get().selectedProjectionId).toBeNull();
+    expect(get().graphHistory.past).toHaveLength(steps + 1);
+    await click("Undo the last graph edit");
+    expect(network()).toEqual(before);
+    await press(host, key);
+    expect(network()).toEqual(before);
+  }, 60_000);
+
+  it("lets go of a projection when a population is chosen instead", async () => {
+    await act(async () => { get().selectProjection(get().graphProjections[0]?.id ?? ""); await Promise.resolve(); });
+    await press(nodeOf(2), "Enter");
+    expect(get().selectedProjectionId).toBeNull();
+    await press(nodeOf(2), "Delete");
+    expect(left()).toEqual({ populations: [0, 1], projections: [[0, 1]] });
   }, 60_000);
 
   it("takes nothing while a dialogue is open, and the choice once it is closed", async () => {

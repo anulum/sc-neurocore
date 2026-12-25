@@ -22,11 +22,12 @@
  * receive — so a deleted node cannot come back and cannot be referenced by a run.
  */
 
-import { applyNodeChanges, type NodeChange } from "@xyflow/react";
+import { applyNodeChanges, type EdgeChange, type NodeChange } from "@xyflow/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { PopulationNode, ProjectionEdge } from "./api/client";
 import {
+  studioChosenProjection,
   studioGraphRequest,
   studioGraphWithout,
   studioNodeMoves,
@@ -133,6 +134,26 @@ describe("reading a canvas change batch", () => {
     ]);
 
     expect(moves).toEqual([]);
+  });
+});
+
+describe("reading which projection is chosen", () => {
+  const choice = (id: string, selected: boolean): EdgeChange => ({ id, type: "select", selected });
+
+  it.each<[string, EdgeChange[], string | null, string | null]>([
+    ["takes the one that is chosen", [choice("e2", true)], null, "e2"],
+    ["changes to another, whichever is reported first", [choice("e2", true), choice("e1", false)], "e1", "e2"],
+    ["changes to another that is reported last", [choice("e1", false), choice("e2", true)], "e1", "e2"],
+    ["ends with the choice itself", [choice("e1", false)], "e1", null],
+    ["outlasts another's end", [choice("e2", false)], "e1", "e1"],
+    ["is not touched by a removal", [{ id: "e1", type: "remove" }], "e1", "e1"],
+  ])("%s", (_what, changes, before, after) => {
+    expect(studioChosenProjection(changes, before, false)).toBe(after);
+  });
+
+  it("takes none that a frame around populations touches, and still ends with the choice", () => {
+    expect(studioChosenProjection([choice("e1", true), choice("e2", true)], null, true)).toBeNull();
+    expect(studioChosenProjection([choice("e1", false), choice("e2", true)], "e1", true)).toBeNull();
   });
 });
 

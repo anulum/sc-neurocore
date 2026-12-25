@@ -565,6 +565,29 @@ export function studioNodeMoves(
 }
 
 /**
+ * Read which projection is chosen after a batch of canvas edge changes.
+ *
+ * A frame drawn around populations reports every projection that touches them
+ * as chosen, too. They go with their populations, so none of them becomes a
+ * choice of its own, which would open an editor nobody asked for.
+ *
+ * @param changes - The change batch the canvas produced.
+ * @param chosen - The projection chosen so far, or null.
+ * @param framing - Whether a frame is being drawn around populations.
+ * @returns The projection chosen now, or null when there is none any more.
+ */
+export function studioChosenProjection(
+  changes: readonly { type: string; id?: string; selected?: boolean }[],
+  chosen: string | null,
+  framing: boolean,
+): string | null {
+  const choices = changes.filter((change) => change.type === "select");
+  const taken = framing ? undefined : choices.find((change) => change.selected)?.id;
+  if (taken !== undefined) return taken;
+  return choices.some((change) => change.id === chosen && !change.selected) ? null : chosen;
+}
+
+/**
  * Remove populations with everything attached to them, and single projections.
  *
  * Both directions are removed. A projection whose source or target is gone

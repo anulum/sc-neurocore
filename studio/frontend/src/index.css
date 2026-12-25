@@ -1511,6 +1511,16 @@ input[type="range"]::-moz-range-thumb {
 .react-flow .react-flow__attribution {
   background: var(--bg-secondary);
 }
+/* A projection's line shows the focus and the choice; the thicker line is the
+   chosen one, which the delete key takes. */
+.react-flow {
+  --xy-edge-stroke: var(--text-muted);
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-edge-stroke-width: 1.5;
+}
+.react-flow .react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 3;
+}
 .react-flow .react-flow__attribution a {
   color: var(--text-secondary);
 }

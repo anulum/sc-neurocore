@@ -803,6 +803,88 @@ test("the delete key leaves the network alone behind a dialogue and in the table
   await expect(edges).toHaveCount(1);
 });
 
+test("a projection chosen on the canvas is marked, edited and deleted alone", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const edges = page.locator(".react-flow__edge");
+  const chosen = page.locator(".react-flow__edge.selected");
+  const editor = page.getByRole("region", { name: /^Projection / });
+  const node = (label: string) => nodes.filter({ hasText: label });
+  let drawn = 0;
+  for (const [from, to] of [["Exc 0", "Inh 1"], ["Inh 1", "Exc 0"]] as const) {
+    await node(from).locator(".react-flow__handle.source").dragTo(node(to).locator(".react-flow__handle.target"));
+    drawn += 1;
+    await expect(edges).toHaveCount(drawn);
+  }
+  await expect(chosen).toHaveCount(0);
+
+  for (const [choose, key] of [["Enter", "Delete"], ["Space", "Backspace"]] as const) {
+    await edges.first().focus();
+    await page.keyboard.press(choose);
+    await expect(chosen).toHaveCount(1);
+    await expect(editor).toBeVisible();
+    // The line shows what the key will take.
+    const line = chosen.locator(".react-flow__edge-path");
+    await expect(line).toHaveCSS("stroke", "rgb(79, 195, 247)");
+    await expect(line).toHaveCSS("stroke-width", "3px");
+    await page.keyboard.press(key);
+    await expect(edges).toHaveCount(1);
+    await expect(nodes).toHaveCount(2);
+    await expect(editor).toHaveCount(0);
+    await page.keyboard.press("Control+z");
+    await expect(edges).toHaveCount(2);
+    await expect(chosen).toHaveCount(0);
+  }
+
+  // Escape lets go of it, and then the key takes nothing.
+  await edges.last().focus();
+  await page.keyboard.press("Enter");
+  await expect(chosen).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(chosen).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
+  await page.keyboard.press("Delete");
+  await expect(edges).toHaveCount(2);
+
+  // A click on its label chooses it as well; typing in its editor deletes figures, not the projection.
+  await edges.first().locator(".react-flow__edge-text").click();
+  await expect(chosen).toHaveCount(1);
+  await page.locator("#projection-weight").press("Backspace");
+  await expect(edges).toHaveCount(2);
+  await edges.first().focus();
+  await page.keyboard.press("Delete");
+  await expect(edges).toHaveCount(1);
+});
+
+test("a frame around populations chooses them and opens no projection", async ({ page }) => {
+  await openCanvas(page);
+  await addTwoConnectedPopulations(page);
+  const nodes = page.locator(".react-flow__node");
+  const edges = page.locator(".react-flow__edge");
+  const source = nodes.filter({ hasText: "Exc 0" }), target = nodes.filter({ hasText: "Inh 1" });
+  await source.locator(".react-flow__handle.source").dragTo(target.locator(".react-flow__handle.target"));
+  await expect(edges).toHaveCount(1);
+  const pane = await page.locator(".react-flow__pane").boundingBox();
+  if (pane === null) throw new Error("The canvas is not drawn.");
+  await page.keyboard.down("Shift");
+  await page.mouse.move(pane.x + 5, pane.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2, { steps: 5 });
+  await page.mouse.move(pane.x + pane.width - 60, pane.y + pane.height - 5, { steps: 5 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(2);
+  await expect(page.locator(".react-flow__edge.selected")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: /^Projection / })).toHaveCount(0);
+
+  // After the frame a projection can be chosen again.
+  await edges.first().focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".react-flow__edge.selected")).toHaveCount(1);
+  await expect(page.locator(".react-flow__node.selected")).toHaveCount(0);
+});
+
 test("work that changes while a project loads stays on the page, which says why the project was not opened", async ({ page }) => {
   await openCanvas(page);
   await addTwoConnectedPopulations(page);

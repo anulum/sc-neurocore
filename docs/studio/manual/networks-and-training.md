@@ -71,8 +71,10 @@ recovery, integrity and restart contract.
 - Select and edit populations/projections through their property panels.
 - Use **Undo** / **Redo**, or **Ctrl+Z** / **Ctrl+Shift+Z**, outside text fields.
   The edit history is session-local; saving the graph does not save undo history.
+- Click a population or a projection to choose it, or reach it with **Tab** and
+  press **Enter**. **Delete** or **Backspace** then removes it.
 - Deleting a population also deletes its incoming and outgoing projections.
-  Deleting an edge leaves both populations.
+  Deleting a projection leaves both populations.
 - **Duplicate** copies selected populations and projections whose two endpoints
   are inside the selection. Crossing projections are reported rather than
   silently redirected.

@@ -38,9 +38,14 @@ the picture:
   network cannot hold an edge whose endpoint is gone, so the edges leave with
   the node rather than being left behind as references nothing can resolve.
 - **Deleting a projection leaves both populations in place.**
-- **One deletion is one edit, however much it takes.** `Backspace` on the canvas
-  deletes every chosen population with its projections. One Undo returns all of
-  them together, and one Redo deletes them again.
+- **One deletion is one edit, however much it takes.** `Backspace` or `Delete`
+  on the canvas deletes every chosen population with its projections, or the
+  chosen projection alone. One Undo returns all of them together, and one Redo
+  deletes them again.
+- **What is chosen can be seen.** Click a projection's line or label, or reach
+  it with Tab and press Enter: its line turns blue and thicker, and its editor
+  opens. Escape lets go of it. A frame drawn with Shift held down chooses
+  populations; the projections between them go with them.
 - **Moving a node changes the layout only.** A position travels with the graph
   so a saved workspace reopens as you left it, but the run resolves the same
   specification wherever the node sits: dragging never changes what is
@@ -73,7 +78,8 @@ saved.
 |-----|-------|--------------|
 | `Ctrl+Z` / `Cmd+Z` | active canvas, outside a text editor or modal dialogue | undo the last graph edit |
 | `Ctrl+Shift+Z` / `Cmd+Shift+Z` | active canvas, outside a text editor or modal dialogue | redo the last undone edit |
-| `Backspace` | canvas in view, with one or more populations selected, outside a text editor or modal dialogue | delete them with their projections, as one edit; a single projection is deleted in the table view |
+| `Enter`, `Space` | a population or a projection of the canvas that has the focus | choose it; `Escape` lets go of it |
+| `Backspace`, `Delete` | canvas in view, with populations or a projection chosen, outside a text editor or modal dialogue | delete the populations with their projections, or the projection alone, as one edit |
 | `Tab`, `Enter` | toolbar, table view, editors | reach and activate every control; the table view is the keyboard path for connecting, editing and deleting |
 
 A focused text editor keeps its own keyboard history. An open modal
