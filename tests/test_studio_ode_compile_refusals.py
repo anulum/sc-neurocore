@@ -59,6 +59,7 @@ BLANKS: list[tuple[dict[str, Any], str]] = [
 
 #: One garbled field each, with the whole reason the caller must be given.
 REFUSALS: list[tuple[dict[str, Any], str]] = [
+    ({"equations": [" ; "]}, "at least one equation is required"),
     ({"equations": ["dv/dt = arctan(v)"]}, "Function 'arctan' needs function_lowering='v2'."),
     ({"threshold": "softplus(v) > 1"}, "Function 'softplus' needs function_lowering='v2'."),
     ({"reset": "v = atan2(v, v)"}, "Function 'atan2' needs function_lowering='v2'."),

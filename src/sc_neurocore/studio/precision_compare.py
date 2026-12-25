@@ -120,6 +120,8 @@ def _read_neuron(
     dt: float,
 ) -> EquationNeuron:
     """Build the neuron of a request, or refuse its texts with the reader's reason."""
+    if not equations:
+        raise _input_error("equations", "at least one equation is required")
     try:
         return from_equations(
             *equations,

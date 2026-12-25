@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..neurons.equation_builder import EquationNeuron
+from .rtl_refusals import RtlCompileRefusal
 from .verilog_compiler import compile_to_verilog
 
 
@@ -59,12 +60,19 @@ def equation_to_fpga(
     -------
     tuple of EquationNeuron and str
         The Python model and the generated Verilog source.
+
+    Raises
+    ------
+    RtlCompileRefusal
+        No text holds an equation, so the module would compute nothing.
     """
     from ..neurons.equation_builder import from_equations
 
     expanded: list[str] = []
     for s in equation_strings:
         expanded.extend(part.strip() for part in s.split(";") if part.strip())
+    if not expanded:
+        raise RtlCompileRefusal("at least one equation is required")
 
     neuron = from_equations(
         *expanded,

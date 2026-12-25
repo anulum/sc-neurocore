@@ -71,6 +71,19 @@ def test_the_rtl_compile_refuses_what_it_cannot_bind_in_words(
     assert isinstance(refused.value, ValueError)
 
 
+@pytest.mark.parametrize("texts", [(), ("",), (" ; ", "\t")])
+def test_a_module_needs_an_equation(texts: tuple[str, ...]) -> None:
+    """Without one the module held its start values and computed nothing.
+
+    Parameters
+    ----------
+    texts : tuple[str, ...]
+        Texts that hold separators and blanks only.
+    """
+    with pytest.raises(RtlCompileRefusal, match="^at least one equation is required$"):
+        equation_to_fpga(*texts, init={"v": 0.0})
+
+
 def test_a_reset_of_no_state_is_refused_before_and_after_the_neuron_is_built() -> None:
     """A rule that a caller adds to a built neuron meets the same refusal in the compile."""
     with pytest.raises(EquationRefusal) as refused:

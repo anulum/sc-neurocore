@@ -89,6 +89,18 @@ def test_malformed_equation_has_an_authored_http_reason(
 
 
 @pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+@pytest.mark.parametrize("texts", [{}, {"threshold": None, "reset": None}], ids=["all", "none"])
+def test_a_comparison_needs_an_equation(
+    client: TestClient, route: str, texts: dict[str, None]
+) -> None:
+    """An empty list ended in a server fault, or named the reset in its place."""
+    response = client.post(route, json={**LIF, "equations": [], **texts})
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert (detail["field"], detail["reason"]) == ("equations", "at least one equation is required")
+
+
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
