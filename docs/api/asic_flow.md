@@ -271,6 +271,31 @@ missing value never passes. `MultiCornerAnalysis.generate` writes a script that 
 corner with its own library, in a file of its own, and fails when one corner is not met.
 The wires are the same in all corners.
 
+Two equal cells of one chip do not have exactly the same delay. `OCVConfig` states by which
+factors they can differ, for cells and wires, on the way of a signal and in the clock tree:
+
+```python
+from sc_neurocore.asic_flow.asic_flow import (
+    DesignParams,
+    MultiCornerAnalysis,
+    OCVConfig,
+    PDKConfig,
+    PDKType,
+)
+
+pdk = PDKConfig.from_pdk_type(PDKType.SKY130)
+design = DesignParams(top_module="sc_neurocore_top")
+script = MultiCornerAnalysis.generate(pdk, design, ocv=OCVConfig.conservative())
+```
+
+A setup check then takes the late factors for the signal and the clock that launches it,
+and the early ones for the clock that captures it. A hold check takes them the other way
+round. The part of the clock tree that both share is not counted twice. The setup and hold
+times of the registers stay as the library states them. `SignoffGenerator.generate_sta_script`
+takes the same argument. The script of `make sta` states no factors.
+
+The factors are your choice. The presets of the processes state none.
+
 *Added 2026-12-23:* the timing step of releases 4.0.0 to 4.3.0 did not work. The script
 read a constraints file of another name than the bundle wrote, and OpenSTA refused a
 command in it. The constraints removed the reset from the analysis, the totals covered

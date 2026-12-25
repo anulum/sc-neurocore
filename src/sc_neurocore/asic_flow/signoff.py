@@ -143,7 +143,9 @@ def _measured_values(report: str, names: Sequence[str]) -> Tuple[Dict[str, float
     return values, [name for name in names if not math.isfinite(values.get(name, math.nan))]
 
 
-def _timing_run(liberty_file: str, design: DesignParams, report: str) -> str:
+def _timing_run(
+    liberty_file: str, design: DesignParams, report: str, ocv: Optional[OCVConfig]
+) -> str:
     """Return the Tcl lines that load a routed netlist with one library and report its paths."""
     return f"""\
 file delete {report}
@@ -155,7 +157,7 @@ read_sdc constraints.sdc
 set_propagated_clock [all_clocks]
 set_operating_conditions -analysis_type on_chip_variation
 read_spef {design.top_module}_final.spef
-
+{ocv.generate_sdc_fragment() if ocv else ""}
 report_checks -path_delay min_max -format full_clock_expanded \\
     -fields {{slew cap input_pins net}} -digits 4
 report_check_types -violators
@@ -180,7 +182,9 @@ class SignoffGenerator:
     """Generates signoff scripts and evaluates results."""
 
     @staticmethod
-    def generate_sta_script(pdk: PDKConfig, design: DesignParams) -> str:
+    def generate_sta_script(
+        pdk: PDKConfig, design: DesignParams, ocv: Optional[OCVConfig] = None
+    ) -> str:
         """Render the OpenSTA script that measures and judges the timing of the netlist.
 
         The script writes the measured values to ``timing_<top>.txt``, which
@@ -194,6 +198,9 @@ class SignoffGenerator:
         design : DesignParams
             Design whose routed netlist ``<top>_final.v`` is judged, with the resistance and
             capacitance of its wires in ``<top>_final.spef``.
+        ocv : Optional[OCVConfig], default=None
+            Factors for the differences across the chip. Without them every delay is that of
+            the library.
 
         Returns
         -------
@@ -204,7 +211,7 @@ class SignoffGenerator:
         return f"""\
 # SC-NeuroCore STA Signoff — OpenSTA
 {pdk.tcl_prologue}{_TIMING_VERDICT}
-{_timing_run(pdk.liberty_file, design, report)}report_power
+{_timing_run(pdk.liberty_file, design, report, ocv)}report_power
 exit [judge_timing {report}]
 """
 
@@ -366,7 +373,10 @@ class MultiCornerAnalysis:
 
     @staticmethod
     def generate(
-        pdk: PDKConfig, design: DesignParams, corners: Optional[List[PVTCorner]] = None
+        pdk: PDKConfig,
+        design: DesignParams,
+        corners: Optional[List[PVTCorner]] = None,
+        ocv: Optional[OCVConfig] = None,
     ) -> str:
         """Render the OpenSTA script that measures and judges every selected PVT corner.
 
@@ -379,6 +389,8 @@ class MultiCornerAnalysis:
             capacitance of its wires in ``<top>_final.spef``.
         corners : Optional[List[PVTCorner]], default=None
             Corners to judge, by default those verified for the process.
+        ocv : Optional[OCVConfig], default=None
+            Factors for the differences across the chip, the same in every corner.
 
         Returns
         -------
@@ -410,7 +422,7 @@ class MultiCornerAnalysis:
             lib = MultiCornerAnalysis._corner_liberty_path(pdk, c.liberty_suffix)
             report = f"timing_{design.top_module}_{c.label}.txt"
             sections.append(
-                f"# Corner: {c.label}\n{_timing_run(lib, design, report)}"
+                f"# Corner: {c.label}\n{_timing_run(lib, design, report, ocv)}"
                 f"if {{[judge_timing {report}]}} {{ set failed 1 }}\n"
             )
         return "\n".join(sections) + "\nexit $failed\n"
@@ -441,7 +453,33 @@ class MultiCornerAnalysis:
 
 @dataclass
 class OCVConfig:
-    """On-Chip Variation derating factors."""
+    """Factors for the delays of cells and wires that differ across one chip.
+
+    A setup check takes the late factors for the signal and the clock that launches it, and
+    the early ones for the clock that captures it. A hold check takes them the other way
+    round. The part of the clock tree that both share is not counted twice. The setup and
+    hold times of the registers keep the values of the library.
+
+    Attributes
+    ----------
+    data_cell_early : float, default=0.95
+        Early factor for the cells on the way of a signal, a register from its clock to its
+        output included.
+    data_cell_late : float, default=1.05
+        Late factor for the same cells.
+    data_net_early : float, default=0.95
+        Early factor for the wires on the way of a signal.
+    data_net_late : float, default=1.05
+        Late factor for the same wires.
+    clock_cell_early : float, default=0.97
+        Early factor for the cells of the clock tree.
+    clock_cell_late : float, default=1.03
+        Late factor for the same cells.
+    clock_net_early : float, default=0.97
+        Early factor for the wires of the clock tree.
+    clock_net_late : float, default=1.03
+        Late factor for the same wires.
+    """
 
     data_cell_early: float = 0.95
     data_cell_late: float = 1.05
@@ -449,16 +487,36 @@ class OCVConfig:
     data_net_late: float = 1.05
     clock_cell_early: float = 0.97
     clock_cell_late: float = 1.03
+    clock_net_early: float = 0.97
+    clock_net_late: float = 1.03
 
     def generate_sdc_fragment(self) -> str:
-        """Render early and late cell/net derates as an SDC fragment."""
-        return textwrap.dedent(f"""\
-# OCV Derating
-set_timing_derate -early {self.data_cell_early:.3f} -cell_delay [all_inputs]
-set_timing_derate -late {self.data_cell_late:.3f} -cell_delay [all_inputs]
-set_timing_derate -early {self.data_net_early:.3f} -net_delay [all_inputs]
-set_timing_derate -late {self.data_net_late:.3f} -net_delay [all_inputs]
-""")
+        """Render the constraints that apply every factor in OpenSTA and OpenROAD.
+
+        Returns
+        -------
+        str
+            One command for each factor.
+
+        Raises
+        ------
+        ValueError
+            A factor is not a positive finite number, or an early one is above its late one.
+        """
+        commands = []
+        for path in ("data", "clock"):
+            for part in ("cell", "net"):
+                early, late = (getattr(self, f"{path}_{part}_{side}") for side in ("early", "late"))
+                if not (0 < early <= late < math.inf):
+                    raise ValueError(
+                        f"the factors of the {path} {part}s are {early} and {late};"
+                        " they must be positive, the early one not above the late one"
+                    )
+                commands += [
+                    f"set_timing_derate -{side} -{path} -{part}_delay {factor}\n"
+                    for side, factor in (("early", early), ("late", late))
+                ]
+        return "# On-chip variation\n" + "".join(commands)
 
     @classmethod
     def conservative(cls) -> OCVConfig:
@@ -470,6 +528,8 @@ set_timing_derate -late {self.data_net_late:.3f} -net_delay [all_inputs]
             data_net_late=1.07,
             clock_cell_early=0.95,
             clock_cell_late=1.05,
+            clock_net_early=0.95,
+            clock_net_late=1.05,
         )
 
 

@@ -142,3 +142,30 @@ def timed_library(name: str = "timed", *, gate: str = "0.2", reset_checks: bool 
         + register
         + "}\n"
     )
+
+
+def extracted_wires(
+    design: str, nets: dict[str, tuple[str, ...]], resistance_ohm: dict[str, float] | None = None
+) -> str:
+    """Write wires as an extraction does, each a star with a load of 1 pF at every end.
+
+    ``nets`` names the driver of each net and then the pins that it reaches, a pin of a cell
+    as ``cell:pin`` and a port by its name. A net without a resistance has none.
+    """
+    text = (
+        f'*SPEF "IEEE 1481-1998"\n*DESIGN "{design}"\n*DATE ""\n*VENDOR ""\n*PROGRAM ""\n'
+        '*VERSION ""\n*DESIGN_FLOW ""\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n'
+        "*T_UNIT 1 NS\n*C_UNIT 1 PF\n*R_UNIT 1 OHM\n*L_UNIT 1 HENRY\n"
+    )
+    for net, (driver, *ends) in nets.items():
+        resistance = (resistance_ohm or {}).get(net, 0.0)
+        pins = [(driver, "O" if ":" in driver else "I")]
+        pins += [(end, "I" if ":" in end else "O") for end in ends]
+        text += f"\n*D_NET {net} {len(ends)}\n*CONN\n"
+        text += "".join(f"*{'I' if ':' in pin else 'P'} {pin} {way}\n" for pin, way in pins)
+        text += "*CAP\n" + "".join(f"{i} {end} 1\n" for i, end in enumerate(ends, 1))
+        text += "*RES\n" + "".join(
+            f"{i} {driver} {end} {resistance}\n" for i, end in enumerate(ends, 1)
+        )
+        text += "*END\n"
+    return text

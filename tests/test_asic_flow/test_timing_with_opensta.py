@@ -32,7 +32,7 @@ from sc_neurocore.asic_flow.asic_flow import (
     PVTCorner,
     SignoffGenerator,
 )
-from tests.test_asic_flow.cell_library import timed_library
+from tests.test_asic_flow.cell_library import extracted_wires, timed_library
 
 pytestmark = pytest.mark.skipif(
     not all(shutil.which(tool) for tool in ("sta", "make")), reason="OpenSTA and make are required"
@@ -67,23 +67,8 @@ ENDPOINTS = 6
 
 
 def _wires(nets: dict[str, tuple[str, ...]], resistance_ohm: float = 0.0) -> str:
-    """Write the wires as an extraction does, each a star with a load of 1 pF at its ends."""
-    text = (
-        '*SPEF "IEEE 1481-1998"\n*DESIGN "trial"\n*DATE ""\n*VENDOR ""\n*PROGRAM ""\n'
-        '*VERSION ""\n*DESIGN_FLOW ""\n*DIVIDER /\n*DELIMITER :\n*BUS_DELIMITER [ ]\n'
-        "*T_UNIT 1 NS\n*C_UNIT 1 PF\n*R_UNIT 1 OHM\n*L_UNIT 1 HENRY\n"
-    )
-    for net, (driver, *ends) in nets.items():
-        pins = [(driver, "O" if ":" in driver else "I")]
-        pins += [(end, "I" if ":" in end else "O") for end in ends]
-        text += f"\n*D_NET {net} {len(ends)}\n*CONN\n"
-        text += "".join(f"*{'I' if ':' in pin else 'P'} {pin} {way}\n" for pin, way in pins)
-        text += "*CAP\n" + "".join(f"{i} {end} 1\n" for i, end in enumerate(ends, 1))
-        text += "*RES\n" + "".join(
-            f"{i} {driver} {end} {resistance_ohm}\n" for i, end in enumerate(ends, 1)
-        )
-        text += "*END\n"
-    return text
+    """Write the wires of ``trial``, all with the same resistance."""
+    return extracted_wires("trial", nets, dict.fromkeys(nets, resistance_ohm))
 
 
 def _flow(
