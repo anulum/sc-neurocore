@@ -8,6 +8,7 @@
 // @vitest-environment happy-dom
 
 import type { Window } from "happy-dom";
+import { resolveObjectURL } from "node:buffer";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterAll, expect, it, vi } from "vitest";
@@ -278,7 +279,13 @@ it("inspects the original run without resubmission and exports its trace with th
   document.body.append(host);
   const root = createRoot(host);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const urls = vi.spyOn(URL, "createObjectURL");
+  // The files that the page hands to the browser, taken while their addresses still hold.
+  const saved: NonNullable<ReturnType<typeof resolveObjectURL>>[] = [];
+  const keep = ({ target }: Event) => {
+    const file = target instanceof HTMLAnchorElement ? resolveObjectURL(target.href) : undefined;
+    if (file !== undefined) saved.push(file);
+  };
+  window.addEventListener("click", keep, true);
   const responses: number[] = [];
   try {
     dom.happyDOM.setURL(server.origin);
@@ -340,10 +347,10 @@ it("inspects the original run without resubmission and exports its trace with th
     expect(strip?.textContent).toContain("analysis:1");
     await act(async () => {
       download.click();
-      await expect.poll(() => urls.mock.calls.length).toBe(1);
+      await expect.poll(() => saved.length).toBe(1);
     });
-    const file = urls.mock.calls[0]?.[0];
-    if (!(file instanceof Blob)) throw new Error("Missing exported cart");
+    const [file] = saved;
+    if (file === undefined) throw new Error("Missing exported cart");
     const bundle = JSON.parse(await file.text()) as EvidenceCartExportBundle;
     expect(bundle.entry_count).toBe(2);
     expect(bundle.kind_counts).toEqual({ simulation: 1, analysis: 1 });
@@ -353,20 +360,20 @@ it("inspects the original run without resubmission and exports its trace with th
     expect(await verifyEvidenceCartExportRoundTrip(bundle)).toMatchObject({ ok: true });
     expect(strip?.textContent).toContain(bundle.bundle_sha256.slice(0, 12));
 
-    const exportFile = async (id: string): Promise<Blob> => {
+    const exportFile = async (id: string): Promise<NonNullable<ReturnType<typeof resolveObjectURL>>> => {
       // Happy DOM navigates to downloaded blobs. Keep the application origin as Chromium does.
       dom.happyDOM.setURL(server.origin);
       const button = host.querySelector<HTMLButtonElement>(`[data-testid="export-replay-${id}"]`);
       if (!button) throw new Error("Missing replay control");
       expect(button.disabled, button.outerHTML).toBe(false);
-      const index = urls.mock.calls.length;
+      const index = saved.length;
       await act(async () => {
         button.click();
-        await expect.poll(() => get().error ?? urls.mock.calls.length, { timeout: 15_000 }).toBe(index + 1);
+        await expect.poll(() => get().error ?? saved.length, { timeout: 15_000 }).toBe(index + 1);
       });
-      const blob = urls.mock.calls[index]?.[0];
-      if (!(blob instanceof Blob)) throw new Error("Missing replay document");
-      return blob;
+      const replay = saved[index];
+      if (replay === undefined) throw new Error("Missing replay document");
+      return replay;
     };
     const pack = JSON.parse(await (await exportFile("pack")).text()) as ReplayPack;
     expect(pack.request.name).toBe("PerfectIntegratorNeuron");
@@ -377,7 +384,7 @@ it("inspects the original run without resubmission and exports its trace with th
     expect(JSON.parse(documentText)).toMatchObject({ nbformat: 4 });
     expect(documentText).toContain(pack.experiment_identity_sha256);
   } finally {
-    urls.mockRestore();
+    window.removeEventListener("click", keep, true);
     await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
     settings.interceptor = previous;
     settings.requestHeaders = headers;

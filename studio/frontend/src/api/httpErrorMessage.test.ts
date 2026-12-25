@@ -6,8 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — tests for the sentences read out of server error details
 
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
 import { createServer } from "node:http";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { errorMessage, get, patch, post } from "./http";
 
@@ -74,7 +77,7 @@ describe("server error sentences", () => {
 
 describe("actual HTTP seed transport", () => {
   const requests: { method: string | undefined; body: string }[] = [];
-  const nativeFetch = globalThis.fetch.bind(globalThis);
+  const page = (window as unknown as Window).happyDOM;
   const server = createServer((request, response) => {
     let body = "";
     request.setEncoding("utf8");
@@ -101,12 +104,10 @@ describe("actual HTTP seed transport", () => {
     await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", resolve); });
     const address = server.address();
     if (typeof address !== "object" || address === null) throw new Error("HTTP fixture has no address.");
-    const origin = `http://127.0.0.1:${address.port}`;
-    // Only supply the browser's URL origin; requests and responses use the real network.
-    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => nativeFetch(new URL(input, origin), init));
+    page.setURL(`http://127.0.0.1:${address.port}`);
   });
   afterAll(async () => {
-    vi.unstubAllGlobals();
+    await page.waitUntilComplete();
     await new Promise<void>((resolve, reject) => { server.close((error) => { if (error) reject(error); else resolve(); }); });
   });
   it("writes POST and PATCH as numeric integer tokens and reads original GET bytes", async () => {

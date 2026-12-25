@@ -131,7 +131,6 @@ afterEach(async () => {
   panel.remove();
   useStudioStore.setState(initialStore, true);
   setStudioAuthToken(null);
-  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   await new Promise<void>((resolve, reject) => {
     server.close(error => { if (error) reject(error); else resolve(); });
@@ -333,10 +332,18 @@ it.each([
   }
   const checked = { ...sample, artifact_bytes: data.length, artifact_sha256: digest };
   const downloaded: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    downloaded.push(this.download);
-  });
-  await downloadRecording({ job_id: jobId, status: "completed", result: checked, error: null });
+  const keep = ({ target }: Event) => { if (target instanceof HTMLAnchorElement) downloaded.push(target.download); };
+  // The file stays with the test; the page is not left for it.
+  const { navigation } = (window as unknown as BrowserWindow).happyDOM.settings;
+  const { disableMainFrameNavigation, disableFallbackToSetURL } = navigation;
+  Object.assign(navigation, { disableMainFrameNavigation: true, disableFallbackToSetURL: true });
+  window.addEventListener("click", keep, true);
+  try {
+    await downloadRecording({ job_id: jobId, status: "completed", result: checked, error: null });
+  } finally {
+    window.removeEventListener("click", keep, true);
+    Object.assign(navigation, { disableMainFrameNavigation, disableFallbackToSetURL });
+  }
   expect(sent("GET", recordings + "/jobs/" + jobId + "/artifact")).toHaveLength(1);
   expect(downloaded).toEqual([filename]);
 });

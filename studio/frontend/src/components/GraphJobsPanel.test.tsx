@@ -7,11 +7,12 @@
 // SC-NeuroCore — Visible graph job controls through the real service
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
 import { createHash } from "node:crypto";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { setStudioAuthToken } from "../api/http";
 import { cancelGraphJob, getGraphJob, listGraphJobs } from "../api/graphJobsApi";
 import { graphJobActive } from "../graphJobs";
@@ -69,7 +70,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await act(async () => { root.unmount(); });
-  vi.restoreAllMocks(); dom.happyDOM.setURL(server.origin); setStudioAuthToken(null);
+  dom.happyDOM.setURL(server.origin); setStudioAuthToken(null);
   await dom.happyDOM.waitUntilComplete();
   // One deadline for every job the case left running, so several cannot add up past the hook's limit.
   const deadline = Date.now() + 30_000;
@@ -86,6 +87,22 @@ afterEach(async () => {
 }, 90_000);
 afterAll(async () => { await stopServer?.(); });
 
+/** The files the page has handed to the browser. */
+const saved: { name: string; file: NonNullable<ReturnType<typeof resolveObjectURL>> }[] = [];
+/**
+ * Keep what the page hands to the browser, while the address of the file still holds.
+ *
+ * @param event - A click on the page.
+ */
+function keep({ target }: Event): void {
+  if (!(target instanceof HTMLAnchorElement)) return;
+  const file = resolveObjectURL(target.href);
+  if (file === undefined) throw new Error(`Nothing stands behind ${target.download}.`);
+  saved.push({ name: target.download, file });
+}
+beforeAll(() => { window.addEventListener("click", keep, true); });
+afterAll(() => { window.removeEventListener("click", keep, true); });
+
 it("gates the account, runs actual work and exports the exact verified original bytes", async () => {
   expect(button("Run background job").disabled).toBe(true);
   expect(container.textContent).toContain("Checking the Studio account");
@@ -94,29 +111,33 @@ it("gates the account, runs actual work and exports the exact verified original 
   await until(() => !button("Export verified result").disabled && useStudioStore.getState().graphSimResult !== null);
   expect(container.querySelector('[data-testid="selected-graph-job"]')?.textContent).toContain("completed");
   expect(useStudioStore.getState().graphSimResult?.n_total).toBe(2);
-  const observedUrls = vi.spyOn(URL, "createObjectURL");
-  const observedClicks = vi.spyOn(HTMLAnchorElement.prototype, "click");
+  saved.length = 0;
   await act(async () => { button("Export verified result").click(); dom.happyDOM.setURL(server.origin); });
-  const blob = observedUrls.mock.calls.at(-1)?.[0];
-  if (!(blob instanceof Blob)) throw new Error("Real download did not receive a Blob");
+  const [first] = saved;
+  if (first === undefined) throw new Error("The page saved no file.");
   const id = useStudioStore.getState().graphJobRecovery?.selectedJobId;
   if (id === null || id === undefined) throw new Error("No retained selected job");
   const job = await getGraphJob(id, "local");
-  expect(createHash("sha256").update(Buffer.from(await blob.arrayBuffer())).digest("hex")).toBe(job.result?.result_sha256);
-  const anchor: unknown = observedClicks.mock.contexts.at(-1);
-  if (!(anchor instanceof HTMLAnchorElement)) throw new Error("No actual download anchor");
-  expect(anchor.download).toBe("network-result.json");
+  expect(createHash("sha256").update(Buffer.from(await first.file.arrayBuffer())).digest("hex")).toBe(job.result?.result_sha256);
+  expect([saved.length, first.name]).toEqual([1, "network-result.json"]);
   const adopted = useStudioStore.getState().graphSimResult;
-  observedUrls.mockImplementationOnce(() => { throw new DOMException("Browser object URL was refused.", "NotSupportedError"); });
-  await act(async () => { button("Export verified result").click(); });
-  expect(container.querySelector('[role="alert"]')?.textContent).toContain("Export failed: Browser object URL was refused.");
+  // A browser that gives a file no address cannot save it.
+  const address = Object.getOwnPropertyDescriptor(URL, "createObjectURL");
+  Object.defineProperty(URL, "createObjectURL", { configurable: true, value: undefined });
+  try {
+    await act(async () => { button("Export verified result").click(); });
+  } finally {
+    if (address === undefined) Reflect.deleteProperty(URL, "createObjectURL");
+    else Object.defineProperty(URL, "createObjectURL", address);
+  }
+  expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/Export failed: .*createObjectURL/);
+  expect(saved.length).toBe(1);
   expect(useStudioStore.getState().graphSimResult).toBe(adopted);
   expect(button("Export verified result").disabled).toBe(false);
   await act(async () => { button("Export verified result").click(); dom.happyDOM.setURL(server.origin); });
   expect(container.querySelector('[role="alert"]')).toBeNull();
-  const retried = observedUrls.mock.calls.at(-1)?.[0];
-  if (!(retried instanceof Blob)) throw new Error("Retry did not receive a real download Blob");
-  expect(createHash("sha256").update(Buffer.from(await retried.arrayBuffer())).digest("hex")).toBe(job.result?.result_sha256);
+  const retried = Buffer.from(await saved[1]?.file.arrayBuffer() ?? new ArrayBuffer(0));
+  expect(createHash("sha256").update(retried).digest("hex")).toBe(job.result?.result_sha256);
   await act(async () => { useStudioStore.getState().updatePopulation("e", { params: { tau: 11 } }); });
   expect(container.textContent).toContain("previous job result was withdrawn");
   await act(async () => { button("Refresh jobs").click(); });

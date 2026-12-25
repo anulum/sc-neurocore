@@ -74,6 +74,10 @@ let respond: Respond;
 let server: ReturnType<typeof createServer>;
 let requests: CapturedRequest[];
 let downloads: string[];
+/** Note the name of a file the page hands to the browser. */
+const keep = ({ target }: Event) => { if (target instanceof HTMLAnchorElement) downloads.push(target.download); };
+// The files stay with the test; the page is not left for them.
+Object.assign((window as unknown as BrowserWindow).happyDOM.settings.navigation, { disableMainFrameNavigation: true, disableFallbackToSetURL: true });
 let root: Root | null;
 
 /** Write one of the documented Studio JSON responses to the real HTTP connection. */
@@ -122,9 +126,7 @@ beforeEach(async () => {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected a loopback server");
   (window as unknown as BrowserWindow).happyDOM.setURL("http://127.0.0.1:" + String(address.port));
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
-    downloads.push(this.download);
-  });
+  window.addEventListener("click", keep, true);
   setStudioAuthToken("dataset-test-actor");
 });
 
@@ -135,7 +137,7 @@ afterEach(async () => {
   }
   setStudioAuthToken(null);
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  window.removeEventListener("click", keep, true);
   await new Promise<void>((resolve, reject) => {
     server.close(error => { if (error) reject(error); else resolve(); });
     server.closeAllConnections();

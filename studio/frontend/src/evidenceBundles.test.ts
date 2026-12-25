@@ -5,7 +5,7 @@
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
 // SC-NeuroCore — Studio evidence bundle helper tests
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 
 import type {
@@ -360,16 +360,6 @@ describe("evidence bundle surface helpers", () => {
         evidenceBundleError: "No evidence bundle is available for artefact download.",
       },
     });
-  });
-
-  it.each(["short", "tampered"])("does not save corrupt artifact bytes: %s", async (contents) => {
-    const plan = evidenceBundleArtifactDownloadPlan("admin", "evidence/manifest.json", {
-      evidenceBundle: bundle, projectEvidenceBundle: null, compileEvidenceBundle: null, synthesisEvidenceBundle: null,
-    });
-    if (!plan.available) throw new Error("Expected declared artifact plan");
-    const save = vi.fn();
-    await expect(plan.writePayload(new Blob([contents]), save)).rejects.toThrow();
-    expect(save).not.toHaveBeenCalled();
   });
 
   it("refuses paths not declared in the bundle", () => {

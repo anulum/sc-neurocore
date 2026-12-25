@@ -7,16 +7,33 @@
 // SC-NeuroCore — Inspector controls with real supervised native compiler jobs
 // @vitest-environment happy-dom
 
+import { resolveObjectURL } from "node:buffer";
 import { createHash } from "node:crypto";
 import type { Window } from "happy-dom";
 import { act } from "react";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { deleteProject, emitSVDirect, fetchCosimDetail, fetchModelDetail, fetchStudioJobArtifact, saveProject } from "../src/api/client";
 import { defaultEquationIrConfiguration } from "../src/equationIrConfig";
 import { readModelCompilerChoices } from "../src/modelCompilerPersistence";
 import { useStudioStore } from "../src/stores/studio";
 import { studioBundleIsCurrent } from "../src/studioBundleContext";
 import { container, openWorkbench } from "./compilerInspectorFixture";
+
+/** The files that the page has handed to the browser in a case. */
+const saved: NonNullable<ReturnType<typeof resolveObjectURL>>[] = [];
+/**
+ * Keep a file while its address still holds.
+ *
+ * @param event - A click on the page.
+ */
+function keep({ target }: Event): void {
+  if (!(target instanceof HTMLAnchorElement)) return;
+  const file = resolveObjectURL(target.href);
+  if (file === undefined) throw new Error(`Nothing stands behind ${target.download}.`);
+  saved.push(file);
+}
+beforeEach(() => { saved.length = 0; window.addEventListener("click", keep, true); });
+afterEach(() => { window.removeEventListener("click", keep, true); });
 
 /**
  * Click the rendered control and wait for its actual store operation to settle.
@@ -93,17 +110,13 @@ it("compiles, checks, replays and exports the authored source through Inspector 
   expect(state.svSource).toContain("module sc_equation_neuron");
   expect(state.irResult?.source_graph_sha256).toBe(built?.source_graph_sha256);
 
-  // Observe actual Blob arguments while retaining the DOM's object-URL implementation.
-  const urls = vi.spyOn(URL, "createObjectURL");
   const downloads: [string, string | null][] = [
     ["Download IR", state.irText], ["Download SystemVerilog", state.svSource],
     ["Download compiler request", state.irRequestKey],
   ];
   for (const [label, expected] of downloads) {
     await click(label);
-    const payload = urls.mock.calls.at(-1)?.[0];
-    if (!(payload instanceof Blob)) throw new Error("Download did not receive a Blob");
-    expect(await payload.text()).toBe(expected);
+    expect(await saved.at(-1)?.text()).toBe(expected);
   }
   await click("Export compile evidence bundle", "compileEvidenceBundleLoading");
   const exported = useStudioStore.getState();
@@ -117,11 +130,11 @@ it("compiles, checks, replays and exports the authored source through Inspector 
   if (artifact === null) throw new Error("Exported manifest control absent");
   await act(async () => {
     artifact.click();
-    await expect.poll(() => urls.mock.calls.length, { timeout: 10_000 }).toBe(4);
+    await expect.poll(() => saved.length, { timeout: 10_000 }).toBe(4);
   });
-  const manifestBlob = urls.mock.calls.at(-1)?.[0];
-  if (!(manifestBlob instanceof Blob) || bundle === null) throw new Error("Manifest download absent");
-  const bytes = Buffer.from(await manifestBlob.arrayBuffer());
+  const manifestFile = saved.at(-1);
+  if (manifestFile === undefined || bundle === null) throw new Error("Manifest download absent");
+  const bytes = Buffer.from(await manifestFile.arrayBuffer());
   const manifest: unknown = JSON.parse(bytes.toString("utf-8"));
   const { manifest_artifact: artifactReceipt, ...sealed } = bundle.manifest;
   expect(manifest).toEqual(sealed);
@@ -315,16 +328,15 @@ it.each(["native", "ode", "model"] as const)("opens the live workbench's %s comp
   await act(async () => { action?.click(); });
   expect(useStudioStore.getState().activeTab).toBe(compiler === "native" ? "ir" : "verilog");
 
-  const urls = vi.spyOn(URL, "createObjectURL");
   const path = "evidence/command-replay.json";
   const artifact = container.querySelector<HTMLButtonElement>(`[aria-label="Download compile evidence artefact ${path}"]`);
   if (artifact === null) throw new Error("The workbench did not open the compile evidence controls");
   await act(async () => {
     artifact.click();
-    await expect.poll(() => urls.mock.calls.length, { timeout: 10_000 }).toBe(1);
+    await expect.poll(() => saved.length, { timeout: 10_000 }).toBe(1);
   });
-  const downloaded = urls.mock.calls[0]?.[0];
-  if (!(downloaded instanceof Blob)) throw new Error("Replay download absent");
+  const [downloaded] = saved;
+  if (downloaded === undefined) throw new Error("Replay download absent");
   const bytes = Buffer.from(await downloaded.arrayBuffer());
   const bundle = useStudioStore.getState().compileEvidenceBundle;
   expect(bundle?.artifacts.find(({ relative_path }) => relative_path === path)?.sha256)

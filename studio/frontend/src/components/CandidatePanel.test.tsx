@@ -14,13 +14,14 @@
  * backend in the live browser suite.
  */
 
+import { resolveObjectURL } from "node:buffer";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { useStudioStore } from "../stores/studio";
 import CandidatePanel from "./CandidatePanel";
@@ -262,15 +263,22 @@ describe("CandidatePanel", () => {
     if (reference === undefined) throw new Error("Missing actual candidate reference.");
     reference.steps = 3;
     const text = JSON.stringify(document, null, 2) + "\n";
-    const urls = vi.spyOn(URL, "createObjectURL");
-    const anchors = vi.spyOn(HTMLAnchorElement.prototype, "click");
-    /** Read the filename from the actual anchor that initiated the download. */
-    function downloadedName(): string {
-      const anchor: unknown = anchors.mock.contexts.at(-1);
-      if (!(anchor instanceof HTMLAnchorElement)) throw new Error("Download did not click an anchor.");
-      return anchor.download;
-    }
+    const saved: { name: string; file: NonNullable<ReturnType<typeof resolveObjectURL>> }[] = [];
+    /** Keep what the page hands to the browser, while the address of the file still holds. */
+    const keep = ({ target }: Event) => {
+      if (!(target instanceof HTMLAnchorElement)) return;
+      const file = resolveObjectURL(target.href);
+      if (file === undefined) throw new Error(`Nothing stands behind ${target.download}.`);
+      saved.push({ name: target.download, file });
+    };
+    /** The file saved last. */
+    const last = () => {
+      const file = saved.at(-1);
+      if (file === undefined) throw new Error("The page saved no file.");
+      return file;
+    };
     const dom = window as unknown as Window;
+    window.addEventListener("click", keep, true);
     try {
       await fill("#candidate-draft", text);
       const input = container.querySelector<HTMLInputElement>('input[type="file"]');
@@ -279,15 +287,13 @@ describe("CandidatePanel", () => {
       await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
       expect(useStudioStore.getState().candidates[0]?.text).toBe(text);
       await press("Export candidate");
-      const exported = urls.mock.calls.at(-1)?.[0];
-      if (!(exported instanceof Blob)) throw new Error("Candidate download did not receive a Blob.");
-      expect(await exported.text()).toBe(text);
-      expect(downloadedName()).toBe(`${document.name}.candidate.json`);
+      expect(await last().file.text()).toBe(text);
+      expect(last().name).toBe(`${document.name}.candidate.json`);
       // Happy DOM navigates download anchors; Chromium separately checks file delivery.
       dom.happyDOM.setURL(server.origin);
       await fill("#candidate-draft", '{"name": ');
       await press("Export candidate");
-      expect(downloadedName()).toBe("candidate.candidate.json");
+      expect(last().name).toBe("candidate.candidate.json");
       dom.happyDOM.setURL(server.origin);
       await fill("#candidate-draft", text);
       await press("Run reference tests");
@@ -296,25 +302,21 @@ describe("CandidatePanel", () => {
       if (job === undefined) throw new Error("Completed reference job was not retained.");
       expect(job.admission.candidate_operation).toBe("review");
       await fill("#candidate-draft", '{"name":"ChangedDraft"}');
-      let count = urls.mock.calls.length;
+      let count = saved.length;
       await press("Export review packet");
-      await until(() => urls.mock.calls.length === count + 1);
+      await until(() => saved.length === count + 1);
       dom.happyDOM.setURL(server.origin);
-      expect(downloadedName()).toBe(`${document.name}.review.json`);
-      const packet = urls.mock.calls.at(-1)?.[0];
-      if (!(packet instanceof Blob)) throw new Error("Review download did not receive a Blob.");
-      const stored: unknown = JSON.parse(await packet.text());
+      expect(last().name).toBe(`${document.name}.review.json`);
+      const stored: unknown = JSON.parse(await last().file.text());
       expect(stored).toHaveProperty("candidate.name", document.name);
       expect(stored).toHaveProperty("candidate_sha256", job.admission.candidate_sha256);
-      count = urls.mock.calls.length;
+      count = saved.length;
       await press("Download request.json");
-      await until(() => urls.mock.calls.length === count + 1);
+      await until(() => saved.length === count + 1);
       dom.happyDOM.setURL(server.origin);
-      const request = urls.mock.calls.at(-1)?.[0];
-      if (!(request instanceof Blob)) throw new Error("Request download did not receive a Blob.");
-      expect(createHash("sha256").update(Buffer.from(await request.arrayBuffer())).digest("hex"))
+      expect(createHash("sha256").update(Buffer.from(await last().file.arrayBuffer())).digest("hex"))
         .toBe(job.admission.request_sha256);
-      expect(downloadedName()).toBe(`${job.job_id}.request.json`);
+      expect(last().name).toBe(`${job.job_id}.request.json`);
       const path = join(server.root, "jobs", job.job_id, "result.json");
       const original = readFileSync(path);
       try {
@@ -332,7 +334,7 @@ describe("CandidatePanel", () => {
       expect(button("Validate").disabled).toBe(false);
     } finally {
       dom.happyDOM.setURL(server.origin);
-      urls.mockRestore(); anchors.mockRestore();
+      window.removeEventListener("click", keep, true);
     }
   }, 90_000);
 });
