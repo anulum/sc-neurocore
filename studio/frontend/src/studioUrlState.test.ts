@@ -12,7 +12,6 @@ import {
   buildModelLinkUrl,
   decodeModelLinkHash,
   buildStudioShareUrl,
-  copyStudioShareUrl,
   decodeStudioStartupHash,
   encodeStudioSharePayload,
   studioShareUrlPayload,
@@ -66,24 +65,6 @@ describe("Studio share URL state codec", () => {
     expect(url).toContain("\"mn\":\"lif\"");
   });
 
-  it("copies the generated share URL through the supplied clipboard", () => {
-    const writes: string[] = [];
-    const url = copyStudioShareUrl(
-      input,
-      { origin: "https://studio.example", pathname: "/workbench" },
-      {
-        writeText: (text: string) => {
-          writes.push(text);
-          return Promise.resolve();
-        },
-      },
-      (payload) => `encoded:${payload}`,
-    );
-
-    expect(writes).toEqual([url]);
-    expect(url.startsWith("https://studio.example/workbench#encoded:")).toBe(true);
-  });
-
   it("decodes startup hash state and normalises optional defaults", () => {
     const payload = { m: "model", mn: "lif", c: 25, d: 250, pr: "burst" };
 
@@ -98,6 +79,7 @@ describe("Studio share URL state codec", () => {
   it("rejects empty, malformed, or incomplete startup hashes", () => {
     expect(decodeStudioStartupHash("")).toBeNull();
     expect(decodeStudioStartupHash("#bad", () => "{")).toBeNull();
+    expect(decodeStudioStartupHash("#bad", () => "[1]")).toBeNull();
     expect(decodeStudioStartupHash("#bad", () => JSON.stringify({ m: "model" }))).toBeNull();
     expect(decodeStudioStartupHash("#bad", () => JSON.stringify({ m: "bad", mn: "lif" })))
       .toBeNull();
@@ -119,6 +101,19 @@ describe("Studio share URL state codec", () => {
       duration: 100,
       protocol: "constant",
     });
+  });
+
+  it("writes letters outside ASCII as escapes that read back the same, half of a pair included", () => {
+    const payload = { ...studioShareUrlPayload(input), eq: ["dψ/dt = -ψ / τ  # é 😀 \ud83d", "\u007f\u0080\uffff"] };
+    const text = encodeStudioSharePayload(payload, (written) => written);
+    expect(text).toMatch(/^[\u0020-\u007f]+$/);
+    expect(JSON.parse(text)).toEqual(payload);
+    expect(JSON.parse(atob(encodeStudioSharePayload(payload)))).toEqual(payload);
+  });
+
+  it("opens a link that was copied before letters were escaped", () => {
+    expect(decodeStudioStartupHash(`#${btoa(JSON.stringify({ m: "ode", mn: "Modèle", c: 3, d: 50 }))}`))
+      .toEqual({ selectedModelName: "Modèle", current: 3, duration: 50, protocol: "constant" });
   });
 
   it("keeps payload encoding independent from the browser global", () => {

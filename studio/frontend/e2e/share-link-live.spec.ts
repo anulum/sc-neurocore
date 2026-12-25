@@ -68,6 +68,33 @@ test("a copied experiment link restores the documented inputs for a live simulat
   }
 });
 
+test("an experiment whose equations hold any letter is shared too", async ({ page, browser }) => {
+  const equation = "dv/dt = -v + I  # ψ = 0 😀";
+  await openWorkbench(page, `./#model=${model}`, model);
+  await page.getByRole("button", { name: "ODE", exact: true }).click();
+  await page.getByRole("textbox", { name: "Equations", exact: true }).press("Control+a");
+  const simulated = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/simulate"
+    && (response.request().postDataJSON() as { equations?: string[] }).equations?.includes(equation) === true);
+  await page.keyboard.insertText(equation);
+  expect((await simulated).status()).toBe(200);
+  const { origin } = new URL(page.url());
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  await page.getByRole("button", { name: "Share link", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "URL copied to clipboard" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  const sent = JSON.parse(atob(new URL(copied).hash.slice(1))) as { eq: string[]; c: number };
+  expect(sent.eq).toEqual([equation]);
+
+  const receiver = await browser.newContext();
+  try {
+    const receivingPage = await receiver.newPage();
+    await openWorkbench(receivingPage, copied, model);
+    await expect(receivingPage.getByTestId("slider-I")).toHaveValue(String(sent.c));
+  } finally {
+    await receiver.close();
+  }
+});
+
 test("a link naming a retired model explains its refusal and leaves the default workbench usable", async ({ page }) => {
   const retired = "RetiredNotebookNeuron";
   const fragment = btoa(JSON.stringify({ m: "model", mn: retired, c: 17, d: 120, pr: "step" }));

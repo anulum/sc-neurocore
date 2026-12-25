@@ -18,6 +18,7 @@
  * scheduler, so a test can advance it without waiting.
  */
 
+import { failureText } from "./failureText";
 import {
   buildModelLinkUrl,
   buildStudioShareUrl,
@@ -167,16 +168,13 @@ export async function copyStudioShareUrlInRuntime(
   if (runtime.clipboard === null) {
     return { ok: false, message: "Clipboard access is unavailable in this browser session." };
   }
-  const url = buildStudioShareUrl(input, runtime.location, encodeBase64);
   try {
+    const url = buildStudioShareUrl(input, runtime.location, encodeBase64);
     await runtime.clipboard.writeText(url);
+    return { ok: true, url };
   } catch (error: unknown) {
-    return {
-      ok: false,
-      message: error instanceof Error ? error.message : "Clipboard write failed.",
-    };
+    return { ok: false, message: failureText(error) };
   }
-  return { ok: true, url };
 }
 
 /**
@@ -200,7 +198,7 @@ export async function copyModelLinkInRuntime(
   try {
     await runtime.clipboard.writeText(url);
   } catch (error: unknown) {
-    return { ok: false, message: error instanceof Error ? error.message : "Clipboard write failed." };
+    return { ok: false, message: failureText(error) };
   }
   return { ok: true, url };
 }

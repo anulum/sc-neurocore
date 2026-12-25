@@ -4,153 +4,131 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — Studio share URL browser runtime tests
+// SC-NeuroCore — what a share link carries, and what is said when the browser does not take it
 
-import { describe, expect, it } from "vitest";
+// @vitest-environment happy-dom
 
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { parseStudioJson } from "./studioJson";
 import {
+  browserStudioShareRuntime,
   copyModelLinkInRuntime,
-  STUDIO_SHARE_STATUS_CLEAR_DELAY_MS,
   copyStudioShareUrlInRuntime,
   scheduleStudioShareStatusClear,
-  type StudioShareStatusClearScheduler,
-  type StudioShareStatusClearTimer,
+  STUDIO_SHARE_STATUS_CLEAR_DELAY_MS,
   studioShareStatusClearedState,
   studioShareStatusState,
-  type StudioShareRuntime,
 } from "./studioShareRuntime";
-import type { StudioShareUrlInput } from "./studioUrlState";
+import { copyStudioShareUrl, decodeModelLinkHash, decodeStudioStartupHash, type StudioShareUrlInput } from "./studioUrlState";
 
+const { clipboard } = navigator;
 const input: StudioShareUrlInput = {
-  current: 10,
-  dt: 0.1,
-  duration: 100,
-  equations: ["dv/dt = -v / tau"],
-  modelParams: { tau: 10 },
-  odeInit: { v: 0 },
-  odeParams: { tau: 20 },
-  protocol: "constant",
-  reset: "v = 0",
-  selectedModelName: "lif",
-  sourceMode: "model",
-  threshold: "v > 1",
+  sourceMode: "ode", selectedModelName: "AdExNeuron", equations: ["dψ/dt = (-ψ + I) / τ  # Ruhelage: ψ = 0 😀"],
+  threshold: "ψ > 1", reset: "ψ = 0", modelParams: { tau: 10 }, odeParams: { τ: 20 }, odeInit: { ψ: 0.25 },
+  dt: 0.05, duration: 250, current: 4, protocol: "step",
 };
+/** Both kinds of link, copied with what this browser offers. */
+const links = [
+  { kind: "a share link", copy: () => copyStudioShareUrlInRuntime(input) },
+  { kind: "a model link", copy: () => copyModelLinkInRuntime("AdExNeuron") },
+];
 
 /**
- * A scheduler that records what it was asked to do instead of doing it, so a
- * case can run the delay itself.
+ * Let the page write to the clipboard, or refuse it, as the reader answers the browser's question.
+ *
+ * @param state - The answer.
  */
-class RecordingClearScheduler implements StudioShareStatusClearScheduler {
-  readonly delays: number[] = [];
-  private callbacks: (() => void)[] = [];
-
-  setTimeout(callback: () => void, delayMs: number): StudioShareStatusClearTimer {
-    this.callbacks.push(callback);
-    this.delays.push(delayMs);
-    return this.callbacks.length as unknown as StudioShareStatusClearTimer;
-  }
-
-  runLatest(): void {
-    this.callbacks[this.callbacks.length - 1]?.();
-  }
+async function permitCopying(state: PermissionState): Promise<void> {
+  Object.assign(await navigator.permissions.query({ name: "clipboard-write" as PermissionName }), { state });
 }
 
-describe("Studio share URL browser runtime", () => {
-  it("copies the generated URL through the runtime clipboard", async () => {
-    const writes: string[] = [];
-    const runtime: StudioShareRuntime = {
-      clipboard: {
-        writeText: (text) => {
-          writes.push(text);
-          return Promise.resolve();
-        },
-      },
-      location: { origin: "https://studio.example", pathname: "/workbench" },
-    };
+beforeEach(async () => {
+  await permitCopying("granted");
+  await clipboard.writeText("something else");
+});
+afterEach(() => { Reflect.deleteProperty(navigator, "clipboard"); });
 
-    const result = await copyStudioShareUrlInRuntime(input, runtime, (payload) => `encoded:${payload}`);
-
-    expect(result).toEqual({
-      ok: true,
-      url: writes[0],
+describe("copying a link", () => {
+  it("puts the whole experiment on the clipboard, letters outside ASCII included", async () => {
+    const result = await copyStudioShareUrlInRuntime(input);
+    const text = await clipboard.readText();
+    expect(result).toEqual({ ok: true, url: text });
+    const { origin, pathname, hash } = new URL(text);
+    expect([origin, pathname]).toEqual([window.location.origin, window.location.pathname]);
+    expect(parseStudioJson(atob(hash.slice(1)))).toEqual({
+      m: "ode", mn: "AdExNeuron", eq: input.equations, th: "ψ > 1", rs: "ψ = 0", p: { τ: 20 }, i: { ψ: 0.25 },
+      dt: 0.05, d: 250, c: 4, pr: "step",
     });
-    expect(writes).toHaveLength(1);
-    expect(writes[0]).toContain("https://studio.example/workbench#encoded:");
-    expect(writes[0]).toContain("\"mn\":\"lif\"");
+    expect(decodeStudioStartupHash(hash))
+      .toEqual({ selectedModelName: "AdExNeuron", current: 4, duration: 250, protocol: "step" });
   });
 
-  it("reports a non-browser runtime instead of touching browser globals", async () => {
-    await expect(copyStudioShareUrlInRuntime(input, null)).resolves.toEqual({
-      ok: false,
-      message: "Share URL is available only in a browser session.",
-    });
+  it("puts the address of one model on the clipboard", async () => {
+    const result = await copyModelLinkInRuntime("AdExNeuron");
+    const text = await clipboard.readText();
+    expect(result).toEqual({ ok: true, url: text });
+    expect(decodeModelLinkHash(new URL(text).hash)).toBe("AdExNeuron");
   });
 
-  it("reports missing clipboard access", async () => {
-    await expect(copyStudioShareUrlInRuntime(input, {
-      clipboard: null,
-      location: { origin: "https://studio.example", pathname: "/workbench" },
-    })).resolves.toEqual({
-      ok: false,
-      message: "Clipboard access is unavailable in this browser session.",
-    });
+  it("returns the link at once when the caller brings the clipboard", async () => {
+    const url = copyStudioShareUrl(input, window.location, clipboard);
+    await expect.poll(() => clipboard.readText()).toBe(url);
+    expect(decodeStudioStartupHash(new URL(url).hash)?.selectedModelName).toBe("AdExNeuron");
   });
 
-  it("reports clipboard write failures", async () => {
-    await expect(copyStudioShareUrlInRuntime(input, {
-      clipboard: {
-        writeText: () => Promise.reject(new Error("clipboard denied")),
-      },
-      location: { origin: "https://studio.example", pathname: "/workbench" },
-    })).resolves.toEqual({
-      ok: false,
-      message: "clipboard denied",
-    });
+  it.each(links)("says why the browser refused $kind, and leaves the clipboard as it was", async ({ copy }) => {
+    await permitCopying("denied");
+    const refusal: unknown = await clipboard.writeText("probe").then(() => null, (error: unknown) => error);
+    expect(refusal).toBeInstanceOf(Error);
+    await expect(copy()).resolves.toEqual({ ok: false, message: (refusal as Error).message });
+    await permitCopying("granted");
+    expect(await clipboard.readText()).toBe("something else");
   });
 
-  it("builds the success status patch for store consumers", () => {
-    expect(studioShareStatusState({ ok: true, url: "https://studio.example/workbench#state" }))
-      .toEqual({ shareNotice: "URL copied to clipboard" });
+  it.each(links.flatMap((link) => [
+    { ...link, offer: "no clipboard", value: undefined },
+    { ...link, offer: "a clipboard that is null", value: null },
+    { ...link, offer: "a clipboard that cannot write", value: {} },
+    { ...link, offer: "a clipboard whose writer is no function", value: { writeText: "no" } },
+  ]))("says that $kind cannot be copied in a browser with $offer", async ({ copy, value }) => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value });
+    await expect(copy()).resolves
+      .toEqual({ ok: false, message: "Clipboard access is unavailable in this browser session." });
   });
 
-  it("builds the failure status patch for store consumers", () => {
-    expect(studioShareStatusState({ ok: false, message: "Clipboard access is unavailable." }))
-      .toEqual({ shareNotice: "Clipboard access is unavailable." });
+  it("offers no clipboard where the page is given no navigator", () => {
+    const { navigator: own } = globalThis;
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: undefined });
+    try {
+      expect(browserStudioShareRuntime()?.clipboard).toBeNull();
+    } finally {
+      Object.defineProperty(globalThis, "navigator", { configurable: true, value: own });
+    }
+    expect(browserStudioShareRuntime()?.clipboard).toBe(clipboard);
   });
 
-  it("builds the cleared status patch for store consumers", () => {
-    expect(studioShareStatusClearedState()).toEqual({ shareNotice: null });
-  });
-
-  it("schedules share status clearing with the canonical delay", () => {
-    const scheduler = new RecordingClearScheduler();
-    let clearCount = 0;
-
-    scheduleStudioShareStatusClear(() => {
-      clearCount += 1;
-    }, scheduler);
-    scheduler.runLatest();
-
-    expect(scheduler.delays).toEqual([STUDIO_SHARE_STATUS_CLEAR_DELAY_MS]);
-    expect(clearCount).toBe(1);
+  it("says why an experiment cannot be written into a link", async () => {
+    await expect(copyStudioShareUrlInRuntime({ ...input, odeParams: { seed: Number.NaN } })).resolves
+      .toEqual({ ok: false, message: "Studio JSON cannot replace a non-finite seed with a default" });
+    expect(await clipboard.readText()).toBe("something else");
   });
 });
 
-describe("copying a model link", () => {
-  it("says why outside a browser", async () => {
-    await expect(copyModelLinkInRuntime("AdExNeuron", null)).resolves.toEqual({
-      ok: false,
-      message: "A model link is available only in a browser session.",
-    });
+describe("the notice of a copy", () => {
+  it("confirms the copy, gives the reason of a refusal, and is taken away again", () => {
+    expect(studioShareStatusState({ ok: true, url: "https://studio.example/#state" })).toEqual({ shareNotice: "URL copied to clipboard" });
+    expect(studioShareStatusState({ ok: false, message: "Copying was refused." })).toEqual({ shareNotice: "Copying was refused." });
+    expect(studioShareStatusClearedState()).toEqual({ shareNotice: null });
   });
 
-  it("says why when the browser gives no clipboard", async () => {
-    await expect(copyModelLinkInRuntime("AdExNeuron", {
-      clipboard: null,
-      location: { origin: "https://lab.example", pathname: "/" },
-    })).resolves.toEqual({
-      ok: false,
-      message: "Clipboard access is unavailable in this browser session.",
-    });
-  });
+  it("is taken away when its time is up, unless that was cancelled", async () => {
+    const began = performance.now();
+    const over: string[] = [];
+    clearTimeout(scheduleStudioShareStatusClear(() => { over.push("cancelled"); }));
+    await new Promise<void>((resolve) => { scheduleStudioShareStatusClear(() => { over.push("kept"); resolve(); }); });
+    expect(over).toEqual(["kept"]);
+    // A timer counts from the start of its turn, so it may seem a little early.
+    expect(performance.now() - began).toBeGreaterThan(0.8 * STUDIO_SHARE_STATUS_CLEAR_DELAY_MS);
+  }, 30_000);
 });

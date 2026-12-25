@@ -138,6 +138,9 @@ export function studioShareUrlPayload(input: StudioShareUrlInput): StudioShareUr
 /**
  * Encode a payload for the fragment.
  *
+ * Base64 takes single bytes, and an equation may hold any letter. Letters outside ASCII are written as JSON
+ * escapes, which every reader of a link understands, those of earlier links too.
+ *
  * @param payload - The payload.
  * @param encodeBase64 - The encoder; the browser's `btoa` by default.
  * @returns The encoded text.
@@ -146,7 +149,8 @@ export function encodeStudioSharePayload(
   payload: StudioShareUrlPayload,
   encodeBase64: (payload: string) => string = btoa,
 ): string {
-  return encodeBase64(stringifyStudioJson(payload));
+  return encodeBase64(stringifyStudioJson(payload).replace(/[\u0080-\uffff]/g,
+    (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`));
 }
 
 /**
