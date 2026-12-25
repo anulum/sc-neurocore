@@ -27,6 +27,12 @@ words from IEEE 1364-2005 and IEEE 1800-2017 before emission. Names are
 case-sensitive. For example, `cell` and `logic` raise `HardwareNameRefused` (a `ValueError`) with the
 offending name, while `Cell` and `_logic` retain their original spelling.
 
+The equation compiler keeps its existing restrictions on model names.
+A state named `cell` produces `cell_reg`, `cell_out` and `dcell`. A parameter
+named `cell` produces `P_CELL`. These are legal identifiers. A state named
+`o` would produce the reserved word `do` as its derivative wire, so the
+compiler refuses it and names both the state and the wire.
+
 The BRAM array, DVS–AER bridge and weight ROM check the module name before
 writing Verilog. COE and MIF files contain only memory data and ignore the
 module name. An equivalence miter checks its own name, both module names,

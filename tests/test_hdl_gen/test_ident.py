@@ -257,3 +257,24 @@ def test_miter_checks_generated_and_referenced_names(role: str) -> None:
             miter_name="cell" if role == "miter" else "comparison",
             ref_params={"cell": 1} if role == "override" else None,
         )
+
+
+@pytest.mark.parametrize("name", ["cell", "bit", "logic", "soft", "small", "strong", "uwire"])
+def test_model_stems_do_not_stand_alone_in_verilog(name: str) -> None:
+    """Keep model names that become ordinary identifiers after decoration."""
+    _, state = equation_to_fpga(f"d{name}/dt = I", init={name: 0.0})
+    _, parameter = equation_to_fpga("dv/dt = I", params={name: 1.0}, init={"v": 0.0})
+    assert f"{name}_reg" in state and f"d{name} =" in state
+    assert f"P_{name.upper()}" in parameter
+
+
+@pytest.mark.parametrize(
+    "wire", ["do", "dist", "design", "default", "disable", "deassign", "defparam"]
+)
+def test_derivative_wire_cannot_be_a_keyword(wire: str) -> None:
+    """A parameter with the same stem does not produce a derivative wire."""
+    name = wire[1:]
+    with pytest.raises(HardwareNameRefused, match=f"state variable: '{name}'.*'{wire}'"):
+        equation_to_fpga(f"d{name}/dt = I", init={name: 0.0})
+    _, rtl = equation_to_fpga("dv/dt = I", params={name: 1.0}, init={"v": 0.0})
+    assert f"P_{name.upper()}" in rtl

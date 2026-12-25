@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ..hdl_gen._ident import sanitize_ident
+from ..hdl_gen._ident import _equation_ident
 from ..neurons.equation_builder import EquationNeuron
 from ._verilog_integrators import (
     _emit_euler_deriv_wires,
@@ -164,7 +164,7 @@ def _build_neuron_core(
                 "pipeline_stages and pipeline_points are mutually exclusive; "
                 "choose global or explicit multiply pipelining"
             )
-    state_var_map = {var: sanitize_ident(var, context="state variable") for var in neuron.equations}
+    state_var_map = {var: _equation_ident(var, state=True) for var in neuron.equations}
 
     param_map = parameter_ports(neuron)
     values = {**neuron.parameters, **neuron.constants}

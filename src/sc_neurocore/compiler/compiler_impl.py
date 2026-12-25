@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 
-from ..hdl_gen._ident import sanitize_ident
+from ..hdl_gen._ident import _equation_ident, sanitize_ident
 from ..neurons.equation_builder import EquationNeuron
 from ._verilog_neuron_core import _commit
 from .equation_compiler import Q88, compile_to_verilog
@@ -122,7 +122,7 @@ def compile_adaptive_precision(
     safe_name = sanitize_ident(module_name, context="module name")
     state_vars = list(neuron.equations.keys())
     primary_var = state_vars[0]
-    safe_primary = sanitize_ident(primary_var, context="state variable")
+    safe_primary = _equation_ident(primary_var, state=True)
 
     lines: list[str] = []
 
@@ -186,7 +186,7 @@ def compile_adaptive_precision(
     lines.append("    output reg spike_out,")
 
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"    output reg signed [{hp_width - 1}:0] {safe_var}_out,")
 
     lines.append("    output wire use_hp")
@@ -197,7 +197,7 @@ def compile_adaptive_precision(
     lines.extend(_telemetry_input(lp_width, lp_frac, hp_width, hp_frac))
     lines.append("wire lp_spike;")
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"wire signed [{lp_width - 1}:0] lp_{safe_var}_out;")
     lines.append("")
 
@@ -205,7 +205,7 @@ def compile_adaptive_precision(
     lines.append(f"wire signed [{hp_width - 1}:0] hp_I_t = I_t;")
     lines.append("wire hp_spike;")
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"wire signed [{hp_width - 1}:0] hp_{safe_var}_out;")
     lines.append("")
 
@@ -254,7 +254,7 @@ def compile_adaptive_precision(
     lines.append("    .I_t(lp_I_t),")
     lines.append("    .spike_out(lp_spike),")
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"    .{safe_var}_out(lp_{safe_var}_out),")
     lines[-1] = lines[-1].rstrip(",")
     lines.append(");")
@@ -268,7 +268,7 @@ def compile_adaptive_precision(
     lines.append("    .I_t(hp_I_t),")
     lines.append("    .spike_out(hp_spike),")
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"    .{safe_var}_out(hp_{safe_var}_out),")
     lines[-1] = lines[-1].rstrip(",")
     lines.append(");")
@@ -281,14 +281,14 @@ def compile_adaptive_precision(
 
     q_hp = Q88(hp_width, hp_frac, signed, overflow, rounding, function_lowering, random_precision)
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         init_val = q_hp.encode_signed_literal(neuron.initial_state.get(var, 0.0))
         lines.append(f"        {safe_var}_out <= {init_val};")
 
     lines.append("    end else begin")
     lines.append("        spike_out <= hp_spike;")
     for var in state_vars:
-        safe_var = sanitize_ident(var, context="state variable")
+        safe_var = _equation_ident(var, state=True)
         lines.append(f"            {safe_var}_out <= hp_{safe_var}_out;")
     lines.append("    end")
     lines.append("end")
