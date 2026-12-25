@@ -58,6 +58,16 @@ describe("silicon capability rows", () => {
     ]);
   });
 
+  it("names nothing for an enabled operation that lists nothing", () => {
+    const offered = { enabled: true, reason: null };
+    const rows = capabilityRows({
+      schema_version: "sc-neurocore.studio.model-capabilities.v1",
+      model: "AdaptiveThresholdIFNeuron",
+      operations: { compile: offered, cosimulate: offered, synthesise: offered, place_and_route: offered, formal: offered },
+    });
+    expect(rows.map((row) => row.detail)).toEqual([" · ", "", "", "", ""]);
+  });
+
   it("gives every disabled operation its reason", () => {
     const capabilities: ModelCapabilities = {
       schema_version: "sc-neurocore.studio.model-capabilities.v1",

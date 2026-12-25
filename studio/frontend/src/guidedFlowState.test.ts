@@ -245,6 +245,30 @@ describe("computeGuidedFlowState", () => {
     expect(stepOf(state, "simulate").status).toBe("completed");
   });
 
+  it("lets no other step depend on training, so skipping it changes that step alone", () => {
+    // `satisfies` accepts a skipped step in the place of its evidence. No step asks for training today.
+    const facts = ["modelSelected", "simulationComplete", "analysisComplete", "compileComplete", "cosimComplete", "synthesisComplete"] as const;
+    for (const cosimApplicable of [false, true]) {
+      for (let done = 0; done <= facts.length; done += 1) {
+        const reached = { cosimApplicable, ...Object.fromEntries(facts.slice(0, done).map((fact) => [fact, true])) };
+        const others = (trainingSkipped: boolean) => computeGuidedFlowState(inputs({ ...reached, trainingSkipped })).steps
+          .filter((step) => step.key !== "train")
+          .map(({ key, status, reason }) => ({ key, reason, blocked: status === "blocked" }));
+        expect(others(true)).toEqual(others(false));
+      }
+    }
+  });
+
+  it("names each step that another one waits for by its title", () => {
+    // `titleOf` falls back to a step's key. Every step that is waited for has a title.
+    for (const cosimApplicable of [false, true]) {
+      const { steps } = computeGuidedFlowState(inputs({ cosimApplicable }));
+      const waiting = steps.filter((step) => step.status === "blocked").map((step) => step.reason);
+      expect(waiting).toEqual(["Requires Design", "Requires Simulate", "Requires Analyse", "Requires Analyse",
+        ...(cosimApplicable ? ["Requires Compile", "Requires Co-sim parity"] : ["Requires Compile"]), "Requires Synthesise"]);
+    }
+  });
+
   it("reports a fully completed flow with no step to act on", () => {
     const state = computeGuidedFlowState(inputs({
       ...ANALYSED,

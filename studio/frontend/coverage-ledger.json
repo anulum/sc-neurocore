@@ -710,8 +710,8 @@
     "src/guidedFlowState.ts": {
       "statements": 100,
       "branches": 95.74,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Move between guided workflow steps with valid and incomplete choices and verify that derived availability matches the saved project."
+      "reason": "Two guards that no step reaches: a skipped step in the place of its evidence (only training can be skipped, and no step waits for it), and a waited-for step without a title.",
+      "todo": "Keep both guards and the two cases that state why nothing reaches them. When a step waits for training, run the first one for real."
     },
     "src/guidedRunController.ts": {
       "statements": 98.3,
@@ -763,9 +763,7 @@
     },
     "src/modelCapabilities.ts": {
       "statements": 100,
-      "branches": 88.88,
-      "reason": "The default frontend cohort leaves 1 branch unexercised.",
-      "todo": "Open catalogue entries with differing native and compiler support and verify only available actions are presented."
+      "branches": 100
     },
     "src/modelComparison.ts": {
       "statements": 100,
