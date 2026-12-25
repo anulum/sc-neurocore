@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial license available
+// © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+// © Code 2020–2026 Miroslav Šotek. All rights reserved.
+// ORCID: 0009-0009-3560-0851
+// Contact: www.anulum.li | protoscience@anulum.li
+// SC-NeuroCore — the catalogue panel on a running service
+
+// @vitest-environment happy-dom
+
+import type { Window } from "happy-dom";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { fetchModels, type ModelSummary } from "../api/client";
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { jobWithoutResultText } from "../jobWithoutResult";
+import { shortModelLabels } from "../modelShortName";
+import { useStudioStore } from "../stores/studio";
+import ModelBrowser from "./ModelBrowser";
+
+const dom = window as unknown as Window;
+const network = dom.happyDOM.settings.fetch;
+const original = network.requestHeaders;
+const initial = useStudioStore.getState();
+let server: CandidateTestServer | null = null;
+let catalogue: ModelSummary[] = [];
+let host: HTMLElement;
+let root: Root;
+
+/** The buttons that choose a model, one in each row. */
+const rows = (): HTMLButtonElement[] => [...host.querySelectorAll<HTMLButtonElement>("button.model-row-select")];
+
+/**
+ * Find a part of the panel by its test name.
+ *
+ * @param name - The name.
+ * @returns The part, or `null` while it is not on the page.
+ */
+const part = (name: string): Element | null => host.querySelector(`[data-testid="${name}"]`);
+
+/**
+ * Read the text that an attribute refers to.
+ *
+ * @param element - The element with the attribute.
+ * @param attribute - `aria-labelledby` or `aria-describedby`.
+ * @returns The texts of the elements it names.
+ */
+const referred = (element: Element, attribute: string): (string | undefined)[] =>
+  (element.getAttribute(attribute) ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
+
+/**
+ * Read the page again and again, and let it work and draw for a moment before each time.
+ *
+ * @param read - Reads the page.
+ * @returns What it has to say in the end.
+ */
+const told = (read: () => unknown) => expect.poll(async () => {
+  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+  return read();
+}, { timeout: 60_000 });
+
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  network.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  catalogue = await fetchModels();
+}, 120_000);
+
+beforeEach(async () => {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => { root.render(<ModelBrowser />); });
+  await told(() => rows().length).toBe(catalogue.length);
+}, 90_000);
+
+afterEach(async () => {
+  await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+  host.remove();
+  useStudioStore.setState(initial, true);
+});
+
+afterAll(async () => {
+  network.requestHeaders = original;
+  await server?.stop();
+});
+
+it("lists every model of the service with its contract, its source and a button that says its name", () => {
+  const labels = shortModelLabels(catalogue.map(({ name }) => name));
+  for (const model of catalogue) {
+    const contract = part(`model-contract-${model.name}`), row = contract?.closest('[role="listitem"]');
+    const [button, link] = [row?.querySelector("button"), row?.querySelector("a")];
+    if (!contract || !row || !button) throw new Error(`No row for ${model.name}`);
+    expect(row.parentElement?.getAttribute("role")).toBe("list");
+    expect(row.parentElement?.getAttribute("aria-label")).toBe(`${model.category} models`);
+    expect(referred(button, "aria-labelledby")).toEqual([labels.get(model.name)]);
+    const terminal = `${model.terminal_silicon_tier || "none"}: ${model.terminal_reason || "no terminal silicon target declared"}`;
+    expect(referred(button, "aria-describedby")).toEqual([
+      `validation ${model.validation_metric} · integrator ${model.integration_method} · terminal ${terminal}`,
+    ]);
+    expect(button.type).toBe("button");
+    expect(button.title).toBe(model.description ? `${model.name}: ${model.description}` : model.name);
+    expect(button.querySelector("a")).toBeNull();
+    // The link says whose source it is, not only "DOI".
+    const doi = model.provenance?.doi;
+    expect(link?.getAttribute("aria-label")).toBe(doi ? `DOI ${doi} (${model.name} source)` : undefined);
+  }
+  // The catalogue has models of both kinds, so each of the texts above was read at least once.
+  for (const has of [(m: ModelSummary) => Boolean(m.provenance?.doi), (m: ModelSummary) => Boolean(m.terminal_silicon_tier), (m: ModelSummary) => Boolean(m.terminal_reason)]) {
+    expect(new Set(catalogue.map(has)).size).toBe(2);
+  }
+}, 60_000);
+
+it("keeps the parts of two lists on one page apart", async () => {
+  const second = document.createElement("div");
+  document.body.append(second);
+  const other = createRoot(second);
+  try {
+    act(() => { other.render(<ModelBrowser />); });
+    const copies = () => [...second.querySelectorAll("button.model-row-select")];
+    await told(() => copies().length).toBe(catalogue.length);
+    const ids = [...document.querySelectorAll('[role="listitem"] [id]')].map(({ id }) => id);
+    expect(ids.length).toBeGreaterThan(2 * catalogue.length);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const attribute of ["aria-labelledby", "aria-describedby"]) {
+      expect(copies().map((row) => referred(row, attribute))).toEqual(rows().map((row) => referred(row, attribute)));
+    }
+  } finally {
+    await act(async () => { other.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    second.remove();
+  }
+}, 90_000);
+
+describe("the mark for the first drawing of the catalogue", () => {
+  const marks = () => performance.getEntriesByName("studio:catalogue-drawn", "mark").length;
+
+  /** Open the panel anew, as after a reload of the page. */
+  async function reopen(): Promise<void> {
+    await act(async () => { root.unmount(); await dom.happyDOM.waitUntilComplete(); });
+    useStudioStore.setState(initial, true);
+    root = createRoot(host);
+    act(() => { root.render(<ModelBrowser />); });
+  }
+
+  it("is set once, when the first rows are there", async () => {
+    performance.clearMarks();
+    await reopen();
+    expect([rows().length, marks()]).toEqual([0, 0]);
+    await told(() => rows().length).toBe(catalogue.length);
+    expect(marks()).toBe(1);
+    const { models } = useStudioStore.getState();
+    await act(async () => { await useStudioStore.getState().loadModels(); });
+    expect(useStudioStore.getState().models).not.toBe(models);
+    expect(marks()).toBe(1);
+  }, 90_000);
+
+  it("is not needed: a browser without it shows the same list", async () => {
+    // React gives each opened panel its own ids.
+    const drawn = () => host.innerHTML.replace(/_r_[0-9a-z]+_/g, "");
+    await told(() => host.textContent).toContain(`${String(catalogue.length)}/${String(catalogue.length)} models`);
+    const usual = drawn();
+    performance.clearMarks();
+    Object.defineProperty(performance, "mark", { configurable: true, value: undefined });
+    try {
+      await reopen();
+      await told(drawn).toBe(usual);
+    } finally {
+      Reflect.deleteProperty(performance, "mark");
+    }
+    expect([rows().length, marks()]).toEqual([catalogue.length, 0]);
+  }, 90_000);
+});
+
+it("says how many models a search leaves, and which one is chosen", async () => {
+  const count = String(catalogue.length);
+  const statuses = () => [...host.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent);
+  // The count is all that this status says, so that nothing else is read out with every key.
+  expect(statuses()).toEqual([`${count}/${count} models`]);
+  act(() => { useStudioStore.getState().setModelFilter("AdExNeuron"); });
+  await told(() => rows().length).toBeLessThan(catalogue.length);
+  expect(statuses()).toEqual([`${String(rows().length)}/${count} models`]);
+
+  await act(async () => { await useStudioStore.getState().selectModel("AdExNeuron"); });
+  const current = rows().filter((row) => row.getAttribute("aria-current") === "true");
+  expect(current.map((row) => referred(row, "aria-describedby"))).toEqual([[part("model-contract-AdExNeuron")?.textContent]]);
+  expect(rows().filter((row) => row.hasAttribute("aria-current"))).toEqual(current);
+}, 90_000);
+
+it("follows a scan of the service by its number and says how it ended", async () => {
+  const button = host.querySelector<HTMLButtonElement>('[data-testid="model-scan-job-button"]');
+  if (button === null) throw new Error("No scan button.");
+  expect([button.textContent, button.disabled, button.getAttribute("aria-busy")]).toEqual(["Scan", false, "false"]);
+  expect([part("model-scan-job-error"), part("model-scan-job-status")]).toEqual([null, null]);
+
+  act(() => { button.click(); });
+  expect([button.textContent, button.disabled, button.getAttribute("aria-busy")]).toEqual(["submitting", true, "true"]);
+  await told(() => part("model-scan-job-status")?.textContent).toMatch(/^scan job: running · sj_/);
+  expect([button.textContent, button.disabled]).toEqual(["running", true]);
+
+  const job = /sj_\w+$/.exec(part("model-scan-job-status")?.textContent ?? "")?.[0] ?? "";
+  const cancelled = await fetch(`${server?.origin ?? ""}/api/studio/jobs/${job}/cancel`, { method: "POST" });
+  expect(cancelled.status).toBe(200);
+  await told(() => part("model-scan-job-error")?.textContent).toBe(jobWithoutResultText("The scan", "cancelled"));
+  expect(part("model-scan-job-error")?.getAttribute("role")).toBe("alert");
+  expect([button.textContent, button.disabled, part("model-scan-job-status")]).toEqual(["cancelled", false, null]);
+  // A scan without a result has no figures, neither beside the rows nor above them.
+  expect([...host.querySelectorAll("*")].filter(({ textContent }) => textContent === "class")).toEqual([]);
+}, 180_000);

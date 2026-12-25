@@ -7,7 +7,7 @@
 // SC-NeuroCore — Source/config provenance header
 
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { ModelBehavior, ModelScanMetadata } from "../api/client";
 import {
@@ -18,88 +18,6 @@ import {
   filterAndGroupModels,
 } from "./ModelBrowser";
 import type { ModelFacets } from "../api/client";
-import type { ModelScanJobViewState } from "../modelScanJob";
-import { initialModelScanJobState } from "../modelScanJob";
-
-const mockScan: {
-  busy: boolean;
-  canSubmit: boolean;
-  phaseLabel: string;
-  startScan: ReturnType<typeof vi.fn>;
-  state: ModelScanJobViewState;
-} = {
-  busy: false,
-  canSubmit: true,
-  phaseLabel: "Scan",
-  startScan: vi.fn(),
-  state: initialModelScanJobState(),
-};
-
-vi.mock("../useModelScanJob", () => ({
-  useModelScanJob: () => mockScan,
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => ({
-    models: [
-      {
-        name: "LIFNeuron",
-        category: "IF",
-        family: "IF",
-        tier: 2,
-        science_tier: 3,
-        silicon_tier: null,
-        science_label: "S3",
-        silicon_label: "none",
-        validation_metric: "parity",
-        integration_method: "euler",
-        terminal_silicon_tier: "H1",
-        terminal_reason: "RTL parity target met.",
-        behavior_tags: ["tonic"],
-        description: "LIF",
-        maturity: "validated",
-        evidence_kind: "publication",
-        provenance: { doi: "10.1000/lif" },
-        state_var_names: ["v"],
-        n_params: 2,
-      },
-      {
-        name: "ThetaNeuron",
-        category: "IF",
-        family: "IF",
-        tier: 2,
-        science_tier: 2,
-        silicon_tier: null,
-        science_label: "S2",
-        silicon_label: "none",
-        validation_metric: "none",
-        integration_method: "exact",
-        terminal_silicon_tier: "",
-        terminal_reason: "",
-        behavior_tags: [],
-        description: "Theta",
-        maturity: "experimental",
-        evidence_kind: "curated",
-        provenance: null,
-        state_var_names: ["theta"],
-        n_params: 1,
-      },
-    ],
-    selectedModelName: "LIFNeuron",
-    modelFilter: "",
-    loadModels: vi.fn(),
-    selectModel: vi.fn(),
-    setModelFilter: vi.fn(),
-  }),
-}));
-
-vi.mock("../api/client", async () => {
-  const actual = await vi.importActual<typeof import("../api/client")>("../api/client");
-  return {
-    ...actual,
-    fetchModelFacets: async () => null,
-  };
-});
 
 interface BrowseModel {
   name: string;
@@ -178,79 +96,6 @@ describe("ModelBrowser", () => {
 
   it("omits evidence labels before a scan completes", () => {
     expect(buildModelScanEvidenceItems(null)).toEqual([]);
-  });
-
-  it("renders Scan control from job phase and shows path-free job error", async () => {
-    mockScan.busy = false;
-    mockScan.canSubmit = true;
-    mockScan.phaseLabel = "Scan";
-    mockScan.state = initialModelScanJobState();
-    const { default: ModelBrowser } = await import("./ModelBrowser");
-    const idle = renderToStaticMarkup(<ModelBrowser />);
-    expect(idle).toContain("data-testid=\"model-scan-job-button\"");
-    expect(idle).toContain("Scan");
-    expect(idle).toContain("data-testid=\"model-contract-LIFNeuron\"");
-    expect(idle).toContain("validation parity");
-    expect(idle).toContain("integrator");
-    expect(idle).toContain("euler");
-    expect(idle).toContain("terminal");
-    expect(idle).toContain("RTL parity target met.");
-    expect(idle).toContain("data-testid=\"model-contract-ThetaNeuron\"");
-    expect(idle).toContain("terminal none: no terminal silicon target declared");
-    expect(idle).not.toContain("data-testid=\"model-scan-job-error\"");
-
-    mockScan.busy = true;
-    mockScan.canSubmit = false;
-    mockScan.phaseLabel = "running";
-    mockScan.state = {
-      ...initialModelScanJobState(),
-      phase: "running",
-      jobId: "sj_scan_1",
-      statusRoute: "/api/studio/jobs/sj_scan_1",
-    };
-    const running = renderToStaticMarkup(<ModelBrowser />);
-    expect(running).toContain("running");
-    expect(running).toContain("data-testid=\"model-scan-job-status\"");
-    expect(running).toContain("sj_scan_1");
-    expect(running).toContain("disabled");
-
-    mockScan.busy = false;
-    mockScan.canSubmit = true;
-    mockScan.phaseLabel = "failed";
-    mockScan.state = {
-      ...initialModelScanJobState(),
-      phase: "failed",
-      error: "budget_exceeded",
-    };
-    const failed = renderToStaticMarkup(<ModelBrowser />);
-    expect(failed).toContain("data-testid=\"model-scan-job-error\"");
-    expect(failed).toContain("budget_exceeded");
-    // No scan evidence (its "class" label) is shown for a failed scan.
-    expect(failed).not.toMatch(/>class</);
-  });
-
-  it("lets a model be chosen by keyboard and names its source link", async () => {
-    const { default: ModelBrowser } = await import("./ModelBrowser");
-    const html = renderToStaticMarkup(<ModelBrowser />);
-    // Each row is a list item whose name is a real button; the chosen one is current.
-    expect(html).toContain("role=\"list\" aria-label=\"IF models\"");
-    expect(html).toMatch(/<button type="button" class="model-row-select" aria-current="true"[^>]*>(?:(?!<\/button>).)*LIF/s);
-    // A row that is not chosen is not current; its name and description are its own spans.
-    expect(html).toMatch(
-      /<button type="button" class="model-row-select" aria-labelledby="[^"]*ThetaNeuron-name[^"]*" aria-describedby="[^"]*ThetaNeuron-contract" style="[^"]*" title="ThetaNeuron: Theta" id="[^"]*ThetaNeuron">/,
-    );
-    // The DOI link says which model's source it is, not only "DOI".
-    expect(html).toContain("aria-label=\"DOI 10.1000/lif (LIFNeuron source)\"");
-    // A link is never nested inside the selecting button.
-    expect(html).not.toMatch(/<button[^>]*model-row-select(?:(?!<\/button>).)*<a /s);
-  });
-
-  it("exposes how many models the search leaves as a status, so a narrowed list is announced", async () => {
-    const { default: ModelBrowser } = await import("./ModelBrowser");
-    const html = renderToStaticMarkup(<ModelBrowser />);
-    // The count is the status's whole text; the behaviour tally beside it is not
-    // announced on every keystroke.
-    expect(html).toMatch(/<span role="status">\d+\/\d+ models<\/span>/);
   });
 
   it("groups every model by family before the catalogue query has answered", () => {
