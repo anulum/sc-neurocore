@@ -321,7 +321,6 @@
 "src/sc_neurocore/compiler/function_units.py" = { DOC101 = 30, DOC103 = 30 }
 "src/sc_neurocore/compiler/guarantee_summary.py" = { DOC105 = 3, DOC203 = 7, DOC605 = 3 }
 "src/sc_neurocore/compiler/guard_bits.py" = { DOC105 = 1, DOC203 = 1 }
-"src/sc_neurocore/compiler/hardware_numeric_contract.py" = { DOC101 = 1, DOC103 = 1, DOC109 = 1, DOC110 = 1, DOC601 = 3, DOC603 = 3 }
 "src/sc_neurocore/compiler/host_driver_gen.py" = { DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/compiler/intelligence/approximate_computing.py" = { DOC605 = 1 }
 "src/sc_neurocore/compiler/intelligence/auto_quantization.py" = { DOC105 = 1 }
@@ -989,11 +988,9 @@
 "src/sc_neurocore/studio/frequency_response.py" = { DOC101 = 1, DOC103 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/frontend_resources.py" = { DOC105 = 1, DOC203 = 2 }
 "src/sc_neurocore/studio/graph_job.py" = { DOC105 = 1 }
-"src/sc_neurocore/studio/hardware_path.py" = { DOC101 = 2, DOC103 = 2, DOC105 = 9, DOC203 = 7, DOC602 = 1, DOC603 = 1, DOC605 = 2 }
 "src/sc_neurocore/studio/model_capabilities.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/model_catalogue.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 1, DOC203 = 6 }
 "src/sc_neurocore/studio/model_compile_parameters.py" = { DOC503 = 1, DOC605 = 1 }
-"src/sc_neurocore/studio/model_cosim.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC201 = 1, DOC203 = 1, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/studio/model_guarantee.py" = { DOC105 = 4, DOC203 = 3 }
 "src/sc_neurocore/studio/model_numeric_contracts.py" = { DOC105 = 1, DOC109 = 1, DOC110 = 1, DOC203 = 1 }
 "src/sc_neurocore/studio/model_run_contract.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 3, DOC201 = 3, DOC203 = 6, DOC503 = 1, DOC605 = 2 }

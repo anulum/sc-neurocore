@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6126
+expected_file_count = 6127
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24535,3 +24535,7 @@ rationale = "The compile and co-simulation records of a selected RTL source are 
 [[file]]
 path = "tests/test_studio_synthesis_admission.py"
 rationale = "Requests that the synthesis routes refuse get their reason and leave no job behind."
+
+[[file]]
+path = "tests/test_studio_model_cosim_inner_steps.py"
+rationale = "RTL that takes several clocks for a model step is compared once per step."

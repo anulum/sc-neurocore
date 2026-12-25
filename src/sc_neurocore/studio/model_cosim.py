@@ -45,6 +45,7 @@ COSIM_NOT_COVERED = (
     "a state landing exactly on the threshold, which needs a model-specific stimulus",
     "any stimulus other than the requested and stress schedules",
 )
+COSIM_INNER_STEPS_NOT_COVERED = "the RTL's state words between the clocks of one model step"
 _TOOL_NAMES = NATIVE_TOOL_NAMES
 
 # The native-tool helpers are shared with the bit-true precision comparison
@@ -85,7 +86,7 @@ def refuse_cosim_request(
         The resolved compile request: model, integrator and Q-format.
     current : float
         The constant input of the requested run.
-    cosim_integrators : sequence of str
+    cosim_integrators : Sequence[str]
         The integrators the model's catalogue offers for co-simulation.
 
     Raises
@@ -117,8 +118,8 @@ def _input_word(q_format: QFormat, current: float) -> int:
 class StimulusPhase:
     """One stretch of a co-simulation schedule.
 
-    ``word`` is held on the input for ``steps`` cycles, after a reset of the
-    neuron to its initial state when ``reset_before`` is set.
+    ``word`` is held on the input for ``steps`` model steps, after a reset of
+    the neuron to its initial state when ``reset_before`` is set.
     """
 
     word: int
@@ -168,9 +169,9 @@ def run_model_cosim(
     current: float,
     n_steps: int,
 ) -> ModelCosimExecution:
-    """Compile and compare real C-reference and RTL state traces cycle by cycle.
+    """Compile and compare real C-reference and RTL state traces step by step.
 
-    The requested constant ``current`` runs for ``n_steps`` cycles, then the
+    The requested constant ``current`` runs for ``n_steps`` model steps, then the
     :func:`stress_schedule` runs in the same simulation; ``bit_exact`` holds
     only when both traces agree. ``current`` must lie inside the Q-format's
     range, since an input word outside it would wrap.
@@ -208,23 +209,32 @@ def run_equation_cosim(
     ----------
     neuron : EquationNeuron
         The unstepped equation model used to generate the reference.
-    emit_rtl : callable
+    emit_rtl : Callable[[], str]
         Produce the matching direct RTL after stimulus and tool admission.
     q_format : QFormat
         Shared signed geometry of the reference, RTL and input words.
     module_name : str
         Top module compiled by Icarus.
-    configuration : Mapping
+    configuration : Mapping[str, object]
         Path-free source configuration written into the parity report.
     current : float
         Constant current to apply before the shared stress schedule.
     n_steps : int
-        Number of cycles of the constant-current run, from 1 to 2048.
+        Number of model steps of the constant-current run, from 1 to 2048. The
+        RTL takes ``neuron.substeps`` clocks for each of them.
 
     Returns
     -------
     ModelCosimExecution
-        Requested and stress traces, compared source bytes and the parity report.
+        Requested and stress traces with one row per model step, compared source
+        bytes and the parity report, which names the clocks of a step.
+
+    Raises
+    ------
+    ValueError
+        The current, the step count or the width of the format is not accepted.
+    RuntimeError
+        A tool is unavailable or fails, or a trace has another number of rows.
     """
     if isinstance(current, bool) or not isinstance(current, (int, float)):
         raise ValueError("Studio model co-simulation current must be a finite number.")
@@ -277,8 +287,12 @@ def run_equation_cosim(
         "boundary": {
             "compared": COSIM_BOUNDARY,
             "statement": COSIM_BOUNDARY_STATEMENT,
-            "not_covered": list(COSIM_NOT_COVERED),
+            "not_covered": [
+                *COSIM_NOT_COVERED,
+                *([COSIM_INNER_STEPS_NOT_COVERED] if neuron.substeps > 1 else []),
+            ],
         },
+        "cycles_per_step": neuron.substeps,
         "configuration": dict(configuration),
         "first_mismatch": first_mismatch,
         "module_name": module_name,
@@ -345,14 +359,44 @@ def simulate_phases(
 
     ``rtl_source`` must be the RTL of ``neuron`` compiled at the same word,
     overflow and rounding the kernel is generated with. Each prints one row per
-    step: the spike and every state word.
+    model step: the spike and every state word. The RTL takes one clock for each
+    of the ``neuron.substeps`` inner steps, the kernel takes them in one call.
+
+    Parameters
+    ----------
+    neuron : EquationNeuron
+        The model both sides are generated from.
+    rtl_source : str
+        Its RTL.
+    module_name : str
+        The top module of ``rtl_source``.
+    phases : tuple[StimulusPhase, ...]
+        The stimulus, in order.
+    data_width : int
+        Bits of one word.
+    fraction : int
+        Fraction bits of one word.
+    overflow : str, default="saturate"
+        Overflow policy of the kernel.
+    rounding : str, default="truncate"
+        Rounding policy of the kernel.
+    tools : dict[str, str | None] | None, default=None
+        Paths of the native tools; looked up when omitted.
+
+    Returns
+    -------
+    PhaseSimulation
+        Both printed traces and the sources that printed them.
 
     Raises
     ------
-    ValueError
-        No bit-true kernel mirrors ``neuron`` at this configuration.
     RuntimeError
         A tool is unavailable or a command fails.
+
+    Notes
+    -----
+    The kernel generator refuses, with a ``ValueError``, a neuron that no
+    bit-true kernel mirrors at this configuration.
     """
     resolved = tools or {name: _resolve_tool(name) for name in _TOOL_NAMES}
     missing = [name for name, path in resolved.items() if path is None]
@@ -420,10 +464,12 @@ def _rtl_testbench(
     phases: tuple[StimulusPhase, ...],
     data_width: int,
 ) -> str:
-    """Drive the RTL through ``phases``, printing one row per rising clock edge.
+    """Drive the RTL through ``phases``, printing one row per model step.
 
-    A reset pulse is asynchronous: it lands between two edges, after the row
-    of the previous cycle is printed and before the next edge.
+    A step ends after ``neuron.substeps`` rising clock edges. A spike belongs to the
+    last of them, so the row adds 2 to its spike for every earlier edge with one; the
+    kernel prints 0 or 1. A reset pulse is asynchronous: it lands between two edges,
+    after the row of the previous step is printed and before the next edge.
     """
     variables = [equation_ident(name, state=True) for name in neuron.equations]
     ports = [
@@ -436,7 +482,7 @@ def _rtl_testbench(
     ports[-1] = ports[-1].rstrip(",")
     wires = [f"wire signed [{data_width - 1}:0] {name}_out;" for name in variables]
     fmt = " ".join(["%0d", *("%0d" for _ in variables)])
-    args = ", ".join(["$unsigned(spike_out)", *(f"$signed({name}_out)" for name in variables)])
+    args = ", ".join(["early + spike_out", *(f"$signed({name}_out)" for name in variables)])
     mask = (1 << data_width) - 1
     body: list[str] = []
     for phase in phases:
@@ -446,6 +492,11 @@ def _rtl_testbench(
             [
                 f"  I_drive = {data_width}'sh{phase.word & mask:x};",
                 f"  for(k=0;k<{phase.steps};k=k+1) begin",
+                "    early = 0;",
+                f"    repeat({neuron.substeps - 1}) begin",
+                "      @(posedge clk); #1;",
+                "      early = early + 2 * spike_out;",
+                "    end",
                 "    @(posedge clk); #1;",
                 f'    $display("{fmt}", {args});',
                 "  end",
@@ -463,6 +514,7 @@ def _rtl_testbench(
             ");",
             "initial clk=0; always #5 clk=~clk;",
             "integer k;",
+            "integer early;",
             "initial begin",
             "  I_drive = 0;",
             "  rst_n=0;",

@@ -101,20 +101,20 @@ _LUT_FUNCTIONS: dict[str, str] = {
 class EncodedQuantity:
     """One value the RTL encodes, and the value it holds there.
 
-    Parameters
+    Attributes
     ----------
-    kind:
+    kind : QuantityKind
         Where the value comes from. ``literal_divisor`` is the reciprocal the
         compiler multiplies by when an expression divides by a literal.
-    name:
+    name : str
         The parameter, constant or state name, or where a literal appears.
-    value:
+    value : float
         The value the neuron declares.
-    rtl_value:
+    rtl_value : float
         The value the encoded word represents in the RTL.
-    status:
+    status : EncodingStatus
         ``exact``, ``rounded``, ``underflows_to_zero`` or ``out_of_range``.
-    blocking:
+    blocking : bool
         ``True`` when the status makes the format unrepresentable.
 
     """
@@ -185,7 +185,7 @@ class LookupTable:
 class FunctionUnit:
     """One ``v2`` function unit the datapath instantiates, with its measured error.
 
-    Parameters
+    Attributes
     ----------
     function : str
         A unary/binary function unit or one ``power`` operator specialization.
@@ -208,34 +208,40 @@ class FunctionUnit:
 class HardwareNumericContract:
     """What one neuron's generated RTL holds at one fixed-point format.
 
-    Parameters
+    Attributes
     ----------
-    q_format:
+    q_format : str
         Studio label, ``Q<integer bits>.<fraction bits>``.
-    data_width, fraction:
-        Word width and fraction bits.
-    method:
+    data_width : int
+        Word width.
+    fraction : int
+        Fraction bits.
+    method : str
         The integration method the RTL realises.
-    overflow, rounding:
-        Accumulate commit policy and multiply product policy.
-    arithmetic:
+    overflow : str
+        Accumulate commit policy.
+    rounding : str
+        Multiply product policy.
+    arithmetic : Mapping[str, object] | None
         The bit-true arithmetic statement when the generated C kernel mirrors
         this neuron, else ``None``.
-    mirror_refusal:
+    mirror_refusal : str
         Why no bit-true C kernel mirrors this neuron, or ``""``.
-    quantities:
+    quantities : tuple[EncodedQuantity, ...]
         Every encoded value, in declaration order, literals once each.
-    lookup_tables:
+    lookup_tables : tuple[LookupTable, ...]
         The look-up tables the datapath uses (``lut-v1``).
-    function_lowering:
+    function_lowering : str, default='lut-v1'
         ``"lut-v1"`` or ``"v2"``.
-    function_units:
+    function_units : tuple[FunctionUnit, ...], default=()
         The function units the datapath instantiates (``v2``).
-    random_precision:
+    random_precision : str, default='standard'
         ``"standard"`` or ``"exact"``: how ``randn()`` is lowered.
-    function_calls:
+    function_calls : tuple[FunctionCallContract, ...], default=()
         Source-located approximation calls, conservative encoded argument bounds,
         and separate measurements on each call's mathematical-domain interval hull.
+    cycles_per_step : int, default=1
+        Clock cycles of one model step: the neuron's inner integration steps.
 
     """
 
@@ -253,6 +259,7 @@ class HardwareNumericContract:
     function_units: tuple[FunctionUnit, ...] = ()
     random_precision: str = "standard"
     function_calls: tuple[FunctionCallContract, ...] = ()
+    cycles_per_step: int = 1
 
     @property
     def resolution(self) -> float:
@@ -312,11 +319,15 @@ class HardwareNumericContract:
             "random_precision": self.random_precision,
             "function_calls": [call.to_public_dict(self.fraction) for call in self.function_calls],
             "timing": {
-                "cycles_per_step": 1,
+                "cycles_per_step": self.cycles_per_step,
                 "pipeline_latency_cycles": 0,
                 "basis": (
                     "compiled without pipeline stages: every state register and the "
                     "spike output take their next value on each rising clock edge"
+                    if self.cycles_per_step == 1
+                    else "compiled without pipeline stages: every state register takes one "
+                    f"of the {self.cycles_per_step} inner steps of a model step on each rising "
+                    "clock edge, and the spike output is decided on the last of them"
                 ),
             },
             "bit_true_mirror": {
@@ -342,16 +353,18 @@ def hardware_numeric_contract(
 
     Parameters
     ----------
-    neuron:
+    neuron : EquationNeuron
         The neuron the equation compiler lowers.
-    q_format:
+    q_format : QFormat
         The signed fixed-point format.
-    overflow, rounding:
-        The accumulate and multiply policies the RTL is compiled with.
-    function_lowering:
+    overflow : str, default='saturate'
+        The accumulate policy the RTL is compiled with.
+    rounding : str, default='truncate'
+        The multiply policy the RTL is compiled with.
+    function_lowering : str, default='lut-v1'
         ``"lut-v1"`` (default; tables reported in ``lookup_tables``) or ``"v2"``
         (units reported in ``function_units``).
-    random_precision:
+    random_precision : str, default='standard'
         ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``; stated in
         ``random_precision`` and the arithmetic's ``randomness``.
 
@@ -445,6 +458,7 @@ def hardware_numeric_contract(
             rounding=rounding,
             function_lowering=function_lowering,
         ),
+        cycles_per_step=neuron.substeps,
     )
 
 

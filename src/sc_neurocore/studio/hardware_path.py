@@ -120,24 +120,26 @@ class HardwarePathRefusal(Exception):
 
     Attributes
     ----------
-    manifest_path : Path or None
+    manifest_path : Path | None
         The ``hardware_path.json`` written for the refused run, or ``None``
         when the refusal came before the output directory was accepted.
     """
+
+    manifest_path: Path | None
 
     def __init__(self, stage: str, code: str, message: str) -> None:
         super().__init__(f"{stage} refused ({code}): {message}")
         self.stage = stage
         self.code = code
         self.message = message
-        self.manifest_path: Path | None = None
+        self.manifest_path = None
 
     def to_public_dict(self) -> dict[str, str]:
         """Return the refusal as it is recorded in the manifest.
 
         Returns
         -------
-        dict of str to str
+        dict[str, str]
             ``stage``, ``code`` and ``message``.
         """
         return {"stage": self.stage, "code": self.code, "message": self.message}
@@ -155,7 +157,7 @@ class HardwarePathResult:
         ``hardware_path.json``.
     summary_path : Path
         ``hardware_path.txt``.
-    manifest : dict
+    manifest : dict[str, Any]
         The manifest as written.
     """
 
@@ -245,30 +247,30 @@ def run_hardware_path(
         A catalogue model, such as ``LapicqueNeuron``.
     out_dir : Path
         A new or empty directory; every artefact is written below it.
-    q_format : str or None, optional
+    q_format : str | None, default=None
         Fixed-point format; ``None`` takes the catalogue's default format of
         the model (the smallest that holds it).
-    integrator : str or None, optional
+    integrator : str | None, default=None
         Integrator; ``None`` takes the model's schema default.
-    params : Mapping[str, float] or None, optional
+    params : Mapping[str, float] | None, default=None
         Schema parameter overrides.
-    dt : float or None, optional
+    dt : float | None, default=None
         Step override; ``None`` keeps the schema's step.
-    current : float, optional
+    current : float, default=DEFAULT_CURRENT
         Constant input of the requested co-simulation run (Studio default 10.0).
-    n_steps : int, optional
-        Cycles of the requested co-simulation run, 1 to 2048 (Studio default
+    n_steps : int, default=DEFAULT_N_STEPS
+        Model steps of the requested co-simulation run, 1 to 2048 (Studio default
         128); the fixed stress schedule runs after it.
-    target : str, optional
+    target : str, default=DEFAULT_TARGET
         Synthesis target (Studio terminal default ``ecp5``).
-    module_name : str or None, optional
+    module_name : str | None, default=None
         Verilog module name; ``None`` takes the Studio default
         ``sc_<schema>_neuron``.
-    formal_inventory : Path, optional
+    formal_inventory : Path, default=FORMAL_INVENTORY
         The catalogue formal inventory; its jobs' RTL files are read beside it.
-    readiness_seal : Path, optional
+    readiness_seal : Path, default=SEAL_PATH
         The sealed verified-readiness record.
-    cosimulate : callable, optional
+    cosimulate : Callable[..., ModelCosimExecution], default=run_model_cosim
         The co-simulation, called as ``cosimulate(configuration, current=...,
         n_steps=...)``; :func:`~sc_neurocore.studio.model_cosim.run_model_cosim`.
         Whatever it returns passes the same bit-exact check before any later stage.
@@ -375,39 +377,37 @@ def _run_stages(
     Every stage writes its artefacts, records its stage entry and adds what it establishes,
     and what it does not, to the boundary; a refusal in one stage stops the run before the
     next. The capabilities stage fixes the integrator, number format and place-and-route
-    choice the later stages use.
+    choice the later stages use. A stage that refuses names itself, its reason code and the
+    detail in a :class:`HardwarePathRefusal`.
 
     Parameters
     ----------
     recorder : _Recorder
         The run's recorder, which holds the model name and writes every artefact.
-    boundary : dict of str to list of str
+    boundary : dict[str, list[str]]
         What the run establishes and does not establish, filled in stage order.
-    q_format, integrator : str or None
-        The caller's number format and integrator, or None for the model's defaults.
-    params : dict of str to float
+    q_format : str | None
+        The caller's number format, or None for the model's default.
+    integrator : str | None
+        The caller's integrator, or None for the model's default.
+    params : dict[str, float]
         Parameter overrides for the compiled schema.
-    dt : float or None
+    dt : float | None
         The time step, or None for the schema's own.
     current : float
         The co-simulation's input current.
     n_steps : int
-        The co-simulation's cycle count.
+        The co-simulation's number of model steps.
     target : str
         The synthesis target.
-    module_name : str or None
+    module_name : str | None
         The RTL module name, or None for the default.
     formal_inventory : Path
         The catalogue formal job inventory.
     readiness_seal : Path
         The Studio readiness seal.
-    cosimulate : callable
+    cosimulate : Callable[..., ModelCosimExecution]
         Runs the co-simulation of one configuration.
-
-    Raises
-    ------
-    HardwarePathRefusal
-        A stage refuses; the refusal names the stage, its reason code and the detail.
     """
     tool_status = check_tools()
     recorder.tools["eda"] = {name: entry.get("version") for name, entry in tool_status.items()}
@@ -454,7 +454,7 @@ class _StageChoice:
 
     Attributes
     ----------
-    detail : dict or None
+    detail : dict[str, Any] | None
         The model's catalogue detail, read once and handed to the configuration stage.
     integrator : str
         The integrator the run compiles with.
@@ -462,7 +462,7 @@ class _StageChoice:
         The number format the run compiles with.
     pnr_runs : bool
         Whether place and route runs for the target.
-    pnr_reason : str or None
+    pnr_reason : str | None
         Why place and route does not run, when it does not.
     """
 
@@ -488,10 +488,12 @@ def _capabilities_stage(
     ----------
     recorder : _Recorder
         The run's recorder.
-    tool_status : mapping
+    tool_status : Mapping[str, Mapping[str, object]]
         The installed EDA tools, as ``check_tools`` reports them.
-    q_format, integrator : str or None
-        The caller's choices, or None for the model's defaults.
+    q_format : str | None
+        The caller's number format, or None for the model's default.
+    integrator : str | None
+        The caller's integrator, or None for the model's default.
     target : str
         The synthesis target.
     formal_inventory : Path
@@ -564,20 +566,20 @@ def _configuration_stage(
     ----------
     recorder : _Recorder
         The run's recorder.
-    boundary : dict of str to list of str
+    boundary : dict[str, list[str]]
         What the run establishes and does not establish.
     choice : _StageChoice
         The capabilities stage's detail and choices.
-    params : dict of str to float
+    params : dict[str, float]
         Parameter overrides for the compiled schema.
-    dt : float or None
+    dt : float | None
         The time step, or None for the schema's own.
-    module_name : str or None
+    module_name : str | None
         The RTL module name, or None for the default.
 
     Returns
     -------
-    tuple
+    tuple[ResolvedModelCompileConfiguration, str, Mapping[str, object]]
         The resolved configuration, its Verilog and its public traceability record.
 
     Raises
@@ -641,20 +643,20 @@ def _cosimulation_stage(
     ----------
     recorder : _Recorder
         The run's recorder.
-    boundary : dict of str to list of str
+    boundary : dict[str, list[str]]
         What the run establishes and does not establish.
     configuration : ResolvedModelCompileConfiguration
         The configuration whose RTL is co-simulated.
-    cosimulate : callable
+    cosimulate : Callable[..., ModelCosimExecution]
         Runs the co-simulation.
     current : float
         The input current.
     n_steps : int
-        The cycle count.
+        The number of model steps.
 
     Returns
     -------
-    Mapping
+    Mapping[str, Any]
         The bit-exact co-simulation report.
 
     Raises
@@ -679,6 +681,7 @@ def _cosimulation_stage(
         "cosimulation",
         bit_exact=True,
         report="cosim/report.json",
+        cycles_per_step=report["cycles_per_step"],
         sample_count=report["sample_count"],
         stress_sample_count=report["stress"]["sample_count"],
     )
@@ -686,9 +689,9 @@ def _cosimulation_stage(
     boundary["establishes"].append(
         f"bit-exact equality of that RTL with the generated bit-true C kernel at "
         f"{configuration.q_format.q_label}, for the recorded stimuli only: "
-        f"{stimulus['n_steps']} cycles at current {stimulus['current']!r} "
-        f"(word {stimulus['current_q']}) and the {report['stress']['sample_count']}-cycle "
-        "stress schedule in cosim/report.json"
+        f"{stimulus['n_steps']} model steps at current {stimulus['current']!r} "
+        f"(word {stimulus['current_q']}) and the {report['stress']['sample_count']}-step "
+        f"stress schedule in cosim/report.json, at {report['cycles_per_step']} clock(s) per step"
     )
     boundary["does_not_establish"].append(
         "equality with the floating-point model: the reference is the bit-true C kernel "
@@ -716,13 +719,13 @@ def _guarantee_stage(
     ----------
     recorder : _Recorder
         The run's recorder.
-    boundary : dict of str to list of str
+    boundary : dict[str, list[str]]
         What the run establishes and does not establish.
     configuration : ResolvedModelCompileConfiguration
         The compiled configuration.
     verilog : str
         Its RTL.
-    report : Mapping
+    report : Mapping[str, Any]
         The bit-exact co-simulation report.
     formal_inventory : Path
         The catalogue formal job inventory.
@@ -769,12 +772,12 @@ def gate_refusal(operations: Mapping[str, Mapping[str, Any]]) -> tuple[str, str]
 
     Parameters
     ----------
-    operations : Mapping
+    operations : Mapping[str, Mapping[str, Any]]
         ``operations`` of a :func:`model_capabilities` matrix.
 
     Returns
     -------
-    tuple of (str, str) or None
+    tuple[str, str] | None
         The operation and its reason, or ``None`` when compile, co-simulation
         and synthesis are all enabled.
     """
@@ -838,12 +841,12 @@ def mirrored_combinations(cosimulate: Mapping[str, Any]) -> list[dict[str, str]]
 
     Parameters
     ----------
-    cosimulate : Mapping
+    cosimulate : Mapping[str, Any]
         The ``cosimulate`` operation of a capability matrix.
 
     Returns
     -------
-    list of dict
+    list[dict[str, str]]
         ``{"integrator": ..., "q_format": ...}`` per mirrored pair, in matrix
         order; empty when the matrix lists none.
     """
@@ -874,21 +877,21 @@ def require_bit_exact(report: Mapping[str, Any], *, model_name: str) -> Mapping[
 
     Parameters
     ----------
-    report : Mapping
+    report : Mapping[str, Any]
         A ``studio.cosim-parity.v1`` report.
     model_name : str
         The model, named in the refusal.
 
     Returns
     -------
-    Mapping
+    Mapping[str, Any]
         ``report`` itself, which the later stages consume.
 
     Raises
     ------
     HardwarePathRefusal
         ``cosim-not-bit-exact`` at stage ``cosimulation``, naming the first
-        differing cycle and signals of the requested run or of the stress
+        differing step and signals of the requested run or of the stress
         schedule.
     """
     if report.get("status") == "completed" and report.get("bit_exact") is True:
@@ -905,7 +908,7 @@ def require_bit_exact(report: Mapping[str, Any], *, model_name: str) -> Mapping[
         mismatch = (report.get("stress") or {}).get("first_mismatch")
         where = "stress schedule"
     detail = (
-        f"first difference in the {where} at cycle {mismatch['cycle']} on "
+        f"first difference in the {where} at step {mismatch['cycle']} on "
         f"{', '.join(mismatch['signals'])}"
         if isinstance(mismatch, Mapping)
         else f"status {report.get('status')!r}"
@@ -1032,17 +1035,17 @@ def supported_models(
 
     Parameters
     ----------
-    names : Sequence[str] or None, optional
+    names : Sequence[str] | None, default=None
         Models to judge; every registered catalogue model when omitted.
-    tool_status : Mapping or None, optional
+    tool_status : Mapping[str, Mapping[str, object]] | None, default=None
         An EDA tool snapshot as :func:`~sc_neurocore.studio.synthesis.check_tools`
         returns; taken once when omitted.
-    capabilities : Callable, optional
+    capabilities : Callable[..., dict[str, Any] | None], default=model_capabilities
         The capability matrix; :func:`model_capabilities`.
 
     Returns
     -------
-    list of dict
+    list[dict[str, Any]]
         Per model: ``model``, ``model_supported``, ``model_refusal`` (the
         operation and reason, or ``None``), ``supported``, ``refusal`` (the
         first required operation this host disables, or ``None``) and the
@@ -1098,7 +1101,7 @@ def render_hardware_path_text(manifest: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    manifest : Mapping
+    manifest : Mapping[str, Any]
         A manifest as :func:`run_hardware_path` writes it.
 
     Returns

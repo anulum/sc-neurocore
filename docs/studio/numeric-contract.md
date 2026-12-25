@@ -47,7 +47,9 @@ takes the neuron the compiler lowers and one Q-format. It returns:
 - **The look-up tables the datapath uses.** Each table comes with its sample
   grid. Arguments outside the grid are clamped to the first or last entry.
 - **Timing.** Studio compiles without pipeline stages, so every state register
-  and the spike output take their next value on each rising clock edge.
+  and the spike output take their next value on each rising clock edge. A model
+  with inner steps takes one clock cycle for each of them: `cycles_per_step` is 4
+  for COBA LIF, and its spike output is decided on the fourth.
 - **Whether a generated bit-true C kernel mirrors the RTL.** Where one does,
   the contract includes its arithmetic statement. Where none does, it says
   why, for example that the method is not Euler or map. The mirror rests on a
@@ -116,6 +118,13 @@ a fixed stress schedule, run in the same simulation:
 3. a reset in the middle of the run, followed by the requested input again;
 4. zero input.
 
+Both parts count model steps, and the traces hold one row per step. The report
+names the clock cycles of a step in `cycles_per_step`. For a model with inner
+steps the RTL is read after the last of them, when the kernel has finished its
+step too, so its state words between them are not compared. Its spike output has
+to be zero there: the RTL trace counts 2 for every earlier clock with a spike, which
+no value of the kernel equals.
+
 The first two phases drive the saturating commit in both directions. The
 report's `bit_exact` holds only when both traces agree. `stress` records the
 schedule, its trace digests and its first mismatch, if any. The current must
@@ -174,6 +183,11 @@ negative value left, because both are undefined in C.
 With these changes, all 67 configurations Studio offers for co-simulation
 agree bit for bit under the stress schedule. Each configuration is a model,
 an integrator and a format.
+
+Release 4.3.0 read the RTL on every clock cycle, also for a model with inner
+steps. Its report of COBA LIF therefore compared different moments and said
+`bit_exact: false`, although RTL and kernel agree. A report that names
+`cycles_per_step` compares whole steps.
 
 The compiler refuses an expression whose unwrapped sum could exceed twice the
 word width, because the datapath would then no longer match the kernel

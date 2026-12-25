@@ -228,6 +228,14 @@ class TestCompletedPaths:
             "target": "gowin",
             "reason": "this target has no place-and-route tool in the Studio flow",
         }
+        compared = stages["cosimulation"]
+        assert (compared["cycles_per_step"], compared["sample_count"]) == (1, 16)
+        assert any(
+            f"16 model steps at current {DEFAULT_CURRENT!r} (word 655360)" in item
+            and f"the {compared['stress_sample_count']}-step stress schedule" in item
+            and item.endswith("at 1 clock(s) per step")
+            for item in result.manifest["boundary"]["establishes"]
+        )
         assert stages["synthesis"]["resources"]["luts"] > 0
         assert not (out / "synthesis/netlist.json").exists()
         _assert_artifacts_bound(result.manifest, out)
@@ -522,7 +530,7 @@ class TestCosimulationStop:
         assert require_bit_exact(report, model_name="AdaptiveThresholdIFNeuron") is report
 
     def test_a_differing_requested_run_stops_the_path(self, adaptive_cosim: Any) -> None:
-        """A real trace with one state word changed stops the path at its first cycle."""
+        """A real trace with one state word changed stops the path at its first step."""
         _configuration, _verilog, report, execution = adaptive_cosim
         rtl_trace = [list(row) for row in execution.rtl_trace]
         rtl_trace[5][1] += 1
@@ -533,7 +541,7 @@ class TestCosimulationStop:
             require_bit_exact(planted, model_name="AdaptiveThresholdIFNeuron")
         refusal = raised.value
         assert (refusal.stage, refusal.code) == ("cosimulation", "cosim-not-bit-exact")
-        assert "requested run at cycle 6 on v_out" in refusal.message
+        assert "requested run at step 6 on v_out" in refusal.message
         assert "the RTL is not synthesised" in refusal.message
 
     def test_a_differing_stress_schedule_stops_the_path(self, adaptive_cosim: Any) -> None:
@@ -549,7 +557,7 @@ class TestCosimulationStop:
             "bit_exact": False,
             "stress": {**report["stress"], "bit_exact": False, "first_mismatch": mismatch},
         }
-        with pytest.raises(HardwarePathRefusal, match="stress schedule at cycle 1 on spike_out"):
+        with pytest.raises(HardwarePathRefusal, match="stress schedule at step 1 on spike_out"):
             require_bit_exact(planted, model_name="AdaptiveThresholdIFNeuron")
 
     def test_an_incomplete_report_stops_the_path(self, adaptive_cosim: Any) -> None:

@@ -13081,20 +13081,20 @@ dict
 ### Class `EncodedQuantity`
 One value the RTL encodes, and the value it holds there.
 
-Parameters
+Attributes
 ----------
-kind:
+kind : QuantityKind
     Where the value comes from. ``literal_divisor`` is the reciprocal the
     compiler multiplies by when an expression divides by a literal.
-name:
+name : str
     The parameter, constant or state name, or where a literal appears.
-value:
+value : float
     The value the neuron declares.
-rtl_value:
+rtl_value : float
     The value the encoded word represents in the RTL.
-status:
+status : EncodingStatus
     ``exact``, ``rounded``, ``underflows_to_zero`` or ``out_of_range``.
-blocking:
+blocking : bool
     ``True`` when the status makes the format unrepresentable.
 
 - **relative_error**()
@@ -13117,7 +13117,7 @@ format against the Python model's function.
 ### Class `FunctionUnit`
 One ``v2`` function unit the datapath instantiates, with its measured error.
 
-Parameters
+Attributes
 ----------
 function : str
     A unary/binary function unit or one ``power`` operator specialization.
@@ -13132,34 +13132,40 @@ accuracy : LutAccuracy
 ### Class `HardwareNumericContract`
 What one neuron's generated RTL holds at one fixed-point format.
 
-Parameters
+Attributes
 ----------
-q_format:
+q_format : str
     Studio label, ``Q<integer bits>.<fraction bits>``.
-data_width, fraction:
-    Word width and fraction bits.
-method:
+data_width : int
+    Word width.
+fraction : int
+    Fraction bits.
+method : str
     The integration method the RTL realises.
-overflow, rounding:
-    Accumulate commit policy and multiply product policy.
-arithmetic:
+overflow : str
+    Accumulate commit policy.
+rounding : str
+    Multiply product policy.
+arithmetic : Mapping&#91;str, object&#93; | None
     The bit-true arithmetic statement when the generated C kernel mirrors
     this neuron, else ``None``.
-mirror_refusal:
+mirror_refusal : str
     Why no bit-true C kernel mirrors this neuron, or ``""``.
-quantities:
+quantities : tuple&#91;EncodedQuantity, ...&#93;
     Every encoded value, in declaration order, literals once each.
-lookup_tables:
+lookup_tables : tuple&#91;LookupTable, ...&#93;
     The look-up tables the datapath uses (``lut-v1``).
-function_lowering:
+function_lowering : str, default='lut-v1'
     ``"lut-v1"`` or ``"v2"``.
-function_units:
+function_units : tuple&#91;FunctionUnit, ...&#93;, default=()
     The function units the datapath instantiates (``v2``).
-random_precision:
+random_precision : str, default='standard'
     ``"standard"`` or ``"exact"``: how ``randn()`` is lowered.
-function_calls:
+function_calls : tuple&#91;FunctionCallContract, ...&#93;, default=()
     Source-located approximation calls, conservative encoded argument bounds,
     and separate measurements on each call's mathematical-domain interval hull.
+cycles_per_step : int, default=1
+    Clock cycles of one model step: the neuron's inner integration steps.
 
 - **resolution**()
   - Return the value of one least-significant bit.
@@ -13181,16 +13187,18 @@ Return what ``neuron``'s generated RTL holds at ``q_format``.
 
 Parameters
 ----------
-neuron:
+neuron : EquationNeuron
     The neuron the equation compiler lowers.
-q_format:
+q_format : QFormat
     The signed fixed-point format.
-overflow, rounding:
-    The accumulate and multiply policies the RTL is compiled with.
-function_lowering:
+overflow : str, default='saturate'
+    The accumulate policy the RTL is compiled with.
+rounding : str, default='truncate'
+    The multiply policy the RTL is compiled with.
+function_lowering : str, default='lut-v1'
     ``"lut-v1"`` (default; tables reported in ``lookup_tables``) or ``"v2"``
     (units reported in ``function_units``).
-random_precision:
+random_precision : str, default='standard'
     ``"standard"`` (default) or ``"exact"`` lowering of ``randn()``; stated in
     ``random_precision`` and the arithmetic's ``randomness``.
 
@@ -57980,7 +57988,7 @@ message : str
 
 Attributes
 ----------
-manifest_path : Path or None
+manifest_path : Path | None
     The ``hardware_path.json`` written for the refused run, or ``None``
     when the refusal came before the output directory was accepted.
 
@@ -57999,7 +58007,7 @@ manifest_path : Path
     ``hardware_path.json``.
 summary_path : Path
     ``hardware_path.txt``.
-manifest : dict
+manifest : dict&#91;str, Any&#93;
     The manifest as written.
 
 
@@ -58012,30 +58020,30 @@ model_name : str
     A catalogue model, such as ``LapicqueNeuron``.
 out_dir : Path
     A new or empty directory; every artefact is written below it.
-q_format : str or None, optional
+q_format : str | None, default=None
     Fixed-point format; ``None`` takes the catalogue's default format of
     the model (the smallest that holds it).
-integrator : str or None, optional
+integrator : str | None, default=None
     Integrator; ``None`` takes the model's schema default.
-params : Mapping&#91;str, float&#93; or None, optional
+params : Mapping&#91;str, float&#93; | None, default=None
     Schema parameter overrides.
-dt : float or None, optional
+dt : float | None, default=None
     Step override; ``None`` keeps the schema's step.
-current : float, optional
+current : float, default=DEFAULT_CURRENT
     Constant input of the requested co-simulation run (Studio default 10.0).
-n_steps : int, optional
-    Cycles of the requested co-simulation run, 1 to 2048 (Studio default
+n_steps : int, default=DEFAULT_N_STEPS
+    Model steps of the requested co-simulation run, 1 to 2048 (Studio default
     128); the fixed stress schedule runs after it.
-target : str, optional
+target : str, default=DEFAULT_TARGET
     Synthesis target (Studio terminal default ``ecp5``).
-module_name : str or None, optional
+module_name : str | None, default=None
     Verilog module name; ``None`` takes the Studio default
     ``sc_<schema>_neuron``.
-formal_inventory : Path, optional
+formal_inventory : Path, default=FORMAL_INVENTORY
     The catalogue formal inventory; its jobs' RTL files are read beside it.
-readiness_seal : Path, optional
+readiness_seal : Path, default=SEAL_PATH
     The sealed verified-readiness record.
-cosimulate : callable, optional
+cosimulate : Callable&#91;..., ModelCosimExecution&#93;, default=run_model_cosim
     The co-simulation, called as ``cosimulate(configuration, current=...,
     n_steps=...)``; :func:`~sc_neurocore.studio.model_cosim.run_model_cosim`.
     Whatever it returns passes the same bit-exact check before any later stage.
@@ -58058,12 +58066,12 @@ Return the first required operation the capability matrix disables, and why.
 
 Parameters
 ----------
-operations : Mapping
+operations : Mapping&#91;str, Mapping&#91;str, Any&#93;&#93;
     ``operations`` of a :func:`model_capabilities` matrix.
 
 Returns
 -------
-tuple of (str, str) or None
+tuple&#91;str, str&#93; | None
     The operation and its reason, or ``None`` when compile, co-simulation
     and synthesis are all enabled.
 
@@ -58072,12 +58080,12 @@ Return the integrator and format pairs a bit-true C kernel mirrors.
 
 Parameters
 ----------
-cosimulate : Mapping
+cosimulate : Mapping&#91;str, Any&#93;
     The ``cosimulate`` operation of a capability matrix.
 
 Returns
 -------
-list of dict
+list&#91;dict&#91;str, str&#93;&#93;
     ``{"integrator": ..., "q_format": ...}`` per mirrored pair, in matrix
     order; empty when the matrix lists none.
 
@@ -58086,21 +58094,21 @@ Stop the path unless a co-simulation report is completed and bit-exact.
 
 Parameters
 ----------
-report : Mapping
+report : Mapping&#91;str, Any&#93;
     A ``studio.cosim-parity.v1`` report.
 model_name : str
     The model, named in the refusal.
 
 Returns
 -------
-Mapping
+Mapping&#91;str, Any&#93;
     ``report`` itself, which the later stages consume.
 
 Raises
 ------
 HardwarePathRefusal
     ``cosim-not-bit-exact`` at stage ``cosimulation``, naming the first
-    differing cycle and signals of the requested run or of the stress
+    differing step and signals of the requested run or of the stress
     schedule.
 
 ### Function `supported_models(names, *, tool_status, capabilities)`
@@ -58113,17 +58121,17 @@ format. ``supported`` is the verdict on this host: the capability gate of
 
 Parameters
 ----------
-names : Sequence&#91;str&#93; or None, optional
+names : Sequence&#91;str&#93; | None, default=None
     Models to judge; every registered catalogue model when omitted.
-tool_status : Mapping or None, optional
+tool_status : Mapping&#91;str, Mapping&#91;str, object&#93;&#93; | None, default=None
     An EDA tool snapshot as :func:`~sc_neurocore.studio.synthesis.check_tools`
     returns; taken once when omitted.
-capabilities : Callable, optional
+capabilities : Callable&#91;..., dict&#91;str, Any&#93; | None&#93;, default=model_capabilities
     The capability matrix; :func:`model_capabilities`.
 
 Returns
 -------
-list of dict
+list&#91;dict&#91;str, Any&#93;&#93;
     Per model: ``model``, ``model_supported``, ``model_refusal`` (the
     operation and reason, or ``None``), ``supported``, ``refusal`` (the
     first required operation this host disables, or ``None``) and the
@@ -58134,7 +58142,7 @@ Render a hardware path manifest as text for people.
 
 Parameters
 ----------
-manifest : Mapping
+manifest : Mapping&#91;str, Any&#93;
     A manifest as :func:`run_hardware_path` writes it.
 
 Returns
@@ -58367,8 +58375,8 @@ show its text to the caller.
 ### Class `StimulusPhase`
 One stretch of a co-simulation schedule.
 
-``word`` is held on the input for ``steps`` cycles, after a reset of the
-neuron to its initial state when ``reset_before`` is set.
+``word`` is held on the input for ``steps`` model steps, after a reset of
+the neuron to its initial state when ``reset_before`` is set.
 
 - **to_public_dict**()
   - Return the JSON projection.
@@ -58396,7 +58404,7 @@ configuration : ResolvedModelCompileConfiguration
     The resolved compile request: model, integrator and Q-format.
 current : float
     The constant input of the requested run.
-cosim_integrators : sequence of str
+cosim_integrators : Sequence&#91;str&#93;
     The integrators the model's catalogue offers for co-simulation.
 
 Raises
@@ -58413,9 +58421,9 @@ replays the requested input from the initial state; and ends at zero input.
 Every phase starts after the requested run, from a reset neuron.
 
 ### Function `run_model_cosim(configuration, *, current, n_steps)`
-Compile and compare real C-reference and RTL state traces cycle by cycle.
+Compile and compare real C-reference and RTL state traces step by step.
 
-The requested constant ``current`` runs for ``n_steps`` cycles, then the
+The requested constant ``current`` runs for ``n_steps`` model steps, then the
 :func:`stress_schedule` runs in the same simulation; ``bit_exact`` holds
 only when both traces agree. ``current`` must lie inside the Q-format's
 range, since an input word outside it would wrap.
@@ -58427,37 +58435,76 @@ Parameters
 ----------
 neuron : EquationNeuron
     The unstepped equation model used to generate the reference.
-emit_rtl : callable
+emit_rtl : Callable&#91;&#91;&#93;, str&#93;
     Produce the matching direct RTL after stimulus and tool admission.
 q_format : QFormat
     Shared signed geometry of the reference, RTL and input words.
 module_name : str
     Top module compiled by Icarus.
-configuration : Mapping
+configuration : Mapping&#91;str, object&#93;
     Path-free source configuration written into the parity report.
 current : float
     Constant current to apply before the shared stress schedule.
 n_steps : int
-    Number of cycles of the constant-current run, from 1 to 2048.
+    Number of model steps of the constant-current run, from 1 to 2048. The
+    RTL takes ``neuron.substeps`` clocks for each of them.
 
 Returns
 -------
 ModelCosimExecution
-    Requested and stress traces, compared source bytes and the parity report.
+    Requested and stress traces with one row per model step, compared source
+    bytes and the parity report, which names the clocks of a step.
+
+Raises
+------
+ValueError
+    The current, the step count or the width of the format is not accepted.
+RuntimeError
+    A tool is unavailable or fails, or a trace has another number of rows.
 
 ### Function `simulate_phases(neuron, rtl_source, module_name, phases, *, data_width, fraction, overflow, rounding, tools)`
 Run ``rtl_source`` under Icarus and the generated C kernel through ``phases``.
 
 ``rtl_source`` must be the RTL of ``neuron`` compiled at the same word,
 overflow and rounding the kernel is generated with. Each prints one row per
-step: the spike and every state word.
+model step: the spike and every state word. The RTL takes one clock for each
+of the ``neuron.substeps`` inner steps, the kernel takes them in one call.
+
+Parameters
+----------
+neuron : EquationNeuron
+    The model both sides are generated from.
+rtl_source : str
+    Its RTL.
+module_name : str
+    The top module of ``rtl_source``.
+phases : tuple&#91;StimulusPhase, ...&#93;
+    The stimulus, in order.
+data_width : int
+    Bits of one word.
+fraction : int
+    Fraction bits of one word.
+overflow : str, default="saturate"
+    Overflow policy of the kernel.
+rounding : str, default="truncate"
+    Rounding policy of the kernel.
+tools : dict&#91;str, str | None&#93; | None, default=None
+    Paths of the native tools; looked up when omitted.
+
+Returns
+-------
+PhaseSimulation
+    Both printed traces and the sources that printed them.
 
 Raises
 ------
-ValueError
-    No bit-true kernel mirrors ``neuron`` at this configuration.
 RuntimeError
     A tool is unavailable or a command fails.
+
+Notes
+-----
+The kernel generator refuses, with a ``ValueError``, a neuron that no
+bit-true kernel mirrors at this configuration.
 
 ---
 

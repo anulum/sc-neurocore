@@ -79,7 +79,7 @@ model panel shows "(sealed at build)" beside sealed tiers.
 The co-simulation panel compares the generated RTL with the generated
 bit-true C kernel. It does not compare the RTL with the model. An agreement is
 therefore shown as `RTL = bit-true C kernel`, with the requested and stress
-cycles it covers. Its tooltip states:
+steps it covers. Its tooltip states:
 
 - the boundary that was compared;
 - what the run does not cover;

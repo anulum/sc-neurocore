@@ -472,7 +472,8 @@ workflow through a real bit-exact parity gate before synthesis. The guided
 action becomes available when the workspace is idle. The isolated
 job generates the maintained bit-true C reference and the same configured RTL,
 compiles them with GCC and Icarus Verilog, executes the RTL with VVP, and
-compares `spike_out` plus every state output as signed integers on every cycle.
+compares `spike_out` plus every state output as signed integers after every
+model step, which takes `cycles_per_step` clock cycles of the RTL.
 The path-free `studio.cosim-parity.v1` report records the exact model/schema
 configuration, bounded stimulus, signal set, source and trace digests, tool
 versions, and the first mismatch when parity fails. Complete sources and traces
