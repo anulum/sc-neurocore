@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6039
+expected_file_count = 6040
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24187,3 +24187,7 @@ rationale = "Time the updates of the live parameter bank and simulate its genera
 [[file]]
 path = "tests/test_bench_live_control_updates.py"
 rationale = "Run the live-control benchmark and require that its simulations can fail."
+
+[[file]]
+path = "tests/test_simulation_fault_verdict_gate.py"
+rationale = "The gate that refuses a test bench which cannot fail."

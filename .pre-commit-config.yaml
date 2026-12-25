@@ -231,6 +231,13 @@ repos:
         language: system
         pass_filenames: false
         files: '^(\.pre-commit-config\.yaml|src/.*\.py|scripts/generate_docs\.py|docs/API_REFERENCE\.md)$'
+      # Icarus Verilog ends with success after $finish(n), whatever n is: a bench that finds a
+      # fault has to end with $fatal, or the test that runs it cannot fail.
+      - id: simulation-fault-verdict
+        name: a test bench reports a fault with $fatal
+        entry: '\$finish\s*\(\s*[^0)\s]'
+        language: pygrep
+        types_or: [python, verilog, system-verilog]
       # Runs where the commit-msg hook type is installed (pre-commit install --hook-type commit-msg);
       # tools/preflight.py checks the subjects of a whole push range and change-review.yml those of every
       # pushed or proposed commit with the same pattern.
