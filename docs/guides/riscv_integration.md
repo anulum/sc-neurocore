@@ -310,8 +310,10 @@ riscv32-unknown-elf-gcc \
 #define SC_LIF_TAU_M   (SC_LIF_BASE + 0x10)
 #define SC_LIF_C       (SC_LIF_BASE + 0x14)
 
+#ifndef MMIO_WR
 #define MMIO_WR(a,v) (*(volatile uint32_t*)(a) = (v))
 #define MMIO_RD(a)   (*(volatile uint32_t*)(a))
+#endif
 
 static inline int32_t sc_lif_encode(float v) {
     return (int32_t)(v * (1 << SC_LIF_FRAC));
@@ -322,7 +324,7 @@ static inline void sc_lif_disable(void) { MMIO_WR(SC_LIF_CTRL, 0x00); }
 
 static inline void sc_lif_reset(void) {
     MMIO_WR(SC_LIF_CTRL, 0x02);
-    MMIO_WR(SC_LIF_CTRL, 0x01);
+    MMIO_WR(SC_LIF_CTRL, 0x00);
 }
 
 static inline void sc_lif_set_current(float I) {
@@ -347,6 +349,11 @@ static inline void sc_lif_set_c(float v) {
 
 #endif /* SC_LIF_RISCV_H */
 ```
+
+`sc_lif_reset()` returns the neuron to its first state and leaves it stopped, so
+the parameters can be written before `sc_lif_enable()` starts it. A board whose
+registers need other access functions defines `MMIO_WR` and `MMIO_RD` before it
+includes the header.
 
 ### 6.2 FreeRTOS Tick Task Extension
 
@@ -557,7 +564,7 @@ Device Tree Source (DTS):
 | Wrong Q-format values | Fraction mismatch | Verify `FRAC` matches compiled neuron |
 | Bus timeout | Wrong base address | Check SoC address map against linker script |
 | ISR not firing | Interrupt not connected | Check DTS / PLIC configuration |
-| Spike glitch on reset | Missing reset sequence | Use `reset()` which writes 0x02 then 0x01 |
+| Spike glitch on reset | Missing reset sequence | Use `reset()` which writes 0x02 then 0x00 |
 
 ---
 

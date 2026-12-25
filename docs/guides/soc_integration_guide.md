@@ -162,7 +162,9 @@ with open("sc_lif_driver.py", "w") as f:
     f.write(drv)
 ```
 
-Generated driver usage:
+Generated driver usage. `reset()` returns the neuron to its first state and
+leaves it stopped until `enable()`, so it never steps with parameters that are
+not yet written:
 
 ```python
 # On the SoC (e.g. PYNQ, MicroPython)

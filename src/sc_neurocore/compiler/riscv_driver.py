@@ -37,13 +37,13 @@ def generate_riscv_driver(
         Neuron module name.
     params : dict[str, int]
         Parameter names and bit widths.
-    base_address : int
+    base_address : int, default=0x4000_0000
         MMIO base address.
-    data_width : int
+    data_width : int, default=16
         Fixed-point data width.
-    fraction : int
+    fraction : int, default=8
         Fractional bits.
-    rtos : str
+    rtos : Literal["freertos", "zephyr", "baremetal"], default="baremetal"
         ``"baremetal"``, ``"freertos"``, or ``"zephyr"``.
 
     Returns
@@ -76,8 +76,10 @@ def generate_riscv_driver(
     lines.extend(
         [
             "",
+            "#ifndef MMIO_WR",
             "#define MMIO_WR(a,v) (*(volatile uint32_t*)(a) = (v))",
             "#define MMIO_RD(a)   (*(volatile uint32_t*)(a))",
+            "#endif",
             "",
             f"static inline int32_t {module_name}_encode(float v) {{",
             f"    return (int32_t)(v * (1 << {upper}_FRAC));",
@@ -88,7 +90,7 @@ def generate_riscv_driver(
             "",
             f"static inline void {module_name}_reset(void) {{",
             f"    MMIO_WR({upper}_CTRL, 0x02);",
-            f"    MMIO_WR({upper}_CTRL, 0x01);",
+            f"    MMIO_WR({upper}_CTRL, 0x00);",
             "}",
             "",
             f"static inline void {module_name}_set_current(float I) {{",

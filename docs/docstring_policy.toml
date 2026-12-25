@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 5993
+expected_file_count = 5996
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24003,3 +24003,15 @@ rationale = "Run generated Verilog with Icarus and read what its bench prints."
 [[file]]
 path = "tests/test_neuron_ports.py"
 rationale = "Run a neuron compiled for a wrapper beside the standalone module."
+
+[[file]]
+path = "src/sc_neurocore/compiler/riscv_driver.py"
+rationale = "Write the C driver by which a RISC-V core reaches a neuron behind its bus."
+
+[[file]]
+path = "tests/bus_rtl_support.py"
+rationale = "Reach a wrapped neuron through its bus while Icarus simulates it beside the standalone module."
+
+[[file]]
+path = "tests/test_generated_drivers.py"
+rationale = "Start, reset and read a simulated neuron with each generated driver."
