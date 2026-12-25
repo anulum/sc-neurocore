@@ -2800,6 +2800,7 @@ jobs:
             tests/test_studio_workspace_review_restart.py \
             tests/test_studio_workspace_review_storage.py \
             tests/test_studio_workspace_review_changed_state.py \
+            tests/test_studio_workspace_review_submission.py \
             --basetemp="$namespace/pytest"
           python -m coverage combine
           python -m coverage report

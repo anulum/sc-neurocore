@@ -609,6 +609,7 @@ def comment_on_revision(
     is_admin: bool = True,
     project_id: str | None = None,
     state_sha256: str | None = None,
+    submission_key: str | None = None,
 ) -> dict[str, Any]:
     """Append a review comment bound to one immutable revision.
 
@@ -632,6 +633,8 @@ def comment_on_revision(
         The project that the author read; ``None`` takes whatever has the name now.
     state_sha256 : str | None, default=None
         Digest of the state that the author read; ``None`` does not compare it.
+    submission_key : str | None, default=None
+        Name of this submission; sent again, it returns the comment that it stored.
 
     Returns
     -------
@@ -643,7 +646,8 @@ def comment_on_revision(
     KeyError
         The workspace or the revision does not exist or is not accessible.
     WorkspaceReviewRefused
-        The comment is empty or too long, or replies to a comment on another revision.
+        The comment is empty or too long, replies to a comment on another revision, or its
+        submission key belongs to another comment of this author.
     ProjectNameRefused
         The project name cannot address one local workspace.
     WorkspaceReplaced
@@ -653,8 +657,6 @@ def comment_on_revision(
     WorkspaceReviewStorageError
         Saved review or revision data cannot be read safely.
     """
-    from dataclasses import asdict
-
     from sc_neurocore.studio.workspace_review import WorkspaceReviewMissing, add_comment
 
     safe = _safe_name(name)
@@ -670,8 +672,9 @@ def comment_on_revision(
         reply_to=reply_to,
         project_id=project_id,
         state_sha256=state_sha256,
+        submission_key=submission_key,
     )
-    return asdict(comment)
+    return comment.public()
 
 
 def export_project(

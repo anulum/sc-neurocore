@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6077
+expected_file_count = 6078
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24339,3 +24339,7 @@ rationale = "Typed names against the names of Python's own tree, equal runs unde
 [[file]]
 path = "tests/test_hdl_gen/test_hardware_name_refusal.py"
 rationale = "Reasons of refused hardware names, the bound of the quoted text, and the Studio's answer for a state without a circuit."
+
+[[file]]
+path = "tests/test_studio_workspace_review_submission.py"
+rationale = "A comment sent again after a lost answer is stored once; keys of other comments, accounts and states, and a real broken connection."

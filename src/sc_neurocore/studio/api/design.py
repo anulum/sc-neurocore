@@ -70,6 +70,7 @@ class ReviewCommentBody(BaseModel):
     reply_to: str | None = None
     project_id: str | None = None
     state_sha256: str | None = None
+    submission_key: str | None = None
 
 
 def _stated_project(data: dict[str, Any]) -> str | None:
@@ -243,7 +244,11 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
     def api_project_comment(
         name: str, revision: int, comment: ReviewCommentBody, request: Request
     ) -> Any:
-        """Comment on one immutable revision; the author is the request's principal."""
+        """Comment on one immutable revision; the author is the request's principal.
+
+        A request whose answer was lost can be sent again with the same ``submission_key``:
+        the answer is then the comment that the first one stored.
+        """
         from sc_neurocore.studio.project import comment_on_revision
         from sc_neurocore.studio.workspace_review import (
             WorkspaceReviewMissing,
@@ -264,6 +269,7 @@ def build_design_router(context: StudioApiContext) -> APIRouter:
                     is_admin=is_admin,
                     project_id=comment.project_id,
                     state_sha256=comment.state_sha256,
+                    submission_key=comment.submission_key,
                 )
             except WorkspaceReviewMissing:
                 raise HTTPException(404, f"Project '{name}' has no revision {revision}") from None

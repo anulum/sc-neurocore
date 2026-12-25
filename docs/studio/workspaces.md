@@ -377,6 +377,14 @@ revision, the history. State it with a comment: if the file of the revision was 
 since then, the comment is refused in the same way, the first one as well as a later one,
 and nothing is added. A comment without the digest is stored for the state that is there.
 
+The answer to a comment can be lost on its way after the comment was stored. To be able
+to send it again, state a `submission_key` with the first request: 16 to 64 letters,
+digits and hyphens, for example a UUID, chosen anew for each comment. A request with the
+same key, revision, text and `reply_to` from the same account then answers with the
+stored comment and adds nothing. With the key of another comment it is refused with HTTP
+422, and with a new key the same text is stored a second time. The key is kept in
+`review.jsonl` and appears in no answer.
+
 A missing workspace or requested revision receives HTTP 404. A writer that cannot
 acquire the workspace lock receives the retryable `workspace_busy` HTTP 503 response.
 
