@@ -63,6 +63,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--cpu", type=int, default=None)
     parser.add_argument("--no-affinity", action="store_true")
+    parser.add_argument(
+        "--allow-output-change",
+        action="store_true",
+        help="Record an intentional change of the emitted text instead of refusing it.",
+    )
     return parser
 
 
@@ -249,17 +254,27 @@ def _median(summary: dict[str, object], metric: str) -> float:
     return float(median)
 
 
-def _comparison(baseline: dict[str, object], candidate: dict[str, object]) -> dict[str, object]:
-    """Compute candidate timing deltas and assert byte-identical outputs."""
-    for field in ("generated_sha256", "generated_bytes", *_CONTRACT_COUNTS):
+def _comparison(
+    baseline: dict[str, object],
+    candidate: dict[str, object],
+    *,
+    allow_output_change: bool = False,
+) -> dict[str, object]:
+    """Compute candidate timing deltas for equal networks and record output agreement."""
+    byte_identical = baseline["generated_sha256"] == candidate["generated_sha256"]
+    compared = _CONTRACT_COUNTS if allow_output_change else ("generated_sha256", *_CONTRACT_COUNTS)
+    for field in compared:
         if baseline[field] != candidate[field]:
             raise RuntimeError(f"candidate NIR graph differs from baseline: {field}")
     comparison: dict[str, object] = {
-        "generated_output_byte_identical": True,
-        "generated_sha256": baseline["generated_sha256"],
-        "generated_bytes": baseline["generated_bytes"],
-        **{field: baseline[field] for field in _CONTRACT_COUNTS},
+        "generated_output_byte_identical": byte_identical,
+        "generated_sha256": candidate["generated_sha256"],
+        "generated_bytes": candidate["generated_bytes"],
+        **{field: candidate[field] for field in _CONTRACT_COUNTS},
     }
+    if not byte_identical:
+        comparison["baseline_generated_sha256"] = baseline["generated_sha256"]
+        comparison["baseline_generated_bytes"] = baseline["generated_bytes"]
     for metric in _METRICS:
         baseline_median = _median(baseline, metric)
         candidate_median = _median(candidate, metric)
@@ -295,10 +310,19 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     results = {variant.label: _statistics(samples[variant.label]) for variant in variants}
     metadata = [_source_metadata(variant) for variant in variants]
     candidate = metadata[1]
+    comparison = _comparison(
+        results[variants[0].label],
+        results[variants[1].label],
+        allow_output_change=bool(args.allow_output_change),
+    )
     return {
         "schema_version": _SCHEMA_VERSION,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "evidence_class": "local_source_refactor_regression",
+        "evidence_class": (
+            "local_source_refactor_regression"
+            if comparison["generated_output_byte_identical"]
+            else "local_source_behaviour_change_diagnostics"
+        ),
         "hardware_measurement_claimed": False,
         "external_eda_executed": False,
         "operation": "cold import, NIR parsing, hardware-graph lowering, and FPGA compilation",
@@ -324,6 +348,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
             "harness": (
                 "python benchmarks/bench_nir_graph.py --baseline-root <parent-root> "
                 "--baseline-ref <parent-sha> --candidate-root <candidate-root> "
+                f"{'--allow-output-change ' if args.allow_output_change else ''}"
                 "--output benchmarks/results/bench_nir_graph.json"
             ),
             "child": "[taskset --cpu-list <cpu>] <python> benchmarks/_nir_graph_probe.py",
@@ -335,7 +360,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         "source_hashes": candidate["source_hashes"],
         "variants": metadata,
         "results": results,
-        "comparison": _comparison(results[variants[0].label], results[variants[1].label]),
+        "comparison": comparison,
         "polyglot_applicability": {
             "python": "measured_parent_candidate",
             "rust": "not_applicable",

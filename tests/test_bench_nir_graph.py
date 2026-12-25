@@ -17,6 +17,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+from tests.studio_linked_installation import linked_installation
+from tools.host_limits import time_limit
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_DIR = ROOT / "src/sc_neurocore/nir_bridge"
 BENCHMARK_PATH = ROOT / "benchmarks/bench_nir_graph.py"
@@ -24,34 +27,44 @@ PROBE_PATH = ROOT / "benchmarks/_nir_graph_probe.py"
 BENCHMARK_RESULT_PATH = ROOT / "benchmarks/results/bench_nir_graph.json"
 
 
-def test_benchmark_command_binds_parser_and_factory_sources(tmp_path: Path) -> None:
-    """Bind actual cold-process lowering and FPGA output to its imported sources."""
-    output = tmp_path / "lowering.json"
+def _compare_with(baseline: Path, output: Path, *options: str) -> subprocess.CompletedProcess[str]:
+    """Run the command once against another source tree and return what it answered."""
     environment = dict(os.environ, PYTHONPATH=str(ROOT / "src"), PYTHONDONTWRITEBYTECODE="1")
-    subprocess.run(
+    return subprocess.run(
         [
             sys.executable,
-            str(ROOT / "benchmarks/bench_nir_graph.py"),
+            str(BENCHMARK_PATH),
             "--baseline-root",
-            str(ROOT),
+            str(baseline),
             "--baseline-ref",
-            "same-source",
+            "earlier-source",
             "--iterations",
             "1",
             "--warmups",
             "0",
             "--output",
             str(output),
+            *options,
         ],
         cwd=ROOT,
         env=environment,
-        check=True,
+        check=False,
         capture_output=True,
         text=True,
-        timeout=120,
+        timeout=time_limit(120),
     )
+
+
+def test_benchmark_command_binds_parser_and_factory_sources(tmp_path: Path) -> None:
+    """Bind actual cold-process lowering and FPGA output to its imported sources."""
+    output = tmp_path / "lowering.json"
+    answer = _compare_with(ROOT, output)
+    assert answer.returncode == 0, answer.stderr
     report = json.loads(output.read_text())
+    assert report["evidence_class"] == "local_source_refactor_regression"
+    assert "--allow-output-change" not in report["commands"]["harness"]
     assert report["comparison"]["generated_output_byte_identical"] is True
+    assert "baseline_generated_sha256" not in report["comparison"]
     assert report["comparison"]["total_neurons"] == 8
     assert report["comparison"]["total_synapses"] == 36
     assert report["results"]["candidate"]["sample_count"] == 1
@@ -70,6 +83,34 @@ def test_benchmark_command_binds_parser_and_factory_sources(tmp_path: Path) -> N
             == hashlib.sha256((ROOT / relative).read_bytes()).hexdigest()
         )
     assert report["source_file_count"] == len(report["source_hashes"]) == 14
+
+
+def test_a_changed_output_is_recorded_only_when_it_is_stated(tmp_path: Path) -> None:
+    """An earlier tree that writes another comment is refused, or recorded with both digests."""
+    module = "nir_bridge/fpga_weight_rom.py"
+    earlier = linked_installation(tmp_path / "earlier", real_files=[module])
+    source = earlier / "sc_neurocore" / module
+    text = source.read_text(encoding="utf-8")
+    assert text.count('f"// Weights ') == 1
+    source.write_text(text.replace('f"// Weights ', 'f"// Rows '), encoding="utf-8")
+
+    output = tmp_path / "lowering.json"
+    refused = _compare_with(earlier.parent, output)
+    assert refused.returncode != 0
+    assert "candidate NIR graph differs from baseline: generated_sha256" in refused.stderr
+    assert not output.exists()
+
+    recorded = _compare_with(earlier.parent, output, "--allow-output-change")
+    assert recorded.returncode == 0, recorded.stderr
+    report = json.loads(output.read_text(encoding="utf-8"))
+    comparison = report["comparison"]
+    assert report["evidence_class"] == "local_source_behaviour_change_diagnostics"
+    assert "--allow-output-change" in report["commands"]["harness"]
+    assert comparison["generated_output_byte_identical"] is False
+    assert comparison["generated_sha256"] != comparison["baseline_generated_sha256"]
+    # The network has two weight ranges, and each comment is three characters shorter there.
+    assert comparison["generated_bytes"] - comparison["baseline_generated_bytes"] == 6
+    assert (comparison["total_neurons"], comparison["total_synapses"]) == (8, 36)
 
 
 def test_benchmark_evidence_is_source_bound_and_byte_identical() -> None:
