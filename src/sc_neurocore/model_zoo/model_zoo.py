@@ -11,15 +11,15 @@
 Provides an abstract ``NeuronPlugin`` base class that downstream
 contributors extend to define custom neuron dynamics.  Built-in plugins
 cover the canonical spiking neuron models (LIF, Izhikevich, AdEx,
-Hodgkin–Huxley).  The ``VerilogGenerator`` converts any plugin into
-synthesisable SystemVerilog suitable for FPGA deployment, and the
-``DocGenerator`` emits markdown documentation from plugin metadata.
+Hodgkin–Huxley).  A plugin that states its equations can be compiled into
+a synthesisable circuit by the ``VerilogGenerator``; the ``DocGenerator``
+emits markdown documentation from plugin metadata.
 """
 
 from __future__ import annotations
 
 import math
-import textwrap
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -27,6 +27,10 @@ from numbers import Real
 from typing import Any, Dict, List, Optional, Tuple, cast
 
 import numpy as np
+
+from sc_neurocore.compiler.equation_compiler import compile_to_verilog
+
+from .neuron_equations import NeuronEquations
 
 
 def _validate_simulation_timestep(dt: float) -> float:
@@ -149,6 +153,18 @@ class NeuronPlugin(ABC):
         """Reset state after a spike."""
         ...
 
+    def equations(self) -> NeuronEquations | None:
+        """Return the dynamics as equations that can be compiled into a circuit.
+
+        Returns
+        -------
+        NeuronEquations | None
+            The same dynamics as :meth:`ode_dynamics`, :meth:`threshold_check`
+            and :meth:`reset` with the default parameters. The base class returns
+            None: :class:`VerilogGenerator` refuses such a plugin.
+        """
+        return None
+
     def simulate(
         self,
         current_trace: np.ndarray[Any, Any],
@@ -251,6 +267,27 @@ class LIFPlugin(NeuronPlugin):
         s["V"] = params["V_reset"]
         return s
 
+    def equations(self) -> NeuronEquations:
+        """Return the LIF equation in millivolts, nanoamperes and megaohms."""
+        p = self.default_params()
+        return NeuronEquations(
+            derivatives={"V": "(V_rest - V + R_m * I) / tau_m"},
+            threshold="V >= V_thresh",
+            reset={"V": "V_reset"},
+            parameters={
+                "tau_m": p["tau_m"] * 1e3,
+                "V_rest": p["V_rest"] * 1e3,
+                "V_thresh": p["V_thresh"] * 1e3,
+                "V_reset": p["V_reset"] * 1e3,
+                "R_m": p["R_m"] * 1e-6,
+            },
+            initial={"V": self.default_state()["V"] * 1e3},
+            integer_bits=8,
+            dt=1e-3,
+            units={"I": "nA", "V": "mV"},
+            scales={"I": 1e9, "V": 1e3},
+        )
+
 
 class IzhikevichPlugin(NeuronPlugin):
     """Izhikevich (2003) simple model of spiking neurons."""
@@ -304,6 +341,19 @@ class IzhikevichPlugin(NeuronPlugin):
         s["V"] = params["c"]
         s["u"] = s["u"] + params["d"]
         return s
+
+    def equations(self) -> NeuronEquations:
+        """Return the two equations of the 2003 paper with a step of half a millisecond."""
+        return NeuronEquations(
+            derivatives={"V": "0.04 * V * V + 5 * V + 140 - u + I", "u": "a * (b * V - u)"},
+            threshold="V >= V_thresh",
+            reset={"V": "c", "u": "u + d"},
+            parameters=self.default_params(),
+            initial=self.default_state().as_dict(),
+            integer_bits=10,
+            dt=5e-4,
+            units={"I": "mV/ms", "V": "mV", "u": "mV/ms"},
+        )
 
 
 class AdExPlugin(NeuronPlugin):
@@ -379,6 +429,22 @@ class AdExPlugin(NeuronPlugin):
         s["V"] = params["V_reset"]
         s["w"] = s["w"] + params["b"]
         return s
+
+    def equations(self) -> NeuronEquations:
+        """Return the two equations of the 2005 paper with the bounded exponent."""
+        return NeuronEquations(
+            derivatives={
+                "V": "(gL * (EL - V) + gL * DeltaT * exp(min((V - VT) / DeltaT, 20)) - w + I) / C",
+                "w": "(a * (V - EL) - w) / tau_w",
+            },
+            threshold="V >= V_peak",
+            reset={"V": "V_reset", "w": "w + b"},
+            parameters=self.default_params(),
+            initial=self.default_state().as_dict(),
+            integer_bits=12,
+            dt=1.25e-4,
+            units={"I": "nA", "V": "mV", "w": "nA"},
+        )
 
 
 class HodgkinHuxleyPlugin(NeuronPlugin):
@@ -471,6 +537,30 @@ class HodgkinHuxleyPlugin(NeuronPlugin):
         """Return an independent no-op reset copy for Hodgkin-Huxley."""
         return state.copy()
 
+    def equations(self) -> NeuronEquations:
+        """Return the four equations of the 1952 paper.
+
+        The rates with a removable singularity use ``exprel``, which has the
+        limit there. ``ode_dynamics`` also clamps the gates to [0, 1], which
+        only a step above ``largest_dt`` needs.
+        """
+        return NeuronEquations(
+            derivatives={
+                "V": "(I - g_Na * m * m * m * h * (V - E_Na) - g_K * n * n * n * n * (V - E_K)"
+                " - g_L * (V - E_L)) / C_m",
+                "m": "(1 - m) / exprel(-(V + 40) / 10) - m * 4 * exp(-(V + 65) / 18)",
+                "h": "(1 - h) * 0.07 * exp(-(V + 65) / 20) - h / (1 + exp(-(V + 35) / 10))",
+                "n": "(1 - n) * 0.1 / exprel(-(V + 55) / 10) - n * 0.125 * exp(-(V + 65) / 80)",
+            },
+            threshold="V >= V_thresh",
+            parameters=self.default_params(),
+            initial=self.default_state().as_dict(),
+            integer_bits=10,
+            dt=1.5625e-5,
+            largest_dt=1.5625e-5,
+            units={"I": "uA/cm^2", "V": "mV", "m": "1", "h": "1", "n": "1"},
+        )
+
 
 # ── Plugin Registry ──────────────────────────────────────────────────
 
@@ -516,99 +606,81 @@ class PluginRegistry:
 
 
 class VerilogGenerator:
-    """Generates synthesisable SystemVerilog from a NeuronPlugin."""
+    """Compile the equations of a plugin into a synthesisable circuit.
+
+    Parameters
+    ----------
+    bit_width : int, default=16
+        Width of the current and of every state in bits.
+    frac_bits : int, default=8
+        Fraction bits among them. The rest, with the sign, are integer bits.
+    """
 
     def __init__(self, bit_width: int = 16, frac_bits: int = 8) -> None:
-        """Configure fixed-point width for generated plugin modules."""
+        """Configure the fixed-point format of the generated circuits."""
         self.bit_width = bit_width
         self.frac_bits = frac_bits
 
-    def generate(self, plugin: NeuronPlugin) -> str:
-        """Produce a complete SystemVerilog module for the given plugin."""
+    def generate(
+        self,
+        plugin: NeuronPlugin,
+        *,
+        module_name: str | None = None,
+        dt: float | None = None,
+    ) -> str:
+        """Return a Verilog module that computes one step of the neuron per clock.
+
+        Its ports are those of every compiled neuron: ``clk``, the active-low
+        reset ``rst_n``, the input ``I_t``, ``spike_out`` and ``<state>_out``.
+
+        Parameters
+        ----------
+        plugin : NeuronPlugin
+            A plugin whose ``equations`` returns its dynamics.
+        module_name : str | None, default=None
+            Name of the module; ``sc_neuron_<name of the plugin>`` by default.
+        dt : float | None, default=None
+            Time step in seconds that one clock computes; the step of the
+            equations by default.
+
+        Returns
+        -------
+        str
+            Verilog source of the module.
+
+        Raises
+        ------
+        ValueError
+            If the plugin states no equations, if they need more integer bits
+            than the format has, or if they do not hold for ``dt``.
+        """
         meta = plugin.meta()
-        params = plugin.default_params()
-        state_vars = meta.state_variables
-
-        module_name = f"sc_neuron_{meta.name.lower().replace('-', '_')}"
-        bw = self.bit_width
-
-        port_lines = [
-            "    input  logic clk,",
-            "    input  logic rst_n,",
-            f"    input  logic signed [{bw - 1}:0] i_current,",
-        ]
-        for sv in state_vars:
-            port_lines.append(f"    output logic signed [{bw - 1}:0] o_{sv},")
-        port_lines.append("    output logic o_spike")
-
-        reg_lines = []
-        for sv in state_vars:
-            reg_lines.append(f"    logic signed [{bw - 1}:0] {sv}_reg;")
-
-        reset_lines = []
-        default_state = plugin.default_state()
-        for sv in state_vars:
-            fixed_val = self._to_fixed(default_state[sv])
-            reset_lines.append(f"            {sv}_reg <= {bw}'sd{fixed_val};")
-
-        param_lines = []
-        for pname, pval in params.items():
-            fixed_val = self._to_fixed(pval)
-            safe_name = pname.replace("-", "_")
-            param_lines.append(
-                f"    localparam signed [{bw - 1}:0] {safe_name.upper()} = {bw}'sd{fixed_val};"
+        equations = plugin.equations()
+        if equations is None:
+            raise ValueError(
+                f"plugin {meta.name!r} states no equations, so there is no circuit to generate"
             )
-
-        assign_lines = []
-        for sv in state_vars:
-            assign_lines.append(f"    assign o_{sv} = {sv}_reg;")
-
-        header = textwrap.dedent(f"""\
-            // SPDX-License-Identifier: AGPL-3.0-or-later
-            // Commercial license available
-            // © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
-            // © Code 2020–2026 Miroslav Šotek. All rights reserved.
-            // ORCID: 0009-0009-3560-0851
-            // Contact: www.anulum.li | protoscience@anulum.li
-            // SC-NeuroCore — Auto-generated {meta.name} neuron module
-            //
-            // Generated from plugin: {meta.name} v{meta.version}
-            // {meta.description}
-        """)
-
-        body = textwrap.dedent(f"""\
-            module {module_name} (
-            {chr(10).join(port_lines)}
-            );
-
-            {chr(10).join(param_lines)}
-
-            {chr(10).join(reg_lines)}
-
-                logic spike_detect;
-
-                always_ff @(posedge clk or negedge rst_n) begin
-                    if (!rst_n) begin
-            {chr(10).join(reset_lines)}
-                        spike_detect <= 1'b0;
-                    end else begin
-                        // Dynamics integration point: downstream synthesis fills in
-                        // the actual ODE integration from plugin parameters.
-                        spike_detect <= 1'b0;
-                    end
-                end
-
-            {chr(10).join(assign_lines)}
-                assign o_spike = spike_detect;
-
-            endmodule
-        """)
-
-        return header + body
-
-    def _to_fixed(self, value: float) -> int:
-        """Convert a real-valued scalar into generator fixed-point format."""
-        return int(round(value * (1 << self.frac_bits)))
+        integer_bits = self.bit_width - self.frac_bits
+        if integer_bits < equations.integer_bits:
+            raise ValueError(
+                f"{meta.name} needs at least {equations.integer_bits} integer bits and "
+                f"Q{integer_bits}.{self.frac_bits} has {integer_bits}; use for instance "
+                "VerilogGenerator(bit_width=32, frac_bits=16)"
+            )
+        neuron = equations.neuron(dt)
+        name = module_name or "sc_neuron_" + re.sub(r"\W+", "_", meta.name.lower())
+        circuit = compile_to_verilog(
+            neuron, name, self.bit_width, self.frac_bits, function_lowering="v2"
+        )
+        units = ", ".join(f"{port} in {unit}" for port, unit in equations.units.items())
+        about = [
+            f"{meta.name} {meta.version}: {meta.description}",
+            f"One clock computes {neuron.dt:g} ms; {units}",
+        ]
+        # A line break in the words of a plugin must not end the comment.
+        comments = "".join(f"// {' '.join(line.split())}\n" for line in about)
+        licence, directive, module = circuit.partition("`timescale")
+        return licence + comments + directive + module
 
 
 # ── Documentation Generator ──────────────────────────────────────────

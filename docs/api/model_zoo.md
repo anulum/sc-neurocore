@@ -461,9 +461,9 @@ traces or parameters cannot partially mutate a simulation. The built-in plugin
 tests cover LIF input validation, AdEx dynamics/threshold/reset behaviour, and
 Hodgkin-Huxley threshold/reset copy semantics through the public plugin classes.
 
-The plugin API is Python-owned. `VerilogGenerator` emits a synthesisable wrapper
-from plugin metadata and default state, but the generated module intentionally
-keeps the ODE integration point explicit for downstream synthesis passes. No
+The plugin API is Python-owned. `VerilogGenerator` compiles the equations that a
+plugin states into a circuit that computes one step per clock; a plugin without
+equations is refused by name. See [Model Zoo](model_zoo_v2.md) for an example. No
 Rust, Go, Julia, or Mojo runtime dispatch path consumes these plugin objects, and
 this lane does not change benchmark-dispatched execution.
 

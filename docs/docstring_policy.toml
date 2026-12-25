@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6025
+expected_file_count = 6028
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24131,3 +24131,15 @@ rationale = "Compare the IP-XACT component with the circuits and registers that 
 [[file]]
 path = "tests/test_ip_xact_vivado.py"
 rationale = "Let Vivado place, connect and synthesise the generated IP blocks."
+
+[[file]]
+path = "src/sc_neurocore/model_zoo/neuron_equations.py"
+rationale = "State the dynamics of a neuron plugin in units that a fixed-point word holds."
+
+[[file]]
+path = "tests/neuron_plugin_support.py"
+rationale = "Provide a plugin of a user that states no equations."
+
+[[file]]
+path = "tests/test_model_zoo/test_model_zoo_neuron_equations.py"
+rationale = "Compare the equations of every built-in plugin with its own simulation."
