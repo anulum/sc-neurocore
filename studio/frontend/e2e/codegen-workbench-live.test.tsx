@@ -106,7 +106,7 @@ it("withdraws obsolete Python and keeps the latest generation when responses fin
     await openView("fit");
     expect(panel.textContent).toContain("Selected catalogue model (PerfectIntegratorNeuron)");
     await openView("train");
-    expect(panel.querySelector('[role="status"]')?.textContent).toContain("Training idle");
+    expect([...panel.querySelectorAll('[role="status"]')].map(({ textContent }) => textContent)).toContain("Training idle");
     await openView("review");
     expect(panel.textContent).toContain("Save or open a project");
     await openView("admin", '[data-card="evidence"] button');

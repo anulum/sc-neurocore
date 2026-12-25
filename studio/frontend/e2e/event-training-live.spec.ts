@@ -123,7 +123,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
   const continuation = await continued.json() as { config: ResolvedTrainingConfig };
   expect(continuation.config.event_data).toEqual(pack.config.event_data);
   expect(continuation.config.epochs).toBe(2);
-  await expect(page.getByText("exact_resume", { exact: true })).toBeVisible();
+  await expect(page.getByText("exact resume", { exact: true })).toBeVisible();
   const uninterruptedResponse = await page.request.post("/api/training/start", { headers: { "Sec-Fetch-Site": "none" },
     data: { ...pack.config, epochs: 2 },
   });
@@ -155,7 +155,7 @@ test("event input reaches real training, checkpoint export and workspace reopeni
   expect(receipt.ok(), await receipt.text()).toBe(true);
   await expect(page.getByLabel("Epochs", { exact: true })).toHaveValue("1");
   await expect(page.getByText("checkpoint:completed", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("exact_resume", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("exact resume", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Export checkpoint", exact: true })).toBeDisabled();
   const retained = page.getByLabel("Retained run", { exact: true });
   await expect(retained).toHaveValue("");

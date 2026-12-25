@@ -73,7 +73,7 @@ it("restores a portable training file without adopting stale evidence or delayed
     const save = host.querySelector<HTMLButtonElement>('[title="Export training checkpoint"]');
     if (!input || !open || !save) throw new Error("Missing checkpoint controls");
     expect(save.disabled).toBe(false);
-    expect(host.textContent).toContain("exact_resume");
+    expect(host.textContent).toContain("exact resume");
     await act(async () => {
       save.click();
       await expect.poll(() => get().error).not.toBeNull();
@@ -96,7 +96,7 @@ it("restores a portable training file without adopting stale evidence or delayed
     expect(get().trainingJobId).toBe("sj_portable");
     expect(get().error).toBeNull();
     expect(save.disabled).toBe(true);
-    expect(host.textContent).not.toContain("exact_resume");
+    expect(host.textContent).not.toContain("exact resume");
     expect(host.textContent).not.toContain("sj_previous");
     // The parsed object has lost 0.0, so it must fail the server digest check.
     await expect(importTrainingCheckpoint(parseTrainingCheckpointPayload(text))).rejects.toThrow();
