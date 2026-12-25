@@ -70,11 +70,23 @@ describe("pipeline co-simulation summary", () => {
   it("states agreement with the model and with the Studio run", () => {
     expect(pipelineCosimSummary(run({
       steps: 30,
+      run_steps: 30,
       rtl_matches_bit_true_model: true,
       studio_agreement: { identical: true, first_divergent_step: null },
     }))).toBe(
       "Co-simulation: the RTL reproduces its bit-true model on all 30 steps and spikes as the Studio's run does on every step.",
     );
+  });
+
+  it("names the steps of a longer run that were not compared, and does not take an older result for the whole run", () => {
+    const compared = { steps: 2000, rtl_matches_bit_true_model: true, studio_agreement: { identical: true, first_divergent_step: null } };
+    const said = "Co-simulation: the RTL reproduces its bit-true model on the first 2000 steps and spikes as the Studio's run does on every one of them.";
+    expect(pipelineCosimSummary(run({ ...compared, run_steps: 2100 })))
+      .toBe(`${said} The run has 2100 steps; the others were not compared.`);
+    expect(pipelineCosimSummary(run(compared))).toBe(`${said} This result does not say whether the run has more steps.`);
+    expect(pipelineCosimSummary(run({ ...compared, run_steps: 2100, studio_agreement: { identical: false, first_divergent_step: 7 } })))
+      .toBe("Co-simulation: the RTL reproduces its bit-true model on the first 2000 steps and first differs from the Studio's run at step 7, "
+        + "where the fixed-point values round. The run has 2100 steps; the others were not compared.");
   });
 
   it("names the first step the fixed-point hardware differs from the Studio run", () => {

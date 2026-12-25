@@ -8,11 +8,11 @@
 
 """Studio graph-to-target pipeline.
 
-:func:`run_pipeline` takes a canvas graph through validation and simulation. It
-stops there: it reports a hardware result only if it can lower the graph it was
-given, and no graph-level lowering exists, so the compile step refuses and says
-why rather than synthesising a stand-in neuron and presenting it as the caller's
-network.
+:func:`run_pipeline` takes a canvas graph through validation, simulation,
+lowering, co-simulation and synthesis. It reports a hardware result only for the
+graph it was given: a graph that cannot be lowered exactly is refused with every
+reason, rather than synthesising a stand-in neuron and presenting it as the
+caller's network.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from sc_neurocore.studio.synthesis import EdaProcessLimits
 PIPELINE_ROUTE = "graph → simulate → lower → co-simulate → synthesise"
 
 #: Steps the pipeline co-simulates at most. A longer graph is co-simulated over
-#: its first steps; the receipt states how many.
+#: its first steps; the result states how many, beside the steps of the whole run.
 PIPELINE_COSIM_STEP_LIMIT = 2000
 
 #: The fixed-point formats a pipeline may compile to, as (width, fraction bits).
@@ -76,6 +76,10 @@ def run_pipeline(
         ``success``, the ``step`` it ended at, each step's payload under
         ``steps``, and ``trace`` once the RTL was built; a stop carries
         ``error`` and, when the lowering refused, every ``reasons`` entry.
+        The spikes under ``simulate`` are those of its ``n_steps``, the whole
+        run. Everything under ``cosimulate`` is about its first ``steps`` of
+        ``run_steps``: a longer run is compared over
+        :data:`PIPELINE_COSIM_STEP_LIMIT` steps only.
 
     Raises
     ------
@@ -113,6 +117,7 @@ def run_pipeline(
     steps["simulate"] = {
         "n_spikes": sim_result.get("n_spikes", 0),
         "n_total": sim_result.get("n_total", 0),
+        "n_steps": sim_result["n_steps"],
     }
 
     def stopped(step: str, error: str, **extra: Any) -> dict[str, Any]:
@@ -152,7 +157,7 @@ def run_pipeline(
             )
     except HardwareCosimUnavailable as exc:
         return stopped("cosimulate", str(exc))
-    steps["cosimulate"] = cosim.to_public_dict()
+    steps["cosimulate"] = {**cosim.to_public_dict(), "run_steps": lowered.spec.n_steps}
     if not cosim.rtl_matches_model:
         return stopped(
             "cosimulate",

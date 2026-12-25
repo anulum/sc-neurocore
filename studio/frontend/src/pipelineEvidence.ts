@@ -65,7 +65,8 @@ export function pipelineFailureReason(result: PipelineResult): string {
  *
  * When the RTL reproduces its bit-true model, a difference from the Studio's
  * run comes from the fixed-point values alone, and the first differing step
- * is named rather than left out.
+ * is named rather than left out. A long run is compared over its first steps
+ * only, and then the sentence says how many of them were not looked at.
  *
  * @param result - The run, as the server reported it.
  * @returns The sentence, or `null` when no co-simulation ran.
@@ -76,8 +77,13 @@ export function pipelineCosimSummary(result: PipelineResult): string | null {
   if (!cosim.rtl_matches_bit_true_model) {
     return "Co-simulation: the RTL does not reproduce its bit-true model.";
   }
+  const { steps, run_steps: run } = cosim, whole = run === steps;
+  const compared = whole ? `all ${String(steps)} steps` : `the first ${String(steps)} steps`;
   const studio = cosim.studio_agreement.identical
-    ? "and spikes as the Studio's run does on every step"
+    ? `and spikes as the Studio's run does on every ${whole ? "step" : "one of them"}`
     : `and first differs from the Studio's run at step ${String(cosim.studio_agreement.first_divergent_step)}, where the fixed-point values round`;
-  return `Co-simulation: the RTL reproduces its bit-true model on all ${String(cosim.steps)} steps ${studio}.`;
+  const said = `Co-simulation: the RTL reproduces its bit-true model on ${compared} ${studio}.`;
+  if (whole) return said;
+  if (run === undefined) return `${said} This result does not say whether the run has more steps.`;
+  return `${said} The run has ${String(run)} steps; the others were not compared.`;
 }

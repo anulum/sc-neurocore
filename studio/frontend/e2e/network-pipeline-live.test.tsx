@@ -11,6 +11,7 @@ import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
+import type { PipelineCosimStep } from "../src/api/client";
 import { startCandidateTestServer } from "../src/candidateTestServer";
 import NetworkCanvas from "../src/components/NetworkCanvas";
 import { useStudioStore } from "../src/stores/studio";
@@ -84,6 +85,10 @@ it("discards delayed pipeline evidence after editing the network", async () => {
       steps: { simulate: { n_total: 1 }, cosimulate: { rtl_matches_bit_true_model: true } },
     });
     expect(container.textContent).toMatch(/Pipeline complete: .* → ICE40/);
+    // The sentence names the numbers of this very run.
+    const { cosimulate, simulate } = state().pipelineResult?.steps as { cosimulate: PipelineCosimStep; simulate: { n_steps: number } };
+    expect(cosimulate).toMatchObject({ steps: simulate.n_steps, run_steps: simulate.n_steps });
+    expect(container.textContent).toContain(`reproduces its bit-true model on all ${String(simulate.n_steps)} steps`);
     const completed = state().pipelineResult;
     act(() => { state().updatePopulation(population.id, { position: { x: 240, y: 180 } }); });
     expect(state().pipelineResult).toBe(completed);

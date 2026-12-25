@@ -68384,6 +68384,10 @@ dict&#91;str, Any&#93;
     ``success``, the ``step`` it ended at, each step's payload under
     ``steps``, and ``trace`` once the RTL was built; a stop carries
     ``error`` and, when the lowering refused, every ``reasons`` entry.
+    The spikes under ``simulate`` are those of its ``n_steps``, the whole
+    run. Everything under ``cosimulate`` is about its first ``steps`` of
+    ``run_steps``: a longer run is compared over
+    :data:`PIPELINE_COSIM_STEP_LIMIT` steps only.
 
 Raises
 ------

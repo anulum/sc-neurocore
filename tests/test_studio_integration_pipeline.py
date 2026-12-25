@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import pytest
 
+from sc_neurocore.studio.project_pipeline import PIPELINE_COSIM_STEP_LIMIT
 from tests.studio_integration_support import (
     PIPELINE_ROUTE,
     create_population,
@@ -93,7 +94,8 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         cosim = result["steps"]["cosimulate"]
         assert cosim["rtl_matches_bit_true_model"] is True
         assert cosim["studio_agreement"] == {"identical": True, "first_divergent_step": None}
-        assert cosim["steps"] == 12
+        assert cosim["steps"] == cosim["run_steps"] == 12
+        assert result["steps"]["simulate"]["n_steps"] == 12
         assert result["trace"]["input_sha256"] == result["steps"]["lower"]["input_sha256"]
         assert set(result["trace"]) == {
             "input_sha256",
@@ -107,6 +109,28 @@ print(json.dumps([result, "scipy.stats" in sys.modules]))
         # A four-neuron network fits the UP5K, and the result says so.
         assert synthesis["fits_device"] is True
         assert synthesis["exceeds_capacity"] == {}
+
+    def test_a_run_longer_than_the_comparison_says_how_many_steps_were_compared(self) -> None:
+        """A longer run is compared over its first steps, and the result names both numbers.
+
+        This neuron spikes once, after the last compared step, and in the
+        hardware some steps later than in the Studio. So the comparison finds no
+        difference, and only the two numbers show what it did not look at.
+        """
+        neuron = create_population(
+            count=1,
+            model="PerfectIntegratorNeuron",
+            params={"c_m": 1.0, "v_threshold": 1.0},
+            drive={"kind": "constant", "current": 32.25 / 65536},
+        )
+        graph = {"populations": [neuron], "projections": [], "duration": 2100.0, "dt": 1.0}
+        steps = run_pipeline(graph, q_format="Q16.16")["steps"]
+
+        assert steps["simulate"] == {"n_spikes": 1, "n_total": 1, "n_steps": 2100}
+        cosim = steps["cosimulate"]
+        assert (cosim["steps"], cosim["run_steps"]) == (PIPELINE_COSIM_STEP_LIMIT, 2100)
+        assert cosim["studio_agreement"] == {"identical": True, "first_divergent_step": None}
+        assert cosim["spike_counts"] == {"rtl": 0, "bit_true_model": 0, "studio": 0}
 
     def test_a_design_the_device_cannot_hold_is_not_a_completed_pipeline(
         self, monkeypatch: pytest.MonkeyPatch

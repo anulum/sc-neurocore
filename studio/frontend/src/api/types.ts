@@ -2782,7 +2782,10 @@ export interface PipelineResult {
  * and beside the Studio's own run.
  */
 export interface PipelineCosimStep {
+  /** The first steps of the run, which were compared; everything here is about them alone. */
   steps: number;
+  /** The steps of the whole run; an older result does not say it. */
+  run_steps?: number;
   rtl_matches_bit_true_model: boolean;
   studio_agreement: { identical: boolean; first_divergent_step: number | null };
 }

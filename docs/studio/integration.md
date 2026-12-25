@@ -212,10 +212,11 @@ Returns, for a supported network:
   "pipeline": "graph → simulate → lower → co-simulate → synthesise",
   "steps": {
     "validate": {"passed": true},
-    "simulate": {"n_spikes": 48, "n_total": 5},
+    "simulate": {"n_spikes": 48, "n_total": 5, "n_steps": 30},
     "lower": {"input_sha256": "…", "q_format": "Q8.8", "populations": [...], "notes": []},
     "cosimulate": {
       "steps": 30,
+      "run_steps": 30,
       "rtl_matches_bit_true_model": true,
       "studio_agreement": {"identical": true, "first_divergent_step": null},
       "spike_counts": {"rtl": 48, "bit_true_model": 48, "studio": 48}
@@ -233,3 +234,10 @@ Returns, for a supported network:
 
 A graph the lowering refuses stops at `"step": "lower"` with every reason in
 `reasons`.
+
+The co-simulation compares at most the first 2,000 steps of a run. `steps` is the
+number it compared and `run_steps` the length of the run; the agreement and the
+spike counts under `cosimulate` are about the compared steps alone, and the
+spikes under `simulate` about the whole run. The network page names both numbers
+when they differ. A result from before `run_steps` does not say how long its run
+was, so the page does not call it an agreement on every step.
