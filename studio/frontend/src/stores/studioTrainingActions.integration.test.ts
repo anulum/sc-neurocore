@@ -45,7 +45,9 @@ beforeAll(async () => {
   await new Promise((resolve) => { listener.close(resolve); });
   if (address === null || typeof address === "string") throw new Error("No port was given out.");
   gone = `http://127.0.0.1:${String(address.port)}`;
-  server = await startCandidateTestServer();
+  // One run goes on beside all cases. The service ends a job after five minutes unless told otherwise, and a loaded
+  // machine takes longer than that for this file.
+  server = await startCandidateTestServer(undefined, undefined, "host", undefined, 3_600);
   origin = server.origin;
   settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
   const line = (request: { method: string; url: string }) => `${request.method} ${new URL(request.url).pathname}`;
