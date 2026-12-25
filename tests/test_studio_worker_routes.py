@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
@@ -27,7 +27,6 @@ from sc_neurocore.studio.platform import (
 from sc_neurocore.studio.platform.jobs import (
     StudioJobManager,
     StudioJobRecord,
-    StudioJobStatus,
 )
 from sc_neurocore.studio.platform.settings import DEFAULT_STUDIO_JOB_TIMEOUT_SECONDS
 
@@ -130,63 +129,30 @@ def _assert_evidence_manifest(
 
 
 @pytest.mark.parametrize(
-    ("status", "expected_status", "expected_detail"),
+    ("limits", "code", "status"),
     [
-        ("pending", 503, "studio_job_wait_exceeded"),
-        ("timed_out", 504, "studio_job_timed_out"),
-        ("failed", 500, "studio_job_failed"),
+        ({"job_default_timeout_seconds": 0.01}, 504, "timed_out"),
+        ({"job_max_artifact_bytes": 1}, 500, "failed"),
     ],
 )
-def test_compile_route_maps_process_worker_terminal_failures(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    status: StudioJobStatus,
-    expected_status: int,
-    expected_detail: str,
+def test_compile_route_answers_for_a_job_that_did_not_finish(
+    tmp_path: Path, limits: dict[str, Any], code: int, status: str
 ) -> None:
-    """Process-worker terminal states map to stable API failures."""
-    app, client = _client_with_job_root(tmp_path)
+    """A worker that runs out of time or space gives its own answer."""
+    app = create_app(StudioRuntimeSettings(job_root_path=str(tmp_path / "jobs"), **limits))
+    client = TestClient(app, base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"})
 
-    def _submit_process_task(
-        self: StudioJobManager,
-        **_kwargs: object,
-    ) -> StudioJobRecord:
-        return StudioJobRecord(
-            job_id="route-error-job",
-            kind="compiler",
-            owner="studio-compiler",
-            request_id=None,
-            status="pending",
-            execution_model="process",
-            created_at_utc="2026-07-11T00:00:00Z",
-        )
+    response = client.post("/api/compile", json={"equations": ["dv/dt = I"]})
 
-    def _wait(
-        self: StudioJobManager,
-        job_id: str,
-        *,
-        timeout_seconds: float | None = None,
-    ) -> StudioJobRecord:
-        del self, timeout_seconds
-        return StudioJobRecord(
-            job_id=job_id,
-            kind="compiler",
-            owner="studio-compiler",
-            request_id=None,
-            status=status,
-            execution_model="process",
-            created_at_utc="2026-07-11T00:00:00Z",
-        )
-
-    monkeypatch.setattr(StudioJobManager, "submit_process_task", _submit_process_task)
-    monkeypatch.setattr(StudioJobManager, "wait", _wait)
-    response = client.post(
-        "/api/compile",
-        json={"equations": ["dv/dt = I"]},
-    )
-
-    assert response.status_code == expected_status
-    assert response.json()["detail"] == expected_detail
+    (record,) = _job_manager(app).list_records()
+    assert (record.kind, record.status) == ("compiler", status)
+    failure = {
+        "error": "studio_job_failed",
+        "message": "Studio job artifact exceeds configured size limit.",
+        "job_id": record.job_id,
+    }
+    assert response.status_code == code, response.text
+    assert response.json() == {"detail": failure if code == 500 else "studio_job_timed_out"}
 
 
 def test_synthesis_route_records_bounded_worker_job(tmp_path: Path) -> None:

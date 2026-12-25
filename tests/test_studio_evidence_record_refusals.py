@@ -251,6 +251,11 @@ def test_damaged_evidence_of_a_job_gives_a_fixed_reason(client: TestClient, dama
     stored = manager.submit(kind="compiler", owner="studio-compiler", request_id=None, task=source)
     assert manager.wait(stored.job_id, timeout_seconds=20.0).status == "completed"
     response = client.post(URL, json={"job_ids": [stored.job_id], "include_audit": False})
-    assert response.status_code == 500
     (failed,) = [r for r in manager.list_records() if r.job_id != stored.job_id]
-    assert (failed.status, failed.public_error) == ("failed", EVIDENCE_OF_JOB_UNUSABLE)
+    assert failed.status == "failed"
+    assert response.status_code == 500
+    assert response.json()["detail"] == {
+        "error": "studio_job_failed",
+        "message": EVIDENCE_OF_JOB_UNUSABLE,
+        "job_id": failed.job_id,
+    }

@@ -14,13 +14,18 @@ import ast
 from collections.abc import Iterator
 from dataclasses import fields, replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi import FastAPI, HTTPException
 
 from sc_neurocore.studio.api import runtime
 from sc_neurocore.studio.api.decisions import RecordedDecisions
-from sc_neurocore.studio.api.runtime import StudioApiContext, build_studio_api_context
+from sc_neurocore.studio.api.runtime import (
+    StudioApiContext,
+    build_studio_api_context,
+    completed_job_response,
+)
 from sc_neurocore.studio.platform import (
     InMemoryAuditSink,
     JsonlAuditSink,
@@ -28,6 +33,7 @@ from sc_neurocore.studio.platform import (
     StudioJobRecord,
     build_default_studio_runtime_settings,
 )
+from sc_neurocore.studio.platform.jobs_failures import authored_job_error
 from sc_neurocore.studio.platform.jobs_models import StudioJobStatus
 
 EXPECTED_RUNTIME_HELPERS = frozenset(
@@ -41,6 +47,7 @@ EXPECTED_RUNTIME_HELPERS = frozenset(
         "_job_receipt",
         "_refuse_incomplete_job",
         "build_studio_api_context",
+        "completed_job_response",
     }
 )
 
@@ -175,62 +182,51 @@ def test_without_a_job_root_the_context_gets_a_private_scratch_root() -> None:
         manager.close()
 
 
-@pytest.mark.parametrize(
-    ("status", "code", "detail"),
-    [
-        ("pending", 503, "studio_job_wait_exceeded"),
-        ("running", 503, "studio_job_wait_exceeded"),
-        ("cancelling", 503, "studio_job_wait_exceeded"),
-        ("timed_out", 504, "studio_job_timed_out"),
-        ("failed", 500, "studio_job_failed"),
-        ("completed", 500, "studio_job_failed"),
-    ],
-)
-def test_a_process_job_without_a_result_is_refused(
-    configured_context: StudioApiContext,
-    monkeypatch: pytest.MonkeyPatch,
-    status: StudioJobStatus,
-    code: int,
-    detail: str,
-) -> None:
-    """A synchronous process job that ends without a result answers with its own HTTP refusal.
-
-    The job manager's submission and wait are replaced by the record a worker
-    would leave, so each status reaches the runner without a real worker.
-
-    Parameters
-    ----------
-    configured_context : StudioApiContext
-        The context whose runner is called.
-    monkeypatch : MonkeyPatch
-        Replaces the manager's submission and wait.
-    status : StudioJobStatus
-        The status the wait ends with; ``completed`` carries no result.
-    code : int
-        The expected HTTP status code.
-    detail : str
-        The expected refusal detail.
-    """
-    record = StudioJobRecord(
-        job_id="runtime-refusal",
+def _ended(status: StudioJobStatus, **fields: Any) -> StudioJobRecord:
+    """Return the record of a job as the wait finds it."""
+    return StudioJobRecord(
+        job_id="sj_ended",
         kind="synthesis",
         owner="runtime-test",
         request_id=None,
         status=status,
         execution_model="process",
         created_at_utc="2026-11-14T00:00:00Z",
+        **fields,
     )
-    manager = _job_manager(configured_context)
-    monkeypatch.setattr(manager, "submit_process_task", lambda **_kwargs: record)
-    monkeypatch.setattr(manager, "wait", lambda _job_id, timeout_seconds=None: record)
+
+
+@pytest.mark.parametrize(
+    ("ended", "code", "detail"),
+    [
+        (_ended("pending"), 503, "studio_job_wait_exceeded"),
+        (_ended("running"), 503, "studio_job_wait_exceeded"),
+        (_ended("cancelling"), 503, "studio_job_wait_exceeded"),
+        (_ended("timed_out"), 504, "studio_job_timed_out"),
+        (_ended("failed", error=authored_job_error("It is damaged.")), 500, "It is damaged."),
+        (_ended("failed", error="/home/operator/secret"), 500, "Studio job failed."),
+        (_ended("cancelled"), 500, "Studio job ended as cancelled."),
+        (_ended("completed"), 500, "Studio job ended as completed."),
+        (_ended("failed", result={"kept": 1}), 500, "Studio job ended as failed."),
+    ],
+)
+def test_a_job_without_a_result_is_refused(ended: StudioJobRecord, code: int, detail: str) -> None:
+    """Every state other than a result has an answer, and a failure names its reason.
+
+    Parameters
+    ----------
+    ended : StudioJobRecord
+        The record at the end of the wait.
+    code : int
+        The expected HTTP status code.
+    detail : str
+        The fixed code of the answer, or the reason beside the code and the id.
+    """
     with pytest.raises(HTTPException) as raised:
-        configured_context.run_studio_process_job_sync(
-            kind="synthesis",
-            owner="runtime-test",
-            task_path="tests.studio_job_tasks:process_echo_task",
-            payload={},
-        )
-    assert (raised.value.status_code, raised.value.detail) == (code, detail)
+        completed_job_response(ended)
+    failure = {"error": "studio_job_failed", "message": detail, "job_id": "sj_ended"}
+    answer: tuple[int, object] = (raised.value.status_code, raised.value.detail)
+    assert answer == (code, failure if code == 500 else detail)
 
 
 def test_every_collaborator_is_exposed_on_the_app_state(tmp_path: Path) -> None:
@@ -268,8 +264,14 @@ def test_failed_process_exposes_only_the_public_error(configured_context: Studio
             payload={},
             include_job_receipt=True,
         )
-    assert (raised.value.status_code, raised.value.detail) == (500, "studio_job_failed")
     (record,) = configured_context.studio_job_manager.list_records()
+    failure = {
+        "error": "studio_job_failed",
+        "message": "Studio job failed.",
+        "job_id": record.job_id,
+    }
+    answer: tuple[int, object] = (raised.value.status_code, raised.value.detail)
+    assert answer == (500, failure)
     assert record.status == "failed" and record.result is None
     assert record.error is not None and "hidden local failure detail" in record.error
 

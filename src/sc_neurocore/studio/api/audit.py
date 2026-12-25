@@ -20,7 +20,7 @@ from sc_neurocore.studio.api.evidence_jobs import (
     EvidenceSeedInputs,
     prepare_evidence_process_payload,
 )
-from sc_neurocore.studio.api.runtime import StudioApiContext
+from sc_neurocore.studio.api.runtime import StudioApiContext, completed_job_response
 from sc_neurocore.studio.api.schemas import (
     StudioAuditQuarantineArchivePurgeRequest,
     StudioAuditQuarantineArchiveRequest,
@@ -199,16 +199,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
             submitted.job_id,
             timeout_seconds=settings.job_default_timeout_seconds + 1.0,
         )
-        if completed.status == "completed" and completed.result is not None:
-            result = dict(completed.result)
-            result["job_id"] = completed.job_id
-            result["artifacts"] = [artifact.to_public_dict() for artifact in completed.artifacts]
-            return result
-        if completed.status in {"pending", "running", "cancelling"}:
-            raise HTTPException(status_code=503, detail="studio_job_wait_exceeded")
-        if completed.status == "timed_out":
-            raise HTTPException(status_code=504, detail="studio_job_timed_out")
-        raise HTTPException(status_code=500, detail="studio_job_failed")
+        return completed_job_response(completed)
 
     @router.post("/api/studio/audit/quarantine/archive/validate")
     def api_studio_audit_quarantine_archive_validate(
@@ -263,16 +254,7 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
             submitted.job_id,
             timeout_seconds=settings.job_default_timeout_seconds + 1.0,
         )
-        if completed.status == "completed" and completed.result is not None:
-            result = dict(completed.result)
-            result["job_id"] = completed.job_id
-            result["artifacts"] = [artifact.to_public_dict() for artifact in completed.artifacts]
-            return result
-        if completed.status in {"pending", "running", "cancelling"}:
-            raise HTTPException(status_code=503, detail="studio_job_wait_exceeded")
-        if completed.status == "timed_out":
-            raise HTTPException(status_code=504, detail="studio_job_timed_out")
-        raise HTTPException(status_code=500, detail="studio_job_failed")
+        return completed_job_response(completed)
 
     @router.post("/api/studio/audit/quarantine/archive/purge")
     def api_studio_audit_quarantine_archive_purge(
@@ -350,15 +332,6 @@ def build_audit_router(context: StudioApiContext) -> APIRouter:
             submitted.job_id,
             timeout_seconds=settings.job_default_timeout_seconds + 1.0,
         )
-        if completed.status == "completed" and completed.result is not None:
-            result = dict(completed.result)
-            result["job_id"] = completed.job_id
-            result["artifacts"] = [artifact.to_public_dict() for artifact in completed.artifacts]
-            return result
-        if completed.status in {"pending", "running", "cancelling"}:
-            raise HTTPException(status_code=503, detail="studio_job_wait_exceeded")
-        if completed.status == "timed_out":
-            raise HTTPException(status_code=504, detail="studio_job_timed_out")
-        raise HTTPException(status_code=500, detail="studio_job_failed")
+        return completed_job_response(completed)
 
     return router

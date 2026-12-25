@@ -53129,9 +53129,8 @@ Build the catalogue and benchmark router over shared Studio runtime state.
 Answer a model compile the compiler would refuse with its reason, before any job runs.
 
 The worker resolves the same request and refuses it the same way, but a
-failed job is answered HTTP 500 "studio_job_failed" with its reason kept in
-the job ledger, so a caller could not tell a wrong parameter from a
-server fault. An authored refusal here is the caller's input: HTTP 422
+failed job is answered HTTP 500 "studio_job_failed", so a caller could not
+tell a wrong parameter from a server fault. An authored refusal here is the caller's input: HTTP 422
 with its text. Anything else the resolver raises is a fault in the
 server's own compile configuration or code, not the caller's input. It is
 left to the job, which meets it again and records it as before; it must
@@ -53750,6 +53749,24 @@ Hold the collaborators shared across Studio route responsibilities.
   - Run one importable task through the bounded process worker to its end.
 - **run_studio_process_job_sync**(\*, kind, owner, task_path, payload, include_job_receipt)
   - Run one importable task through the bounded process worker.
+
+### Function `completed_job_response(ended)`
+Return the result of a job together with its id and its artifacts.
+
+Parameters
+----------
+ended : StudioJobRecord
+    The job's record when the wait ended.
+
+Returns
+-------
+dict
+    The result of the worker, ``job_id``, and the public digest of every artifact.
+
+Raises
+------
+HTTPException
+    As a synchronous process job refuses, if the job has no result.
 
 ### Function `build_studio_api_context(app, runtime_settings)`
 Build and expose the collaborators used by Studio routers.

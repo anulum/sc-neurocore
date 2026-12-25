@@ -262,11 +262,11 @@ def test_audit_export_worker_records_real_failure(
             else:
                 expected_status, detail, job_status = 500, "studio_job_failed", "failed"
             assert response.status_code == expected_status, response.text
-            assert response.json() == {"detail": detail}
-
             jobs = client.get("/api/studio/jobs")
             assert jobs.status_code == 200
             (record,) = jobs.json()["jobs"]
+            failed = {"error": detail, "message": record["error"], "job_id": record["job_id"]}
+            assert response.json() == {"detail": failed if expected_status == 500 else detail}
             assert record["owner"] == owner
             assert record["request_id"] == response.headers["x-request-id"]
             assert record["execution_model"] == "process"

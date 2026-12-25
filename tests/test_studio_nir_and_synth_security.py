@@ -193,7 +193,13 @@ def test_nir_worker_processing_failure_keeps_the_generic_http_500(tmp_path: Path
         headers={"Content-Type": "application/octet-stream"},
     )
     assert response.status_code == 500
-    assert response.json() == {"detail": "studio_job_failed"}
+    assert (
+        response.json()["detail"].items()
+        >= {
+            "error": "studio_job_failed",
+            "message": "Studio job failed.",
+        }.items()
+    )
 
 
 def test_api_nir_compile_executes_in_isolated_worker_process(tmp_path: Path) -> None:

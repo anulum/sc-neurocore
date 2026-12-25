@@ -119,7 +119,7 @@ class StudioApiContext:
             timeout_seconds=self.settings.job_default_timeout_seconds + 1.0,
         )
         if ended.status in {"pending", "running", "cancelling"}:
-            _refuse_incomplete_job(ended.status)
+            _refuse_incomplete_job(ended)
         return ended
 
     def run_studio_process_job_sync(
@@ -157,7 +157,7 @@ class StudioApiContext:
             kind=kind, owner=owner, task_path=task_path, payload=payload
         )
         if completed.status != "completed" or completed.result is None:
-            _refuse_incomplete_job(completed.status)
+            _refuse_incomplete_job(completed)
         if include_job_receipt:
             return {**completed.result, "studio_job_receipt": _job_receipt(completed)}
         return cast(dict[str, Any], completed.result)
@@ -186,25 +186,60 @@ def _job_receipt(completed: StudioJobRecord) -> dict[str, Any]:
     }
 
 
-def _refuse_incomplete_job(status: str) -> NoReturn:
+def _refuse_incomplete_job(ended: StudioJobRecord) -> NoReturn:
     """Refuse a synchronous process job that did not complete with a result.
 
     Parameters
     ----------
-    status : str
-        The job's status when the wait ended.
+    ended : StudioJobRecord
+        The job's record when the wait ended.
 
     Raises
     ------
     HTTPException
         503 while the job is still pending, running or cancelling; 504 when it
-        timed out; 500 otherwise, also for a completed job without a result.
+        timed out; 500 otherwise, also for a completed job without a result,
+        with the public reason of the job and its id.
     """
-    if status in {"pending", "running", "cancelling"}:
+    if ended.status in {"pending", "running", "cancelling"}:
         raise HTTPException(503, "studio_job_wait_exceeded")
-    if status == "timed_out":
+    if ended.status == "timed_out":
         raise HTTPException(504, "studio_job_timed_out")
-    raise HTTPException(500, "studio_job_failed")
+    raise HTTPException(
+        500,
+        {
+            "error": "studio_job_failed",
+            "message": ended.public_error or f"Studio job ended as {ended.status}.",
+            "job_id": ended.job_id,
+        },
+    )
+
+
+def completed_job_response(ended: StudioJobRecord) -> dict[str, object]:
+    """Return the result of a job together with its id and its artifacts.
+
+    Parameters
+    ----------
+    ended : StudioJobRecord
+        The job's record when the wait ended.
+
+    Returns
+    -------
+    dict[str, object]
+        The result of the worker, ``job_id``, and the public digest of every artifact.
+
+    Raises
+    ------
+    HTTPException
+        As a synchronous process job refuses, if the job has no result.
+    """
+    if ended.status != "completed" or ended.result is None:
+        _refuse_incomplete_job(ended)
+    return {
+        **ended.result,
+        "job_id": ended.job_id,
+        "artifacts": [artifact.to_public_dict() for artifact in ended.artifacts],
+    }
 
 
 def _build_audit_sink(settings: StudioRuntimeSettings) -> AuditSink:

@@ -321,8 +321,12 @@ def test_result_storage_failure_is_a_failed_job(tmp_path: Path) -> None:
     with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         response = post_compile(client, VALID)
         assert response.status_code == 500, response.text
-        assert response.json() == {"detail": "studio_job_failed"}
         jobs = client.get("/api/studio/jobs").json()["jobs"]
+        assert response.json()["detail"] == {
+            "error": "studio_job_failed",
+            "message": "Studio job artifact exceeds configured size limit.",
+            "job_id": jobs[0]["job_id"],
+        }
         assert [(job["kind"], job["status"], job["error"]) for job in jobs] == [
             ("compiler", "failed", "Studio job artifact exceeds configured size limit.")
         ]

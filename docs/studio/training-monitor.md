@@ -607,7 +607,8 @@ stored ledger data returns `500` with `Internal error`, retaining the data for
 operator repair. HTTP field validation retains its normal FastAPI error shape.
 
 A restore job that fails is answered with `500`, the fixed code, the public
-reason of the job and its id:
+reason of the job and its id. Every Studio route that waits for a job answers
+like this:
 
 ```json
 {

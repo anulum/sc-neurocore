@@ -837,7 +837,9 @@ operational budget, not a scientific restriction or a total process-RAM guarante
 A supplied record that cannot go into a bundle returns HTTP 422 with its reason,
 also before job admission. Damaged evidence of a selected job is found by the
 worker, and the error of the export job says to leave that job out or to run it
-again. Source transfer/integrity failure returns `studio_job_failed`; a failure after
+again. Source transfer/integrity failure returns `studio_job_failed`. A route that
+waits for its job, such as a compile, a synthesis or an export, answers a failed one with
+HTTP 500, that code as `error`, the public reason as `message` and the `job_id`. A failure after
 admission retains its failed job and may retain partial seed files. No automatic
 source deletion or migration occurs. Same-user processes remain non-isolated.
 
