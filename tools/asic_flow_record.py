@@ -199,7 +199,7 @@ def run(case: Case, source: Path, folder: Path, *, threads: int, pdk_root: Path)
         if ended.returncode:
             raise RunFailed(f"{' '.join(command)} ended with {ended.returncode}; see {log.name}")
     top = case.design.top_module
-    named = set(re.findall(r"\$PDK_ROOT/([^\s\"\]}]+)", "\n".join(texts.values())))
+    named = set(re.findall(r"\$PDK_ROOT/([^\s\"'\]}]+)", "\n".join(texts.values())))
     return {
         "schema": SCHEMA,
         "recorded_at_utc": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

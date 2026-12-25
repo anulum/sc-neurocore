@@ -13,6 +13,7 @@ The tests need Yosys, OpenROAD and OpenSTA, and the process files below ``PDK_RO
 
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import subprocess
@@ -90,6 +91,32 @@ def test_the_routed_design_is_equal_and_meets_its_limits(layout: Layout) -> None
     values = dict(line.split() for line in record["timing_report"])
     # Sixteen registers with data and reset, and the eight outputs that change
     assert int(values["checked_endpoints"]) == 40
+
+
+def test_the_record_names_every_file_of_the_process(layout: Layout) -> None:
+    """Keep the digest of each file that a script names, whatever quotes stand around it."""
+    process = layout.pdk
+    rules = process.physical_rules
+    assert rules is not None and rules.rule_deck is not None and rules.comparison_deck is not None
+    read = {
+        process.liberty_file,
+        process.lef_file,
+        process.tech_lef,
+        rules.cell_masks,
+        rules.layer_map,
+        rules.rule_deck.script,
+        rules.comparison_deck.script,
+        rules.comparison_deck.cell_circuits,
+    }
+    root = Path(os.environ["PDK_ROOT"])
+    names = {path.removeprefix("$PDK_ROOT/") for path in read}
+    recorded = layout.record["process_files"]
+    # The script knows two places for the rules of the extraction and takes the first that is there
+    extraction = {name for name in recorded if "openrcx" in name}
+    assert extraction
+    assert set(recorded) - extraction == names
+    for name, digest in recorded.items():
+        assert digest == hashlib.sha256((root / name).read_bytes()).hexdigest()
 
 
 def test_a_source_that_no_tool_reads_leaves_no_record(tmp_path: Path) -> None:
