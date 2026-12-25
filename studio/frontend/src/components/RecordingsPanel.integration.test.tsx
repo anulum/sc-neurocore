@@ -447,6 +447,28 @@ describe("a recording", () => {
     expect(status()).toBe("");
   }, 120_000);
 
+  it.each([
+    ["slog", "Spike Log inspection", "log.slog"], ["nwb", "NWB Units processing", "units.nwb"],
+    ["aedat2", "AEDAT 2.0 recording processing", "camera.aedat2"], ["aedat31", "AEDAT 3.1 recording processing", "camera.aedat31"],
+    ["tabular_dvs", "DVS event table processing", "events.npz"], ["aedat4", "AEDAT 4.0 DVS events processing", "camera.aedat4"],
+    ["prophesee_raw", "Prophesee RAW recording processing", "camera.raw"], ["prophesee_hdf5", "Prophesee HDF5 recording processing", "camera.h5"],
+  ] as const)("of a kind this installation has no reader for is refused before it is uploaded: %s", async (kind, what, name) => {
+    // The readers belong to a bridge that this service has not installed; it says so itself.
+    expect(catalogue[kind === "slog" ? "spike_log_available" : `${kind}_available` as const]).toBe(false);
+    await open();
+    const chooser = field("Recording file"), formats = field("Format");
+    if (!(chooser instanceof HTMLInputElement) || !(formats instanceof HTMLSelectElement)) throw new Error("The page takes no recording.");
+    expect(chooser.accept.split(",")).not.toContain(name.slice(name.lastIndexOf(".")));
+    expect([...formats.options].find(({ value }) => value === kind)?.disabled).toBe(true);
+    // A browser can still be told to show every file.
+    await pick(new File(["data"], name));
+    await shows(() => field("Format")?.value === kind);
+    expect(alerts()).toEqual([`${what} is unavailable in this Studio installation.`]);
+    expect(usable("Inspect")).toBe(false);
+    button("Inspect").click();
+    expect(asked(OPEN)).toBe(0);
+  });
+
   it("the service cannot read is refused with the reason the service gives, and is given back", async () => {
     await open();
     await pick(new File(["data"], "notes.npy"));

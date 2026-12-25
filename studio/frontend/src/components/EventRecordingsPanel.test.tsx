@@ -49,7 +49,6 @@ interface RequestLog {
   body: Buffer;
 }
 let requests: RequestLog[];
-let current: RecordingCatalogue;
 let result: RecordingResult;
 let offset: number;
 let attachRefusal: boolean;
@@ -67,7 +66,7 @@ function send(response: ServerResponse, body: unknown, status = 200): void {
 function route(request: RequestLog, response: ServerResponse): void {
   const path = request.path.split("?")[0];
   if (path === recordings + "/catalogue") {
-    send(response, current);
+    send(response, catalogue);
   } else if (path === recordings + "/uploads") {
     offset = 0;
     send(response, { upload_id: uploadId, offset });
@@ -94,7 +93,6 @@ function route(request: RequestLog, response: ServerResponse): void {
 }
 
 beforeEach(async () => {
-  current = { ...catalogue };
   result = nmnistResult;
   offset = 0;
   attachRefusal = false;
@@ -279,21 +277,6 @@ it.each([false, true])("binds attachment to the original saved revision on impor
     expected_revision: project.revision, job_id: jobId, project_id: project.projectId,
   });
   await settled(() => sent("GET", `${datasets}?project_id=${project.projectId}`).length === (refused ? 1 : 2));
-});
-
-it("disables absent native providers before an upload can be started", async () => {
-  current = { ...catalogue, spike_log_available: false, aedat2_available: false, aedat31_available: false };
-  await mount();
-  const control = panel.querySelector<HTMLInputElement>("input[type='file']");
-  expect(control?.accept.split(",")).not.toContain(".slog");
-  expect(control?.accept.split(",")).not.toContain(".aedat");
-  await pick("missing.slog");
-  expect(button("Inspect").disabled).toBe(true);
-  expect(panel.textContent).toContain("Spike Log inspection is unavailable");
-  await pick("missing.aedat31");
-  expect(button("Inspect").disabled).toBe(true);
-  expect(panel.textContent).toContain("AEDAT 3.1 recording processing is unavailable");
-  expect(sent("POST", recordings + "/uploads")).toHaveLength(0);
 });
 
 it("shows Spike Log verification scope without offering a rewritten artifact", async () => {
