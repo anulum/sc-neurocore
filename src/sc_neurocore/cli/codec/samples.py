@@ -17,23 +17,32 @@ from dataclasses import dataclass
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryFile
+from tokenize import TokenError
 from typing import IO, TextIO
 from zipfile import ZIP_STORED, ZIP64_LIMIT, ZipFile
 
 import numpy as np
 from numpy.typing import NDArray
 
+from .refusals import RecordingRefusal, refused_as
+
 Samples = NDArray[np.generic]
+# What NumPy lets through, beside ValueError, when the header of an array file is damaged.
+_NPY_HEADER_FAULTS = (OverflowError, SyntaxError, TokenError, TypeError)
 
 
 @dataclass(frozen=True, slots=True)
 class SampleInput:
-    """Shape, sample rate and forward reader of a numeric recording."""
+    """Shape, sample rate and forward reader of a numeric recording.
+
+    ``dtype`` names the stored element type where the file format has a choice of types.
+    """
 
     rows: int
     channels: int
     sample_rate_hz: int | None
     windows: Callable[[Iterable[int]], Iterator[Samples]]
+    dtype: str | None = None
 
 
 def _npy_windows(array: Samples, sizes: Iterable[int]) -> Iterator[Samples]:
@@ -52,9 +61,10 @@ def _pcm_windows(reader: wave.Wave_read, sizes: Iterable[int]) -> Iterator[Sampl
         data = reader.readframes(rows)
         consumed += len(data)
         if len(data) != rows * frame_bytes:
-            raise ValueError(
+            raise RecordingRefusal(
+                "wav_unreadable",
                 f"truncated PCM16 recording: {consumed} data bytes available, "
-                f"{reader.getnframes() * frame_bytes} declared, {frame_bytes} bytes per frame"
+                f"{reader.getnframes() * frame_bytes} declared, {frame_bytes} bytes per frame",
             )
         yield np.frombuffer(data, dtype="<i2").reshape(rows, channels)
 
@@ -62,15 +72,19 @@ def _pcm_windows(reader: wave.Wave_read, sizes: Iterable[int]) -> Iterator[Sampl
 def _event_rows(stream: TextIO, rows: int, channels: int) -> Iterator[tuple[int, int]]:
     """Yield ordered event coordinates after the header has been consumed."""
     previous = (-1, -1)
-    while line := stream.readline(64):
-        if len(line) == 64 or line.count(",") != 1:
-            raise ValueError("event CSV requires one sample and channel per line")
-        left, right = line.split(",")
-        point = int(left), int(right)
-        if point <= previous or not (0 <= point[0] < rows and 0 <= point[1] < channels):
-            raise ValueError("event indices must be sorted, unique and inside the recording")
-        previous = point
-        yield point
+    with refused_as("event_csv_line"):
+        while line := stream.readline(64):
+            if len(line) == 64 or line.count(",") != 1:
+                raise ValueError("event CSV requires one sample and channel per line")
+            left, right = line.split(",")
+            point = int(left), int(right)
+            if point <= previous or not (0 <= point[0] < rows and 0 <= point[1] < channels):
+                raise RecordingRefusal(
+                    "event_csv_order",
+                    "event indices must be sorted, unique and inside the recording",
+                )
+            previous = point
+            yield point
 
 
 def _event_windows(
@@ -92,17 +106,22 @@ def _event_windows(
 @contextmanager
 def _open_pcm(path: Path, sample_rate_hz: int | None) -> Iterator[SampleInput]:
     """Validate the WAV data chunk before exposing any complete frames."""
-    with path.open("rb") as stream, wave.open(stream, "rb") as reader:
+    with path.open("rb") as stream, ExitStack() as held:
+        with refused_as("wav_unreadable", wave.Error, EOFError, RuntimeError):
+            reader = held.enter_context(wave.open(stream, "rb"))
         if reader.getsampwidth() != 2 or reader.getcomptype() != "NONE":
-            raise ValueError("WAV input must contain uncompressed signed 16-bit samples")
+            raise RecordingRefusal(
+                "wav_format", "WAV input must contain uncompressed signed 16-bit samples"
+            )
         # wave stops at the first audio byte. Its frame count rounds down,
         # so read the declared chunk size and restore the same position.
         stream.seek(-4, 1)
         data_bytes = int.from_bytes(stream.read(4), "little")
         frame_bytes = reader.getnchannels() * 2
         if data_bytes % frame_bytes:
-            raise ValueError(
-                f"incomplete PCM16 frame: {data_bytes} data bytes, {frame_bytes} bytes per frame"
+            raise RecordingRefusal(
+                "wav_unreadable",
+                f"incomplete PCM16 frame: {data_bytes} data bytes, {frame_bytes} bytes per frame",
             )
         # Inspection exposes geometry without reading a single sample. Both
         # the outer RIFF chunk and the file must contain all declared frames.
@@ -113,13 +132,16 @@ def _open_pcm(path: Path, sample_rate_hz: int | None) -> Iterator[SampleInput]:
         stream.seek(start)
         available = min(file_end, riff_end) - start
         if available < data_bytes:
-            raise ValueError(
+            raise RecordingRefusal(
+                "wav_unreadable",
                 f"truncated PCM16 recording: {available} data bytes available, "
-                f"{data_bytes} declared, {frame_bytes} bytes per frame"
+                f"{data_bytes} declared, {frame_bytes} bytes per frame",
             )
         rate = reader.getframerate()
         if sample_rate_hz is not None and rate != sample_rate_hz:
-            raise ValueError("specified sample rate disagrees with the WAV header")
+            raise RecordingRefusal(
+                "wav_sample_rate", "specified sample rate disagrees with the WAV header"
+            )
         yield SampleInput(
             reader.getnframes(),
             reader.getnchannels(),
@@ -141,11 +163,14 @@ def open_sample_input(
     if suffix == ".csv":
         if event_rows is None or event_channels is None:
             raise ValueError("event CSV needs --rows and --channels")
-        with path.open(encoding="utf-8") as stream:
+        # A byte that is not UTF-8 is refused with the line that holds it, not with the header.
+        with path.open(encoding="utf-8", errors="surrogateescape") as stream:
             # Read one extra character so a header suffix cannot become an event.
             header = stream.readline(65)
             if len(header) > 64 or header.strip() != "sample,channel":
-                raise ValueError("event CSV requires a sample,channel header")
+                raise RecordingRefusal(
+                    "event_csv_header", "event CSV requires a sample,channel header"
+                )
             yield SampleInput(
                 event_rows,
                 event_channels,
@@ -154,20 +179,28 @@ def open_sample_input(
             )
         return
     if event_rows is not None or event_channels is not None:
-        raise ValueError("--rows and --channels apply only to event CSV input")
+        raise RecordingRefusal(
+            "geometry_unused", "--rows and --channels apply only to event CSV input"
+        )
     if suffix == ".npy":
-        array = np.lib.format.open_memmap(path, mode="r", max_header_size=4096)
+        with refused_as("npy_unreadable", *_NPY_HEADER_FAULTS):
+            array = np.lib.format.open_memmap(path, mode="r", max_header_size=4096)
         if array.ndim not in (1, 2) or array.dtype.kind not in "biuf":
-            raise ValueError("NPY input must be a one- or two-dimensional numeric array")
+            raise RecordingRefusal(
+                "npy_shape", "NPY input must be a one- or two-dimensional numeric array"
+            )
         expected = array.offset + array.nbytes
         if path.stat().st_size > expected:
-            raise ValueError("NPY input has trailing bytes after the sample array")
+            raise RecordingRefusal(
+                "npy_trailing", "NPY input has trailing bytes after the sample array"
+            )
         shaped = array[:, None] if array.ndim == 1 else array
         yield SampleInput(
             shaped.shape[0],
             shaped.shape[1],
             sample_rate_hz,
             lambda sizes: _npy_windows(shaped, sizes),
+            array.dtype.name,
         )
     elif suffix == ".wav":
         with _open_pcm(path, sample_rate_hz) as samples:

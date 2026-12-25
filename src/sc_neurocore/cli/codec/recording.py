@@ -28,6 +28,7 @@ from .file import (
     read_codec_header,
     write_codec_file,
 )
+from .refusals import RecordingRefusal, refused_as
 
 if TYPE_CHECKING:
     from .samples import OutputField, SampleInput, Samples
@@ -92,12 +93,17 @@ def recording_header(
     path: Path, samples: SampleInput, options: RecordingOptions
 ) -> CodecFileHeader:
     """Combine the source shape and codec options into bounded recording metadata."""
-    descriptor = describe_codec(options.codec)
-    variant = descriptor.variant(options.variant).name
+    with refused_as("codec_unknown"):
+        descriptor = describe_codec(options.codec)
+        variant = descriptor.variant(options.variant).name
     if options.legacy_rle and descriptor.input_kind != "binary_raster":
-        raise ValueError("legacy RLE can only be encoded by a raster codec")
+        raise RecordingRefusal(
+            "raster_codec_only", "legacy RLE can only be encoded by a raster codec"
+        )
     if path.suffix.lower() == ".csv" and descriptor.input_kind != "binary_raster":
-        raise ValueError("event CSV can only be encoded by a raster codec")
+        raise RecordingRefusal(
+            "raster_codec_only", "event CSV can only be encoded by a raster codec"
+        )
     frame_rows = options.frame_rows
     if frame_rows is None:
         frame_rows = min(4096, MAX_FRAME_VALUES // max(samples.channels, 1))
@@ -192,23 +198,23 @@ def encode_recording_windows(
 
     Parameters
     ----------
-    destination
+    destination : Path
         File in which to publish the complete recording.
-    header
+    header : CodecFileHeader
         Codec and expected geometry, including the final window size.
-    windows
+    windows : Iterable[Samples]
         Consecutive sample windows in the exact order and sizes declared by
         the header. A shape or count mismatch aborts publication.
-    source
+    source : Path | None, default=None
         Optional on-disk input, for refusing input/output aliasing.
-    backend
+    backend : str, default="auto"
         Backend selector forwarded to the declared codec.
-    overwrite
+    overwrite : bool, default=False
         Replace an existing destination atomically after successful encoding.
-    progress
+    progress : Progress | None, default=None
         Optional callback called after encoding each window. Raising leaves
         the previous destination intact.
-    max_output_bytes
+    max_output_bytes : int | None, default=None
         Optional positive bound on the completed file size.
 
     Returns
@@ -218,8 +224,10 @@ def encode_recording_windows(
 
     Raises
     ------
+    RecordingRefusal
+        The dimensions or a window violate the file contract.
     ValueError
-        The dimensions, codec options or a window violate the file contract.
+        The codec options violate it.
     """
     from .routes import make_file_encoder
 
@@ -235,12 +243,15 @@ def encode_recording_windows(
         for rows, window in zip(header.frame_sizes(), windows, strict=True):
             if window.shape != (rows, header.channels):
                 raise ValueError("recording window does not match the declared geometry")
-            packet = encoder.encode(window)
+            with refused_as("codec_samples"):
+                packet = encoder.encode(window)
             if (
                 max_output_bytes is not None
                 and stream.tell() + len(packet) + packet_overhead > max_output_bytes
             ):
-                raise ValueError("encoded recording exceeds its configured size limit")
+                raise RecordingRefusal(
+                    "output_limit", "encoded recording exceeds its configured size limit"
+                )
             processed += rows
             if progress is not None:
                 progress(processed, header.rows)
@@ -253,7 +264,9 @@ def encode_recording_windows(
         digest = write_codec_file(stream, header, packets())
         size = stream.tell()
         if max_output_bytes is not None and size > max_output_bytes:
-            raise ValueError("encoded recording exceeds its configured size limit")
+            raise RecordingRefusal(
+                "output_limit", "encoded recording exceeds its configured size limit"
+            )
     return EncodedRecording(header, encoder.backend, encoder.native_scope, size, digest)
 
 
@@ -274,15 +287,15 @@ def decode_recording(
     source, destination
         Framed packet file and optional NPY or NPZ output. Omit the output
         to verify the file without writing an export.
-    backend
+    backend : str, default="auto"
         Runtime backend selector for decoding.
-    field_name
+    field_name : str, default="all"
         Exported field or "all" for every available field.
-    overwrite
+    overwrite : bool, default=False
         Permit atomic replacement of an existing destination after success.
-    progress
+    progress : Progress | None, default=None
         Optional callback with processed and total input rows.
-    preview
+    preview : Preview | None, default=None
         Optional callback with the input row offset and read-only views of
         the decoded fields. Collect only the preview needed. The file is
         unverified until this function returns. Raising in either callback
@@ -303,7 +316,8 @@ def decode_recording(
 
         def decode_window(start: int, rows: int, packet: bytes) -> dict[str, Samples]:
             """Keep preview references local to a single decoded window."""
-            values = decoder.decode(packet, rows)
+            with refused_as("codec_file_damaged"):
+                values = decoder.decode(packet, rows)
             if preview is not None:
                 views = {name: data.view() for name, data in values.items()}
                 for view in views.values():

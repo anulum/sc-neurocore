@@ -18,6 +18,7 @@ from typing import BinaryIO
 
 import numpy as np
 
+from .refusals import RecordingRefusal
 from .samples import SampleInput, Samples
 
 _LENGTH = struct.Struct("<I")
@@ -37,10 +38,10 @@ def _legacy_windows(
             if remaining == 0:
                 pair = stream.read(2)
                 if len(pair) != 2:
-                    raise ValueError("truncated legacy RLE run")
+                    raise RecordingRefusal("legacy_rle_runs", "truncated legacy RLE run")
                 value, remaining = pair
                 if value > 1 or remaining == 0 or remaining > total - consumed:
-                    raise ValueError("invalid legacy RLE run")
+                    raise RecordingRefusal("legacy_rle_runs", "invalid legacy RLE run")
             count = min(remaining, len(flat) - offset)
             flat[offset : offset + count] = value
             offset += count
@@ -48,7 +49,9 @@ def _legacy_windows(
             remaining -= count
         yield window
     if consumed != total or stream.read(1):
-        raise ValueError("legacy RLE runs do not match the declared raster")
+        raise RecordingRefusal(
+            "legacy_rle_runs", "legacy RLE runs do not match the declared raster"
+        )
 
 
 @contextmanager
@@ -59,12 +62,12 @@ def open_legacy_raster(
 
     Parameters
     ----------
-    path
+    path : Path
         File written by the legacy one-dimensional BCI spike codec.
     rows, channels
         Positive time rows and channel count. The old format stores only
         their product. A single channel mask has one time row.
-    sample_rate_hz
+    sample_rate_hz : int | None
         Optional acquisition rate in Hz supplied by the caller.
 
     Yields
@@ -74,16 +77,18 @@ def open_legacy_raster(
 
     Raises
     ------
-    ValueError
+    RecordingRefusal
         If the geometry, encoded length, runs or end of input disagree.
         Empty legacy buffers cannot be imported as a non-empty recording.
     """
     if rows is None or channels is None or rows < 1 or channels < 1:
-        raise ValueError("legacy RLE needs positive rows and channels")
+        raise RecordingRefusal("legacy_rle_geometry", "legacy RLE needs positive rows and channels")
     with path.open("rb") as stream:
         prefix = stream.read(_LENGTH.size)
         if len(prefix) != _LENGTH.size or _LENGTH.unpack(prefix)[0] != rows * channels:
-            raise ValueError("legacy RLE length does not match the supplied geometry")
+            raise RecordingRefusal(
+                "legacy_rle_geometry", "legacy RLE length does not match the supplied geometry"
+            )
         yield SampleInput(
             rows,
             channels,

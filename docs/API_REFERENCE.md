@@ -8560,6 +8560,54 @@ DecodedRecording
 
 ---
 
+## Module `cli.codec.refusals`
+
+### Class `RecordingRefusal`
+Refuse a recording for one of a closed list of reasons.
+
+The message is a diagnostic and may quote the parser that failed. A
+service that answers other people chooses its own words by ``reason``.
+
+Parameters
+----------
+reason : RecordingReason
+    What is wrong with the recording, the codec file or the choice.
+message : str
+    Diagnostic for the person who runs the command.
+
+Attributes
+----------
+reason : RecordingReason
+    The reason given at construction.
+
+- **__init__**(reason, message)
+  - Keep the reason beside the diagnostic.
+- **fault_type**()
+  - Type name of the fault behind the refusal, ``ValueError`` without one.
+
+### Function `refused_as(reason, *faults)`
+Refuse for ``reason`` whatever a parser or a codec raises inside the block.
+
+Parameters
+----------
+reason : RecordingReason
+    The reason given to a fault that does not carry one yet.
+*faults : type of Exception
+    Types that count as a refusal in addition to ``ValueError``.
+
+Yields
+------
+None
+    The block runs once.
+
+Raises
+------
+RecordingRefusal
+    In place of a fault of the block, with its message and with the fault
+    as its cause. A refusal raised inside keeps its own reason.
+
+---
+
 ## Module `cli.codec.routes`
 
 ### Class `FileEncoder`
@@ -8588,6 +8636,8 @@ Describe all decoded fields using file geometries and canonical output dtypes.
 
 ### Class `SampleInput`
 Shape, sample rate and forward reader of a numeric recording.
+
+``dtype`` names the stored element type where the file format has a choice of types.
 
 
 ### Class `OutputField`
@@ -66488,6 +66538,24 @@ built; it is reported unverified with that reason, never given tiers.
 
 ### Function `run_recording_job(context, payload)`
 Inspect, encode, verify or export a digest-bound recording in the real worker.
+
+Parameters
+----------
+context : StudioJobContext
+    Work folder, cancellation and publication of the running job.
+payload : Mapping
+    The admitted task: the request and the size limit of the authority.
+
+Returns
+-------
+dict
+    Public result of the action.
+
+Raises
+------
+StudioJobRefused
+    In fixed words, when the recording, the codec file or the chosen codec
+    and options cannot be processed.
 
 ---
 

@@ -26,12 +26,18 @@ from sc_neurocore.cli.codec.recording import (
     open_recording_source,
     recording_header,
 )
-from sc_neurocore.cli.codec.routes import decoded_fields
+from sc_neurocore.cli.codec.refusals import RecordingRefusal
+from sc_neurocore.cli.codec.routes import check_file_options, decoded_fields
 from sc_neurocore.cli.codec.samples import Samples
 from sc_neurocore.studio.event_recording import run_event_recording
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
 from sc_neurocore.studio.platform.jobs_models import StudioJobRefused
 from sc_neurocore.studio.platform.recording_limits import RECORDING_SUFFIX
+from sc_neurocore.studio.recording_refusals import (
+    RECORDING_DECODED_LIMIT,
+    RECORDING_REFUSED,
+    RECORDING_SEED_CHANGED,
+)
 from sc_neurocore.studio.recording_request import (
     RECORDING_CODEC_ARTIFACT,
     RECORDING_EXPORT_ARTIFACT,
@@ -47,13 +53,14 @@ RECORDING_PREVIEW_CHANNELS = 8
 
 
 def _check_decoded_budget(header: CodecFileHeader, max_bytes: int) -> None:
-    """Validate the full decoded shape before allocating output or reading frames."""
+    """Validate the options and the full decoded shape before reading frames."""
+    check_file_options(header)
     projected = sum(
         field.rows * field.channels * np.dtype(field.dtype).itemsize
         for field in decoded_fields(header)
     )
     if projected > max_bytes:
-        raise StudioJobRefused("Decoded recording exceeds its configured size limit.")
+        raise StudioJobRefused(RECORDING_DECODED_LIMIT)
 
 
 def _checked_header(source: Path, max_bytes: int) -> CodecFileHeader:
@@ -69,16 +76,9 @@ def _profile(source: Path, request: RecordingRequest, max_bytes: int) -> dict[st
     if request.source.kind == "sc-codec":
         header = _checked_header(source, max_bytes)
         return {"source_kind": request.source.kind, **asdict(header)}
-    dtype = None
-    if request.source.kind == "npy":
-        array = np.load(source, mmap_mode="r", allow_pickle=False)
-        if not isinstance(array, np.ndarray):
-            array.close()
-            raise StudioJobRefused("The recording is not a NumPy array.")
-        dtype = array.dtype.name
     with open_recording_source(source, request.options()) as samples:
         return {
-            "source_dtype": dtype,
+            "source_dtype": samples.dtype,
             "source_kind": request.source.kind,
             "rows": samples.rows,
             "channels": samples.channels,
@@ -134,7 +134,34 @@ def _verify(
 def run_recording_job(
     context: StudioJobContext, payload: Mapping[str, object]
 ) -> dict[str, object]:
-    """Inspect, encode, verify or export a digest-bound recording in the real worker."""
+    """Inspect, encode, verify or export a digest-bound recording in the real worker.
+
+    Parameters
+    ----------
+    context : StudioJobContext
+        Work folder, cancellation and publication of the running job.
+    payload : Mapping[str, object]
+        The admitted task: the request and the size limit of the authority.
+
+    Returns
+    -------
+    dict[str, object]
+        Public result of the action.
+
+    Raises
+    ------
+    StudioJobRefused
+        In fixed words, when the recording, the codec file or the chosen codec
+        and options cannot be processed.
+    """
+    try:
+        return _run(context, payload)
+    except RecordingRefusal as refusal:
+        raise StudioJobRefused(RECORDING_REFUSED[refusal.reason]) from refusal
+
+
+def _run(context: StudioJobContext, payload: Mapping[str, object]) -> dict[str, object]:
+    """Run the admitted action, leaving the refusals of the readers as they are."""
     task = RecordingTask.model_validate(dict(payload))
     request, max_bytes = task.request, task.max_bytes
     context.check_cancelled()
@@ -145,7 +172,7 @@ def run_recording_job(
             source.stat().st_size != request.source.size
             or hashlib.file_digest(stream, "sha256").hexdigest() != request.source.sha256
         ):
-            raise StudioJobRefused("Recording seed identity does not match its admission.")
+            raise StudioJobRefused(RECORDING_SEED_CHANGED)
     result: dict[str, object] = {
         "schema_version": RECORDING_RESULT_SCHEMA,
         "action": request.action,

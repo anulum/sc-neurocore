@@ -25,7 +25,8 @@ diagnostic text; `public_error` and `to_public_dict()` provide the public view.
 Thread jobs retain messages explicitly marked as authored refusals. Process
 jobs report known job-policy refusal codes through `studio.worker.failure.v1`;
 the supervisor supplies their source-owned wording. Unknown codes, legacy
-output and arbitrary worker error text use the fixed fallback. A worker's
+output and arbitrary worker error text use the fixed fallback. The codes cover
+every reason for which a recording is refused. A worker's
 reported code describes its claimed reason; it does not prove the incident.
 Cross-domain process reasons outside this finite vocabulary remain diagnostic.
 The vocabulary also holds two training reasons that tell the caller how to

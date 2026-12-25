@@ -23,6 +23,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
 
+from .refusals import RecordingRefusal, refused_as
+
 _MAGIC = b"SC-CODEC\x01"
 _LENGTH = struct.Struct("!I")
 _MAX_HEADER = 4096
@@ -45,13 +47,17 @@ class CodecFileHeader:
     def __post_init__(self) -> None:
         """Reject dimensions outside the file reader's allocation bounds."""
         if self.rows < 1 or self.rows > sys.maxsize // max(self.channels, 1) // 8:
-            raise ValueError("invalid recording row count")
+            raise RecordingRefusal("geometry_limits", "invalid recording row count")
         if not 1 <= self.channels <= 65535:
-            raise ValueError("channel count must be between 1 and 65535")
+            raise RecordingRefusal("geometry_limits", "channel count must be between 1 and 65535")
         if not 1 <= self.frame_rows <= min(65535, MAX_FRAME_VALUES // self.channels):
-            raise ValueError("frame exceeds the codec file's row or sample limit")
+            raise RecordingRefusal(
+                "geometry_limits", "frame exceeds the codec file's row or sample limit"
+            )
         if self.sample_rate_hz is not None and not 1 <= self.sample_rate_hz <= (1 << 31) - 1:
-            raise ValueError("sample rate must be between 1 and 2147483647 Hz")
+            raise RecordingRefusal(
+                "geometry_limits", "sample rate must be between 1 and 2147483647 Hz"
+            )
 
     def frame_sizes(self) -> Iterator[int]:
         """Yield expected source row counts, including the final partial frame."""
@@ -62,13 +68,13 @@ class CodecFileHeader:
 def _exact(stream: BinaryIO, size: int) -> bytes:
     data = stream.read(size)
     if len(data) != size:
-        raise ValueError("truncated codec file")
+        raise RecordingRefusal("codec_file_truncated", "truncated codec file")
     return data
 
 
 def _bounded_size(size: int, limit: int, field: str) -> int:
     if not 1 <= size <= limit:
-        raise ValueError(f"invalid codec file {field} size")
+        raise RecordingRefusal("codec_file_damaged", f"invalid codec file {field} size")
     return size
 
 
@@ -81,7 +87,8 @@ def unique_json_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _header(data: bytes) -> CodecFileHeader:
-    payload: object = json.loads(data, object_pairs_hook=unique_json_fields)
+    with refused_as("codec_file_metadata"):
+        payload: object = json.loads(data, object_pairs_hook=unique_json_fields)
     if not isinstance(payload, dict) or set(payload) != {
         "codec",
         "variant",
@@ -91,7 +98,7 @@ def _header(data: bytes) -> CodecFileHeader:
         "sample_rate_hz",
         "options",
     }:
-        raise ValueError("invalid codec file metadata fields")
+        raise RecordingRefusal("codec_file_metadata", "invalid codec file metadata fields")
     codec, variant = payload["codec"], payload["variant"]
     rows, channels, frame_rows = payload["rows"], payload["channels"], payload["frame_rows"]
     rate, options = payload["sample_rate_hz"], payload["options"]
@@ -106,7 +113,7 @@ def _header(data: bytes) -> CodecFileHeader:
             for key, value in options.items()
         )
     ):
-        raise ValueError("invalid codec file metadata types")
+        raise RecordingRefusal("codec_file_metadata", "invalid codec file metadata types")
     return CodecFileHeader(codec, variant, rows, channels, frame_rows, rate, options)
 
 
@@ -114,7 +121,7 @@ def read_codec_header(stream: BinaryIO) -> tuple[CodecFileHeader, bytes]:
     """Read the bounded metadata and retain its exact bytes for verification."""
     magic = _exact(stream, len(_MAGIC))
     if magic != _MAGIC:
-        raise ValueError("unrecognised codec file format or version")
+        raise RecordingRefusal("codec_file_format", "unrecognised codec file format or version")
     length = _exact(stream, _LENGTH.size)
     size = _bounded_size(_LENGTH.unpack(length)[0], _MAX_HEADER, "header")
     data = _exact(stream, size)
@@ -135,9 +142,9 @@ def iter_codec_packets(
         yield rows, packet
         del packet  # Release this reference before the next bounded read.
     if not hmac.compare_digest(_exact(stream, digest.digest_size), digest.digest()):
-        raise ValueError("codec file checksum mismatch")
+        raise RecordingRefusal("codec_file_checksum", "codec file checksum mismatch")
     if stream.read(1):
-        raise ValueError("trailing bytes after codec file checksum")
+        raise RecordingRefusal("codec_file_trailing", "trailing bytes after codec file checksum")
 
 
 def write_codec_file(stream: BinaryIO, header: CodecFileHeader, packets: Iterable[bytes]) -> str:

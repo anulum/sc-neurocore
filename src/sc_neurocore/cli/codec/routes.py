@@ -28,6 +28,7 @@ from sc_neurocore.spike_codec import (
 )
 
 from .file import MAX_FRAME_VALUES, CodecFileHeader
+from .refusals import RecordingRefusal, refused_as
 from .samples import OutputField, Samples
 
 _OPTIONS = {
@@ -68,10 +69,11 @@ class FileDecoder:
     decode: Callable[[bytes, int], dict[str, Samples]]
 
 
+@refused_as("codec_options")
 def check_file_options(header: CodecFileHeader) -> None:
     """Reject unsupported or incompatible settings before constructing any codec."""
-    descriptor = describe_codec(header.codec)
-    descriptor.variant(header.variant)
+    with refused_as("codec_unknown"):
+        describe_codec(header.codec).variant(header.variant)
     unknown = header.options.keys() - _OPTIONS[header.codec]
     if unknown:
         raise ValueError(f"options unavailable for {header.codec}: {', '.join(sorted(unknown))}")
@@ -100,6 +102,7 @@ def _scope(header: CodecFileHeader, backend: str) -> str:
     )
 
 
+@refused_as("codec_backend")
 def _backend(header: CodecFileHeader, backend: str, *, allow_gpu: bool = False) -> None:
     choices = probe_codec(header.codec, header.variant)
     allowed = choices.backend_choices + (choices.encoder_only_backends if allow_gpu else ())
@@ -123,7 +126,9 @@ def _raster(header: CodecFileHeader, backend: str) -> _RasterCodec:
 def _event_layout(header: CodecFileHeader) -> tuple[int, int, int, int]:
     rate = header.sample_rate_hz
     if rate is None:
-        raise ValueError("spike_events requires the input sample rate")
+        raise RecordingRefusal(
+            "sample_rate_required", "spike_events requires the input sample rate"
+        )
     return (
         rate,
         cast(int, header.options.get("bin_samples", max(round(rate / 1000.0), 1))),
@@ -132,6 +137,7 @@ def _event_layout(header: CodecFileHeader) -> tuple[int, int, int, int]:
     )
 
 
+@refused_as("codec_options")
 def make_file_encoder(header: CodecFileHeader, backend: str) -> FileEncoder:
     """Create an encoder that retains stream state only for stateful families."""
     check_file_options(header)
@@ -188,6 +194,7 @@ def _field(values: Samples | None, rows: int, channels: int) -> Samples:
     return values
 
 
+@refused_as("codec_options")
 def make_file_decoder(header: CodecFileHeader, backend: str) -> FileDecoder:
     """Create a file decoder and match decoded window dimensions to metadata."""
     check_file_options(header)

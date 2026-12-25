@@ -39,6 +39,13 @@ _PROCESSING_ERRORS = (
 )
 
 
+def _failure(error: Exception) -> dict[str, str]:
+    from ..codec.refusals import RecordingRefusal
+
+    kind = error.fault_type if isinstance(error, RecordingRefusal) else type(error).__name__
+    return {"error": str(error), "type": kind}
+
+
 def _source_options(args: argparse.Namespace) -> RecordingOptions:
     from ..codec.recording import RecordingOptions
 
@@ -208,7 +215,7 @@ def _verify_many(args: argparse.Namespace) -> int:
             result = _read(request)
         except _PROCESSING_ERRORS as error:
             status = 1
-            result = {"verified": False, "error": str(error), "type": type(error).__name__}
+            result = {"verified": False, **_failure(error)}
         receipt = {"index": index, "input": str(path), **result}
         print(json.dumps(receipt, sort_keys=True), flush=True)
     return status
@@ -227,7 +234,7 @@ def _report(
         print(json.dumps({"error": "codec command interrupted"}), file=sys.stderr)
         return 130
     except _PROCESSING_ERRORS as error:
-        print(json.dumps({"error": str(error), "type": type(error).__name__}), file=sys.stderr)
+        print(json.dumps(_failure(error)), file=sys.stderr)
         return 1
     return 0
 

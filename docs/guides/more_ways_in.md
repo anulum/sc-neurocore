@@ -109,6 +109,25 @@ produces a NumPy `.npz` archive with the fields recovered by that variant.
 The receiver verifies every packet and the final file digest before
 making a download available.
 
+### When a recording is refused
+
+A job that cannot process the recording ends as failed, and its `error` says
+why in fixed words. The reason tells apart
+
+- a file that is damaged, incomplete or of another format than the chosen one:
+  for a codec file also whether its description, a packet or its checksum is
+  at fault, and for an event CSV whether it is the header, a line or the order
+  of the events;
+- a recording a codec cannot take: samples it does not accept, an unsuitable
+  sample rate, or more rows and channels than a codec file holds;
+- a choice that does not fit: an unknown codec or variant, options the codec
+  does not accept, a backend this installation lacks, a missing sample rate,
+  or rows and channels given for a format that carries its own;
+- a decoded or encoded size above the limit below.
+
+The words of the parser that failed stay with the operator. The console
+command prints them for the same file.
+
 ### Recording storage limits
 
 Set `SC_NEUROCORE_STUDIO_RECORDING_MAX_BYTES` to configure the separate

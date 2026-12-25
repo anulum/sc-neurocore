@@ -29,12 +29,19 @@ from sc_neurocore.bci_studio.bci_studio import SpikeCodec
 from sc_neurocore.cli.codec.recording import RecordingOptions, encode_recording
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.platform.jobs_context import StudioJobContext
+from sc_neurocore.studio.platform.jobs_failures import public_job_error
 from sc_neurocore.studio.platform.jobs_models import STUDIO_SEED_INPUT_DIR, StudioJobRefused
+from sc_neurocore.studio.platform.jobs_worker_refusals import (
+    WORKER_FAILURE_SCHEMA,
+    worker_job_error,
+    worker_refusal_code,
+)
 from sc_neurocore.studio.platform.recording_limits import MAX_RECORDING_BYTES, RecordingLimits
 from sc_neurocore.studio.platform.settings import (
     StudioRuntimeSettings,
     build_default_studio_runtime_settings,
 )
+from sc_neurocore.studio.project_dataset_export import run_dataset_export
 from sc_neurocore.studio.project_dataset_export_request import (
     DATASET_EXPORT_TASK_PATH,
     DatasetExportTask,
@@ -426,6 +433,9 @@ def test_recording_corruption_discards_preview_and_export(client: TestClient) ->
         client, {"action": "export", "source": source, "upload_id": upload_id, "backend": "python"}
     )
     assert refused["status"] == "failed"
+    assert refused["error"] == (
+        "The codec file is damaged or was changed: its checksum does not match its content."
+    )
     assert refused["result"] is None
     assert refused["artifacts"] == []
     assert client.get(f"{_JOBS}/{refused['job_id']}/artifact").status_code == 409
@@ -532,10 +542,8 @@ def test_worker_refuses_export_container_over_output_limit(
     )
     assert exported["status"] == "failed", exported
     reply = tmp_path / "jobs" / exported["job_id"] / ".studio_process_result.json"
-    assert (
-        json.loads(reply.read_text())["error"]
-        == "Recording result exceeds its configured size limit."
-    )
+    reason = "Recording result exceeds its configured size limit."
+    assert json.loads(reply.read_text())["error"] == exported["error"] == reason
     assert exported["artifacts"] == []
     assert client.get(f"{_JOBS}/{exported['job_id']}/artifact").status_code == 409
 
@@ -565,9 +573,8 @@ def test_worker_refuses_recording_above_decoded_byte_limit(
     assert job["result"] is None
     assert job["artifacts"] == []
     reply = tmp_path / "jobs" / job["job_id"] / ".studio_process_result.json"
-    assert json.loads(reply.read_text())["error"] == (
-        "Decoded recording exceeds its configured size limit."
-    )
+    reason = "The decoded recording would exceed the size limit of this Studio installation."
+    assert json.loads(reply.read_text())["error"] == job["error"] == reason
     assert client.get(f"{_JOBS}/{job['job_id']}/artifact").status_code == 409
 
 
@@ -587,7 +594,15 @@ def test_recording_inspection_refuses_a_numpy_archive_labelled_as_an_array(
     assert job["result"] is None
     assert job["artifacts"] == []
     reply = tmp_path / "jobs" / job["job_id"] / ".studio_process_result.json"
-    assert json.loads(reply.read_text())["error"] == "The recording is not a NumPy array."
+    reason = "The file is damaged or is not a NumPy array."
+    assert json.loads(reply.read_text())["error"] == job["error"] == reason
+
+
+def _public_reason(refusal: StudioJobRefused) -> str | None:
+    """Carry a refusal of the worker across the process boundary and read the public side."""
+    code = worker_refusal_code(refusal)
+    reply: dict[object, object] = {"failure_schema": WORKER_FAILURE_SCHEMA, "refusal_code": code}
+    return public_job_error(worker_job_error(reply, diagnostic="private"))
 
 
 def test_recording_worker_refuses_missing_confined_source(tmp_path: Path) -> None:
@@ -606,10 +621,13 @@ def test_recording_worker_refuses_missing_confined_source(tmp_path: Path) -> Non
         cancel_event=Event(),
         max_artifact_bytes=1200,
     )
-    with pytest.raises(
-        StudioJobRefused, match="Recording source is unavailable or exceeds its limit"
-    ):
+    with pytest.raises(StudioJobRefused) as refused:
         run_recording_job(context, task.model_dump(mode="json"))
+    assert (
+        _public_reason(refused.value)
+        == str(refused.value)
+        == "Recording source is unavailable or exceeds its limit."
+    )
     assert context.artifacts == ()
 
 
@@ -643,8 +661,9 @@ def test_recording_worker_refuses_a_replaced_seed_and_accepts_the_restored_bytes
     np.save(seed, np.array([[1, 0]], dtype=np.int8))
     assert seed.stat().st_size == len(original) and seed.read_bytes() != original
 
-    with pytest.raises(StudioJobRefused, match="Recording seed identity does not match"):
+    with pytest.raises(StudioJobRefused, match="not the one that was admitted") as refused:
         run_recording_job(context, task)
+    assert _public_reason(refused.value) == str(refused.value)
     assert context.artifacts == ()
 
     seed.write_bytes(original)
@@ -777,6 +796,20 @@ def _export_task(max_bytes: int) -> DatasetExportTask:
             "format": "npz",
         }
     )
+
+
+def test_an_export_without_its_signed_source_says_that_it_did_not_succeed(tmp_path: Path) -> None:
+    """The worker of an installation without the signed DVS source refuses in public words."""
+    context = StudioJobContext(
+        job_id="sj_1234567890abcdef",
+        work_dir=tmp_path,
+        cancel_event=Event(),
+        max_artifact_bytes=1200,
+    )
+    with pytest.raises(StudioJobRefused, match="dataset could not be exported") as refused:
+        run_dataset_export(context, _export_task(1200).model_dump(mode="json"))
+    assert _public_reason(refused.value) == str(refused.value)
+    assert context.artifacts == ()
 
 
 def test_dataset_export_admission_matches_the_authorized_recording(client: TestClient) -> None:
