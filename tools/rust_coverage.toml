@@ -9,7 +9,7 @@
 # Exact covered and total line counts from the pinned Linux test commands.
 "engine:avx2" = [53668, 69468]
 "engine:avx512" = [53825, 69468]
-"src/sc_neurocore/accel/rust" = [31608, 39814]
+"src/sc_neurocore/accel/rust" = [31672, 39865]
 "src/sc_neurocore/accel/rust/safety/dvs_native" = [296, 622]
 "src/sc_neurocore/accel/rust/safety/if_native" = [260, 414]
 "src/sc_neurocore/accel/rust/safety/nmnist_native" = [70, 106]
@@ -22,6 +22,6 @@
 # Keep separate profiles for C symbols compiled under different test configurations.
 "crates/stochastic_doctor_core:lib" = [664, 813]
 "crates/stochastic_doctor_core:statistical_boundaries" = [176, 475]
-"crates/tinysc_riscv" = [1505, 1539]
+"crates/tinysc_riscv" = [1648, 1682]
 "crates/autonomous_learning" = [1997, 2379]
 "tools/rustdoc_symbols" = [99, 256]
