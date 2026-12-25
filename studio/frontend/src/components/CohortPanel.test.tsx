@@ -292,6 +292,15 @@ describe("a cohort", () => {
     button("Export full cohort result").click();
     expect(saved.map(({ name, type }) => [name, type])).toEqual([["cohort-result.json", "application/json"]]);
     expect(JSON.parse(await saved[0]?.text ?? "")).toEqual(result);
+
+    // Another file waits to be run; what is on the page stays the result of the cohort before it, and says so.
+    const named = `Saved run of the cohort ${sweep.name} (result ${result.result_sha256.slice(0, 16)}…).`;
+    expect(host.textContent).toContain(named);
+    pick("cohort-import", json(cohort((protocol) => { protocol.name = "a later cohort"; }), "later.json"));
+    await expect.poll(() => told("Cohort status")).toContain("Imported later.json;");
+    expect(host.textContent).toContain(`${named} Export, replay and comparison use this saved run, also after another file is imported.`);
+    button("Export full cohort result").click();
+    expect(JSON.parse(await saved[1]?.text ?? "")).toEqual(result);
   }, 120_000);
 
   it("is the only one of the tab while it runs, and can be cancelled", async () => {

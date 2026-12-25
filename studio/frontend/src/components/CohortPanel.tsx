@@ -57,6 +57,10 @@ function CohortResultView({ result }: { result: CohortResult }) {
   }
 
   return <>
+    <p>
+      Saved run of the cohort {result.cohort.name} (result {result.result_sha256.slice(0, 16)}…).
+      {" "}Export, replay and comparison use this saved run, also after another file is imported.
+    </p>
     <table>
       <caption>Complete sweep trials</caption>
       <thead><tr>{["Model", "Parameters", "Metric / unit", "Status", "Samples / split / value"].map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>

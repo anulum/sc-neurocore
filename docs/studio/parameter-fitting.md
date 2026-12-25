@@ -200,7 +200,9 @@ The **Experiment cohorts** section imports `sc-neurocore.cohort.v1` JSON,
 submits `POST /api/cohorts/jobs`, displays every declared trial and exports the
 complete result. `POST /api/cohorts/replay` re-executes the full admitted
 cohort and checks its digest. It uses the same owner-bound job status and
-cancellation routes as fitting. The verdict of a replay and a comparison of
+cancellation routes as fitting. The result names the cohort it was run from, and
+export, replay and comparison keep to that run after another file has been
+imported. The verdict of a replay and a comparison of
 measurements stay with the result they are about: an answer that arrives after
 another cohort has run is not shown. The file picked last is the one that counts;
 when it cannot be read, there is nothing to run until another file is picked.

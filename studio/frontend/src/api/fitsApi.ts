@@ -157,7 +157,7 @@ export const cancelLaboratoryJob = (id: string) => post<LaboratoryJob<unknown>>(
 /** A complete sweep result including every rejected or divergent trial. */
 export interface CohortResult {
   schema_version: string;
-  cohort: Record<string, unknown>;
+  cohort: Record<string, unknown> & { name: string };
   trials: {
     model: string; parameters: Record<string, number>; status: string; rejected_constraints: string[];
     metric: { kind: string; unit: string; observable: string };
