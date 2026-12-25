@@ -1087,17 +1087,21 @@ Only then does it pass timed events to the installed SCPN Control
 `AERControlObservation.to_feature_mapping()`. Control receives events,
 not the JSON packet. This offline example uses no actuator or live device.
 
-Install the SC-NeuroCore package and the SCPN Control wheel in the same
-environment. The example was tested with SCPN Control 0.25.0 on Linux.
-From the SC-NeuroCore checkout, run the Python pair first. The second
-command requires the matching Rust engine wheel.
+Use Python 3.14 for SC-NeuroCore and a separate Python 3.13 environment
+for SCPN Control 0.25.0. That Control version requires Python below 3.14.
+Set `CONTROL_PYTHON` to the trusted Python executable in the Control
+environment. Keep `scpn_control_features.py` beside the example. The example
+passes all three windows to that helper in one process over standard input.
+It checks the returned fractions before publishing saved files. Omitting
+`--control-python` uses the current interpreter and requires compatible
+versions of both packages. The second command also needs the Rust engine.
 
 ```bash
-python -I -B examples/scpn_aer_observation.py
-python -I -B examples/scpn_aer_observation.py --sender python --receiver rust
+python -I -B examples/scpn_aer_observation.py --control-python "$CONTROL_PYTHON"
+python -I -B examples/scpn_aer_observation.py --control-python "$CONTROL_PYTHON" --sender python --receiver rust
 ```
 
-Both options accept `python` or `rust`. The output gives absolute bounds
+The sender and receiver options accept `python` or `rust`. The output gives absolute bounds
 in nanoseconds and each channel's fraction of all events in the window.
 These fractions differ from the per-channel rates in Hz above.
 
@@ -1131,16 +1135,20 @@ Save all three windows to a new directory. Move the whole directory to
 another installation to replay it. Both commands print the same JSON.
 
 ```bash
-python -I -B examples/scpn_aer_observation.py --save observations
-python -I -B examples/scpn_aer_observation.py --replay observations --receiver rust
+python -I -B examples/scpn_aer_observation.py --control-python "$CONTROL_PYTHON" --save observations
+python -I -B examples/scpn_aer_observation.py --control-python "$CONTROL_PYTHON" --replay observations --receiver rust
 ```
 
 Each of `full`, `late` and `silent` contains `packet.json`, `waveform.bin`
 and `events.bin`. The packet records the simulation seed, drive duration,
 channel order, input scale and clock. The binary files hold the lossless
 input and the AER packet reconstructed after UDP reception. Replay checks
-the expected window and decodes both files before computing features from
-the AER raster. It opens no UDP socket and runs no simulation. Only
+the expected window and decodes both files. It checks each input row against
+the drive schedule and each spike against the reset periods of 2, 4 and 8
+steps. The fourth channel stays silent. The late window keeps the original
+step count. A different recording with matching file digests can still fail
+these checks. Replay computes features only after both checks pass. It opens
+no UDP socket and runs no simulation. Only
 `--receiver` selects a backend during replay.
 
 This example accepts its own three fixed windows and limits each file to

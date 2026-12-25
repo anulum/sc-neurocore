@@ -18,7 +18,11 @@ import numpy as np
 import pytest
 
 from examples.scpn_aer_observation import (
+    WINDOWS,
+    capture_metadata,
+    control_fractions,
     event_window,
+    main,
     monitor_capture,
     monitor_raster,
     observe,
@@ -26,6 +30,8 @@ from examples.scpn_aer_observation import (
     verified_transfer,
 )
 from sc_neurocore.comm import AERTransfer
+from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
+from scpn_neurocore import build_datastream_packet
 
 
 @pytest.mark.parametrize(
@@ -178,6 +184,48 @@ def test_replay_rejects_duplicate_fields(tmp_path: Path, field: str) -> None:
         replay_window(tmp_path, "full", "python")
 
 
+@pytest.mark.parametrize("name", ["full", "late", "silent"])
+@pytest.mark.parametrize("component", ["waveform", "raster"])
+def test_replay_checks_declared_drive(tmp_path: Path, name: str, component: str) -> None:
+    """Reject a self-consistent packet with different samples or event times."""
+    start, stop, drive = WINDOWS[name]
+    samples, raster = monitor_capture(start, stop, drive, 0.001)
+    if component == "waveform":
+        samples[-1, 3] = 1
+    elif name == "silent":
+        raster[-1, 3] = 1
+    else:
+        raster[:, 0] = np.roll(raster[:, 0], 1)
+    streams: list[tuple[bytes, bytes]] = []
+    packet = build_datastream_packet(
+        waveform=samples,
+        spike_raster=raster,
+        source_name="simulated_population",
+        source_mode="simulation",
+        waveform_codec=WaveformCodec(mode="lossless_rice", backend="python"),
+        aer_codec=AERSpikeCodec(backend="python"),
+        metadata=capture_metadata(start, drive),
+        on_encoded=streams.append,
+    )
+    folder = tmp_path / name
+    folder.mkdir()
+    ((waveform, events),) = streams
+    (folder / "waveform.bin").write_bytes(waveform)
+    (folder / "events.bin").write_bytes(events)
+    (folder / "packet.json").write_text(json.dumps(packet.to_bridge_dict()), encoding="utf-8")
+    with pytest.raises(ValueError, match=f"{component} disagrees with simulation schedule"):
+        replay_window(tmp_path, name, "python")
+
+
+def test_save_requires_control_interpreter(tmp_path: Path) -> None:
+    """Remove staged windows when the requested Control interpreter cannot start."""
+    target = tmp_path / "windows"
+    missing = tmp_path / "missing-python"
+    with pytest.raises(FileNotFoundError):
+        main(["--control-python", str(missing), "--save", str(target)])
+    assert not list(tmp_path.iterdir())
+
+
 def test_numpy_clock_at_last_transport_tick() -> None:
     """Keep an exclusive endpoint above uint32 and exact JSON integer timestamps."""
     fields: Any = np.array([2, 1, 0, 1, 2**32 - 2, 1], dtype=np.uint32)
@@ -205,3 +253,26 @@ def test_boolean_observation_geometry(field: int) -> None:
     fields[field] = True
     with pytest.raises(ValueError, match="integer"):
         event_window(np.ones((1, 1), dtype=np.int8), AERTransfer(*fields), 1)
+
+
+@pytest.mark.parametrize(
+    "report",
+    [
+        b"[]",
+        b'{"late":{"aer_0":0.0}}',
+        b'{"silent":{"aer_0":false}}',
+        b'{"silent":{"aer_0":1.0}}',
+        b'{"silent":{"aer_0":0.0,"aer_0":0.0}}',
+        b'{"silent":{"aer_0":0.0,"aer_1":0.0}}',
+    ],
+)
+def test_control_rejects_inconsistent_observations(report: bytes) -> None:
+    """Silence requires an explicit zero fraction for each expected channel."""
+    with pytest.raises(ValueError):
+        control_fractions(report, {"silent": {"aer_0": 0.0}})
+
+
+def test_control_silence() -> None:
+    """The silent window still has a feature for every channel."""
+    expected = {"silent": {"aer_0": 0.0}}
+    assert control_fractions(b'{"silent":{"aer_0":0.0}}', expected) == expected

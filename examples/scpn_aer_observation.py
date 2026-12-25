@@ -12,9 +12,11 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing
-from importlib import import_module
 import json
 from pathlib import Path
+import runpy
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
@@ -144,32 +146,68 @@ def event_window(
     return start, stop, events
 
 
-def observe(raster: NDArray[np.int8], transfer: AERTransfer, tick_hz: int) -> dict[str, object]:
-    """Feed the received half-open window into an inclusive offline observation."""
-    start, stop, events = event_window(raster, transfer, tick_hz)
-    api = import_module("scpn_control.scpn.observation")
-    buffer = api.SpikeBuffer(capacity=max(1, len(events)))
-    for time_ns, channel in events:
-        buffer.push(api.SpikeEvent(neuron_id=channel, timestamp_ns=time_ns))
-    observation = api.AERControlObservation(
-        timestamp_ns=stop - 1,
-        spike_stream=buffer,
-        decode_window_ns=stop - start - 1,
-        n_features=transfer.channels,
-        require_monotonic=True,
+def control_fractions(
+    data: bytes, expected: dict[str, dict[str, float]]
+) -> dict[str, dict[str, float]]:
+    """Require exactly one floating-point fraction per channel and observation window."""
+    features = json.loads(data, object_pairs_hook=unique_json_fields)
+    if not isinstance(features, dict) or features.keys() != expected.keys():
+        raise ValueError("Control returned different observation windows")
+    for name, fractions in expected.items():
+        values = features[name]
+        if values != fractions or not all(isinstance(v, float) for v in values.values()):
+            raise ValueError(f"Control fractions disagree with the {name} raster")
+    return features
+
+
+def observe_windows(
+    captures: dict[str, tuple[NDArray[np.int8], AERTransfer, int]],
+    control_python: str,
+) -> dict[str, dict[str, object]]:
+    """Send all verified windows through one offline Control process."""
+    windows = {
+        name: (*event_window(raster, transfer, hz), raster.shape[1])
+        for name, (raster, transfer, hz) in captures.items()
+    }
+    worker = Path(__file__).with_name("scpn_control_features.py")
+    # Isolated script mode omits the checkout from the import path.
+    limits = Path(__file__).resolve().parents[1] / "tools" / "host_limits.py"
+    time_limit = runpy.run_path(str(limits))["time_limit"]
+    completed = subprocess.run(
+        [control_python, "-I", "-B", str(worker)],
+        input=json.dumps(windows, allow_nan=False).encode(),
+        stdout=subprocess.PIPE,
+        check=True,
+        timeout=time_limit(60),
     )
-    features = observation.to_feature_mapping()
     expected = {
-        f"aer_{i}": float(count) / max(1, len(events)) for i, count in enumerate(raster.sum(axis=0))
+        name: {
+            f"aer_{i}": float(n) / max(1, len(windows[name][2]))
+            for i, n in enumerate(raster.sum(axis=0))
+        }
+        for name, (raster, _, _) in captures.items()
     }
-    np.testing.assert_equal(features, expected)
-    np.testing.assert_equal(len(buffer), 0)
-    return {
-        "start_ns": start,
-        "stop_ns_exclusive": stop,
-        "events": len(events),
-        "features": features,
-    }
+    features = control_fractions(completed.stdout, expected)
+    result: dict[str, dict[str, object]] = {}
+    for name, (start, stop, events, _) in windows.items():
+        result[name] = {
+            "start_ns": start,
+            "stop_ns_exclusive": stop,
+            "events": len(events),
+            "features": features[name],
+        }
+    return result
+
+
+def observe(
+    raster: NDArray[np.int8],
+    transfer: AERTransfer,
+    tick_hz: int,
+    *,
+    control_python: str = sys.executable,
+) -> dict[str, object]:
+    """Read a single observation with the selected Control interpreter."""
+    return observe_windows({"window": (raster, transfer, tick_hz)}, control_python)["window"]
 
 
 def verified_transfer(
@@ -251,7 +289,7 @@ def replay_window(
         != json.dumps(capture_metadata(start, drive), sort_keys=True)
     ):
         raise ValueError("unexpected simulation window")
-    _, raster = decode_datastream_payload(
+    recovered, raster = decode_datastream_payload(
         payload,
         encoded_streams=(
             read_component(folder / "waveform.bin"),
@@ -260,46 +298,75 @@ def replay_window(
         backend=receiver,
         max_samples=rows * 4,
     )
+    steps = np.arange(start, stop)[:, None]
+    driven = steps < drive
+    if not np.array_equal(recovered.waveform, driven * (4, 2, 1, 0)):
+        raise ValueError("waveform disagrees with simulation schedule")
+    # Each reset follows eight quarter-units of input, counted from step zero.
+    expected = np.zeros_like(raster)
+    expected[:, :3] = driven & ((steps + 1) % (2, 4, 8) == 0)
+    if not np.array_equal(raster, expected):
+        raise ValueError("raster disagrees with simulation schedule")
     clock = payload["metadata"]
     transfer = AERTransfer(rows, 4, 0, 0, clock["timestamp_origin"], clock["ticks_per_sample"])
     return raster, transfer, int(clock["tick_hz"])
 
 
-def relay(start: int, stop: int, drive: int, sender: str, receiver: str) -> dict[str, object]:
+def relay(
+    start: int,
+    stop: int,
+    drive: int,
+    sender: str,
+    receiver: str,
+    *,
+    control_python: str = sys.executable,
+) -> dict[str, object]:
     """Feed only verified events and their clock to the offline observation."""
-    return observe(*verified_transfer(start, stop, drive, sender, receiver))
+    return observe(
+        *verified_transfer(start, stop, drive, sender, receiver), control_python=control_python
+    )
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     """Print complete, late and quiet observations without driving a controller."""
     parser = argparse.ArgumentParser(description=__doc__)
     for option in ("--sender", "--receiver"):
         parser.add_argument(option, choices=("python", "rust"), default="python")
+    parser.add_argument(
+        "--control-python",
+        default=sys.executable,
+        help="Python executable with SCPN Control installed",
+    )
     files = parser.add_mutually_exclusive_group()
     files.add_argument("--save", type=Path, help="save verified windows in a new directory")
     files.add_argument("--replay", type=Path, help="read saved windows without simulation or UDP")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.replay is not None:
-        result = {
-            name: observe(*replay_window(args.replay, name, args.receiver)) for name in WINDOWS
+        captures = {name: replay_window(args.replay, name, args.receiver) for name in WINDOWS}
+        result = observe_windows(captures, args.control_python)
+    elif args.save is None:
+        captures = {
+            name: verified_transfer(*params, args.sender, args.receiver)
+            for name, params in WINDOWS.items()
         }
-    elif args.save is not None:
+        result = observe_windows(captures, args.control_python)
+    else:
         if args.save.exists():
             parser.error("save directory already exists")
         with TemporaryDirectory(dir=args.save.parent) as tmp:
             staging = Path(tmp) / "windows"
             staging.mkdir()
-            result = {
-                name: observe(
-                    *verified_transfer(*params, args.sender, args.receiver, save=staging / name)
+            captures = {
+                name: verified_transfer(
+                    *params,
+                    args.sender,
+                    args.receiver,
+                    save=staging / name,
                 )
                 for name, params in WINDOWS.items()
             }
+            result = observe_windows(captures, args.control_python)
             staging.rename(args.save)
-    else:
-        result = {
-            name: relay(*params, args.sender, args.receiver) for name, params in WINDOWS.items()
-        }
     print(json.dumps(result, indent=2, allow_nan=False))
 
 
