@@ -4,125 +4,129 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SC-NeuroCore — the balanced-network controls, mounted with their store
+// SC-NeuroCore — the balanced-network controls, mounted with their store and a running service
 // @vitest-environment happy-dom
 
+import type { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { startCandidateTestServer, type CandidateTestServer } from "../candidateTestServer";
+import { useStudioStore } from "../stores/studio";
 import NetworkControls from "./NetworkControls";
 
-const store = vi.hoisted(() => ({
-  activeTab: "network",
-  isSimulating: false,
-  networkParams: { n_exc: 80, n_inh: 20, w_ee: 0.1, w_ie: 0.12, w_ei: 0.5, w_ii: 0.4, p_conn: 0.1, ext_rate: 9.5 },
-  setNetworkParam: vi.fn(),
-  runNetwork: vi.fn(async () => undefined),
-}));
-
-vi.mock("../stores/studio", () => ({
-  useStudioStore: () => store,
-}));
-
-let root: Root | undefined;
+const dom = window as unknown as Window;
+const settings = dom.happyDOM.settings.fetch;
+const original = { headers: settings.requestHeaders, interceptor: settings.interceptor };
+const initial = useStudioStore.getState();
+/** The body of every request the page sent, read as it left. */
+const sent: unknown[] = [];
+let server: CandidateTestServer | undefined;
+let root: Root;
 let container: HTMLDivElement;
 
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  store.activeTab = "network";
-  store.isSimulating = false;
-  store.setNetworkParam.mockClear();
-  store.runNetwork.mockClear();
+beforeAll(async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  server = await startCandidateTestServer();
+  dom.happyDOM.setURL(server.origin);
+  settings.requestHeaders = [{ url: /^http:\/\/127\.0\.0\.1:[0-9]+\/api(?:\/|$)/, headers: { "sec-fetch-site": "same-origin" } }];
+  // Observe only: the request passes unchanged.
+  settings.interceptor = {
+    beforeAsyncRequest: async ({ request }) => { sent.push(JSON.parse(await request.clone().text())); },
+  };
+}, 90_000);
+
+afterAll(async () => {
+  settings.requestHeaders = original.headers;
+  settings.interceptor = original.interceptor;
+  await server?.stop();
+});
+
+beforeEach(async () => {
+  sent.length = 0;
+  useStudioStore.setState({ ...initial, activeTab: "network", duration: 40 }, true);
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  await act(async () => { root.render(<NetworkControls />); await Promise.resolve(); });
 });
 
 afterEach(async () => {
-  await act(async () => { root?.unmount(); await Promise.resolve(); });
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
+  await act(async () => { root.unmount(); await Promise.resolve(); });
+  container.remove();
 });
 
-/** Mount the controls. */
-async function mount(): Promise<void> {
-  await act(async () => { root?.render(<NetworkControls />); await Promise.resolve(); });
+/** The button that runs the network. */
+function runButton(): HTMLButtonElement {
+  const button = container.querySelector("button");
+  if (button === null) throw new Error("the panel drew no run button");
+  return button;
 }
 
 /**
- * The slider with an accessible name.
+ * Move a slider as a drag does.
  *
- * @param name - The slider's aria-label.
- * @returns The input.
+ * @param name - The slider's accessible name.
+ * @param value - Where to.
  */
-function slider(name: string): HTMLInputElement {
+async function drag(name: string, value: string): Promise<void> {
   const input = container.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`);
   if (input === null) throw new Error(`no slider is named ${name}`);
-  return input;
+  await act(async () => {
+    // The native setter, as the browser sets a dragged value; React tracks direct assignments and ignores them.
+    Reflect.set(HTMLInputElement.prototype, "value", value, input);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await Promise.resolve();
+  });
 }
+
+/** What each slider says, by its accessible name. */
+const said = () => [...container.querySelectorAll<HTMLInputElement>("input[type=range]")]
+  .map((input) => [input.getAttribute("aria-label"), input.getAttribute("aria-valuetext"), input.nextElementSibling?.textContent]);
 
 describe("NetworkControls", () => {
   it("shows itself only in the E-I network view", async () => {
-    store.activeTab = "trace";
-    await mount();
-    expect(container.innerHTML).toBe("");
-    store.activeTab = "network";
-    await mount();
     expect(container.querySelector(".panel-header")?.textContent).toBe("E-I network");
+    await act(async () => { useStudioStore.getState().setActiveTab("trace"); await Promise.resolve(); });
+    expect(container.innerHTML).toBe("");
   });
 
-  it("names every slider and says its value with its unit, at the precision of its step", async () => {
-    await mount();
-    const read = [...container.querySelectorAll<HTMLInputElement>("input[type=range]")].map((input) => [
-      input.getAttribute("aria-label"),
-      input.getAttribute("aria-valuetext"),
-    ]);
-    expect(read).toEqual([
-      ["Excitatory neurons", "80"],
-      ["Inhibitory neurons", "20"],
-      ["Weight excitatory to excitatory", "0.10 mV"],
-      ["Weight excitatory to inhibitory", "0.12 mV"],
-      ["Weight inhibitory to excitatory", "0.50 mV"],
-      ["Weight inhibitory to inhibitory", "0.40 mV"],
-      ["Connection probability", "0.10"],
-      ["Rate of each external input", "9.5 Hz"],
+  it("names every slider and says its value with its unit, at the precision of its step", () => {
+    expect(said()).toEqual([
+      ["Excitatory neurons", "80", "80"],
+      ["Inhibitory neurons", "20", "20"],
+      ["Weight excitatory to excitatory", "0.10 mV", "0.10 mV"],
+      ["Weight excitatory to inhibitory", "0.10 mV", "0.10 mV"],
+      ["Weight inhibitory to excitatory", "0.40 mV", "0.40 mV"],
+      ["Weight inhibitory to inhibitory", "0.40 mV", "0.40 mV"],
+      ["Connection probability", "0.20", "0.20"],
+      ["Rate of each external input", "12.0 Hz", "12.0 Hz"],
     ]);
     expect(container.querySelectorAll(".slider-label[aria-hidden=true]")).toHaveLength(8);
   });
 
-  it("binds each weight to the parameter named post-pre, as the model does", async () => {
-    await mount();
-    for (const [name, param] of [
-      ["Weight excitatory to inhibitory", "w_ie"],
-      ["Weight inhibitory to excitatory", "w_ei"],
-      ["Rate of each external input", "ext_rate"],
-    ] as const) {
-      store.setNetworkParam.mockClear();
-      await act(async () => {
-        const input = slider(name);
-        // The native setter, as the browser sets a dragged value; React tracks direct assignments and ignores them.
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-          input,
-          name.startsWith("Rate") ? "12.5" : "0.75",
-        );
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        await Promise.resolve();
-      });
-      expect(store.setNetworkParam).toHaveBeenCalledWith(param, name.startsWith("Rate") ? 12.5 : 0.75);
-    }
-  });
+  it("runs the network that its sliders describe, each weight named post-pre as the model does", async () => {
+    for (const [name, value] of [
+      ["Excitatory neurons", "120"], ["Inhibitory neurons", "35"],
+      ["Weight excitatory to excitatory", "0.21"], ["Weight excitatory to inhibitory", "0.22"],
+      ["Weight inhibitory to excitatory", "0.23"], ["Weight inhibitory to inhibitory", "0.24"],
+      ["Connection probability", "0.25"], ["Rate of each external input", "12.5"],
+    ] as const) await drag(name, value);
+    expect(said().map(([, value]) => value)).toEqual(["120", "35", "0.21 mV", "0.22 mV", "0.23 mV", "0.24 mV", "0.25", "12.5 Hz"]);
 
-  it("runs the network, and while it runs says so and refuses another run", async () => {
-    await mount();
-    const run = container.querySelector<HTMLButtonElement>("button");
-    expect(run?.textContent).toBe("Run E-I network");
-    await act(async () => { run?.click(); await Promise.resolve(); });
-    expect(store.runNetwork).toHaveBeenCalledTimes(1);
-    store.isSimulating = true;
-    await mount();
-    const running = container.querySelector<HTMLButtonElement>("button");
-    expect(running?.textContent).toBe("Running…");
-    expect(running?.disabled).toBe(true);
-  });
+    expect([runButton().textContent, runButton().disabled]).toEqual(["Run E-I network", false]);
+    await act(async () => { runButton().click(); await Promise.resolve(); });
+    // Another run is refused by the button itself, which says that one is going on.
+    expect([runButton().textContent, runButton().disabled]).toEqual(["Running…", true]);
+    await act(async () => { runButton().click(); await dom.happyDOM.waitUntilComplete(); });
+
+    expect(sent).toEqual([{
+      n_exc: 120, n_inh: 35, w_ee: 0.21, w_ie: 0.22, w_ei: 0.23, w_ii: 0.24, p_conn: 0.25, ext_rate: 12.5, duration: 40, dt: 0.1,
+    }]);
+    const { error, networkResult } = useStudioStore.getState();
+    expect(error).toBeNull();
+    expect(networkResult).toMatchObject({ n_exc: 120, n_inh: 35, n_total: 155, duration: 40 });
+    expect([runButton().textContent, runButton().disabled]).toEqual(["Run E-I network", false]);
+  }, 60_000);
 });
