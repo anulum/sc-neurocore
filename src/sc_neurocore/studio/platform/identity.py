@@ -859,7 +859,7 @@ def _write_identity_text(path: Path, text: str) -> None:
     )
     tmp_path = Path(raw_tmp_path)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as tmp_file:
             tmp_file.write(text)
         # The store holds credential hashes: it is written for its owner only,
         # whatever mode an earlier copy had.

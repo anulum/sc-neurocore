@@ -59799,6 +59799,7 @@ Read one no-follow descriptor after checking its owner and permissions.
 Owner-readable copies retain the existing migration behaviour: permissions
 are narrowed on the opened descriptor and a warning records that action.
 No subsequent path open can substitute a different file for the checked one.
+Line ends are returned as the file holds them.
 
 ### Function `identity_store_mutation(path)`
 Hold a stable path-based writer lock across load, validation and replacement.

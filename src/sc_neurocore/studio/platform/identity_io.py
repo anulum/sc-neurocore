@@ -52,11 +52,12 @@ def read_identity_text(path: Path) -> str:
     Owner-readable copies retain the existing migration behaviour: permissions
     are narrowed on the opened descriptor and a warning records that action.
     No subsequent path open can substitute a different file for the checked one.
+    Line ends are returned as the file holds them.
     """
     canonical = private_identity_path(path)
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(canonical, flags)
-    with os.fdopen(fd, "r", encoding="utf-8") as stream:
+    with os.fdopen(fd, "r", encoding="utf-8", newline="") as stream:
         info = os.fstat(stream.fileno())
         if not stat.S_ISREG(info.st_mode):
             raise StudioIdentityRefused("Studio identity file must be a regular file.")

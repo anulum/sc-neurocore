@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
+import stat
 from pathlib import Path
 
 import pytest
@@ -44,37 +45,41 @@ _LAST_ADMIN_REFUSAL = (
 )
 
 
-def _write_identity_store(path: Path) -> None:
-    """Write one valid service account and browser administrator."""
-    path.write_text(
-        json.dumps(
-            {
-                "browser_users": [
-                    {
-                        "active": True,
-                        "expires_at_utc": None,
-                        "password_pbkdf2_sha256": make_browser_user_password_verifier(
-                            "operator-password"
-                        ),
-                        "principal_id": "human-operator",
-                        "roles": ["studio.admin", "studio.viewer"],
-                        "username": "operator",
-                    }
-                ],
-                "schema_version": "sc-neurocore.studio.identity.v1",
-                "service_accounts": [
-                    {
-                        "active": True,
-                        "expires_at_utc": None,
-                        "principal_id": "svc-admin",
-                        "roles": ["studio.admin", "studio.viewer"],
-                        "token_sha256": hashlib.sha256(b"admin-token").hexdigest(),
-                    }
-                ],
-            }
-        ),
-        encoding="utf-8",
-    )
+def _write_identity_store(path: Path, line_ends: str = "\n") -> None:
+    """Write one valid service account and browser administrator.
+
+    ``line_ends`` are taken in turn, so two different ones make a mixed file.
+    """
+    lines = json.dumps(
+        {
+            "browser_users": [
+                {
+                    "active": True,
+                    "expires_at_utc": None,
+                    "password_pbkdf2_sha256": make_browser_user_password_verifier(
+                        "operator-password"
+                    ),
+                    "principal_id": "human-operator",
+                    "roles": ["studio.admin", "studio.viewer"],
+                    "username": "operator",
+                }
+            ],
+            "schema_version": "sc-neurocore.studio.identity.v1",
+            "service_accounts": [
+                {
+                    "active": True,
+                    "expires_at_utc": None,
+                    "principal_id": "svc-admin",
+                    "roles": ["studio.admin", "studio.viewer"],
+                    "token_sha256": hashlib.sha256(b"admin-token").hexdigest(),
+                }
+            ],
+        },
+        indent=2,
+    ).split("\n")
+    ends = {"mixed": ["\n", "\r\n"]}.get(line_ends, [line_ends])
+    text = "".join(line + ends[index % len(ends)] for index, line in enumerate(lines))
+    path.write_bytes(text.encode("utf-8"))
 
 
 def _configured_client(
@@ -82,14 +87,17 @@ def _configured_client(
     *,
     browser_login_max_failures: int = 5,
     audit_rotation_bytes: int | None = None,
+    line_ends: str | None = "\n",
 ) -> TestClient:
     """Return an authenticated client with a valid persistent identity store.
 
     With ``audit_rotation_bytes`` the audit log rotates once it holds that many
-    bytes and keeps one rotated generation.
+    bytes and keeps one rotated generation. Without ``line_ends`` the client
+    starts on the store that an earlier one left.
     """
     identity_path = tmp_path / "studio-identities.json"
-    _write_identity_store(identity_path)
+    if line_ends is not None:
+        _write_identity_store(identity_path, line_ends)
     application = create_app(
         StudioRuntimeSettings(
             audit_log_path=str(tmp_path / "audit" / "studio.jsonl"),
@@ -109,6 +117,15 @@ def _configured_client(
         base_url="http://127.0.0.1",
         headers={"Authorization": "Bearer admin-token", "sec-fetch-site": "none"},
     )
+
+
+def _accounts(client: TestClient) -> list[object]:
+    """Return the service accounts and the browser users that an administrator sees."""
+    answers = [
+        client.get(f"/api/studio/identity/{kind}") for kind in ("service-accounts", "browser-users")
+    ]
+    assert [answer.status_code for answer in answers] == [200, 200]
+    return [answer.json() for answer in answers]
 
 
 def _unconfigured_client(tmp_path: Path) -> TestClient:
@@ -408,6 +425,7 @@ def test_the_last_active_administrator_cannot_give_the_role_up(tmp_path: Path) -
     assert "studio.admin" in kept.json()["roles"]
 
 
+@pytest.mark.parametrize("line_ends", ["\n", "\r\n", "mixed"], ids=["lf", "crlf", "mixed"])
 @pytest.mark.parametrize(
     ("method", "route", "payload"),
     [
@@ -424,12 +442,12 @@ def test_the_last_active_administrator_cannot_give_the_role_up(tmp_path: Path) -
         (
             "PATCH",
             "/api/studio/identity/service-accounts/svc-admin",
-            {"active": True, "roles": ["studio.admin", "studio.viewer"]},
+            {"active": True, "roles": ["studio.viewer"]},
         ),
         (
             "PATCH",
             "/api/studio/identity/browser-users/operator",
-            {"active": True, "roles": ["studio.admin", "studio.viewer"]},
+            {"active": True, "roles": ["studio.viewer"]},
         ),
         (
             "POST",
@@ -443,17 +461,25 @@ def test_identity_mutation_audit_failure_fails_closed(
     method: str,
     route: str,
     payload: dict[str, object],
+    line_ends: str,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """An identity mutation is neither acknowledged nor kept without audit evidence.
 
     The request's authorisation is recorded; recording its outcome then fails,
     the route answers 503 without the audit location, and the store holds
-    exactly what it held before the request.
+    exactly what it held before the request, whatever ends its lines. A Studio
+    started again reads the former accounts from it, and the same request
+    changes the store once its outcome can be recorded.
     """
-    client = _configured_client(tmp_path, audit_rotation_bytes=1)
+    untouched = tmp_path / "untouched"
+    untouched.mkdir(mode=0o700)
+    accounts = _accounts(_configured_client(untouched))
+    client = _configured_client(tmp_path, audit_rotation_bytes=1, line_ends=line_ends)
     rotated = _block_rotation(tmp_path)
     store = tmp_path / "studio-identities.json"
     before = store.read_bytes()
+    caplog.clear()
 
     response = client.request(method, route, json=payload)
 
@@ -463,6 +489,15 @@ def test_identity_mutation_audit_failure_fails_closed(
     authorised = (tmp_path / "audit" / "studio.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(authorised) == 1
     assert store.read_bytes() == before
+    assert stat.S_IMODE(store.stat().st_mode) == 0o600
+    # A reader narrows a wider file with a warning, so the undo wrote a private one.
+    assert not [entry for entry in caplog.records if entry.name == "sc_neurocore.studio.identity"]
+    rotated.rmdir()
+    assert _accounts(client) == accounts
+    restarted = _configured_client(tmp_path, line_ends=None)
+    assert _accounts(restarted) == accounts
+    assert restarted.request(method, route, json=payload).status_code == 200
+    assert store.read_bytes() != before
 
 
 def test_a_password_rotation_that_cannot_be_audited_leaves_the_old_password(
