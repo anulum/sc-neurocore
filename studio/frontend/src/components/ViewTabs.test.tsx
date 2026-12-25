@@ -9,7 +9,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ViewTab } from "../stores/studio";
 import { viewTabGroups, viewTabId, VIEW_PANEL_ID } from "../viewTabs";
@@ -23,7 +23,7 @@ let root: Root | undefined;
 let container: HTMLDivElement;
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
@@ -33,8 +33,6 @@ afterEach(async () => {
   await act(async () => { root?.unmount(); await Promise.resolve(); });
   document.body.replaceChildren();
   performance.clearMarks();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
 
 /**
@@ -73,19 +71,20 @@ describe("ViewTabs", () => {
   });
 
   it("chooses a view by click and by arrow key, moving the focus with it", async () => {
-    const onSelect = vi.fn();
-    await show("trace", onSelect);
+    const chosen: ViewTab[] = [];
+    await show("trace", (view) => { chosen.push(view); });
     const tabs = [...container.querySelectorAll<HTMLButtonElement>("[role=tab]")];
     const second = tabs[1];
     if (!second) throw new Error("the switcher has one tab only");
     await act(async () => { second.click(); await Promise.resolve(); });
-    expect(onSelect).toHaveBeenLastCalledWith(GROUPS.flatMap((group) => group.views)[1]?.view);
+    const next = GROUPS.flatMap((group) => group.views)[1]?.view;
+    expect(chosen).toEqual([next]);
     await act(async () => {
       tabs[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
       await Promise.resolve();
     });
     expect(document.activeElement).toBe(second);
-    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(chosen).toEqual([next, next]);
   });
 
   it("keeps an unavailable view out of reach and says why", async () => {
@@ -107,17 +106,21 @@ describe("ViewTabs", () => {
     expect(viewMarks()).toBe(2);
   });
 
-  it("draws the same markup whether or not the timeline takes marks", async () => {
+  it("draws the same markup in a browser without such marks", async () => {
     await show("trace");
     await show("phase");
     const marked = container.innerHTML;
     await act(async () => { root?.unmount(); await Promise.resolve(); });
     root = createRoot(container);
-    vi.spyOn(performance, "mark").mockImplementation(() => {
-      throw new Error("no timeline");
-    });
-    await show("trace");
-    await show("phase");
+    performance.clearMarks();
+    Object.defineProperty(performance, "mark", { configurable: true, value: undefined });
+    try {
+      await show("trace");
+      await show("phase");
+    } finally {
+      Reflect.deleteProperty(performance, "mark");
+    }
     expect(container.innerHTML).toBe(marked);
+    expect(viewMarks()).toBe(0);
   });
 });
