@@ -160,10 +160,11 @@ properties fail before solving.
   `clk_die_<d>`, driving that die and the matching side of each of its
   bridges. One active-low `rst_n` reaches each die's clock domain through
   that die's own two-stage synchroniser (`sc_sync_2ff`), asserted at once
-  and released on two edges of the die's clock, so a caller drives the
-  package two edges of each die clock after `rst_n` rises. The top exposes
-  per-die AER ingress/egress ports and connects every die and bridge
-  AXI-Stream port;
+  and released on two edges of the die's clock. Until then the die's
+  `die_<d>_spike_ready` stays low, so a caller may raise valid as soon as
+  `rst_n` rises and holds it until the handshake. A reset does not
+  keep spikes that are still inside the package. The top exposes per-die AER
+  ingress/egress ports and connects every die and bridge AXI-Stream port;
 - an XDC that creates one clock per die, `clk_die_<d>` with the die's
   `clock_mhz` period, on that top port, declares `rst_n` a false path, and
   bounds each link's crossing (the FIFO's Gray pointers and data) with

@@ -173,7 +173,7 @@ def test_bridge_latency_follows_the_destination_clock_and_fifo_the_faster_one() 
 
 _TB_THREE_CLOCKS = """\
 `timescale 1ns/1ps
-module tb_three_clocks;
+module tb_three_clocks #(parameter EARLY = 0);
     reg clk0 = 0, clk1 = 0, clk2 = 0, rst_n = 0;
     always #2.5 clk0 = ~clk0;
     always #4 clk1 = ~clk1;
@@ -218,8 +218,21 @@ module tb_three_clocks;
     endtask
     initial begin
         #40 rst_n = 1;
-        repeat (4) @(posedge clk2);
-        spike0(10'd5);
+        if (EARLY) begin
+            // Hold the first request until the source can actually sample it.
+            s0_id = 10'd5;
+            s0_v = 1;
+            repeat (2) begin
+                @(posedge clk0);
+                if (s0_r !== 1'b0) $fatal(1, "ready before local release");
+            end
+            @(posedge clk0);
+            if (s0_r !== 1'b1) $fatal(1, "missing ready after release");
+            s0_v <= 0;
+        end else begin
+            repeat (4) @(posedge clk2);
+            spike0(10'd5);
+        end
         repeat (6) @(posedge clk0);
         spike0(10'd7);
         @(posedge clk2); s2_v <= 1; s2_id <= 10'd4;
@@ -237,8 +250,9 @@ endmodule
 
 
 @pytest.mark.parametrize("decorrelate_links", [False, True])
+@pytest.mark.parametrize("early", [0, 1])
 def test_a_ring_of_three_clock_domains_delivers_every_packet_once(
-    tmp_path: Path, decorrelate_links: bool
+    tmp_path: Path, decorrelate_links: bool, early: int
 ) -> None:
     """Packets cross 200→125, 125→80 and 80→200 MHz bridges, one and two hops, bit-exactly."""
     assert shutil.which("iverilog") is not None
@@ -258,7 +272,15 @@ def test_a_ring_of_three_clock_domains_delivers_every_packet_once(
     (tmp_path / "tb.sv").write_text(_TB_THREE_CLOCKS, encoding="utf-8")
     vvp = tmp_path / "sim.vvp"
     comp = subprocess.run(
-        ["iverilog", "-g2012", "-o", str(vvp), *paths, str(tmp_path / "tb.sv")],
+        [
+            "iverilog",
+            "-g2012",
+            f"-Ptb_three_clocks.EARLY={early}",
+            "-o",
+            str(vvp),
+            *paths,
+            str(tmp_path / "tb.sv"),
+        ],
         capture_output=True,
         text=True,
         check=False,

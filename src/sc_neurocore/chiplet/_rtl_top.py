@@ -110,10 +110,12 @@ def emit_top(topology: ChipletTopology) -> str:
         ]
         link_block = ",\n" + ",\n".join(conns) if conns else ""
         die_instances.append(
+            f"    wire die_{d}_ingress_ready;\n"
+            f"    assign die_{d}_spike_ready = {die_reset(d)} && die_{d}_ingress_ready;\n"
             f"    sc_chiplet_die_{d} die_{d}_inst (\n"
             f"        .clk({die_clock(d)}), .rst_n({die_reset(d)}){link_block},\n"
             f"        .local_spike_valid(die_{d}_spike_valid),\n"
-            f"        .local_spike_ready(die_{d}_spike_ready),\n"
+            f"        .local_spike_ready(die_{d}_ingress_ready),\n"
             f"        .local_spike_id(die_{d}_spike_id), .local_out_valid(die_{d}_out_valid),\n"
             f"        .local_out_ready(die_{d}_out_ready), .local_out_id(die_{d}_out_id),\n"
             f"        .local_out_weight(die_{d}_out_weight)\n    );"
