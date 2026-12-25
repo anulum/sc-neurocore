@@ -74,3 +74,12 @@ condition = "AND"
 paths = ['''^tools/emit_catalogue_formal\.py$''']
 regexTarget = "secret"
 regexes = ['''^sc_lapicque_1907$''']
+
+# A choice between two model names in a browser test: "LapicqueNeuron" : "Izhikevich2007Neuron".
+[[allowlists]]
+description = "Model name beside the Lapicque neuron in a browser test"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^studio/frontend/e2e/outdated-results-live\.spec\.ts$''']
+regexTarget = "secret"
+regexes = ['''^Izhikevich2007Neuron$''']

@@ -261,7 +261,7 @@ def test_gitleaks_configuration_keeps_every_default_rule_and_narrow_allowlists()
     assert "allowlist" not in config
     assert "rules" not in config
     allowlists = config["allowlists"]
-    assert len(allowlists) == 5
+    assert len(allowlists) == 6
     for allowlist in allowlists:
         assert set(allowlist) == {
             "description",
@@ -286,6 +286,7 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
     """The reviewed digests and names are allowed; a key of another shape, file or rule is not."""
     lapicque_bench = "benchmarks/results/bench_lapicque.json"
     vip = "engine/src/neurons/interneurons/vip_neuron.rs"
+    browser_test = "studio/frontend/e2e/outdated-results-live.spec.ts"
     reviewed = [
         (RULE, lapicque_bench, _hex64("a reviewed content digest")),
         (RULE, "benchmarks/results/local_python_2026-06-17_lapicque_exact_flow.json", _hex64("b")),
@@ -296,10 +297,12 @@ def test_gitleaks_allowlists_cover_the_reviewed_values_and_no_planted_key() -> N
         (RULE, vip, "irregular/accommodating"),
         (RULE, "tests/test_rust_python_neuron_parity.py", "py_izhikevich2007_simulate"),
         (RULE, "tools/emit_catalogue_formal.py", "sc_lapicque_1907"),
+        (RULE, browser_test, "Izhikevich2007Neuron"),
     ]
     planted = [
         (RULE, lapicque_bench, _base62("planted in an allowlisted JSON file")),
         (RULE, vip, _base62("planted in the allowlisted Rust file")),
+        (RULE, browser_test, _base62("planted in the allowlisted browser test")),
         (RULE, "tools/planted_settings.py", _hex64("a digest-shaped key in an unnamed file")),
         (RULE, "tests/fixtures/studio_replay_v9.json", _hex64("a pack nobody reviewed")),
         *((RULE, f"tests/fixtures/{name}.json", _base62(name)) for name in REPLAY_PACKS),
