@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import replace
 import hashlib
 import json
@@ -19,7 +20,7 @@ import numpy as np
 import pytest
 
 import scpn_neurocore
-from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec
+from sc_neurocore.spike_codec import AERSpikeCodec, WaveformCodec, probe_codec
 from scpn_neurocore import (
     DatastreamValidationError,
     SCNeuroCoreDatastreamPacket,
@@ -218,3 +219,171 @@ def test_reject_unmapped_rolling_telemetry() -> None:
         decode_datastream_payload(
             replace(packet, telemetry=telemetry).to_bridge_dict(), encoded_streams=pair
         )
+
+
+@pytest.mark.parametrize("mode", ["lossless", "lossless_rice", "spike", "waveform", "full"])
+@pytest.mark.parametrize(
+    "backend", [name for name in probe_codec("aer", "lossless").backend_choices if name != "auto"]
+)
+@pytest.mark.parametrize("missing", ["waveform", "spike_raster", "both"])
+def test_missing_samples_do_not_reach_paired_receiver(
+    mode: str, backend: str, missing: str
+) -> None:
+    """Refuse masked silence and accept a complete retry with the same timing metadata."""
+    wave = np.zeros((65, 4), dtype=np.int16)
+    wave[32, 3] = -1024
+    spikes = np.zeros(wave.shape, dtype=np.int8)
+    spikes[::8, :2] = 1
+    waveform = np.ma.array(wave, mask=False)
+    raster = np.ma.array(spikes, mask=False)
+    if missing != "spike_raster":
+        waveform[-1, -1] = np.ma.masked
+    if missing != "waveform":
+        raster[-1, -1] = np.ma.masked
+    pairs: list[tuple[bytes, bytes]] = []
+    codec = WaveformCodec(mode=mode, backend=backend)
+    aer = AERSpikeCodec(backend=backend)
+    timing = {"first_tick": 17, "sample_period_ns": 1000}
+    with pytest.raises(DatastreamValidationError, match="masked"):
+        build_datastream_packet(
+            waveform=waveform,
+            spike_raster=raster,
+            source_name="paired",
+            source_mode="fixture",
+            waveform_codec=codec,
+            aer_codec=aer,
+            metadata=timing,
+            on_encoded=pairs.append,
+        )
+    assert not pairs
+    waveform.mask = False
+    raster.mask = False
+    packet = build_datastream_packet(
+        waveform=waveform,
+        spike_raster=raster,
+        source_name="paired",
+        source_mode="fixture",
+        waveform_codec=codec,
+        aer_codec=aer,
+        metadata=timing,
+        on_encoded=pairs.append,
+    )
+    (pair,) = pairs
+    payload = packet.to_bridge_dict()
+    assert payload["metadata"] == timing
+    decoded, activity = decode_datastream_payload(payload, encoded_streams=pair, backend=backend)
+    np.testing.assert_array_equal(activity, spikes)
+    if mode in ("lossless", "lossless_rice"):
+        np.testing.assert_array_equal(decoded.waveform, wave)
+
+
+def test_callback_cannot_relabel_a_measured_pair() -> None:
+    """Retain clock bounds and channel order even if the sender reuses its metadata."""
+    samples = np.arange(16, dtype=np.int16).reshape(8, 2)
+    raster = (samples % 3 == 0).astype(np.int8)
+    channels = ["left", "right"]
+    clock = {"first_tick": 17, "uncertainty_ns": 3}
+    pairs: list[tuple[bytes, bytes]] = []
+
+    def advance(pair: tuple[bytes, bytes]) -> None:
+        """Start configuring the next acquisition while publishing this one."""
+        pairs.append(pair)
+        clock["first_tick"] += len(samples)
+        clock["uncertainty_ns"] = 5
+        channels.reverse()
+
+    packet = build_datastream_packet(
+        waveform=samples,
+        spike_raster=raster,
+        source_name="paired",
+        source_mode="fixture",
+        waveform_codec=WaveformCodec(mode="lossless", backend="python"),
+        aer_codec=AERSpikeCodec(backend="python"),
+        metadata={"clock": clock, "channels": channels},
+        on_encoded=advance,
+    )
+    (pair,) = pairs
+    payload = packet.to_bridge_dict()
+    assert payload["metadata"] == {
+        "clock": {"first_tick": 17, "uncertainty_ns": 3},
+        "channels": ["left", "right"],
+    }
+    decoded, activity = decode_datastream_payload(payload, encoded_streams=pair)
+    np.testing.assert_array_equal(decoded.waveform, samples)
+    np.testing.assert_array_equal(activity, raster)
+
+
+@pytest.mark.parametrize("hashed", [False, True])
+@pytest.mark.parametrize("field", ["metadata", "telemetry"])
+def test_bridge_export_owns_nested_values(hashed: bool, field: str) -> None:
+    """Allow consumers to edit one export without changing earlier or future receipts."""
+    samples = np.zeros((8, 2), dtype=np.int16)
+    original, pair = _capture(samples, samples, "lossless")
+    packet = replace(original, metadata={"clock": {"channel_ids": [4, 7]}})
+    first = packet.to_bridge_dict()
+    prior = json.loads(json.dumps(first))
+    edited = packet.to_bridge_dict(include_packet_hash=hashed)
+    if field == "metadata":
+        edited[field]["clock"]["channel_ids"].reverse()
+    else:
+        edited[field]["layers"]["input"]["tick_count"] = 1
+    assert first == prior
+    assert packet.packet_sha256 == prior["packet_sha256"]
+    assert packet.to_bridge_dict() == prior
+    decode_datastream_payload(first, encoded_streams=pair)
+
+
+def test_replaced_packet_owns_input_mappings() -> None:
+    """Keep replacement evidence independent of both its constructor and predecessor."""
+    data = np.zeros((8, 2), dtype=np.int16)
+    original, pair = _capture(data, data, "lossless")
+    first = original.packet_sha256
+    order = [3, 5]
+    packet = replace(original, metadata={"order": order})
+    digest = packet.packet_sha256
+    order.clear()
+    assert packet.packet_sha256 == digest
+    packet.telemetry["layers"]["input"]["tick_count"] = 2
+    packet.aer_metrics.clear()
+    packet.waveform_metrics.clear()
+    assert original.packet_sha256 == first
+    decode_datastream_payload(original.to_bridge_dict(), encoded_streams=pair)
+
+
+def test_paired_metadata_ignores_copy_hooks() -> None:
+    """Copy JSON containers even if a list subclass implements shared copies."""
+
+    class ChannelOrder(list[int]):
+        """A sender-owned list that retains its identity when copied."""
+
+        def __deepcopy__(self, memo: dict[int, Any]) -> "ChannelOrder":
+            """Simulate an application that shares channel order across copies."""
+            return self
+
+    samples = np.zeros((8, 2), dtype=np.int16)
+    original, _ = _capture(samples, samples, "lossless")
+    order = ChannelOrder([0, 1])
+    packet = replace(original, metadata={"layout": (order, order)})
+    digest = packet.packet_sha256
+    next_order = deepcopy(order)
+    next_order.reverse()
+    assert order == [1, 0]
+    assert packet.metadata["layout"] == ([0, 1], [0, 1])
+    assert packet.packet_sha256 == digest
+
+
+def test_deep_metadata_round_trip() -> None:
+    """Keep deeply nested JSON independent and reject a circular acquisition record."""
+    samples = np.zeros((8, 2), dtype=np.int16)
+    original, _ = _capture(samples, samples, "lossless")
+    channels: list[Any] = [1, 2]
+    layout = channels
+    for _ in range(550):
+        layout = [layout]
+    packet = replace(original, metadata={"layout": layout})
+    expected = json.dumps(layout)
+    channels.reverse()
+    assert json.dumps(packet.to_bridge_dict()["metadata"]["layout"]) == expected
+    channels.append(channels)
+    with pytest.raises(DatastreamValidationError, match="nesting"):
+        replace(original, metadata={"layout": channels}).to_bridge_dict()

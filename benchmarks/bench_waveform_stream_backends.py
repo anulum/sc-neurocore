@@ -29,6 +29,7 @@ from sc_neurocore.spike_codec import LosslessStreamDecoder, LosslessStreamEncode
 
 _CASES = ((1, 1, 17), (8, 3, 173), (8, 8, 173), (64, 64, 173))
 _SOURCES = (
+    "src/sc_neurocore/spike_codec/_observations.py",
     "Cargo.lock",
     "benchmarks/bench_isi_codec.py",
     "benchmarks/bench_predictive_codec.py",
@@ -155,6 +156,7 @@ def main() -> None:
         "installed_sha256": {
             module: _module_hash(module)
             for module in (
+                "sc_neurocore.spike_codec._observations",
                 "sc_neurocore.spike_codec.waveform_stream",
                 "sc_neurocore_engine.sc_neurocore_engine",
             )

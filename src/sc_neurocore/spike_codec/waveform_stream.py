@@ -44,6 +44,7 @@ from typing import Any, SupportsIndex, cast
 
 import numpy as np
 
+from ._observations import observed_array
 from ._waveform_gpu import open_gpu_encoder
 
 PROB_BITS = 12
@@ -98,10 +99,10 @@ def detect_adc_bits(samples: np.ndarray[Any, Any], backend: str = "auto") -> int
     Raises
     ------
     ValueError
-        For non-integer samples or samples outside the int16 range.
+        For masked or non-integer samples or values outside the int16 range.
     """
     _validate_cpu_backend(backend)
-    flat = _integer_samples(np.asarray(samples), "ADC detection").reshape(-1)
+    flat = _integer_samples(observed_array(samples), "ADC detection").reshape(-1)
     native = _native(backend, "waveform_codec_detect_adc_bits")
     if native is not None:
         return int(native.waveform_codec_detect_adc_bits(flat))
@@ -617,7 +618,7 @@ def _integer_samples(array: np.ndarray[Any, Any], operation: str) -> np.ndarray[
 
 def _window(window: np.ndarray[Any, Any], channels: int) -> np.ndarray[Any, Any]:
     """Check the frame-major layout and normalise to lossless int16 input."""
-    array = np.asarray(window)
+    array = observed_array(window)
     if array.ndim != 2 or array.shape[1] != channels:
         raise ValueError(f"window must be (samples, {channels})")
     return _integer_samples(array, "lossless coding")
@@ -699,7 +700,7 @@ class LosslessStreamEncoder:
         Raises
         ------
         ValueError
-            For a malformed window or a sample that contradicts the stream's ADC levels
+            For a malformed window, a masked sample or a value outside the ADC levels
             (the encoder state is then unchanged).
         """
         return bytes(self._coder.encode(_window(window, self.channels)))

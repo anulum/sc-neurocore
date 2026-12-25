@@ -204,7 +204,8 @@ def encode_recording_windows(
         Codec and expected geometry, including the final window size.
     windows : Iterable[Samples]
         Consecutive sample windows in the exact order and sizes declared by
-        the header. A shape or count mismatch aborts publication.
+        the header. A shape or count mismatch aborts publication. Masked
+        samples are invalid because the file cannot mark missing observations.
     source : Path | None, default=None
         Optional on-disk input, for refusing input/output aliasing.
     backend : str, default="auto"
@@ -229,6 +230,8 @@ def encode_recording_windows(
     ValueError
         The codec options violate it.
     """
+    import numpy as np
+
     from .routes import make_file_encoder
 
     if max_output_bytes is not None and (
@@ -246,6 +249,8 @@ def encode_recording_windows(
             if window.shape != (rows, header.channels):
                 raise ValueError("recording window does not match the declared geometry")
             with refused_as("codec_samples"):
+                if np.ma.is_masked(window):
+                    raise ValueError("recording window contains masked samples")
                 packet = encoder.encode(window)
             if (
                 max_output_bytes is not None

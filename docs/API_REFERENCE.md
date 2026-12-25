@@ -8749,7 +8749,8 @@ header : CodecFileHeader
     Codec and expected geometry, including the final window size.
 windows : Iterable&#91;Samples&#93;
     Consecutive sample windows in the exact order and sizes declared by
-    the header. A shape or count mismatch aborts publication.
+    the header. A shape or count mismatch aborts publication. Masked
+    samples are invalid because the file cannot mark missing observations.
 source : Path | None, default=None
     Optional on-disk input, for refusing input/output aliasing.
 backend : str, default="auto"
@@ -50738,6 +50739,50 @@ Processes voxel grids using SC attention.
 
 ---
 
+## Module `spike_codec._observations`
+
+### Function `observed_array(samples)`
+Return sample values only if every observation is present.
+
+Parameters
+----------
+samples : np.ndarray&#91;Any, Any&#93;
+    Raster or waveform supplied to an encoder or ADC detector.
+
+Returns
+-------
+np.ndarray&#91;Any, Any&#93;
+    Values in their original shape and dtype.
+
+Raises
+------
+ValueError
+    A mask marks at least one sample as missing.
+
+---
+
+## Module `spike_codec._pcm`
+
+### Function `pcm16_data_size(source)`
+Check PCM16 format chunks and return the declared audio size.
+
+Parameters
+----------
+source : BinaryIO
+    Seekable WAV file positioned at the first audio byte by wave.open.
+
+Returns
+-------
+int
+    Number of bytes in the data chunk, with the audio position restored.
+
+Raises
+------
+ValueError
+    The sampling clock, channel layout or declared precision is invalid.
+
+---
+
 ## Module `spike_codec._waveform_container`
 
 ### Class `NativeWaveformOptions`
@@ -51770,7 +51815,7 @@ int
 Raises
 ------
 ValueError
-    For non-integer samples or samples outside the int16 range.
+    For masked or non-integer samples or values outside the int16 range.
 
 ---
 

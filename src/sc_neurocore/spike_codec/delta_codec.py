@@ -18,6 +18,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
+from ._observations import observed_array
 from .codec import CompressionResult, SpikeCodec, _ENGINE, _dimension, _installed_native_extension
 
 _HEADER = struct.Struct("!4sHH")
@@ -176,10 +177,10 @@ class DeltaSpikeCodec:
         Raises
         ------
         ValueError
-            If the input is nonbinary or the shape or grouping cannot be encoded.
+            If a sample is masked or nonbinary, or the shape or grouping is invalid.
         """
         size = _group_size(self.group_size)
-        raster = np.asarray(spikes)
+        raster = observed_array(spikes)
         rows, channels = map(_dimension, raster.shape)
         groups = _group_count(channels, size)
         if self._engine is None or raster.dtype != np.int8:

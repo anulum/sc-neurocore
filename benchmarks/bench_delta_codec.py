@@ -227,6 +227,7 @@ def _compare(args: argparse.Namespace) -> None:
             for size in args.group_size:
                 rows.append(_benchmark_row(raster, raster_file, label, size, args))
     modules = (
+        "sc_neurocore.spike_codec._observations",
         "sc_neurocore.spike_codec.delta_codec",
         "sc_neurocore.spike_codec.codec",
         "sc_neurocore.spike_codec.isi_packet",

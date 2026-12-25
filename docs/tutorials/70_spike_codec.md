@@ -16,6 +16,10 @@ all eight families, their 18 variants and actual native-component availability.
 The [wire reference](../reference/spike_codec_wire_formats.md) records the
 metadata, state and compatibility requirements for each interface.
 
+Before encoding a NumPy masked array, check `np.ma.is_masked(samples)`.
+If it returns true, resolve the missing observations at the source.
+Calling `np.asarray` first would discard the mask and expose the hidden values.
+
 ## The Bandwidth Problem
 
 Raw bit rate is channel count × sample rate × bits per sample. An

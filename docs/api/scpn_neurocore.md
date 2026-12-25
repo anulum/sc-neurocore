@@ -55,6 +55,21 @@ compressed streams, telemetry summaries, an optional QPU artifact hash
 and optional optimiser observations. Keep the encoded bytes separately
 if a consumer needs to decode them.
 
+The packet copies its input mappings, including nested clock records and
+channel lists, before calling `on_encoded`. The sender may then reuse its
+metadata for the next acquisition. Each `to_bridge_dict()` call returns
+an independent mapping. Editing an export leaves the packet and earlier
+exports unchanged. Treat the packet's own dictionaries as read-only.
+The digest covers the exported snapshot and does not certify a physical
+clock calibration.
+
+A recorded zero and a missing observation have different meanings.
+If either NumPy input contains a masked sample, the builder raises
+`DatastreamValidationError` before encoding either stream or calling
+`on_encoded`. A masked array with no missing values is accepted.
+Resolve missing samples before conversion because `np.asarray` discards
+the mask.
+
 The default waveform mode is `spike`. For exact waveform samples, pass
 `WaveformCodec(mode="lossless")` or `WaveformCodec(mode="lossless_rice")`
 from `sc_neurocore.spike_codec`. Both modes require real, finite integer

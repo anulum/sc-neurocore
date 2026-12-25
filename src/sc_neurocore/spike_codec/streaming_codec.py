@@ -18,6 +18,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
+from ._observations import observed_array
 from .codec import CompressionResult, _dimension, _ENGINE, _installed_native_extension
 from .raster_frame import (
     _MAGIC,
@@ -74,7 +75,7 @@ def _window(value: int) -> int:
 
 
 def _raster(value: np.ndarray[Any, Any], row_limit: int = 0xFFFFFFFF) -> np.ndarray[Any, Any]:
-    raster = np.asarray(value)
+    raster = observed_array(value)
     if raster.ndim != 2:
         raise ValueError("raster must have shape (time, channels)")
     rows, channels = raster.shape
@@ -145,7 +146,7 @@ class StreamingSpikeCodec:
         Raises
         ------
         ValueError
-            If the samples, dimensions or window size cannot be encoded.
+            If any sample is masked or the raster or window size cannot be encoded.
         """
         window = _window(self.window_size)
         samples = _binary(_raster(spikes))
@@ -207,6 +208,7 @@ class StreamingSpikeCodec:
         ----------
         window : ndarray
             A time-by-channel raster with at most 65535 rows and channels.
+            Masked samples raise ValueError.
 
         Returns
         -------
@@ -249,6 +251,7 @@ class StreamingSpikeCodec:
         ----------
         chunks : iterable of ndarray
             Binary time-by-channel chunks with a constant channel count.
+            A masked sample raises ValueError before any part of its chunk is used.
 
         Yields
         ------

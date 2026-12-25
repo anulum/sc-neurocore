@@ -291,6 +291,7 @@ def _compare(args: argparse.Namespace) -> None:
             }
         )
     modules = [
+        "sc_neurocore.spike_codec._observations",
         "sc_neurocore.spike_codec.predictive_codec",
         "sc_neurocore.spike_codec._predictive_kernels",
         "sc_neurocore.spike_codec.codec",

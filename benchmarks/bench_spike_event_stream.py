@@ -31,6 +31,7 @@ from sc_neurocore.spike_codec import SpikeEventDecoder, SpikeEventEncoder, Spike
 
 _BACKENDS = ("python", "rust")
 _SOURCES = (
+    "src/sc_neurocore/spike_codec/_observations.py",
     "src/sc_neurocore/spike_codec/_pcm.py",
     "Cargo.lock",
     "engine/Cargo.toml",
@@ -234,6 +235,7 @@ def main() -> None:
         "installed_sha256": {
             name: _module_hash(name)
             for name in (
+                "sc_neurocore.spike_codec._observations",
                 "sc_neurocore.spike_codec._pcm",
                 "sc_neurocore.spike_codec.spike_events",
                 "sc_neurocore_engine.sc_neurocore_engine",

@@ -895,7 +895,7 @@
 "src/sc_neurocore/spike_codec/_waveform_gpu.py" = { DOC203 = 1 }
 "src/sc_neurocore/spike_codec/aer_codec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/spike_codec/catalogue_types.py" = { DOC105 = 1, DOC601 = 4, DOC603 = 4 }
-"src/sc_neurocore/spike_codec/codec.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC501 = 2, DOC503 = 2 }
+"src/sc_neurocore/spike_codec/codec.py" = { DOC101 = 3, DOC103 = 3, DOC105 = 1, DOC201 = 2, DOC203 = 3, DOC501 = 1, DOC503 = 1 }
 "src/sc_neurocore/spike_codec/delta_codec.py" = { DOC101 = 1, DOC103 = 1, DOC105 = 2, DOC203 = 2, DOC601 = 1, DOC603 = 1 }
 "src/sc_neurocore/spike_codec/isi_packet.py" = { DOC101 = 1, DOC103 = 1, DOC201 = 1, DOC203 = 1 }
 "src/sc_neurocore/spike_codec/registry.py" = { DOC105 = 2, DOC203 = 1, DOC501 = 1, DOC503 = 1 }

@@ -17,6 +17,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
+from ._observations import observed_array
 from .aer_packet import _EVENTS, _SILENCES, _Raster, _decode, _encode
 from .codec import CompressionResult, _ENGINE, _dimension, _installed_native_extension
 
@@ -118,10 +119,10 @@ class AERSpikeCodec:
         Raises
         ------
         ValueError
-            If samples or dimensions cannot be represented.
+            If a sample is masked or the raster cannot be represented.
         """
         timestamp, neuron = _widths(self.timestamp_bits, self.neuron_bits)
-        raster = np.asarray(spikes)
+        raster = observed_array(spikes)
         if raster.ndim != 2:
             raise ValueError("AER raster must have shape (time, channels)")
         rows, channels = map(_dimension, raster.shape)

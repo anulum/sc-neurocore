@@ -12,6 +12,17 @@ The catalogue covers eight families and 18 variants for binary spike rasters,
 numeric electrode waveforms, stateful lossless streams and detected events
 with band power. Each family defines its own decoder contract.
 
+For NPY recording files, `open_recording_source` and `encode_recording`
+check that the file contains exactly the declared array before mapping
+samples. A short payload raises `ValueError` with both byte counts before
+the first progress callback. The destination remains unchanged.
+
+All eight families require observed samples. A NumPy masked array with
+a clear mask produces the same packets as its underlying array. A masked
+value raises `ValueError` before encoding. The two stateful encoders
+retain their previous state, so callers can retry the same window with
+complete data. ADC width detection also rejects masked samples.
+
 The [recording codec commands](../guides/spike_codec_cli.md) use these
 interfaces for file discovery, encoding, decoding, verification and timing.
 Use the [recording codec installation profiles](../guides/install_profiles.md#recording-codec-installation)

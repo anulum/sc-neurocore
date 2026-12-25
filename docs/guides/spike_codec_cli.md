@@ -76,10 +76,13 @@ reports the adapters and complete processing times.
 ## Encode, verify and decode
 
 A numeric NPY input has time rows and channel columns. A one-dimensional
-array is a single channel. Supply exactly one array per file. Conversion
-rejects trailing bytes, including a second concatenated array. Raster
-codecs take binary values. For example,
-encode an existing raster and decode it back to NPY:
+array is a single channel. Supply exactly one nonempty array per file.
+The reader checks the payload size before mapping it. A short recording
+reports the available and declared byte counts. Extra bytes, including a
+second array, are rejected. Numeric headers can occupy up to 4096 bytes.
+For NPY version 3, use an ASCII numeric descriptor.
+
+Raster codecs take binary values. To encode a raster and decode it back to NPY, run
 
 ```bash
 sc-neurocore codec encode raster.npy raster.sc-codec --codec isi --variant lossless
@@ -145,6 +148,17 @@ even when a WAV file declares a rate of 1 Hz.
 The windowed writer copies the codec options before it reads the first
 window. Changing the original options in a progress callback leaves the
 saved header and the returned recording metadata unchanged.
+
+When calling `encode_recording_windows`, supply a value for each sample.
+The recording format has no marker for missing observations. A NumPy
+masked array is accepted when its mask is clear. If any value is masked,
+the writer rejects that window before reporting its progress and discards
+the pending file. Earlier progress callbacks may already have run.
+
+The direct codec methods enforce the same rule. For
+`StreamingSpikeCodec.iter_compress`, the check covers the entire incoming
+chunk before it contributes to any frame. Frames already yielded from
+earlier chunks remain with the caller.
 
 For every framed codec, the last progress callback can report every row
 before the reader checks the file digest and the end of input. For example,

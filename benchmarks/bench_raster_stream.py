@@ -227,6 +227,7 @@ def _compare(args: argparse.Namespace) -> None:
                 case = _Case(raster, window, args.chunk_size)
                 rows.append(_compare_row(case, label, raster_file, args))
     modules = (
+        "sc_neurocore.spike_codec._observations",
         "sc_neurocore.spike_codec.streaming_codec",
         "sc_neurocore.spike_codec.raster_frame",
         "sc_neurocore_engine.sc_neurocore_engine",

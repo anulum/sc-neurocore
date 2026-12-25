@@ -13,6 +13,10 @@ components used by those interfaces. The [catalogue API](../api/spike_codec.md)
 is the machine-readable discovery surface. Its descriptions do not select a
 backend or certify decoder security, hardware support or performance.
 
+The packet formats carry no missing-value mask. Python encoders check
+for masked observations before passing samples to the selected backend.
+A zero is a recorded value, including a silent raster cell.
+
 All integer fields below are unsigned and big-endian unless stated otherwise.
 T means time rows and N means channels. Raster samples are binary; timestamps
 are zero-based sample indices. Sampling rate, channel identifiers and original

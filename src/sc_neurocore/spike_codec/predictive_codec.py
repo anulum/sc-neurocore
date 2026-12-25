@@ -25,6 +25,7 @@ from typing import Any
 
 import numpy as np
 
+from ._observations import observed_array
 from ._predictive_kernels import (
     _LFSR_MASK as _LFSR_MASK,
     _RatePredictor as _RatePredictor,
@@ -84,7 +85,7 @@ else:
 
 def _binary_raster(spikes: np.ndarray[Any, Any]) -> np.ndarray[Any, Any]:
     """Validate samples before narrowing their representation to int8."""
-    raster = np.asarray(spikes)
+    raster = observed_array(spikes)
     if raster.ndim != 2 or raster.dtype.kind not in "biuf":
         raise ValueError("Predictive codec needs a two-dimensional binary raster")
     _dimension(raster.shape[0])
@@ -261,7 +262,8 @@ class PredictiveSpikeCodec:
         Parameters
         ----------
         spikes : np.ndarray[Any, Any]
-            Binary raster of shape ``(T, N)``, int8 or bool.
+            Binary raster of shape ``(T, N)``, int8 or bool. Masked samples raise
+            ValueError before the predictor processes the raster.
 
         Returns
         -------

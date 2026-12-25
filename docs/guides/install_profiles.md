@@ -542,7 +542,10 @@ that both Python packages resolve inside the active environment. It runs
 `sc-neurocore codec discover` with and without `--probe` and compares all
 eight families and 18 ordered availability reports against the installed
 API. Both profiles run the [paired receiver](../api/scpn_neurocore.md#decode-both-streams-together)
-tests, including inconsistent metrics, rolling telemetry and sample limits.
+tests, including inconsistent metrics, rolling telemetry, sample limits and
+rejection of masked observations before the sender publishes either stream.
+They also verify that reusing a sender's clock record or editing a receiver's
+copy preserves the original packet and its channel order.
 
 The separate [SCPN bridge](../api/scpn_neurocore.md#retain-and-verify-both-compressed-streams)
 check transfers only `packet.json`, `waveform.bin` and `events.bin` for each

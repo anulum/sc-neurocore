@@ -24,6 +24,7 @@ from sc_neurocore.edge.telemetry import LayerTelemetry
 from sc_neurocore.optimizer.surrogate_sc_optimizer import BenchmarkObservation
 from sc_neurocore.spike_codec.aer_codec import AERCompressionResult, AERSpikeCodec
 from sc_neurocore.spike_codec.waveform_codec import WaveformCodec, WaveformCompressionResult
+from scpn_neurocore._packet_values import snapshot
 from scpn_neurocore.bridge import QPUBridgeArtifact, SOURCE_MODES
 
 SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION = "scpn_neurocore.datastream.v1"
@@ -37,6 +38,14 @@ del _HISTORY
 
 class DatastreamValidationError(ValueError):
     """Raised when a datastream packet cannot be trusted by SCPN consumers."""
+
+
+def _snapshot(value: Any) -> Any:
+    """Translate circular or excessively deep evidence into a packet validation error."""
+    try:
+        return snapshot(value)
+    except RecursionError as exc:
+        raise DatastreamValidationError("invalid packet metadata nesting") from exc
 
 
 @dataclass(frozen=True)
@@ -59,13 +68,19 @@ class SCNeuroCoreDatastreamPacket:
     optimiser_observation: dict[str, int | float | str | bool] | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    def __post_init__(self) -> None:
+        """Detach mutable evidence before the publisher can reuse its input buffers."""
+        for name, value in vars(self).items():
+            if isinstance(value, dict):
+                object.__setattr__(self, name, _snapshot(value))
+
     @property
     def packet_sha256(self) -> str:
         """Stable hash of the JSON-compatible datastream payload."""
         return _canonical_payload_sha256(self.to_bridge_dict(include_packet_hash=False))
 
     def to_bridge_dict(self, *, include_packet_hash: bool = True) -> dict[str, Any]:
-        """Return the SCPN bridge packet mapping."""
+        """Return an independent mapping with an optional digest of that exact snapshot."""
         payload: dict[str, Any] = {
             "schema_version": SC_NEUROCORE_DATASTREAM_SCHEMA_VERSION,
             "source_name": self.source_name,
@@ -81,15 +96,13 @@ class SCNeuroCoreDatastreamPacket:
             },
             "waveform_metrics": dict(self.waveform_metrics),
             "aer_metrics": dict(self.aer_metrics),
-            "telemetry": self.telemetry,
+            "telemetry": _snapshot(self.telemetry),
             "qpu_artifact_sha256": self.qpu_artifact_sha256,
-            "optimiser_observation": (
-                None if self.optimiser_observation is None else dict(self.optimiser_observation)
-            ),
-            "metadata": dict(self.metadata),
+            "optimiser_observation": _snapshot(self.optimiser_observation),
+            "metadata": _snapshot(self.metadata),
         }
         if include_packet_hash:
-            payload["packet_sha256"] = self.packet_sha256
+            payload["packet_sha256"] = _canonical_payload_sha256(payload)
         return payload
 
 
@@ -109,18 +122,18 @@ def build_datastream_packet(
 ) -> SCNeuroCoreDatastreamPacket:
     """Build an evidence packet from matching waveform and spike matrices.
 
-    Both lossless modes require finite integer-valued samples in the signed
-    16-bit range before conversion. The packet contains hashes and metrics
-    for the two encoded streams. It does not embed their bytes.
-    Supply ``on_encoded`` to receive the original (waveform, AER) byte pair
-    once the packet validates. Callback exceptions propagate to the caller.
+    Masked samples in either input raise DatastreamValidationError before
+    encoding. Lossless waveform modes require integer values in int16 range.
+    The packet stores hashes and metrics. Only ``on_encoded`` receives the
+    original (waveform, AER) bytes after validation. Callback errors propagate.
     """
     if source_mode not in SOURCE_MODES:
         raise DatastreamValidationError(f"unsupported source_mode {source_mode!r}")
+    if np.ma.is_masked(waveform) or np.ma.is_masked(spike_raster):
+        raise DatastreamValidationError("paired inputs contain masked samples")
     wave_codec = waveform_codec or WaveformCodec(mode="spike")
-    waveform_array = _validate_waveform(
-        waveform, lossless=wave_codec.mode in ("lossless", "lossless_rice")
-    )
+    lossless = wave_codec.mode in ("lossless", "lossless_rice")
+    waveform_array = _validate_waveform(waveform, lossless=lossless)
     spikes = _validate_spike_raster(spike_raster)
     if waveform_array.shape != spikes.shape:
         raise DatastreamValidationError(

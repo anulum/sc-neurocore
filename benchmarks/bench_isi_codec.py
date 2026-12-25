@@ -227,7 +227,7 @@ def main() -> None:
         "timing_source_sha256": _hash(Path(__file__).with_name("isi_codec_timing.py")),
         "python_codec_sha256": {
             name: _module_hash(f"sc_neurocore.spike_codec.{name}")
-            for name in ("codec", "entropy", "isi_packet")
+            for name in ("_observations", "codec", "entropy", "isi_packet")
         },
         "dataset": "synthetic" if args.shd is None else "Spiking Heidelberg Digits",
         "dataset_sha256": None if args.shd is None else _hash(args.shd),

@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6110
+expected_file_count = 6115
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24471,3 +24471,23 @@ rationale = "Check PCM acquisition with the installed codec package."
 [[file]]
 path = "tests/test_pcm16_layout.py"
 rationale = "Exercise WAV layout validation across the three recording entry points."
+
+[[file]]
+path = "src/sc_neurocore/spike_codec/_observations.py"
+rationale = "Reject missing observations before converting input arrays."
+
+[[file]]
+path = "src/scpn_neurocore/_packet_values.py"
+rationale = "Copy mutable packet values without invoking user copy hooks."
+
+[[file]]
+path = "tests/test_codec_numeric_input.py"
+rationale = "Exercise array file bounds before mapping recording data."
+
+[[file]]
+path = "tests/test_codec_observations.py"
+rationale = "Check missing values before conversion and stream state updates."
+
+[[file]]
+path = "tests/test_codec_window_masks.py"
+rationale = "Keep masked cells out of raster and waveform windows."

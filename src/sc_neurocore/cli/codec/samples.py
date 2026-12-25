@@ -14,6 +14,9 @@ import wave
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
+from io import BytesIO
+from math import prod
+from os import fstat
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryFile
@@ -44,6 +47,51 @@ class SampleInput:
     sample_rate_hz: int | None
     windows: Callable[[Iterable[int]], Iterator[Samples]]
     dtype: str | None = None
+
+
+def _numeric_input(path: Path) -> Samples:
+    """Check the declared payload against the open file before requesting a mapping."""
+    with path.open("rb") as stream:
+        version = np.lib.format.read_magic(stream)
+        if version not in ((1, 0), (2, 0), (3, 0)):
+            raise ValueError("unsupported NPY version")
+        width = 2 if version == (1, 0) else 4
+        prefix = stream.read(width)
+        if len(prefix) != width:
+            raise ValueError("truncated NPY header length")
+        size = int.from_bytes(prefix, "little")
+        if size > 4096:
+            raise ValueError("NPY header size exceeds 4096 bytes")
+        header = stream.read(size)
+        # Version 3 shares version 2 framing. Numeric descriptors use only ASCII.
+        if version == (3, 0) and not header.isascii():
+            raise ValueError("expected an ASCII numeric NPY header")
+        reader = (
+            np.lib.format.read_array_header_1_0
+            if width == 2
+            else np.lib.format.read_array_header_2_0
+        )
+        shape, fortran, dtype = reader(BytesIO(prefix + header), max_header_size=4096)
+        if len(shape) not in (1, 2) or dtype.kind not in "biuf":
+            raise RecordingRefusal(
+                "npy_shape", "NPY input must be a one- or two-dimensional numeric array"
+            )
+        if any(type(n) is not int or n <= 0 for n in shape):
+            raise RecordingRefusal("geometry_limits", "NPY dimensions must be positive integers")
+        offset = stream.tell()
+        available = fstat(stream.fileno()).st_size - offset
+        expected = prod(shape) * dtype.itemsize
+        if available < expected:
+            raise ValueError(
+                f"truncated NPY input: {available} data bytes available, {expected} declared"
+            )
+        if available > expected:
+            raise RecordingRefusal(
+                "npy_trailing", "NPY input has trailing bytes after the sample array"
+            )
+        return np.memmap(
+            stream, dtype=dtype, mode="r", offset=offset, shape=shape, order="F" if fortran else "C"
+        )
 
 
 def _npy_windows(array: Samples, sizes: Iterable[int]) -> Iterator[Samples]:
@@ -185,16 +233,7 @@ def open_sample_input(
         )
     if suffix == ".npy":
         with refused_as("npy_unreadable", *_NPY_HEADER_FAULTS):
-            array = np.lib.format.open_memmap(path, mode="r", max_header_size=4096)
-        if array.ndim not in (1, 2) or array.dtype.kind not in "biuf":
-            raise RecordingRefusal(
-                "npy_shape", "NPY input must be a one- or two-dimensional numeric array"
-            )
-        expected = array.offset + array.nbytes
-        if path.stat().st_size > expected:
-            raise RecordingRefusal(
-                "npy_trailing", "NPY input has trailing bytes after the sample array"
-            )
+            array = _numeric_input(path)
         shaped = array[:, None] if array.ndim == 1 else array
         yield SampleInput(
             shaped.shape[0],

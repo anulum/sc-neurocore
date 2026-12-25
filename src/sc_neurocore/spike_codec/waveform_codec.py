@@ -42,6 +42,7 @@ from typing import Any
 
 import numpy as np
 
+from ._observations import observed_array
 from .waveform_compression import compress_section, section_method
 from .waveform_compression import inflate as _inflate
 from ._waveform_container import NativeWaveformOptions, has_optional_module, native_container
@@ -301,9 +302,10 @@ class WaveformCodec:
         Raises
         ------
         ValueError
-            If the array is not a finite non-empty matrix, or, in ``lossless``
-            mode, if a sample is not an integer in the int16 range.
+            If any sample is masked, the matrix is empty or nonfinite, or
+            ``lossless`` mode receives a value outside the int16 integers.
         """
+        waveform = observed_array(waveform)
         if self._container is not None:
             return self._compress_native(waveform)
         if self.mode == "lossless":

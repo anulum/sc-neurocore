@@ -19,6 +19,7 @@ from typing import Any, Protocol, cast
 
 import numpy as np
 
+from ._observations import observed_array
 from .isi_packet import decode_packet, encode_packet
 from .wire_fields import uint32_field
 
@@ -160,7 +161,13 @@ class SpikeCodec:
         -------
         tuple of bytes and CompressionResult
             Wire packet and statistics for the original shape and encoded events.
+
+        Raises
+        ------
+        ValueError
+            If any sample is masked or the raster cannot be encoded.
         """
+        spikes = observed_array(spikes)
         rows, channels = map(_dimension, spikes.shape)
         precision = self._precision(rows)
         if self.entropy not in _ENTROPY_MODES:

@@ -41,6 +41,7 @@ from typing import Any, SupportsIndex
 
 import numpy as np
 
+from ._observations import observed_array
 from .waveform_stream import (
     _PROB_INIT,
     STREAM_BACKENDS,
@@ -484,7 +485,7 @@ _TIMINGS = ("bin", "sample")
 
 
 def _window(window: np.ndarray[Any, Any], channels: int) -> np.ndarray[Any, Any]:
-    array = np.asarray(window)
+    array = observed_array(window)
     if array.ndim != 2 or array.shape[1] != channels:
         raise ValueError(f"window must be (samples, {channels})")
     return _integer_samples(array, "spike-event coding")
@@ -612,7 +613,8 @@ class SpikeEventEncoder:
         Raises
         ------
         ValueError
-            For a malformed window.
+            For a malformed window or any masked sample. The encoder state
+            is unchanged when a sample is masked.
         """
         return bytes(self._coder.encode(_window(window, self.channels)))
 

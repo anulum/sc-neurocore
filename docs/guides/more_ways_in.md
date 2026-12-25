@@ -88,7 +88,9 @@ Technical overview: [Studio Guide](https://anulum.github.io/sc-neurocore/studio/
 Open **Recordings** in the standalone web workbench or desktop application.
 Choose a NumPy array, PCM16 WAV, sorted event CSV, legacy BCI RLE, or an
 existing `.sc-codec` file. **Inspect** shows the sample count, channels and
-sample rate. Select **Legacy BCI RLE** explicitly for a legacy recording.
+sample rate. For WAV, use 16 bits per sample and two bytes per channel
+in each frame. Extensible WAV must specify 16 valid bits.
+Select **Legacy BCI RLE** explicitly for a legacy recording.
 For event CSV and legacy BCI RLE, supply the original sample and channel counts.
 Put the event CSV header `sample,channel` on its own line. Use at most 64
 characters for the header, counting LF or CRLF as one character. List
