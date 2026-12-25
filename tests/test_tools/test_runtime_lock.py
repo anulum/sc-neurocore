@@ -39,7 +39,9 @@ def test_the_committed_lock_is_what_the_export_writes() -> None:
     committed = (ROOT / LOCK).read_text(encoding="utf-8")
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     rendered = render_export(tomllib.loads(committed)["packages"], project)
+    # REUSE-IgnoreStart
     assert rendered.startswith("# SPDX-License-Identifier: AGPL-3.0-or-later\n")
+    # REUSE-IgnoreEnd
     assert year_problem(rendered) is None
     assert settled_text(rendered, ROOT / LOCK) == committed
 
