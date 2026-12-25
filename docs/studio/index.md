@@ -69,7 +69,8 @@ semicolons. A place inside a field is written with dots, as in `params.tau`.
 
 An equation, threshold or reset that the reader refuses is answered with the
 reason and the text to repair, for example
-`Invalid equation syntax: 'v >'`. Every route that runs equations gives it.
+`Invalid equation syntax: 'v >'`. Every route that runs equations gives it, the
+precision comparison included.
 
 ## Share links
 

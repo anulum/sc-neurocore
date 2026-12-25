@@ -2271,6 +2271,7 @@ jobs:
             tests/test_studio_progress_heatmap_progress.py \
             tests/test_studio_precision_compare.py::test_precision_route_reports_missing_compiler_as_503 \
             tests/test_studio_precision_compare.py::test_precision_route_returns_contract_metadata_and_refuses_clamps
+          python -m coverage combine
           python -m coverage json -o "$namespace/coverage.json"
           python -m coverage report
           # Retain the router's observed statements for the cross-shard union.
@@ -2316,11 +2317,8 @@ jobs:
           export COVERAGE_FILE="$namespace/.coverage"
           export COVERAGE_RCFILE=tests/studio_precision_compare.coveragerc
           command -v gcc
-          # The full suite still runs the two synthetic fault tests.
           python -m coverage run -m pytest --no-cov -q \
             --basetemp="$namespace/pytest" --junitxml="$namespace/cases.xml" \
-            --deselect=tests/test_studio_precision_compare.py::test_compiler_configuration_fault_has_an_authored_http_reason\
-            --deselect=tests/test_studio_precision_compare.py::test_native_command_failures_are_bounded \
             tests/test_studio_precision_compare.py \
             tests/test_hdl_gen/test_hardware_name_refusal.py
           python -m coverage json -o "$namespace/coverage.json"

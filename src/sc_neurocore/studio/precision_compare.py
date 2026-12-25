@@ -47,6 +47,7 @@ from sc_neurocore.compiler.signed_literals import signed_numeric_literal
 from sc_neurocore.compiler.verilog_compiler_config import Q88
 from sc_neurocore.hdl_gen import HardwareNameRefused
 from sc_neurocore.neurons.equation_builder import EquationNeuron, from_equations
+from sc_neurocore.neurons.equation_refusals import EquationRefusal
 from sc_neurocore.studio.analysis_contract import (
     MODEL_DEFINED_UNIT,
     MetricContract,
@@ -108,6 +109,31 @@ def resolve_word_format(q_format: str) -> tuple[int, int]:
     if not MIN_DATA_WIDTH <= parsed.total_bits <= MAX_DATA_WIDTH:
         raise _input_error("q_format", _word_width_reason(q_format, parsed.total_bits))
     return parsed.total_bits, parsed.fraction_bits
+
+
+def _read_neuron(
+    equations: Sequence[str],
+    threshold: str | None,
+    reset: str | None,
+    params: Mapping[str, float] | None,
+    init: Mapping[str, float] | None,
+    dt: float,
+) -> EquationNeuron:
+    """Build the neuron of a request, or refuse its texts with the reader's reason."""
+    try:
+        return from_equations(
+            *equations,
+            threshold=threshold,
+            reset=reset if reset else None,
+            params=dict(params) if params else None,
+            init=dict(init) if init else None,
+            dt=dt,
+            method="euler",
+        )
+    except EquationRefusal as refusal:
+        raise _input_error("equations", str(refusal)) from refusal
+    except (ValueError, TypeError, SyntaxError, KeyError) as exc:
+        raise _input_error("equations", "equations could not be parsed") from exc
 
 
 def _encode(q: Q88, value: float) -> int:
@@ -433,18 +459,7 @@ def precision_compare(
         raise _input_error("q_format", _word_width_reason(q_format, data_width))
     q = Q88(data_width=data_width, fraction=fraction, overflow=overflow, rounding=rounding)
     q_label = parsed.q_label
-    try:
-        neuron = from_equations(
-            *equations,
-            threshold=threshold,
-            reset=reset if reset else None,
-            params=dict(params) if params else None,
-            init=dict(init) if init else None,
-            dt=dt,
-            method="euler",
-        )
-    except (ValueError, TypeError, SyntaxError, KeyError) as exc:
-        raise _input_error("equations", "equations could not be parsed") from exc
+    neuron = _read_neuron(equations, threshold, reset, params, init, dt)
     arithmetic_refusal = "fixed-point arithmetic configuration is unsupported"
     if data_width > MAX_DATA_WIDTH:
         arithmetic_refusal = _word_width_reason(q_format, data_width)

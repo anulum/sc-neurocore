@@ -8,10 +8,15 @@
 
 [run]
 branch = True
+# The route without a compiler runs in a child process with its own search path.
+patch = subprocess
 include =
     */src/sc_neurocore/studio/api/simulation.py
 
 [report]
+# A test starts a Studio from a copy of the source; only the file of this checkout is judged.
+include =
+    src/sc_neurocore/studio/api/simulation.py
 fail_under = 100
 show_missing = True
 exclude_lines =

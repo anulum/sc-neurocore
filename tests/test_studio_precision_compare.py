@@ -15,10 +15,10 @@ everywhere.
 
 from __future__ import annotations
 
-import importlib
+import json
 import math
 import shutil
-import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -36,17 +36,20 @@ from sc_neurocore.studio import bit_true_execution
 from sc_neurocore.studio.app import create_app
 from sc_neurocore.studio.bit_true_execution import (
     NativeExecutionError,
-    NativeToolUnavailable,
     harness_main,
-    require_native_tools,
     run_bittrue_kernel,
 )
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.precision_compare import (
+    MAX_DATA_WIDTH,
+    MIN_DATA_WIDTH,
     PRECISION_COMPARE_SCHEMA_VERSION,
+    SUPPORTED_OVERFLOW,
+    SUPPORTED_ROUNDING,
     precision_compare,
     resolve_word_format,
 )
+from tests.studio_linked_installation import SOURCE_PACKAGE, run_in_installation
 
 HAS_GCC = shutil.which("gcc") is not None
 requires_gcc = pytest.mark.skipif(not HAS_GCC, reason="gcc is required for the bit-true run")
@@ -63,57 +66,51 @@ LIF: dict[str, Any] = {
 }
 
 
-def test_malformed_equation_has_an_authored_http_reason(client: TestClient) -> None:
-    """A real equation parser failure stays structured without copying its ValueError."""
-    response = client.post(
-        "/api/precision", json={"equations": ["dv/dt = ("], "params": {}, "duration": 1.0}
-    )
-    assert response.status_code == 422
-    assert response.json() == {
-        "detail": {
-            "error": "invalid_model_input",
-            "model": "ode",
-            "field": "equations",
-            "reason": "equations could not be parsed",
-        }
-    }
-
-
-def test_compiler_configuration_fault_has_an_authored_http_reason(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("route", ["/api/precision", "/api/ir/cosim"])
+@pytest.mark.parametrize(
+    ("part", "reason"),
+    [
+        ({"equations": ["dv/dt = ("]}, "Invalid equation syntax: '('"),
+        ({"threshold": "v > open('x')"}, "Blocked function 'open' in equation"),
+        ({"reset": "v += 1"}, "Cannot parse reset: 'v += 1'"),
+    ],
+    ids=["syntax", "threshold", "reset"],
+)
+def test_malformed_equation_has_an_authored_http_reason(
+    client: TestClient, route: str, part: dict[str, object], reason: str
 ) -> None:
-    """Inject a compiler configuration fault and run the real kernel validator and route."""
-    module = importlib.import_module("sc_neurocore.studio.precision_compare")
+    """The caller reads which text to repair and why the reader refused it."""
+    whole = {"equations": ["dv/dt = -v"], "threshold": "v > 1", "reset": "v = 0"}
+    response = client.post(route, json={**whole, **part, "params": {}, "duration": 1.0})
+    assert response.status_code == 422, response.text
+    detail = response.json()["detail"]
+    assert detail.pop("reason").startswith(reason)
+    assert detail == {"error": "invalid_model_input", "model": "ode", "field": "equations"}
 
-    def invalid_method(
-        *,
-        data_width: int,
-        fraction: int,
-        overflow: str,
-        rounding: str,
-        method: str,
-        random_draws: tuple[int, int] | None,
-    ) -> dict[str, object]:
-        return kernel_arithmetic_contract(
-            data_width=data_width,
-            fraction=fraction,
-            overflow=overflow,
-            rounding=rounding,
-            method="caller-text-xyz",
-        )
 
-    monkeypatch.setattr(module, "kernel_arithmetic_contract", invalid_method)
-    response = client.post("/api/precision", json={**LIF, "duration": 1.0})
-    assert response.status_code == 422
-    assert response.json() == {
-        "detail": {
-            "error": "invalid_model_input",
-            "model": "ode",
-            "field": "q_format",
-            "reason": "fixed-point arithmetic configuration is unsupported",
-        }
-    }
-    assert "caller-text-xyz" not in response.text
+def test_a_value_that_no_request_can_hold_gets_a_fixed_reason() -> None:
+    """A caller of the library reads no interpreter text for a name that is no text."""
+    params: dict[Any, float] = {1: 2.0}
+    with pytest.raises(ModelInputError) as refused:
+        precision_compare(**{**LIF, "params": params})
+    assert (refused.value.field, refused.value.reason) == (
+        "equations",
+        "equations could not be parsed",
+    )
+
+
+def test_every_admitted_word_format_has_an_arithmetic() -> None:
+    """No format that passes the checks of the request is refused by the kernel's own ones."""
+    for width in range(MIN_DATA_WIDTH, MAX_DATA_WIDTH + 1):
+        for fraction in range(width):
+            label = f"Q{width - fraction}.{fraction}"
+            assert resolve_word_format(label) == (width, fraction)
+            for overflow in SUPPORTED_OVERFLOW:
+                for rounding in SUPPORTED_ROUNDING:
+                    stated = kernel_arithmetic_contract(
+                        data_width=width, fraction=fraction, overflow=overflow, rounding=rounding
+                    )
+                    assert (stated["data_width"], stated["fraction"]) == (width, fraction)
 
 
 @pytest.mark.parametrize(
@@ -258,21 +255,36 @@ def test_precision_comparison_refuses_an_unknown_drive() -> None:
     assert "'square'" in refusal.value.reason
 
 
-def test_precision_compare_reports_tool_absence_instead_of_estimating(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_precision_compare_reports_tool_absence_instead_of_estimating(tmp_path: Path) -> None:
     """Return the declared missing-tool refusal without inventing native results."""
-    monkeypatch.setenv("PATH", str(tmp_path))
-    assert shutil.which("gcc") is None
-    with pytest.raises(NativeToolUnavailable) as info:
-        precision_compare(**LIF)
-    assert info.value.to_public_detail() == {
-        "error": "native_tool_unavailable",
-        "tools": ["gcc"],
-        "reason": "Bit-true fixed-point execution needs native tools unavailable on this host: gcc.",
+    script = """
+import json, shutil, sys
+from sc_neurocore.studio.bit_true_execution import NativeToolUnavailable, require_native_tools
+from sc_neurocore.studio.precision_compare import precision_compare
+answer = {"gcc": shutil.which("gcc")}
+for name, call in {
+    "comparison": lambda: precision_compare(**json.loads(sys.argv[1])),
+    "tools": lambda: require_native_tools(["gcc"], purpose="test"),
+}.items():
+    try:
+        call()
+    except NativeToolUnavailable as refusal:
+        answer[name] = refusal.to_public_detail()
+print(json.dumps(answer))
+"""
+    answer = run_in_installation(
+        SOURCE_PACKAGE.parent, script, json.dumps(LIF), environment={"PATH": str(tmp_path)}
+    )
+    refusal = {"error": "native_tool_unavailable", "tools": ["gcc"]}
+    unavailable = "needs native tools unavailable on this host: gcc."
+    assert answer == {
+        "gcc": None,
+        "comparison": {
+            **refusal,
+            "reason": f"Bit-true fixed-point execution {unavailable}",
+        },
+        "tools": {**refusal, "reason": f"test {unavailable}"},
     }
-    with pytest.raises(NativeToolUnavailable):
-        require_native_tools(["gcc"], purpose="test")
 
 
 def test_run_bittrue_kernel_rejects_words_outside_the_format() -> None:
@@ -301,19 +313,16 @@ def test_run_bittrue_kernel_rejects_words_outside_the_format() -> None:
     assert "row[1] = (int64_t)st.v_out;" in harness
 
 
-def test_native_command_failures_are_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Bound native-tool discovery and translate unavailable version output."""
-    monkeypatch.setattr(
-        "sc_neurocore.hdl.native_tools.subprocess.run",
-        lambda *_a, **_k: subprocess.CompletedProcess(
-            args=["gcc"], returncode=1, stdout="", stderr="x"
-        ),
-    )
-    with pytest.raises(NativeExecutionError, match="exited 1: x"):
-        bit_true_execution.run_native_command(["/usr/bin/gcc"], timeout_seconds=1)
-    assert bit_true_execution.native_tool_version("/usr/bin/gcc", "gcc") == (
-        "available-version-unreported"
-    )
+def test_native_command_failures_are_bounded() -> None:
+    """A program that fails gives its status and text, or no version."""
+    with pytest.raises(NativeExecutionError, match="exited 1: x$"):
+        bit_true_execution.run_native_command(
+            [sys.executable, "-c", "import sys; sys.exit('x')"], timeout_seconds=60
+        )
+    # GNU false prints its version and ends with status 1.
+    fails = shutil.which("false")
+    assert fails is not None
+    assert bit_true_execution.native_tool_version(fails, "gcc") == "available-version-unreported"
 
 
 @requires_gcc
@@ -595,19 +604,32 @@ def test_precision_route_returns_contract_metadata_and_refuses_clamps(client: Te
     assert cosim.json()["arithmetic"]["q_format"] == "Q16.16"
 
 
-def test_precision_route_reports_missing_compiler_as_503(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_precision_route_reports_missing_compiler_as_503(tmp_path: Path) -> None:
     """Refuse requests on an installation whose executable search path has no compiler."""
-    monkeypatch.setenv("PATH", str(tmp_path))
-    assert shutil.which("gcc") is None
-    response = client.post("/api/precision", json=LIF)
-    assert response.status_code == 503
-    assert response.json()["detail"]["error"] == "native_tool_unavailable"
-    assert response.json()["detail"]["tools"] == ["gcc"]
-    cosim = client.post("/api/ir/cosim", json=LIF)
-    assert cosim.status_code == 503
-    assert cosim.json()["detail"]["tools"] == ["gcc"]
+    script = """
+import json, shutil, sys
+from starlette.testclient import TestClient
+from sc_neurocore.studio.app import create_app
+client = TestClient(
+    create_app(), base_url="http://127.0.0.1", headers={"sec-fetch-site": "none"}
+)
+answer = {"gcc": shutil.which("gcc")}
+for route in ("/api/precision", "/api/ir/cosim"):
+    response = client.post(route, json=json.loads(sys.argv[1]))
+    answer[route] = [response.status_code, response.json()["detail"]]
+print(json.dumps(answer))
+"""
+    answer = run_in_installation(
+        SOURCE_PACKAGE.parent, script, json.dumps(LIF), environment={"PATH": str(tmp_path)}
+    )
+    assert answer.pop("gcc") is None
+    assert set(answer) == {"/api/precision", "/api/ir/cosim"}
+    for status, detail in answer.values():
+        assert (status, detail["error"], detail["tools"]) == (
+            503,
+            "native_tool_unavailable",
+            ["gcc"],
+        )
 
 
 def test_diffusion_noise_runs_in_both_arithmetics_and_is_stated() -> None:
@@ -640,36 +662,39 @@ def test_bit_true_input_limits_precede_compilation() -> None:
 
 
 @requires_gcc
-def test_short_native_trace_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Truncate the real harness output and verify it cannot become a partial trace.
+def test_short_native_trace_is_refused(tmp_path: Path) -> None:
+    """A compiled program that stops reading its drive early gives no partial result.
 
-    Exception to the real-test rule (CEO_DIRECTIVES section 8), stated here and in
-    the review record: the compiled harness writes every word before it returns,
-    and a kernel limit that cut its trace would also stop it with a failing
-    status, so a successful run with a short trace is a faulty harness. The real
-    program runs and only its trace is then shortened. Full real traces are
-    compared in the other native tests of this file.
+    The compiler's own search path names a header whose ``fread`` delivers one
+    word and then reports the end of the file. The generated program treats that
+    as the end of its input and returns zero, as it would after a read error.
     """
-    execute = bit_true_execution.run_native_command
-
-    def truncate_trace(
-        command: list[str], *, timeout_seconds: float
-    ) -> subprocess.CompletedProcess[str]:
-        """Drop the last word only after the compiled program has returned."""
-        result = execute(command, timeout_seconds=timeout_seconds)
-        if command[-1].endswith("trace.bin"):
-            trace = Path(command[-1])
-            trace.write_bytes(trace.read_bytes()[:-8])
-        return result
-
-    monkeypatch.setattr(bit_true_execution, "run_native_command", truncate_trace)
-    neuron = from_equations(*LIF["equations"], params=LIF["params"], init=LIF["init"], dt=0.1)
-    with pytest.raises(NativeExecutionError, match="emitted 3 words, expected 4"):
-        run_bittrue_kernel(
-            neuron,
-            data_width=16,
-            fraction=8,
-            overflow="saturate",
-            rounding="truncate",
-            drive_words=[0, 256],
-        )
+    headers = tmp_path / "headers"
+    headers.mkdir()
+    (headers / "stdio.h").write_text(
+        "#include_next <stdio.h>\n"
+        "static int words_read;\n"
+        "#define fread(...) (words_read++ == 0 ? fread(__VA_ARGS__) : 0)\n",
+        encoding="utf-8",
+    )
+    script = """
+import json, sys
+from sc_neurocore.neurons.equation_builder import from_equations
+from sc_neurocore.studio.bit_true_execution import NativeExecutionError, run_bittrue_kernel
+neuron = from_equations("dv/dt = I - v", init={"v": 0.0}, dt=0.1)
+try:
+    run_bittrue_kernel(
+        neuron, data_width=16, fraction=8, overflow="saturate", rounding="truncate",
+        drive_words=[0, 256],
+    )
+    answer = "accepted"
+except NativeExecutionError as refusal:
+    answer = str(refusal)
+print(json.dumps({"answer": answer}))
+"""
+    refused = run_in_installation(
+        SOURCE_PACKAGE.parent, script, environment={"CPATH": str(headers)}
+    )
+    assert refused == {"answer": "bit-true kernel emitted 2 words, expected 4"}
+    # The same program with the installed header reads its whole drive.
+    assert run_in_installation(SOURCE_PACKAGE.parent, script) == {"answer": "accepted"}
