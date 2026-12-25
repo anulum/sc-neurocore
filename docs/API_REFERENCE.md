@@ -55959,10 +55959,10 @@ Parameters
 ----------
 spec : ExperimentSpec
     The resolved experiment the script must reproduce.
-request : dict
-    The request fields that re-resolve to ``spec``; a drawn seed must
-    already be pinned (see
-    :func:`~sc_neurocore.studio.replay_pack.pinned_request`).
+request : dict&#91;str, Any&#93;
+    The request fields that re-resolve to ``spec``. Take both from
+    :func:`~sc_neurocore.studio.replay_pack.pinned_experiment`, which pins
+    a drawn seed and resolves the pinned request.
 
 Returns
 -------
@@ -55971,12 +55971,18 @@ str
     mismatch, runs the experiment through the public runner and reports the
     spike count, the effective time step and the final state.
 
+Raises
+------
+ValueError
+    If ``request`` resolves to another experiment than ``spec``; the script
+    would refuse itself on the installation that wrote it.
+
 ### Function `generate_replay_script(pack_filename)`
 Generate a script that replays a saved pack and compares it in full.
 
 Parameters
 ----------
-pack_filename : str
+pack_filename : str, default="replay_pack.json"
     Name of the ``studio.replay-pack.v3`` file the script reads, relative
     to the script's working directory.
 
@@ -55995,7 +56001,7 @@ Parameters
 spec : ExperimentSpec
     The resolved experiment, whose step limit the line repeats. Its source
     decides nothing here; the request carries everything else.
-request : dict
+request : dict&#91;str, Any&#93;
     The request fields that re-resolve to ``spec``.
 
 Returns
@@ -68387,12 +68393,12 @@ Raised when a pack cannot be replayed, so that there is no result to compare.
 
 Parameters
 ----------
-stage : {"schema", "request", "identity", "revision", "runtime", "run"}
+stage : RefusalStage
     Which admission step refused, before anything was executed, or ``run`` where the
     admitted experiment could not be built or stopped before its last step.
 reason : str
     Deliberately authored explanation; never generated exception text.
-differences : sequence of str, optional
+differences : Sequence&#91;str&#93;, default=()
     Named blocks or fields that differ, for a drift refusal.
 
 - **__init__**(\*, stage, reason, differences)
@@ -68408,11 +68414,11 @@ spec : ExperimentSpec
     The experiment re-resolved in this process.
 identity_sha256 : str
     Identity digest that the pack is sealed under.
-runtime_differences : tuple of str
+runtime_differences : tuple&#91;str, ...&#93;, default=()
     Runtime fields that differ from the sealed environment, and
     ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
     when the caller admitted runtime drift explicitly.
-descriptor_revision : mapping, optional
+descriptor_revision : Mapping&#91;str, object&#93; | None, default=None
     The ``sealed`` and the ``installed`` digest of a model descriptor that
     changed although its contract did not.
 
@@ -68424,13 +68430,13 @@ Return the scientific blocks of a public specification.
 
 Parameters
 ----------
-public : mapping
+public : Mapping&#91;str, Any&#93;
     A public :class:`~sc_neurocore.studio.experiment_spec.ExperimentSpec`
     projection.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The blocks named in :data:`IDENTITY_BLOCKS` that the specification
     actually carries, in that order.
 
@@ -68447,7 +68453,7 @@ the run contract refuses one.
 
 Parameters
 ----------
-request : mapping
+request : Mapping&#91;str, Any&#93;
     The original request. Unknown keys are dropped here rather than
     travelling into the pack.
 spec : ExperimentSpec
@@ -68455,8 +68461,29 @@ spec : ExperimentSpec
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     A JSON-safe request with pinned randomness.
+
+### Function `pinned_experiment(request, resolved)`
+Return the pinned request and the experiment that it resolves to.
+
+The specification records where a seed came from and which trial was asked for. A
+request that drew its seed, took the default of a model or asked for a fresh trial
+therefore has another digest than its pinned form, although both run the same trial.
+An export carries the pinned request and needs the digest of that one.
+
+Parameters
+----------
+request : Mapping&#91;str, Any&#93;
+    The original request.
+resolved : ExperimentSpec
+    The experiment resolved from that request; its step limit is kept.
+
+Returns
+-------
+tuple&#91;dict&#91;str, Any&#93;, ExperimentSpec&#93;
+    The request with pinned randomness, and the experiment another process resolves
+    from it.
 
 ### Function `replay_expectation(result)`
 Summarise a run result into the complete expectation a replay must meet.
@@ -68468,13 +68495,13 @@ observable a spiking experiment exists to produce.
 
 Parameters
 ----------
-result : mapping
+result : Mapping&#91;str, Any&#93;
     A result from
     :func:`~sc_neurocore.studio.experiment_spec.run_experiment`.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The expectation block of a replay pack.
 
 Raises
@@ -68487,28 +68514,28 @@ Resolve, pin, execute and seal one experiment into a replay pack.
 
 The pack is built from the *pinned* experiment, so what it promises is
 exactly what a replay of it produces. A fresh stochastic trial is executed
-once with the seed it drew.
+once with the seed it drew. The run contract refuses an unknown model, an
+unknown parameter or an unsupported step with ``ModelInputError``, and the
+experiment contract invalid randomness, a request without a complete step
+or an oversized run with ``ExperimentRejected``.
 
 Parameters
 ----------
-request : mapping
+request : Mapping&#91;str, Any&#93;
     A Studio simulate request (catalogue model or equation playground).
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Largest step count; a larger run is refused by the experiment
     contract, because no job builds a pack.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     A supported Studio replay pack.
 
 Raises
 ------
-ModelInputError
-    From the run contract: unknown model, parameter or unsupported step.
-ExperimentRejected
-    From the experiment contract: invalid randomness, no complete step or
-    an oversized run.
+ReplayRejected
+    The sealed pack would be larger than the file that a replay reads.
 
 ### Function `verify_replay_pack(pack, *, allow_runtime_drift, max_steps)`
 Admit a pack for replay, refusing before any side effect.
@@ -68519,13 +68546,13 @@ executed until every refusal has been ruled out.
 
 Parameters
 ----------
-pack : mapping
+pack : Mapping&#91;str, Any&#93;
     A supported Studio replay pack.
-allow_runtime_drift : bool
+allow_runtime_drift : bool, default=False
     Admit a package, interpreter, NumPy or platform difference, or a model
     descriptor revised without a change of its contract, and report it,
     instead of refusing. Never implicit.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Largest synchronous step count for the re-resolved run.
 
 Returns
@@ -68549,17 +68576,17 @@ extrema never establish a tolerance bound.
 
 Parameters
 ----------
-expectation : mapping
+expectation : Mapping&#91;str, Any&#93;
     The ``expectation`` block of a replay pack.
-result : mapping
+result : Mapping&#91;str, Any&#93;
     The result of replaying the pack's experiment.
-tolerance : float
+tolerance : float, default=DEFAULT_STATE_TOLERANCE
     Largest absolute state deviation still called a match. Zero means the
     replay must be bit-identical.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     ``verdict``, the list of ``differences`` and the observed expectation.
 
 Raises
@@ -68572,19 +68599,19 @@ Admit, execute and judge one replay pack.
 
 Parameters
 ----------
-pack : mapping
+pack : Mapping&#91;str, Any&#93;
     A supported Studio replay pack.
-allow_runtime_drift : bool
+allow_runtime_drift : bool, default=False
     Admit and report a runtime difference or a revised model descriptor
     instead of refusing.
-tolerance : float
+tolerance : float, default=DEFAULT_STATE_TOLERANCE
     Largest absolute state deviation still called a match.
-max_steps : int
+max_steps : int, default=MAX_STEPS
     Largest synchronous step count for the replay.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The comparison outcome with the sealed identity digest, the digests of
     the experiment as it resolves here, any runtime differences, and both
     digests of a revised model descriptor.
@@ -68600,13 +68627,13 @@ Read a replay pack from a regular file.
 
 Parameters
 ----------
-path : pathlib.Path
+path : Path
     Path to the pack. It must be a regular file (a directory, device or
     dangling symlink is refused) no larger than 32 MiB.
 
 Returns
 -------
-dict
+dict&#91;str, Any&#93;
     The parsed pack; its contents are validated on admission, not here.
 
 Raises

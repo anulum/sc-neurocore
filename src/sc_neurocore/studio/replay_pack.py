@@ -51,7 +51,7 @@ import math
 import platform
 import sys
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -137,12 +137,12 @@ class ReplayRejected(AuthoredRefusal):
 
     Parameters
     ----------
-    stage : {"schema", "request", "identity", "revision", "runtime", "run"}
+    stage : RefusalStage
         Which admission step refused, before anything was executed, or ``run`` where the
         admitted experiment could not be built or stopped before its last step.
     reason : str
         Deliberately authored explanation; never generated exception text.
-    differences : sequence of str, optional
+    differences : Sequence[str], default=()
         Named blocks or fields that differ, for a drift refusal.
     """
 
@@ -174,19 +174,19 @@ class ReplayAdmission:
         The experiment re-resolved in this process.
     identity_sha256 : str
         Identity digest that the pack is sealed under.
-    runtime_differences : tuple of str
+    runtime_differences : tuple[str, ...], default=()
         Runtime fields that differ from the sealed environment, and
         ``model.descriptor_sha256`` for a revised descriptor. Non-empty only
         when the caller admitted runtime drift explicitly.
-    descriptor_revision : mapping, optional
+    descriptor_revision : Mapping[str, object] | None, default=None
         The ``sealed`` and the ``installed`` digest of a model descriptor that
         changed although its contract did not.
     """
 
     spec: ExperimentSpec
     identity_sha256: str
-    runtime_differences: tuple[str, ...] = field(default=())
-    descriptor_revision: Mapping[str, object] | None = field(default=None)
+    runtime_differences: tuple[str, ...] = ()
+    descriptor_revision: Mapping[str, object] | None = None
 
     @property
     def installed_identity_sha256(self) -> str:
@@ -252,13 +252,13 @@ def experiment_identity(public: Mapping[str, Any]) -> dict[str, Any]:
 
     Parameters
     ----------
-    public : mapping
+    public : Mapping[str, Any]
         A public :class:`~sc_neurocore.studio.experiment_spec.ExperimentSpec`
         projection.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The blocks named in :data:`IDENTITY_BLOCKS` that the specification
         actually carries, in that order.
     """
@@ -290,7 +290,7 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
 
     Parameters
     ----------
-    request : mapping
+    request : Mapping[str, Any]
         The original request. Unknown keys are dropped here rather than
         travelling into the pack.
     spec : ExperimentSpec
@@ -298,7 +298,7 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
 
     Returns
     -------
-    dict
+    dict[str, Any]
         A JSON-safe request with pinned randomness.
     """
     fields = ODE_REQUEST_FIELDS if spec.source == "ode" else MODEL_REQUEST_FIELDS
@@ -324,6 +324,34 @@ def pinned_request(request: Mapping[str, Any], spec: ExperimentSpec) -> dict[str
     return pinned
 
 
+def pinned_experiment(
+    request: Mapping[str, Any], resolved: ExperimentSpec
+) -> tuple[dict[str, Any], ExperimentSpec]:
+    """Return the pinned request and the experiment that it resolves to.
+
+    The specification records where a seed came from and which trial was asked for. A
+    request that drew its seed, took the default of a model or asked for a fresh trial
+    therefore has another digest than its pinned form, although both run the same trial.
+    An export carries the pinned request and needs the digest of that one.
+
+    Parameters
+    ----------
+    request : Mapping[str, Any]
+        The original request.
+    resolved : ExperimentSpec
+        The experiment resolved from that request; its step limit is kept.
+
+    Returns
+    -------
+    tuple[dict[str, Any], ExperimentSpec]
+        The request with pinned randomness, and the experiment another process resolves
+        from it.
+    """
+    sealed = pinned_request(request, resolved)
+    limit = resolved.public["steps"]["synchronous_limit"]
+    return sealed, resolve_experiment(sealed, max_steps=limit)
+
+
 def replay_expectation(result: Mapping[str, Any]) -> dict[str, Any]:
     """Summarise a run result into the complete expectation a replay must meet.
 
@@ -334,13 +362,13 @@ def replay_expectation(result: Mapping[str, Any]) -> dict[str, Any]:
 
     Parameters
     ----------
-    result : mapping
+    result : Mapping[str, Any]
         A result from
         :func:`~sc_neurocore.studio.experiment_spec.run_experiment`.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The expectation block of a replay pack.
 
     Raises
@@ -404,32 +432,31 @@ def build_replay_pack(request: Mapping[str, Any], *, max_steps: int = MAX_STEPS)
 
     The pack is built from the *pinned* experiment, so what it promises is
     exactly what a replay of it produces. A fresh stochastic trial is executed
-    once with the seed it drew.
+    once with the seed it drew. The run contract refuses an unknown model, an
+    unknown parameter or an unsupported step with ``ModelInputError``, and the
+    experiment contract invalid randomness, a request without a complete step
+    or an oversized run with ``ExperimentRejected``.
 
     Parameters
     ----------
-    request : mapping
+    request : Mapping[str, Any]
         A Studio simulate request (catalogue model or equation playground).
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Largest step count; a larger run is refused by the experiment
         contract, because no job builds a pack.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         A supported Studio replay pack.
 
     Raises
     ------
-    ModelInputError
-        From the run contract: unknown model, parameter or unsupported step.
-    ExperimentRejected
-        From the experiment contract: invalid randomness, no complete step or
-        an oversized run.
+    ReplayRejected
+        The sealed pack would be larger than the file that a replay reads.
     """
     first = resolve_experiment(request, max_steps=max_steps, has_job=False)
-    sealed_request = pinned_request(request, first)
-    spec = resolve_experiment(sealed_request, max_steps=max_steps)
+    sealed_request, spec = pinned_experiment(request, first)
     result = run_experiment(spec)
     public = spec.public
     pack = {
@@ -604,13 +631,13 @@ def verify_replay_pack(
 
     Parameters
     ----------
-    pack : mapping
+    pack : Mapping[str, Any]
         A supported Studio replay pack.
-    allow_runtime_drift : bool
+    allow_runtime_drift : bool, default=False
         Admit a package, interpreter, NumPy or platform difference, or a model
         descriptor revised without a change of its contract, and report it,
         instead of refusing. Never implicit.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Largest synchronous step count for the re-resolved run.
 
     Returns
@@ -754,17 +781,17 @@ def compare_to_expectation(
 
     Parameters
     ----------
-    expectation : mapping
+    expectation : Mapping[str, Any]
         The ``expectation`` block of a replay pack.
-    result : mapping
+    result : Mapping[str, Any]
         The result of replaying the pack's experiment.
-    tolerance : float
+    tolerance : float, default=DEFAULT_STATE_TOLERANCE
         Largest absolute state deviation still called a match. Zero means the
         replay must be bit-identical.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         ``verdict``, the list of ``differences`` and the observed expectation.
 
     Raises
@@ -861,19 +888,19 @@ def replay_pack(
 
     Parameters
     ----------
-    pack : mapping
+    pack : Mapping[str, Any]
         A supported Studio replay pack.
-    allow_runtime_drift : bool
+    allow_runtime_drift : bool, default=False
         Admit and report a runtime difference or a revised model descriptor
         instead of refusing.
-    tolerance : float
+    tolerance : float, default=DEFAULT_STATE_TOLERANCE
         Largest absolute state deviation still called a match.
-    max_steps : int
+    max_steps : int, default=MAX_STEPS
         Largest synchronous step count for the replay.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The comparison outcome with the sealed identity digest, the digests of
         the experiment as it resolves here, any runtime differences, and both
         digests of a revised model descriptor.
@@ -907,13 +934,13 @@ def load_replay_pack(path: Path) -> dict[str, Any]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Path to the pack. It must be a regular file (a directory, device or
         dangling symlink is refused) no larger than 32 MiB.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         The parsed pack; its contents are validated on admission, not here.
 
     Raises
@@ -1003,6 +1030,7 @@ __all__ = [
     "experiment_identity_sha256",
     "load_replay_pack",
     "main",
+    "pinned_experiment",
     "pinned_request",
     "replay_expectation",
     "replay_pack",

@@ -83,7 +83,7 @@ from sc_neurocore.studio.firing_pattern import classify_firing_pattern
 from sc_neurocore.studio.model_run_contract import ModelInputError
 from sc_neurocore.studio.network import simulate_ei_network
 from sc_neurocore.studio.platform import AnalysisBudget, AnalysisBudgetError
-from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_request
+from sc_neurocore.studio.replay_pack import build_replay_pack, pinned_experiment
 from sc_neurocore.studio.simulation_cache import (
     CACHE_RAW_ELEMENT_LIMIT as CACHE_RAW_ELEMENT_LIMIT,
     SimulationCache,
@@ -460,7 +460,8 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         drive protocol, initial state, parameter overrides and randomness
         instead of restating a guess about the model's constructor. A drawn
         stochastic seed is pinned, so the exported script replays the trial it
-        was exported from. The script refuses to report a result if the
+        was exported from; the digest is the one of that pinned request. The
+        script refuses to report a result if the
         installed package resolves a different experiment. A request the
         contract rejects is refused here too (HTTP 422), never exported as
         code that would fail or, worse, quietly run something else. Equations
@@ -469,9 +470,9 @@ def build_simulation_router(context: StudioApiContext) -> APIRouter:
         so a run may be as long as the run of a job.
         """
         payload = _request_payload(req)
-        spec = _resolve_or_422_model(payload, resolve=_resolve_for_script)
+        asked = _resolve_or_422_model(payload, resolve=_resolve_for_script)
+        sealed, spec = pinned_experiment(payload, asked)
         _safe(lambda: require_first_step(spec))
-        sealed = pinned_request(payload, spec)
         return {
             "script": generate_experiment_script(spec, sealed),
             "oneliner": generate_oneliner(spec, sealed),

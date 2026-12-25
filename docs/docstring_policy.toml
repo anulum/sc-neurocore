@@ -14,7 +14,7 @@
 
 [quality]
 min_docstring_chars = 20
-expected_file_count = 6123
+expected_file_count = 6124
 
 [[file]]
 path = "benchmarks/bench_mojo_vs_rust.py"
@@ -24523,3 +24523,7 @@ rationale = "Keep masked cells out of raster and waveform windows."
 [[file]]
 path = "examples/scpn_control_features.py"
 rationale = "Extract Control features from verified decoded recording windows."
+
+[[file]]
+path = "tests/test_studio_codegen_export.py"
+rationale = "Exported scripts run in a fresh process and reproduce the run they were written for."

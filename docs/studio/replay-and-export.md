@@ -49,8 +49,16 @@ certify scientific or hardware readiness, which still requires matching evidence
 | `script` | A standalone Python file that re-resolves the request and runs it |
 | `oneliner` | The same experiment on one line, for a notebook |
 | `replay_script` | A file that verifies a saved pack next to it |
-| `experiment_sha256` | The digest the script checks before reporting a result |
+| `experiment_sha256` | The digest of the pinned request, which the script checks before reporting a result |
 | `request` | The pinned request the script carries |
+
+Pinning writes the seed of the run into the request and turns a fresh trial into
+a repeatable one. The digest records where a seed came from and which trial was
+asked for, so a request that left either open has another digest than its pinned
+form. Compare an exported script with the digest of this answer, not with the
+one of the run on screen. In Python,
+`sc_neurocore.studio.replay_pack.pinned_experiment` returns the pinned request
+together with the experiment that it resolves to.
 
 The **Python code** tab shows the script and digest for the selected
 experiment. The copy button above the workbench copies the notebook

@@ -29,7 +29,7 @@ from __future__ import annotations
 from pprint import pformat
 from typing import Any
 
-from sc_neurocore.studio.experiment_spec import ExperimentSpec
+from sc_neurocore.studio.experiment_spec import ExperimentSpec, resolve_experiment
 from sc_neurocore.studio.simulation import MAX_STEPS
 
 _HEADER = '''"""Reproduce one SC-NeuroCore Studio experiment.
@@ -86,10 +86,10 @@ def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) ->
     ----------
     spec : ExperimentSpec
         The resolved experiment the script must reproduce.
-    request : dict
-        The request fields that re-resolve to ``spec``; a drawn seed must
-        already be pinned (see
-        :func:`~sc_neurocore.studio.replay_pack.pinned_request`).
+    request : dict[str, Any]
+        The request fields that re-resolve to ``spec``. Take both from
+        :func:`~sc_neurocore.studio.replay_pack.pinned_experiment`, which pins
+        a drawn seed and resolves the pinned request.
 
     Returns
     -------
@@ -97,7 +97,19 @@ def generate_experiment_script(spec: ExperimentSpec, request: dict[str, Any]) ->
         Python source. It re-resolves the request, refuses on a digest
         mismatch, runs the experiment through the public runner and reports the
         spike count, the effective time step and the final state.
+
+    Raises
+    ------
+    ValueError
+        If ``request`` resolves to another experiment than ``spec``; the script
+        would refuse itself on the installation that wrote it.
     """
+    limit = spec.public["steps"]["synchronous_limit"]
+    if resolve_experiment(request, max_steps=limit).experiment_sha256 != spec.experiment_sha256:
+        raise ValueError(
+            "the request resolves to another experiment than the specification; "
+            "take both from sc_neurocore.studio.replay_pack.pinned_experiment"
+        )
     body = _request_literal(request)
     footer = _FOOTER.format(digest=spec.experiment_sha256, limit=_limit_argument(spec))
     return f"{_HEADER}\n\n{body}\n{footer}"
@@ -108,7 +120,7 @@ def generate_replay_script(pack_filename: str = "replay_pack.json") -> str:
 
     Parameters
     ----------
-    pack_filename : str
+    pack_filename : str, default="replay_pack.json"
         Name of the ``studio.replay-pack.v3`` file the script reads, relative
         to the script's working directory.
 
@@ -140,7 +152,7 @@ def generate_oneliner(spec: ExperimentSpec, request: dict[str, Any]) -> str:
     spec : ExperimentSpec
         The resolved experiment, whose step limit the line repeats. Its source
         decides nothing here; the request carries everything else.
-    request : dict
+    request : dict[str, Any]
         The request fields that re-resolve to ``spec``.
 
     Returns
